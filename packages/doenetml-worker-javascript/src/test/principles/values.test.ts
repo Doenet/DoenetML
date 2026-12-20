@@ -25,6 +25,53 @@ describe("A reference check's value", () => {
         expect(valueMatches("(2,3)", [made("point", [2, 4])])).eq(false);
     });
 
+    it("a math with a unit, from a tree or text, only as the same units", () => {
+        // The JavaScript core gives a tree, the cells core text.
+        expect(valueMatches("$10", [made("math", ["unit", "$", 10])])).eq(true);
+        expect(valueMatches("10%", [made("math", ["unit", 10, "%"])])).eq(true);
+        expect(valueMatches("$10", [made("math", "$ 10")])).eq(true);
+        expect(valueMatches("10%", [made("math", "10 %")])).eq(true);
+        expect(valueMatches("$10", [made("math", "$ 12")])).eq(false);
+        // A number never matches a unit, nor a unit a number, so a check
+        // tells whether a unit was taken out.
+        expect(valueMatches(10, [made("math", ["unit", "$", 10])])).eq(false);
+        expect(valueMatches(10, [made("math", "$ 10")])).eq(false);
+        expect(valueMatches(0.1, [made("math", "10 %")])).eq(false);
+        expect(valueMatches("0.1", [made("math", "10 %")])).eq(false);
+        expect(valueMatches("10%", [made("math", 0.1)])).eq(false);
+        expect(valueMatches("$10", [made("math", ["unit", 10, "%"])])).eq(
+            false,
+        );
+        expect(valueMatches(10, [made("math", "10")])).eq(true);
+        // The unit is the operand that is a unit symbol, whatever the value
+        // is: `$x` has the unit `$`, not `x`.
+        expect(valueMatches("$(2x)/2", [made("math", ["unit", "$", "x"])])).eq(
+            true,
+        );
+        expect(valueMatches("x%", [made("math", ["unit", "$", "x"])])).eq(
+            false,
+        );
+        // A unit in an expression or a tuple, and `deg`.
+        expect(
+            valueMatches("$15", [
+                made("math", ["+", ["unit", "$", 10], ["unit", "$", 5]]),
+            ]),
+        ).eq(true);
+        expect(valueMatches(-10, [made("math", "-$10")])).eq(false);
+        expect(valueMatches("($10,5%)", [made("point", ["$ 10", "5 %"])])).eq(
+            true,
+        );
+        expect(valueMatches("($10,5)", [made("point", ["$ 10", "5 %"])])).eq(
+            false,
+        );
+        expect(valueMatches("90 deg", [made("math", ["unit", 90, "deg"])])).eq(
+            true,
+        );
+        expect(valueMatches("pi/2", [made("math", ["unit", 90, "deg"])])).eq(
+            false,
+        );
+    });
+
     it("booleans and text as they are", () => {
         expect(valueMatches(true, [made("boolean", true)])).eq(true);
         expect(valueMatches(true, [made("number", 1)])).eq(false);

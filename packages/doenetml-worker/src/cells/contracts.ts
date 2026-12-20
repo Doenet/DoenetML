@@ -204,6 +204,27 @@ export class Reads {
     }
 }
 
+/** The row of the list a copy of a list copies that row `c` of the copy
+ * stands at the place of: the referent's component child at `c`'s place
+ * among the copy's, when `c`'s parent is a copy of a list of its own type
+ * with rows. */
+function copiedRow(table: CellsTable, c: number): number | null {
+    const p = table.parent(c);
+    if (p === null) return null;
+    const rp = table.referent(p);
+    if (rp === null || table.componentType(rp) !== table.componentType(p)) {
+        return null;
+    }
+    const comps = (x: number) =>
+        table
+            .children(x)
+            .flatMap((ch) => ("component" in ch ? [ch.component] : []));
+    const at = comps(p).indexOf(c);
+    if (at < 0) return null;
+    const source = comps(rp)[at];
+    return source === undefined || source === c ? null : source;
+}
+
 /** Whether `c` is hidden by its `hide`: the nearest of it and its
  * referents whose `hide` cell is given (not NaN) says, so an extend of a
  * hidden value is hidden unless it says `hide="false"` (ADR 0071). The
@@ -213,13 +234,20 @@ export function hiddenByHide(
     c: number,
     read: ReadCell = (cell) => table.value(cell),
 ): boolean {
-    // A collect's copy is hidden as the collect's `hide` says, when it is
-    // written (the current core passes it to its copies).
+    // A collect's copy is hidden when the collect's `hide` is true; its
+    // `hide="false"` doesn't reveal a hidden source (INHERITANCE-1.5).
     const p = table.parent(c);
     if (p !== null && table.componentType(p) === "collect") {
         const cell = table.cell(p, "hide");
         const v = cell === undefined ? NaN : read(cell);
-        if (!Number.isNaN(v)) return v !== 0;
+        if (!Number.isNaN(v) && v !== 0) return true;
+    }
+    // A row a copy of a list made, with no `hide` of its own, is hidden as
+    // the copied list's row at its place is (LISTS-1.5): a reference to the
+    // list keeps a hidden entry hidden.
+    if (table.cell(c, "hide") === undefined) {
+        const source = copiedRow(table, c);
+        if (source !== null) return hiddenByHide(table, source, read);
     }
     for (let k: number | null = c; k !== null; k = table.referent(k)) {
         const cell = table.cell(k, "hide");
@@ -1870,8 +1898,9 @@ export const CONTRACTS: Record<string, Contract> = {
     br: { noChildren: true },
     hr: { noChildren: true },
     div: {},
-    // A page (ADR 0058): on screen a block around its children.
-    page: { name: () => "div" },
+    // A page (ADR 0058): on screen a block around its children, which says it is a page for
+    // a printout's layout (PreTeXt export lays pages out as a worksheet's).
+    page: { name: () => "div", props: () => ({ page: true }) },
     pre: {},
     blockQuote: {},
     // Document-structure blocks beside the numbered divisions.
@@ -2055,7 +2084,8 @@ export const CONTRACTS: Record<string, Contract> = {
                 };
             }
             const decimals = r.table.attrThrough(c, "displayDecimals");
-            const inDegrees = flag(r.table, c, "inDegrees");
+            // Read through a reference, so `$a` shows as its angle does.
+            const inDegrees = flagOr(r.table, c, "inDegrees", false);
             const exprProp = inDegrees ? "degreesExpr" : "radiansExpr";
             const expr = r.table.cell(c, exprProp);
             const measure =

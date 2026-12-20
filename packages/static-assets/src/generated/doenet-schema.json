@@ -93530,7 +93530,7 @@
             "top": true,
             "acceptsStringChildren": false,
             "takesIndex": false,
-            "docsSlug": "answer1",
+            "docsSlug": "answer",
             "summary": "Assigns credit to student responses based on matches or logical rules",
             "layoutCategory": "inline"
         },

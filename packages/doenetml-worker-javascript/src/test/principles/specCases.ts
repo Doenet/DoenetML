@@ -100,6 +100,15 @@ export type Step = (
     | { do: "typeText"; name: string; value: string }
     | { do: "editText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
+    | {
+          do: "choose";
+          name: string;
+          /** The choices chosen by their text as shown: one, or a list. */
+          text?: string | string[];
+          /** The choices chosen by their place as shown, from 1: one, or a
+           * list. */
+          index?: number | number[];
+      }
     | { do: "click"; name: string }
     | { do: "submit"; name: string }
     | {
@@ -132,6 +141,10 @@ export type Case = {
     name: string;
     doenetML: string;
     variants?: number[];
+    /** The host's flags, as a viewer takes them (`maxNumAttempts`,
+     * `showCorrectness`): each core is created with them, at the load and
+     * at every `reload` and `load` step. */
+    flags?: Record<string, CaseFlag>;
     expect: Expectation;
     steps?: Step[];
     expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
@@ -141,6 +154,10 @@ export type Case = {
  * (`principles/interaction.md`, `tags/point.md`) and its cases. */
 export type CaseFile = { file: string; cases: Case[] };
 
+/** A flag's value, as YAML writes it: a number (`.inf` and `-.inf` for the
+ * infinities), a text, a boolean, or `null`. */
+export type CaseFlag = number | string | boolean | null;
+
 /** The info string of a fenced case in a spec file. */
 export const CASE_FENCE_INFO = "yaml case";
 
@@ -149,6 +166,7 @@ const CASE_KEYS = new Set([
     "name",
     "doenetML",
     "variants",
+    "flags",
     "expect",
     "steps",
     "expectedFailures",
@@ -192,6 +210,22 @@ export function caseProblems(c: any): string[] {
     if (c.expectedFailures !== undefined) {
         problems.push(...expectedFailuresProblems(c.expectedFailures));
     }
+    if (c.flags !== undefined) {
+        if (!isMapping(c.flags)) {
+            problems.push("flags is not a mapping from flags to values");
+        } else {
+            for (const [flag, value] of Object.entries(c.flags)) {
+                if (
+                    value !== null &&
+                    !["number", "string", "boolean"].includes(typeof value)
+                ) {
+                    problems.push(
+                        `flags.${flag} is not a number, a text, a boolean or null`,
+                    );
+                }
+            }
+        }
+    }
     const expectations: [string, any][] = [["expect", c.expect]];
     if (c.steps !== undefined && !Array.isArray(c.steps)) {
         problems.push("steps is not a list");
@@ -199,6 +233,13 @@ export function caseProblems(c: any): string[] {
     for (const [i, step] of (Array.isArray(c.steps) ? c.steps : []).entries()) {
         if (typeof step?.do !== "string") {
             problems.push(`step ${i + 1} has no "do"`);
+        }
+        if (step?.do === "choose") {
+            problems.push(...chooseProblems(step, i));
+        } else if (step?.text !== undefined || step?.index !== undefined) {
+            problems.push(
+                `step ${i + 1}: only a choose step has a text or an index`,
+            );
         }
         if (step?.part !== undefined) {
             if (step.do !== "drag") {
@@ -284,6 +325,36 @@ export function caseProblems(c: any): string[] {
     return problems;
 }
 
+/** What is wrong with the `choose` step `step`, the `i`-th (from 0): it
+ * chooses by `text` or by `index`, not both, each one value or a list of
+ * them, texts or whole numbers from 1. */
+function chooseProblems(step: any, i: number): string[] {
+    const where = `step ${i + 1} (choose)`;
+    if (typeof step.name !== "string" || step.name === "") {
+        return [`${where} has no name`];
+    }
+    const byText = step.text !== undefined;
+    const byIndex = step.index !== undefined;
+    if (byText === byIndex) {
+        return [`${where} chooses by text or by index: give one of them`];
+    }
+    const given: unknown[] = [step.text ?? step.index].flat();
+    if (
+        byText
+            ? !given.every((t) => typeof t === "string")
+            : !given.every(
+                  (n) => typeof n === "number" && Number.isInteger(n) && n >= 1,
+              )
+    ) {
+        return [
+            byText
+                ? `${where}: text is not a text or a list of texts (quote a number)`
+                : `${where}: index is not a whole number from 1, or a list of them`,
+        ];
+    }
+    return [];
+}
+
 /**
  * A docs example's expectation: what a docs page says its example shows,
  * in the case format without `doenetML` and `name`, which come from the
@@ -302,6 +373,7 @@ const NOT_IN_DOCS_EXPECTATIONS: Record<string, string> = {
     name: "an expectation is named by its example",
     principle:
         "the docs are independent of the spec files and don't cite their ids",
+    flags: "an example is shown with the viewer's flags as they are",
     expectedFailures:
         "a core's known failures are listed in the docs-example runner (knownFailures/expectations.ts), not on the page",
 };

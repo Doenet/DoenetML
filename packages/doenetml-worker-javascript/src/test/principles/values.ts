@@ -9,7 +9,9 @@
  *   of its size when that is more than 1);
  * - a math, written as text, compared as math through math-expressions
  *   (a point's coordinates as a tuple, whether a core gives them as a tree
- *   or one entry each);
+ *   or one entry each); a math with a unit (`$10`, `10%`) matches only a
+ *   math with the same units, and never a number, since math-expressions
+ *   evaluates `$10` to `10` and `10%` to `0.1`, and has `10%` equal `0.1`;
  * - a boolean, and a text (or a label's), as they are;
  * - a list entry by entry: each component the reference makes, or each
  *   entry of the one value it makes.
@@ -23,7 +25,7 @@ type Made = Pick<MadeComponent, "componentType" | "value">;
 
 /** The operators a math-expressions tree starts with. */
 const OPERATORS = new Set(
-    "+ - * / ^ tuple vector list matrix apply prime = < > le ge ne and or not union intersect interval set in notin subset angle units binom ldots".split(
+    "+ - * / ^ tuple vector list matrix apply prime = < > le ge ne and or not union intersect interval set in notin subset angle unit binom ldots".split(
         " ",
     ),
 );
@@ -56,10 +58,36 @@ function asMath(value: unknown): any | null {
     return null;
 }
 
-/** `value` as a number, if it is one. */
+/** The unit symbols math-expressions reads: `$` before its value, `%` and
+ * `deg` (`\circ` in LaTeX) after it; `circ` only in a tree built by hand. */
+const UNIT_SYMBOLS = new Set(["$", "%", "deg", "circ"]);
+
+/** The units in a math-expressions tree, each once, sorted:
+ * `["unit", "$", 10]` has `$` written before its value, `["unit", 10, "%"]`
+ * has `%` after it. The value may be a symbol too (`["unit", "$", "x"]`), so
+ * the unit is the operand that is a unit symbol, as math-expressions reads
+ * it. Each unit is counted once, so `$10 + $5` has the units of `$15`, which
+ * math-expressions has equal to it. */
+function unitsOf(tree: unknown): string[] {
+    if (!Array.isArray(tree)) return [];
+    const units = tree.slice(1).flatMap((entry) => unitsOf(entry));
+    if (tree[0] === "unit") {
+        const unit = tree
+            .slice(1)
+            .find(
+                (entry): entry is string =>
+                    typeof entry === "string" && UNIT_SYMBOLS.has(entry),
+            );
+        if (unit !== undefined) units.push(unit);
+    }
+    return [...new Set(units)].sort();
+}
+
+/** `value` as a number, if it is one: a math with a unit isn't. */
 function asNumber(value: unknown): number | null {
     if (typeof value === "number") return value;
     const math = asMath(value);
+    if (math && unitsOf(math.tree).length > 0) return null;
     const n = math?.evaluate_to_constant?.();
     return typeof n === "number" ? n : null;
 }
@@ -91,7 +119,12 @@ function sameValue(
         }
         const want = asMath(expected);
         const got = asMath(actual);
-        return want !== null && got !== null && got.equals(want);
+        return (
+            want !== null &&
+            got !== null &&
+            unitsOf(want.tree).join(" ") === unitsOf(got.tree).join(" ") &&
+            got.equals(want)
+        );
     }
     return false;
 }

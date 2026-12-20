@@ -42,6 +42,14 @@ component! {
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
+        // How its entries are shown, as the current core's scan operators
+        // pass them to the numbers they make (ADR 0071).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
     }
     list {
         names: [numbers, values],

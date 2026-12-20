@@ -136,6 +136,7 @@ async function compareRoutes(
             factory.create({
                 doenetML: source,
                 variantIndex: current,
+                flags: c.flags,
                 savedState,
                 references: segments[segment],
             });
