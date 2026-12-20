@@ -379,10 +379,11 @@ form of a name above, and is compared whole. A number written in place of the op
 
 ### Every test is screened
 
-Every JavaScript test is listed in a record, so that none is dropped silently on the way to the
-cells core. The rule covers each `*.test.ts` and `*.test.tsx` under
-`packages/doenetml-worker-javascript/src/test/`, except the files `NOT_SCREENED` in
-`src/test/principles/screening.ts` names, each with why:
+Every JavaScript test of a document is listed in a record, so that none is dropped silently on the
+way to the cells core. The rule covers each `*.test.ts` and `*.test.tsx` under
+`packages/doenetml-worker-javascript/src/test/` (the package's unit tests elsewhere, such as
+`src/flatDast/`, aren't), except the files `NOT_SCREENED` in `src/test/principles/screening.ts`
+names, each with why:
 
 - `principles/` and `docsExamples/`: the runners of the spec files' cases and of the docs
   examples, and their self-tests;
@@ -390,7 +391,9 @@ cells core. The rule covers each `*.test.ts` and `*.test.tsx` under
   core's `HeadlessCore` the cases run through, and the PreTeXt export, which no tag spec states;
 - `perf/`, `drag-bench.test.ts` and `memory-bench.test.ts`: costs, not behavior;
 - the files that load no document, testing a module of the JavaScript core (or math-expressions)
-  directly, such as `utils/math.test.ts`: all they check is the JavaScript core's internals.
+  directly, such as `utils/math.test.ts`: all they check is the JavaScript core's internals. A file
+  that loads no document but whose tests a principle tags (`utils/oneShownAtLoad.test.ts`) is
+  screened like the rest.
 
 A new test file is covered unless it is added there. Each covered file is either on the allowlist
 of files not yet screened, [screening/not-yet-screened.txt](screening/not-yet-screened.txt), one

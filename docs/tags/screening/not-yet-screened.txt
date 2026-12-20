@@ -275,7 +275,9 @@ tagSpecific/video.test.ts
 tagSpecific/when.test.ts
 tagSpecific/withheldContent.test.ts
 utils/actionReplyRendererUpdate.test.ts
+utils/collectionsAtLoad.test.ts
 utils/deferredRendererUpdates.test.ts
+utils/oneShownAtLoad.test.ts
 utils/rootNames.test.ts
 utils/sourceLocation.test.ts
 utils/statePersistence.test.ts
@@ -283,6 +285,7 @@ utils/statePersistenceContents.test.ts
 utils/statePersistenceKeying.test.ts
 utils/statePersistenceShadows.test.ts
 utils/statePersistenceTimers.test.ts
+utils/validCombinations.test.ts
 variants/specifySingleVariant.test.ts
 variants/uniqueVariants.test.ts
 variants/unknownVariantNames.test.ts
