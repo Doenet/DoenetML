@@ -833,7 +833,6 @@ export const NOT_SCREENED: readonly { path: string; why: string }[] = [
         "utils/compositeExpander.test.ts",
         "utils/copy.test.ts",
         "utils/processQueueExclusive.test.ts",
-        "utils/statePersistenceRace.test.ts",
         "variants/shuffledFirstUniqueIndices.test.ts",
     ].map((path) => ({
         path,

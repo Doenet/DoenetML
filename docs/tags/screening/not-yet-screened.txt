@@ -295,6 +295,7 @@ utils/sourceLocation.test.ts
 utils/statePersistence.test.ts
 utils/statePersistenceContents.test.ts
 utils/statePersistenceKeying.test.ts
+utils/statePersistenceRace.test.ts
 utils/statePersistenceShadows.test.ts
 utils/statePersistenceTimers.test.ts
 utils/validCombinations.test.ts
