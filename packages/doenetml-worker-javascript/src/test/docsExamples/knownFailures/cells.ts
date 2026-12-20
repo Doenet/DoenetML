@@ -2009,7 +2009,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it",
     },
-    "reference/repeatForSequence.mdx#a25c3fdab4": {
+    "reference/repeatForSequence.mdx#2171f68d25": {
         ref: "#3794",
         reason: "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it",
     },

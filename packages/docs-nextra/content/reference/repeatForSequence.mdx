@@ -60,7 +60,7 @@ once when placed within a `<graph>{:dn}`.
   name="inputs" 
   from="1" 
   to="$n">
-    <mathInput><shortDescription>one of the answers</shortDescription></mathInput>
+    <mathInput name="answer"><shortDescription>one of the answers</shortDescription></mathInput>
 </repeatForSequence>
 </p>
 
@@ -84,6 +84,16 @@ steps:
       value: "3"
       expect:
           shows: "[3] x = [], [], [] Here are your answers: inputs[1] = [], inputs[2] = [], inputs[n] = []"
+    - do: typeMath
+      name: inputs[2].answer
+      value: "7"
+      expect:
+          shows: "[3] x = [], [7], [] Here are your answers: inputs[1] = [], inputs[2] = [7], inputs[n] = []"
+    - do: typeMath
+      name: inputs[3].answer
+      value: "y"
+      expect:
+          shows: "[3] x = [], [7], [y] Here are your answers: inputs[1] = [], inputs[2] = [7], inputs[n] = [y]"
 ```
 
 

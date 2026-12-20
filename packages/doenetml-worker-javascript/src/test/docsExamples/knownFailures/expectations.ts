@@ -49,13 +49,15 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "a number computed from the empty input is NaN, not a blank",
             fails: ["after the load: shows"],
         },
-        "reference/repeatForSequence.mdx#a25c3fdab4": {
+        "reference/repeatForSequence.mdx#2171f68d25": {
             ref: "#3797",
             reason: "the info that to is blank marks the whole tag, not the attribute, and stays once it is a number",
             fails: [
                 'after the load: no info at "to=\\"$n\\""',
                 'after the load: unexpected info doenet-i0014 at "<repeatForSequence \\n  name=\\"inputs\\"',
                 'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence \\n  name=\\"inputs\\"',
+                'after step 2 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence \\n  name=\\"inputs\\"',
+                'after step 3 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence \\n  name=\\"inputs\\"',
             ],
         },
         "reference/repeatForSequence.mdx#786699b151": {
@@ -1282,7 +1284,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected info cells-request-meets-no-inverse at "<point>(5 cos($v), 5 sin($v))</point>"',
             ],
         },
-        "reference/repeatForSequence.mdx#a25c3fdab4": {
+        "reference/repeatForSequence.mdx#2171f68d25": {
             ref: "#3794, #3798, #3075",
             reason: "$inputs[$n] is refused outside a math, and no info for the blank to or the indices past the end",
             fails: [
@@ -1294,6 +1296,10 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unsupported at "$inputs[$n]"',
                 "after step 1 (typeMath): shows",
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$inputs[$n]"',
+                "after step 2 (typeMath): shows",
+                'after step 2 (typeMath): unexpected error cells-unsupported at "$inputs[$n]"',
+                "after step 3 (typeMath): shows",
+                'after step 3 (typeMath): unexpected error cells-unsupported at "$inputs[$n]"',
             ],
         },
         "reference/repeatForSequence.mdx#f913f9bc27": {

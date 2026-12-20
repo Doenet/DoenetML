@@ -81,7 +81,20 @@ expect:
 
 
 
-In the sample code below, the sum of all values in a sequence is obtained by nesting the `<sequence/>{:dn}` in a [`<sum>{:dn}`](sum.mdx) component. This technique works for multiple sequence as well.
+In the sample code above, the sum of all values in a sequence is obtained by nesting the `<sequence/>{:dn}` in a [`<sum>{:dn}`](sum.mdx) component. This technique works for several sequences as well:
+
+
+```doenet-editor-horiz
+<sum>
+  <sequence from="1" to="3"/>
+  <sequence from="10" to="30" step="10"/>
+</sum>
+```
+
+```yaml expect
+expect:
+    shows: "66"
+```
 
 
 
@@ -203,5 +216,5 @@ expect:
 
 
 
-The `type` attribute takes as an input either `number` or `letters`, and defaults to `number`.
+The `type` attribute takes as an input `number`, `letters` or `math`, and defaults to `number`.
 
