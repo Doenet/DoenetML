@@ -34,6 +34,11 @@ Its behavior is similar to a for loop in other programming languages.
 </graph> 
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: point, point, point, point, point, point, point, point, point]"
+```
+
 
 
 A `<repeatForSequence>{:dn}` can be used to generate multiple graphical elements at 
@@ -65,6 +70,22 @@ once when placed within a `<graph>{:dn}`.
   <c>inputs[n]</c> = $inputs[$n]</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] x = Here are your answers: inputs[1] = ＿, inputs[2] = ＿, inputs[n] = ＿"
+    diagnostics:
+        - { level: info, marks: to="$n" }
+        - { level: info, marks: "$inputs[1]" }
+        - { level: info, marks: "$inputs[2]" }
+        - { level: info, marks: "$inputs[$n]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          shows: "[3] x = [], [], [] Here are your answers: inputs[1] = [], inputs[2] = [], inputs[n] = []"
+```
+
 
 
 A `<repeatForSequence>{:dn}` can be used to generate a user-specified number of `<mathInput>{:dn}` 
@@ -88,6 +109,11 @@ using array notation.
   </repeatForSequence>
 </repeatForSequence>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: regularPolygon, regularPolygon, regularPolygon, regularPolygon, regularPolygon, regularPolygon, regularPolygon, regularPolygon, regularPolygon]"
 ```
 
 
@@ -122,6 +148,20 @@ over a combination of sequences with different ranges and steps.
 <p>The <m>n^{th}</m> generated point is: 
   <c>randomPoints[$n]</c> = $randomPoints[$n]
 </p>
+```
+
+```yaml expect
+expect:
+    shows: "[] (Note, more than 10 takes some processing time...) [graph] The generated points are: randomPoints = The n^{th} generated point is: randomPoints[＿] = ＿"
+    diagnostics:
+        - { level: info, marks: to="$n" }
+        - { level: info, marks: "$randomPoints[$n]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] (Note, more than 10 takes some processing time...) [graph: point, point] The generated points are: randomPoints = «p1», «p2» The n^{th} generated point is: randomPoints[2] = «p2»"
 ```
 
 

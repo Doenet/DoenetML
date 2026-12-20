@@ -131,6 +131,42 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a repeatForSequence shows commas, and spaces with displayWithCommas false
+doenetML: |
+    <p><repeatForSequence to="3" valueName="v"><number>$v^2</number>x</repeatForSequence></p>
+    <p><repeatForSequence to="3" valueName="v" displayWithCommas="false"><number>$v^2</number>x</repeatForSequence></p>
+expect: { shows: "1x, 4x, 9x 1x4x9x" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: an error, and the items keep their commas"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+```
+
+```yaml case
+name: asList on a repeat is still read, with a deprecation warning
+doenetML: <p><repeatForSequence to="3" valueName="v" asList="false"><number>$v</number></repeatForSequence></p>
+expect:
+    shows: "123"
+    diagnostics:
+        - { level: warning, marks: asList="false" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+    cells:
+        ref: "#2957"
+        reason: "the deprecation warning marks the whole tag, not the attribute"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: unexpected warning doenet-w0108 at "<repeatForSequence to=\"3\"'
+```
+
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
 
 **Rule.** Where lists and groups nest, each list puts commas between its own items:
@@ -197,6 +233,14 @@ expectedFailures:
         reason: "the error box turns the commas off: `⟦e0002⟧1⟦e0002⟧2`"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: points and vectors in a repeat keep their commas in a paragraph
+doenetML: |
+    <p><repeatForSequence to="2" valueName="v"><point>($v, 2$v)</point></repeatForSequence></p>
+    <p><repeatForSequence to="2" valueName="v"><vector>($v, 2$v)</vector></repeatForSequence></p>
+expect: { shows: "(1, 2), (2, 4) (1, 2), (2, 4)" }
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries
@@ -2179,6 +2223,38 @@ expectedFailures:
         reason: "the brackets are dropped"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a repeat of points in brackets is a tuple of them, and an empty one a blank
+doenetML: |
+    <mathInput name="k" prefill="3"/>
+    <math>(<repeatForSequence from="2" length="$k" valueName="n"><point>($n, 2$n)</point></repeatForSequence>)</math>
+expect: { shows: "[3] ((2, 4), (3, 6), (4, 8))" }
+steps:
+    - do: typeMath
+      name: k
+      value: "1"
+      expect: { shows: "[1] (2, 4)" }
+    - do: typeMath
+      name: k
+      value: "0"
+      expect:
+          shows: "[0] ＿"
+          diagnostics:
+              - { level: info, marks: '<repeatForSequence from="2" length="$k" valueName="n"><point>($n, 2$n)</point></repeatForSequence>' }
+expectedFailures:
+    cells:
+        ref: "#3796"
+        reason: "a <repeatForSequence> inside a math is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>(<repeatForSequence'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math>(<repeatForSequence'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no info at "<repeatForSequence from=\"2\"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math>(<repeatForSequence'
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points

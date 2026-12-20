@@ -1751,10 +1751,50 @@ steps:
       expect: { shows: "3, 2 [graph] (3,4)" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3799"
         reason: 'fixed="false" on the sequence is ignored: the drag leaves the entry, (1, 4)'
         fails:
             - "after step 1 (drag): shows"
+```
+
+```yaml case
+principle: INTERACTION-1.1
+name: an input bound to a sequence's entry snaps back, and follows the entry as the parameters change
+doenetML: |
+    <mathInput name="from" prefill="1"/><mathInput name="step" prefill="2"/>
+    <p><sequence name="s" from="$from" step="$step" to="7"/></p>
+    <mathInput name="a" bindValueTo="$s[1]"/><mathInput name="b" bindValueTo="$s[4]"/>
+expect:
+    shows: "[1] [2] 1, 3, 5, 7 [1] [7]"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+        - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+steps:
+    - do: typeMath
+      name: a
+      value: "21"
+      expect: { shows: "[1] [2] 1, 3, 5, 7 [1] [7]" }
+    - do: typeMath
+      name: from
+      value: "2"
+      expect: { shows: "[2] [2] 2, 4, 6 [2] []" }
+    - do: typeMath
+      name: step
+      value: "1"
+      expect: { shows: "[2] [1] 2, 3, 4, 5, 6, 7 [2] [5]" }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
 ```
 
 ```yaml case
@@ -2003,6 +2043,37 @@ steps:
       expect:
           renders:
               GP: { coords: [1, 2] }
+```
+
+```yaml case
+name: a reference to a repeat's index stays fixed, even written fixed false
+doenetML: |
+    <repeatForSequence name="r" length="2" indexName="i"><number extend="$i" name="ind" fixed="false" /><mathInput name="mi">$ind</mathInput></repeatForSequence>
+    <mathInput name="free"/>
+expect:
+    shows: "1 [1], 2 [2] []"
+    diagnostics:
+        - { level: warning, marks: <mathInput name="mi">$ind</mathInput> }
+steps:
+    - do: typeMath
+      name: r[2].mi
+      value: "7"
+      expect: { shows: "1 [1], 2 [2] []" }
+    - do: typeMath
+      name: free
+      value: "7"
+      expect: { shows: "1 [1], 2 [2] [7]" }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits

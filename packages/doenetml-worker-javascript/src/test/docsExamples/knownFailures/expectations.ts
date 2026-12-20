@@ -49,6 +49,24 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "a number computed from the empty input is NaN, not a blank",
             fails: ["after the load: shows"],
         },
+        "reference/repeatForSequence.mdx#a25c3fdab4": {
+            ref: "#3797",
+            reason: "the info that to is blank marks the whole tag, not the attribute, and stays once it is a number",
+            fails: [
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: unexpected info doenet-i0014 at "<repeatForSequence \\n  name=\\"inputs\\"',
+                'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence \\n  name=\\"inputs\\"',
+            ],
+        },
+        "reference/repeatForSequence.mdx#786699b151": {
+            ref: "#3797",
+            reason: "the info that to is blank marks the whole tag, not the attribute, and stays once it is a number",
+            fails: [
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: unexpected info doenet-i0014 at "<repeatForSequence name=\\"randomPoints\\"',
+                'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence name=\\"randomPoints\\"',
+            ],
+        },
     },
     cells: {
         "reference/answer.mdx#93bc6f4979": {
@@ -1255,6 +1273,49 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "unexpected error cells-unknown-prop at",
                 "after step 2 (submit): shows",
                 "after step 4 (submit): shows",
+            ],
+        },
+        "reference/repeatForSequence.mdx#3a1c4b9290": {
+            ref: "#3608",
+            reason: "a point whose coordinates can't run backward is an info at load",
+            fails: [
+                'after the load: unexpected info cells-request-meets-no-inverse at "<point>(5 cos($v), 5 sin($v))</point>"',
+            ],
+        },
+        "reference/repeatForSequence.mdx#a25c3fdab4": {
+            ref: "#3794, #3075",
+            reason: "$inputs[$n] is refused outside a math, and no info for the blank to or the indices past the end",
+            fails: [
+                "after the load: shows",
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: no info at "$inputs[1]"',
+                'after the load: no info at "$inputs[2]"',
+                'after the load: no info at "$inputs[$n]"',
+                'after the load: unexpected error cells-unsupported at "$inputs[$n]"',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-unsupported at "$inputs[$n]"',
+            ],
+        },
+        "reference/repeatForSequence.mdx#f913f9bc27": {
+            ref: "#2921",
+            reason: "filled on a regular polygon is an unsupported attribute: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<regularPolygon numSides=\\"5\\"',
+            ],
+        },
+        "reference/repeatForSequence.mdx#786699b151": {
+            ref: "#3015, #3794, #3075",
+            reason: "$randomPoints and $randomPoints[$n] are refused, and no info for the blank to or the index",
+            fails: [
+                "after the load: shows",
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: no info at "$randomPoints[$n]"',
+                'after the load: unexpected error cells-uncopyable-type at "$randomPoints"',
+                'after the load: unexpected error cells-unsupported at "$randomPoints[$n]"',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$randomPoints"',
+                'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
             ],
         },
     },

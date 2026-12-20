@@ -1,0 +1,401 @@
+# `<sequence>`
+
+What a `<sequence>` makes: a list of numbers, letters or maths, counted from `from` by `step`,
+toward `to`, or `length` of them, with some values left out (`exclude`). Its cases are run on both
+cores, under `Principle cases > <core> core > tags/sequence.md`; the format is in
+[the tag specs' README](README.md).
+
+What every list does is the principles': its items show separated by commas, and `$s[k]` is its
+k-th entry (LISTS-1.1, LISTS-1.2); a list written as text is split by one rule (LISTS-1.6). What a
+sequence shares with every generated list:
+
+- **The count.** How many values a sequence has, when floating point leaves its count just below a
+  whole number, is the one rule every sequence counts by (CHOICES-2.5): `<sequence>`,
+  `<selectFromSequence>`, `<repeatForSequence>` and `<animateFromSequence>` alike. Its cases are
+  under CHOICES-2.5.
+- **Its entries are fixed** unless `fixed="false"` is written on it or a container of it
+  (INHERITANCE-2.3): a drag or an entry that would change one is refused.
+- **Its display settings** act on its entries, and pass to a reference to one (INHERITANCE-1.8).
+- **A parameter is read as its type** (ATTRIBUTES-1.1): `from="2-5"` is −3, and a parameter that
+  is one reference reads that value as it changes (ATTRIBUTES-1.2).
+
+`<repeatForSequence>` goes over the values a sequence with its attributes would have
+([its spec](repeatForSequence.md)); `<selectFromSequence>` selects from them.
+
+## The values
+
+### sequence.parameters: `from`, `to`, `step` and `length` decide the values
+
+**Statement.** A sequence counts from `from` by `step`. With nothing written, it is the ten
+numbers from 1 to 10. What isn't written is found from what is:
+
+- `from` is 1 and `step` is 1, unless they follow from what is written; without `to`, there are
+  `length` values, 10 by default.
+- With `to`, the values stop at the last one that doesn't go past `to`: `from="-3" to="4.1"` ends
+  at 4. A step that goes away from `to` gives no values, so `from="5" to="1"` has none, and
+  `from="5" to="1" step="-1"` counts down.
+- With `to` and no `from`, the sequence ends at `to`: it has `length` values, or as many as it
+  would have from 1, counted back from `to` by the step (`to="21" step="3"` is 3, 6, …, 21).
+- With `from`, `to` and `length`, the step is what spaces `length` values from `from` to `to`.
+
+How many values there are, where floating point leaves a count just short of a whole number, is
+CHOICES-2.5's rule. A parameter may be an expression, written or through references, and a
+parameter that reads a value that changes, such as an input, follows it.
+
+```yaml case
+name: with nothing written, a sequence is the numbers 1 to 10
+doenetML: <p><sequence/></p>
+expect: { shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10" }
+```
+
+```yaml case
+name: from, step or length alone, with the others from 1 by 1, ten values
+doenetML: <p><sequence from="-4"/></p><p><sequence step="-2"/></p><p><sequence length="5"/></p>
+expect:
+    shows: "-4, -3, -2, -1, 0, 1, 2, 3, 4, 5 1, -1, -3, -5, -7, -9, -11, -13, -15, -17 1, 2, 3, 4, 5"
+```
+
+```yaml case
+name: with from and a step or a length, no to
+doenetML: <p><sequence from="2" step="-4"/></p><p><sequence from="11" length="3"/></p><p><sequence step="5" length="6"/></p><p><sequence from="8" step="-2" length="5"/></p>
+expect:
+    shows: "2, -2, -6, -10, -14, -18, -22, -26, -30, -34 11, 12, 13 1, 6, 11, 16, 21, 26 8, 6, 4, 2, 0"
+```
+
+```yaml case
+name: from and to count by 1, and stop before passing to
+doenetML: <p><sequence from="-3" to="4"/></p><p><sequence from="-3" to="4.1"/></p>
+expect: { shows: "-3, -2, -1, 0, 1, 2, 3, 4 -3, -2, -1, 0, 1, 2, 3, 4" }
+```
+
+```yaml case
+name: with to and no from, the sequence ends at to
+doenetML: <p><sequence to="3"/></p><p><sequence to="21" step="3"/></p><p><sequence to="-8" length="4"/></p><p><sequence to="8" step="-2" length="5"/></p>
+expect: { shows: "1, 2, 3 3, 6, 9, 12, 15, 18, 21 -11, -10, -9, -8 16, 14, 12, 10, 8" }
+```
+
+```yaml case
+name: from, to and step, and a step away from to gives no values
+doenetML: <p>a<sequence from="9" to="2" step="-2"/>b</p><p>c<sequence from="1" to="5" step="-1"/>d</p><p>e<sequence from="5" to="1"/>f</p><p><sequence from="5" to="1" step="-1"/></p>
+expect: { shows: "a9, 7, 5, 3b cd ef 5, 4, 3, 2, 1" }
+```
+
+```yaml case
+name: from, to and length give the step
+doenetML: <p><sequence from="-5" to="5" length="6"/></p>
+expect: { shows: "-5, -3, -1, 1, 3, 5" }
+```
+
+```yaml case
+principle: [ATTRIBUTES-1.1, ATTRIBUTES-1.3]
+name: a parameter may be an expression, written or through references
+doenetML: |
+    <p><sequence from="2-5" to="3+1"/></p>
+    <number name="lo"><min>5 9</min></number><number name="hi"><max>13 2</max></number>
+    <p><sequence from="$lo" to="$hi"/></p>
+expect: { shows: "-3, -2, -1, 0, 1, 2, 3, 4 5 13 5, 6, 7, 8, 9, 10, 11, 12, 13" }
+```
+
+```yaml case
+principle: [ATTRIBUTES-1.2]
+name: a parameter and hide read from inputs follow them
+doenetML: |
+    <mathInput name="n" prefill="2"/><booleanInput name="h"/>
+    <p>a<sequence length="$n" hide="$h"/>b</p>
+expect: { shows: "[2] [false] a1, 2b" }
+steps:
+    - do: typeMath
+      name: n
+      value: "4"
+      expect: { shows: "[4] [false] a1, 2, 3, 4b" }
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[4] [true] ab" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] [true] ab" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[3] [false] a1, 2, 3b" }
+```
+
+### sequence.letters: `type="letters"` counts letters
+
+**Statement.** With `type="letters"`, the values are letters, counted as a column of a spreadsheet
+is named: `a` to `z`, then `aa`, `ab`, …, `az`, `ba`, …. `from` and `to` are letters, read without
+regard to case, and `step` and `length` are numbers, as for numbers; with nothing written, the
+letters are `a` to `j`. The values are lowercase, or uppercase when `from` is (`A` when there is
+no `from`), whatever the case of `to`. Counted back from `to`, a sequence of letters never goes
+before `a`: it has fewer values instead.
+
+```yaml case
+name: with nothing written, the letters a to j
+doenetML: <p><sequence type="letters"/></p>
+expect: { shows: "a, b, c, d, e, f, g, h, i, j" }
+```
+
+```yaml case
+name: the case comes from from, whatever the case of to
+doenetML: <p><sequence type="letters" from="c" to="O" length="5"/></p><p><sequence type="letters" from="Y" to="f" step="-4"/></p><p><sequence type="letters" from="A" to="c"/></p>
+expect: { shows: "c, f, i, l, o Y, U, Q, M, I A, B, C" }
+```
+
+```yaml case
+name: past z come two letters, counted as a spreadsheet's columns
+doenetML: <p><sequence type="letters" from="z" length="3"/></p><p><sequence type="letters" from="aZ" step="3" length="4"/></p>
+expect: { shows: "z, aa, ab az, bc, bf, bi" }
+```
+
+```yaml case
+name: counted back from to, letters never go before a
+doenetML: <p><sequence type="letters" to="q" step="3" length="10"/></p>
+expect: { shows: "b, e, h, k, n, q" }
+```
+
+### sequence.math: `type="math"` counts in maths
+
+**Statement.** With `type="math"`, the values are maths: `from` and `step` may be any expressions,
+and each value is the one before it plus the step, simplified. With `from`, `to` and `length`, the
+step is found as for numbers, as an expression.
+
+```yaml case
+name: the step may be an expression, and is found from from, to and length
+doenetML: <p><sequence type="math" from="x" step="h" length="3"/></p><p><sequence type="math" from="3x" to="3y" length="4"/></p>
+expect: { shows: "x, h + x, 2 h + x 3 x, 2 x + y, x + 2 y, 3 y" }
+```
+
+### sequence.exclude: `exclude` leaves values out
+
+**Statement.** A value equal to one in `exclude` is left out, and the rest keep their order. Numbers
+are equal within the round-off of computing them (`exclude="0.3"` leaves out the 0.3 counted as
+0.1 + 0.1 + 0.1), letters without regard to case, and maths as maths. `exclude` is a list: of
+literals, read as the sequence's type, of expressions, each a value (`exclude="$a $b-$a"`), and of
+references to values, lists or other sequences, each of whose values is left out. It follows what it
+reads, such as an input, as it changes. Leaving every value out leaves none.
+
+```yaml case
+name: values in exclude are left out, numbers within round-off
+doenetML: <p><sequence from="1" to="10" exclude="2 6 0"/></p><p><sequence from=".1" to=".8" step=".1" exclude=".3 .6 .7"/></p><p><sequence from="-1.8" step="0.6" length="6" exclude="0"/></p><p>a<sequence from="1" to="3" exclude="3 1 2"/>b</p>
+expect: { shows: "1, 3, 4, 5, 7, 8, 9, 10 0.1, 0.2, 0.4, 0.5, 0.8 -1.8, -1.2, -0.6, 0.6, 1.2 ab" }
+```
+
+```yaml case
+name: exclude follows an input
+doenetML: <mathInput name="e" prefill="7"/><p><sequence from="1" to="10" exclude="$e 0 6"/></p>
+expect: { shows: "[7] 1, 2, 3, 4, 5, 8, 9, 10" }
+steps:
+    - do: typeMath
+      name: e
+      value: "3"
+      expect: { shows: "[3] 1, 2, 4, 5, 7, 8, 9, 10" }
+    - do: typeMath
+      name: e
+      value: "12"
+      expect: { shows: "[12] 1, 2, 3, 4, 5, 7, 8, 9, 10" }
+    - do: typeMath
+      name: e
+      value: ""
+      expect: { shows: "[] 1, 2, 3, 4, 5, 7, 8, 9, 10" }
+```
+
+```yaml case
+name: letters are left out without regard to case
+doenetML: <textInput name="t" prefill="C"/><p><sequence type="letters" from="a" to="f" exclude="$t E"/></p>
+expect: { shows: "[C] a, b, d, f" }
+steps:
+    - do: typeText
+      name: t
+      value: b
+      expect: { shows: "[b] a, c, d, f" }
+```
+
+```yaml case
+name: maths are left out as maths
+doenetML: <mathInput name="e" prefill="x+x+x"/><p><sequence type="math" from="x" step="x" length="6" exclude="2x $e 6x"/></p><p><sequence type="math" from=".1" to=".8" step=".1" exclude=".3 .6 .7"/></p>
+expect: { shows: "[x + x + x] x, 4 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8" }
+steps:
+    - do: typeMath
+      name: e
+      value: "5x"
+      expect: { shows: "[5 x] x, 3 x, 4 x 0.1, 0.2, 0.4, 0.5, 0.8" }
+expectedFailures:
+    cells:
+        ref: "#3799"
+        reason: "a math sequence whose exclude reads a value is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
+```
+
+```yaml case
+name: exclude takes expressions, lists and other sequences
+doenetML: |
+    <p><sequence name="every3" hide from="2" to="10" step="3"/><sequence from="1" to="10" exclude="$every3 9"/></p>
+    <list name="e1" type="math">4 6</list><list name="e2" type="number">2 8</list><number name="e3">7</number>
+    <p><sequence from="1" to="10" exclude="$e1 $e2 $e3"/></p>
+    <number name="n1">2</number><number name="n2">6</number>
+    <p><sequence from="1" to="10" exclude="$n1 $n2-$n1 $n2/$n1 $n2+1"/></p>
+expect: { shows: "1, 3, 4, 6, 7, 10 4, 6 2, 8 7 1, 3, 5, 9, 10 2 6 1, 5, 6, 8, 9, 10" }
+```
+
+## When a parameter is invalid
+
+### sequence.invalid: an invalid parameter
+
+**Statement.** A parameter the DoenetML shows is invalid, a `length` that isn't a whole number 0 or
+more, a `step` or a `from` that isn't a number in a sequence of numbers, a `from` that isn't
+letters in a sequence of letters, a `type` that isn't `number`, `letters` or `math`, is an error at
+the attribute, and the sequence is made as if it weren't written (DIAGNOSTICS-2.8). A parameter
+that reads a value that can change, such as an input, and is invalid while it holds what it holds
+(blank, or not a number), makes the sequence show nothing, with an info at the attribute
+(DIAGNOSTICS-2.2); once it is valid, the sequence shows its values.
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: an invalid literal parameter is an error at the attribute, and is as if not written
+doenetML: |
+    <p>a<sequence length="-1"/>b</p>
+    <p>c<sequence from="1" to="3" step="x"/>d</p>
+    <p>e<sequence from="y" length="2"/>f</p>
+    <p>g<sequence type="letters" from="1" length="2"/>h</p>
+    <p>i<sequence type="bogus" length="2"/>j</p>
+expect:
+    shows: "a1, 2, 3, 4, 5, 6, 7, 8, 9, 10⟦⟧b c1, 2, 3⟦⟧d e1, 2⟦⟧f ga, b⟦⟧h i1, 2⟦⟧j"
+    diagnostics:
+        - { level: error, marks: length="-1" }
+        - { level: error, marks: step="x" }
+        - { level: error, marks: from="y" }
+        - { level: error, marks: from="1" }
+        - { level: error, marks: type="bogus" }
+expectedFailures:
+    js:
+        ref: "#3798"
+        reason: "each shows nothing, with an info (or, for type, a warning) at the whole tag, and no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "length=\"-1\""'
+            - 'after the load: no error at "step=\"x\""'
+            - 'after the load: no error at "from=\"y\""'
+            - 'after the load: no error at "from=\"1\""'
+            - 'after the load: no error at "type=\"bogus\""'
+            - 'after the load: unexpected info doenet-i0012 at "<sequence length=\"-1\"/>"'
+            - 'after the load: unexpected info doenet-i0013 at "<sequence from=\"1\" to=\"3\" step=\"x\"/>"'
+            - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"y\" length=\"2\"/>"'
+            - 'after the load: unexpected info doenet-i0015 at "<sequence type=\"letters\" from=\"1\"'
+            - 'after the load: unexpected warning doenet-i0048 at "<sequence type=\"bogus\" length=\"2\"/>"'
+    cells:
+        ref: "#3798"
+        reason: "each shows nothing with no diagnostic, but letters from 1, an error at the whole tag in its place"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "length=\"-1\""'
+            - 'after the load: no error at "step=\"x\""'
+            - 'after the load: no error at "from=\"y\""'
+            - 'after the load: no error at "from=\"1\""'
+            - 'after the load: no error at "type=\"bogus\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" from=\"1\"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a parameter from an input shows nothing while it is invalid, with an info
+doenetML: <mathInput name="n"/><p>a<sequence from="2" to="$n"/>b</p>
+expect:
+    shows: "[] ab"
+    diagnostics:
+        - { level: info, marks: to="$n" }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] a2, 3b" }
+    - do: typeMath
+      name: n
+      value: "x"
+      expect:
+          shows: "[x] ab"
+          diagnostics:
+              - { level: info, marks: to="$n" }
+expectedFailures:
+    js:
+        ref: "#3798"
+        reason: "the info marks the whole tag, and stays once the parameter is valid"
+        fails:
+            - 'after the load: no info at "to=\"$n\""'
+            - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$n\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$n\"/>"'
+            - 'after step 2 (typeMath): no info at "to=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$n\"/>"'
+    cells:
+        ref: "#3798"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "to=\"$n\""'
+            - 'after step 2 (typeMath): no info at "to=\"$n\""'
+```
+
+## How it is shown
+
+### sequence.display: entries are shown as numbers are, and the display settings act on them
+
+**Statement.** A sequence's entries are shown rounded as a `<number>` is by default, so
+`from="0" to="1" step="0.1"` shows `0.3` for the value counted as 0.1 + 0.1 + 0.1, which keeps its
+value. `displayDigits`, `displayDecimals` and `padZeros` written on the sequence act on its entries,
+and pass to a reference to one (INHERITANCE-1.8). Its items show separated by commas, or by spaces
+with `displayWithCommas="false"`, which an extend may change (LISTS-1.1, REFERENCES-1.5).
+
+```yaml case
+name: entries are rounded for display only
+doenetML: <sequence name="s" from="0" to="1" step="0.1"/>
+expect:
+    shows: "0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1"
+    references:
+        - { ref: "$s[4]", value: 0.3 }
+        - { ref: $s.numItems, value: 11 }
+expectedFailures:
+    cells:
+        ref: "#3003"
+        reason: "a sequence has no numItems"
+        fails:
+            - "after the load: $s.numItems is"
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: display settings act on the entries and pass to a reference to one
+doenetML: |
+    <p><sequence from="0" to="0.3" step="0.1" displayDecimals="3" padZeros/></p>
+    <sequence name="s" from="0.123456" step="1" length="2" displayDigits="2"/>
+    <p><number>$s[1]</number> $s[2]</p>
+expect: { shows: "0.000, 0.100, 0.200, 0.300 0.12, 1.1 0.12 1.1" }
+expectedFailures:
+    cells:
+        ref: "#3799"
+        reason: "the number made from $s[1] shows 0.123: the sequence's displayDigits doesn't pass to it"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: [LISTS-1.1, REFERENCES-1.5]
+name: displayWithCommas on a sequence and on its extend
+doenetML: |
+    <p><sequence name="s" from="1" to="3"/></p>
+    <p><sequence name="t" from="1" to="3" displayWithCommas="false"/></p>
+    <p><sequence extend="$s" displayWithCommas="false"/></p>
+    <p><sequence extend="$t" displayWithCommas/></p>
+expect: { shows: "1, 2, 3 1 2 3 1 2 3 1, 2, 3" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004, and every sequence shows commas"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
+```
