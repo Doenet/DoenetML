@@ -95,14 +95,13 @@ impl Seal<'_> {
                 branch_of.insert(tpl, (ChoiceId::from_index(ci), b));
             }
         }
-        // Per base key: how many unnamed elements of each type, and how
-        // many made elements, it has so far.
+        // Per base key: how many unnamed elements of each tag, and how
+        // many made elements, it has so far. By tag, as the key writes it:
+        // two types of one tag (a math and a text `<substitute>`) count
+        // together, so their keys differ.
         // A base is (template, the element whose key it is, or ROOT_SCOPE
         // for the template's prefix).
-        // Counted by tag, which the key spells, not by type: two types
-        // may share a tag (a `<list>` holding items is planned as a
-        // `<group>`'s item list), and each needs a key of its own.
-        let mut unnamed: HashMap<(TemplateId, ElemId, &'static str), u32> = HashMap::new();
+        let mut unnamed: HashMap<(TemplateId, ElemId, &str), u32> = HashMap::new();
         let mut made: HashMap<(TemplateId, ElemId), u32> = HashMap::new();
         let mut elem_keys: Vec<Vec<ElemKey>> = Vec::with_capacity(self.templates.len());
         // Templates are made after the template of the element that owns
@@ -410,6 +409,15 @@ mod tests {
         ] {
             assert!(k.iter().any(|x| x == want), "no {want} in {k:?}");
         }
+    }
+
+    // Two unnamed elements of one tag and different types (a math and a
+    // text `<substitute>`) are counted together, so their keys differ.
+    #[test]
+    fn two_types_of_one_tag_have_different_keys() {
+        let k = keys(r#"<substitute>x</substitute><substitute type="text">a</substitute>"#);
+        assert!(k.iter().any(|x| x == "substitute#1"), "{k:?}");
+        assert!(k.iter().any(|x| x == "substitute#2"), "{k:?}");
     }
 
     // A name two elements under one named ancestor carry names neither.

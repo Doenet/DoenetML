@@ -10,14 +10,34 @@ import { describe, expect, it } from "vitest";
 import { tagsDocsDir } from "./docHeadings";
 import { principles } from "./registry";
 import {
+    checkScreeningCoverage,
     checkScreeningRecord,
+    NOT_SCREENED,
     readFormatFeatures,
+    readUnscreened,
     testsInSource,
     type ScreeningContext,
+    type ScreeningCoverageInput,
 } from "./screening";
 import { readCaseFiles } from "./specCases";
 
 const screeningDir = path.join(tagsDocsDir, "screening");
+/** The allowlist of test files not yet screened. */
+const unscreenedFile = path.join(screeningDir, "not-yet-screened.txt");
+/** `src/test/`, from which the allowlist names test files. */
+const testDir = path.resolve(import.meta.dirname, "..");
+
+/** Every `*.test.ts` and `*.test.tsx` under `dir`. */
+function testFilesUnder(dir: string): string[] {
+    return fs
+        .readdirSync(dir, { withFileTypes: true })
+        .flatMap((entry) => {
+            const file = path.join(dir, entry.name);
+            if (entry.isDirectory()) return testFilesUnder(file);
+            return /\.test\.tsx?$/.test(entry.name) ? [file] : [];
+        })
+        .sort();
+}
 
 /** The names of the cases that check each id, from every spec file. */
 function caseNames(): Map<string, Set<string>> {
@@ -57,6 +77,30 @@ describe("The screening records", () => {
     it("finds the records and the README's format features", () => {
         expect(records).toContain("point.md");
         expect(repoContext.features.length).toBeGreaterThan(3);
+    });
+
+    const unscreenedText = fs.readFileSync(unscreenedFile, "utf8");
+    const unscreenedCount = readUnscreened(unscreenedText).length;
+    it(`every test is listed in one record, but the ${unscreenedCount} files not yet screened`, () => {
+        expect(
+            checkScreeningCoverage({
+                testDir,
+                testFiles: testFilesUnder(testDir),
+                notScreened: NOT_SCREENED,
+                unscreened: {
+                    name: path.basename(unscreenedFile),
+                    text: unscreenedText,
+                },
+                records: records.map((r) => ({
+                    path: path.join(screeningDir, r),
+                    markdown: fs.readFileSync(
+                        path.join(screeningDir, r),
+                        "utf8",
+                    ),
+                })),
+                readTestFile: repoContext.readTestFile,
+            }),
+        ).eqls([]);
     });
 
     for (const record of records) {
@@ -489,5 +533,186 @@ describe("The screening check (fixtures)", () => {
                 header.filter((l) => !l.startsWith("## ")),
             ).join("\n"),
         ).toMatch(/a row outside a section/);
+    });
+});
+
+describe("The coverage check (fixtures)", () => {
+    const testDir = "/repo/src/test";
+    const recordDir = "/repo/docs/tags/screening";
+    const sources: Record<string, string> = {
+        "tagSpecific/a.test.ts": [
+            'import { it } from "vitest";', // 1
+            'it("one", async () => {});', // 2
+            'it("two", async () => {});', // 3
+        ].join("\n"),
+        "tagSpecific/b.test.ts": 'it("bee", async () => {});',
+        "copying/c.test.ts": 'it("sea", async () => {});',
+        "tools/d.test.ts": 'it("dee", async () => {});',
+        "e.test.ts": 'it("e", async () => {});',
+    };
+    const link = (file: string) =>
+        `[\`${path.basename(file)}\`](../../../src/test/${file})`;
+    /** A record covering `file`, with a row for each of `rows`. */
+    function record(file: string, rows: [number, string][]) {
+        return [
+            "# Screening",
+            "",
+            "**Covers:**",
+            "",
+            `- ${link(file)}`,
+            "",
+            `## ${link(file)}`,
+            "",
+            "| Line | Test | Sorted as | Where | Why | Tagged with |",
+            "| ---- | ---- | --------- | ----- | --- | ----------- |",
+            ...rows.map(
+                ([line, name]) =>
+                    `| ${line} | ${name} | JavaScript internals |  | why |  |`,
+            ),
+        ].join("\n");
+    }
+    const aRecord = {
+        path: `${recordDir}/a.md`,
+        markdown: record("tagSpecific/a.test.ts", [
+            [2, "one"],
+            [3, "two"],
+        ]),
+    };
+    const base: ScreeningCoverageInput = {
+        testDir,
+        testFiles: Object.keys(sources).map((f) => `${testDir}/${f}`),
+        notScreened: [
+            { path: "tools/", why: "a tool" },
+            { path: "e.test.ts", why: "a file" },
+        ],
+        unscreened: {
+            name: "list.txt",
+            text: "# a comment\n\ntagSpecific/b.test.ts\ncopying/c.test.ts\n",
+        },
+        records: [aRecord],
+        readTestFile: (file) => sources[path.relative(testDir, file)],
+    };
+    const check = (changes: Partial<ScreeningCoverageInput> = {}) =>
+        checkScreeningCoverage({ ...base, ...changes });
+    const list = (text: string) => ({ name: "list.txt", text });
+
+    it("reads the allowlist, skipping blank lines and comments", () => {
+        expect(readUnscreened(base.unscreened.text)).eqls([
+            { file: "tagSpecific/b.test.ts", line: 3 },
+            { file: "copying/c.test.ts", line: 4 },
+        ]);
+    });
+
+    it("passes when every covered file has a record or is on the list", () => {
+        expect(check()).eqls([]);
+    });
+
+    it("fails a covered file with no record that isn't on the list", () => {
+        expect(check({ unscreened: list("tagSpecific/b.test.ts") })).eqls([
+            "copying/c.test.ts has no screening record and isn't on list.txt",
+        ]);
+    });
+
+    it("leaves out a file or folder NOT_SCREENED names, and fails a name of nothing", () => {
+        expect(check({ notScreened: [{ path: "e.test.ts", why: "" }] })).eqls([
+            "tools/d.test.ts has no screening record and isn't on list.txt",
+        ]);
+        expect(
+            check({
+                notScreened: [
+                    ...base.notScreened,
+                    { path: "gone/", why: "" },
+                    { path: "gone.test.ts", why: "" },
+                ],
+            }),
+        ).eqls([
+            "NOT_SCREENED names gone/, which is no test file or folder of test files",
+            "NOT_SCREENED names gone.test.ts, which is no test file or folder of test files",
+        ]);
+    });
+
+    it("fails a test of a recorded file that no record lists", () => {
+        expect(
+            check({
+                records: [
+                    {
+                        ...aRecord,
+                        markdown: record("tagSpecific/a.test.ts", [[2, "one"]]),
+                    },
+                ],
+            }),
+        ).eqls([
+            'tagSpecific/a.test.ts:3: the test "two" is listed in no record',
+        ]);
+    });
+
+    it("fails a test listed in two records", () => {
+        expect(
+            check({
+                records: [
+                    aRecord,
+                    {
+                        path: `${recordDir}/a-more.md`,
+                        markdown: record("tagSpecific/a.test.ts", [[3, "two"]]),
+                    },
+                ],
+            }),
+        ).eqls([
+            'tagSpecific/a.test.ts:3: the test "two" is listed in 2 records (a.md, a-more.md), not one',
+        ]);
+    });
+
+    it("fails a file on the list that has a record", () => {
+        expect(
+            check({
+                unscreened: list(
+                    "tagSpecific/a.test.ts\ntagSpecific/b.test.ts\ncopying/c.test.ts",
+                ),
+            }),
+        ).eqls([
+            "list.txt:1: tagSpecific/a.test.ts has a record (a.md), so it leaves the list",
+        ]);
+    });
+
+    it("fails a line of the list that is no test file, needs no record, or is there twice", () => {
+        expect(
+            check({
+                unscreened: list(
+                    "tagSpecific/b.test.ts\ncopying/c.test.ts\ntagSpecific/gone.test.ts\ntools/d.test.ts\ncopying/c.test.ts",
+                ),
+            }),
+        ).eqls([
+            "list.txt:3: tagSpecific/gone.test.ts is no test file",
+            "list.txt:4: tools/d.test.ts needs no record (NOT_SCREENED), so it isn't listed",
+            "list.txt:5: copying/c.test.ts is listed twice (line 2 too)",
+        ]);
+    });
+
+    it("fails a record of a file that needs none", () => {
+        expect(
+            check({
+                records: [
+                    aRecord,
+                    {
+                        path: `${recordDir}/d.md`,
+                        markdown: record("tools/d.test.ts", [[1, "dee"]]),
+                    },
+                ],
+            }),
+        ).eqls([
+            "d.md: covers tools/d.test.ts, which needs no record (NOT_SCREENED)",
+        ]);
+    });
+
+    it("reads a .tsx file's JSX as JSX, not as code", () => {
+        const source = [
+            'it("renders", () => {', // 1
+            '    const x = <p>it("inside the JSX", f)</p>;', // 2
+            "});", // 3
+            'it("after the JSX", () => {});', // 4
+        ].join("\n");
+        expect(
+            testsInSource(source, "x.test.tsx").tests.map((t) => t.name),
+        ).eqls(["renders", "after the JSX"]);
     });
 });

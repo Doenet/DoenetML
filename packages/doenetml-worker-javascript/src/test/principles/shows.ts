@@ -6,7 +6,9 @@
  *
  * - Text is as written. A value shows its text, `＿` for a blank. An
  *   operator (`<variance>`, `<and>`, `<pluralize>`) is a value, and so is
- *   a `<derivative>`, a function drawn as its formula.
+ *   a function (`<function>`, `<derivative>`), drawn as its formula, and
+ *   any other element drawn as math (`<interval>`, `<atom>`, a `<line>`
+ *   outside a graph).
  * - A list the JavaScript core wraps as one element (`asList`, around a
  *   composite's items) shows its children with `, ` between them, as its
  *   renderer draws them; the cells core sends those commas as text.
@@ -49,8 +51,12 @@ const OPAQUE = new Set(["answer"]);
 /** Elements that show a value: its text, from the props a renderer draws.
  * An operator is one (`<variance>`, `<and>`, `<pluralize>`): the cores name
  * its element by its tag and send its value as a math's, a boolean's or a
- * text's. A `<derivative>` is a function, sent as a math is: its formula. */
-const VALUES = new Set([
+ * text's. A function is one too (`<function>`, `<derivative>`), sent as a
+ * math is: its formula (the cells core sends a `<function>` with none,
+ * #3645, so it is a blank). Every element the prototype's renderer map
+ * draws in text as a value (a math, a number, a boolean, a text, an angle
+ * or a point) is here, or in `NOT_VALUES` (`shows.test.ts` checks it). */
+export const VALUES = new Set([
     "math",
     "matrix",
     "m",
@@ -95,8 +101,30 @@ const VALUES = new Set([
     "convertSetToList",
     "extractMath",
     "evaluate",
-    // An operator whose value is a function, drawn as its formula.
+    // Functions, and operators whose value is a function, drawn as a
+    // formula.
+    "function",
+    "piecewiseFunction",
     "derivative",
+    "clampFunction",
+    "wrapFunctionPeriodic",
+    // Other math: an interval, a set of reals, the math an element is
+    // written as (a line outside a graph is its equation, a substitute
+    // over math is its result, a system of ODEs is its equations and a
+    // right-hand side its formula), and a tuple (the cells core's iterate
+    // of a `<functionIterates>`).
+    "interval",
+    "subsetOfReals",
+    "line",
+    "substitute",
+    "odeSystem",
+    "rightHandSide",
+    "tuple",
+    // Chemistry, drawn as math notation.
+    "atom",
+    "ion",
+    "ionicCompound",
+    "electronConfiguration",
     // Operators whose value is a boolean.
     "and",
     "or",
@@ -115,6 +143,10 @@ const VALUES = new Set([
     "intComma",
     "extractMathOperator",
 ]);
+
+/** Elements the prototype's renderer map draws in text as a value that
+ * `shows` deliberately does not read as one, each with why. None now. */
+export const NOT_VALUES = new Map<string, string>();
 
 /** Elements that draw nothing. */
 const NOT_DRAWN = new Set(["setup"]);

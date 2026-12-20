@@ -399,7 +399,7 @@ with its properties in the schema, not an entry name.
 |---|---|
 | `<point name="P">(2,3)</point><p>$P.xs[2] $P[2] $P.y</p>` | shows `(2, 3) 3 3 3` |
 | `<graph><polygon name="g" vertices="(1,2) (3,4) (5,0)"/></graph><p>$g.vertices[2]</p>` | shows `[graph] (3, 4)` |
-| `<function name="f">x^2-2x</function><p>$f.minima[1]</p>` | shows `(1, -1)` |
+| `<setup><function name="f">x^2-2x</function></setup><p>$f.minima[1]</p>` | shows `(1, -1)` |
 | `<point name="P">(2,3)</point><p>$P.x1 $P.x2</p>` | on the JavaScript core, shows `(2, 3) 2 3`, with a warning at `$P.x1` and one at `$P.x2`, each suggesting the index form |
 
 **Exceptions.**
@@ -456,7 +456,7 @@ expectedFailures:
 ```yaml case
 principle: NAMES-1.3
 name: an index reaches a function's minima
-doenetML: <function name="f">x^2-2x</function><p>$f.minima[1]</p>
+doenetML: <setup><function name="f">x^2-2x</function></setup><p>$f.minima[1]</p>
 expect:
     shows: "(1, -1)"
 ```

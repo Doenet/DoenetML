@@ -122,10 +122,17 @@ export interface DoenetDocument {
      * Ask for new values of public properties, in one tick. A property
      * not in its element's `writable` is refused, and so is a whole write
      * its entry marks `whole: false`, or a write of one item its `items`
-     * leave out.
+     * leave out. A math may be given as `{ latex }`, the LaTeX a math
+     * input's editor holds, read as the input reads it (#3597): on a
+     * `<mathInput>`'s `value` it is typed and entered, as Enter enters it;
+     * on the `immediateValue` of one bound to a number, which has no edit,
+     * it changes nothing.
      */
     request(changes: PropChange[]): CallResult;
-    /** Submit one answer, or every answer. */
+    /**
+     * Submit one answer, every answer, or the answers of a container with
+     * section-wide check work, as its check-work button does.
+     */
     submit(answer?: ComponentIdx): CallResult;
     /**
      * Fire a button, a `<callAction>`, a `<triggerSet>`, an

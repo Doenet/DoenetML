@@ -24,6 +24,23 @@ export type Effect =
      * on (ADR 0042). */
     | { kind: "act"; component: number; action: string; args?: number[] };
 
+/** The expression a math input makes of the LaTeX its editor holds
+ * (#3359): parsed by the core with the input's options, and the blank
+ * when it does not parse, as the current core makes it. One code path
+ * for a keystroke here and for the core API's math given as LaTeX
+ * (#3597). */
+export function parseTypedLatex(
+    core: { parse_math_latex_for(input: number, latex: string): number },
+    c: number,
+    latex: string,
+): number {
+    try {
+        return core.parse_math_latex_for(c, latex);
+    } catch {
+        return core.parse_math_latex_for(c, "");
+    }
+}
+
 type Resolver = (
     table: CellsTable,
     component: number,
@@ -269,8 +286,9 @@ const DIVISION: Record<string, Resolver> = {
 };
 
 /** Whether math input `c` is bound to a number: its expression a
- * constant, and what is typed is requested on its value as a number. */
-function boundToNumber(t: CellsTable, c: number): boolean {
+ * constant, and what is typed is requested on its value as a number. The
+ * core API asks it too. */
+export function boundToNumber(t: CellsTable, c: number): boolean {
     const expr = cellOf(t, c, "expr");
     return (
         t.core.cell_holds(expr) !== "math" ||
@@ -516,15 +534,15 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             const base = t.value(cellOf(t, c, "expr"));
             if (boundToNumber(t, c)) {
                 t._typedLatex.set(c, { latex, handle: NaN, base });
+                t._typedChanged.add(c);
+                t.core.view_type_latex(c, latex, NaN, base);
                 return { kind: "none" };
             }
-            let handle: number;
-            try {
-                handle = t.core.parse_math_latex_for(c, latex);
-            } catch {
-                handle = t.core.parse_math_latex_for(c, "");
-            }
+            const handle = parseTypedLatex(t.core, c, latex);
             t._typedLatex.set(c, { latex, handle, base });
+            t._typedChanged.add(c);
+            // The core's view shows it too (ADR 0120, step 5).
+            t.core.view_type_latex(c, latex, handle, base);
             return {
                 kind: "act",
                 component: c,
@@ -541,6 +559,8 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
                 if (t.componentType(c) !== "mathInput") return { kind: "none" };
                 const typed = t._typedLatex.get(c);
                 t._typedLatex.delete(c);
+                t._typedChanged.add(c);
+                t.core.view_type_latex(c, undefined, NaN, NaN);
                 if (!boundToNumber(t, c)) {
                     return { kind: "act", component: c, action: "updateValue" };
                 }
