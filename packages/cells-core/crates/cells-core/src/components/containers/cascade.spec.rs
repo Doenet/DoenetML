@@ -146,16 +146,16 @@ spec! {
                   <p>$d.sectionNumber</p>"#;
         expect {
             "a.sectionNumber" = "1.1", "b.sectionNumber" = "1.2", "d.sectionNumber" = "1.3",
-            "x.sectionNumber" = "4", "e.sectionNumber" = "1.5", "c.numCompleted" = 0,
+            "x.sectionNumber" = "1", "e.sectionNumber" = "1.4", "c.numCompleted" = 0,
         }
         request { "m2.expr" = "2" }
         act("a2", "submitAnswer")
-        expect { "d.sectionNumber" = "1.3", "x.sectionNumber" = "4", "c.numCompleted" = 1 }
+        expect { "d.sectionNumber" = "1.3", "x.sectionNumber" = "1", "c.numCompleted" = 1 }
         request { "m3.expr" = "3" }
         act("a3", "submitAnswer")
         expect {
             "a.sectionNumber" = "1.1", "b.sectionNumber" = "1.2", "d.sectionNumber" = "1.3",
-            "x.sectionNumber" = "4", "e.sectionNumber" = "1.5", "c.numCompleted" = 3,
+            "x.sectionNumber" = "1", "e.sectionNumber" = "1.4", "c.numCompleted" = 3,
         }
     }
 

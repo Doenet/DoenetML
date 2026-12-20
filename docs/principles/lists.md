@@ -574,12 +574,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "`$l.text` is the list's text, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$l.text"'
 ```
 
 ```yaml case
@@ -644,12 +638,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "$l.numComponents is the count, 3, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$l.numComponents"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -845,12 +833,6 @@ expect: { shows: "1, 2.5, 3" }
 name: values with a numerical value come first, by value; the rest by text
 doenetML: <sort><math>b</math><number>10</number><math>a</math><math>2</math></sort>
 expect: { shows: "2, 10, a, b" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a number and maths are compared by text"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1907,11 +1889,11 @@ expect: { shows: "(1, 2), (3, 4) 1, 2, 3, 4" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index (`$g[1].list`): cells-path-too-deep"
+        reason: "an index into the list reaches the <math> written in it, which has no list property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$g[1].list"'
-            - 'after the load: unexpected error cells-path-too-deep at "$g[2].list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
 ```
 
 ```yaml case
@@ -2448,13 +2430,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$r"'
-    cells:
-        ref: "#3163"
-        reason: "an error for another reason: the repeat has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$r"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r</list>"'
 ```
 
 ```yaml case
@@ -2471,13 +2446,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$r"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <list>, for another reason: the repeat has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$r"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r</list>"'
 ```
 
 ```yaml case
@@ -2940,7 +2908,7 @@ expect: { shows: "2 1, 2" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a hidden entry is drawn"
+        reason: "$l[1] of a hidden entry is placed as a value, which shows"
         fails:
             - "after the load: shows"
 ```
@@ -2960,7 +2928,7 @@ expect: { shows: "y y (x, y)" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a hidden entry is drawn; brackets are dropped"
+        reason: "the brackets around the list are dropped: ($l) shows x, y"
         fails:
             - "after the load: shows"
 ```
@@ -2970,12 +2938,6 @@ principle: INHERITANCE-1.5
 name: a collect's hide=false doesn't reveal a hidden source
 doenetML: <collect componentType="math" from="$g" hide="false"/><group name="g"><math hide>x</math><math>y</math></group>
 expect: { shows: y y }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the hidden source is shown"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3030,12 +2992,11 @@ expect: { shows: y true true false }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index is not supported"
+        reason: "$l[1].hide is the entry's own, but there is no hidden property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[2].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[1].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[2].hidden"'
 ```
 
 ```yaml case
@@ -3045,11 +3006,10 @@ expect: { shows: false true }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index is not supported"
+        reason: "$l[1].hide is the entry's own, but there is no hidden property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[1].hidden"'
 ```
 
 ```yaml case
@@ -3080,14 +3040,6 @@ expectedFailures:
         reason: "the change does nothing"
         fails:
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3163"
-        reason: "a property after an index is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$l[1].hide"'
 ```
 
 ---

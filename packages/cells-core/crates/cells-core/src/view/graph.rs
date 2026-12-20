@@ -422,7 +422,11 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ]);
     }
     let decimals = r.doc.attr_through(c, "displayDecimals");
-    let in_degrees = flag(r.doc, c, "inDegrees");
+    // Read through a reference, so `$a` shows as its angle does.
+    let in_degrees = r
+        .doc
+        .attr_through(c, "inDegrees")
+        .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
     let expr_prop = if in_degrees {
         "degreesExpr"
     } else {
@@ -702,6 +706,45 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         out.insert(name.into(), r.bool(c, name).into());
     }
     out.insert("grid".into(), grid);
+}
+
+/// The graphical types whose label is drawn in a graph (#3344), as the
+/// bridge sends it beside each one's own props; a point sends its own.
+pub(crate) const GRAPH_LABELED: &[&str] = &[
+    "line",
+    "lineSegment",
+    "ray",
+    "vector",
+    "circle",
+    "polygon",
+    "polyline",
+    "triangle",
+    "rectangle",
+    "regularPolygon",
+    "angle",
+    "curve",
+    "function",
+    "regionBetweenCurves",
+    "regionBetweenCurveXAxis",
+];
+
+/// What a graphical object sends of its label in a graph, as the bridge's
+/// `graphLabelProps`: its text, whether it holds LaTeX, where it sits (its
+/// rendered `labelPosition`, where it has one), and whether it takes its
+/// color.
+pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let text = label(r, c);
+    let mut out = props([
+        ("labelHasLatex", label_has_latex(&text).into()),
+        ("labelForGraph", text.into()),
+    ]);
+    if prop_cell(r.doc, c, "labelPosition").is_some() && !r.missing(c, "labelPosition") {
+        out.insert("labelPosition".into(), r.text(c, "labelPosition").into());
+    }
+    if flag(r.doc, c, "applyStyleToLabel") {
+        out.insert("applyStyleToLabel".into(), true.into());
+    }
+    out
 }
 
 #[cfg(test)]

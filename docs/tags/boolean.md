@@ -340,6 +340,31 @@ expectedFailures:
             - "after the load: unexpected error cells-unsupported at"
 ```
 
+```yaml case
+name: a choice input's text compared with a number written beside it and with a text
+doenetML: |
+    <choiceInput name="c"><choice>1</choice><choice>2</choice><choice>three</choice><choice>four</choice></choiceInput>
+    <p><boolean>$c = 1</boolean> <boolean>$c = <text>2</text></boolean> <boolean>$c = three</boolean> <boolean>$c = <text>four</text></boolean></p>
+expect: { shows: "[] false false false false" }
+steps:
+    - do: choose
+      name: c
+      text: "1"
+      expect: { shows: "[1] true false false false" }
+    - do: choose
+      name: c
+      text: "2"
+      expect: { shows: "[2] false true false false" }
+    - do: choose
+      name: c
+      text: three
+      expect: { shows: "[three] false false true false" }
+    - do: choose
+      name: c
+      text: four
+      expect: { shows: "[four] false false false true" }
+```
+
 ### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule
 
 **Statement.** The sides of a comparison of maths are maths, so a blank written in one follows

@@ -4,7 +4,7 @@
 import type { KnownFailure } from "./knownFailure";
 
 export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
-    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (238)
+    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (239)
     "concepts/references.mdx#7860ba108f": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <group> in this core: nothing reads it, so the tag is made without it",
@@ -45,57 +45,57 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'displayClosedSwatches' is not supported on <legend> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer1.mdx#2ef530d298": {
+    "reference/answer.mdx#0e5abc8a4b": {
+        ref: "#2983",
+        reason: "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'",
+    },
+    "reference/answer.mdx#2ef530d298": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2a.mdx#628537f9b4": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#93772d3103": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'inline' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#ce58fce52c": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#d40db3d543": {
-        ref: "#2982",
-        reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#f16e2051ae": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2b.mdx#352d29a931": {
+    "reference/answer.mdx#352d29a931": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2b.mdx#58fdb52773": {
+    "reference/answer.mdx#58fdb52773": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'displayDigitsForResponses' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2b.mdx#809bd81c43": {
+    "reference/answer.mdx#6c9e2b18b1": {
+        ref: "#3001",
+        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#72315f3549": {
+        ref: "#2991",
+        reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#809bd81c43": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'displayDigitsForCreditAchieved' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2b.mdx#b975f26c65": {
+    "reference/answer.mdx#93772d3103": {
+        ref: "#2991",
+        reason: "cells-unsupported-attribute: attribute 'inline' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#b975f26c65": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer3.mdx#72315f3549": {
+    "reference/answer.mdx#ce58fce52c": {
+        ref: "#2991",
+        reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#d40db3d543": {
+        ref: "#2982",
+        reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#e85e7d8e35": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer3.mdx#e85e7d8e35": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer4.mdx#0e5abc8a4b": {
-        ref: "#2983",
-        reason: "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'",
+    "reference/answer.mdx#90e0e391b4": {
+        ref: "#3001",
+        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/aside.mdx#6885738138": {
         ref: "#3163",
@@ -113,7 +113,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'name' is not supported on <attractToGrid> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/award2a.mdx#bc30f86ee2": {
+    "reference/award.mdx#aca00e6c9b": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
     },
@@ -225,23 +225,23 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/choice.mdx#52ffa6651b": {
+    "reference/choice.mdx#27deb487d7": {
+        ref: "#3693",
+        reason: "cells-unsupported-attribute: attribute 'preSelect' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/choice.mdx#982a57dbc9": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/choice.mdx#8ea821045d": {
-        ref: "#2995",
-        reason: "cells-unsupported-attribute: attribute 'preSelect' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/choiceInput.mdx#613e33c687": {
-        ref: "#2995",
-        reason: "cells-unsupported-attribute: attribute 'bindValueTo' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/choiceInput.mdx#aa76e1f397": {
+    "reference/choiceInput.mdx#342e344ce8": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/choiceInput.mdx#ccf75c2fb0": {
+    "reference/choiceInput.mdx#463bb80c2a": {
+        ref: "#2995",
+        reason: "cells-unsupported-attribute: attribute 'bindValueTo' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/choiceInput.mdx#b32cbdf077": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
     },
@@ -293,25 +293,25 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2999",
         reason: "cells-unsupported-attribute: attribute 'extrapolateBackward' is not supported on <curve> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/curve2.mdx#6a0c0fa618": {
+    "reference/curve.mdx#5865fc9a27": {
+        ref: "#2982",
+        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <controlVectors> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/curve.mdx#6a0c0fa618": {
         ref: "#2999",
         reason: "cells-unsupported-attribute: attribute 'alwaysVisible' is not supported on <bezierControls> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/curve2.mdx#84a304c151": {
+    "reference/curve.mdx#84a304c151": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <curve> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/curve2.mdx#90d75cc2a8": {
+    "reference/curve.mdx#90d75cc2a8": {
         ref: "#2999",
         reason: "cells-unsupported-attribute: attribute 'draggable' is not supported on <curve> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/curve2.mdx#c78832cfa9": {
+    "reference/curve.mdx#c78832cfa9": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <curve> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/curve3.mdx#5865fc9a27": {
-        ref: "#2982",
-        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <controlVectors> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/derivative.mdx#42c8345079": {
         ref: "#2998",
@@ -357,7 +357,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2996",
         reason: "cells-unsupported-attribute: attribute 'minComponentWidth' is not supported on <fractionInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/function3.mdx#6ee866a340": {
+    "reference/function.mdx#6ee866a340": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <function> in this core: nothing reads it, so the tag is made without it",
     },
@@ -365,31 +365,31 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/graph.mdx#273bc59884": {
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/graph.mdx#3ba47facd5": {
+        ref: "#3000",
+        reason: "cells-unsupported-attribute: attribute 'decorative' is not supported on <graph> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/graph.mdx#8069bd4ed1": {
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/graph.mdx#8e8a2d17e1": {
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/graph.mdx#e0c235a51c": {
+        ref: "#3000",
+        reason: "cells-unsupported-attribute: attribute 'xTickScaleFactor' is not supported on <graph> in this core: nothing reads it, so the tag is made without it",
+    },
     "reference/graph.mdx#f804fe76fa": {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/graph2.mdx#273bc59884": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/graph2.mdx#3ba47facd5": {
-        ref: "#3000",
-        reason: "cells-unsupported-attribute: attribute 'decorative' is not supported on <graph> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/graph2.mdx#8069bd4ed1": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/graph2.mdx#8e8a2d17e1": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/graph2.mdx#e0c235a51c": {
-        ref: "#3000",
-        reason: "cells-unsupported-attribute: attribute 'xTickScaleFactor' is not supported on <graph> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/graph2.mdx#f9b77c06e2": {
+    "reference/graph.mdx#f9b77c06e2": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
     },
@@ -541,7 +541,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <polygon> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/math2.mdx#56900949c6": {
+    "reference/math.mdx#56900949c6": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'referencesAreFunctionSymbols' is not supported on <math> in this core: nothing reads it, so the tag is made without it",
     },
@@ -733,27 +733,27 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/regularPolygon.mdx#232af684e9": {
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/regularPolygon.mdx#6e75f1d89f": {
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
+    },
     "reference/regularPolygon.mdx#8fed945d8c": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/regularPolygon2.mdx#232af684e9": {
+    "reference/regularPolygon.mdx#97550df4b6": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/regularPolygon2.mdx#6e75f1d89f": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/regularPolygon2.mdx#97550df4b6": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/regularPolygon2.mdx#cd4d769b82": {
+    "reference/regularPolygon.mdx#cd4d769b82": {
         ref: "#2982",
         reason: "cells-unknown-prop: component 'fixLocationTri' has no prop 'hide'",
     },
-    "reference/regularPolygon2.mdx#f6b54a31c9": {
+    "reference/regularPolygon.mdx#f6b54a31c9": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
     },
@@ -961,7 +961,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (137)
+    // error cells-unknown-prop: component '…' has no prop '…' (139)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -986,17 +986,21 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2977",
         reason: "doenet-e0002: unsupported tag <animateFromSequence>",
     },
-    "reference/answer3.mdx#2379656f86": {
-        ref: "#3163",
+    "reference/answer.mdx#2379656f86": {
+        ref: "#2991",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numSubmittedResponses'",
     },
-    "reference/answer3.mdx#299c403431": {
-        ref: "#3163",
+    "reference/answer.mdx#299c403431": {
+        ref: "#2991",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
     },
-    "reference/answer3.mdx#3df1acec3f": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    "reference/answer.mdx#60c21927bd": {
+        ref: "#2991",
+        reason: "cells-unknown-prop: component 'ans' has no prop 'feedbacks'",
+    },
+    "reference/answer.mdx#44b9083d12": {
+        ref: "#2991",
+        reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
     },
     "reference/asList.mdx#4f08f112d7": {
         ref: "#3163",
@@ -1006,25 +1010,29 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'al' has no prop 'latex'",
     },
-    "reference/award2b.mdx#5563d3bef2": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    "reference/award.mdx#07f1e7ea1b": {
+        ref: "#2991",
+        reason: "cells-unknown-prop: component 'ans' has no prop 'numResponses'",
     },
-    "reference/award2b.mdx#f5b18be343": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackCodes' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/award3.mdx#550e895842": {
-        ref: "#3163",
+    "reference/award.mdx#28dfaca525": {
+        ref: "#3761",
         reason: "cells-unknown-prop: component 'aw1' has no prop 'creditAchieved'",
     },
-    "reference/award3.mdx#cfff0edcf8": {
+    "reference/award.mdx#5563d3bef2": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/award3.mdx#d92c804de9": {
+    "reference/award.mdx#cfff0edcf8": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/award.mdx#d92c804de9": {
+        ref: "#2993",
+        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/award.mdx#f5b18be343": {
+        ref: "#2993",
+        reason: "cells-unsupported-attribute: attribute 'feedbackCodes' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/bestFitLine.mdx#2fc40efb28": {
         ref: "#3163",
@@ -1087,23 +1095,23 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'c1' has no prop 'colSpan': presentation read as a prop waits on the attribute echo",
     },
     "reference/choice.mdx#3c7f5483e4": {
-        ref: "#3163",
+        ref: "#3693",
         reason: "cells-unknown-prop: component 'c1' has no prop 'math'",
     },
-    "reference/choice.mdx#7a0c1bb3f3": {
-        ref: "#3163",
+    "reference/choice.mdx#a5d49e27b4": {
+        ref: "#3755",
         reason: "cells-unknown-prop: component 'c1' has no prop 'submitted'",
     },
     "reference/choiceInput.mdx#7e6f8c35a8": {
-        ref: "#3163",
+        ref: "#2995",
         reason: "cells-unknown-prop: component 'question1' has no prop 'numChoices'",
     },
     "reference/choiceInput.mdx#ba2d7289b9": {
-        ref: "#3163",
+        ref: "#2995",
         reason: "cells-unknown-prop: component 'question1' has no prop 'choiceMaths'",
     },
     "reference/choiceInput.mdx#dc8339258e": {
-        ref: "#3163",
+        ref: "#2995",
         reason: "cells-unknown-prop: component 'question1' has no prop 'choiceTexts'",
     },
     "reference/circle.mdx#bd7aa0f657": {
@@ -1130,31 +1138,31 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'circ' has no prop 'styleDescriptionWithNoun'",
     },
-    "reference/curve3.mdx#414e5f79a4": {
+    "reference/curve.mdx#414e5f79a4": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'curve1' has no prop 'curvatureChangePoints'",
     },
-    "reference/curve3.mdx#4655ab4c12": {
+    "reference/curve.mdx#4655ab4c12": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'curve1' has no prop 'xCriticalPoints'",
     },
-    "reference/curve3.mdx#4d7e6393ed": {
+    "reference/curve.mdx#4d7e6393ed": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'curve1' has no prop 'xCriticalPoints'",
     },
-    "reference/curve3.mdx#5c7d98b31b": {
+    "reference/curve.mdx#5c7d98b31b": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'curve1' has no prop 'draggable'",
     },
-    "reference/curve3.mdx#72029cfb0b": {
+    "reference/curve.mdx#72029cfb0b": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'curve1' has no prop 'numDimensions'",
     },
-    "reference/curve3.mdx#ce103ea7bf": {
+    "reference/curve.mdx#ce103ea7bf": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'curve1' has no prop 'extrapolateForward'",
     },
-    "reference/curve3.mdx#cf948b1098": {
+    "reference/curve.mdx#cf948b1098": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'curve1' has no prop 'curvatureChangePoints'",
     },
@@ -1182,41 +1190,41 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'foot1' has no prop 'text'",
     },
+    "reference/function.mdx#01d3b30b29": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'f' has no prop 'extremumLocations'",
+    },
+    "reference/function.mdx#143186dda8": {
+        ref: "#2983",
+        reason: "cells-unknown-prop: component 'f' has no prop 'styleDescription'",
+    },
+    "reference/function.mdx#15c44c621b": {
+        ref: "#2983",
+        reason: "cells-unknown-prop: component 'f1' has no prop 'styleDescription'",
+    },
+    "reference/function.mdx#6cc919fb5e": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'f' has no prop 'maximumLocations'",
+    },
+    "reference/function.mdx#7f44fea962": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'f' has no prop 'minimumLocations'",
+    },
     "reference/function.mdx#8bc4ded287": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'f' has no prop 'minimumValues'",
     },
-    "reference/function3.mdx#15c44c621b": {
-        ref: "#2983",
-        reason: "cells-unknown-prop: component 'f1' has no prop 'styleDescription'",
-    },
-    "reference/function3.mdx#f833a08768": {
-        ref: "#2983",
-        reason: "cells-unknown-prop: component 'g1' has no prop 'styleDescription'",
-    },
-    "reference/function4.mdx#01d3b30b29": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'f' has no prop 'extremumLocations'",
-    },
-    "reference/function4.mdx#143186dda8": {
-        ref: "#2983",
-        reason: "cells-unknown-prop: component 'f' has no prop 'styleDescription'",
-    },
-    "reference/function4.mdx#6cc919fb5e": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'f' has no prop 'maximumLocations'",
-    },
-    "reference/function4.mdx#7f44fea962": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'f' has no prop 'minimumLocations'",
-    },
-    "reference/function4.mdx#a1d642b0b1": {
+    "reference/function.mdx#a1d642b0b1": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'f' has no prop 'latex'",
     },
-    "reference/function4.mdx#b4188fc3b8": {
+    "reference/function.mdx#b4188fc3b8": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'f' has no prop 'variables'",
+    },
+    "reference/function.mdx#f833a08768": {
+        ref: "#2983",
+        reason: "cells-unknown-prop: component 'g1' has no prop 'styleDescription'",
     },
     "reference/label.mdx#bc03f29e5b": {
         ref: "#2983",
@@ -1270,39 +1278,39 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2966",
         reason: "doenet-e0002: unsupported tag <matchesPattern>",
     },
-    "reference/math2.mdx#120b6bb195": {
+    "reference/math.mdx#120b6bb195": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math1' has no prop 'number'",
     },
-    "reference/math2.mdx#24bb2e97dc": {
+    "reference/math.mdx#24bb2e97dc": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math1' has no prop 'number'",
     },
-    "reference/math2.mdx#2bd0f6ae52": {
+    "reference/math.mdx#2bd0f6ae52": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math1' has no prop 'format'",
     },
-    "reference/math2.mdx#2dfcb6559f": {
+    "reference/math.mdx#2dfcb6559f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math1' has no prop 'text'",
     },
-    "reference/math2.mdx#600a8b9fce": {
+    "reference/math.mdx#600a8b9fce": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math1' has no prop 'vector'",
     },
-    "reference/math2.mdx#91e908aec8": {
+    "reference/math.mdx#91e908aec8": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math2' has no prop 'matrix'",
     },
-    "reference/math2.mdx#ae2e912a99": {
+    "reference/math.mdx#ae2e912a99": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math1' has no prop 'latex'",
     },
-    "reference/math2.mdx#bfb1295b50": {
+    "reference/math.mdx#bfb1295b50": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math2' has no prop 'numRows'",
     },
-    "reference/math2.mdx#fdff569cf3": {
+    "reference/math.mdx#fdff569cf3": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math2' has no prop 'matrixSize'",
     },
@@ -1410,6 +1418,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2959",
         reason: "doenet-e0002: unsupported tag <regionBetweenCurves>",
     },
+    "reference/regularPolygon.mdx#71e8232c27": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'heptagon' has no prop 'circumRadius'",
+    },
     "reference/regularPolygon.mdx#9903d825ef": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'square1' has no prop 'circumRadius'",
@@ -1417,10 +1429,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/regularPolygon.mdx#af3d2aa3f7": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'tri1' has no prop 'inRadius'",
-    },
-    "reference/regularPolygon2.mdx#71e8232c27": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'heptagon' has no prop 'circumRadius'",
     },
     "reference/row_matrix.mdx#29b8f06300": {
         ref: "#3163",
@@ -1612,7 +1620,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <searchSorted> expects 1 cell(s) but the reference supplies 60",
     },
-    "reference/attractTo.mdx#2238bab28f": {
+    "reference/attractTo.mdx#3b8fbbc7ed": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
     },
@@ -1628,7 +1636,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <indexOf> expects 1 cell(s) but the reference supplies 3",
     },
-    "reference/math2.mdx#e7e78a43b0": {
+    "reference/math.mdx#e7e78a43b0": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <math> expects 2 cell(s) but the reference supplies 1",
     },
@@ -1727,11 +1735,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "doenet-w0104: unknown reference '$case1'",
     },
-    "reference/curve2.mdx#b459bbc9c7": {
+    "reference/curve.mdx#b459bbc9c7": {
         ref: "#3163",
         reason: "doenet-w0104: unknown reference '$_curve1'",
     },
-    "reference/curve2.mdx#bdd0bba1ef": {
+    "reference/curve.mdx#bdd0bba1ef": {
         ref: "#3163",
         reason: "doenet-w0104: unknown reference '$_curve1'",
     },
@@ -1887,20 +1895,20 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: <binCounts> of more than 64 cut points and operands together",
     },
     // error cells-unsupported: unsupported: a <…> inside an <…> (4)
-    "reference/answer2a.mdx#c5e91cb0d7": {
-        ref: "#2678",
+    "reference/answer.mdx#5803827a7f": {
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
-    "reference/award2a.mdx#fd48b19594": {
-        ref: "#2678",
+    "reference/award.mdx#d6386a438e": {
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
     "reference/feedback.mdx#15f46f188e": {
-        ref: "#2678",
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
     "tutorials/introdTutorial/iT1-6-user-input.mdx#9bf683a3c4": {
-        ref: "#2678",
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
     // error cells-bad-math: cannot parse math '…': a reference inside math must name one cell (3)
@@ -1909,7 +1917,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-bad-math: cannot parse math 'letter.selectedIndices': a reference inside math must name one cell",
     },
     "reference/choiceInput.mdx#bec8664973": {
-        ref: "#3163",
+        ref: "#3536",
         reason: "cells-bad-math: cannot parse math 'menu.selectedIndices': a reference inside math must name one cell",
     },
     "reference/conditionalContent.mdx#0992e262cb": {
@@ -1955,15 +1963,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: '$animalSelect' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
     },
-    // error doenet-e0102: '…' names the one response of an answer that has several: name the input, as $… (3)
-    "reference/answer3.mdx#7d36ea8d9b": {
-        ref: "#3163",
-        reason: "doenet-e0102: '$ans1.submittedResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi",
-    },
-    "reference/answer3.mdx#bfa321efe0": {
-        ref: "#3163",
-        reason: "doenet-e0102: '$ans1.currentResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi",
-    },
+    // error doenet-e0102: '…' names the one response of an answer that has several: name the input, as $… (1)
     "reference/mathInput.mdx#dbd75f9fe1": {
         ref: "#3163",
         reason: "doenet-e0102: '$ans.submittedResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi",
@@ -1978,11 +1978,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-bad-math: cannot parse math '\\frac{ }{ }': Invalid symbol '\\' (at 0)",
     },
     // error cells-bad-math: cannot parse math '…': a missing operand (2)
-    "reference/answer2b.mdx#f0172c7bca": {
+    "reference/answer.mdx#f0172c7bca": {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math 'f()': unexpected token RParen",
     },
-    "reference/award2b.mdx#ead431e993": {
+    "reference/award.mdx#ead431e993": {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math 'f()': unexpected token RParen",
     },
@@ -2014,7 +2014,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it",
     },
     // error cells-unsupported: unsupported: <award caseInsensitiveMatch> (2)
-    "reference/award2b.mdx#21776c1e50": {
+    "reference/award.mdx#440b599107": {
         ref: "#2990",
         reason: "cells-unsupported: unsupported: <award caseInsensitiveMatch>",
     },
@@ -2052,22 +2052,22 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-banned: not allowed: 'sortByComponent' must be a literal number: it is read before any value is computed",
     },
     // error cells-duplicate-name: duplicate name '…' (1)
-    "reference/math2.mdx#30927d1c83": {
+    "reference/math.mdx#30927d1c83": {
         ref: "#3163",
         reason: "cells-duplicate-name: duplicate name 'm1'",
     },
     // error cells-unsupported: unsupported: '…': both of a curve'…'s (previousControlPoints, nextControlPoints) (1)
-    "reference/curve3.mdx#78401246ba": {
+    "reference/curve.mdx#78401246ba": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: '$curve1.controlPoints': both of a curve's control vectors or points at a through point, or all of them: name a side's (previousControlPoints, nextControlPoints)",
     },
     // error cells-unsupported: unsupported: '…': both of a curve'…'s (previousControls, nextControls) (1)
-    "reference/curve3.mdx#3fab32715d": {
+    "reference/curve.mdx#3fab32715d": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: '$curve1.controlVectors': both of a curve's control vectors or points at a through point, or all of them: name a side's (previousControls, nextControls)",
     },
     // error cells-unsupported: unsupported: <answer caseInsensitiveMatch> (1)
-    "reference/answer2b.mdx#1913393085": {
+    "reference/answer.mdx#1bcfb88825": {
         ref: "#3640",
         reason: "cells-unsupported: unsupported: <answer caseInsensitiveMatch>",
     },
@@ -2097,12 +2097,12 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: an evaluation inside math (`$$f(x)`, an <evaluate>) of $fprime, whose formula reads <derivative>, which is no number: name an <evaluate> and write its value as a refere",
     },
     // error cells-unsupported: unsupported: an evaluation inside math read with `…`, `…` or `…` (1)
-    "reference/answer2b.mdx#7bc6558c2e": {
-        ref: "#3163",
+    "reference/answer.mdx#bdd73946bb": {
+        ref: "#3473",
         reason: "cells-unsupported: unsupported: an evaluation inside math read with `format`, `splitSymbols` or `functionSymbols`",
     },
     // error cells-unsupported: unsupported: constrainTo a <…> (1)
-    "reference/attractTo.mdx#0e3a5ce686": {
+    "reference/attractTo.mdx#d61025ba17": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: constrainTo a <intersection>",
     },
@@ -2117,7 +2117,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: the children of <feedback> must be <case> or <else> elements",
     },
     // error doenet-e0065: cannot extend a <…> (extend="…") as a <…>: a <…> is not a <…>, and this core cannot make one of it yet (1)
-    "reference/regularPolygon2.mdx#1654d616a5": {
+    "reference/regularPolygon.mdx#1654d616a5": {
         ref: "#3163",
         reason: 'doenet-e0065: cannot extend a <regularPolygon> (extend="$largePoly.vertices") as a <group>: a <regularPolygon> is not a <group>, and this core cannot make one of it yet',
     },

@@ -51,6 +51,286 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
+        "reference/answer.mdx#93bc6f4979": {
+            ref: "#3690",
+            reason: "the choices are drawn in written order but chosen by the shuffled one",
+            fails: [
+                "after step 2 (submit): $a.creditAchieved is",
+                "after step 4 (submit): $a.creditAchieved is",
+            ],
+        },
+        "reference/answer.mdx#809bd81c43": {
+            ref: "#3760",
+            reason: "displayDigitsForCreditAchieved is cells-unsupported-attribute: the credit shows 0.333",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<answer name=\\"ans\\" displayDigitsForCreditAchieved=\\"6\\">',
+                "after step 2 (submit): shows",
+            ],
+        },
+        "reference/answer.mdx#72315f3549": {
+            ref: "#3760, #2991",
+            reason: "numAwardsCredited is no property, nor are the comparison and check-work attributes; disableAfterCorrect is cells-unsupported-attribute",
+            fails: [
+                "after the load: $ans.numAwardsCredited is",
+                'unexpected error cells-unsupported-attribute at "<answer name=\\"ans\\" ',
+                'unexpected error cells-unknown-prop at "$ans.inline"',
+                'unexpected error cells-unknown-prop at "$ans.matchPartial"',
+                'unexpected error cells-unknown-prop at "$ans.symbolicEquality"',
+                'unexpected error cells-unknown-prop at "$ans.forceFullCheckWorkButton"',
+                'unexpected error cells-unknown-prop at "$ans.forceSmallCheckWorkButton"',
+                'unexpected error cells-unknown-prop at "$ans.simplifyOnCompare"',
+                'unexpected error cells-unknown-prop at "$ans.expandOnCompare"',
+                'unexpected error cells-unknown-prop at "$ans.unorderedCompare"',
+                'unexpected error cells-unknown-prop at "$ans.matchByExactPositions"',
+                'unexpected error cells-unknown-prop at "$ans.numAwardsCredited"',
+            ],
+        },
+        "reference/answer.mdx#e85e7d8e35": {
+            ref: "#3760, #2995, #2991",
+            reason: "selectMultiple, shuffleOrder, displayDigitsForCreditAchieved and the other attributes listed are no properties; disableAfterCorrect is cells-unsupported-attribute",
+            fails: [
+                "after the load: $ans.selectMultiple is",
+                "after the load: $ans.shuffleOrder is",
+                "after the load: $ans.displayDigitsForCreditAchieved is",
+                'unexpected error cells-unsupported-attribute at "<answer name=\\"ans\\" ',
+                'unexpected error cells-unknown-prop at "$ans.allowedErrorInNumbers"',
+                'unexpected error cells-unknown-prop at "$ans.allowedErrorIsAbsolute"',
+                'unexpected error cells-unknown-prop at "$ans.numSignErrorsMatched"',
+                'unexpected error cells-unknown-prop at "$ans.numPeriodicSetMatchesRequired"',
+                'unexpected error cells-unknown-prop at "$ans.caseInsensitiveMatch"',
+                'unexpected error cells-unknown-prop at "$ans.matchBlanks"',
+                'unexpected error cells-unknown-prop at "$ans.disableAfterCorrect"',
+                'unexpected error cells-unknown-prop at "$ans.submitLabel"',
+                'unexpected error cells-unknown-prop at "$ans.selectMultiple"',
+                'unexpected error cells-unknown-prop at "$ans.shuffleOrder"',
+                'unexpected error cells-unknown-prop at "$ans.splitSymbols"',
+                'unexpected error cells-unknown-prop at "$ans.expanded"',
+                'unexpected error cells-unknown-prop at "$ans.displayDigitsForResponses"',
+                'unexpected error cells-unknown-prop at "$ans.displayDigitsForCreditAchieved"',
+            ],
+        },
+        "reference/award.mdx#d92c804de9": {
+            ref: "#2993",
+            reason: "feedbackText is cells-unsupported-attribute, and the comparison attributes are no properties of an award",
+            fails: [
+                'unexpected error cells-unknown-prop at "$aw.matchPartial"',
+                'unexpected error cells-unknown-prop at "$aw.symbolicEquality"',
+                'unexpected error cells-unknown-prop at "$aw.simplifyOnCompare"',
+                'unexpected error cells-unknown-prop at "$aw.expandOnCompare"',
+                'unexpected error cells-unknown-prop at "$aw.unorderedCompare"',
+                'unexpected error cells-unknown-prop at "$aw.matchByExactPositions"',
+                'unexpected error cells-unknown-prop at "$aw.allowedErrorInNumbers"',
+                'unexpected error cells-unknown-prop at "$aw.allowedErrorIsAbsolute"',
+                'unexpected error cells-unknown-prop at "$aw.numSignErrorsMatched"',
+                'unexpected error cells-unknown-prop at "$aw.numPeriodicSetMatchesRequired"',
+                'unexpected error cells-unknown-prop at "$aw.caseInsensitiveMatch"',
+                'unexpected error cells-unknown-prop at "$aw.matchBlanks"',
+            ],
+        },
+        "reference/award.mdx#28dfaca525": {
+            ref: "#3761",
+            reason: "an award has no creditAchieved",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$aw1.creditAchieved"',
+                'unexpected error cells-unknown-prop at "$aw2.creditAchieved"',
+                "after step 2 (submit): shows",
+                "after step 3 (typeMath): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/answer.mdx#0e5abc8a4b": {
+            ref: "#3679",
+            reason: "referencesAreResponses naming a property is refused, and a function has no styleNumber (#2983)",
+            fails: [
+                'unexpected error cells-unsupported-attribute at "<triggerSet anchor=',
+                'unexpected error cells-unknown-prop at "$fPrime.styleNumber',
+                'unexpected error cells-unknown-prop at "$f.styleNumber',
+                'unexpected error cells-unsupported-attribute at "<label forObject=',
+                'unexpected error cells-unsupported at "<answer name=\\"ans1\\">',
+                "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer",
+            ],
+        },
+        "reference/answer.mdx#1bcfb88825": {
+            ref: "#3640",
+            reason: "caseInsensitiveMatch on a math answer is refused",
+            fails: [
+                'unexpected error cells-unsupported at "<answer name=\\"c\\" caseInsensitiveMatch>',
+                "after step 7 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/answer.mdx#2379656f86": {
+            ref: "#2991",
+            reason: "numSubmittedResponses is unknown",
+            fails: [
+                "after the load: shows",
+                "after step 1 (submit): shows",
+                "after step 3 (submit): shows",
+                'unexpected error cells-unknown-prop at "$ans1.numSubmittedResponses',
+            ],
+        },
+        "reference/answer.mdx#299c403431": {
+            ref: "#2991",
+            reason: "numResponses is unknown",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$ans1.numResponses',
+                'unexpected error cells-unknown-prop at "$ans2.numResponses',
+            ],
+        },
+        "reference/answer.mdx#44b9083d12": {
+            ref: "#2991",
+            reason: "numResponses is unknown, and the submitted point response shows a blank (#3706)",
+            fails: [
+                "after the load: shows",
+                "after step 2 (submit): shows",
+                'unexpected error cells-unknown-prop at "$ans1.numResponses',
+            ],
+        },
+        "reference/answer.mdx#5803827a7f": {
+            ref: "#3668",
+            reason: "an answer whose content is a list is refused",
+            fails: [
+                'unexpected error cells-unsupported at "<answer name=\\"a\\">',
+                'unexpected error cells-unsupported at "<answer name=\\"b\\" unorderedCompare>',
+                'unexpected error cells-unsupported at "<answer name=\\"c\\">',
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/answer.mdx#58fdb52773": {
+            ref: "#2991",
+            reason: "displayDigitsForResponses is refused, and a bare $ans is a copy of the answer",
+            fails: [
+                "after the load: shows",
+                "after step 2 (submit): shows",
+                'unexpected error cells-unsupported-attribute at "<answer name=\\"ans\\" ',
+            ],
+        },
+        "reference/answer.mdx#6c9e2b18b1": {
+            ref: "#3712, #3001, #2995",
+            reason: "simplifyOnCompare isn't applied to an answer's content, so x^2+x+x+1 earns nothing; a label's for and preselectChoice are errors",
+            fails: [
+                "after step 8 (submit): $c.creditAchieved is",
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$a\\">',
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$b\\">',
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$c\\">',
+                'unexpected error cells-unsupported-attribute at "<choiceInput name=\\"simpOnComp\\"',
+            ],
+        },
+        "reference/answer.mdx#90e0e391b4": {
+            ref: "#3712, #3001",
+            reason: "simplifyOnCompare isn't applied to an answer's content, so 1+2x+x^2 and (x+1)^2 earn nothing; a label's for is an error",
+            fails: [
+                "after step 8 (submit): $c.creditAchieved is",
+                "after step 12 (submit): $d.creditAchieved is",
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$a\\">',
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$b\\">',
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$c\\">',
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$d\\">',
+            ],
+        },
+        "reference/answer.mdx#95ffae61c6": {
+            ref: "#3668",
+            reason: "a list written with commas as the content doesn't compare with the list typed: no credit",
+            fails: [
+                "after step 6 (submit): $b.creditAchieved is",
+                "after step 8 (submit): $b.creditAchieved is",
+            ],
+        },
+        "reference/answer.mdx#bdd73946bb": {
+            ref: "#3473",
+            reason: 'an answer whose content is a <math splitSymbols="false"> is refused',
+            fails: [
+                'unexpected error cells-unsupported at "<answer name=\\"a\\" splitSymbols=\\"false\\">',
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/answer.mdx#f0172c7bca": {
+            ref: "#3700",
+            reason: "the content f() is refused: cells-bad-math",
+            fails: [
+                'unexpected error cells-bad-math at "<answer name=\\"ans\\" matchBlanks>',
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/award.mdx#07f1e7ea1b": {
+            ref: "#2991",
+            reason: "numResponses is unknown",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$ans.numResponses',
+            ],
+        },
+        "reference/answer.mdx#41d12ab4df": {
+            ref: "#3665",
+            reason: "a reference to a text as an answer's content adds a math input, not a text input",
+            fails: [
+                "after step 2 (typeText): Error: the cells bridge has no renderer action mathInput.updateImmediateValue",
+            ],
+        },
+        "reference/answer.mdx#d40db3d543": {
+            ref: "#2982",
+            reason: "disabled is cells-unsupported-attribute on <answer>, so the second answer is never disabled",
+            fails: [
+                "after the load: $ans2.disabled is",
+                'after the load: unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
+                "after step 1 (typeMath): $ans2.disabled is",
+                'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
+                'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
+            ],
+        },
+        "reference/award.mdx#440b599107": {
+            ref: "#3640",
+            reason: "caseInsensitiveMatch on an award is refused",
+            fails: [
+                'unexpected error cells-unsupported at "<answer name=\\"b\\" type=\\"text\\">',
+                'unexpected error cells-unsupported at "<answer name=\\"c\\">',
+                "after step 5 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue",
+            ],
+        },
+        "reference/award.mdx#aca00e6c9b": {
+            ref: "#3712, #2995",
+            reason: "simplifyOnCompare isn't applied to an award's content, so x^2+x+x+1 earns nothing; preselectChoice is an error",
+            fails: [
+                "after step 8 (submit): $c.creditAchieved is",
+                'unexpected error cells-unsupported-attribute at "<choiceInput name=\\"simpOnComp\\"',
+            ],
+        },
+        "reference/award.mdx#af6f1b5780": {
+            ref: "#3668",
+            reason: "a list written with commas in an award doesn't compare with the list typed: no credit",
+            fails: [
+                "after step 6 (submit): $b.creditAchieved is",
+                "after step 8 (submit): $b.creditAchieved is",
+            ],
+        },
+        "reference/award.mdx#c05e95d2fd": {
+            ref: "#3712",
+            reason: "simplifyOnCompare isn't applied to an award's content, so 1+2x+x^2 and (x+1)^2 earn nothing",
+            fails: [
+                "after step 8 (submit): $c.creditAchieved is",
+                "after step 12 (submit): $d.creditAchieved is",
+            ],
+        },
+        "reference/award.mdx#d6386a438e": {
+            ref: "#3668",
+            reason: "an award whose content is a list is refused",
+            fails: [
+                'unexpected error cells-unsupported at "<answer name=\\"a\\">',
+                'unexpected error cells-unsupported at "<answer name=\\"b\\">',
+                'unexpected error cells-unsupported at "<answer name=\\"c\\">',
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/award.mdx#ead431e993": {
+            ref: "#3700",
+            reason: "the award's content f() is refused: cells-bad-math",
+            fails: [
+                'unexpected error cells-bad-math at "<answer name=\\"ans\\">',
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
         "reference/boolean.mdx#0ee91c1ea0": {
             ref: "#3536",
             reason: "a list in a boolean is unsupported: each boolean is an error",
@@ -196,6 +476,107 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unknown-prop at "$CheckMe.labelIsName"',
                 'after the load: unexpected error cells-unknown-prop at "$CheckMe.label"',
             ],
+        },
+        "reference/choice.mdx#27deb487d7": {
+            ref: "#3693",
+            reason: "preSelect is an unsupported attribute on a choice: nothing starts selected",
+            fails: [
+                "after the load: $t.selected is",
+                'after the load: unexpected error cells-unsupported-attribute at "<choice name=\\"t\\" preSelect credit=\\"1\\">',
+            ],
+        },
+        "reference/choice.mdx#982a57dbc9": {
+            ref: "#2993",
+            reason: "feedbackText is an unsupported attribute on a choice, and not a property",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<choice name=\\"first\\" credit=\\"1\\" feedbackText=\\"A is correct\\">',
+                'after the load: unexpected error cells-unknown-prop at "$first.feedbackText"',
+            ],
+        },
+        "reference/choice.mdx#3c7f5483e4": {
+            ref: "#3693",
+            reason: "math is not a property of a choice",
+            fails: [
+                "after the load: $c1.math is",
+                'after the load: unexpected error cells-unknown-prop at "$c1.math"',
+            ],
+        },
+        "reference/choiceInput.mdx#bec8664973": {
+            ref: "#3536",
+            reason: "a list in a comparison is an error, so no case is shown",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-bad-math at "<conditionalContent>',
+                "after step 1 (choose): shows",
+                'after step 1 (choose): unexpected error cells-bad-math at "<conditionalContent>',
+                "after step 2 (choose): shows",
+                'after step 2 (choose): unexpected error cells-bad-math at "<conditionalContent>',
+            ],
+        },
+        "reference/choiceInput.mdx#cc7932e804": {
+            ref: "#3690",
+            reason: "shuffleOrder is not a property",
+            fails: [
+                "after the load (variant 1): $shuffled.shuffleOrder is",
+                "after the load (variant 2): $shuffled.shuffleOrder is",
+            ],
+        },
+        "reference/choiceInput.mdx#342e344ce8": {
+            ref: "#2995",
+            reason: "preselectChoice is an unsupported attribute: nothing starts selected",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\\"preselected\\" preselectChoice=\\"2\\">',
+            ],
+        },
+        "reference/choiceInput.mdx#463bb80c2a": {
+            ref: "#2995",
+            reason: "bindValueTo is an unsupported attribute: the choice input is bound to nothing",
+            fails: [
+                "after the load: bound shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\\"bound\\" bindValueTo=\\"$m\\">',
+                "after step 1 (choose): $m is",
+                'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\\"bound\\" bindValueTo=\\"$m\\">',
+            ],
+        },
+        "reference/choiceInput.mdx#7e6f8c35a8": {
+            ref: "#2995",
+            reason: "numChoices is not a property",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$question1.numChoices"',
+            ],
+        },
+        "reference/choiceInput.mdx#dc8339258e": {
+            ref: "#2995",
+            reason: "choiceTexts is not a property",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$question1.choiceTexts"',
+                'after the load: unexpected error cells-unknown-prop at "$question1.choiceTexts[2]"',
+            ],
+        },
+        "reference/choiceInput.mdx#ba2d7289b9": {
+            ref: "#2995",
+            reason: "choiceMaths is not a property",
+            fails: [
+                "after the load: $question1.choiceMaths[1] is",
+                "after the load: $question1.choiceMaths[2] is",
+                "after the load: $question1.choiceMaths[3] is",
+                'after the load: unexpected error cells-unknown-prop at "$question1.choiceMaths"',
+                'after the load: unexpected error cells-unknown-prop at "$question1.choiceMaths[2]"',
+            ],
+        },
+        "reference/choiceInput.mdx#8208a0cb40": {
+            ref: "#3691",
+            reason: "selectedIndices shows only the first chosen, and a blank with none",
+            fails: ["after the load: shows", "after step 1 (choose): shows"],
+        },
+        "reference/choiceInput.mdx#7e027f2b58": {
+            ref: "#3691",
+            reason: "selectedValues shows only the first chosen, and a blank with none",
+            fails: ["after the load: shows", "after step 1 (choose): shows"],
         },
         "reference/math.mdx#ff8fb21b36": {
             ref: "#3490",
@@ -435,11 +816,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unknown-prop at "$n1.draggable"',
                 'after the load: unexpected error cells-unknown-prop at "$n2.draggable"',
             ],
-        },
-        "reference/number.mdx#d9b675f813": {
-            ref: "#3510",
-            reason: "a displaySmallAsZero size written as an expression counts as true, so 8.28 * 10^(-20) is shown as 0",
-            fails: ["after the load: shows"],
         },
         "reference/point.mdx#1c0f86f0a1": {
             ref: "#3320",
@@ -681,11 +1057,9 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/vector.mdx#7299e4796f": {
-            ref: "#3292, #3320",
-            reason: "a vector's label isn't sent to the renderer, and draggable reads as a number, 1 or 0",
+            ref: "#3320",
+            reason: "draggable reads as a number, 1 or 0",
             fails: [
-                "after the load: renders v1: label is",
-                "after the load: renders v2: label is",
                 "after the load: $v1.draggable is",
                 "after the load: $v2.draggable is",
             ],
@@ -721,6 +1095,164 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: shows",
                 "after the load: unexpected error cells-unsupported-attribute at",
                 "after the load: unexpected error cells-unknown-prop at",
+            ],
+        },
+        "reference/answer.mdx#60c21927bd": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/award.mdx#0bd2dbbee8": {
+            ref: "#3718",
+            reason: "an award of credit 0 that matches isn't awarded, so the feedback reading it doesn't show",
+            fails: ["after step 2 (submit): shows"],
+        },
+        "reference/award.mdx#4b45aeacf2": {
+            ref: "#3718",
+            reason: "an award of credit 0 that matches isn't awarded, so the feedback reading it doesn't show",
+            fails: ["after step 2 (submit): shows"],
+        },
+        "reference/award.mdx#5563d3bef2": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/award.mdx#cfff0edcf8": {
+            ref: "#2993",
+            reason: "an award has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/award.mdx#f5b18be343": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/choice.mdx#0e97547002": {
+            ref: "#2993, #2991",
+            reason: "a choice's feedbackText is refused, and an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unsupported-attribute at",
+                "unexpected error cells-unknown-prop at",
+                "after step 1 (choose): shows",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/choice.mdx#a5d49e27b4": {
+            ref: "#3755",
+            reason: "a choice has no submitted property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 1 (choose): shows",
+                "after step 2 (submit): shows",
+                "after step 3 (choose): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/choiceInput.mdx#b32cbdf077": {
+            ref: "#2993, #2995",
+            reason: "a choice's feedbackText is refused, and a choice input has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unsupported-attribute at",
+                "unexpected error cells-unknown-prop at",
+                "after step 1 (choose): shows",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/feedback.mdx#15f46f188e": {
+            ref: "#3668",
+            reason: "an award holding a list is refused",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unsupported at",
+                "after step 1 (typeMath): Error:",
+            ],
+        },
+        "reference/feedback.mdx#364a558415": {
+            ref: "#2993, #2991",
+            reason: "a choice's feedbackText is refused, and an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unsupported-attribute at",
+                "unexpected error cells-unknown-prop at",
+                "after step 1 (choose): shows",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/feedback.mdx#60bab02a65": {
+            ref: "#3762",
+            reason: "a choice answer's submitted response is the place of the choice chosen, so it never equals the choice's text",
+            fails: [
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+                "after step 6 (submit): shows",
+            ],
+        },
+        "reference/feedback.mdx#737d45c2eb": {
+            ref: "#3765, #3766",
+            reason: "a feedback with no condition is refused, and updateWith is not read",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unsupported at",
+                "after step 1 (typeMath): shows",
+                "after step 2 (submit): shows",
+                "after step 3 (editMath): shows",
+                "after step 4 (typeMath): shows",
+            ],
+        },
+        "reference/feedbackDefinition.mdx#171625d673": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/feedbackDefinition.mdx#6b744ffc42": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+                "after step 6 (submit): shows",
+            ],
+        },
+        "reference/feedbackDefinition.mdx#de4ce2c550": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
             ],
         },
     },

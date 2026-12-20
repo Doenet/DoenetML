@@ -36,3 +36,4 @@ export * from "./display-doenetml";
 export * from "./extract-math-operator";
 export * from "./image";
 export * from "./label";
+export * from "./lorem";

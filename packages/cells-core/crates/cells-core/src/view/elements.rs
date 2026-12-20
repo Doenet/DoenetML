@@ -133,7 +133,15 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "hint",
                 Contract {
-                    props: Some(|r, c| props([("open", (r.num(c, "open") == 1.0).into())])),
+                    // Whether it is open, and its title (the last `<title>`
+                    // child, drawn in its heading), as a section's.
+                    props: Some(|r, c| {
+                        let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
+                        props([
+                            ("open", (r.num(c, "open") == 1.0).into()),
+                            ("title", title.map_or(Value::Null, Value::from)),
+                        ])
+                    }),
                     // Of several titles, the last one written is drawn
                     // (REFERENCES-1.7), as the current core draws a hint.
                     exclude_child: Some(|doc, k| {
@@ -210,8 +218,17 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             bare("br"),
             bare("hr"),
             plain("div"),
-            // A page (ADR 0058): on screen a block around its children.
-            named("page", "div"),
+            // A page (ADR 0058): on screen a block around its children,
+            // which says it is a page for a printout's layout (PreTeXt
+            // export lays pages out as a worksheet's).
+            (
+                "page",
+                Contract {
+                    name: Some("div"),
+                    props: Some(|_, _| props([("page", true.into())])),
+                    ..Contract::default()
+                },
+            ),
             plain("pre"),
             plain("blockQuote"),
             (

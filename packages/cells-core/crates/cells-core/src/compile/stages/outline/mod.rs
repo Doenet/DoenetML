@@ -355,17 +355,44 @@ impl<'a> Outlining<'a> {
         });
         if let Some(id) = name_id {
             // Two siblings with one name can never be told apart.
-            if !names.siblings.insert((t, name_scope, id)) {
+            let doc = crate::compile::ir::names::elem_doc(dast, &tpl.elems, ElemId::from_index(e));
+            let siblings = if doc == 0 {
+                &mut names.siblings
+            } else {
+                &mut names.sealed_siblings
+            };
+            if !siblings.insert((t, name_scope, id)) {
                 let s = dast.strings.get(name).trim().to_string();
                 return Err(Error::DuplicateName(s));
             }
-            // Visible from every ancestor up to the template root (or `stop`).
+            // Visible from every ancestor up to the template root (or `stop`),
+            // and no further than the edge of the document that gave it
+            // (NAMES-1.6): there it is sealed, reached only through the edge.
+            // From outside an ancestor of the same name, the name is behind
+            // it: the ancestor keeps it (NAMES-1.2).
             let mut a = name_scope;
             loop {
+                if a != ROOT_SCOPE
+                    && crate::compile::ir::names::elem_doc(dast, &tpl.elems, a) != doc
+                {
+                    names
+                        .sealed
+                        .entry((t, a, id))
+                        .and_modify(|o| *o = AMBIGUOUS)
+                        .or_insert(ElemId::from_index(e));
+                    break;
+                }
+                if a == ROOT_SCOPE && doc != 0 {
+                    break;
+                }
                 names
                     .by_scope
                     .entry((t, a, id))
-                    .and_modify(|o| *o = AMBIGUOUS)
+                    .and_modify(|o| {
+                        if !is_ancestor(tpl, *o, name_scope) {
+                            *o = AMBIGUOUS;
+                        }
+                    })
                     .or_insert(ElemId::from_index(e));
                 if a == ROOT_SCOPE || a == stop {
                     break;
@@ -950,5 +977,21 @@ impl<'a> Outlining<'a> {
             }
         }
         kids
+    }
+}
+
+/// Whether element `o` of `tpl` is `scope` or one of its ancestors.
+fn is_ancestor(tpl: &Outlined, o: ElemId, mut scope: ElemId) -> bool {
+    if o == AMBIGUOUS {
+        return false;
+    }
+    loop {
+        if scope == o {
+            return true;
+        }
+        if scope == ROOT_SCOPE {
+            return false;
+        }
+        scope = tpl.elems[scope.index()].name_scope;
     }
 }

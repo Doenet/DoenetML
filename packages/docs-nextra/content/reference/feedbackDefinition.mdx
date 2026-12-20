@@ -84,11 +84,23 @@ defaults.
 $ans.feedbacks
 ```
 
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: mi, value: "-\\pi\\sin(\\pi x)", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Good job!" } }
+    - { do: typeMath, name: mi, value: "\\pi\\cos(\\pi x)", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Close, but wrong trigonometric function." } }
+    - { do: typeMath, name: mi, value: "-\\sin(\\pi x)", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] You lost pi." } }
+```
+
+
 
 Each [`<award>{:dn}`](award) names a feedback code via `feedbackCodes`. When
 that award is matched, the text from the matching `<feedbackDefinition>{:dn}`
-becomes available on `$ans.feedbacks`; rendering that reference (here in a
-paragraph below the answer) is what actually shows the feedback to the
+becomes available on `$ans.feedbacks`; rendering that reference (here just
+below the answer) is what actually shows the feedback to the
 learner. (The code `goodJob` is one of the four built-in codes listed
 [above](#built-in-feedback-codes), so it does not need its own
 `<feedbackDefinition>{:dn}`.)
@@ -132,6 +144,22 @@ learner. (The code `goodJob` is one of the four built-in codes listed
 </problem>
 ```
 
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: mi1, value: "1.41", expect: {} }
+    - do: submit
+      name: a1
+      expect:
+          shows: "What is \\sqrt{2}? [answer] Don't round your answer. What is \\sqrt{3}? [answer]"
+    - { do: typeMath, name: mi2, value: "1.73", expect: {} }
+    - do: submit
+      name: a2
+      expect:
+          shows: "What is \\sqrt{2}? [answer] Don't round your answer. What is \\sqrt{3}? [answer] Almost — give an exact answer this time."
+```
+
+
 
 The second problem's local `<feedbackDefinition>{:dn}` overrides the
 document-level one, so the same `rounded` code produces different feedback
@@ -160,6 +188,16 @@ text in each problem. Each `<problem>{:dn}` renders its own answer's
 
 $ans.feedbacks
 ```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: mi, value: "-12", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Check your signs." } }
+    - { do: typeMath, name: mi, value: "12", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer]" } }
+```
+
 
 
 `code` is the case-insensitive lookup key referenced from

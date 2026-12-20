@@ -373,12 +373,6 @@ expect:
     shows: a ⟦e0061⟧
     diagnostics:
         - { level: error, marks: $c, code: doenet-e0061 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a named case is refused with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-unsupported at "<case name=\"c\" condition=\"true\">a</'
 ```
 
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
@@ -545,16 +539,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $aw is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$aw"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$aw"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-uncopyable-type at "$aw"'
 ```
 
 ```yaml case
@@ -1239,12 +1223,6 @@ expectedFailures:
             - "after step 2 (submit): shows"
             - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
             - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
-    cells:
-        ref: "#3163"
-        reason: "an award with two <when>s is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -1307,13 +1285,6 @@ expect:
         - level: warning
           code: doenet-w0194
           marks: <matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "both maths are used, as a matrix of two matrices, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<matrix name=\"M\"><math'
 ```
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
@@ -1577,12 +1548,6 @@ expect:
     shows: a ⟦e0061⟧
     diagnostics:
         - { level: error, marks: <case extend="$c"/>, code: doenet-e0061 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a named case is refused with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-unsupported at "<case name=\"c\" condition=\"true\">a</'
 ```
 
 ```yaml case
@@ -1985,14 +1950,6 @@ expect:
     shows: ＿
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare reference to a line in a text is refused: a line is not a text"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$l</text>"'
 ```
 
 ```yaml case

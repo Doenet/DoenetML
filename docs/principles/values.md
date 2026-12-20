@@ -1239,21 +1239,19 @@ expectedFailures:
             - "after step 3 (setBoolean): shows"
     cells:
         ref: "#3614"
-        reason: "a number is read as a boolean, 1 as checked, with no warning; a text is an unsupported error, and there is no input to check"
+        reason: "a number is read as a boolean, 1 as checked, with no warning; a text is refused (cells-value-does-not-fit), and there is no input to check"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$n"'
             - 'after the load: no warning at "$t"'
-            - 'after the load: unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): no warning at "$n"'
             - 'after step 1 (setBoolean): no warning at "$t"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
             - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): no warning at "$n"'
             - 'after step 2 (setBoolean): no warning at "$t"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
             - "after step 3 (setBoolean): Error"
+            - 'unexpected error cells-value-does-not-fit at "<booleanInput name=\"bt\">$t</booleanInput>"'
 ```
 
 ```yaml case
@@ -1583,6 +1581,124 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$n"'
+```
+
+```yaml case
+principle: VALUES-1.3
+name: a boolean answer whose award holds a type mix compares the blank in its place
+doenetML: |
+    <boolean name="b">true</boolean><number name="n">2</number>
+    <answer name="a1"><booleanInput name="bi1"/><award>$b = 1</award></answer>
+    <answer name="a2"><booleanInput name="bi2"/><award>$n + 0</award></answer>
+    <answer name="a3"><booleanInput name="bi3"/><award><boolean>$n + 0</boolean></award></answer>
+    <answer name="a5"><booleanInput name="bi5"/><award>$b = true</award></answer>
+    <answer name="a6"><award><when>not ($b = 1)</when></award></answer>
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a5.creditAchieved $a6.creditAchieved</p>
+expect:
+    shows: "true 2 [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0"
+    diagnostics:
+        - { level: warning, marks: $b }
+        - { level: warning, marks: $n }
+        - { level: warning, marks: $n }
+        - { level: warning, marks: $b }
+steps:
+    - { do: setBoolean, name: bi1, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi2, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi3, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi5, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a3, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a5, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - do: submit
+      name: a6
+      expect:
+          shows: "true 2 [answer] [answer] [answer] [answer] [answer] 0 0 0 1 1"
+          diagnostics:
+              - { level: warning, marks: $b }
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $b }
+    - { do: setBoolean, name: bi1, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi2, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi3, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi5, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a3, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - do: submit
+      name: a5
+      expect:
+          shows: "true 2 [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1"
+          diagnostics:
+              - { level: warning, marks: $b }
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $b }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole award, <boolean> or <when>"
+        fails:
+            - 'no warning at "$b'
+            - 'no warning at "$n'
+            - 'unexpected warning doenet-w0203 at "<award>$b = 1</award>'
+            - 'unexpected warning doenet-w0203 at "<award>$n + 0</award>'
+            - 'unexpected warning doenet-w0203 at "<boolean>$n + 0</boolean>'
+            - 'unexpected warning doenet-w0203 at "<when>not ($b = 1)</when>'
+    cells:
+        ref: "#3553"
+        reason: "$n + 0 is read as true, with no warning; a6 shows credit before a submission (#3009) and reads $b = 1 as true (#3539)"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "$n'
+            - 'no warning at "$b'
+            - "after step 9 (submit): shows"
+            - "after step 17 (submit): shows"
+```
+
+```yaml case
+principle: VALUES-1.3
+name: a boolean input compared with a negated comparison that holds a type mix
+doenetML: |
+    <boolean name="b">true</boolean>
+    <answer name="a"><booleanInput name="bi"/><award><when>$bi = not ($b = 1)</when></award></answer>
+    <p>$a.creditAchieved</p>
+expect:
+    shows: "true [answer] 0"
+    diagnostics:
+        - { level: warning, marks: $b }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { diagnostics: [{ level: warning, marks: $b }] } }
+    - do: submit
+      name: a
+      expect:
+          shows: "true [answer] 1"
+          diagnostics:
+              - { level: warning, marks: $b }
+    - { do: setBoolean, name: bi, value: false, expect: { diagnostics: [{ level: warning, marks: $b }] } }
+    - do: submit
+      name: a
+      expect:
+          shows: "true [answer] 0"
+          diagnostics:
+              - { level: warning, marks: $b }
+expectedFailures:
+    js:
+        ref: "#3565"
+        reason: "a boolean compared with logic in brackets is never equal; the warning marks the whole <when> (#3210)"
+        fails:
+            - 'no warning at "$b'
+            - 'unexpected warning doenet-w0203 at "<when>$bi = not ($b = 1)</when>'
+            - "after step 2 (submit): shows"
+    cells:
+        ref: "#2992"
+        reason: "a <when> in an award of a boolean answer is refused"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "$b'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><booleanInput name=\"bi\"/'
+            - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
 ```
 
 ---
