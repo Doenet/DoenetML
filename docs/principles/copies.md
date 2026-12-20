@@ -986,7 +986,7 @@ tag it is, and the attributes on the copy reach its content as they would on m. 
 |---|---|
 | `<number name="a">1</number><graph><point name="P">($a, 0)</point><point name="r" extend="$P"/><point name="c" copy="$r"/></graph><p>$c</p>` | shows `1 [graph] (1, 0)`. Drag `c` to (3, 0): `3 [graph] (3, 0)` |
 | `<math name="m">1.23456</math><math name="r" extend="$m" displayDigits="2"/><math copy="$r"/>` | shows `1.23 1.2 1.2` |
-| `<mathInput name="a" prefill="2"/><line name="l" equation="y=$a x"/><line name="r" extend="$l"/><line copy="$r" name="c"/><p>$c.equation</p>` | shows `[2] y = 2 x`. Type `3` in `a`: `[3] y = 3 x` |
+| `<mathInput name="a" prefill="2"/><setup><line name="l" equation="y=$a x"/><line name="r" extend="$l"/><line copy="$r" name="c"/></setup><p>$c.equation</p>` | shows `[2] y = 2 x`. Type `3` in `a`: `[3] y = 3 x` |
 | `<graph name="g"><point name="B">(3,4)</point></graph><graph extend="$g" name="g2"/><graph copy="$g2" name="g3" styleNumber="4"/><p>$g3.B.styleNumber</p>` | shows `[graph] [graph] [graph] 4` |
 
 **Related.** COPIES-1.1, COPIES-1.5, REFERENCES-1.9, INHERITANCE-1.5.
@@ -1014,7 +1014,7 @@ expect: { shows: 1.23 1.2 1.2 }
 
 ```yaml case
 name: a copy of an extend of a line follows what the line's equation refers to
-doenetML: <mathInput name="a" prefill="2"/><line name="l" equation="y=$a x"/><line name="r" extend="$l"/><line copy="$r" name="c"/><p>$c.equation</p>
+doenetML: <mathInput name="a" prefill="2"/><setup><line name="l" equation="y=$a x"/><line name="r" extend="$l"/><line copy="$r" name="c"/></setup><p>$c.equation</p>
 expect: { shows: "[2] y = 2 x" }
 steps:
     - do: typeMath

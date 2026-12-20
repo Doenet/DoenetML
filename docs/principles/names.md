@@ -141,7 +141,7 @@ the fallback release; as a property it names nothing, with a suggestion. A singl
 **Examples.**
 | Written | Result |
 |---|---|
-| `<line name="l" through="(0,1) (1,2)"/><p>$l.yIntercept</p>` | shows `1` |
+| `<setup><line name="l" through="(0,1) (1,2)"/></setup><p>$l.yIntercept</p>` | shows `1` |
 | `<line name="l" through="(0,1) (1,2)"/><p>$l.yintercept</p>` | an error at `$l.yintercept`, suggesting `$l.yIntercept` |
 
 **Why.** With names matched exactly, two conventions would make an author remember which one each
@@ -155,7 +155,7 @@ name follows.
 
 ```yaml case
 name: a compound property name is camelCase
-doenetML: <line name="l" through="(0,1) (1,2)"/><p>$l.yIntercept</p>
+doenetML: <setup><line name="l" through="(0,1) (1,2)"/></setup><p>$l.yIntercept</p>
 expect: { shows: "1" }
 expectedFailures:
     cells:

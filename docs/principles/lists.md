@@ -1162,8 +1162,8 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
 | `<number>1,000</number>`                                                                                                    | shows an error box; an error at the `<number>`                         |
 | `<point>1, 2</point>`                                                                                                       | shows an error box; an error at the `<point>`                          |
 | `<list name="l">1 2 3</list><math>$l + 1</math>`                                                                            | shows `1, 2, 3 ＿ + 1`, with a warning at `$l` (today `w0203`)  |
-| `<function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>`                   | shows `1, 2 3`                                                  |
-| `<group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>` | shows `1 2 ＿`, with a warning at `$g`                          |
+| `<setup><function name="f" variables="x y">x+y</function></setup><list name="l">1 2</list><math simplify>$$f($l)</math>`                   | shows `1, 2 3`                                                  |
+| `<group name="g"><math>1</math><math>2</math></group><setup><function name="f" variables="x y">x+y</function></setup><math>$$f($g)</math>` | shows `1 2 ＿`, with a warning at `$g`                          |
 | `<mathInput name="mi" list/><p>$mi[2]</p>`                                                                                  | shows `[] ＿`. Type `1, 2` in `mi`: `[1, 2] 2`                  |
 
 **Exceptions.** An answer whose award is a list: ANSWERS-1.8. An input bound to a list:
@@ -1226,7 +1226,7 @@ expect:
 
 ```yaml case
 name: a function given a list takes its items as arguments
-doenetML: <function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>
+doenetML: <setup><function name="f" variables="x y">x+y</function></setup><list name="l">1 2</list><math simplify>$$f($l)</math>
 expect: { shows: "1, 2 3" }
 expectedFailures:
     cells:
@@ -1239,7 +1239,7 @@ expectedFailures:
 
 ```yaml case
 name: a group of several given to a function is a type mismatch
-doenetML: <group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>
+doenetML: <group name="g"><math>1</math><math>2</math></group><setup><function name="f" variables="x y">x+y</function></setup><math>$$f($g)</math>
 expect:
     shows: 1 2 ＿
     diagnostics:
@@ -1279,8 +1279,8 @@ steps:
               - { level: info, marks: '<mathInput name="mi" prefill="3"/>', code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "the core API refuses the entry: the input snaps back, with no info"
+        ref: "#3780, #3630"
+        reason: "the entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
@@ -1459,10 +1459,10 @@ holds. `type` in another letter case is applied, with a warning at it.
 | `<boolean name="b">true</boolean><list type="math">$b 2</list>`                                                  | shows `true ＿, 2`, with a warning at `$b` (today `w0203`)                        |
 | `<list type="boolean"><number>1</number> true</list>`                                                            | shows `false, true`, with a warning at the `<number>` (today `w0203`)            |
 | `<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>`     | shows `(1, 2) (1, 2) 2`                                                          |
-| `<line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>`                               | shows `＿, (1, 2)`, then `c`, with a warning at `$k`                                    |
+| `<setup><line name="k" through="(0,0) (1,1)"/></setup><list type="point">$k (1,2)</list><p>c</p>`                               | shows `＿, (1, 2)`, then `c`, with a warning at `$k`                                    |
 | `<setup><label name="L">hi</label></setup><list type="text">$L x</list>`                                         | shows `hi, x`                                                                    |
-| `<line name="k" through="(0,0) (1,1)"/><list type="math">$k 2</list>`                                           | shows `0 = -x + y, 2`                                                            |
-| `<line name="k" through="(0,0) (1,1)"/><list type="number">$k 2</list><p>c</p>`                                 | shows an error box, then `c`; an error at the `<list>` (today `e0076`)                  |
+| `<setup><line name="k" through="(0,0) (1,1)"/></setup><list type="math">$k 2</list>`                                           | shows `0 = -x + y, 2`                                                            |
+| `<setup><line name="k" through="(0,0) (1,1)"/></setup><list type="number">$k 2</list><p>c</p>`                                 | shows an error box, then `c`; an error at the `<list>` (today `e0076`)                  |
 | `<list type="boolean"><atom symbol="H"/> <line through="(0,0) (1,1)"/> <m>x</m> true</list>`                   | shows `false, false, false, true`, with a warning at each of the first three (today `w0203`) |
 | `<list name="ml" type="math"><math>1</math></list><list extend="$ml"><point>(1,2)</point></list>`               | shows `1 1, (1, 2)`                                                              |
 | `<list name="ml"><math/><math/></list><list extend="$ml"><point/></list><p>c</p>`                               | shows `＿, ＿`, an error box, then `c`; an error at the extend (today `e0076`)          |
@@ -1755,7 +1755,7 @@ expectedFailures:
 ```yaml case
 principle: VALUES-1.4
 name: a line in a list of points is a blank with a warning, as `<point>` will make it
-doenetML: <line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>
+doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="point">$k (1,2)</list><p>c</p>
 expect:
     shows: ＿, (1, 2) c
     diagnostics:
@@ -1815,7 +1815,7 @@ expect: { shows: "\\frac{\\pi}{2}, 2" }
 
 ```yaml case
 name: a line in a list of maths is its equation, as in a `<math>`
-doenetML: <line name="k" through="(0,0) (1,1)"/><list type="math">$k 2</list>
+doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="math">$k 2</list>
 expect: { shows: "0 = -x + y, 2" }
 expectedFailures:
     cells:
@@ -1841,7 +1841,7 @@ expectedFailures:
 
 ```yaml case
 name: "a line in a list of numbers is an error: `<number>` can't read it"
-doenetML: <line name="k" through="(0,0) (1,1)"/><list type="number">$k 2</list><p>c</p>
+doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="number">$k 2</list><p>c</p>
 expect:
     shows: ⟦e0076⟧ c
     diagnostics:
@@ -2065,7 +2065,7 @@ expectedFailures:
 ```yaml case
 principle: VALUES-1.4
 name: a line in a list of intervals is a blank with a warning, as `<interval>` will make it
-doenetML: <line name="k" through="(0,0) (1,1)"/><list name="l" type="interval" hide>$k [1,2]</list><p><math>$l[2]</math></p>
+doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list name="l" type="interval" hide>$k [1,2]</list><p><math>$l[2]</math></p>
 expect:
     shows: "[1, 2]"
     diagnostics:

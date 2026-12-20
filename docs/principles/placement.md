@@ -168,7 +168,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\">'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a4\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case

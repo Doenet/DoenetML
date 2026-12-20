@@ -256,11 +256,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3373"
-        reason: "the coordinate is NaN, and a typed point with one isn't taken"
+        reason: "a complex coordinate is NaN, written or typed"
         fails:
             - "after the load: $C.x is"
             - "after step 1 (typeMath): $C.x is"
-            - "after step 1 (typeMath): $C.y is"
 ```
 
 ### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes

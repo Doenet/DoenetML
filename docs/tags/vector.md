@@ -1519,7 +1519,7 @@ expectedFailures:
 ```yaml case
 name: xs gives a function the components, and a change to an item of xs changes the displacement
 doenetML: |
-    <function name="f" variables="x y">x+y</function>
+    <setup><function name="f" variables="x y">x+y</function></setup>
     <graph><vector name="v" xs="3 4" tail="(1,1)"/></graph>
     <p name="p"><m>$$f($v.xs)</m> <m>$$f($v.x, $v.y)</m></p>
     <updateValue name="u" target="$v.xs[1]" newValue="5"/>

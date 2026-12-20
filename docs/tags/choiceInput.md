@@ -352,7 +352,10 @@ expectedFailures:
 ### choiceInput.shuffle: `shuffleOrder` shows the choices in an order drawn from the variant, kept through a reload
 
 **Statement.** With `shuffleOrder`, a choice input shows its choices in an order drawn from the
-document's variant (CHOICES-1.1), with `preserveLastChoice` all but the last, which stays last. The order is the
+document's variant (CHOICES-1.1), with `preserveLastChoice` all but the last, which stays last.
+Each variant is a different order where the shuffle is the document's only selection (CHOICES-2.10):
+two choices are shown in one order in one variant and the other order in the other, so without
+`preserveLastChoice` the last choice moves. The order is the
 same through a reload (SAVING-2.1), and an extend shows the same order, its `shuffleOrder` the source's (REFERENCES-1.3). A choice's
 place, `$ci.selectedIndex`, is where it is shown, and `$ci.choiceTexts` lists the choices' texts in
 the order shown. `$ci.shuffleOrder` and `$ci.preserveLastChoice` are the attributes' values, `false`
@@ -466,6 +469,46 @@ expectedFailures:
             - "after the load (variant 3): shows"
             - "after the load (variant 4): shows"
             - "after the load (variant 5): shows"
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: two shuffled choices are shown in one order in one variant and the other in the other, the last moving
+doenetML: |
+    <choiceInput name="ci" shuffleOrder preserveLastChoice="false"><choice>a</choice><choice>b</choice></choiceInput>
+    <p name="p">$ci.choiceTexts | <sort>$ci.choiceTexts</sort></p>
+expect: {}
+steps:
+    - { do: load, variant: 1, expect: { showsOf: [{ name: p, shows: "«x», «y» | a, b" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«y», «x» | a, b" }] } }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "choiceTexts is not a property; the choices are drawn in written order in every variant (#3690)"
+        fails:
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts"'
+            - "after step 1 (load): p shows"
+            - "after step 2 (load): p shows"
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: with preserveLastChoice the last stays last, and the two variants show the others in both orders
+doenetML: |
+    <choiceInput name="ci" shuffleOrder preserveLastChoice><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
+    <p name="p">$ci.choiceTexts | <sort>$ci.choiceTexts</sort></p>
+expect: {}
+steps:
+    - { do: load, variant: 1, expect: { showsOf: [{ name: p, shows: "«x», «y», c | a, b, c" }] } }
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«y», «x», c | a, b, c" }] } }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "choiceTexts is not a property; the choices are drawn in written order in every variant (#3690)"
+        fails:
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts"'
+            - "after step 1 (load): p shows"
+            - "after step 2 (load): p shows"
 ```
 
 ```yaml case
@@ -1133,7 +1176,7 @@ expectedFailures:
             - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
             - "after step 5 (typeMath): shows"
             - 'after step 5 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
-            - "after step 6 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 6 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -1214,7 +1257,7 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"m\">$ci</mathInput>"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"n\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ## Properties
