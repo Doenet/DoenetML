@@ -12,7 +12,12 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import type { CoreName } from "../utils/headless-cores";
-import { runCase, type RunnableCase } from "./runCase";
+import {
+    placesChosenIn,
+    runCase,
+    stepActions,
+    type RunnableCase,
+} from "./runCase";
 import type { DragPart, Expectation, Step } from "./specCases";
 
 const Mock = vi.fn();
@@ -885,3 +890,48 @@ for (const core of ["js", "cells"] as CoreName[]) {
         },
     );
 }
+
+describe("a choose step driven outside runCase", () => {
+    const step = { do: "choose", name: "ci", text: "dog" } as Extract<
+        Step,
+        { do: "choose" }
+    >;
+    it("is not sent without the places it chooses", () => {
+        expect(() => stepActions("cells", step, 3, "choiceInput")).toThrow(
+            /needs the places it chooses/,
+        );
+        expect(stepActions("cells", step, 3, "choiceInput", [2])).toEqual([
+            {
+                componentIdx: 3,
+                actionName: "updateSelectedIndices",
+                args: { selectedIndices: [2] },
+            },
+        ]);
+    });
+    it("reads the places from a flat DAST whose elements are keyed by id, as the cells bridge's are", () => {
+        const element = {
+            type: "element",
+            name: "choiceInput",
+            data: {
+                id: 3,
+                props: { choiceTexts: ["cat", "dog"], selectedIndices: [] },
+            },
+        };
+        expect(
+            placesChosenIn(
+                { elements: { 3: element } },
+                3,
+                "choiceInput",
+                step,
+            ),
+        ).toEqual([2]);
+        expect(
+            placesChosenIn(
+                { elements: [, , , element] },
+                3,
+                "choiceInput",
+                step,
+            ),
+        ).toEqual([2]);
+    });
+});

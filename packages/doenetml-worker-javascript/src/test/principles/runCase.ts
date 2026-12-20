@@ -206,13 +206,17 @@ function choose(componentIdx: number, places: number[]): HeadlessAction[] {
     ];
 }
 
-/** The element a core draws for `componentIdx` in `flatDast`, if any. */
+/** The element a core draws for `componentIdx` in `flatDast`, if any: a
+ * `HeadlessCore`'s flat DAST, whose elements are a list, or the cells
+ * bridge's, whose elements are an object keyed by id. */
 function drawnElement(
-    flatDast: HeadlessFlatDast,
+    flatDast: { elements: unknown },
     componentIdx: number,
 ): { name: string; props: Record<string, unknown> } | null {
-    for (const e of flatDast.elements) {
-        if (e?.type === "element" && e.data.id === componentIdx) {
+    for (const e of Object.values(
+        (flatDast.elements ?? {}) as Record<string, any>,
+    )) {
+        if (e?.type === "element" && e.data?.id === componentIdx) {
             return { name: e.name, props: e.data.props ?? {} };
         }
     }
@@ -242,12 +246,29 @@ export async function chosenPlaces(
     componentType: string,
     step: Extract<Step, { do: "choose" }>,
 ): Promise<number[]> {
+    return placesChosenIn(
+        await core.getFlatDast(),
+        componentIdx,
+        componentType,
+        step,
+    );
+}
+
+/** `chosenPlaces`, read from the flat DAST `flatDast` a core sent: what a
+ * test that drives the cells bridge itself (`viewParity.test.ts`,
+ * `visibility.test.ts`) passes to `stepActions` for a `choose` step. */
+export function placesChosenIn(
+    flatDast: { elements: unknown },
+    componentIdx: number,
+    componentType: string,
+    step: Extract<Step, { do: "choose" }>,
+): number[] {
     if (componentType !== "choiceInput") {
         throw Error(
             `"${step.name}" is a <${componentType}>: a choose step chooses in a choice input`,
         );
     }
-    const element = drawnElement(await core.getFlatDast(), componentIdx);
+    const element = drawnElement(flatDast, componentIdx);
     const props = element?.props ?? {};
     const texts = props.choiceTexts;
     if (!Array.isArray(texts)) {
@@ -386,17 +407,23 @@ const DRIVERS: Record<
 /** The actions `coreName`'s renderer sends for `step`, a step that acts on
  * the element `componentIdx` of type `componentType` (not `load` or
  * `reload`); for a `choose` step, with the places it selects
- * (`chosenPlaces`). */
+ * (`chosenPlaces`, `placesChosenIn`), which it must be given: without them
+ * it throws, rather than send a selection of none. */
 export function stepActions(
     coreName: CoreName,
     step: Exclude<Step, { do: "load" } | { do: "reload" }>,
     componentIdx: number,
     componentType: string,
-    places: number[] = [],
+    places?: number[],
 ): HeadlessAction[] {
     const driver = DRIVERS[coreName];
     switch (step.do) {
         case "choose":
+            if (places === undefined) {
+                throw Error(
+                    `a choose step in "${step.name}" needs the places it chooses (chosenPlaces)`,
+                );
+            }
             return choose(componentIdx, places);
         case "typeMath":
             return driver.typeMath(componentIdx, step.value);
@@ -734,7 +761,7 @@ export async function takeStep(
     const places =
         step.do === "choose"
             ? await chosenPlaces(core, idx, componentType, step)
-            : [];
+            : undefined;
     const actions = stepActions(coreName, step, idx, componentType, places);
     for (const action of actions) {
         await core.dispatchAction(action);
