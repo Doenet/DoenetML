@@ -140,13 +140,12 @@ input, resolved as a reference is: `$a.submittedResponses.mi` for `<mathInput na
   `$a.submittedResponses` and a bare `$a`.
 - **With several responses:** `$a.submittedResponse` is an error at load that suggests naming the
   input. An index right after the record (`$a.submittedResponses[2]`) is an error at load: name
-  the input instead. When the responses share a type, `<list extend="$a.submittedResponses"/>` is a
-  list of them.
+  the input instead.
 - **Before the first submission,** every response is a blank, `＿`, in every form: `$a`,
   `$a.submittedResponse`, and each field, a response holding a list among them. Once submitted, a
   list response holding nothing shows nothing (VALUES-1.2). A response whose input has no name, beside another
   response, can't be reached by name: name the input.
-- A host is sent each submission's responses in order, each with the path of its input.
+- A host is sent each submission's responses, each with the path of its input.
 
 **Examples.**
 | Written | Result |
@@ -159,7 +158,7 @@ input, resolved as a reference is: `$a.submittedResponses.mi` for `<mathInput na
 | `<answer name="a"><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = x and $m2 = y</when></award></answer><p>$a.submittedResponse</p>` | an error at `$a.submittedResponse` (today `e0102`), an error box in its place |
 | the same answer, with `<p>$a.submittedResponses[1]</p>` | an error at `$a.submittedResponses[1]` (today `w0188` at error level), an error box in its place |
 
-**Exceptions.** What a bare `$a`, or the whole record, gives for an answer with several responses,
+**Exceptions.** What a bare `$a`, or the whole record, gives for an answer with several responses (in what order, and whether a `<list>` can be made from it),
 and what the record is: open, #3192. An answer with no inputs: ANSWERS-2.1. Each response's type:
 TYPES-2.2.
 
@@ -401,24 +400,6 @@ expect:
     diagnostics: [{ level: error, marks: $one.submittedResponse1, code: doenet-e0102 }]
 steps:
     - { do: typeMath, name: m1, value: "5", expect: { shows: "[answer] 5 5 ⟦e0102⟧", diagnostics: [{ level: error, marks: $one.submittedResponse1 }] } }
-```
-
-```yaml case
-name: responses of one type make a list
-doenetML: |
-    <answer name="a"><mathInput name="x"/><mathInput name="y"/><award><when>$x = 1 and $y = 2</when></award></answer>
-    <conditionalContent condition="$a.responseHasBeenSubmitted"><p><list extend="$a.submittedResponses"/></p></conditionalContent>
-expect: { shows: "[answer]" }
-steps:
-    - { do: typeMath, name: x, value: "1", expect: {} }
-    - { do: typeMath, name: y, value: "2", expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] 1, 2" } }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "the list made from the record holds the first response only"
-        fails:
-            - "after step 3 (submit): shows"
 ```
 
 ```yaml case

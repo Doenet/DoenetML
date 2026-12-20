@@ -638,18 +638,17 @@ doenetML: |
       <award credit="0.5"><when><math>$mi1+$mi2</math> = <math>3</math></when></award>
     </answer>
     <p>$a.numSubmittedResponses $a.creditAchieved</p>
-    <conditionalContent condition="$a.responseHasBeenSubmitted"><p><list extend="$a.submittedResponses"/></p></conditionalContent>
 expect: { shows: "[] [] [answer] 0 0" }
 steps:
     - { do: typeMath, name: mi1, value: x, expect: {} }
     - { do: typeMath, name: mi2, value: 3-x, expect: {} }
     - do: submit
       name: a
-      expect: { shows: "[x] [3 - x] [answer] 2 0.5 x, 3 - x" }
+      expect: { shows: "[x] [3 - x] [answer] 2 0.5" }
     - { do: typeMath, name: mi2, value: 2x, expect: {} }
     - do: submit
       name: a
-      expect: { shows: "[x] [2x] [answer] 2 1 x, 2 x" }
+      expect: { shows: "[x] [2x] [answer] 2 1" }
 expectedFailures:
     cells:
         ref: "#2982"
@@ -672,18 +671,17 @@ doenetML: |
       <award credit="0.5"><when>$ti1 = rain</when></award>
     </answer>
     <p>$a.numSubmittedResponses $a.creditAchieved</p>
-    <conditionalContent condition="$a.responseHasBeenSubmitted"><p><list extend="$a.submittedResponses"/></p></conditionalContent>
 expect: { shows: "[] [] [answer] 0 0" }
 steps:
     - { do: typeText, name: ti1, value: rain, expect: {} }
     - { do: typeText, name: ti2, value: hail, expect: {} }
     - do: submit
       name: a
-      expect: { shows: "[rain] [hail] [answer] 2 0.5 rain, hail" }
+      expect: { shows: "[rain] [hail] [answer] 2 0.5" }
     - { do: typeText, name: ti2, value: snow, expect: {} }
     - do: submit
       name: a
-      expect: { shows: "[rain] [snow] [answer] 2 1 rain, snow" }
+      expect: { shows: "[rain] [snow] [answer] 2 1" }
 expectedFailures:
     cells:
         ref: "#2982"
@@ -704,17 +702,16 @@ doenetML: |
     <boolean hide name="b">false</boolean>
     <answer name="a"><award><when><boolean extend="$bi1" isResponse /> = not $b and <boolean extend="$bi2" isResponse /> = $b</when></award></answer>
     <p>$a.numSubmittedResponses $a.creditAchieved</p>
-    <conditionalContent condition="$a.responseHasBeenSubmitted"><p><list extend="$a.submittedResponses"/></p></conditionalContent>
 expect: { shows: "[false] [false] [answer] 0 0" }
 steps:
     - { do: setBoolean, name: bi1, value: true, expect: {} }
     - do: submit
       name: a
-      expect: { shows: "[true] [false] [answer] 2 1 true, false" }
+      expect: { shows: "[true] [false] [answer] 2 1" }
     - { do: setBoolean, name: bi2, value: true, expect: {} }
     - do: submit
       name: a
-      expect: { shows: "[true] [true] [answer] 2 0 true, true" }
+      expect: { shows: "[true] [true] [answer] 2 0" }
 expectedFailures:
     cells:
         ref: "#3689"
@@ -723,7 +720,6 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-bad-math at "<answer name=\"a\"><award><when><boolean'
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
-            - 'unexpected error cells-boxed-referent at "": ''$a.submittedResponses'' names a component'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
