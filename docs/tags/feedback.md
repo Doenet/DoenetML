@@ -41,7 +41,7 @@ answer (`name: ans`) acts on its own input (the principles' README, "Steps").
 ### feedback.condition: a feedback shows its content while its condition is true, and nothing otherwise
 
 **Statement.** A `<feedback>` with a `condition` shows its content while the condition is true and
-shows nothing while it is false. The condition is read live: it can read anything a boolean can (an
+shows nothing while it is false; `$f.hidden` is true while it shows nothing. The condition is read live: it can read anything a boolean can (an
 input, an answer, an award, a choice), and the feedback shows or hides as soon as what it reads
 changes, its content's references as live as anywhere. A reload restores what was shown. A feedback
 in a `<shuffle>` is an item of it like any other, shown by its own condition, and one in a shuffled
@@ -100,15 +100,74 @@ expectedFailures:
 name: in shuffled problems, each feedback reads its own problem's answer
 doenetML: |
     <shuffle>
-      <problem><answer name="a1">x</answer><feedback condition="$a1.responseHasBeenSubmitted"><p>done</p></feedback></problem>
-      <problem><answer name="a2">y</answer><feedback condition="$a2.responseHasBeenSubmitted"><p>done</p></feedback></problem>
+      <problem><answer name="a1">x</answer><feedback name="f1" condition="$a1.responseHasBeenSubmitted"><p>done 1</p></feedback></problem>
+      <problem><answer name="a2">y</answer><feedback name="f2" condition="$a2.responseHasBeenSubmitted"><p>done 2</p></feedback></problem>
     </shuffle>
     <p>end</p>
-expect: { shows: "[answer] [answer] end" }
+variants: [1, 2, 3, 4]
+expect:
+    shows: "[answer] [answer] end"
+    references:
+        - { ref: $f1.hidden, value: true }
+        - { ref: $f2.hidden, value: true }
 steps:
-    - { do: submit, name: a1, expect: { shows: "«a» done «b»" } }
-    - { do: submit, name: a2, expect: { shows: "[answer] done [answer] done end" } }
-    - { do: reload, expect: { shows: "[answer] done [answer] done end" } }
+    - do: submit
+      name: a1
+      expect:
+          shows: "«a» done 1 «b»"
+          references:
+              - { ref: $f1.hidden, value: false }
+              - { ref: $f2.hidden, value: true }
+    - do: submit
+      name: a2
+      expect:
+          shows: "[answer] done «x» [answer] done «y» end"
+          references:
+              - { ref: $f1.hidden, value: false }
+              - { ref: $f2.hidden, value: false }
+    - do: reload
+      expect:
+          shows: "[answer] done «x» [answer] done «y» end"
+          references:
+              - { ref: $f1.hidden, value: false }
+              - { ref: $f2.hidden, value: false }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "a feedback has no hidden property"
+        fails:
+            - "after the load (variant 1): $f1.hidden is"
+            - "after the load (variant 1): $f2.hidden is"
+            - "after step 1 (submit) (variant 1): $f1.hidden is"
+            - "after step 1 (submit) (variant 1): $f2.hidden is"
+            - "after step 2 (submit) (variant 1): $f1.hidden is"
+            - "after step 2 (submit) (variant 1): $f2.hidden is"
+            - "after step 3 (reload) (variant 1): $f1.hidden is"
+            - "after step 3 (reload) (variant 1): $f2.hidden is"
+            - "after the load (variant 2): $f1.hidden is"
+            - "after the load (variant 2): $f2.hidden is"
+            - "after step 1 (submit) (variant 2): $f1.hidden is"
+            - "after step 1 (submit) (variant 2): $f2.hidden is"
+            - "after step 2 (submit) (variant 2): $f1.hidden is"
+            - "after step 2 (submit) (variant 2): $f2.hidden is"
+            - "after step 3 (reload) (variant 2): $f1.hidden is"
+            - "after step 3 (reload) (variant 2): $f2.hidden is"
+            - "after the load (variant 3): $f1.hidden is"
+            - "after the load (variant 3): $f2.hidden is"
+            - "after step 1 (submit) (variant 3): $f1.hidden is"
+            - "after step 1 (submit) (variant 3): $f2.hidden is"
+            - "after step 2 (submit) (variant 3): $f1.hidden is"
+            - "after step 2 (submit) (variant 3): $f2.hidden is"
+            - "after step 3 (reload) (variant 3): $f1.hidden is"
+            - "after step 3 (reload) (variant 3): $f2.hidden is"
+            - "after the load (variant 4): $f1.hidden is"
+            - "after the load (variant 4): $f2.hidden is"
+            - "after step 1 (submit) (variant 4): $f1.hidden is"
+            - "after step 1 (submit) (variant 4): $f2.hidden is"
+            - "after step 2 (submit) (variant 4): $f1.hidden is"
+            - "after step 2 (submit) (variant 4): $f2.hidden is"
+            - "after step 3 (reload) (variant 4): $f1.hidden is"
+            - "after step 3 (reload) (variant 4): $f2.hidden is"
 ```
 
 ### feedback.no-condition: a feedback with no condition is always shown
