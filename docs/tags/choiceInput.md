@@ -485,7 +485,10 @@ expectedFailures:
 **Statement.** `preselectChoice="n"` starts the choice input with its `n`-th choice as shown chosen;
 an `n` that names no choice chooses none. A `<choice preSelect>` starts chosen instead, winning
 over `preselectChoice`; of several, in an input that chooses one, the first as shown, and with
-`selectMultiple`, every one (#3725). What starts chosen isn't an entry: `valueChanged` is `false`
+`selectMultiple`, every one (#3725). What is ignored is a warning at the ignored attribute
+(DIAGNOSTICS-2.8): a `preselectChoice` a `preSelect` wins over, a `preSelect` after the first in an
+input that chooses one, and a `preselectChoice` naming no choice, which does nothing. What starts
+chosen isn't an entry: `valueChanged` is `false`
 until the reader chooses (INTERACTION-1.8). The reader's choice replaces it, and a reload keeps the
 reader's choice (SAVING-2.1).
 
@@ -494,18 +497,16 @@ name: preselectChoice and preSelect start a choice chosen, and the reader's choi
 doenetML: |
     <choiceInput name="a" preselectChoice="2"><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>
     <choiceInput name="b"><choice>cat</choice><choice>dog</choice><choice preSelect>monkey</choice></choiceInput>
-    <choiceInput name="c" preselectChoice="1"><choice>cat</choice><choice preSelect>dog</choice><choice>monkey</choice></choiceInput>
-    <choiceInput name="d"><choice>cat</choice><choice preSelect>dog</choice><choice preSelect>monkey</choice></choiceInput>
-    <p name="p">$a $a.valueChanged|$b|$c|$d</p>
+    <p name="p">$a $a.valueChanged|$b</p>
 expect:
-    shows: "[dog] [monkey] [dog] [dog] dog false|monkey|dog|dog"
+    shows: "[dog] [monkey] dog false|monkey"
 steps:
     - do: choose
       name: a
       text: cat
-      expect: { shows: "[cat] [monkey] [dog] [dog] cat true|monkey|dog|dog" }
+      expect: { shows: "[cat] [monkey] cat true|monkey" }
     - do: reload
-      expect: { shows: "[cat] [monkey] [dog] [dog] cat true|monkey|dog|dog" }
+      expect: { shows: "[cat] [monkey] cat true|monkey" }
 expectedFailures:
     cells:
         ref: "#2995"
@@ -514,18 +515,42 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" preselectChoice=\"2\">'
             - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"c\" preselectChoice=\"1\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
             - "after step 1 (choose): shows"
             - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" preselectChoice=\"2\">'
             - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"c\" preselectChoice=\"1\">'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
             - "after step 2 (reload): shows"
             - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" preselectChoice=\"2\">'
             - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"c\" preselectChoice=\"1\">'
-            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
+```
+
+```yaml case
+name: a preSelect wins over preselectChoice, and the first of several preSelect choices, each ignored one a warning
+doenetML: |
+    <choiceInput name="c" preselectChoice="1"><choice>cat</choice><choice preSelect>dog</choice><choice>monkey</choice></choiceInput>
+    <choiceInput name="d"><choice>cat</choice><choice preSelect>dog</choice><choice preSelect>monkey</choice></choiceInput>
+    <p name="p">$c|$d</p>
+expect:
+    shows: "[dog] [dog] dog|dog"
+    diagnostics:
+        - { level: warning, marks: 'preselectChoice="1"' }
+        - { level: warning, marks: preSelect }
+expectedFailures:
+    js:
+        ref: "#3750"
+        reason: "no warning at the ignored preselectChoice or preSelect"
+        fails:
+            - 'after the load: no warning at "preselectChoice=\"1\""'
+            - 'after the load: no warning at "preSelect"'
+    cells:
+        ref: "#3693"
+        reason: "preSelect is an unsupported attribute, and so is preselectChoice (#2995): nothing starts chosen, and no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "preselectChoice=\"1\""'
+            - 'after the load: no warning at "preSelect"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"c\" preselectChoice=\"1\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
 ```
 
 ```yaml case
@@ -537,24 +562,36 @@ doenetML: |
     <p name="p">$a.choiceTexts|$a.selectedIndex|$b.choiceTexts|$b.selectedIndex</p>
 expect:
     shows: "[«a2»] [«b1»] «a1», «a2», «a3»|2|«b1», «b2»|1"
+    diagnostics:
+        - { level: warning, marks: preSelect }
 expectedFailures:
+    js:
+        ref: "#3750"
+        reason: "no warning at the ignored preSelect"
+        fails:
+            - 'after the load (variant 1): no warning at "preSelect"'
+            - 'after the load (variant 2): no warning at "preSelect"'
+            - 'after the load (variant 3): no warning at "preSelect"'
     cells:
         ref: "#2995"
         reason: "preselectChoice is an unsupported attribute, and so is preSelect (#3693); choiceTexts is not a property"
         fails:
             - "after the load (variant 1): shows"
+            - 'after the load (variant 1): no warning at "preSelect"'
             - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
             - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
             - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
             - 'after the load (variant 1): unexpected error cells-unknown-prop at "$a.choiceTexts"'
             - 'after the load (variant 1): unexpected error cells-unknown-prop at "$b.choiceTexts"'
             - "after the load (variant 2): shows"
+            - 'after the load (variant 2): no warning at "preSelect"'
             - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
             - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
             - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$a.choiceTexts"'
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$b.choiceTexts"'
             - "after the load (variant 3): shows"
+            - 'after the load (variant 3): no warning at "preSelect"'
             - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
             - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
             - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
@@ -569,24 +606,33 @@ doenetML: |
     <p name="p">$e.selectedIndex</p>
 expect:
     shows: "[] ＿"
+    diagnostics:
+        - { level: warning, marks: 'preselectChoice="5"' }
 steps:
     - do: choose
       name: e
       text: dog
-      expect: { shows: "[dog] 2" }
+      expect:
+          shows: "[dog] 2"
+          diagnostics:
+              - { level: warning, marks: 'preselectChoice="5"' }
 expectedFailures:
     js:
         ref: "#3727"
-        reason: "nothing is chosen, but selectedIndex is 5"
+        reason: "nothing is chosen, but selectedIndex is 5; and no warning at preselectChoice (#3750)"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "preselectChoice=\"5\""'
+            - 'after step 1 (choose): no warning at "preselectChoice=\"5\""'
     cells:
         ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute: an error box"
+        reason: "preselectChoice is an unsupported attribute: an error box, and no warning"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "preselectChoice=\"5\""'
             - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"e\" preselectChoice=\"5\">'
             - "after step 1 (choose): shows"
+            - 'after step 1 (choose): no warning at "preselectChoice=\"5\""'
             - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"e\" preselectChoice=\"5\">'
 ```
 
