@@ -920,7 +920,7 @@ expectedFailures:
 `$ci`, `$ci.selectedValue` or an entry of `$ci.selectedValues`, or by an `<updateValue>` (ACTIONS-1.3),
 chooses the choice whose text it is, as a bound value names one (choiceInput.bind). One naming no
 choice is refused: the entry snaps back and nothing changes, with no diagnostic (INTERACTION-1.1,
-#3695). A place written to `$ci.selectedIndex` or an entry of `$ci.selectedIndices` chooses the
+#3695), and an `<updateValue>` changes nothing, with a warning at it (ACTIONS-1.3). A place written to `$ci.selectedIndex` or an entry of `$ci.selectedIndices` chooses the
 choice shown there, and a place naming no choice is refused the same way (#3721). With
 `selectMultiple`, an entry replaces the choice it held, the choices chosen listed in the order
 shown, and an entry naming a choice already chosen leaves it chosen once.

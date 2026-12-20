@@ -380,8 +380,8 @@ steps:
       expect: { shows: "[orange] orange" }
     - do: choose
       name: ci
-      text: orange
-      expect: { shows: "[orange] orange" }
+      text: red
+      expect: { shows: "[red] orange red" }
     - do: choose
       name: ci
       text: red
@@ -391,13 +391,11 @@ expectedFailures:
         ref: "#3726"
         reason: "choosing the choice it has fires the trigger"
         fails:
-            - "after step 2 (choose): shows"
             - "after step 3 (choose): shows"
     cells:
         ref: "#3726"
         reason: "choosing the choice it has fires the trigger"
         fails:
-            - "after step 2 (choose): shows"
             - "after step 3 (choose): shows"
 ```
 
@@ -794,11 +792,11 @@ expect: { shows: "[] ＿" }
 steps:
     - do: click
       name: uv
-      expect: { shows: "[] b" }
+      expect: { shows: "[b] b" }
     - do: click
       name: uv2
       expect:
-          shows: "[] b"
+          shows: "[b] b"
           diagnostics:
               - { level: warning, marks: <updateValue name="uv2" target="$ci" newValue="c"/> }
 expectedFailures:
