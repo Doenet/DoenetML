@@ -206,14 +206,26 @@ pub struct Dast {
     /// Per index expression: range into `children` of its value nodes.
     idx_c_start: Vec<u32>,
     idx_c_count: Vec<u32>,
-    /// The parser's error nodes, by node ([`ParseError`]).
-    parse_errors: Vec<ParseError>,
+    /// What few documents have, apart, so the rest pay one pointer.
+    rare: Option<Box<Rare>>,
     /// The references declared to be shown apart from the document
     /// ([`Dast::append_sites`]), their nodes written after every node of
     /// the document.
     sites: Vec<DastSite>,
     /// What of the tree is the document's, once sites are appended.
     document: Option<DocumentPart>,
+}
+
+/// What a DAST rarely has: written only when there is some.
+#[derive(Debug, Clone, Default)]
+struct Rare {
+    /// The parser's error nodes, by node ([`ParseError`]).
+    parse_errors: Vec<ParseError>,
+    /// The elements another document gave, each with that document's
+    /// index in the parser's `sources` (1 or more), in node order: content
+    /// an external reference loaded (`copy="doenet:…"`, NAMES-1.6). Empty
+    /// for a document of one source.
+    source_docs: Vec<(NodeId, u32)>,
 }
 
 /// The document's part of a tree with sites: how many nodes and macro path
@@ -368,7 +380,7 @@ impl Dast {
             h = words(h, xs);
         }
         // What the parser's error nodes say is part of the source.
-        for e in &self.parse_errors {
+        for e in self.parse_errors() {
             let text = format!("{:?}", e);
             h = words(h, &text.bytes().map(u32::from).collect::<Vec<_>>());
         }
@@ -695,6 +707,36 @@ impl Dast {
                 + self.idx_c_start.capacity()
                 + self.idx_c_count.capacity())
             + self.attr_read.heap_bytes()
+            + self
+                .rare
+                .as_ref()
+                .map_or(0, |r| 8 * r.source_docs.capacity())
+    }
+
+    /// The source document element `n` came from: 0 for the document
+    /// itself, else the index of the document an external reference
+    /// loaded (NAMES-1.6).
+    pub fn source_doc(&self, n: NodeId) -> u32 {
+        let docs = self.source_docs();
+        match docs.binary_search_by_key(&n, |&(m, _)| m) {
+            Ok(i) => docs[i].1,
+            Err(_) => 0,
+        }
+    }
+
+    /// Whether any element came from another document.
+    pub fn has_source_docs(&self) -> bool {
+        !self.source_docs().is_empty()
+    }
+
+    /// The elements another document gave, with its index, in node order.
+    pub fn source_docs(&self) -> &[(NodeId, u32)] {
+        self.rare.as_ref().map_or(&[], |r| &r.source_docs)
+    }
+
+    /// What few documents have, made on first write.
+    fn rare_mut(&mut self) -> &mut Rare {
+        self.rare.get_or_insert_with(Box::default)
     }
 }
 
@@ -847,6 +889,14 @@ impl DastWriter {
             })
             .collect();
         DastWriter { dast, intern }
+    }
+
+    /// Records that element `n`, the last written, came from source
+    /// document `doc` (0, the document itself, is recorded as nothing).
+    pub(crate) fn set_source_doc(&mut self, n: NodeId, doc: u32) {
+        if doc != 0 {
+            self.dast.rare_mut().source_docs.push((n, doc));
+        }
     }
 
     /// The DAST, with `kids` as the root's children.

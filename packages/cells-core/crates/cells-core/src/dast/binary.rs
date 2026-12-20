@@ -64,12 +64,39 @@ impl Dast {
             path_i_count: r.u32s(n_path)?,
             idx_c_start: r.u32s(n_index)?,
             idx_c_count: r.u32s(n_index)?,
-            // The binary format carries no parser error nodes, and no
-            // sites: they are appended after (`Dast::append_sites`).
-            parse_errors: Vec::new(),
+            // The binary format carries no parser error nodes, source
+            // documents only in its last section, and no sites: they are
+            // appended after (`Dast::append_sites`).
+            rare: None,
             sites: Vec::new(),
             document: None,
         };
+        let mut dast = dast;
+        // An optional last section: the elements another document gave
+        // (NAMES-1.6), as (node, document) pairs in node order, written
+        // only when there are some.
+        if r.pos < r.b.len() {
+            let n_docs = r.len()?;
+            let pairs = r.u32s(
+                n_docs
+                    .checked_mul(2)
+                    .ok_or_else(|| bad("too many source documents"))?,
+            )?;
+            let mut last = None;
+            for pair in pairs.chunks_exact(2) {
+                let (node, doc) = (pair[0] as usize, pair[1]);
+                if node >= n_nodes || doc == 0 || last.is_some_and(|l| l >= node) {
+                    return Err(bad("bad source documents"));
+                }
+                last = Some(node);
+                dast.rare_mut()
+                    .source_docs
+                    .push((NodeId::from_index(node), doc));
+            }
+            if r.pos != r.b.len() {
+                return Err(bad("bytes after the source documents"));
+            }
+        }
         dast.check_strings().map_err(bad)?;
         dast.check_tree().map_err(bad)?;
         Ok(dast)
@@ -215,6 +242,14 @@ impl Dast {
             &self.idx_c_count,
         ] {
             u32s(&mut out, v);
+        }
+        // The elements another document gave, only when there are some.
+        let docs = self.source_docs();
+        if !docs.is_empty() {
+            out.extend_from_slice(&(docs.len() as u32).to_le_bytes());
+            for &(n, doc) in docs {
+                u32s(&mut out, &[n.index() as u32, doc]);
+            }
         }
         out
     }

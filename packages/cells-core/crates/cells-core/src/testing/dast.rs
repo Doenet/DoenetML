@@ -44,6 +44,8 @@ pub struct Element {
     tag: String,
     attrs: Vec<(String, Vec<Node>)>,
     children: Vec<Node>,
+    /// The source document it came from, 0 for the document itself.
+    source_doc: u32,
 }
 
 /// One part of a reference's path: a name and its `[index]` expressions,
@@ -60,6 +62,7 @@ pub fn el(tag: &str) -> Element {
         tag: tag.to_string(),
         attrs: Vec::new(),
         children: Vec::new(),
+        source_doc: 0,
     }
 }
 
@@ -118,6 +121,22 @@ impl Element {
     /// Adds a text child.
     pub fn text(self, s: &str) -> Self {
         self.child(text(s))
+    }
+
+    /// Marks it, and every element inside it, as content source document
+    /// `doc` gave: what the parser's external expansion writes for a
+    /// `copy="doenet:…"` (NAMES-1.6).
+    pub fn source_doc(mut self, doc: u32) -> Self {
+        fn mark(e: &mut Element, doc: u32) {
+            e.source_doc = doc;
+            for c in &mut e.children {
+                if let Node::Element(k) = c {
+                    mark(k, doc);
+                }
+            }
+        }
+        mark(&mut self, doc);
+        self
     }
 }
 
@@ -197,6 +216,12 @@ pub fn build(nodes: impl IntoIterator<Item = Node>) -> Dast {
 /// JSON loader meets them: a tag, then each attribute's name and its
 /// children, then the children; a path part's name, then its indices.
 fn write(w: &mut DastWriter, node: Node) -> NodeId {
+    write_in(w, node, 0)
+}
+
+/// [`write()`] inside an element of source document `doc`: a reference
+/// there is written in that document (NAMES-1.6).
+fn write_in(w: &mut DastWriter, node: Node, doc: u32) -> NodeId {
     match node {
         Node::Text(s) => {
             let s = w.intern(&s);
@@ -209,28 +234,43 @@ fn write(w: &mut DastWriter, node: Node) -> NodeId {
                 .into_iter()
                 .map(|(name, value)| {
                     let name = w.intern(&name);
-                    (name, write_all(w, value))
+                    (name, write_all_in(w, value, e.source_doc))
                 })
                 .collect();
-            let kids = write_all(w, e.children);
-            w.element(tag, attrs, &kids)
+            let kids = write_all_in(w, e.children, e.source_doc);
+            let id = w.element(tag, attrs, &kids);
+            w.set_source_doc(id, e.source_doc);
+            id
         }
         Node::Macro(parts) => {
             let path = parts
                 .into_iter()
                 .map(|p| {
                     let name = w.intern(&p.name);
-                    let indices = p.indices.into_iter().map(|i| write_all(w, i)).collect();
+                    let indices = p
+                        .indices
+                        .into_iter()
+                        .map(|i| write_all_in(w, i, doc))
+                        .collect();
                     (name, indices)
                 })
                 .collect();
-            w.macro_(path)
+            let id = w.macro_(path);
+            w.set_source_doc(id, doc);
+            id
         }
     }
 }
 
-fn write_all(w: &mut DastWriter, nodes: Vec<Node>) -> Vec<NodeId> {
-    nodes.into_iter().map(|n| write(w, n)).collect()
+/// A plain loop, not an iterator chain: an unoptimized build gives each
+/// adapter a frame, and the wire tests write a tree 1000 deep on a test
+/// thread's stack.
+fn write_all_in(w: &mut DastWriter, nodes: Vec<Node>, doc: u32) -> Vec<NodeId> {
+    let mut ids = Vec::with_capacity(nodes.len());
+    for n in nodes {
+        ids.push(write_in(w, n, doc));
+    }
+    ids
 }
 
 #[cfg(feature = "testing")]

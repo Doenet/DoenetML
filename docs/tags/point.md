@@ -1658,6 +1658,60 @@ expect:
         P: { labelPosition: upperleft }
 ```
 
+```yaml case
+name: a position and a label read from inputs follow them
+doenetML: |
+    <graph><point name="P" labelPosition="$labelPos"><label>$label</label>(1,2)</point></graph>
+    <textInput name="label" prefill="A"/>
+    <choiceInput inline preselectChoice="1" name="labelPos">
+      <choice>upperRight</choice>
+      <choice>upperLeft</choice>
+      <choice>lowerRight</choice>
+      <choice>lowerLeft</choice>
+    </choiceInput>
+expect:
+    renders:
+        P: { label: A, labelPosition: upperright }
+steps:
+    - do: typeText
+      name: label
+      value: B
+      expect:
+          renders:
+              P: { label: B, labelPosition: upperright }
+    - do: choose
+      name: labelPos
+      text: upperLeft
+      expect:
+          renders:
+              P: { label: B, labelPosition: upperleft }
+    - do: choose
+      name: labelPos
+      text: lowerRight
+      expect:
+          renders:
+              P: { labelPosition: lowerright }
+    - do: choose
+      name: labelPos
+      text: lowerLeft
+      expect:
+          renders:
+              P: { labelPosition: lowerleft }
+expectedFailures:
+    cells:
+        ref: "#3010"
+        reason: "a labelPosition given by a reference stays the default; preselectChoice is an unsupported attribute (#2995)"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
+            - "after step 2 (choose): renders P: labelPosition"
+            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
+            - "after step 3 (choose): renders P: labelPosition"
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
+            - "after step 4 (choose): renders P: labelPosition"
+            - 'after step 4 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
+```
+
 ## Drawing
 
 ### point.drawn: in a graph, a point is drawn as a marker at its coordinates

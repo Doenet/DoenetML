@@ -20,12 +20,21 @@ within an [`<answer>{:dn}`](answer.mdx) block for multiple choice questions.
 
 
 ```doenet-example
-  <choiceInput>
+  <choiceInput name="one">
     <label>Choose one</label>
     <choice>A</choice>
     <choice>B</choice>
     <choice>C</choice>
   </choiceInput>     
+```
+
+```yaml expect
+expect: { shows: "[]" }
+steps:
+    - do: choose
+      name: one
+      text: B
+      expect: { shows: "[B]" }
 ```
 
 
@@ -40,18 +49,34 @@ The `<choice>{:dn}` components can be nested inside a `<choiceInput>{:dn}` block
 
 
 ```doenet-example
- <answer>
+ <answer name="pick">
     <label>Pick the correct choice</label>
     <choice>A</choice>
     <choice>B</choice>
     <choice credit="1">C</choice>
-  </answer>    
+  </answer>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - do: choose
+      name: pick
+      text: C
+      expect: {}
+    - do: submit
+      name: pick
+      expect:
+          references:
+              - { ref: $pick.creditAchieved, value: 1 }
 ```
 
 
 
 The `<choice>{:dn}` components can be nested inside an `<answer>{:dn}` for 
 validation. Use the `credit` attribute to assign the correct `<choice>{:dn}`.
+The answer shows its choices for the reader to choose from, as a list of
+buttons, or as a menu with `inline`.
 
 
 
@@ -61,12 +86,35 @@ validation. Use the `credit` attribute to assign the correct `<choice>{:dn}`.
 
 
 ```doenet-editor-horiz
-  <answer>
+  <answer name="carnivore">
     <label>Which of the following animals is a carnivore?</label>
     <choice>rabbit</choice>
     <choice credit="0.5">human</choice>
     <choice credit="1">lion</choice>
   </answer>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - do: choose
+      name: carnivore
+      text: human
+      expect: {}
+    - do: submit
+      name: carnivore
+      expect:
+          references:
+              - { ref: $carnivore.creditAchieved, value: 0.5 }
+    - do: choose
+      name: carnivore
+      text: lion
+      expect: {}
+    - do: submit
+      name: carnivore
+      expect:
+          references:
+              - { ref: $carnivore.creditAchieved, value: 1 }
 ```
 
 
@@ -91,11 +139,21 @@ an `<answer>{:dn}`. Partial credit may also be assigned with the `credit` attrib
   $ans.feedbacks
 ```
 
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: choose, name: ans, text: "6", expect: { shows: "[answer]" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] Great job!" } }
+    - { do: choose, name: ans, text: "4", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 4 is equal to 4" } }
+```
 
 
-Use the `feedbackText` attribute  to directly define short feedback 
+
+Use the `feedbackText` attribute to directly define short feedback 
 corresponding to individual `<choice>{:dn}` selections within the `<choice>{:dn}` definition. 
-To render the feedback to the student, copy the `feedbacks` property of the named `<answer>{:dn}`.
+It is shown once the choice is submitted.
+To render the feedback to the student, reference the `feedbacks` property of the named `<answer>{:dn}`.
 
 
 
@@ -107,9 +165,15 @@ To render the feedback to the student, copy the `feedbacks` property of the name
 ```doenet-example
  <answer>
     <label>True or False</label>
-    <choice preSelect credit="1">True</choice>
+    <choice name="t" preSelect credit="1">True</choice>
     <choice>False</choice>
   </answer>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $t.selected, value: true }
 ```
 
 
@@ -117,6 +181,42 @@ To render the feedback to the student, copy the `feedbacks` property of the name
 The `preSelect` attribute causes the `<choice>{:dn}` to appear 
 selected when the page is rendered.
 
+
+
+---
+
+### Attribute Example: choosing several, on the answer
+
+
+```doenet-editor-horiz
+<answer name="primes" selectMultiple>
+  <label>Which of these numbers are prime?</label>
+  <choice credit="1">2</choice>
+  <choice credit="1">3</choice>
+  <choice>4</choice>
+</answer>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - do: choose
+      name: primes
+      text: ["2", "3"]
+      expect: {}
+    - do: submit
+      name: primes
+      expect:
+          references:
+              - { ref: $primes.creditAchieved, value: 1 }
+```
+
+How the choices of an `<answer>{:dn}` are shown and chosen is set on the answer:
+`selectMultiple` lets the reader choose several, `inline` shows them as a menu,
+and `shuffleOrder` shows them in an order drawn from the page's variant, with
+`preserveLastChoice` keeping the last one last. They are the attributes of the
+[`<choiceInput>{:dn}`](choiceInput.mdx) an answer makes of its choices, which
+an author may also write themselves.
 
 
 ## Property Examples
@@ -127,11 +227,15 @@ selected when the page is rendered.
 ```doenet-editor-horiz
 <answer>
     <label>Pick the correct choice</label>
-    <choice credit="1" feedbackText="A is correct">A</choice>
+    <choice name="first" credit="1" feedbackText="A is correct">A</choice>
     <choice>B</choice>
   </answer>
-  <p>First choice, <c>credit</c> = $_choice1.credit</p>
-  <p>First choice, <c>feedbackText</c> = $_choice1.feedbackText</p>    
+  <p>First choice, <c>credit</c> = $first.credit</p>
+  <p>First choice, <c>feedbackText</c> = $first.feedbackText</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] First choice, credit = 1 First choice, feedbackText = A is correct" }
 ```
 
 
@@ -155,6 +259,10 @@ are accessible as properties.
   <p>First choice, <c>text</c> = $c1.text</p>
 ```
 
+```yaml expect
+expect: { shows: "[answer] First choice, text = True" }
+```
+
 
 
 The `text` property renders the text contained in the `<choice>{:dn}`.
@@ -175,6 +283,12 @@ The `text` property renders the text contained in the `<choice>{:dn}`.
 <p>First choice, <c>math</c> = $c1.math</p>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $c1.math, value: pi/2 }
+```
+
 
 
 The `math` property renders the math contained in the `<choice>{:dn}`.
@@ -187,12 +301,25 @@ The `math` property renders the math contained in the `<choice>{:dn}`.
 
 
 ```doenet-example
- <answer>
+ <answer name="ans">
     <label>Pick the correct choice</label>
     <choice name="c1" credit="1">A</choice>
     <choice>B</choice>
   </answer>
-  <p>First choice, <c>selected</c> = $c1.selected</p>      
+  <p>First choice, <c>selected</c> = $c1.selected</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] First choice, selected = false" }
+steps:
+    - do: choose
+      name: ans
+      text: A
+      expect: { shows: "[answer] First choice, selected = true" }
+    - do: choose
+      name: ans
+      text: B
+      expect: { shows: "[answer] First choice, selected = false" }
 ```
 
 
@@ -208,7 +335,7 @@ a choice is currently selected.
 
 
 ```doenet-editor-horiz
-<answer>
+<answer name="ans">
   <label>Pick the correct choice</label>
   <choice name="c1" credit="1">A</choice>
   <choice>B</choice>
@@ -216,9 +343,19 @@ a choice is currently selected.
 <p>First choice, <c>submitted</c> = $c1.submitted</p>
 ```
 
+```yaml expect
+expect: { shows: "[answer] First choice, submitted = false" }
+steps:
+    - { do: choose, name: ans, text: A, expect: { shows: "[answer] First choice, submitted = false" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] First choice, submitted = true" } }
+    - { do: choose, name: ans, text: B, expect: { shows: "[answer] First choice, submitted = true" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] First choice, submitted = false" } }
+```
+
 
 
 The `submitted` property renders the boolean value corresponding to 
-whether a choice has been submitted as a response.
+whether a choice has been submitted as a response: choosing it changes nothing until the answer
+is submitted.
 
 

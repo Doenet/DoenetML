@@ -1,0 +1,228 @@
+//! Content another document gave (`copy="doenet:…"`, NAMES-1.6): the
+//! parser's external expansion inlines it as the children of the element
+//! that wrote the reference, each marked with the source document it came
+//! from. Its names are sealed from the document around it, and the
+//! document's from it; a reference reaches in by naming each document's
+//! root in turn, each part of the path crossing at most one document's
+//! edge, and a local name beats an external one.
+//!
+//! The documents are built as the expansion writes them (`source_doc` on
+//! each element it inlined), so no URI is fetched.
+
+use cells_core::Document;
+use cells_core::testing::dast::{Element, document, el, load, mac, text};
+use cells_core::testing::prop_value;
+
+/// A `<number>` named `name` holding `value`.
+fn number(name: &str, value: &str) -> Element {
+    el("number").name(name).text(value)
+}
+
+/// A `<number>` named `name` whose content is the reference `path`.
+fn reads(name: &str, path: &str) -> Element {
+    el("number").name(name).child(mac(path))
+}
+
+/// Whether the document reports an error or a warning about a name.
+fn unresolved(doc: &Document) -> bool {
+    doc.diagnostics()
+        .iter()
+        .any(|d| d.kind != cells_core::DiagnosticKind::Accessibility)
+}
+
+#[test]
+fn a_document_reaches_external_content_only_through_its_edge() {
+    // `<section name="s" copy="doenet:…"/>` with `<number name="x">7</number>`
+    // inside the content it loaded.
+    let dast = document([
+        el("section")
+            .name("s")
+            .child(number("x", "7").source_doc(1)),
+        reads("through", "s.x"),
+    ]);
+    let doc = load(dast).unwrap();
+    assert_eq!(prop_value(&doc, "through.value"), 7.0);
+}
+
+#[test]
+fn external_names_are_sealed_from_the_document() {
+    let dast = document([
+        el("section")
+            .name("s")
+            .child(number("x", "7").source_doc(1)),
+        reads("bare", "x"),
+    ]);
+    let doc = load(dast).unwrap();
+    assert!(unresolved(&doc), "`$x` names nothing outside the content");
+}
+
+#[test]
+fn the_documents_names_are_sealed_from_external_content() {
+    let dast = document([
+        number("n", "5"),
+        el("section")
+            .name("s")
+            .child(reads("inside", "n").source_doc(1)),
+    ]);
+    let doc = load(dast).unwrap();
+    let v = prop_value(&doc, "s.inside.value");
+    assert!(
+        unresolved(&doc),
+        "`$n` names nothing inside the content: {v}, {:?}",
+        doc.diagnostics()
+    );
+}
+
+#[test]
+fn external_content_sees_its_own_names() {
+    let dast = document([el("section").name("s").child(
+        el("group")
+            .child(number("m", "3"))
+            .child(reads("inside", "m"))
+            .source_doc(1),
+    )]);
+    let doc = load(dast).unwrap();
+    assert!(!unresolved(&doc), "{:?}", doc.diagnostics());
+    assert_eq!(prop_value(&doc, "s.inside.value"), 3.0);
+}
+
+#[test]
+fn a_local_name_beats_an_external_one() {
+    let dast = document([
+        el("section")
+            .name("s")
+            .child(number("x", "2").source_doc(1))
+            .child(number("x2", "0")),
+        el("section")
+            .name("t")
+            .child(number("y", "2").source_doc(1))
+            .child(number("y", "1")),
+        reads("local", "t.y"),
+    ]);
+    let doc = load(dast).unwrap();
+    assert_eq!(prop_value(&doc, "local.value"), 1.0);
+}
+
+#[test]
+fn each_part_of_a_path_crosses_at_most_one_edge() {
+    // `s` loads a document holding `s1`, which loads another holding `p3`.
+    let inner = el("section")
+        .name("s1")
+        .source_doc(1)
+        .child(number("p3", "9").source_doc(2));
+    let dast = document([
+        el("section").name("s").child(inner),
+        reads("path", "s.s1.p3"),
+        reads("skip", "s.p3"),
+    ]);
+    let doc = load(dast).unwrap();
+    assert_eq!(prop_value(&doc, "path.value"), 9.0);
+    assert!(unresolved(&doc), "`$s.p3` crosses two edges");
+}
+
+#[test]
+fn the_wire_formats_carry_the_source_document() {
+    let dast = document([el("section")
+        .name("s")
+        .child(number("x", "7").source_doc(1))]);
+    let bytes = dast.to_binary();
+    let back = cells_core::dast::Dast::from_binary(&bytes).unwrap();
+    assert_eq!(back.source_docs(), dast.source_docs());
+    assert_eq!(dast.source_docs().len(), 1);
+    // A document of one source writes no section for them.
+    let plain = document([el("section").name("s").child(number("x", "7"))]);
+    let plain_bytes = plain.to_binary();
+    assert!(
+        !cells_core::dast::Dast::from_binary(&plain_bytes)
+            .unwrap()
+            .has_source_docs()
+    );
+    assert!(bytes.len() > plain_bytes.len());
+    let _ = text("");
+}
+
+#[test]
+fn an_extend_of_the_edge_reaches_the_content_through_itself() {
+    let dast = document([
+        el("section")
+            .name("s")
+            .child(number("x", "7").source_doc(1)),
+        el("section").name("t").attr("extend", mac("s")),
+        el("section").name("u").attr("copy", mac("s")),
+        reads("via_t", "t.x"),
+        reads("via_u", "u.x"),
+    ]);
+    let doc = load(dast).unwrap();
+    assert!(!unresolved(&doc), "{:?}", doc.diagnostics());
+    assert_eq!(prop_value(&doc, "via_t.value"), 7.0);
+    assert_eq!(prop_value(&doc, "via_u.value"), 7.0);
+}
+
+#[test]
+fn a_copy_of_the_edge_keeps_the_content_sealed() {
+    let dast = document([
+        el("section")
+            .name("s")
+            .child(number("x", "7").source_doc(1)),
+        el("section").name("t").attr("copy", mac("s")),
+        reads("bare", "x"),
+    ]);
+    let doc = load(dast).unwrap();
+    assert!(unresolved(&doc), "`$x` names nothing outside the content");
+}
+
+#[test]
+fn a_repeat_in_external_content_reads_its_own_names() {
+    // `<sequence name="q" from="1" to="2"/><p name="p"><repeat for="$q"
+    // valueName="v"><number>$v</number></repeat></p>` inside the content
+    // `s` loaded: the repeat, its sequence and its value name are all the
+    // content's.
+    let repeat = el("repeat")
+        .attr("for", mac("q"))
+        .attr("valueName", "v")
+        .child(el("number").child(mac("v")));
+    let dast = document([el("section")
+        .name("s")
+        .child(
+            el("sequence")
+                .name("q")
+                .attr("from", "1")
+                .attr("to", "2")
+                .source_doc(1),
+        )
+        .child(el("p").name("p").child(repeat).source_doc(1))]);
+    let doc = load(dast).unwrap();
+    assert!(!unresolved(&doc), "{:?}", doc.diagnostics());
+}
+
+#[test]
+fn the_json_loader_reads_the_source_document() {
+    // What the parser's expansion writes: `source_doc` on what it inlined.
+    let json = r#"{"type":"root","children":[{"type":"element","name":"document","attributes":{},"children":[
+        {"type":"element","name":"section","attributes":{"name":{"type":"attribute","name":"name","children":[{"type":"text","value":"s"}]}},"children":[
+            {"type":"element","name":"number","source_doc":1,"attributes":{"name":{"type":"attribute","name":"name","children":[{"type":"text","value":"x"}],"source_doc":1}},"children":[{"type":"text","value":"7","source_doc":1}]}
+        ]},
+        {"type":"element","name":"number","attributes":{"name":{"type":"attribute","name":"name","children":[{"type":"text","value":"y"}]}},"children":[{"type":"macro","path":[{"type":"pathPart","name":"x","index":[]}]}]}
+    ]}]}"#;
+    let dast = cells_core::dast::Dast::from_json(json).unwrap();
+    assert_eq!(dast.source_docs().len(), 1);
+    let doc = load(dast).unwrap();
+    assert!(unresolved(&doc), "`$x` names nothing outside the content");
+}
+
+#[test]
+fn a_component_reports_the_document_it_came_from() {
+    let dast = document([el("section")
+        .name("s")
+        .child(number("x", "7").source_doc(2))]);
+    let doc = load(dast).unwrap();
+    let docs: Vec<Option<u32>> = (0..doc.components.dast_node.len())
+        .map(|i| doc.source_doc(cells_core::CompIdx::from_index(i)))
+        .collect();
+    assert_eq!(doc.source_doc(doc.root), None, "the document's own content");
+    assert_eq!(
+        docs.iter().filter(|d| **d == Some(2)).count(),
+        1,
+        "{docs:?}"
+    );
+}

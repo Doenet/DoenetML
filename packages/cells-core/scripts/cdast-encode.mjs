@@ -11,6 +11,9 @@
 //   u32[nPath] indexStart, indexCount (per path part, into the index arrays)
 //   u32[nIndex] childStart, childCount (per [index] expression, into children)
 //
+//   optional: u32 nDocs; u32[nDocs] node, sourceDoc (the elements another
+//   document gave, NAMES-1.6; written only when there are some)
+//
 // Node 0 is a synthetic root element whose children are the top-level nodes.
 // Macros use attrStart/attrCount to index the path array. Version 2 added
 // the per-part index expressions (`$r[3].p`, `$r[$i-2]`).
@@ -113,6 +116,8 @@ function encode(dast, refuseParserErrors) {
         idxCCount = new Column();
 
     const stack = [];
+    /** (element, source document) pairs, in element order. */
+    const sourceDocs = [];
     function pushNode(k, s) {
         kind.push(k);
         nstr.push(s);
@@ -224,13 +229,24 @@ function encode(dast, refuseParserErrors) {
                     children.push(stack[j]);
                 }
                 stack.length = base;
+                // Content an external reference loaded (NAMES-1.6).
+                if (typeof n.source_doc === "number" && n.source_doc > 0) {
+                    sourceDocs.push(id, n.source_doc);
+                }
                 return id;
             }
             case "text":
                 return pushNode(1, str(n.value ?? ""));
-            case "macro":
+            case "macro": {
                 // Index value nodes first, the macro itself last.
-                return writeMacro(pathParts(n));
+                const id = writeMacro(pathParts(n));
+                // A reference in content another document gave resolves
+                // among that document's names (NAMES-1.6).
+                if (typeof n.source_doc === "number" && n.source_doc > 0) {
+                    sourceDocs.push(id, n.source_doc);
+                }
+                return id;
+            }
             case "function": {
                 // A function macro, `$$f(a, b)`, as the `<evaluate>` it
                 // stands for, as `Dast::from_json` reads it (`json.rs`,
@@ -288,7 +304,8 @@ function encode(dast, refuseParserErrors) {
         attrName.length * 4 * 3 +
         children.length * 4 +
         path.length * 4 * 3 +
-        idxCStart.length * 4 * 2;
+        idxCStart.length * 4 * 2 +
+        (sourceDocs.length ? 4 + sourceDocs.length * 4 : 0);
     const buf = new ArrayBuffer(size);
     const u8 = new Uint8Array(buf);
     // Every u32 run starts at a multiple of 4, so a `Uint32Array` over the
@@ -350,6 +367,13 @@ function encode(dast, refuseParserErrors) {
     ]) {
         put(arr.view(), pos);
         pos += arr.length * 4;
+    }
+    // The elements another document gave, only when there are some.
+    if (sourceDocs.length) {
+        put([sourceDocs.length / 2], pos);
+        pos += 4;
+        put(sourceDocs, pos);
+        pos += sourceDocs.length * 4;
     }
     return u8;
 }

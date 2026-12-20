@@ -296,6 +296,17 @@ impl<'a> Planning<'a> {
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
+                    // A reference to a repeat whose iterations each hold a
+                    // collection would make its items lists: an error at
+                    // the reference, which shows the blank (LISTS-2.11).
+                    None if self.repeat_of_collections(t, p) => {
+                        let plan = &self.ar.refs[p.index()];
+                        if plan.node != NodeId::NONE {
+                            let shown = format!("`${}`", display_of(self.rd.dast, plan));
+                            self.ar.error_at(plan.node, &Error::RepeatOfLists(shown));
+                        }
+                        entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                    }
                     Some(GroupItem::Several { .. }) | None => {
                         self.push_spliced(t, e, p, &mut entries)
                     }
@@ -409,6 +420,27 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether reference `p`, planned from template `t`, names a repeat
+    /// by its path alone whose iterations each hold a collection
+    /// ([`Self::is_collection`]): its items would be lists (LISTS-2.11).
+    fn repeat_of_collections(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let Body::Repeat { template } = self.rd.referent_row(rt, x).body else {
+            return false;
+        };
+        self.rd
+            .template_elems(template)
+            .into_iter()
+            .any(|y| self.is_collection(self.rd.referent_row(template, y)))
+    }
+
     /// Whether `el` holds any number of components: a repeat, a collect, a
     /// select of other than one pick (CHOICES-1.8), a list.
     fn is_collection(&self, el: &Elem) -> bool {
@@ -460,7 +492,7 @@ impl<'a> Planning<'a> {
                                 plan.prop,
                                 plan.entries.is_empty(),
                             ) && children.contains(x)
-                                && self.rd.owned_row(t, e, *x).component_type == row
+                                && stands_as_row(self.rd.owned_row(t, e, *x).component_type, row)
                                 && k < n
                             {
                                 rows.push((k as u32, *x));
@@ -687,4 +719,22 @@ fn cut_at(n: usize, max: f64) -> usize {
     } else {
         max.floor() as usize
     }
+}
+
+/// Whether an element child of type `child` is an entry's row of type
+/// `row` as it stands: one of the row's type, or the value tag the row
+/// holds the value of (a `<math>` for a math value, a `<number>` for a
+/// number, a `<text>`, a `<boolean>`), so the entry the author wrote is
+/// drawn as written, hidden where it is hidden (LISTS-1.5), and its props
+/// are an index's (`$l[1].hide`).
+fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
+    use crate::components::Role;
+    child == row
+        || matches!(
+            (child.tag(), row),
+            ("math", r) if r == Role::MathValue.ty()
+        )
+        || matches!((child.tag(), row), ("number", r) if r == Role::Value.ty())
+        || matches!((child.tag(), row), ("text", r) if r == Role::TextValue.ty())
+        || matches!((child.tag(), row), ("boolean", r) if r == Role::BooleanValue.ty())
 }

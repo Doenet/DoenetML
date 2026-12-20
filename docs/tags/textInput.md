@@ -171,20 +171,12 @@ expectedFailures:
             - "after step 4 (typeText): shows"
     cells:
         ref: "#3613"
-        reason: "the input shows the number as an unrelated text, and an entry writes a meaningless number"
+        reason: "a number or an integer bound to the input is refused (cells-value-does-not-fit), so the input is an error box, and an entry has no input to go to"
         fails:
             - "after the load: shows"
-            - "after step 1 (typeText): shows"
-            - "after step 1 (typeText): $n is"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeText): shows"
-            - "after step 4 (typeText): $k is"
-            - "after step 5 (typeText): shows"
-            - "after step 5 (typeText): $n is"
-            - "after step 6 (typeText): shows"
-            - "after step 7 (typeText): shows"
-            - "after a save and reload: <document> (the document's child 1)'s child 2 is"
+            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$n</textInput>"'
+            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"tk\">$k</textInput>"'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ```yaml case
@@ -213,14 +205,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3613"
-        reason: "the input shows nothing, its value is NaN, and an entry doesn't change the math"
+        reason: "a math bound to the input is refused (cells-value-does-not-fit), so the input is an error box, and an entry has no input to go to"
         fails:
             - "after the load: shows"
             - "after the load: $ti is"
-            - "after step 1 (typeText): shows"
-            - "after step 1 (typeText): $m is"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (typeText): shows"
+            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$m</textInput>"'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ## Properties
