@@ -2,291 +2,20 @@
  * `HeadlessCore.showReference`: what a reference shows and is, asked of a
  * loaded document without changing it, on the JavaScript core and on the
  * cells core (run through the core API), which shows the references
- * declared when it is made.
- *
- * The runner reads every reference check with `showReference`. Here every
- * reference check of the spec files and of the docs
- * expectations is read both ways, after the load and after each step, and
- * compared:
- *
- * - the value: `showReference`'s against the `<setup>` route's
- *   (`readReference`), exactly, as the same core writes both;
- * - what it shows: `showReference`'s against what the same span shows
- *   when it is drawn, written as the last child of `at` without the
- *   `<setup>` around it (`showsOf`), since what is in a `<setup>` isn't
- *   drawn.
- *
- * Where the `<setup>` route is the wrong one (it changes a component made
- * from its content, #3278, #3279, or draws its error box at the setup), the
- * difference is expected, and listed in `EXPECTED_MISMATCHES` with its
- * reason. The cases where only `showReference` works are tested on their
- * own below.
+ * declared when it is made. The runner reads every reference check with
+ * it (`./runCase.ts`).
  */
 import { describe, expect, it, vi } from "vitest";
-import { lezerToDast } from "@doenet/parser";
-import type { HeadlessCore, HeadlessReferenceShown } from "@doenet/utils";
+import type { HeadlessCore } from "@doenet/utils";
 import { headlessFactory } from "../utils/headless-cores";
-import {
-    docsFiles,
-    examplesInFiles,
-    exampleName,
-} from "../docsExamples/docsExamples";
-import {
-    readReference,
-    siteKey,
-    writeReferenceChecks,
-    type ReferenceSite,
-} from "./referenceChecks";
-import { referenceSites, takeStep, type RunnableCase } from "./runCase";
-import { canonicalShows, shows, showsOf } from "./shows";
-import { readCaseFiles } from "./specCases";
-import { describeValue, valueMatches } from "./values";
+import type { ReferenceSite } from "./referenceChecks";
+import { canonicalShows, shows } from "./shows";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 const SKIP = process.env.DOENET_TEST_CORE === "rust";
-
-/** A case with reference checks, and where it comes from. */
-type Source = { name: string; c: RunnableCase };
-
-/** Every case of the spec files and docs expectation with a reference
- * check. */
-function casesWithReferences(): Source[] {
-    const found: Source[] = [];
-    const hasReferences = (c: RunnableCase) =>
-        referenceSites(c).some((sites) => sites.length > 0);
-    for (const { file, cases } of readCaseFiles()) {
-        for (const c of cases) {
-            if (hasReferences(c)) found.push({ name: `${file}: ${c.name}`, c });
-        }
-    }
-    for (const example of examplesInFiles(docsFiles())) {
-        if (!example.expectation) continue;
-        const c = { doenetML: example.source, ...example.expectation.expect };
-        if (hasReferences(c)) found.push({ name: exampleName(example), c });
-    }
-    return found;
-}
-
-/**
- * The differences from the `<setup>` route that are expected, by the case's
- * name and then by `${when}: ${ref} at ${at}`, with the reason: the
- * `<setup>` route is the wrong one there.
- */
-const EXPECTED_MISMATCHES: Record<string, Record<string, string>> = {};
-
-/** `doenetML` with `sites` written in, each span drawn: the `<setup>`
- * route's source without the `<setup>`s around the spans. */
-function writtenDrawn(doenetML: string, sites: ReferenceSite[]) {
-    const written = writeReferenceChecks({
-        doenetML,
-        dast: lezerToDast(doenetML),
-        sites,
-    });
-    return {
-        ...written,
-        doenetML: written.doenetML.replace(
-            /<setup>((?:<span name="referenceCheck_\d+">[\s\S]*?<\/span>)+)<\/setup>/g,
-            "$1",
-        ),
-    };
-}
-
-/** What each route reads of one check now. */
-type Read = { value: string; shows: string | null };
-
-function describeShown(shown: HeadlessReferenceShown): Read {
-    return {
-        value: describeValue(
-            shown.value.map((m) => [m.componentType, m.value ?? null]),
-        ),
-        shows: canonicalShows(shows(shown.flatDast)),
-    };
-}
-
-/**
- * Run `c`'s steps on four cores of the JavaScript core, after the load and
- * after each step reading each reference check by `showReference` on the
- * case's own document, by the `<setup>` route, and drawn, and give every
- * difference, by `${when}: ${ref} at ${at}`, and the number of checks read.
- * The fourth is the case's document never asked about: the one asked about
- * must show, save and report what it does (`${when}: the document`).
- */
-async function compareRoutes(
-    c: RunnableCase,
-): Promise<{ differences: Map<string, string>; checks: number }> {
-    const factory = await headlessFactory("js");
-    const differences = new Map<string, string>();
-    let checks = 0;
-    const segments = referenceSites(c);
-    for (const variant of c.variants ?? [undefined]) {
-        const v = variant === undefined ? "" : ` (variant ${variant})`;
-        let segment = 0;
-        let doenetML = c.doenetML;
-        let current = variant;
-        let setup = writeReferenceChecks({
-            doenetML,
-            dast: lezerToDast(doenetML),
-            sites: segments[0],
-        });
-        let drawn = writtenDrawn(doenetML, segments[0]);
-        const make = async (source: string, savedState?: any) =>
-            factory.create({
-                doenetML: source,
-                variantIndex: current,
-                savedState,
-                references: segments[segment],
-            });
-        let cores = {
-            plain: await make(doenetML),
-            untouched: await make(doenetML),
-            setup: await make(setup.doenetML),
-            drawn: await make(drawn.doenetML),
-        };
-
-        async function compare(when: string, sites: ReferenceSite[]) {
-            // the document asked about is the one never asked about
-            const [asked, untouched] = [
-                await seen(cores.plain),
-                await seen(cores.untouched),
-            ];
-            if (JSON.stringify(asked) !== JSON.stringify(untouched)) {
-                differences.set(
-                    `${when}${v}: the document`,
-                    `asked about, it is ${JSON.stringify(asked)}; never asked, ${JSON.stringify(untouched)}`,
-                );
-            }
-            const drawnDast = await cores.drawn.getFlatDast();
-            for (const site of sites) {
-                checks++;
-                const key = `${when}${v}: ${site.ref}${site.at ? ` at ${site.at}` : ""}`;
-                const asked = describeShown(
-                    await cores.plain.showReference(site.ref, site.at),
-                );
-                const inSetup = await readReference(
-                    cores.setup,
-                    setup.paths.get(siteKey(site))!,
-                );
-                const setupValue = describeValue(
-                    inSetup.map((m) => [m.componentType, m.value ?? null]),
-                );
-                const span = await cores.drawn.resolvePath(
-                    drawn.paths.get(siteKey(site))!,
-                );
-                const drawnShows =
-                    span.status === "resolved"
-                        ? showsOf(drawnDast, span.component.componentIdx)
-                        : null;
-                const problems: string[] = [];
-                if (asked.value !== setupValue) {
-                    problems.push(
-                        `value ${asked.value}, the setup's ${setupValue}`,
-                    );
-                }
-                if (
-                    asked.shows !==
-                    (drawnShows === null ? null : canonicalShows(drawnShows))
-                ) {
-                    problems.push(
-                        `shows ${JSON.stringify(asked.shows)}, drawn ${JSON.stringify(drawnShows)}`,
-                    );
-                }
-                if (problems.length > 0) {
-                    differences.set(key, problems.join("; "));
-                }
-            }
-        }
-
-        try {
-            await compare("after the load", c.expect.references ?? []);
-            for (const [i, step] of (c.steps ?? []).entries()) {
-                const when = `after step ${i + 1} (${step.do})`;
-                if (step.do === "reload") {
-                    const saved = {
-                        plain: await cores.plain.serializeState(),
-                        untouched: await cores.untouched.serializeState(),
-                        setup: await cores.setup.serializeState(),
-                        drawn: await cores.drawn.serializeState(),
-                    };
-                    await terminate(cores);
-                    cores = {
-                        plain: await make(doenetML, saved.plain),
-                        untouched: await make(doenetML, saved.untouched),
-                        setup: await make(setup.doenetML, saved.setup),
-                        drawn: await make(drawn.doenetML, saved.drawn),
-                    };
-                } else if (step.do === "load") {
-                    await terminate(cores);
-                    segment++;
-                    doenetML = step.doenetML ?? c.doenetML;
-                    current = step.variant ?? current;
-                    setup = writeReferenceChecks({
-                        doenetML,
-                        dast: lezerToDast(doenetML),
-                        sites: segments[segment],
-                    });
-                    drawn = writtenDrawn(doenetML, segments[segment]);
-                    cores = {
-                        plain: await make(doenetML),
-                        untouched: await make(doenetML),
-                        setup: await make(setup.doenetML),
-                        drawn: await make(drawn.doenetML),
-                    };
-                } else {
-                    for (const core of Object.values(cores)) {
-                        await takeStep(core, "js", step);
-                    }
-                }
-                await compare(when, step.expect.references ?? []);
-            }
-        } finally {
-            await terminate(cores);
-        }
-    }
-    return { differences, checks };
-}
-
-/** What a reader and a host see of `core`, but for the core's own indices:
- * what it shows, what it saves and what it reports. */
-async function seen(core: HeadlessCore) {
-    return {
-        shows: shows(await core.getFlatDast()),
-        state: await core.serializeState(),
-        diagnostics: await core.getDiagnostics(),
-    };
-}
-
-async function terminate(cores: Record<string, HeadlessCore>) {
-    for (const core of Object.values(cores)) await core.terminate();
-}
-
-describe.skipIf(SKIP)("showReference against the <setup> route", () => {
-    const sources = casesWithReferences();
-    it("finds the reference checks", () => {
-        expect(sources.length).toBeGreaterThan(10);
-    });
-    for (const { name, c } of sources) {
-        it(name, async () => {
-            const { differences, checks } = await compareRoutes(c);
-            expect(checks).toBeGreaterThan(0);
-            const expected = EXPECTED_MISMATCHES[name] ?? {};
-            const unexpected = [...differences].filter(
-                ([key]) => !(key in expected),
-            );
-            expect(
-                unexpected.map(([key, d]) => `${key}: ${d}`).join("\n"),
-            ).toBe("");
-            for (const key of Object.keys(expected)) {
-                expect(
-                    differences.has(key),
-                    `${key} is listed in EXPECTED_MISMATCHES, but both routes agree: remove it`,
-                ).toBe(true);
-            }
-        });
-    }
-});
 
 /** What a reader and a host see of `core` now: what it draws, what it
  * saves, and what it reports. */
@@ -407,7 +136,7 @@ describe.skipIf(SKIP)("showReference on the JavaScript core", () => {
         await core.terminate();
     });
 
-    it("leaves a component made from its content, which the <setup> route changes", async () => {
+    it("leaves a component made from its content as it is", async () => {
         const doenetML = `<point name="P"/><math name="m">x+1</math><text name="t">ab</text>`;
         const core = await jsCore(doenetML);
         expect(await ask(core, "$P", "$P")).toMatchObject({
@@ -426,21 +155,6 @@ describe.skipIf(SKIP)("showReference on the JavaScript core", () => {
             "(0,0)x+1ab",
         );
         await core.terminate();
-
-        // In a <setup>, the self-closing point loses its coordinates (#3279).
-        const sites = [{ ref: "$P", at: "$P" }];
-        const setup = writeReferenceChecks({
-            doenetML,
-            dast: lezerToDast(doenetML),
-            sites,
-        });
-        const withSetup = await jsCore(setup.doenetML);
-        const read = await readReference(
-            withSetup,
-            setup.paths.get(siteKey(sites[0]))!,
-        );
-        expect(valueMatches("(0,0)", read)).toBe(false);
-        await withSetup.terminate();
     });
 
     it("gives a bad reference's diagnostic from the call, not in the document", async () => {

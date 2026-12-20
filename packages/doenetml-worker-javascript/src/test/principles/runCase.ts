@@ -38,11 +38,7 @@ import {
     elementInGraph,
     rendersDifferences,
 } from "./graphics";
-import {
-    diagnosticsInSource,
-    type InjectedSource,
-    type ReferenceSite,
-} from "./referenceChecks";
+import { diagnosticsInSource, type ReferenceSite } from "./referenceChecks";
 import { describeMade, describeValue, valueMatches } from "./values";
 import type {
     Case,
@@ -313,7 +309,6 @@ export function stepActions(
 async function check(
     core: HeadlessCore,
     doenetML: string,
-    injected: InjectedSource,
     expectation: Expectation,
     when: string,
     bound: Map<string, string>,
@@ -394,7 +389,7 @@ async function check(
             );
         }
     }
-    const unmatched = await diagnosticsInSource(core, doenetML, injected);
+    const unmatched = await diagnosticsInSource(core, doenetML);
     const missing: ExpectedDiagnostic[] = [];
     for (const want of expectation.diagnostics ?? []) {
         // A diagnostic's `code` is a note of today's code: not compared.
@@ -587,17 +582,6 @@ export function referenceSites(c: RunnableCase): ReferenceSite[][] {
     return segments;
 }
 
-/** `doenetML` as the core loads it: as written, the reference checks
- * declared to the core (`showReference`), not written in. */
-function asWritten(doenetML: string): InjectedSource {
-    return {
-        doenetML,
-        paths: new Map(),
-        toOriginal: (offset) => offset,
-        injectedStart: (offset) => offset,
-    };
-}
-
 /** Every failure of `c` on `coreName`, in order; none when it passes. */
 export async function runCase(
     c: RunnableCase,
@@ -611,18 +595,15 @@ export async function runCase(
         const before = failures.length;
         // The values each `«name»` stands for, in this variant.
         const bound = new Map<string, string>();
-        // The DoenetML loaded now: the case's, or a `load` step's; and that
-        // DoenetML with the reference checks made while it is loaded
-        // written in, which is what the core loads.
+        // The DoenetML loaded now, the case's or a `load` step's, and the
+        // reference checks declared to the core while it is loaded.
         const sites = referenceSites(c);
         let segment = 0;
         let doenetML = c.doenetML;
-        let injected: InjectedSource;
         // The variant loaded now: the case's, or a `load` step's.
         let current = variant;
         let core: HeadlessCore;
         try {
-            injected = asWritten(doenetML);
             core = await made.create({
                 doenetML,
                 variantIndex: variant,
@@ -640,7 +621,6 @@ export async function runCase(
                     ...(await check(
                         core,
                         doenetML,
-                        injected,
                         c.expect,
                         `after the load${v}`,
                         bound,
@@ -668,7 +648,6 @@ export async function runCase(
                     } else if (step.do === "load") {
                         await core.terminate();
                         doenetML = step.doenetML ?? c.doenetML;
-                        injected = asWritten(doenetML);
                         core = await made.create({
                             doenetML,
                             variantIndex: (current = step.variant ?? current),
@@ -691,7 +670,6 @@ export async function runCase(
                     ...(await check(
                         core,
                         doenetML,
-                        injected,
                         step.expect,
                         when,
                         bound,
