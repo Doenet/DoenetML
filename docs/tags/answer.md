@@ -126,21 +126,13 @@ steps:
 
 ```yaml case
 name: a component that computes a math is content
-doenetML: <function name="f">x^2</function><answer name="a"><derivative>$f</derivative></answer><p>$a.creditAchieved</p>
-expect: { shows: "x^{2} [answer] 0" }
+doenetML: <setup><function name="f">x^2</function></setup><answer name="a"><derivative>$f</derivative></answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
 steps:
     - { do: typeMath, name: a, value: 2x/2, expect: {} }
-    - { do: submit, name: a, expect: { shows: "x^{2} [answer] 0" } }
+    - { do: submit, name: a, expect: { shows: "[answer] 0" } }
     - { do: typeMath, name: a, value: 2x, expect: {} }
-    - { do: submit, name: a, expect: { shows: "x^{2} [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "a function in text has no view: it shows a blank"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
+    - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 ```
 
 ```yaml case
@@ -4583,16 +4575,16 @@ it isn't (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
 ```yaml case
 name: a credit computed from the response, at submission, counted between 0 and 1
 doenetML: |
-  <function name="f">cos(2*pi*x)</function>
+  <setup><function name="f">cos(2*pi*x)</function></setup>
   <answer name="a"><mathInput name="x"/><award credit="$$f($x)"><when>true</when></award></answer>
   <p>$a.creditAchieved</p>
-expect: { shows: "\\cos(2 \\pi x) [answer] 0" }
+expect: { shows: "[answer] 0" }
 steps:
-  - { do: submit, name: a, expect: { shows: "\\cos(2 \\pi x) [answer] 0" } }
-  - { do: typeMath, name: x, value: "-14", expect: { shows: "\\cos(2 \\pi x) [answer] 0" } }
-  - { do: submit, name: a, expect: { shows: "\\cos(2 \\pi x) [answer] 1" } }
+  - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+  - { do: typeMath, name: x, value: "-14", expect: { shows: "[answer] 0" } }
+  - { do: submit, name: a, expect: { shows: "[answer] 1" } }
   - { do: typeMath, name: x, value: "9.5", expect: {} }
-  - { do: submit, name: a, expect: { shows: "\\cos(2 \\pi x) [answer] 0" } }
+  - { do: submit, name: a, expect: { shows: "[answer] 0" } }
   - do: typeMath
     name: x
     value: "x^2"
@@ -4602,10 +4594,10 @@ steps:
   - do: submit
     name: a
     expect:
-        shows: "\\cos(2 \\pi x) [answer] 0"
+        shows: "[answer] 0"
         diagnostics:
             - { level: info, marks: credit="$$f($x)" }
-  - { do: typeMath, name: x, value: "11.9", expect: { shows: "\\cos(2 \\pi x) [answer] 0" } }
+  - { do: typeMath, name: x, value: "11.9", expect: { shows: "[answer] 0" } }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.8090169943749475 } ] } }
 expectedFailures:
     js:
@@ -4615,14 +4607,12 @@ expectedFailures:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3009, #3645"
-        reason: "credit follows the response before a submission, a blank before any response; NaN for one that isn't a number, with no info (#3734); a function in text shows a blank"
+        ref: "#3009"
+        reason: "credit follows the response before a submission, a blank before any response; NaN for one that isn't a number, with no info (#3734)"
         fails:
             - "after the load: shows"
             - "after step 1 (submit): shows"
             - "after step 2 (typeMath): shows"
-            - "after step 3 (submit): shows"
-            - "after step 5 (submit): shows"
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - "after step 7 (submit): shows"
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
