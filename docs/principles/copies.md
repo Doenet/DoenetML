@@ -202,6 +202,10 @@ reload it keeps the snapshot it was made with, and what decided its shape (the c
 again in a session. Inputs in it still take the reader's changes, and references in it stay live
 (COPIES-1.4).
 
+A `copyWithState` of a value that is fixed only because it is generated (a repeat's value or
+index, a sequence's entry: INHERITANCE-2.3) is not fixed unless `fixed` is written on it: it holds a
+value written in place, which takes the reader's changes.
+
 An attribute written on a `copyWithState` decides over the carried state, including the reader's
 change to that same attribute (COPIES-1.9). A `copyWithState` of an `<answer>` may add children of
 its own (an `<award>`, an input): it is an answer of its own, whose credit is its source's until the
@@ -227,7 +231,8 @@ with the reader's answers.
 
 **Status.** Known violations: #2485 (a source made by a composite inside a case, `$cc.r[2].p`, is
 made after a reload from what the reference names then), #3243 (the reader's `fixed`, and a value
-written as text in a repeat iteration such as `xMin`, aren't carried).
+written as text in a repeat iteration such as `xMin`, aren't carried), #3803 (the cells core
+refuses a change to a `copyWithState` of a generated value).
 
 **Cases.**
 
@@ -420,6 +425,37 @@ expectedFailures:
         reason: "the drag of the third iteration's point, made after the load, is lost at the reload: (3, 3)"
         fails:
             - "after step 3 (reload): $r[3].P is"
+```
+
+```yaml case
+principle: INHERITANCE-2.3
+name: a copyWithState of a repeat's value isn't fixed, and a drag moves it
+doenetML: |
+    <repeatForSequence name="r" from="3" to="4" valueName="v"><graph><point name="P">(1, <number copyWithState="$v"/>)</point></graph></repeatForSequence>
+    <graph><point name="free">(0, 0)</point></graph>
+expect: { shows: "[graph] [graph] [graph]", references: [{ ref: "$r[1].P", value: "(1,3)" }] }
+steps:
+    - do: drag
+      name: r[1].P
+      to: [5, 8]
+      expect: { references: [{ ref: "$r[1].P", value: "(5,8)" }] }
+    - do: reload
+      expect: { references: [{ ref: "$r[1].P", value: "(5,8)" }] }
+    - do: drag
+      name: free
+      to: [2, 2]
+      expect:
+          references:
+              - { ref: "$r[1].P", value: "(5,8)" }
+              - { ref: "$free", value: "(2,2)" }
+expectedFailures:
+    cells:
+        ref: "#3803"
+        reason: "the copy of the repeat's value takes no change: the drag moves only x, (5, 3)"
+        fails:
+            - "after step 1 (drag): $r[1].P is"
+            - "after step 2 (reload): $r[1].P is"
+            - "after step 3 (drag): $r[1].P is"
 ```
 
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
@@ -745,6 +781,9 @@ expectedFailures:
 **Rule.** `copy="$P.x"` and `copy="$l[2]"` have no DoenetML to paste, so the copy holds the value
 as it was when the copy was made, for `copy` and `copyWithState` alike. It keeps the display
 settings the value showed, and attributes written on the copy still apply.
+A copy of a value that is fixed only because it is generated (a sequence's entry, a repeat's
+value or index: INHERITANCE-2.3) is not fixed unless `fixed` is written on it: it holds a value
+written in place, which takes a change.
 
 **Examples.**
 | Written | Result |
@@ -756,7 +795,8 @@ settings the value showed, and attributes written on the copy still apply.
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
-**Status.** Holds.
+**Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
+value).
 
 **Cases.**
 
@@ -802,6 +842,31 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $c is"
             - 'after the load: unexpected error cells-unsupported at "<math name=\"c\" copy=\"$m.value\"/>"'
+```
+
+
+```yaml case
+principle: INHERITANCE-2.3
+name: a copy of a sequence's entry isn't fixed, takes what is typed, and no longer follows the sequence
+doenetML: <mathInput name="from" prefill="1"/><p><sequence name="s" from="$from" to="7" step="2"/></p><mathInput name="a"><number copy="$s[1]"/></mathInput>
+expect: { shows: "[1] 1, 3, 5, 7 [1]" }
+steps:
+    - do: typeMath
+      name: a
+      value: "5"
+      expect: { shows: "[1] 1, 3, 5, 7 [5]" }
+    - do: typeMath
+      name: from
+      value: "3"
+      expect: { shows: "[3] 3, 5, 7 [5]" }
+expectedFailures:
+    cells:
+        ref: "#3803"
+        reason: "the copy takes no change, with a warning that the input's change can never land, and follows from"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"a\"><number copy=\"$s[1]\"/></mathInput>"'
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag

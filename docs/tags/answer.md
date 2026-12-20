@@ -4819,7 +4819,8 @@ what one of them names being a response (answer.references-are-responses); and a
 answer's inputs are responses, and a reference that isn't one is no field of the record
 (ANSWERS-1.2). Designating changes no credit: the awards compare what they compare.
 `isResponse` designates only a component written in an award: on one written elsewhere, which an
-award references, it designates nothing, and is a warning at the attribute (DIAGNOSTICS-2.1).
+award references, it designates nothing, and is a warning at the attribute (DIAGNOSTICS-2.1). On a
+repeat written in an award, it designates each iteration.
 
 ```yaml case
 name: components marked isResponse are the responses, and the other references are not
@@ -5040,6 +5041,29 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<text isResponse>$ti</text>'
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 1 (submit): shows"
+```
+
+```yaml case
+name: isResponse on a repeat in an award designates each iteration
+doenetML: |
+    <mathInput name="mi"/>
+    <answer name="a"><award><when>(<repeatForSequence length="2" valueName="v" isResponse><math>$mi + $v</math></repeatForSequence>) = (4, 5)</when></award></answer>
+    <p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect: { shows: "[] [answer] 0 0" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[3] [answer] 2 1" }
+expectedFailures:
+    cells:
+        ref: "#3715"
+        reason: "a repeat inside a <when> is refused, so the answer is an error box (isResponse: #2982; numSubmittedResponses: #2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award><when>(<repeatForSequence'
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
+            - "after step 2 (submit): Error:"
 ```
 
 ```yaml case

@@ -14,7 +14,8 @@ sequence shares with every generated list:
   `<selectFromSequence>`, `<repeatForSequence>` and `<animateFromSequence>` alike. Its cases are
   under CHOICES-2.5.
 - **Its entries are fixed** unless `fixed="false"` is written on it or a container of it
-  (INHERITANCE-2.3): a drag or an entry that would change one is refused.
+  (INHERITANCE-2.3): a drag or an entry that would change one is refused. What a value written
+  into an entry that isn't fixed becomes is `sequence.written-entry`.
 - **Its display settings** act on its entries, and pass to a reference to one (INHERITANCE-1.8).
 - **A parameter is read as its type** (ATTRIBUTES-1.1): `from="2-5"` is −3, and a parameter that
   is one reference reads that value as it changes (ATTRIBUTES-1.2).
@@ -37,6 +38,8 @@ numbers from 1 to 10. What isn't written is found from what is:
 - With `to` and no `from`, the sequence ends at `to`: it has `length` values, or as many as it
   would have from 1, counted back from `to` by the step (`to="21" step="3"` is 3, 6, …, 21).
 - With `from`, `to` and `length`, the step is what spaces `length` values from `from` to `to`.
+- With all four written, `from`, `to` and `step` decide, and `length` is ignored, with a warning at
+  `length` (DIAGNOSTICS-2.8, an attribute that overspecifies).
 
 How many values there are, where floating point leaves a count just short of a whole number, is
 CHOICES-2.5's rule. A parameter may be an expression, written or through references, and a
@@ -120,6 +123,29 @@ steps:
       name: h
       value: false
       expect: { shows: "[3] [false] a1, 2, 3b" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: with all four written, length is ignored, with a warning at it
+doenetML: <p><sequence from="1" to="10" step="3" length="2"/></p>
+expect:
+    shows: "1, 4, 7, 10"
+    diagnostics:
+        - { level: warning, marks: length="2" }
+expectedFailures:
+    js:
+        ref: "#3802"
+        reason: "the document doesn't load"
+        fails:
+            - "does not load: Error: Can't define from, to, step, and length for sequence"
+    cells:
+        ref: "#3802"
+        reason: "an error box in place of the sequence"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "length=\"2\""'
+            - 'after the load: unexpected error cells-unsupported at "<sequence from=\"1\" to=\"10\" step=\"3\" length=\"2\"/>"'
 ```
 
 ### sequence.letters: `type="letters"` counts letters
@@ -241,6 +267,41 @@ doenetML: |
     <number name="n1">2</number><number name="n2">6</number>
     <p><sequence from="1" to="10" exclude="$n1 $n2-$n1 $n2/$n1 $n2+1"/></p>
 expect: { shows: "1, 3, 4, 6, 7, 10 4, 6 2, 8 7 1, 3, 5, 9, 10 2 6 1, 5, 6, 8, 9, 10" }
+```
+
+### sequence.written-entry: a value written into an entry is kept until a parameter changes
+
+**Statement.** In a sequence that isn't fixed (`fixed="false"`, INHERITANCE-2.3), a value written
+into an entry, by an input bound to it or a drag, replaces that entry and is kept, through a reload
+too, while the parameters stay as they are. When a parameter changes, every entry is the
+sequence's again, and the written value is gone, as REPEATS-1.3 accepts losing work when every
+iteration is rebuilt.
+
+```yaml case
+name: a written entry is kept through a reload, and gone when a parameter changes
+doenetML: |
+    <mathInput name="from" prefill="1"/>
+    <p><sequence name="s" from="$from" to="5" fixed="false"/></p>
+    <mathInput name="a" bindValueTo="$s[2]"/>
+expect: { shows: "[1] 1, 2, 3, 4, 5 [2]" }
+steps:
+    - do: typeMath
+      name: a
+      value: "9"
+      expect: { shows: "[1] 1, 9, 3, 4, 5 [9]" }
+    - do: reload
+      expect: { shows: "[1] 1, 9, 3, 4, 5 [9]" }
+    - do: typeMath
+      name: from
+      value: "2"
+      expect: { shows: "[2] 2, 3, 4, 5 [3]" }
+expectedFailures:
+    cells:
+        ref: "#3799"
+        reason: 'fixed="false" is ignored: the entry takes no write'
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (reload): shows"
 ```
 
 ## When a parameter is invalid
