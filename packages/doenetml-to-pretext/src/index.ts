@@ -11,6 +11,9 @@ import {
 import { preprocessDastForPretext } from "./utils/pretext/preprocess-dast";
 import { toXml as xastToXml } from "xast-util-to-xml";
 import { prefixIds } from "./utils/pretext/prefix-ids";
+import { fromApiFlatDast, type ApiCore } from "./utils/pretext/api-flat-dast";
+
+export type { ApiCore } from "./utils/pretext/api-flat-dast";
 
 const defaultFlags = {
     showCorrectness: true,
@@ -28,8 +31,38 @@ const defaultFlags = {
     autoSubmit: false,
 };
 
+/** The viewer flags the core API takes for an export: those above it
+ * has, and PreTeXt's draw flags, which draw every graph with PreFigure and
+ * every step of a cascade, in place of `preprocessDastForPretext`'s
+ * rewrite of the source (ADR 0120, migration step 10). */
+const apiFlags = {
+    showCorrectness: defaultFlags.showCorrectness,
+    readOnly: defaultFlags.readOnly,
+    solutionDisplayMode: defaultFlags.solutionDisplayMode,
+    showFeedback: defaultFlags.showFeedback,
+    showHints: defaultFlags.showHints,
+    graphRenderer: "prefigure",
+    revealCascades: true,
+};
+
+export type DoenetMLToPretextOptions = {
+    /**
+     * The cells core through its API, loaded by the caller
+     * (`loadCore` of `@doenet/doenetml-core`). With it, a document is
+     * computed in process by the cells core; without it, by the
+     * JavaScript core in a worker, the default.
+     */
+    cellsCore?: ApiCore;
+};
+
 export class DoenetMLToPretext {
     _worker: Comlink.Remote<CoreWorker> | null = null;
+    /** The cells core, when the export runs through it. */
+    _cellsCore: ApiCore | null;
+
+    constructor({ cellsCore }: DoenetMLToPretextOptions = {}) {
+        this._cellsCore = cellsCore ?? null;
+    }
     /**
      * The `Worker` behind {@link _worker}. Comlink's proxy does not expose the
      * port it wraps, so the raw handle has to be kept for {@link dispose} to
@@ -82,8 +115,6 @@ export class DoenetMLToPretext {
             ...options
         }: { throwOnError?: boolean } & ConvertOptions = {},
     ): Promise<string> {
-        await this._ensureWorker();
-
         const flatDast = await this._getStaticDast(doenetML, options);
         const xastRoot = await this._flatDastToPretext(flatDast, options);
         const result = xastToXml(xastRoot);
@@ -165,6 +196,9 @@ export class DoenetMLToPretext {
         doenetML: string,
         { variantIndex }: Pick<ConvertOptions, "variantIndex"> = {},
     ): Promise<FlatDastRootWithErrors> {
+        if (this._cellsCore) {
+            return this._throughCellsCore(doenetML, variantIndex);
+        }
         await this._ensureWorker();
 
         const normalizedDast = getNormalizedDast(doenetML);
@@ -179,6 +213,36 @@ export class DoenetMLToPretext {
         );
 
         return flatDast;
+    }
+
+    /**
+     * The flat DAST of DoenetML source computed by the cells core, in a
+     * document of its own, in the shape the renderers read
+     * (`fromApiFlatDast`). A load the core refuses throws its diagnostics.
+     */
+    _throughCellsCore(
+        doenetML: string,
+        variantIndex = 1,
+    ): FlatDastRootWithErrors {
+        const doc = this._cellsCore!.createDocument();
+        try {
+            const loaded = doc.load({
+                source: doenetML,
+                variantIndex,
+                flags: apiFlags,
+            });
+            if (!loaded.ok) {
+                throw new Error(
+                    (loaded.diagnostics ?? [])
+                        .map((d) => d.message)
+                        .join("; ") ||
+                        "The cells core did not load the document.",
+                );
+            }
+            return fromApiFlatDast(doc.getFlatDast());
+        } finally {
+            doc.dispose();
+        }
     }
 
     /**
@@ -199,9 +263,13 @@ export class DoenetMLToPretext {
  */
 export async function doenetMLToPretext(
     doenetML: string,
-    options: { throwOnError?: boolean } & ConvertOptions = {},
+    {
+        cellsCore,
+        ...options
+    }: { throwOnError?: boolean } & ConvertOptions &
+        DoenetMLToPretextOptions = {},
 ): Promise<string> {
-    const converter = new DoenetMLToPretext();
+    const converter = new DoenetMLToPretext({ cellsCore });
     try {
         return await converter.convert(doenetML, options);
     } finally {

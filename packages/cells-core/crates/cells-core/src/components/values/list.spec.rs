@@ -25,6 +25,15 @@ spec! {
         expect { "l.numItems" = 2, "l.x2" = 3 }
     }
 
+    case "a property of an entry written as a component is that component's (LISTS-1.5)" {
+        doenet r#"<list name="l"><math name="a" hide>x</math><math name="b">y</math></list>
+                  <boolean name="h1">$l[1].hide</boolean><boolean name="h2">$l[2].hide</boolean>
+                  <booleanInput name="bi" bindValueTo="$l[2].hide"/>"#;
+        expect { "h1.value" = 1 }
+        request { "bi.value" = 1 }
+        expect { "b.hide" = 1, "h2.value" = 1 }
+    }
+
     case "entries inside its extend come after the source's (REFERENCES-1.6)" {
         doenet r#"<list name="l">1 2</list><list name="e" extend="$l">3 4</list>
                   <number name="n">$e[4]</number>"#;

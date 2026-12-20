@@ -1279,10 +1279,10 @@ describe("computeContextHelp — docsSlug propagation", () => {
     });
 
     it("emits the override slug for components with explicit docsSlug", async () => {
-        const source = `<answer>$x</answer>`;
+        const source = `<pile></pile>`;
         const help = await helpAt(source, 3);
         if (help.kind === "element") {
-            expect(help.docsSlug).toBe("answer1");
+            expect(help.docsSlug).toBe("cardSort");
         } else {
             expect.fail(`expected element help, got ${help.kind}`);
         }

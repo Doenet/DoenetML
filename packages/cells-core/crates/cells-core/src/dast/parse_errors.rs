@@ -49,15 +49,16 @@ pub struct ParseError {
 impl Dast {
     /// The parser's error nodes, in node order.
     pub fn parse_errors(&self) -> &[ParseError] {
-        &self.parse_errors
+        self.rare.as_ref().map_or(&[], |r| &r.parse_errors)
     }
 
     /// What node `n` says, if it is one of the parser's error nodes.
     pub fn parse_error(&self, n: NodeId) -> Option<&ParseError> {
-        self.parse_errors
+        let errors = self.parse_errors();
+        errors
             .binary_search_by_key(&n, |e| e.node)
             .ok()
-            .map(|i| &self.parse_errors[i])
+            .map(|i| &errors[i])
     }
 
     /// Whether node `n` is one of the parser's error nodes of severity
@@ -74,10 +75,10 @@ impl DastWriter {
     pub(crate) fn parse_error(&mut self, error: ParseError) {
         debug_assert!(
             self.dast
-                .parse_errors
+                .parse_errors()
                 .last()
                 .is_none_or(|e| e.node < error.node)
         );
-        self.dast.parse_errors.push(error);
+        self.dast.rare_mut().parse_errors.push(error);
     }
 }

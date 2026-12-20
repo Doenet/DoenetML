@@ -781,12 +781,12 @@ elsewhere, such as an entry in another input bound to `$ti.immediateValue`, ente
 `value` becomes what was written (#3618). `valueChanged` is `false` until the reader enters a value in
 the input, and `true` after; `immediateValueChanged` is `false` until the reader types in it. An
 entry the same as the value the input already has, its own text entered again, the same expression
-as written in a math input (`x+1` entered in one holding `x+1`; `1+x` is a change), or a boolean input
-set to the value it has, isn't a change: `valueChanged` stays as it was (#3617). They
-mark only the input the reader typed into and entered, or checked: an input the change is written
-back to through a binding isn't marked, and an `<updateValue>` marks nothing (#3617). A
-`<booleanInput>` has no edit: checking or unchecking it is entering it, and it has `valueChanged`,
-but neither `immediateValue` nor `immediateValueChanged` (#3622).
+as written in a math input (`x+1` entered in one holding `x+1`; `1+x` is a change), a boolean input
+set to the value it has, or a choice input given the choice it has, isn't a change: `valueChanged`
+stays as it was (#3617). They mark only the input the reader typed into and entered, checked, or
+chose in: an input the change is written back to through a binding isn't marked, and an
+`<updateValue>` marks nothing (#3617). A `<booleanInput>` has no edit: checking or unchecking it is
+entering it, and it has `valueChanged`, but neither `immediateValue` nor `immediateValueChanged` (#3622).
 
 **Examples.**
 | Written | Result |
@@ -814,7 +814,7 @@ check an answer or set off an action. An author who wants to follow each keystro
 `immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`);
 #3631 (the JavaScript core marks an input a change is written back to through a
 binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean input set to the
-value it has); #3599 (the cells core never sets a math input's `valueChanged` or
+value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3599 (the cells core never sets a math input's `valueChanged` or
 `immediateValueChanged`); #3460 (the cells core: a bound math input has no edit).
 
 **Cases.**
@@ -1193,6 +1193,89 @@ steps:
               - { ref: $a.value, value: yo }
     - do: reload
       expect: { shows: "[yo] [yo] yo" }
+```
+
+```yaml case
+name: a choice input's valueChanged says whether the reader chose, and choosing the choice it has isn't a change
+doenetML: |
+    <choiceInput name="ci" preselectChoice="2"><choice>Yes</choice><choice>No</choice></choiceInput>
+    <choiceInput name="cj"><choice>Yes</choice><choice>No</choice></choiceInput>
+    <p name="p">$ci.valueChanged $cj.valueChanged</p>
+expect: { shows: "[No] [] false false" }
+steps:
+    - do: choose
+      name: ci
+      text: "No"
+      expect: { shows: "[No] [] false false" }
+    - do: choose
+      name: cj
+      text: "No"
+      expect: { shows: "[No] [No] false true" }
+    - do: choose
+      name: ci
+      text: "Yes"
+      expect: { shows: "[Yes] [No] true true" }
+    - do: reload
+      expect: { shows: "[Yes] [No] true true" }
+expectedFailures:
+    js:
+        ref: "#3697"
+        reason: "choosing the choice it has marks it changed"
+        fails:
+            - "after step 1 (choose): shows"
+            - "after step 2 (choose): shows"
+    cells:
+        ref: "#3696"
+        reason: "valueChanged is 1 or 0, not a boolean; preselectChoice is an unsupported attribute (#2995)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
+            - "after step 1 (choose): shows"
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
+            - "after step 2 (choose): shows"
+            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
+            - "after step 3 (choose): shows"
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
+            - "after step 4 (reload): shows"
+            - 'after step 4 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
+```
+
+```yaml case
+name: only the choice input the reader chose in is marked changed, not the one it is bound to
+doenetML: |
+    <choiceInput name="a" inline><choice>Yes</choice><choice>No</choice></choiceInput>
+    <choiceInput name="b" bindValueTo="$a.values"><choice>Yes</choice><choice>No</choice></choiceInput>
+    <p name="p">$a.valueChanged $b.valueChanged</p>
+expect: { shows: "[] [] false false" }
+steps:
+    - do: choose
+      name: a
+      text: "Yes"
+      expect: { shows: "[Yes] [Yes] true false" }
+    - do: load
+      expect: { shows: "[] [] false false" }
+    - do: choose
+      name: b
+      text: "No"
+      expect: { shows: "[No] [No] false true" }
+expectedFailures:
+    js:
+        ref: "#3631"
+        reason: "the choice input the change is written back to is marked changed"
+        fails:
+            - "after step 3 (choose): shows"
+    cells:
+        ref: "#2995"
+        reason: "bindValueTo is an unsupported attribute: the input is bound to nothing; valueChanged is 1 or 0 (#3696)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
+            - "after step 1 (choose): shows"
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
+            - "after step 2 (load): shows"
+            - 'after step 2 (load): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
+            - "after step 3 (choose): shows"
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
 ```
 
 ### INTERACTION-1.7: an input bound to a list sets the list as a whole

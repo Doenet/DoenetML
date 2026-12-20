@@ -149,6 +149,18 @@ export const SHOW_EVERYTHING: DisplayFlags = {
     solutionDisplayMode: "button",
 };
 
+/** What a division shown as a list shows: a division, a cascade or a page
+ * (each of which holds the list's items), its introduction or conclusion,
+ * or its title. */
+const LIST_ITEM_TYPES = new Set([
+    "section",
+    "cascade",
+    "page",
+    "introduction",
+    "conclusion",
+    "title",
+]);
+
 export class CellsBridge {
     /** Check every cell a contract reads against the core's outputs (ADR
      * 0019), every request against its interactive cells (ADR 0018), and
@@ -958,6 +970,13 @@ export class CellsBridge {
         // A step a cascade holds back keeps its heading and shows nothing
         // it holds but a message it is chosen to show (ADR 0062).
         const held = reads.revealed(owner) === 1;
+        // A division shown as a list (`asList`, a `<problems>`'s default)
+        // shows its items alone: the divisions, cascades and pages it
+        // holds, and its introduction and conclusion, as the current core
+        // renders one; no text, and nothing else.
+        const asList =
+            this.table.componentType(owner) === "section" &&
+            reads.num(owner, "asList") === 1;
         for (const child of this._inOrder(reads, c)) {
             if (
                 held &&
@@ -965,6 +984,17 @@ export class CellsBridge {
                     "component" in child &&
                     this.table.componentType(child.component) ===
                         "cascadeMessage"
+                )
+            ) {
+                continue;
+            }
+            if (
+                asList &&
+                !(
+                    "component" in child &&
+                    LIST_ITEM_TYPES.has(
+                        this.table.componentType(child.component),
+                    )
                 )
             ) {
                 continue;

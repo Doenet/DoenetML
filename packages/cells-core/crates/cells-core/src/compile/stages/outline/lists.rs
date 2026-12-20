@@ -262,8 +262,23 @@ impl Outlining<'_> {
             }
         }
         refs.iter()
+            .filter(|&&p| !self.names_valueless(t, p))
             .find(|&&p| rd.ref_type(&self.ar, t, p) == Typed::Unknown)
             .map(|&p| self.ar.refs[p.index()].node)
+    }
+
+    /// Whether reference `p` of template `t` names a composite with no one
+    /// value (a group, a repeat: no default prop), which the plan refuses
+    /// at the item with an error (LISTS-2.11), so no type is read of it.
+    fn names_valueless(&self, t: TemplateId, p: RefId) -> bool {
+        let rd = self.rd();
+        if self.ar.refs[p.index()].prop.is_some() {
+            return false;
+        }
+        rd.static_target(&self.ar, t, p).is_some_and(|(rt, x)| {
+            let ty = rd.outlined(rt).elems[x.index()].component_type;
+            ty.default_prop().is_none() && !ty.plays(Role::Refused) && ty.structure_kind().is_some()
+        })
     }
 
     /// For each of `lists`, whose references are `refs`, the `type` its

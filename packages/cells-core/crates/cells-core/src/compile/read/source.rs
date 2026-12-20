@@ -128,6 +128,18 @@ impl SourceReader<'_> {
         })
     }
 
+    /// The element children of template `t` itself: an iteration's.
+    pub(in crate::compile) fn template_elems(&self, t: TemplateId) -> Vec<ElemId> {
+        self.outlined(t)
+            .children
+            .iter()
+            .filter_map(|c| match c {
+                Child::Elem(k) => Some(*k),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// The element children of `e`.
     pub(in crate::compile) fn elem_children(&self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
         self.outlined(t).elems[e.index()]

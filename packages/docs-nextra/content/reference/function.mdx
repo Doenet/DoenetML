@@ -1,6 +1,6 @@
 import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
 
-import { ComponentDisplay, AttrDisplay, PropDisplay } from "../../components"
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
 
 
 # `<function>{:dn}`
@@ -16,13 +16,12 @@ There are two main ways to create a function:
 1. Creating a function using a formula
 2. Creating an interpolated function through given points or with specified extrema
 
-
-## Basic Use Examples
-
-The following examples illustrate some of the basic uses of the `<function>{:dn}` component.  
-See the following pages for more complex examples, attributes and properties.
+<AttrPropDisplay name='function'/>
 
 
+## Examples
+
+The following examples illustrate some of the basic uses of the `<function>{:dn}` component.
 
 ---
 
@@ -152,4 +151,1023 @@ extrema of a function with the properties: `minima`, `minimumLocations`, `minimu
 
 These properties apply to both interpolated functions and scalar-valued functions of a 
 single variable determined by a formula.
+
+
+
+## Attribute Examples
+
+### Attribute Example: domain
+
+
+```doenet-editor-horiz
+<p>Let <m>f(x) = 
+  <function 
+    name="f" 
+    domain="[-4,2)">
+      x^2-8
+  </function>
+</m> with domain <m>x \in [-4,2)</m>.</p>
+
+<p>
+  <m>f(a) = $$f(a)</m>, 
+  <m>f(-5) = $$f(-5)</m>, 
+  <m>f(-4) = $$f(-4)</m>, 
+  <m>f(-1) = $$f(-1)</m>, 
+  <m>f(2) = $$f(2)</m>
+</p>
+
+<graph size="small">
+  <shortDescription>graph of <m>f</m> on its domain</shortDescription>
+  $f
+</graph>
+
+<p><m>g = 
+  <function name="g" 
+    extend="$f" 
+    symbolic="false" 
+  />
+  </m> is the numerical version of <m>f</m>.
+</p>
+
+<p>
+  <m>g(a) = $$g(a)</m>, 
+  <m>g(-5) = $$g(-5)</m>, 
+  <m>g(-4) = $$g(-4)</m>, 
+  <m>g(-1) = $$g(-1)</m>, 
+  <m>g(2) = $$g(2)</m>
+</p>
+
+
+<p><m>h(x,y) = 
+  <function 
+    name="h" 
+    variables="x y" 
+    domain="(-1,2) [3,6]">
+      xy
+    </function>
+  </m> defined on the domain 
+  <m>(x,y) \in  (-1,2) \times [3,6]</m>.
+</p>
+<p>
+  <m>h(a,b) = $$h(a,b)</m>, 
+  <m>h(1,3) = $$h(1,3)</m>,  
+  <m>h(2,3) = $$h(2,3)</m>
+</p>
+```
+
+
+
+The `domain` attribute accepts a list of intervals for the domain, with one 
+interval per variable.  At present, DoenetML supports only rectangular domains 
+specified by the product of these intervals.
+
+For symbolic functions (the default), evaluating at a symbolic point ignores the domain.
+
+
+
+---
+
+### Attribute Example: variable/variables
+
+
+```doenet-example
+<p><m>f(x) = 
+  <function name="f">x/y</function>
+  </m>, <m>f(3)=$$f(3)</m>
+</p>
+
+<p><m>g(y) = 
+  <function name="g" variable="y">x/y</function>
+  </m>, <m>g(3)=$$g(3)</m>
+</p>
+
+<p><m>h(y,x) = 
+  <function name="h" variables="y x">x/y</function>
+  </m>, <m>h(3,7)=$$h(3,7)</m>
+</p>
+```
+
+
+
+By default, a `<function>{:dn}` will be based on the single variable $x$.
+Use the `variable` or `variables` attribute to create a function based a different variable or multiple variables.
+
+
+
+---
+
+### Attribute Example: numInputs
+
+
+```doenet-example
+<p><m>f(x,y) = 
+  <function numInputs="2" name="f">x/y</function>
+</m>, <m>f(a,b) = $$f(a,b)</m>
+</p>
+
+<p><m>g(x,y,z) = 
+  <function numInputs="3" name="g">x/y+z</function>
+  </m>, <m>g(a,b,c) = $$g(a,b,c)</m>
+</p>
+
+<p><m>h(x_1,x_1,x_3,x_4) = 
+  <function numInputs="4" name="h">x_1/x_2-x_3/x_4</function>
+  </m>, <m>h(a,b,c,d) = $$h(a,b,c,d)</m>
+</p>
+```
+
+
+
+The `numInputs` will override the number of inputs that would be otherwise be 
+determined by the `variable` or `variables` attribute.
+
+
+If fewer variables than `numInputs` are specified, they will be chosen from either 
+$x,y,z$ or, $x_1, x_2, \ldots,$ depending if `numInputs` is larger than 4.
+
+
+
+
+---
+
+### Attribute Example: symbolic
+
+
+```doenet-example
+<p>
+  <m>f(x) = <function name="f">1/x</function></m>
+  <m>g(x) = <function name="g" symbolic="false">1/x</function></m>
+</p>
+
+<p><m>f(3) = $$f(3)</m>, <m>f(a) = $$f(a)</m></p>
+<p><m>g(3) = $$g(3)</m>, <m>g(a) = $$g(a)</m></p>
+
+<p>Force evaluate <m>f</m> as numeric:</p>
+<p>
+  <m>f(3) = <evaluate function="$f" input="3" forceNumeric /></m>,
+  <m>f(a) = <evaluate function="$f" input="a" forceNumeric /></m>
+</p>
+
+<p>Force evaluate <m>g</m> as symbolic:</p>
+<p>
+  <m>g(3) = <evaluate function="$g" input="3" forceSymbolic /></m>,
+  <m>g(a) = <evaluate function="$g" input="a" forceSymbolic /></m>
+</p>
+```
+
+
+
+A function, by default, is evaluated symbolically.  If the `symbolic` attribute is specified 
+as false, then the function will be evaluated numerically.  Numeric evaluation is more efficient, 
+but it can only return a number.
+
+
+If one evaluates using the full syntax of an `<evaluate>{:dn}` component (as opposed to 
+the shortcut evaluation reference `$$f(x,y)`), then one can use the attributes `forceNumeric` or `forceSymbolic`
+to force numerical or symbolic evaluation independent of the `symbolic` attribute.
+
+
+
+---
+
+### Attribute Example: simplify
+
+
+```doenet-editor-horiz
+<p>Without <attr>simplify="none"</attr>:
+  <m>f(x) = 
+    <function name="f">x + x</function>
+  </m>
+</p> 
+<p><m>f(3) = $$f(3)</m></p> 
+
+
+<p>With <attr>simplify="none"</attr>:
+  <m>g(x) = 
+    <function name="g" simplify="none">
+      x + x
+    </function></m>
+</p>
+<p><m>g(3) = $$g(3)</m></p>
+```
+
+
+
+By default, a function will simplify the result of its evaluation.
+To reduce or eliminate the simplification, one can specify a different value for `simplify`.
+
+
+The `simplify` attribute has five options:
+
+* `simplify="none"`: no simplification.
+* `simplify="full"` (or simply `simplify` by itself): apply currently available simplification routines.  
+  Does not include expanding factored expressions.
+* `simplify="numbers"`: simplify numerical expressions like `1+2` but not algebraic expressions.  
+  Permute terms and factors into a canonical order.
+* `simplify="numbersPreserveOrder"`: simplify numbers but without permuting terms or factors.
+* `simplify="normalizeOrder"`: permute terms and factors to a standard order but perform no other simplifications.
+
+
+
+To include expansion of factored expressions, you can add the `expand` attribute.
+
+
+The `simplify` attribute does not affect the formula itself, only the result after evaluation.
+
+
+
+---
+
+### Attribute Example: expand
+
+
+```doenet-editor-horiz
+<p>Without <attr>expand</attr>: 
+  <m>f(x) = 
+  <function name="f">x(x + a)</function>
+  </m>
+</p>
+<p><m>f(3)=$$f(3)</m></p>
+
+<p>With <attr>expand</attr>: 
+  <m>g(x) = 
+  <function name="g" expand>x(x + a)</function>
+  </m>
+</p> 
+<p><m>g(3) = $$g(3)</m></p>
+```
+
+
+
+By default, a function will not expand factored expressions in the result of its evaluation.  
+Specifying the `expand` attribute will expand the result.
+
+The `expand` attribute does not affect the formula itself, only the result after evaluation.
+
+
+
+---
+
+### Attribute Example: displayDigits/displayDecimals
+
+
+```doenet-example
+<p>
+  <m>f(x) = 
+    <function name="f" symbolic="false">1/x</function></m>,
+  <m>g(x) = 
+    <function name="g" symbolic="false" displayDigits="4">1/x</function></m>
+  <m>h(x) = 
+    <function name="h" symbolic="false" displayDecimals="4">1/x</function></m>
+</p> 
+
+<p>By default, display three digits or two decimals places, whichever is greater:</p>
+<p>
+  <m>f(126) = $$f(126)</m>, 
+  <m>f(0.0000035) = $$f(0.0000035)</m>
+</p>
+<p>Display four digits:</p>
+<p>
+  <m>g(126) = $$g(126)</m>, 
+  <m>g(0.0000035) = $$g(0.0000035)</m>
+</p>
+<p>Display four decimal places:</p>
+<p>
+  <m>h(126) = $$h(126)</m>,
+  <m>h(0.0000035) = $$h(0.0000035)</m>
+</p>
+```
+
+
+
+By default, numbers in the result of a function evaluation will be displayed as rounded to 
+three digits or to two decimal places, whichever includes more digits.  The `displayDigits` 
+attribute will change the number of digits, and the `displayDecimals` attribute will change 
+the number of decimal places.
+
+
+Note: these display rounding settings do not affect the actual value of the numbers in 
+the expression.  All available digits will be used if the expression is used in another 
+calculation unless one uses the `<round>{:dn}` component to explicitly round numbers.
+
+
+
+---
+
+### Attribute Example: displaySmallAsZero
+
+
+```doenet-example
+<p>
+  <m>f(x) = 
+    <function name="f" symbolic="false">e^(-x^2)</function></m>,
+  <m>g(x) = 
+    <function name="g" symbolic="false" displaySmallAsZero="false">e^(-x^2)</function></m>,
+  <m>h(x) = 
+    <function name="h" symbolic="false" displaySmallAsZero="10^(-20)">e^(-x^2)</function></m>
+</p>
+
+<p>By default, small numbers (with absolute value smaller than 
+  <m>10^{-14}</m>) are displayed as zero.</p>
+<p>
+  <m>f(5) = $$f(5)</m>, 
+  <m>f(6) = $$f(6)</m>
+</p>
+
+<p>Don't display small numbers as zero.</p>
+<p>
+  <m>g(6) = $$g(6)</m>,
+  <m>g(7) = $$g(7)</m>
+</p>
+
+<p>Display numbers smaller than <m>10^{-20}</m> in absolute value as zero.</p>
+<p>
+  <m>h(6) = $$h(6)</m>,
+  <m>h(7) = $$h(7)</m>
+</p>
+```
+
+
+
+The default value of the `displaySmallAsZero` attribute is $10^{-14}$, which means that, 
+when evaluating a function, numerical values smaller than that value will appear as zero.  This 
+behavior can be altered by changing the value of `displaySmallAsZero` to a different number, or 
+even setting it to "false".
+
+
+
+---
+
+### Attribute Example: padZeros
+
+
+```doenet-example
+<p>
+  <m>f(x) = 
+    <function name="f" symbolic="false" displayDecimals="2">x/10</function></m>,
+  <m>g(x) = 
+    <function name="g" symbolic="false" displayDecimals="2" padZeros>x/10</function></m>
+</p>
+<p><m>f(1)=$$f(1)</m>, <m>g(1)=$$g(1)</m></p>
+```
+
+
+
+If the `padZeros` is set, then numbers will be displayed padded with zeros 
+so that all the digits from the combination of `displayDigits` and `displayDecimals` will be shown.
+
+
+
+---
+
+### Attribute Example: minima
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>three interpolated functions with specified minima</shortDescription>
+  <function 
+    name="f" 
+    minima="(4,5) (7,-3)" 
+  />
+  <function 
+    name="g" 
+    minima="(-7,-8) (,-6)" 
+    styleNumber="2" 
+  />
+  <function 
+    name="h" 
+    minima="(-7,4) (-1,)" 
+    styleNumber="3" 
+  />
+</graph>
+```
+
+
+
+One way to specify required features of an interpolated function is set the `minima` to a list of points that 
+should be minima of the function.
+
+The `minima` points can have an empty $x$- or $y$-coordinate, in which case the missing 
+values will be determined algorithmically.
+
+The attributes `xScale` and `yScale` will be used to determine aspects of the minima that 
+aren't specified as well as the shape of the function.
+
+If additional features (`maxima`, `extrema`, `through`) of the function are specified, 
+the function may have additional minima that were not given by the `minima` attribute.
+
+
+
+---
+
+### Attribute Example: maxima
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>three interpolated functions with specified maxima</shortDescription>
+  <function 
+    name="f" 
+    maxima="(4,5) (7,-3)" 
+  />
+  <function 
+    name="g" 
+    maxima="(-7,-8) (,-6)" 
+    styleNumber="2" 
+  />
+  <function 
+    name="h" 
+    maxima="(-7,4) (-1,)" 
+    styleNumber="3" 
+  />
+</graph>
+```
+
+
+
+One way to specify required features of an interpolated function is set the `maxima` to a 
+list of points that should be maxima of the function.
+
+The `maxima` points can have an empty $x$- or $y$-coordinate, in which case 
+the missing values will be determined algorithmically.
+
+The attributes `xScale` and `yScale` will be used to determine aspects of the 
+maxima that aren't specified as well as the shape of the function.
+
+If additional features (`minima`, `extrema`, `through`) of the function are specified, 
+the function may have additional maxima that were not given by the `maxima` attribute.
+
+
+
+---
+
+### Attribute Example: extrema
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>three interpolated functions with specified extrema</shortDescription>
+  <function 
+    name="f"
+    extrema="(4,5) (7,-3)" 
+  />
+  <function 
+    name="g" 
+    extrema="(-7,-8) (,-6)" 
+    styleNumber="2" 
+  />
+  <function 
+    name="h" 
+    extrema="(-7,4) (-1,)" 
+    styleNumber="3" 
+  />
+</graph>
+```
+
+
+
+One way to specify required features of an interpolated function is set the `extrema` to a 
+list of points that should be extrema of the function.
+
+The `extrema` points can have an empty $x$- or $y$-coordinate, in which case the 
+missing values will be determined algorithmically.
+
+The attributes `xScale` and `yScale` will be used to determine aspects of the 
+extrema that aren't specified as well as the shape of the function.
+
+If additional features (`minima`, `maxima`, `through`) of the function are specified, 
+the function may have additional extrema that were not given by the `extrema` attribute.
+
+
+
+---
+
+### Attribute Example: through
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>two interpolated functions through specified points</shortDescription>
+  <function 
+    name="f" 
+    through="(4,5) (7,-3)" 
+  />
+  <function 
+    name="g" 
+    through="(-7,-4) (3,-6) (8,1)" 
+    styleNumber="2" 
+  />
+</graph>
+```
+
+
+
+One way to specify required features of an interpolated function is set the `through` attribute 
+to a list of points that the function should pass through.
+
+To specify the slope of the function at the through points, use the `throughSlopes` attribute.
+
+
+
+---
+
+### Attribute Example: throughSlopes
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>two interpolated functions with specified through points and slopes</shortDescription>
+  <function 
+    name="f" 
+    through="(4,5) (7,-3)" 
+    throughSlopes="1 -1" 
+  />
+  <function 
+    name="g" 
+    through="(-7,-4) (3,-6) (8,1)"  
+    throughSlopes="0 1/2 3" 
+    styleNumber="2" 
+  />
+</graph>
+```
+
+
+
+When the `through` attribute specifies a list of points that the function should pass 
+through, the `throughPoints` can specify the slope of the function at those points.
+
+
+
+---
+
+### Attribute Example: xScale
+
+
+```doenet-example
+<ol>
+
+  <li>Influence on range of calculated extrema
+    <p>
+      <m>g(x)=<function name="g">cos(pi x/40)</function></m>,
+      <m>h(x)=<function name="h" xScale="0.5">cos(pi x/40)</function></m>
+    </p>
+    <p>Maxima of <m>g</m>: $g.maxima</p>
+    <p>Maxima of <m>h</m>: $h.maxima</p>
+  </li>
+
+  <li>Influence on location of underspecified extrema
+    <graph size="small">
+      <shortDescription>three interpolated functions with varying xScale</shortDescription>
+      <function name="g1" maxima="(-8,6)" minima="(,3) (,3)"/>
+      <function name="g2" maxima="(-8,6)" minima="(,3) (,3)" xScale="4" styleNumber="2"/>
+      <function name="g3" maxima="(-8,6)" minima="(,3) (,3)" xScale="0.1" styleNumber="3"/>
+    </graph>
+
+    <p>The $g1.styleDescription curve has a default xScale of $g1.xScale, 
+    the $g2.styleDescription curve has an xScale of $g2.xScale, 
+    and the $g3.styleDescription curve has an xScale of $g3.xScale.</p>
+  </li>
+
+</ol>
+```
+
+The `xScale` is used to determine the range of $x$-values over which to look for function extrema.
+
+The `xScale` attribute also influences the position of extrema when they are specified without an $x$-component.
+
+
+
+---
+
+### Attribute Example: yScale
+
+
+```doenet-example
+<graph size="small">
+  <shortDescription>three interpolated functions with varying yScale</shortDescription>
+  <function name="f1" minima="(4,5)" maxima="(6,)" />
+  <function name="f2" minima="(4,5)" maxima="(6,)" yScale="4" styleNumber="2" />
+  <function name="f3" minima="(4,5)" maxima="(6,)" yScale="0.1" styleNumber="3" />
+</graph>
+
+<p>The $f1.styleDescription curve has a default yScale of $f1.yScale, 
+the $f2.styleDescription curve has a yScale of $f2.yScale, and the 
+$f3.styleDescription curve has a yScale of $f3.yScale.</p>
+```
+
+The `yScale` attribute influences the position of extrema when they are specified without an $y$-component.
+
+
+---
+
+### Attribute Example: labelIsName
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>two labeled functions</shortDescription>
+  <function name="f" labelIsName>
+    6 - x
+  </function>
+  <function name="g" styleNumber="2">
+    (1+x)/(6-x)
+    <label>
+      Here is <m>\frac{1+x}{6-x}</m>
+    </label>
+  </function>
+</graph>
+```
+
+
+
+The `labelIsName` attribute will label the graph of function by its name.
+
+To add a custom name instead, add a `<label>{:dn}` child to the `<function>{:dn}`.
+
+Disclaimer: Sometimes the auto-generated location of labels is inconvenient with 
+the `<function>{:dn}` component.  If this happens, one alternative is to
+use a separate `<label>{:dn}` component on the 
+graph and give it an exact location using the `anchor` attribute. (See the `<label>{:dn}`
+component for some examples of this.)
+
+
+---
+
+### Attribute Example: applyStyleToLabel
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>two labeled functions with style applied to labels</shortDescription>
+  <function 
+    name="f" 
+    labelIsName 
+    applyStyleToLabel>
+      6 - x
+  </function>
+
+  <function 
+    name="g" 
+    styleNumber="2" 
+    applyStyleToLabel>
+      (1+x)/(6-x)
+    <label>
+      Here is <m>\frac{1+x}{6-x}</m>
+    </label>
+  </function>
+</graph>
+```
+
+
+
+If the `applyStyleToLabel` attribute is set, then the `lineColor` from the 
+selected style is applied to the label text.
+
+
+
+---
+
+### Attribute Example: labelPosition
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>two functions with labels positioned in the lower right</shortDescription>
+  <function 
+    name="f" 
+    labelIsName 
+    labelPosition="lowerRight">
+      x + 6
+  </function>
+
+  <function 
+    name="g" 
+    styleNumber="2" 
+    labelPosition="lowerRight">
+      (1+x)/(6-x)
+    <label>
+      Here is <m>\frac{1+x}{6-x}</m>
+    </label>
+  </function>
+</graph>
+```
+
+
+
+The `labelPosition` attribute changes the location of the label relative to the graph of the function.  Valid options are:
+
+
+* upperRight (the default)
+* upperLeft
+* lowerRight
+* lowerLeft
+* top
+* bottom
+* left
+* right
+
+
+Disclaimer: Sometimes the auto-generated location of labels (even with the `labelPosition` attribute) 
+is inconvenient with the `<function>{:dn}` component.  If this happens, one alternative is to
+use a separate `<label>{:dn}` component on the 
+graph and give it an exact location using the `anchor` attribute. (See the `<label>{:dn}`
+component for some examples of this.)
+
+---
+
+### Attribute Example: layer
+
+
+```doenet-editor-horiz
+<setup>
+  <styleDefinition 
+      styleNumber="2" 
+      fillOpacity="1" 
+    />
+</setup>
+
+<graph size="small">
+  <shortDescription>filled circle behind two layered functions</shortDescription>
+  <circle 
+    radius="4" 
+    filled 
+    styleNumber="2" 
+    layer="2" 
+  />
+  <function layer="3">6 - x^2</function>
+  <function>x^2 - 5</function>
+</graph>
+```
+
+
+
+To make sure an object appears on top of another object in graph, one can use the `layer` attribute 
+to put the object in a higher layer.
+
+Objects default to be in layer 0.  Layers 0-9 are supported.
+
+
+
+## Property Examples
+
+### Property Example: Attributes as properties
+
+
+```doenet-editor-horiz
+<p><m>f(x)=<function name="f">x^2</function></m></p>
+
+<p>variables = $f.variables</p>
+<p>numInputs = $f.numInputs</p>
+<p>symbolic = $f.symbolic</p>
+<p>simplify = $f.simplify</p>
+<p>expand = $f.expand</p>
+<p>displayDigits = $f.displayDigits</p>
+<p>displayDecimals = $f.displayDecimals</p>
+<p>displaySmallAsZero = $f.displaySmallAsZero</p>
+<p>padZeros = $f.padZeros</p>
+<p>xScale = $f.xScale</p>
+<p>yScale = $f.yScale</p>
+<p>labelIsName = $f.labelIsName</p>
+<p>applyStyleToLabel = $f.applyStyleToLabel</p>
+<p>labelPosition = $f.labelPosition</p>
+<p>layer = $f.layer</p>
+```
+
+
+
+The `<function>{:dn}` attributes listed above are also accessible as properties.
+
+
+
+---
+
+### Property Example: numOutputs
+
+
+```doenet-editor-horiz
+<p><m>f(x)=<function name="f">x^2</function></m>,
+  <m>g(x)=<function name="g">(x,1,-x)</function></m>
+</p>
+
+<p>dimension of <m>f</m>: $f.numOutputs</p>
+
+<p>dimension of <m>g</m>: $g.numOutputs</p>
+```
+
+
+
+The `numOutputs` property of a function is the dimension of its range.
+
+
+
+---
+
+### Property Example: formula
+
+
+```doenet-editor-horiz
+<p>Let <m>f(x) = 
+  <function name="f">(x+1)(x-1)</function></m>.</p>
+
+<p>formula for <m>f</m>: $f.formula</p>
+
+<p>Render expanded formula:</p>
+<math expand>f(x) = $f.formula</math>
+```
+
+If a function is defined by a formula, the `formula` property gives that formula.
+If the `expand` or `simplify` attributes are used, these are applied only during evaluation
+, so they do not effect the `formula` property.
+To simplify or expand the formula property of a function, you should
+nest it inside a `<math>{:dn}` with the appropriate attributes.
+
+The `formula` property isn't currently implemented for interpolated functions.
+
+
+
+---
+
+### Property Example: latex
+
+
+```doenet-editor-horiz
+<p>Let <m>f(x)=<function name="f">x/y</function></m>.</p>
+
+<p>The latex of the formula of <m>f</m> is <c>$f.latex</c>.  
+We could redisplay it as math with <m>$f.latex</m>, which looks just 
+like the formula $f.formula.</p>
+```
+
+
+
+The `latex` property gives the LaTeX of the function's formula.
+
+
+
+---
+
+### Property Example: numMinima
+
+
+```doenet-example
+<p>The number of minima of <m>f(x) = 
+	<function name="f">x^4 - x^2</function></m> is $f.numMinima.
+</p>
+
+<p>The number of minima found for <m>g(x) = 
+	<function name="g">cos(pi x/10)</function></m> is $g.numMinima.</p>
+```
+
+The property `numMinima` gives the number of minima calculated for a function of a single variable.  By default, it looks for minima in the interval $[-100,100]$.  This interval can be changed with the `xScale` attribute.
+
+---
+
+### Property Example: minima/minimumLocations/minimumValues
+
+
+```doenet-example
+<p>The minima of <m>f(x) = 
+	<function name="f">x^4/4 - x^2</function></m> are $f.minima.  
+	The minimum locations are $f.minimumLocations.  
+	The minimum values are $f.minimumValues.</p>
+
+<graph size="small">
+	<shortDescription>graph of <m>f</m> with its minima</shortDescription>
+	$f
+	$f.minima
+</graph>
+```
+
+The property `minima` gives the minima of a function of a single variable 
+as an array of points.  The property `minimumLocations` gives the values of the 
+independent variable where the minima occur.  The property `minimumValues` 
+gives the values of the function at the minima.
+
+By default, minima are calculated in the interval $[-100,100]$.   
+This interval can be changed with the `xScale` attribute.
+
+---
+
+### Property Example: numMaxima
+
+
+```doenet-example
+<p>The number of maxima of <m>f(x) = 
+	<function name="f">x^2 - x^4</function></m> is $f.numMaxima.</p>
+
+<p>The number of maxima found for <m>g(x) = 
+	<function name="g">cos(pi x/10)</function></m> is $g.numMaxima.</p>
+```
+
+
+
+The property `numMaxima` gives the number of maxima calculated for a 
+function of a single variable.  By default, it looks for maxima in the interval $[-100,100]$.  
+This interval can be changed with the `xScale` attribute.
+
+
+
+---
+
+### Property Example: maxima/maximumLocations/maximumValues
+
+
+```doenet-example
+<p>The maxima of <m>f(x) = 
+	<function name="f">x^2 - x^4/4</function></m> are $f.maxima.  
+	The maximum locations are $f.maximumLocations.  
+	The maximum values are $f.maximumValues.</p>
+
+<graph size="small">
+	<shortDescription>graph of <m>f</m> with its maxima</shortDescription>
+	$f
+	$f.maxima
+</graph>
+```
+
+The property `maxima` gives the maxima of a function of a single variable as 
+an array of points.  The property `maximumLocations` gives the values of the 
+independent variable where the maxima occur.  The property `maximumValues` gives 
+the values of the function at the maxima.
+
+By default, maxima are calculated in the interval $[-100,100]$.   This interval 
+can be changed with the `xScale` attribute.
+
+---
+
+### Property Example: numExtrema
+
+
+```doenet-example
+<p>The number of extrema of <m>f(x) = 
+	<function name="f">x^2 - x^4</function></m> is $f.numExtrema.</p>
+
+<p>The number of extrema found for <m>g(x) = 
+	<function name="g">cos(pi x/10)</function></m> is $g.numExtrema.</p>
+```
+
+
+
+The property `numExtrema` gives the number of extrema calculated for a 
+function of a single variable.  By default, it looks for maxima in the interval $[-100,100]$.  
+This interval can be changed with the `xScale` attribute.
+
+
+
+---
+
+### Property Example: extrema/extremumLocations/extremumValues
+
+
+```doenet-example
+<p>The extrema of <m>f(x) = 
+	<function name="f">x^4/4 - x^2</function></m> are $f.extrema.  
+	The extremum locations are $f.extremumLocations.  
+	The extremum values are $f.extremumValues.</p>
+
+<graph size="small">
+	<shortDescription>graph of <m>f</m> with its extrema</shortDescription>
+	$f
+	$f.extrema
+</graph>
+```
+
+The property `extrema` gives the extrema of a function of a single variable as 
+an array of points.  The property `extremumLocations` gives the values of the 
+independent variable where the extrema occur.  The property `extremumValues` gives 
+the values of the function at the extrema.
+
+By default, extrema are calculated in the interval $[-100,100]$.   This 
+interval can be changed with the `xScale` attribute.
+
+
+---
+
+### Property Example: styleDescription/styleDescriptionWithNoun
+
+
+```doenet-example
+<setup>
+	<styleDefinition styleNumber="3" lineColor="green" lineStyle="dashed" lineWidth="1" />
+</setup>
+
+<graph>
+	<shortDescription>three functions with different styles</shortDescription>
+	<function name="f">sin(x)</function>
+	<function name="g" styleNumber="2">2cos(x/2)</function>
+	<function name="h" styleNumber="3">1 - x</function>
+</graph>
+
+<p>The function <m>f</m> is $f.styleDescription.  It is a $f.styleDescriptionWithNoun.</p>
+<p>The function <m>g</m> is $g.styleDescription.  It is a $g.styleDescriptionWithNoun.</p>
+<p>The function <m>h</m> is $h.styleDescription.  It is a $h.styleDescriptionWithNoun.</p>
+```
+
+
+
+Since users can override styles and so may see different colors and line styles, 
+don't directly refer to the colors and line styles you create.  Instead, use the 
+properties `styleDescription` and `styleDescriptionWithNoun`.  With those properties, 
+the text will change to match the displayed styles.
 
