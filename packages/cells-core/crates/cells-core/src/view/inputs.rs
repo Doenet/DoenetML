@@ -88,20 +88,27 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let expr = prop_cell(r.doc, c, "expr");
     let handle = expr.map_or(f64::NAN, |cell| r.cell(cell));
     let value = r.num(c, "value");
+    // LaTeX being typed (#3359), while the input still holds what it was
+    // typed over: the expression typed, and the field's own LaTeX
+    // (`rawRendererValue`) as typed, so MathQuill is not rewritten under
+    // the cursor.
+    let typing = r
+        .typed
+        .clone()
+        .filter(|t| t.base.to_bits() == handle.to_bits());
     // As text, and as LaTeX for an editor that draws math (#3391).
-    let (text, latex) = match expr {
-        Some(cell) if !handle.is_nan() => (r.doc.math_text(cell), r.doc.math_latex(cell)),
+    let (text, latex) = match (&typing, expr) {
+        (Some(t), _) if !t.handle.is_nan() => r.doc.handle_text_latex(t.handle),
+        (_, Some(cell)) if !handle.is_nan() => (r.doc.math_text(cell), r.doc.math_latex(cell)),
         _ if value.is_nan() => (String::new(), String::new()),
         _ => (js_number(value), js_number(value)),
     };
-    // The field's own LaTeX is its expression's: LaTeX typed and not yet
-    // entered (#3359) is held by the bridge, outside the core, until the
-    // bridge moves here (ADR 0120, step 5).
+    let raw = typing.map_or_else(|| latex.clone(), |t| t.latex);
     let mut out = props([
         ("text", text.into()),
         ("latex", latex.clone().into()),
-        ("immediateValueLatex", latex.clone().into()),
-        ("rawRendererValue", latex.into()),
+        ("immediateValueLatex", latex.into()),
+        ("rawRendererValue", raw.into()),
     ]);
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
@@ -143,8 +150,11 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // An inline one is a dropdown: its choices' text names them (a
     // screen reader's announcements, typing to find one), and its
     // placeholder shows while none is chosen. The core's text of each,
-    // as the bridge reads it, until a choice's `text` is rendered.
-    let texts: Vec<String> = choices
+    // until a choice's `text` is rendered, in the order shown, as its
+    // choices are sent, so a place's text is its choice's and the order
+    // written is not told (#3307).
+    let shown = shown_items(r.doc, c, |cell| r.cell(cell)).unwrap_or(choices);
+    let texts: Vec<String> = shown
         .iter()
         .map(|&k| r.doc.rendered_text(k).trim().to_string())
         .collect();

@@ -299,3 +299,28 @@ describe("the debug dump (#2948)", () => {
         ).toBeDefined();
     });
 });
+
+describe("a math input as it is typed into (#3359)", () => {
+    it("is sent back the LaTeX being typed, half typed or not, until entered", async () => {
+        const { session, id } = await open(
+            `<mathInput name="mi" prefill="x"/>`,
+        );
+        const mi = id("mathInput");
+        const act = (actionName: string, args: Record<string, unknown>) =>
+            session.dispatch(
+                { component: "mathInput", actionName, componentIdx: mi, args },
+                () => true,
+            ).payload[mi]?.changedState ?? {};
+        expect(
+            act("updateRawValue", { rawRendererValue: "\\frac{1}{" }),
+        ).toMatchObject({ rawRendererValue: "\\frac{1}{" });
+        expect(
+            act("updateRawValue", { rawRendererValue: "\\frac{1}{2}" }),
+        ).toMatchObject({ rawRendererValue: "\\frac{1}{2}", text: "1/2" });
+        act("updateValue", {});
+        const root = JSON.parse(session.bridge!.core.view_flat_dast_json()!);
+        const props = root.elements[mi].data.props;
+        expect(props.rawRendererValue).toBe(props.latex);
+        expect(props.text).toBe("1/2");
+    });
+});

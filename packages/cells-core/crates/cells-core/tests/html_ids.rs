@@ -131,3 +131,29 @@ fn a_withheld_element_has_no_id_and_does_not_take_a_name() {
     let (_, root) = view(&doc, exam);
     assert_eq!(html_ids_of(&root, "p"), ["P"]);
 }
+
+// What a repeat makes is reached only through it (NAMES-1.2): a name
+// inside an unnamed repeat names no instance, and inside a named one each
+// instance is named through the repeat, the first as the second.
+#[test]
+fn a_name_inside_a_repeat_is_reached_only_through_it() {
+    let doc = load(
+        r#"<repeat for="1 2" valueName="v"><p name="line">$v</p></repeat>
+<repeat name="r" for="1 2" valueName="v"><p name="item">$v</p></repeat>"#,
+    )
+    .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let mut ids = html_ids_of(&root, "p");
+    ids.sort();
+    assert!(
+        !ids.iter().any(|id| id == "line" || id == "item"),
+        "{ids:?}"
+    );
+    assert!(ids.iter().any(|id| id == "r:1"), "{ids:?}");
+    assert!(ids.iter().any(|id| id == "r:2"), "{ids:?}");
+    assert_eq!(
+        ids.iter().filter(|id| id.starts_with("_id_")).count(),
+        2,
+        "{ids:?}"
+    );
+}
