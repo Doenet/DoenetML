@@ -67,7 +67,7 @@ expect:
     shows: "[graph: triangle, polygon, point] [graph: triangle, polygon]"
 expectedFailures:
     cells:
-        ref: "#NEW-cells-collect-types"
+        ref: "#3846"
         reason: "a tag built on componentType (a triangle for polygon) isn't collected"
         fails:
             - "after the load: shows"
@@ -86,7 +86,7 @@ expect:
     shows: "Hidden text: Hidden text: Hidden text: Hidden text:"
 expectedFailures:
     cells:
-        ref: "#NEW-cells-collect-types"
+        ref: "#3846"
         reason: "componentType p is refused: only some tags can be collected"
         fails:
             - "after the load: shows"
@@ -167,7 +167,7 @@ steps:
           shows: "[1] [0.5] [graph: point] [graph: point] [graph: point, point] (1, 0.5), (2, 0.75)"
 expectedFailures:
     cells:
-        ref: "#NEW-cells-collect-as-list"
+        ref: "#3847"
         reason: "a repeat over a collect is refused, so the second graph and what is collected from it are empty"
         fails:
             - "after the load: shows"
@@ -200,6 +200,140 @@ steps:
       expect: { shows: "[1] [graph: point] [graph: point] (1, 0)" }
 ```
 
+```yaml case
+name: "a collect follows what it collects as it changes"
+doenetML: |
+  <mathInput name="n" prefill="2" />
+  <group name="g">
+    <number>10</number>
+    <repeatForSequence from="1" to="$n" valueName="v"><number>$v</number></repeatForSequence>
+    <conditionalContent condition="$n > 2"><number>100</number></conditionalContent>
+  </group>
+  <p><collect componentType="number" from="$g" name="c" /></p>
+  <p><sum>$c</sum>|<count>$c</count>|$c[3]</p>
+expect:
+  shows: "[2] 10 1, 2 10, 1, 2 13|3|2"
+steps:
+  - do: typeMath
+    name: n
+    value: "4"
+    expect:
+      shows: "[4] 10 1, 2, 3, 4 100 10, 1, 2, 3, 4, 100 120|6|2"
+  - do: typeMath
+    name: n
+    value: "0"
+    expect:
+      shows: "[0] 10 10 10|1|＿"
+  - do: typeMath
+    name: n
+    value: "3"
+    expect:
+      shows: "[3] 10 1, 2, 3 100 10, 1, 2, 3, 100 116|5|2"
+expectedFailures:
+  cells:
+    ref: "#3848"
+    reason: "the collect gathers the number in a case not shown, and <sum>$c</sum> has no value"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-no-default-prop at "<sum>$c</sum>"'
+      - "after step 1 (typeMath): shows"
+      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
+      - "after step 2 (typeMath): shows"
+      - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
+      - "after step 3 (typeMath): shows"
+      - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
+```
+
+
+### collect.list-entries: a list among what a collect gathers gives each of its entries
+
+**Statement.** When what a `<collect>` gathers includes a list of its `componentType` (a
+`<list>`, a `<sequence>`, a list operator such as `<cumulativeSum>`), each entry of that list is
+one item of the collect, in order: shown with commas between them like the other items
+(LISTS-1.1), and counted one by one for `maxNumber`, `numItems` and an index (LISTS-1.2). An
+attribute written on the collect, such as `styleNumber`, changes nothing it counts.
+
+```yaml case
+name: "a collect gathers the entries of lists among what it collects"
+doenetML: |
+  <mathInput name="mi" prefill="2" />
+  <group name="g">
+    <number>1</number>
+    <list type="number">5 $mi 7</list>
+    <sequence from="1" to="$mi" />
+    <cumulativeSum>1 2</cumulativeSum>
+    <math>x</math>
+  </group>
+  <p><collect componentType="number" from="$g" name="cn" /></p>
+  <p><collect componentType="math" from="$g" /></p>
+  <p><count>$cn</count></p>
+expect:
+  shows: "[2] 1 5, 2, 7 1, 2 1, 3 x 1, 5, 2, 7, 1, 2 1, 3, x 6"
+steps:
+  - do: typeMath
+    name: mi
+    value: "3"
+    expect:
+      shows: "[3] 1 5, 3, 7 1, 2, 3 1, 3 x 1, 5, 3, 7, 1, 2, 3 1, 3, x 7"
+expectedFailures:
+  cells:
+    ref: "#3849"
+    reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
+    fails:
+      - "after the load: shows"
+      - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: "a collect counts the entries of a list for maxNumber and an index"
+doenetML: |
+  <mathInput name="mi" prefill="2" />
+  <group name="g"><cumulativeSum>1 2 3</cumulativeSum><math>x</math></group>
+  <p><collect componentType="math" from="$g" maxNumber="2" /></p>
+  <p><collect componentType="math" from="$g" name="c" /></p>
+  <p>$c[2] $c[4]</p>
+  <group name="g2"><number>1</number><list type="number">5 $mi 7</list><sequence from="1" to="$mi" /></group>
+  <p><collect componentType="number" from="$g2" name="cn" /></p>
+  <p>$cn[4] $cn[6]</p>
+  <p><collect componentType="number" from="$g2" maxNumber="3" /></p>
+expect:
+  shows: "[2] 1, 3, 6 x 1, 3 1, 3, 6, x 3 x 1 5, 2, 7 1, 2 1, 5, 2, 7, 1, 2 7 2 1, 5, 2"
+steps:
+  - do: typeMath
+    name: mi
+    value: "3"
+    expect:
+      shows: "[3] 1, 3, 6 x 1, 3 1, 3, 6, x 3 x 1 5, 3, 7 1, 2, 3 1, 5, 3, 7, 1, 2, 3 7 2 1, 5, 3"
+expectedFailures:
+  cells:
+    ref: "#3849"
+    reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
+    fails:
+      - "after the load: shows"
+      - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+principle: LISTS-1.5
+name: "a collect's styleNumber fills in its entries' and changes nothing it counts"
+doenetML: |
+  <group name="g"><cumulativeSum>1 2 3</cumulativeSum><math>x</math></group>
+  <p><collect componentType="math" from="$g" maxNumber="2" styleNumber="2" /></p>
+  <p><collect componentType="math" from="$g" styleNumber="2" name="c" /></p>
+  <p>$c[2] $c[4]</p>
+  <p>$c[1].styleNumber $c[4].styleNumber</p>
+expect:
+  shows: "1, 3, 6 x 1, 3 1, 3, 6, x 3 x 2 2"
+expectedFailures:
+  cells:
+    ref: "#3849"
+    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry has no styleNumber"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
+      - 'after the load: unexpected error cells-unknown-prop at "$c[4].styleNumber"'
+```
+
 ### collect.max-number: `maxNumber` keeps the first that many
 
 **Statement.** With `maxNumber`, a collect gathers at most that many components, the first in
@@ -216,6 +350,29 @@ doenetML: |
 expect:
     shows: "[graph: point, point, point] (1, 2), (3, 4) (1, 2), (3, 4), (5, 6) (1, 2), (3, 4), (5, 6)"
 ```
+
+```yaml case
+name: "a collect has no maximum number unless one is given"
+doenetML: |
+  <section name="sec">
+    <number>1</number>
+    <number>2</number>
+  </section>
+  <collect name="c" componentType="number" from="$sec" />
+  <collect name="c2" componentType="number" from="$sec" maxNumber="1" />
+  <p>[$c.numItems] [$c2.numItems]</p>
+expect:
+  shows: "1 2 1, 2 1 [2] [1]"
+expectedFailures:
+  cells:
+    ref: "#3003"
+    reason: "a collect has no numItems"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-unknown-prop at "$c.numItems"'
+      - 'after the load: unexpected error cells-unknown-prop at "$c2.numItems"'
+```
+
 
 ### collect.hidden-source: what a collect gathers from inside something hidden is shown where the collect is
 
@@ -236,6 +393,33 @@ doenetML: |
 expect:
     shows: "c1: a, c c2: a, c"
 ```
+
+```yaml case
+principle: LISTS-1.5
+name: "a collect shows what it collects from a hidden section, and follows each entry's hide and its own"
+doenetML: |
+  <booleanInput name="h" />
+  <section name="s" hide>
+    <number>1</number>
+    <number hide="$h">2</number>
+  </section>
+  <p>[<collect componentType="number" from="$s" />]</p>
+  <p>[<collect componentType="number" from="$s" hide="$h" />]</p>
+expect:
+  shows: "[false] [1, 2] [1, 2]"
+steps:
+  - do: setBoolean
+    name: h
+    value: true
+    expect:
+      shows: "[true] [1] []"
+  - do: setBoolean
+    name: h
+    value: false
+    expect:
+      shows: "[false] [1, 2] [1, 2]"
+```
+
 
 ### collect.source-later: a source made later is collected once it is made
 
@@ -377,7 +561,7 @@ expect:
         - { level: error, marks: componentType="abc", code: doenet-w0073 }
 expectedFailures:
     js:
-        ref: "#NEW-collect-unknown-type"
+        ref: "#3072"
         reason: "a warning at the attribute, with no error box"
         fails:
             - "after the load: shows"
@@ -408,7 +592,7 @@ expect:
         - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
     js:
-        ref: "#NEW-collect-no-source-twice"
+        ref: "#2857"
         reason: "a second diagnostic, a warning that no source was found, at the collect"
         fails:
             - 'after the load: unexpected warning doenet-w0072 at "<collect from=\"$nothing\"'

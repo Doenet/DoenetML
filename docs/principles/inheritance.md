@@ -2513,12 +2513,186 @@ steps:
               g4.A: { coords: [9, 0] }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-copy-of-extend-fixed-content"
+        ref: "#3843"
         reason: "the copy of g2 reports fixed, but the point it shows isn't fixed: drawn movable, and it drags"
         fails:
             - "after the load: renders g3.A: movable"
             - "after step 2 (drag): renders g3.A: coords"
             - "after step 3 (drag): renders g3.A: coords"
+```
+
+```yaml case
+principle: LISTS-1.4
+name: "a copy of a component made from an entry takes what is written on the entry's source"
+doenetML: |
+  <booleanInput name="b" />
+  <graph name="g">
+    <point name="A" fixed="$b">(1,2)</point>
+    <point name="F" fixLocation>(5,6)</point>
+    <vector name="v" headDraggable="false">(1,2)</vector>
+    <point name="K" fixed>(9,9)</point>
+  </graph>
+  <collect name="c" componentType="point" from="$g" />
+  <collect name="cv" componentType="vector" from="$g" />
+  <graph>
+    <point name="E" extend="$c[1]" />
+    <point name="U" copy="$E" />
+    <point name="EF" extend="$c[2]" />
+    <point name="UF" copy="$EF" />
+    <vector name="EV" extend="$cv[1]" />
+    <vector name="UV" copy="$EV" />
+  </graph>
+  <graph>
+    <point name="EK" extend="$c[3]" />
+    <point name="UK" copy="$EK" />
+  </graph>
+  <graph fixed><point name="UG" copy="$E" /></graph>
+  <graph fixed="false" fixLocation="false">
+    <point name="UH" copy="$E" />
+    <point name="UHF" copy="$EF" />
+    <point name="UHA" copy="$A" />
+  </graph>
+expect:
+  renders:
+    U: { movable: true }
+    UF: { movable: false }
+    UG: { movable: true }
+    UHF: { movable: false }
+    UK: { movable: false }
+    UV: { movable: true, headMovable: false, tailMovable: true }
+  references:
+    - { ref: $U.fixed, value: false }
+    - { ref: $UF.fixLocation, value: true }
+    - { ref: $UG.fixed, value: false }
+    - { ref: $UH.fixed, value: false }
+    - { ref: $UHA.fixed, value: false }
+    - { ref: $UHF.fixLocation, value: true }
+    - { ref: $UK.fixed, value: true }
+steps:
+  - do: setBoolean
+    name: b
+    value: true
+    expect:
+      renders:
+        U: { movable: false }
+        UG: { movable: false }
+      references:
+        - { ref: $U.fixed, value: true }
+        - { ref: $UG.fixed, value: true }
+        - { ref: $UH.fixed, value: true }
+        - { ref: $UHA.fixed, value: true }
+  - do: setBoolean
+    name: b
+    value: false
+    expect: {}
+  - do: drag
+    name: U
+    to: [7, 7]
+    expect:
+      references:
+        - { ref: $U, value: "(7,7)" }
+        - { ref: $A, value: "(1,2)" }
+  - do: drag
+    name: UF
+    to: [0, 0]
+    expect:
+      references:
+        - { ref: $UF, value: "(5,6)" }
+  - do: drag
+    name: UHF
+    to: [0, 0]
+    expect:
+      references:
+        - { ref: $UHF, value: "(5,6)" }
+  - do: drag
+    name: UK
+    to: [3, 3]
+    expect:
+      references:
+        - { ref: $UK, value: "(9,9)" }
+        - { ref: $K, value: "(9,9)" }
+expectedFailures:
+  cells:
+    ref: "#3844"
+    reason: "a copy takes its container's fixed, not the fixed, fixLocation and headDraggable written on its source"
+    fails:
+      - "after the load: renders UF: movable"
+      - "after the load: renders UG: movable"
+      - "after the load: renders UHF: movable"
+      - "after the load: renders UK: movable"
+      - "after the load: renders UV: headMovable"
+      - "after the load: $UF.fixLocation is"
+      - "after the load: $UG.fixed is"
+      - "after the load: $UHF.fixLocation is"
+      - "after the load: $UK.fixed is"
+      - "after step 1 (setBoolean): renders U: movable"
+      - "after step 1 (setBoolean): $U.fixed is"
+      - "after step 1 (setBoolean): $UH.fixed is"
+      - "after step 4 (drag): $UF is"
+      - "after step 5 (drag): $UHF is"
+      - "after step 6 (drag): $UK is"
+```
+
+```yaml case
+principle: LISTS-1.4
+name: "a copy of an entry of a list of points, or of one reached through another list, takes what is written on the entry's source"
+doenetML: |
+  <booleanInput name="b" />
+  <graph>
+    <list type="point" name="pl"><point fixed="$b">(1,2)</point><point fixLocation>(3,4)</point></list>
+    <list extend="$pl" name="j" />
+    <list type="point" name="o">$pl</list>
+    <list type="point" name="o2">$pl[1] $pl[2]</list>
+    <point copy="$pl[1]" name="plC1" /><point extend="$pl[1]" name="plE1" /><point copy="$pl[2]" name="plC2" />
+    <point copy="$j[1]" name="jC1" /><point extend="$j[1]" name="jE1" /><point copy="$j[2]" name="jC2" />
+    <point copy="$o[1]" name="oC1" /><point extend="$o[1]" name="oE1" /><point copy="$o[2]" name="oC2" />
+    <point copy="$o2[1]" name="o2C1" /><point extend="$o2[1]" name="o2E1" /><point copy="$o2[2]" name="o2C2" />
+  </graph>
+expect:
+  references:
+    - { ref: $plC1.fixed, value: false }
+    - { ref: $plE1.fixed, value: false }
+    - { ref: $plC2.fixLocation, value: true }
+    - { ref: $jC1.fixed, value: false }
+    - { ref: $jE1.fixed, value: false }
+    - { ref: $jC2.fixLocation, value: true }
+    - { ref: $oC1.fixed, value: false }
+    - { ref: $oE1.fixed, value: false }
+    - { ref: $oC2.fixLocation, value: true }
+    - { ref: $o2C1.fixed, value: false }
+    - { ref: $o2E1.fixed, value: false }
+    - { ref: $o2C2.fixLocation, value: true }
+steps:
+  - do: setBoolean
+    name: b
+    value: true
+    expect:
+      references:
+        - { ref: $plC1.fixed, value: true }
+        - { ref: $plE1.fixed, value: true }
+        - { ref: $jC1.fixed, value: true }
+        - { ref: $jE1.fixed, value: true }
+        - { ref: $oC1.fixed, value: true }
+        - { ref: $oE1.fixed, value: true }
+        - { ref: $o2C1.fixed, value: true }
+        - { ref: $o2E1.fixed, value: true }
+expectedFailures:
+  cells:
+    ref: "#3844"
+    reason: "a copy or extend of an entry doesn't follow the fixed or fixLocation written on the entry's source"
+    fails:
+      - "after the load: $plC2.fixLocation is"
+      - "after the load: $jC2.fixLocation is"
+      - "after the load: $oC2.fixLocation is"
+      - "after the load: $o2C2.fixLocation is"
+      - "after step 1 (setBoolean): $plC1.fixed is"
+      - "after step 1 (setBoolean): $plE1.fixed is"
+      - "after step 1 (setBoolean): $jC1.fixed is"
+      - "after step 1 (setBoolean): $jE1.fixed is"
+      - "after step 1 (setBoolean): $oC1.fixed is"
+      - "after step 1 (setBoolean): $oE1.fixed is"
+      - "after step 1 (setBoolean): $o2C1.fixed is"
+      - "after step 1 (setBoolean): $o2E1.fixed is"
 ```
 
 ---

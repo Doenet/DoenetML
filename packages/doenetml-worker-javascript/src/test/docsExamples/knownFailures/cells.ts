@@ -1588,7 +1588,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-no-default-prop: 'userIntegers' has no default prop, so a bare reference to it cannot supply a value",
     },
     "reference/group.mdx#e6bfd15899": {
-        ref: "#3163",
+        ref: "#3845",
         reason: "cells-no-default-prop: 'points' has no default prop, so a bare reference to it cannot supply a value",
     },
     "reference/latex.mdx#8b281ac5a2": {
@@ -1732,7 +1732,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "doenet-w0104: unknown reference '$x'",
     },
     "reference/case.mdx#893482e8e4": {
-        ref: "#NEW-cells-case-properties",
+        ref: "#3835",
         reason: "doenet-w0104: unknown reference '$case1'",
     },
     "reference/curve.mdx#b459bbc9c7": {
@@ -2088,7 +2088,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: an <…> with nothing to check (1)
     "reference/case.mdx#70798624da": {
-        ref: "#NEW-cells-answer-without-award",
+        ref: "#3842",
         reason: "cells-unsupported: unsupported: an <answer> with nothing to check",
     },
     // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, whose formula reads <…>, which is no number: name an <…> and write its value as a reference (1)

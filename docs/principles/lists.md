@@ -272,7 +272,7 @@ steps:
       expect: { shows: "3, 5, 7 [3]" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3859"
         reason: "the change is dropped, with an info at the input, at the load and at the edit (cells-request-meets-no-inverse)"
         fails:
             - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$s[1]</mathInput'
@@ -310,13 +310,172 @@ expect:
         - { ref: "$poly.vertices[3]", value: "(5,0)" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-collect-as-list"
+        ref: "#3847"
         reason: "a collect can't be read as the polygon's vertices"
         fails:
             - "after the load: shows"
             - "after the load: $poly.vertices[3] is"
             - 'after the load: unexpected error cells-no-default-prop at "<polygon name=\"poly\" vertices=\"$c\"/>"'
 ```
+
+```yaml case
+name: "a collect of values is read as its entries by each kind of parent"
+doenetML: |
+  <mathInput name="mi" prefill="x" />
+  <section name="s">
+    <math>$mi+1</math><number>3</number><text>apple</text><math displayDigits="5">3.14159265</math>
+    <boolean>true</boolean><number>4.5</number><text>fig</text><boolean>false</boolean>
+  </section>
+  <p><collect componentType="math" from="$s" name="cm" /></p>
+  <p><collect componentType="number" from="$s" name="cn" /></p>
+  <p><collect componentType="text" from="$s" name="ct" /></p>
+  <p><collect componentType="boolean" from="$s" name="cb" /></p>
+  <math>($cm)</math>
+  <math>$cm + 1</math>
+  <p><sum>$cn</sum>|<count>$ct</count>|<text>$ct</text></p>
+  <p><list>$cn 7</list>|<list>$cm z</list>|<list>$ct kiwi</list>|<list>$cb true</list></p>
+  <p>$cm[2]|$cn[2]|$ct[1]|$cm</p>
+  <math>$cm[1]^2</math>
+expect:
+  shows: "[x] x + 1 3 apple 3.1416 true 4.5 fig false x + 1, 3.1416 3, 4.5 apple, fig true, false (x + 1, 3.14) ＿ + 1 7.5|2|apple, fig 3, 4.5, 7|x + 1, 3.1416, z|apple, fig, kiwi|true, false, true 3.1416|4.5|apple|x + 1, 3.1416 (x + 1)^{2}"
+  diagnostics:
+    - { level: warning, marks: $cm, code: doenet-w0203 }
+steps:
+  - do: typeMath
+    name: mi
+    value: y
+    expect:
+      shows: "[y] y + 1 3 apple 3.1416 true 4.5 fig false y + 1, 3.1416 3, 4.5 apple, fig true, false (y + 1, 3.14) ＿ + 1 7.5|2|apple, fig 3, 4.5, 7|y + 1, 3.1416, z|apple, fig, kiwi|true, false, true 3.1416|4.5|apple|y + 1, 3.1416 (y + 1)^{2}"
+      diagnostics:
+        - { level: warning, marks: $cm, code: doenet-w0203 }
+expectedFailures:
+  cells:
+    ref: "#3847"
+    reason: "a bare reference to a collect where values are read has no value (cells-no-default-prop, cells-uncopyable-type)"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no warning at "$cm"'
+      - 'after the load: unexpected error cells-no-default-prop at "<math>($cm)</math>"'
+      - 'after the load: unexpected error cells-no-default-prop at "<math>$cm + 1</math>"'
+      - 'after the load: unexpected error cells-no-default-prop at "<sum>$cn</sum>"'
+      - 'after the load: unexpected warning doenet-w0203 at "$ct"'
+      - 'after the load: unexpected error cells-no-default-prop at "<list>$cn 7</list>"'
+      - 'after the load: unexpected error cells-no-default-prop at "<list>$cm z</list>"'
+      - 'after the load: unexpected error cells-no-default-prop at "<list>$ct kiwi</list>"'
+      - 'after the load: unexpected error cells-no-default-prop at "<list>$cb true</list>"'
+      - 'after the load: unexpected error cells-uncopyable-type at "$cm"'
+      - "after step 1 (typeMath): shows"
+      - 'after step 1 (typeMath): no warning at "$cm"'
+      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>($cm)</math>"'
+      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$cm + 1</math>"'
+      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sum>$cn</sum>"'
+      - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "$ct"'
+      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list>$cn 7</list>"'
+      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list>$cm z</list>"'
+      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list>$ct kiwi</list>"'
+      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list>$cb true</list>"'
+      - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$cm"'
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: "a value written to a collected entry goes to its source"
+doenetML: |
+  <section name="s">
+    <math>x</math>
+    <number>3</number>
+    <text>apple</text>
+    <boolean>true</boolean>
+    <math fixed>z</math>
+  </section>
+  <p><collect componentType="math" from="$s" name="cm" /></p>
+  <collect componentType="number" from="$s" name="cn" hide />
+  <collect componentType="text" from="$s" name="ct" hide />
+  <collect componentType="boolean" from="$s" name="cb" hide />
+  <mathInput name="mi" bindValueTo="$cm[1]" />
+  <mathInput name="miFixed" bindValueTo="$cm[2]" />
+  <mathInput name="ni" bindValueTo="$cn[1]" />
+  <textInput name="ti" bindValueTo="$ct[1]" />
+  <booleanInput name="bi" bindValueTo="$cb[1]" />
+expect:
+  shows: "x 3 apple true z x, z [x] [z] [3] [apple] [true]"
+steps:
+  - do: typeMath
+    name: mi
+    value: y
+    expect:
+      shows: "y 3 apple true z y, z [y] [z] [3] [apple] [true]"
+  - do: typeMath
+    name: miFixed
+    value: w
+    expect:
+      shows: "y 3 apple true z y, z [y] [z] [3] [apple] [true]"
+  - do: typeMath
+    name: ni
+    value: "5"
+    expect:
+      shows: "y 5 apple true z y, z [y] [z] [5] [apple] [true]"
+  - do: typeText
+    name: ti
+    value: kiwi
+    expect:
+      shows: "y 5 kiwi true z y, z [y] [z] [5] [kiwi] [true]"
+  - do: setBoolean
+    name: bi
+    value: false
+    expect:
+      shows: "y 5 kiwi false z y, z [y] [z] [5] [kiwi] [false]"
+expectedFailures:
+  cells:
+    ref: "#3178"
+    reason: "a warning at load at the input bound to the fixed entry"
+    fails:
+      - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
+      - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
+      - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
+      - 'after step 3 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
+      - 'after step 4 (typeText): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
+      - 'after step 5 (setBoolean): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: "a value written to a sorted entry goes to its source, a reference or a list's entry, and the sort sorts again"
+doenetML: |
+  <number name="a">5</number>
+  <number name="b">1</number>
+  <p><list name="nl">3 8</list></p>
+  <p><sort name="s">$a $b $nl</sort></p>
+  <mathInput name="mi1" bindValueTo="$s[1]" />
+  <mathInput name="mi4" bindValueTo="$s[4]" />
+expect:
+  shows: "5 1 3, 8 1, 3, 5, 8 [1] [8]"
+steps:
+  - do: typeMath
+    name: mi1
+    value: "9"
+    expect:
+      shows: "5 9 3, 8 3, 5, 8, 9 [3] [9]"
+  - do: typeMath
+    name: mi4
+    value: "4"
+    expect:
+      shows: "5 4 3, 8 3, 4, 5, 8 [3] [8]"
+expectedFailures:
+  cells:
+    ref: "#3859"
+    reason: "the change is dropped, with an info at each input (cells-request-meets-no-inverse)"
+    fails:
+      - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi1\" bindValueTo=\"$'
+      - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi4\" bindValueTo=\"$'
+      - "after step 1 (typeMath): shows"
+      - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi1\" bindValueTo=\"$'
+      - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi4\" bindValueTo=\"$'
+      - "after step 2 (typeMath): shows"
+      - 'after step 2 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi1\" bindValueTo=\"$'
+      - 'after step 2 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi4\" bindValueTo=\"$'
+```
+
 
 ### LISTS-2.2: how a list is built never shows
 
@@ -772,7 +931,7 @@ expect:
     showsOf: [{ name: counts, shows: "3 2 2 5" }]
 expectedFailures:
     cells:
-        ref: "#NEW-cells-numitems-more"
+        ref: "#3852"
         reason: "a cumulativeSum and a differences have no numItems, and a select of several refuses it"
         fails:
             - "after the load: counts shows"
@@ -812,7 +971,7 @@ expect:
     showsOf: [{ name: q, shows: "3 3 2 4" }]
 expectedFailures:
     cells:
-        ref: "#NEW-cells-numitems-more"
+        ref: "#3852"
         reason: "a select of several refuses numItems, and numItems after an index names nothing"
         fails:
             - "after the load: q shows"
@@ -843,7 +1002,7 @@ expect:
         - { name: p4, shows: "true true true true" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-collection-settings"
+        ref: "#3852"
         reason: "a collection's hide and disabled are missing or not booleans, and fixed after an index names nothing"
         fails:
             - "after the load: p2 shows"
@@ -925,7 +1084,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$sq.length"'
             - 'after the load: unexpected warning doenet-w0200 at "$sel.numToSelect"'
     cells:
-        ref: "#NEW-cells-collection-own-props"
+        ref: "#3852"
         reason: "a collect's maxNumber and a repeat's length are read as properties, and a collect has no numItems"
         fails:
             - "after the load: q shows"
@@ -951,7 +1110,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#NEW-cells-list-math-attributes"
+        ref: "#2986"
         reason: "splitSymbols and functionSymbols are unsupported on a list: errors at the list, and the maths are read without them"
         fails:
             - "after the load: shows"
@@ -977,7 +1136,7 @@ expectedFailures:
             - 'after the load: no error at "$srn.numSamples"'
             - 'after the load: unexpected warning doenet-w0200 at "$srn.numSamples"'
     cells:
-        ref: "#NEW-cells-collection-own-props"
+        ref: "#3852"
         reason: "a sampler has no type or from"
         fails:
             - "after the load: q shows"
@@ -1027,13 +1186,61 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$cp.x"'
             - 'after the load: unexpected warning doenet-w0200 at "$sh.numDimensions"'
     cells:
-        ref: "#NEW-cells-collection-own-props"
+        ref: "#3852"
         reason: "a sort's numValues is its count, and a collect has no numItems"
         fails:
             - "after the load: q shows"
             - 'after the load: no error at "$so.numValues"'
             - 'after the load: unexpected error cells-unknown-prop at "$cp.numItems"'
 ```
+
+```yaml case
+name: "a property after a collect names nothing, so an updateValue with it changes nothing; after an index it is the entry's"
+doenetML: |
+  <group name="grp"><point name="p">(3,2)</point><point name="p2">(1,5)</point></group>
+  <collect componentType="point" from="$grp" name="col" />
+  <updateValue name="uv1" target="$col.x" newValue="2$(p.x)" />
+  <updateValue name="uv2" target="$col[2].x" newValue="9" />
+  <p>$p $p2</p>
+expect:
+  shows: "(3, 2) (1, 5) (3, 2), (1, 5) ⟦w0200⟧ (3, 2) (1, 5)"
+  diagnostics:
+    - { level: error, marks: $col.x, code: doenet-w0200 }
+steps:
+  - do: click
+    name: uv1
+    expect:
+      shows: "(3, 2) (1, 5) (3, 2), (1, 5) ⟦w0200⟧ (3, 2) (1, 5)"
+      diagnostics:
+        - { level: error, marks: $col.x, code: doenet-w0200 }
+  - do: click
+    name: uv2
+    expect:
+      shows: "(3, 2) (9, 5) (3, 2), (9, 5) ⟦w0200⟧ (3, 2) (9, 5)"
+      diagnostics:
+        - { level: error, marks: $col.x, code: doenet-w0200 }
+expectedFailures:
+  js:
+    ref: "#2674"
+    reason: "a warning, with no box"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$col.x"'
+      - 'after the load: unexpected warning doenet-w0200 at "$col.x"'
+      - "after step 1 (click): shows"
+      - 'after step 1 (click): no error at "$col.x"'
+      - 'after step 1 (click): unexpected warning doenet-w0200 at "$col.x"'
+      - "after step 2 (click): shows"
+      - 'after step 2 (click): no error at "$col.x"'
+      - 'after step 2 (click): unexpected warning doenet-w0200 at "$col.x"'
+  cells:
+    ref: "#3854"
+    reason: "a click of the updateValue whose target is in error adds a warning (w0223)"
+    fails:
+      - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$col.'
+      - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$col.'
+```
+
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
 
@@ -1181,7 +1388,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$gr.P.x"'
             - 'after the load: unexpected warning doenet-w0104 at "$gcc.numItems"'
     cells:
-        ref: "#NEW-cells-group-of-one-collection"
+        ref: "#3853"
         reason: "a group holding one collection has no numItems and no index, and a reference to a repeat, a collect or a conditionalContent in it is refused"
         fails:
             - "after the load: q shows"
@@ -1226,7 +1433,7 @@ expect:
     showsOf: [{ name: q, shows: "1" }]
 expectedFailures:
     cells:
-        ref: "#NEW-cells-group-of-one-collection"
+        ref: "#3853"
         reason: "a name and a property after a group are refused: only $name.prop is read"
         fails:
             - "after the load: q shows"
@@ -1435,6 +1642,114 @@ name: a reference to an input is its value
 doenetML: <mathInput name="mi" prefill="2"/><list>$mi 1</list>
 expect: { shows: "[2] 2, 1" }
 ```
+
+```yaml case
+name: "text a sort makes from its sugar is maths, so a text beside it in a list is another type"
+doenetML: <sort name="so">3 1 2</sort><p><list>$so <text>hi</text></list></p>
+expect:
+  shows: "1, 2, 3 ⟦e0076⟧"
+  diagnostics:
+    - {
+        level: error,
+        marks: <list>$so <text>hi</text></list>,
+        code: doenet-e0076,
+      }
+expectedFailures:
+  cells:
+    ref: "#3855"
+    reason: "a list holding a sort's sugar and a text shows the sort's own tag as text, with no error"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "<list>$so <text>hi</text></list>"'
+```
+
+```yaml case
+name: "a shuffle's type makes texts of its sugar, which a text joins and a math doesn't"
+doenetML: <shuffle name="sh" type="text">b a</shuffle><p><list>$sh <text>c</text></list></p><p><list>$sh <math>1</math></list></p>
+expect:
+  shows: "«s» «s», c ⟦e0076⟧"
+  diagnostics:
+    - {
+        level: error,
+        marks: <list>$sh <math>1</math></list>,
+        code: doenet-e0076,
+      }
+expectedFailures:
+  cells:
+    ref: "#3855"
+    reason: "a list holding a shuffle's texts and a math takes the math, with no error"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "<list>$sh <math>1</math></list>"'
+```
+
+```yaml case
+name: "an index into a sort or shuffle is one of its items, in a list"
+doenetML: <sort name="so">3 1 2</sort><shuffle name="sh"><math>x</math><math>y</math></shuffle><sort name="tu">(3,4) (1,2)</sort><p><list>$so[2] $so[3]</list></p><p><list>$sh[1] <math>z</math></list></p><p><list>$tu[1] $tu[2]</list></p>
+expect:
+  shows: "1, 2, 3 «a», «b» (1, 2), (3, 4) 2, 3 «a», z (1, 2), (3, 4)"
+```
+
+```yaml case
+name: "an index into numbers and maths is a math, whichever is first"
+doenetML: <math name="m">x</math><sort name="so">3 $m 2</sort><shuffle name="sh"><number>1</number><math>y</math></shuffle><p><list>$so[3]</list></p><p><list>$sh[1] $sh[2]</list></p>
+variants: [1, 2]
+expect:
+  shows: "x 2, 3, x «a», «b» x «a», «b»"
+```
+
+```yaml case
+name: "an index into a select of numbers and maths is a math"
+doenetML: <select name="sel" numToSelect="2"><option><number>1</number></option><option><math>z</math></option></select><p><list>$sel[1] $sel[2]</list></p>
+variants: [1, 2]
+expect:
+  shows: "«a», «b» «a», «b»"
+expectedFailures:
+  cells:
+    ref: "#3856"
+    reason: "an index into a select of a number and a math is refused (cells-unsupported)"
+    fails:
+      - "after the load (variant 1): shows"
+      - 'after the load (variant 1): unexpected error cells-unsupported at "<list>$sel[1] $sel[2]</list>"'
+      - "after the load (variant 2): shows"
+      - 'after the load (variant 2): unexpected error cells-unsupported at "<list>$sel[1] $sel[2]</list>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.3
+name: "an index into a sort is one of its items in a sort too"
+doenetML: <sort name="so">3 1 2</sort><p><sort>$so[2] <text>hi</text></sort></p>
+expect:
+  shows: "1, 2, 3 ⟦e0076⟧"
+  diagnostics:
+    - {
+        level: error,
+        marks: "<sort>$so[2] <text>hi</text></sort>",
+        quotes: [<sort>],
+        code: doenet-e0076,
+      }
+```
+
+```yaml case
+principle: LISTS-1.4
+name: "a number, a math and an integer with its own display sort by value; a text beside a number is an error"
+doenetML: <p><sort><number>3</number><math>2.5</math><number displayDigits="1">1.23</number></sort></p><p><sort><text>b</text><number>3</number></sort></p>
+expect:
+  shows: "1, 2.5, 3 ⟦e0076⟧"
+  diagnostics:
+    - {
+        level: error,
+        marks: <sort><text>b</text><number>3</number></sort>,
+        code: doenet-e0076,
+      }
+expectedFailures:
+  cells:
+    ref: "#3857"
+    reason: "a sorted entry loses its source's displayDigits: 1.23"
+    fails:
+      - "after the load: shows"
+```
+
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
 
@@ -3372,12 +3687,141 @@ steps:
       expect: { showsOf: [{ name: pm, shows: "11, 99, 99, 44" }] }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-collect-types"
+        ref: "#3846"
         reason: "componentType updateValue is refused: only some tags can be collected"
         fails:
             - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$s\" componentType=\"updateValue\"'
             - 'after step 1 (click): Error: "c[1]" does not resolve'
 ```
+
+```yaml case
+principle: [LISTS-2.3, LISTS-2.7]
+name: "a collected entry has its source's properties and hide; the collect has its own"
+doenetML: |
+  <section name="s">
+    <math styleNumber="2" anchor="(1,2)">x</math>
+    <text hide>a</text>
+    <text>b</text>
+  </section>
+  <collect name="c" componentType="math" from="$s" />
+  <p>$c[1].styleNumber $c[1].anchor $c[1].text</p>
+  <p>$c.styleNumber</p>
+  <collect name="ct" componentType="text" from="$s" />
+  <p>[$ct]</p>
+  <p>[$ct[1]] [$ct[2]] $ct.hide $ct[1].hidden</p>
+  <collect name="ct2" componentType="text" from="$s" hide="false" />
+  <p>[$ct2] [$ct2[1]]</p>
+expect:
+  shows: "x b x b 2 (1, 2) x ⟦w0200⟧ b [b] [] [b] false true b [b] []"
+  diagnostics:
+    - { level: error, marks: $c.styleNumber, code: doenet-w0200 }
+expectedFailures:
+  js:
+    ref: "#2674"
+    reason: "a warning, with no box"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$c.styleNumber"'
+      - 'after the load: unexpected warning doenet-w0200 at "$c.styleNumber"'
+  cells:
+    ref: "#3850"
+    reason: "a property after a collect's entry is unknown, and a reference to the collect can't be copied"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
+      - 'after the load: unexpected error cells-unknown-prop at "$c[1].anchor"'
+      - 'after the load: unexpected error cells-unknown-prop at "$c[1].text"'
+      - 'after the load: unexpected error cells-uncopyable-type at "$ct"'
+      - 'after the load: unexpected error cells-unknown-prop at "$ct[1].hidden"'
+      - 'after the load: unexpected error cells-uncopyable-type at "$ct2"'
+```
+
+```yaml case
+principle: [INHERITANCE-1.3, INHERITANCE-2.4]
+name: "an extend of a collected vector takes its source's label and draggables, and a drag respects them"
+doenetML: |
+  <graph name="g">
+    <vector name="a" headDraggable="false"><label>u</label>(1,2)</vector>
+    <vector name="b" tailDraggable="false">(3,4)</vector>
+    <vector name="c" draggable="false" headDraggable>(5,6)</vector>
+    <vector name="d" fixed>(7,8)</vector>
+  </graph>
+  <collect name="cv" from="$g" componentType="vector" />
+  <graph>
+    <vector name="E1" extend="$cv[1]" />
+    <vector name="E2" extend="$cv[2]" />
+    <vector name="E3" extend="$cv[3]" />
+    <vector name="E4" extend="$cv[4]" />
+  </graph>
+  <p>$a.tail $a.head; $b.tail $b.head; $c.tail $c.head; $d.tail $d.head</p>
+expect:
+  renders:
+    E1: { label: u, movable: true, headMovable: false, tailMovable: true }
+    E2: { label: "", movable: true, headMovable: true, tailMovable: false }
+    E3: { label: "", movable: false, headMovable: true, tailMovable: false }
+    E4: { label: "", movable: false, headMovable: false, tailMovable: false }
+steps:
+  - do: drag
+    name: E1
+    part: whole
+    to: [[1, 1], [2, 3]]
+    expect:
+      references:
+        - { ref: $a.tail, value: "(1,1)" }
+        - { ref: $a.head, value: "(2,3)" }
+  - do: drag
+    name: E1
+    part: head
+    to: [9, 9]
+    expect:
+      references:
+        - { ref: $a.head, value: "(2,3)" }
+  - do: drag
+    name: E2
+    part: tail
+    to: [-1, -1]
+    expect:
+      references:
+        - { ref: $b.tail, value: "(0,0)" }
+  - do: drag
+    name: E2
+    part: head
+    to: [-5, -5]
+    expect:
+      references:
+        - { ref: $b.head, value: "(-5,-5)" }
+  - do: drag
+    name: E3
+    part: head
+    to: [10, 10]
+    expect:
+      references:
+        - { ref: $c.head, value: "(10,10)" }
+  - do: drag
+    name: E3
+    part: whole
+    to: [[1, 1], [11, 11]]
+    expect:
+      references:
+        - { ref: $c.tail, value: "(0,0)" }
+        - { ref: $c.head, value: "(10,10)" }
+  - do: drag
+    name: E4
+    part: head
+    to: [10, 10]
+    expect:
+      references:
+        - { ref: $d.head, value: "(7,8)" }
+expectedFailures:
+  cells:
+    ref: "#3292"
+    reason: "the extend of the fixed vector is drawn as movable; the drag is still refused"
+    fails:
+      - "after the load: renders E4: movable"
+      - "after the load: renders E4: headMovable"
+      - "after the load: renders E4: tailMovable"
+```
+
 
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
@@ -3558,11 +4002,59 @@ expectedFailures:
         fails:
             - "after step 1 (setBoolean): $c[2].fixed is"
     cells:
-        ref: "#NEW-cells-collection-settings"
+        ref: "#3851"
         reason: "the collect's fixed doesn't reach its entries"
         fails:
             - "after step 1 (setBoolean): $c[1].fixed is"
 ```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: "a collect's display settings fill in what its entries' sources don't set"
+doenetML: |
+  <section name="s">
+    <math displayDigits="2">3.14159265</math>
+    <math>2.718281828</math>
+    <math hide>x</math>
+    <number displayDecimals="1">1.2345</number>
+  </section>
+  <p><collect componentType="math" from="$s" /></p>
+  <p><collect componentType="number" from="$s" /></p>
+  <p><collect componentType="math" from="$s" displayDigits="5" /></p>
+expect:
+  shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1, 2.7183"
+expectedFailures:
+  js:
+    ref: "#3831"
+    reason: "the collect's displayDigits overrides the one its source writes: 3.1416"
+    fails:
+      - "after the load: shows"
+  cells:
+    ref: "#3851"
+    reason: "the collect's displayDigits isn't given to an entry whose source sets none: 2.72"
+    fails:
+      - "after the load: shows"
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: "a collect's display settings fill in its entries'"
+doenetML: |
+  <section name="sec">
+    <number>123456789012345678901234</number>
+    <number>0.00000000000001234</number>
+  </section>
+  <p><collect componentType="number" from="$sec" avoidScientificNotation /></p>
+expect:
+  shows: "1.2345678901234569 * 10^23 1.23 * 10^(-14) 123456789012345690000000, 0.0000000000000123"
+expectedFailures:
+  cells:
+    ref: "#3851"
+    reason: "the collect's avoidScientificNotation isn't given to its entries"
+    fails:
+      - "after the load: shows"
+```
+
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry
 

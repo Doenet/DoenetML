@@ -838,7 +838,7 @@ steps:
       expect: { shows: "[0] birdfish [birdfish]" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-container-text"
+        ref: "#3837"
         reason: "a <p> has no text property"
         fails:
             - "after the load: shows"
@@ -1121,7 +1121,7 @@ steps:
       expect: { shows: "[true] [true]" }
 expectedFailures:
     js:
-        ref: "#NEW-js-reload-runs-triggers"
+        ref: "#3830"
         reason: "after the reload the case's trigger fires again and the document shows the else"
         fails:
             - "after step 2 (reload): shows"
@@ -1441,7 +1441,7 @@ steps:
       expect: { shows: "[0] [＿] [＿]" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-branch-name-errors"
+        ref: "#3838"
         reason: "a name inside a conditional with no else is an error at the <conditionalContent>, which shows an error box"
         fails:
             - "after the load: shows"
@@ -1597,7 +1597,7 @@ steps:
               - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-branch-name-types"
+        ref: "#3840"
         reason: "a <repeat> named in every branch is refused, an error at the <conditionalContent>"
         fails:
             - "after the load: shows"
@@ -1625,13 +1625,387 @@ expect:
         - { level: error, marks: "$outer[1].cc.x", code: doenet-e0093 }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-branch-name-errors"
-        reason: "the name the else lacks is an error at the <conditionalContent> in the iteration, which shows an error box; the copied section's conditional shows nothing (#NEW-cells-copy-conditional-in-section)"
+        ref: "#3838"
+        reason: "the name the else lacks is an error at the <conditionalContent> in the iteration, which shows an error box; the copied section's conditional shows nothing (#3839)"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$outer[1].cc.x"'
             - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$v > 0\">'
 ```
+
+```yaml case
+principle: LISTS-1.3
+name: "a group of one math in one case and a repeat of maths in another differ, in a list holding the name and one made from it"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math></group></case><else><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></else></conditionalContent><list>$cc.x</list><list extend="$cc.x"/>
+expect:
+  shows: "true 1 ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: <list extend="$cc.x"/>, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: no error at "<list extend=\"$cc.x\"/>"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a select of several atoms and a group of one atom differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x" numToSelect="2"><option><atom symbol="H"/></option><option><atom symbol="C"/></option></select></case><else><group name="x"><atom symbol="O"/></group></else></conditionalContent><list>$cc.x</list><list extend="$cc.x"/>
+expect:
+  shows: "true «a» ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: <list extend="$cc.x"/>, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: no error at "<list extend=\"$cc.x\"/>"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a conditional of a list of texts and a list of maths differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent name="x"><case condition="true"><list type="text">a b</list></case></conditionalContent></case><else><list name="x">1 2</list></else></conditionalContent><list>$cc.x</list><list extend="$cc.x"/>
+expect:
+  shows: "true a, b ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: <list extend="$cc.x"/>, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: no error at "<list extend=\"$cc.x\"/>"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a select of several maths and a list of maths are alike"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></case><else><list name="x">3 4</list></else></conditionalContent><p><list>$cc.x</list></p><p><list extend="$cc.x"/></p>
+variants: [1, 2]
+expect:
+  shows: "true «a», «b» «a», «b» «a», «b»"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load (variant 1): shows"
+      - 'after the load (variant 1): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - "after the load (variant 2): shows"
+      - 'after the load (variant 2): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of one math, written beside a comment and a setup, matches a math, bare and in a tag made from it"
+doenetML: |
+  <boolean name="b">true</boolean>
+  <conditionalContent name="cc"><case condition="$b"><group name="x">
+    <!-- one math -->
+    <setup><number name="n">1</number></setup>
+    <math>1</math>
+  </group></case><else><math name="x">2</math></else></conditionalContent>
+  <p>$cc.x</p><math extend="$cc.x"/>
+expect:
+  shows: "true 1 1 1"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of a group of one math matches a math"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><group><math>1</math></group></group></case><else><math name="x">2</math></else></conditionalContent><p>$cc.x</p><math extend="$cc.x"/>
+expect:
+  shows: "true 1 1 1"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a one-pick select of maths matches a math"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x"><option><math>1</math></option><option><math>1</math></option></select></case><else><math name="x">2</math></else></conditionalContent><p>$cc.x</p><math extend="$cc.x"/>
+expect:
+  shows: "true 1 1 1"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a conditional whose every case shows a math matches a group of one math"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent name="x"><case condition="true"><math>1</math></case><else><math>1</math></else></conditionalContent></case><else><group name="x"><math>2</math></group></else></conditionalContent><p>$cc.x</p><math extend="$cc.x"/>
+expect:
+  shows: "true 1 1 1"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group, a conditional and a one-pick select of one list stand for the list"
+doenetML: |
+  <boolean name="b">true</boolean>
+  <conditionalContent name="c1"><case condition="$b"><group name="x"><list>1 2</list></group></case><else><list name="x">3 4</list></else></conditionalContent>
+  <conditionalContent name="c2"><case condition="$b"><conditionalContent name="y"><case condition="true"><list>1 2</list></case></conditionalContent></case><else><list name="y">3 4</list></else></conditionalContent>
+  <conditionalContent name="c3"><case condition="$b"><select name="z"><option><list>1 2</list></option></select></case><else><list name="z">3 4</list></else></conditionalContent>
+  <p><list>$c1.x</list>|<list extend="$c1.x"/>|<list>$c2.y</list>|<list extend="$c2.y"/>|<list>$c3.z</list>|<list extend="$c3.z"/></p>
+expect:
+  shows: "true 1, 2 1, 2 1, 2 1, 2|1, 2|1, 2|1, 2|1, 2|1, 2"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c1\"><case '
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c2\"><case '
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c3\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of one math and a text differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math></group></case><else><text name="x">a</text></else></conditionalContent><p>$cc.x</p><text extend="$cc.x"/>
+expect:
+  shows: "true 1 ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: <text extend="$cc.x"/>, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of two maths and a math differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math><math>2</math></group></case><else><math name="x">1</math></else></conditionalContent><p>$cc.x</p>
+expect:
+  shows: "true 1 2 ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a one-pick select of a math or a text and a math differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x"><option><math>1</math></option><option><text>a</text></option></select></case><else><math name="x">1</math></else></conditionalContent><p>$cc.x</p>
+variants: [1, 2]
+expect:
+  shows: "true «a» ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load (variant 1): shows"
+      - 'after the load (variant 1): no error at "$cc.x"'
+      - 'after the load (variant 1): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - "after the load (variant 2): shows"
+      - 'after the load (variant 2): no error at "$cc.x"'
+      - 'after the load (variant 2): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of one math and a group of two differ, bare, by index and in a tag made from it"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math><math>2</math></group></case><else><group name="x"><math>1</math></group></else></conditionalContent><p>$cc.x</p><p>$cc.x[1]</p><math extend="$cc.x"/>
+expect:
+  shows: "true 1 2 ⟦e0094⟧ ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
+    - { level: error, marks: <math extend="$cc.x"/>, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: no error at "$cc.x[1]"'
+      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a one-pick select of a point and a select of several points differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x"><option><point>(1,2)</point></option></select></case><else><select name="x" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select></else></conditionalContent><p>$cc.x</p><p>$cc.x[1]</p><list extend="$cc.x"/>
+expect:
+  shows: "true (1, 2) ⟦e0094⟧ ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
+    - { level: error, marks: <list extend="$cc.x"/>, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: no error at "$cc.x[1]"'
+      - 'after the load: no error at "<list extend=\"$cc.x\"/>"'
+      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a one-pick select of a text and one of a number differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x"><option><text>a</text></option></select></case><else><select name="x"><option><number>1</number></option></select></else></conditionalContent><p>$cc.x</p>
+expect:
+  shows: "true a ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a conditional whose cases each show a one-pick select of a math matches a math"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent><case condition="true"><select name="x"><option><math>1</math></option></select></case><else><select name="x"><option><math>2</math></option></select></else></conditionalContent></case><else><math name="x">5</math></else></conditionalContent><p>$cc.x</p>
+expect:
+  shows: "true 1 1"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a conditional whose case shows a group of two matches a group of two, not a math"
+doenetML: |
+  <boolean name="b">true</boolean>
+  <conditionalContent name="c1"><case condition="$b"><conditionalContent name="x"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent></case><else><group name="x"><math>3</math><math>4</math></group></else></conditionalContent>
+  <conditionalContent name="c2"><case condition="$b"><conditionalContent name="y"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent></case><else><math name="y">3</math></else></conditionalContent>
+  <p>$c1.x|$c2.y</p>
+expect:
+  shows: "true 1 2 1 2 1 2|⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $c2.y, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$c2.y"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c1\"><case '
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c2\"><case '
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a repeat of points and a one-pick select of a point differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><point>($v, 1)</point></repeat></case><else><select name="x"><option><point>(7, 7)</point></option></select></else></conditionalContent><list>$cc.x</list><list extend="$cc.x"/>
+expect:
+  shows: "true (1, 1), (2, 1) ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: <list extend="$cc.x"/>, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: no error at "<list extend=\"$cc.x\"/>"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a one-pick select of a list of maths or of texts and a one-pick select of a list of maths differ; two of lists of maths match"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x"><option><list>1</list></option><option><list type="text">a</list></option></select></case><else><select name="x"><option><list>2</list></option></select></else></conditionalContent><conditionalContent name="dd"><case condition="$b"><select name="y"><option><list>1</list></option><option><list>3 4</list></option></select></case><else><select name="y"><option><list>2</list></option></select></else></conditionalContent><list>$cc.x</list><p><list>$dd.y</list></p>
+variants: [1, 2]
+expect:
+  shows: "true «a» «b» ⟦e0094⟧ «b»"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load (variant 1): shows"
+      - 'after the load (variant 1): no error at "$cc.x"'
+      - 'after the load (variant 1): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+      - 'after the load (variant 1): unexpected error cells-unsupported at "<conditionalContent name=\"dd\"><case '
+      - "after the load (variant 2): shows"
+      - 'after the load (variant 2): no error at "$cc.x"'
+      - 'after the load (variant 2): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+      - 'after the load (variant 2): unexpected error cells-unsupported at "<conditionalContent name=\"dd\"><case '
+```
+
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
@@ -1814,6 +2188,48 @@ expectedFailures:
             - 'after step 1 (typeMath): no error at "<text extend=\"$cc[1]\" />"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc"'
             - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$cc[1]"'
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "numToSelect written as 01 is a collection, so a math made from it is an error"
+doenetML: <select name="s" numToSelect="01"><option><math>1</math></option><option><math>1</math></option></select><math extend="$s"/><selectFromSequence name="t" numToSelect="01" from="1" to="1"/><math extend="$t"/>
+expect:
+  shows: "1 ⟦e0064⟧ 1 ⟦e0064⟧"
+  diagnostics:
+    - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
+    - { level: error, marks: <math extend="$t"/>, code: doenet-e0064 }
+expectedFailures:
+  cells:
+    ref: "#3860"
+    reason: 'numToSelect="01" picks one: the math made from it takes the pick, with no error'
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "<math extend=\"$s\"/>"'
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "numToSelect written as 1 with blanks picks one"
+doenetML: <select name="s" numToSelect=" 1 "><option><math>1</math></option></select><math extend="$s"/>
+expect:
+  shows: "1 1"
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a selectFromSequence with no numToSelect, and a copy of it, pick one"
+doenetML: <selectFromSequence name="s" from="1" to="1"/><math extend="$s"/><selectFromSequence name="t" copy="$s"/><math extend="$t"/>
+expect:
+  shows: "1 1 1 1"
+expectedFailures:
+  cells:
+    ref: "#3861"
+    reason: "a math made from a <selectFromSequence> is an error (e0065)"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
+      - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$t\"/>"'
 ```
 
 ---

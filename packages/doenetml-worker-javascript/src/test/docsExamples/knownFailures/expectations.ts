@@ -80,7 +80,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/collect.mdx#f97b8f1e44": {
-            ref: "#NEW-cells-collect-as-list, #3797",
+            ref: "#3847, #3797",
             reason: "a repeat over a collect is refused, and the empty count gives no info",
             fails: [
                 "after the load: shows",
@@ -95,7 +95,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/collect.mdx#f6d58b6179": {
-            ref: "#NEW-cells-collect-as-list",
+            ref: "#3847",
             reason: "a collect can't be a polygon's vertices, and the callAction's anchor and addChildren are unsupported",
             fails: [
                 "after the load: shows",
@@ -123,7 +123,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/collect.mdx#072c6f0eb2": {
-            ref: "#NEW-cells-collect-as-list",
+            ref: "#3847",
             reason: "a repeat over a collect is refused",
             fails: [
                 "after the load: shows",
@@ -687,7 +687,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/case.mdx#70798624da": {
-            ref: "#NEW-cells-answer-without-award",
+            ref: "#3842",
             reason: "an answer holding only an input is refused, so nothing can be typed",
             fails: [
                 "after the load: shows",
@@ -696,7 +696,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/case.mdx#893482e8e4": {
-            ref: "#NEW-cells-case-properties",
+            ref: "#3835",
             reason: "a case's name is an unknown reference, so its conditionSatisfied is an error",
             fails: [
                 "after the load: shows",
@@ -757,7 +757,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/group.mdx#e6bfd15899": {
-            ref: "#NEW-cells-group-as-vertices",
+            ref: "#3845",
             reason: "a group of points as a polygon's vertices has no default prop: the polygon is an error box, and the graph draws a number in its place",
             fails: [
                 "after the load: shows",

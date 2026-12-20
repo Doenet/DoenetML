@@ -177,7 +177,7 @@ steps:
       expect: { shows: "[false] [hi] [7]" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-branch-name-types"
+        ref: "#3840"
         reason: "a <p> named in every branch is refused, an error at the <conditionalContent>"
         fails:
             - "after the load: shows"
@@ -213,7 +213,7 @@ steps:
       expect: { shows: "[true] [1] [7]" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-group-from-conditional"
+        ref: "#3841"
         reason: "a <group> can't be made from a <conditionalContent>"
         fails:
             - "after the load: shows"
@@ -412,7 +412,7 @@ steps:
       expect: { shows: "[true] [1] [7]" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-group-from-conditional"
+        ref: "#3841"
         reason: "a <group> can't be made from a <conditionalContent>"
         fails:
             - "after the load: shows"
@@ -446,7 +446,7 @@ steps:
       expect: { shows: "[true] [1] [5]" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-group-from-conditional"
+        ref: "#3841"
         reason: "a <group> can't be made from a <conditionalContent>"
         fails:
             - "after the load: shows"

@@ -137,12 +137,7 @@ tagSpecific/cascade.test.ts
 tagSpecific/circle.test.ts
 tagSpecific/clickTarget.test.ts
 tagSpecific/codeEditor.test.ts
-tagSpecific/collect.test.ts
-tagSpecific/collectionDescriptionAtLoad.test.ts
-tagSpecific/collectionsNumItems.test.ts
 tagSpecific/compositesInTypedContainers.test.ts
-tagSpecific/conditionalcontent.test.ts
-tagSpecific/conditionalcontent_case_state.test.ts
 tagSpecific/constrainToAngles.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
@@ -170,7 +165,6 @@ tagSpecific/functioniterates.test.ts
 tagSpecific/functionoperators.test.ts
 tagSpecific/graph.test.ts
 tagSpecific/graphicalListLeftovers.test.ts
-tagSpecific/group.test.ts
 tagSpecific/hint.test.ts
 tagSpecific/image.test.ts
 tagSpecific/indexAfterProperty.test.ts
@@ -192,7 +186,6 @@ tagSpecific/listOfObjects.test.ts
 tagSpecific/listSeparation.test.ts
 tagSpecific/listTypeDiagnostics.test.ts
 tagSpecific/listTypeNames.test.ts
-tagSpecific/listcomponentcollections.test.ts
 tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/listcomponents.test.ts
 tagSpecific/listcomponentsamplers.test.ts
@@ -261,7 +254,6 @@ tagSpecific/sort.test.ts
 tagSpecific/sortShuffleOneType.test.ts
 tagSpecific/split.test.ts
 tagSpecific/spreadsheet.test.ts
-tagSpecific/stickygroup.test.ts
 tagSpecific/styleDescriptionLocale.test.ts
 tagSpecific/styleOverride.test.ts
 tagSpecific/stylePalette.test.ts

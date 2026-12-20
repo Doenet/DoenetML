@@ -58,7 +58,7 @@ expect:
         - { level: warning, marks: condition="false", code: doenet-w0079 }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-condition-with-cases"
+        ref: "#3834"
         reason: "the condition is ignored with no warning"
         fails:
             - 'after the load: no warning at "condition=\"false\""'
@@ -91,7 +91,7 @@ steps:
       expect: { shows: "[2] positive true true" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-case-properties"
+        ref: "#3835"
         reason: "a case's name is an unknown reference, so its conditionSatisfied is an error"
         fails:
             - "after the load: shows"
@@ -142,7 +142,7 @@ steps:
       expect: { shows: "[0] non-positive neither" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-copy-case"
+        ref: "#3836"
         reason: "copy is not read on a <case>: the copied case is an error box"
         fails:
             - "after the load: shows"
@@ -190,7 +190,7 @@ steps:
       expect: { shows: "[0] bye bye" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-copy-case"
+        ref: "#3836"
         reason: "copy is not read on an <else>: the copied else is an error box"
         fails:
             - "after the load: shows"
