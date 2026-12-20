@@ -1227,11 +1227,11 @@ expect:
 ```yaml case
 name: a function given a list takes its items as arguments
 doenetML: <function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>
-expect: { shows: "1, 2 3" }
+expect: { shows: "x + y 1, 2 3" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "unsupported: an evaluation inside a math given a list"
+        ref: "#3163, #3645"
+        reason: "unsupported: an evaluation inside a math given a list; a function in text shows a blank"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<math simplify>$$f($l)</math>"'
@@ -1241,13 +1241,13 @@ expectedFailures:
 name: a group of several given to a function is a type mismatch
 doenetML: <group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>
 expect:
-    shows: 1 2 ＿
+    shows: 1 2 x + y ＿
     diagnostics:
         - { level: warning, marks: $g, code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "unsupported: an evaluation inside a math given a group"
+        ref: "#3163, #3645"
+        reason: "unsupported: an evaluation inside a math given a group; a function in text shows a blank"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$g"'
@@ -1757,7 +1757,7 @@ principle: VALUES-1.4
 name: a line in a list of points is a blank with a warning, as `<point>` will make it
 doenetML: <line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>
 expect:
-    shows: ＿, (1, 2) c
+    shows: 0 = -x + y ＿, (1, 2) c
     diagnostics:
         - { level: warning, marks: $k }
 expectedFailures:
@@ -1816,7 +1816,7 @@ expect: { shows: "\\frac{\\pi}{2}, 2" }
 ```yaml case
 name: a line in a list of maths is its equation, as in a `<math>`
 doenetML: <line name="k" through="(0,0) (1,1)"/><list type="math">$k 2</list>
-expect: { shows: "0 = -x + y, 2" }
+expect: { shows: "0 = -x + y 0 = -x + y, 2" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -1843,7 +1843,7 @@ expectedFailures:
 name: "a line in a list of numbers is an error: `<number>` can't read it"
 doenetML: <line name="k" through="(0,0) (1,1)"/><list type="number">$k 2</list><p>c</p>
 expect:
-    shows: ⟦e0076⟧ c
+    shows: 0 = -x + y ⟦e0076⟧ c
     diagnostics:
         - { level: error, marks: <list type="number">$k 2</list>, code: doenet-e0076 }
 ```
@@ -2067,7 +2067,7 @@ principle: VALUES-1.4
 name: a line in a list of intervals is a blank with a warning, as `<interval>` will make it
 doenetML: <line name="k" through="(0,0) (1,1)"/><list name="l" type="interval" hide>$k [1,2]</list><p><math>$l[2]</math></p>
 expect:
-    shows: "[1, 2]"
+    shows: "0 = -x + y [1, 2]"
     diagnostics:
         - { level: warning, marks: $k }
 expectedFailures:
