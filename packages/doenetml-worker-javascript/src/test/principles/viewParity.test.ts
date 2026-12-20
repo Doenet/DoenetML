@@ -177,6 +177,45 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
             ],
         },
     ],
+    [
+        "principles/lists.md: numItems follows the number of items as it changes",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: ["after step 1 (typeMath), its diff: /13"],
+        },
+    ],
+    [
+        "principles/placement.md: an extend of a group, and an extend of that, show its repeat's items as their number changes, from none",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: ["after step 3 (typeMath), its diff: /8"],
+        },
+    ],
+    [
+        "tags/collect.md: a collect follows a repeat's count, and a repeat over it, and a collect of that",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /13",
+                "after step 3 (typeMath), its diff: /13",
+            ],
+        },
+    ],
+    [
+        "tags/collect.md: a collect follows what it collects as it changes",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /17",
+                "after step 2 (typeMath), its diff: /17",
+                "after step 3 (typeMath), its diff: /17",
+            ],
+        },
+    ],
 ]);
 
 /**

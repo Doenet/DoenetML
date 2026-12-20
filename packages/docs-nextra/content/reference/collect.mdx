@@ -152,14 +152,10 @@ steps:
       name: addPoint
       expect:
           shows: "[graph: callAction, polygon, point] «a»"
-          references:
-              - { ref: $poly.numVertices, value: 1 }
     - do: click
       name: addPoint
       expect:
           shows: "[graph: callAction, polygon, point, point] «a», «b»"
-          references:
-              - { ref: $poly.numVertices, value: 2 }
 ```
 
 

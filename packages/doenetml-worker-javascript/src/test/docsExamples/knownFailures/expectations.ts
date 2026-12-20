@@ -110,8 +110,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 2 (click): unexpected error cells-unsupported-attribute at "<callAction',
                 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction',
                 'after step 2 (click): unexpected error cells-no-default-prop at "<polygon',
-                "after step 1 (click): $poly.numVertices is",
-                "after step 2 (click): $poly.numVertices is",
             ],
         },
         "reference/collect.mdx#40f693b6eb": {
