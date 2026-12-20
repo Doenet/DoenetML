@@ -36,7 +36,7 @@ import {
 import { CONTRACTS } from "../../../../doenetml-worker/src/cells/contracts";
 import { readCaseFiles, type Step } from "./specCases";
 import { namedFailuresProblem, type NamedFailure } from "./namedFailures";
-import { stepActions } from "./runCase";
+import { placesChosenIn, stepActions } from "./runCase";
 import {
     EXPECT_ERROR_MARKER,
     docsFiles,
@@ -368,7 +368,17 @@ async function compare(
             if (c === undefined) break;
             const type = bridge.table.componentType(c);
             try {
-                for (const action of stepActions("cells", step, id, type)) {
+                const places =
+                    step.do === "choose"
+                        ? placesChosenIn(bridge.flatDast(), id, type, step)
+                        : undefined;
+                for (const action of stepActions(
+                    "cells",
+                    step,
+                    id,
+                    type,
+                    places,
+                )) {
                     const { payload } = bridge.dispatch(
                         {
                             component: type,

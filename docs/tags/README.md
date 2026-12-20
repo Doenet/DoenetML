@@ -323,7 +323,6 @@ The features of the case format a row may name, as `open: needs a format feature
 
 - `theme`: loading a document in the dark theme.
 - `animation`: a check after an animation has run.
-- `a step for <choiceInput>`: choosing a choice.
 - `a step that focuses a point`: a focus, which `triggerWhenObjectsFocused` counts.
 - `a step that focuses an input`: a focus and a blur of an input, which its `focused` reports.
 - `the "submitted" event`: the event a host receives when an answer, a pretzel or a container's
@@ -338,6 +337,8 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
 - `a drag of a drawn <math>`: a drag step for a `<math>` (or other text) drawn in a graph at its
   anchor, which today drags only a `<point>` and the other objects it lists.
+- `a drag of an input in a graph`: a drag step for an input (a `<textInput>`, a `<booleanInput>`)
+  drawn in a graph at its anchor.
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
   reads alike.
 

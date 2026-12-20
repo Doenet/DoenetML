@@ -21,12 +21,24 @@ It serves as a container element for the individual
 
 
 ```doenet-example
-<choiceInput>
+<choiceInput name="survey">
   <label>I agree with the statement.</label>
   <choice>Agree</choice>
   <choice>Neutral</choice>
   <choice>Disagree</choice>
 </choiceInput>
+```
+
+```yaml expect
+expect:
+    shows: "[]"
+    references:
+        - { ref: $survey.label, value: I agree with the statement. }
+steps:
+    - do: choose
+      name: survey
+      text: Neutral
+      expect: { shows: "[Neutral]" }
 ```
 
 
@@ -42,7 +54,7 @@ validation. A nested `<label>{:dn}` child supplies the prompt for the choices.
 
 
 ```doenet-example
-<answer>
+<answer name="statement">
   <choiceInput>
     <label>Pick the correct statement</label>
     <choice credit="1">This is correct.</choice>
@@ -50,6 +62,29 @@ validation. A nested `<label>{:dn}` child supplies the prompt for the choices.
     <choice>This is all the way wrong.</choice>
   </choiceInput>
 </answer> 
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - do: choose
+      name: statement
+      text: This is partially correct.
+      expect: {}
+    - do: submit
+      name: statement
+      expect:
+          references:
+              - { ref: $statement.creditAchieved, value: 0.5 }
+    - do: choose
+      name: statement
+      text: This is correct.
+      expect: {}
+    - do: submit
+      name: statement
+      expect:
+          references:
+              - { ref: $statement.creditAchieved, value: 1 }
 ```
 
 
@@ -90,6 +125,20 @@ collect user responses with validation.
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "[] [graph:]"
+steps:
+    - do: choose
+      name: menu
+      text: Line
+      expect: { shows: "[Line] [graph: line]" }
+    - do: choose
+      name: menu
+      text: Circle
+      expect: { shows: "[Circle] [graph: circle]" }
+```
+
 
 
 A `<choiceInput>{:dn}` can be used in combination 
@@ -103,13 +152,22 @@ with `<conditionalContent>{:dn}` to create a simple menu.
 
 
 ```doenet-example
-<choiceInput selectMultiple>
+<choiceInput name="colors" selectMultiple>
   <label>Pick the colors you like</label>
   <choice>Red</choice>
   <choice>Purple</choice>
   <choice>Blue</choice>
   <choice>Yellow</choice>
 </choiceInput>
+```
+
+```yaml expect
+expect: { shows: "[]" }
+steps:
+    - do: choose
+      name: colors
+      text: [Purple, Yellow]
+      expect: { shows: "[Purple, Yellow]" }
 ```
 
 
@@ -125,7 +183,7 @@ components in a `<choiceInput>{:dn}`.
 
 
 ```doenet-example
-<answer>
+<answer name="green">
   <choiceInput selectMultiple matchPartial>
     <label>What colors combine to make green?</label>
     <choice>Red</choice>
@@ -134,6 +192,29 @@ components in a `<choiceInput>{:dn}`.
     <choice credit="1">Yellow</choice>
   </choiceInput>
 </answer>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - do: choose
+      name: green
+      text: [Blue]
+      expect: {}
+    - do: submit
+      name: green
+      expect:
+          references:
+              - { ref: $green.creditAchieved, value: 0.5 }
+    - do: choose
+      name: green
+      text: [Blue, Yellow]
+      expect: {}
+    - do: submit
+      name: green
+      expect:
+          references:
+              - { ref: $green.creditAchieved, value: 1 }
 ```
 
 
@@ -151,12 +232,21 @@ choices are selected within a `<choiceInput>{:dn}`.
 
 
 ```doenet-example
-<choiceInput inline>
+<choiceInput name="letter" inline>
   <label>Pick a letter</label>
   <choice>A</choice>
   <choice>B</choice>
   <choice>C</choice>
 </choiceInput>
+```
+
+```yaml expect
+expect: { shows: "[]" }
+steps:
+    - do: choose
+      name: letter
+      text: B
+      expect: { shows: "[B]" }
 ```
 
 The `inline` attribute provides a pull-down menu for `<choice>{:dn}` 
@@ -177,7 +267,7 @@ choices holds an input, is an error too.
 
 
 ```doenet-example
-<choiceInput shuffleOrder>
+<choiceInput name="shuffled" shuffleOrder>
   <label>Pick a letter (shuffled)</label>
   <choice>A</choice>
   <choice>B</choice>
@@ -187,8 +277,22 @@ choices holds an input, is an error too.
 </choiceInput>
 ```
 
-With the `shuffleOrder` attribute, the sequenceing of the choices is 
-different for each page variant.
+```yaml expect
+variants: [1, 2]
+expect:
+    shows: "[]"
+    references:
+        - { ref: $shuffled.shuffleOrder, value: true }
+steps:
+    - do: choose
+      name: shuffled
+      text: C
+      expect: { shows: "[C]" }
+```
+
+With the `shuffleOrder` attribute, the order of the choices is drawn from the
+page's variant, so it can differ from one variant to the next. A reader's
+choice is the choice they click, whatever the order.
 
 ---
 
@@ -196,7 +300,7 @@ different for each page variant.
 
 
 ```doenet-example
-<choiceInput preselectChoice="2">
+<choiceInput name="preselected" preselectChoice="2">
   <label>Pick a letter (B is preselected)</label>
   <choice>A</choice>
   <choice>B</choice>
@@ -204,7 +308,11 @@ different for each page variant.
 </choiceInput>
 ```
 
-The `preselectChoice` attributes takes the index of the choice to preselect.
+```yaml expect
+expect: { shows: "[B]" }
+```
+
+The `preselectChoice` attribute takes the index of the choice to preselect.
 
 ---
 
@@ -215,7 +323,7 @@ The `preselectChoice` attributes takes the index of the choice to preselect.
 <slider name="m" from="1" to="4">
   <label>Slider bound to choice</label>
 </slider>
-<choiceInput bindValueTo="$m">
+<choiceInput name="bound" bindValueTo="$m">
   <label>Number bound to slider</label>
   <choice>1</choice>
   <choice>2</choice>
@@ -224,8 +332,24 @@ The `preselectChoice` attributes takes the index of the choice to preselect.
 </choiceInput>
 ```
 
-The `<bindValueTo>{:dn}` takes a named component as input. The 
-value of the `<choiceInput>{:dn}` then becomes linked to that component's value.
+```yaml expect
+expect:
+    showsOf:
+        - { name: bound, shows: "[1]" }
+steps:
+    - do: choose
+      name: bound
+      text: "3"
+      expect:
+          showsOf:
+              - { name: bound, shows: "[3]" }
+          references:
+              - { ref: $m, value: 3 }
+```
+
+The `bindValueTo` attribute takes a reference to a value. The
+`<choiceInput>{:dn}` then shows the choice that value names, and choosing a
+choice changes the value.
 
 
 
@@ -245,6 +369,10 @@ value of the `<choiceInput>{:dn}` then becomes linked to that component's value.
 <p><c>numChoices</c> = 
   $question1.numChoices
 </p>
+```
+
+```yaml expect
+expect: { shows: "[] numChoices = 3" }
 ```
 
 
@@ -276,6 +404,10 @@ children in the named `<choiceInput>{:dn}`.
 </p>
 ```
 
+```yaml expect
+expect: { shows: "[] choiceTexts = A, B, C choiceTexts[2] = B" }
+```
+
 
 
 The `choiceTexts` property renders the texts contained in the `<choiceInput>{:dn}` in an array.
@@ -302,6 +434,14 @@ The `choiceTexts` property renders the texts contained in the `<choiceInput>{:dn
 <p><c>choiceMaths[2]</c> = 
   $question1.choiceMaths[2]
 </p>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: "$question1.choiceMaths[1]", value: "x^2" }
+        - { ref: "$question1.choiceMaths[2]", value: 2x }
+        - { ref: "$question1.choiceMaths[3]", value: "sqrt(x)" }
 ```
 
 
@@ -332,6 +472,15 @@ The `choiceMaths` property renders the maths contained in the `<choiceInput>{:dn
 </p>
 ```
 
+```yaml expect
+expect: { shows: "[] selectedIndices = selectedIndices[2] = ＿" }
+steps:
+    - do: choose
+      name: question1
+      index: [1, 3]
+      expect: { shows: "[x², sqrt(x)] selectedIndices = 1, 3 selectedIndices[2] = 3" }
+```
+
 
 
 The `selectedIndices` property renders an array of the indices of all choices selected by the user.
@@ -360,13 +509,23 @@ The `selectedIndices` property renders an array of the indices of all choices se
 </p>
 ```
 
+```yaml expect
+expect: { shows: "[] selectedValues = selectedValues[2] = ＿" }
+steps:
+    - do: choose
+      name: question1
+      text: [A, C]
+      expect: { shows: "[A, C] selectedValues = A, C selectedValues[2] = C" }
+```
+
 
 
 The `selectedValues` property renders an array of the values contained 
 in all of the choices selected by the user.
 
 Their type is decided by the choices as written, before anyone selects one: maths when
-every choice holds one math (a `<math>{:dn}`, a `<number>{:dn}` or an `<m>{:dn}`) and
+every choice holds one math (a `<math>{:dn}`, a `<number>{:dn}`, or one written in LaTeX, an
+`<m>{:dn}`, `<me>{:dn}` or `<men>{:dn}`) and
 nothing else, not even space around it, and texts otherwise. So `<point extend="$question1"/>{:dn}` is an error as soon as the
 document loads if any choice is a text, even one a `<repeat>{:dn}` makes later.
 
