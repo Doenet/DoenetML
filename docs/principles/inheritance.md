@@ -314,6 +314,51 @@ steps:
       expect: { shows: "[8] [8] 8" }
 ```
 
+```yaml case
+name: a graph with fixLocation holds an iteration's point against a drag and a bound input
+doenetML: |
+    <list name="ns">1 2 3</list>
+    <graph fixLocation><repeatForSequence name="r" from="1" to="3" indexName="i"><point name="P">($ns[$i], 1)</point></repeatForSequence></graph>
+    <mathInput name="mi" bindValueTo="$r[2]" />
+    <graph><point name="free">(0, 0)</point></graph>
+expect:
+    shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+    renders:
+        r[1].P: { coords: [1, 1], movable: false }
+steps:
+    - do: drag
+      name: r[1].P
+      to: [-1, -2]
+      expect:
+          shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+          renders:
+              r[1].P: { coords: [1, 1] }
+    - do: typeMath
+      name: mi
+      value: "(9,9)"
+      expect:
+          shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+    - do: drag
+      name: free
+      to: [5, 6]
+      expect:
+          renders:
+              free: { coords: [5, 6] }
+expectedFailures:
+    js:
+        ref: "#3809"
+        reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it"
+        fails:
+            - "after the load: renders r[1].P: it does not resolve"
+            - 'after step 1 (drag): Error: "r[1].P" does not resolve'
+    cells:
+        ref: "#3818"
+        reason: "$ns[$i] of an untyped list reads entry i-1: the first point is at (0, 1)"
+        fails:
+            - "after the load: renders r[1].P: coords"
+            - "after step 1 (drag): renders r[1].P: coords"
+```
+
 ### INHERITANCE-2.1: what counts as a component's location
 
 **Rule.** An object's location is where it is drawn: a point's coordinates, a vector's, a circle's
@@ -1618,6 +1663,19 @@ expectedFailures:
             - "after step 2 (typeMath): $b.textStyleDescription is"
 ```
 
+```yaml case
+name: hide on a repeat hides every iteration, which still follow the for
+doenetML: |
+    <booleanInput name="h"/><mathInput name="n" prefill="2"/>
+    <setup><sequence name="s" length="$n"/></setup>
+    <p>r: <repeat hide="$h" for="$s" valueName="a">hi$a</repeat></p>
+expect: { shows: "[false] [2] r: hi1, hi2" }
+steps:
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [2] r:" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [3] r:" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [3] r: hi1, hi2, hi3" } }
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -1775,6 +1833,55 @@ expectedFailures:
             - "after step 1 (drag): shows"
             - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+```
+
+```yaml case
+principle: ACTIONS-1.2
+name: a repeatForSequence's value is fixed against an input and an updateValue
+doenetML: |
+    <mathInput name="free"/>
+    <repeatForSequence from="5" to="6" valueName="v" name="r"><mathInput name="mv" bindValueTo="$v"/></repeatForSequence>
+    <updateValue name="uv" target="$r[2].v" newValue="100"/>
+expect:
+    shows: "[] [5], [6]"
+    diagnostics:
+        - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+steps:
+    - do: typeMath
+      name: r[1].mv
+      value: "9"
+      expect:
+          shows: "[] [5], [6]"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+    - do: click
+      name: uv
+      expect:
+          shows: "[] [5], [6]"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+    - do: typeMath
+      name: free
+      value: "9"
+      expect:
+          shows: "[9] [5], [6]"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the updateValue: the click silently changes nothing"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\"'
+            - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uv\"'
+            - 'after step 3 (typeMath): no warning at "<updateValue name=\"uv\"'
+    cells:
+        ref: "#3178"
+        reason: "the warning comes only once the updateValue is clicked"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\"'
+            - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
 ```
 
 ---

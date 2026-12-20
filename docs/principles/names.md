@@ -496,6 +496,19 @@ doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v,0)</point
 expect: { shows: "(1, 0), (2, 0) 2" }
 ```
 
+```yaml case
+name: in a repeat, an index into a scalar value is a blank in that iteration
+principle: VALUES-2.3
+doenetML: <setup><list name="l">(1,2) 5 (3,4,7)</list></setup><p><repeat for="$l" valueName="x"><math>$x[1]</math></repeat></p><p><repeat for="$l" valueName="x"><number>$x[3]</number></repeat></p><p><repeat for="$l" valueName="x"><math>$x[2] + 1</math></repeat></p>
+expect: { shows: "1, ＿, 3 ＿, ＿, 7 2+1, ＿+1, 4+1" }
+expectedFailures:
+    cells:
+        ref: "#3816"
+        reason: "$x[1] of a scalar item is the scalar itself: 1, 5, 3"
+        fails:
+            - "after the load: shows"
+```
+
 ---
 
 ## Names in copies and other documents

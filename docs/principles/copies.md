@@ -153,6 +153,35 @@ steps:
               C: { coords: [3, 4] }
 ```
 
+```yaml case
+name: a copy of a repeat and a copy of a section holding it each keep their own answers
+doenetML: |
+    <section name="sec1"><mathInput name="n" prefill="1" /><setup><sequence name="s" length="$n"/></setup><repeat for="$s" valueName="v" name="r"><answer name="ans">2$v</answer></repeat></section>
+    <section name="sec2"><repeat copy="$sec1.r" name="r" /></section>
+    <section name="sec3" copy="$sec1" />
+    <p>$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved</p>
+expect: { shows: "[1] [answer] [answer] [1] [answer] 0 0 0" }
+steps:
+    - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
+    - { do: submit, name: "sec1.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] 1 0 0" } }
+    - { do: typeMath, name: "sec3.r[1].ans", value: "2", expect: {} }
+    - { do: submit, name: "sec3.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] 1 0 1" } }
+    - { do: typeMath, name: sec3.n, value: "2", expect: { shows: "[1] [answer] [answer] [2] [answer], [answer] 1 0 1" } }
+    - { do: reload, expect: { shows: "[1] [answer] [answer] [2] [answer], [answer] 1 0 1" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a copy of a repeat is cells-banned, and a section copy holding a sequence uncopyable: typing into sec3's answer throws"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-banned at "<repeat copy=\"$sec1.r\"'
+            - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
+            - 'unexpected error cells-not-indexable at "$sec2.r[1].ans.creditAchieved"'
+            - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
+            - "after step 2 (submit): shows"
+            - 'after step 3 (typeMath): Error: "sec3.r[1].ans" does not resolve'
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -798,8 +827,7 @@ every iteration, as if written at the end of its template.
 **Why.** A container's children are many things, and adding to them is what an author means; a
 value is one thing, and the written content is the new value. A copy of a repeat rebuilds the
 repeat from its DoenetML, so children written inside it extend the template; added once after the
-whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`. That a repeat is
-rebuilt, not shared, is also why `<repeatForSequence extend="$r"/>` is forbidden.
+whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 
 **Related.** REFERENCES-1.6, REFERENCES-1.7, COPIES-1.11, COPIES-1.1, LISTS-1.8.
 
@@ -942,6 +970,36 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$cc\"'
+```
+
+```yaml case
+name: for written on a copy of a repeat makes its iterations
+doenetML: |
+    <p><repeat for="x y" name="r" valueName="x" indexName="i"><math>$i$x</math></repeat></p>
+    <p><repeat copy="$r" for="q p" /></p>
+expect: { shows: "1x, 2y 1q, 2p" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a copy of a repeat is cells-banned: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\" for=\"q p\" />"'
+```
+
+```yaml case
+name: a copy of a module in a repeat sets its declared attribute from the value
+doenetML: |
+    <module name="mod"><moduleAttributes><number name="num">1</number></moduleAttributes><p>$num</p></module>
+    <repeat for="5 6" valueName="v" type="number"><module copy="$mod" num="$v" /></repeat>
+expect: { shows: "1 5 6" }
+expectedFailures:
+    cells:
+        ref: "#3801"
+        reason: "num on the module copy is e0004, inside the repeat only: error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$mod\" num=\"$v\" />"'
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name

@@ -131,6 +131,66 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a repeat's iterations show with spaces under displayWithCommas="false"
+doenetML: |
+    <p><repeat for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
+    <p><repeat displayWithCommas="false" for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
+expect: { shows: "1, 4, 9 1 4 9" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004, and the commas stay"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+```
+
+```yaml case
+name: an iteration of several components is one item
+doenetML: |
+    <p><repeat for="1 2 3" valueName="v"><number>$v^2</number> x</repeat></p>
+    <p><repeat for="1 2" valueName="v"><number>$v^2</number> <math>x</math></repeat></p>
+expect: { shows: "1 x, 4 x, 9 x 1 x, 4 x" }
+```
+
+```yaml case
+name: display settings on an extend of a repeat, and on a reference to it
+doenetML: |
+    <p name="p1"><repeat name="d" for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
+    <p><repeat name="nc" displayWithCommas="false" for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
+    <p>$d</p><p>$nc</p>
+    <p><repeat extend="$d" displayWithCommas="false"/></p><p><repeat extend="$nc" displayWithCommas/></p>
+    <p extend="$p1"/>
+expect: { shows: "1, 4, 9 1 4 9 1, 4, 9 1 4 9 1 4 9 1, 4, 9 1, 4, 9" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004, and the commas stay"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
+    cells:
+        ref: "#3015"
+        reason: "bare $d, the extends of a repeat and the extend of a <p> holding one are refused: error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$d"'
+            - 'after the load: unexpected error cells-uncopyable-type at "$nc"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$d\"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$nc\"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\"/>"'
+```
+
+```yaml case
+name: points and vectors a repeat writes in text show separated by commas
+doenetML: |
+    <p><repeat for="1 2 3" valueName="v"><point>($v, $v+1)</point></repeat></p>
+    <p><repeat for="1 2 3" valueName="v"><vector>($v, $v+1)</vector></repeat></p>
+expect: { shows: "(1,2), (2,3), (3,4) (1,2), (2,3), (3,4)" }
+```
+
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
 
 **Rule.** Where lists and groups nest, each list puts commas between its own items:
@@ -2179,6 +2239,19 @@ expectedFailures:
         reason: "the brackets are dropped"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: the points of a repeat in brackets are a tuple of vectors
+doenetML: <math>(<repeat for="1 2" valueName="n"><point>($n, $n^2)</point></repeat>)</math>
+expect: { shows: "((1,1),(2,4))" }
+expectedFailures:
+    cells:
+        ref: "#3796"
+        reason: "a repeat inside a math is refused: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>(<repeat'
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points

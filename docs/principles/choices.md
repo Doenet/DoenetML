@@ -1218,6 +1218,30 @@ steps:
       expect: { shows: «a» new }
 ```
 
+```yaml case
+principle: LISTS-2.2
+name: a repeat's template, changed, leaves the draws after it
+variants: [1, 2, 3]
+doenetML: |
+    <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+    <repeatForSequence from="1" to="4" indexName="i"><p>$i</p></repeatForSequence>
+    <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+expect: { shows: "«a» 1 2 3 4 «b»" }
+steps:
+    - do: load
+      doenetML: |
+          <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+          <repeatForSequence from="1" to="4" indexName="i"><number>$i^2</number></repeatForSequence>
+          <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+      expect: { shows: "«a» 1, 4, 9, 16 «b»" }
+    - do: load
+      doenetML: |
+          <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+          <repeatForSequence from="1" to="4" indexName="i"><point>($i, 2$i)</point></repeatForSequence>
+          <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+      expect: { shows: "«a» (1,2), (2,4), (3,6), (4,8) «b»" }
+```
+
 ### CHOICES-2.9: a `<variantControl>` that can't be honored is an error at its attribute, and the document still loads
 
 **Rule.** A document's variants are decided before anything else in it, from what its

@@ -350,6 +350,32 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a repeat's value shows with its list's display settings, unless the template writes its own
+principle: LISTS-1.5
+doenetML: <setup><list name="l" type="number" displayDigits="2">0.12345 1.2345</list></setup><p><repeat for="$l" valueName="x"><number>$x</number></repeat></p><p><repeat for="$l" valueName="x"><number>$x + 1</number></repeat></p><p><repeat for="$l" valueName="x"><number displayDigits="4">$x</number></repeat></p>
+expect: { shows: "0.12, 1.2 1.12, 2.23 0.1235, 1.235" }
+expectedFailures:
+    cells:
+        ref: "#3810"
+        reason: "the value shows the default digits, 0.123, 1.23, not the list's"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: each list entry's own display settings follow it through a repeat's value and an index
+principle: LISTS-1.4
+doenetML: <list name="l"><math displayDigits="2">1.23456</math><math displayDigits="5">1.23456</math></list><p><repeat name="r" for="$l" valueName="x"><math>$x</math></repeat></p><p><repeatForSequence from="1" to="2" indexName="i"><math>$l[$i]</math></repeatForSequence></p><p><repeat for="$l" valueName="x"><math displayDecimals="1">$x</math></repeat></p><p>$r[1] $r[2]</p>
+expect: { shows: "1.2, 1.2346 1.2, 1.2346 1.2, 1.2346 1.2, 1.2 1.2 1.2346" }
+expectedFailures:
+    cells:
+        ref: "#3810"
+        reason: "an index $l[$i] and $r[k] show the default digits, 1.23, and the template's displayDecimals is ignored"
+        fails:
+            - "after the load: shows"
+```
+
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
 
 **Rule.** `hide` applies to what is drawn. A value read inside a `<math>`, `<text>`, `<number>`, an
@@ -672,6 +698,50 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
 ```
 
+```yaml case
+name: a coordinate an iteration's point doesn't have is a blank
+doenetML: |
+    <graph><repeatForSequence name="r" from="1" to="3" indexName="i"><point name="P">($i)</point></repeatForSequence></graph>
+    <graph><repeatForSequence name="r2" from="1" to="3" indexName="i"><point name="Q">($i, 2)</point></repeatForSequence></graph>
+    <p><repeat for="$r" valueName="ev">$ev.x</repeat></p>
+    <p><repeat for="$r" valueName="ev">$ev.y</repeat></p>
+    <p>$r[2].P.y</p>
+    <p><repeat for="$r2" valueName="ev">$ev.z</repeat></p>
+    <p>$r2[2].Q.z</p>
+expect:
+    shows: "[graph] [graph] 1, 2, 3 ＿, ＿, ＿ ＿ ＿, ＿, ＿ ＿"
+expectedFailures:
+    cells:
+        ref: "#2989, #3825"
+        reason: "a point of one coordinate is cells-bad-math, a repeat over a repeat is cells-unsupported, and z of a point of two is cells-unknown-prop"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">($i)</point>"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.x'
+            - 'after the load: unexpected error cells-unknown-prop at "$ev.x"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.y'
+            - 'after the load: unexpected error cells-unknown-prop at "$ev.y"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r2\" valueName=\"ev\">$ev.z'
+            - 'after the load: unexpected error cells-unknown-prop at "$ev.z"'
+            - 'after the load: unexpected error cells-unknown-prop at "$r2[2].Q.z"'
+```
+
+```yaml case
+name: in a repeat, an index past the end of a list that shrinks is a blank until it grows back
+principle: VALUES-2.3
+doenetML: <mathInput name="m" prefill="3"/><sequence name="l" from="10" step="10" length="$m"/><p><repeatForSequence from="1" to="3" indexName="i"><number>$l[$i] + 1</number></repeatForSequence></p>
+expect: { shows: "[3] 10, 20, 30 11, 21, 31" }
+steps:
+    - do: typeMath
+      name: m
+      value: "2"
+      expect: { shows: "[2] 10, 20 11, 21, ＿" }
+    - do: typeMath
+      name: m
+      value: "3"
+      expect: { shows: "[3] 10, 20, 30 11, 21, 31" }
+```
+
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
 
 **Rule.** A blank never equals anything: a value, another blank, or itself. A comparison with a
@@ -879,6 +949,31 @@ expectedFailures:
         reason: "a bare angle is a right angle: 1.570796327"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: in a repeat, a number from an index past a fixed end is a blank in that iteration only
+principle: VALUES-1.3
+# Pinning: decision 8 on #3792 (a blank there; nothing said of a diagnostic, and neither core reports one)
+doenetML: <setup><list name="l" type="number">10 20</list></setup><p><repeatForSequence name="r" from="1" to="3" indexName="i"><number>$l[$i] + 1</number></repeatForSequence></p><p>[$r[3]][<boolean>$r[3] = $r[3]</boolean>]</p><p><repeatForSequence from="1" to="3" indexName="i"><number>$l[$i]</number></repeatForSequence></p>
+expect: { shows: "11, 21, ＿ [＿][false] 10, 20, ＿" }
+```
+
+```yaml case
+name: in a repeat, a number computed from a blank outside is a blank in every iteration
+doenetML: <mathInput name="mi"/><setup><number name="c">$mi</number></setup><p><repeatForSequence name="r" from="1" to="2" indexName="i"><number>$i + $c</number></repeatForSequence></p><p>[$r[2]]</p>
+expect: { shows: "[] ＿, ＿ [＿]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "[5] 6, 7 [7]" }
+expectedFailures:
+    js:
+        ref: "#3828"
+        reason: "the iterations stay blank when the value in the setup changes, though $r[2] shows 7"
+        fails:
+            - "after step 1 (typeMath): shows"
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank

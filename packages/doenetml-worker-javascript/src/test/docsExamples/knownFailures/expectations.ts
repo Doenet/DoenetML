@@ -941,6 +941,70 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 2 (drag): shows",
             ],
         },
+        "reference/repeat.mdx#3321cdf2dc": {
+            ref: "#3616",
+            reason: "filled is an unsupported attribute on <rectangle>: an error box after the graph",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<rectangle',
+            ],
+        },
+        "reference/repeat.mdx#fa4317cee1": {
+            ref: "#3794",
+            reason: "$inputs[$n], an index from an input into a repeat read whole in a <p>, is refused: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported at "$inputs[$n]"',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-unsupported at "$inputs[$n]"',
+            ],
+        },
+        "reference/repeat.mdx#0675558406": {
+            ref: "#3015",
+            reason: "a copy of an iteration holding a <p> is refused: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-uncopyable-type at "$nameR[2].toyR[1].numR[3]"',
+            ],
+        },
+        "reference/repeat.mdx#465306cf8e": {
+            ref: "#3015",
+            reason: "a copy of an iteration holding a <p> is refused: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-uncopyable-type at "$nameR[2]"',
+            ],
+        },
+        "reference/repeat.mdx#e3cc8ee8b1": {
+            ref: "#3015, #3794",
+            reason: "a bare $randomPoints is refused, and so is $randomPoints[$n] in a <p>: error boxes",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-uncopyable-type at "$randomPoints"',
+                'after the load: unexpected error cells-unsupported at "$randomPoints[$n]"',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$randomPoints"',
+                'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
+            ],
+        },
+        "reference/repeat.mdx#eb17d9d0a8": {
+            ref: "#3608",
+            reason: "a point whose y is $v^2 is an info at load, though nothing drags it",
+            fails: [
+                'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\\"P\\">($v, $v^2)</point>"',
+            ],
+        },
+        "reference/repeat.mdx#78943a734d": {
+            ref: "#3825, #3608",
+            reason: "a repeat whose for is another repeat is refused, and $d.P and $d.L name nothing: an error box; and an info at the point",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\\"P\\">($k, $k^2)</point>"',
+                'after the load: unexpected error cells-unsupported at "<repeat for=\\"$data\\" valueName=\\"d\\">',
+                'after the load: unexpected error cells-unknown-prop at "$d.P"',
+                'after the load: unexpected error cells-unknown-prop at "$d.L"',
+            ],
+        },
         "reference/textInput.mdx#00e043c9cb": {
             ref: "#2995",
             reason: "expanded is an unsupported attribute: an error box beside the input",
