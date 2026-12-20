@@ -1557,7 +1557,10 @@ export class CellsDocument implements DoenetDocument {
             if (!e) continue;
             this._withWritable(bridge, e);
             if (e.type === "element") {
-                this._sentWritable.set(e.data.id, JSON.stringify(e.data.writable));
+                this._sentWritable.set(
+                    e.data.id,
+                    JSON.stringify(e.data.writable),
+                );
             }
         }
         // What a request may change follows what holds it (`fixed="$b"`),
@@ -1591,7 +1594,10 @@ export class CellsDocument implements DoenetDocument {
         for (const element of Object.values(flat.elements)) {
             const e = this._withWritable(bridge, element);
             if (e.type === "element") {
-                this._sentWritable.set(e.data.id, JSON.stringify(e.data.writable));
+                this._sentWritable.set(
+                    e.data.id,
+                    JSON.stringify(e.data.writable),
+                );
             }
             if (this._sent.get(e.data.id) !== JSON.stringify(e)) {
                 diff.elements[e.data.id] = { newFlatDastElement: e };
