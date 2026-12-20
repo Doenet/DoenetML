@@ -947,7 +947,7 @@ steps:
               - { ref: $aw1.fractionSatisfied, value: 1 }
               - { ref: $aw2.fractionSatisfied, value: 1 }
               - { ref: $a.creditAchieved, value: 1 }
-    - { do: typeMath, name: input, value: "0.5", expect: {} }
+    - { do: typeMath, name: input, value: "0.5", expect: { references: [{ ref: $aw1.fractionSatisfied, value: 1 }] } }
     - do: submit
       name: a
       expect:

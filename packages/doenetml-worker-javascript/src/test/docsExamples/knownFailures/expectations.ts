@@ -1205,8 +1205,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/feedback.mdx#60bab02a65": {
-            ref: "#3560",
-            reason: "a text submitted response compares unequal to the same word written in the condition",
+            ref: "#3762",
+            reason: "a choice answer's submitted response is the place of the choice chosen, so it never equals the choice's text",
             fails: [
                 "after step 2 (submit): shows",
                 "after step 4 (submit): shows",

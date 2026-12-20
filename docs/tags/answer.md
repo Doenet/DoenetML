@@ -6343,7 +6343,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "a write to an award's or a choice's credit changes nothing, with a warning; no error at a type that disagrees"
+        reason: "a write to an award's credit changes nothing, with a warning; the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
         fails:
             - 'no error at "type=\"boolean\"'
             - 'no error at "type=\"text\"'
@@ -6455,7 +6455,7 @@ award's condition that held at the last submission (1 or 0 without `matchPartial
 `$aw.creditAchieved` that part of its credit; before a submission both are 0. `numAwardsCredited` may be a reference, read at the submission.
 
 ```yaml case
-name: one award by default, the largest credit; numAwardsCredited adds up the largest, at most 1
+name: numAwardsCredited read from an input, 1 using the largest credit and more adding up the largest, at most 1
 doenetML: |
     <mathInput name="nAwards" prefill="1"/><mathInput name="combined" prefill="1"/>
     <mathInput name="mi1"/><mathInput name="mi2"/>
@@ -6473,11 +6473,11 @@ steps:
     - { do: submit, name: a, expect: { shows: "[1] [1] [] [1] [answer] 0: false false false false true" } }
     - { do: typeMath, name: mi1, value: "0", expect: {} }
     - { do: submit, name: a, expect: { shows: "[1] [1] [0] [1] [answer] 0: false false false true false" } }
-    - { do: typeMath, name: nAwards, value: "3", expect: {} }
+    - { do: typeMath, name: nAwards, value: "3", expect: { shows: "[3] [1] [0] [1] [answer] 0: false false false true false" } }
     - { do: submit, name: a, expect: { shows: "[3] [1] [0] [1] [answer] 0: false false false true true" } }
     - { do: typeMath, name: mi1, value: "4", expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [1] [4] [1] [answer] 0.4: true false false true true" } }
-    - { do: typeMath, name: nAwards, value: "1", expect: {} }
+    - { do: typeMath, name: nAwards, value: "1", expect: { shows: "[1] [1] [4] [1] [answer] 0.4: true false false true true" } }
     - { do: submit, name: a, expect: { shows: "[1] [1] [4] [1] [answer] 0.4: true false false false false" } }
     - { do: typeMath, name: mi2, value: "4", expect: {} }
     - { do: submit, name: a, expect: { shows: "[1] [1] [4] [4] [answer] 0.4: true false false false false" } }
@@ -6501,6 +6501,26 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer numAwardsCredited=\"$nAwards\" name=\"a\">'
             - "after step 2 (submit): Error: the"
+```
+
+```yaml case
+name: by default one award, the largest credit, the first written among equals
+doenetML: |
+    <answer name="a"><mathInput name="mi"/><award name="g1" credit="0.5"><when>$mi > 0</when></award><award name="g2" credit="0.5"><when>$mi > 1</when></award><award name="g3" credit="0.3"><when>$mi > 2</when></award></answer>
+    <answer name="b"><mathInput name="mj"/><award name="h3" credit="0.3"><when>$mj > 2</when></award><award name="h2" credit="0.5"><when>$mj > 1</when></award><award name="h1" credit="0.5"><when>$mj > 0</when></award></answer>
+    <p>$a.creditAchieved: $g1 $g2 $g3 | $b.creditAchieved: $h1 $h2 $h3</p>
+expect: { shows: "[answer] [answer] 0: false false false | 0: false false false" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - { do: typeMath, name: mj, value: "3", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0.5: true false false | 0.5: false true false" } }
+expectedFailures:
+    cells:
+        ref: "#3761"
+        reason: "a used award of credit 0.5 shows false"
+        fails:
+            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -6654,7 +6674,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3761"
-        reason: "an award has no creditAchieved"
+        reason: "an award has no creditAchieved, and a used award of credit 0.5 shows false"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$aw1.creditAchieved"'
@@ -6965,7 +6985,8 @@ steps:
 ### answer.choice-response: a choice answer's response is the text of the choice chosen
 
 **Statement.** A choice answer has one response, its choice input (ANSWERS-1.2): the text of the
-choice chosen, a list of the texts chosen with `selectMultiple`, a blank with none chosen (#3722).
+choice chosen, a blank with none chosen (#3722); with `selectMultiple`, the list of the texts
+chosen, which shows nothing with none chosen (VALUES-1.2).
 `$a.currentResponse` follows the choice, and a submission records it as `$a.submittedResponse`,
 kept until the next submission and through a reload.
 
@@ -7042,8 +7063,10 @@ expectedFailures:
 **Statement.** `creditByAttempt` is a list of factors, one per attempt (`"1 0.8 0.7"`). The credit a
 submission gives is multiplied by the factor of the attempt it is, counting only incorrect
 submissions before it: the first factor until an incorrect submission, the second after one, and so
-on, the last one for every attempt after the list. A submission with full credit doesn't count, so a
-correct response submitted again keeps its credit. With `disableAfterCorrect`, the answer is disabled
+on, the last one for every attempt after the list. A submission is incorrect when its response earns
+less than full credit before the factor, partial credit included; one that earns full credit
+doesn't count, even where the factor lowered what it gave, so a correct response submitted again
+keeps its credit. With `disableAfterCorrect`, the answer is disabled
 after a correct submission, whatever factor its credit took (answer.disable-after-correct).
 
 ```yaml case
@@ -7094,6 +7117,30 @@ expectedFailures:
             - "after step 20 (submit): shows"
             - "after step 21 (reload): shows"
             - "after step 25 (submit): shows"
+```
+
+```yaml case
+name: a partial credit is lowered by the factor too, and counts as an incorrect submission
+doenetML: <answer name="a" creditByAttempt="1 0.5"><mathInput name="mi"/><award>x</award><award credit="0.5">y</award></answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.5" } }
+    - { do: typeMath, name: mi, value: z, expect: {} }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.25" } }
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.5" } }
+expectedFailures:
+    cells:
+        ref: "#3760"
+        reason: "creditByAttempt is cells-unsupported-attribute: the credit is never lowered"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"a\" creditByAttempt=\"1 0.5\">'
+            - "after step 2 (submit): shows"
+            - "after step 5 (submit): shows"
+            - "after step 7 (submit): shows"
 ```
 
 ```yaml case
@@ -7306,9 +7353,9 @@ or to `displayDigitsForCreditAchieved`. `$a.displayDigitsForCreditAchieved` and
 name: the credit is shown to 3 digits, or to displayDigitsForCreditAchieved
 doenetML: |
     <answer name="d"><mathInput name="mi1"/><award>x</award><award credit="1/3">y</award></answer>
-    <answer name="l" displayDigitsForCreditAchieved="8"><mathInput name="mi2"/><award>x</award><award credit="1/3">y</award></answer>
-    <p name="p">$d.creditAchieved $l.creditAchieved $l.displayDigitsForCreditAchieved $d.numAwardsCredited</p>
-expect: { shows: "[answer] [answer] 0 0 8 1" }
+    <answer name="l" displayDigitsForCreditAchieved="8" numAwardsCredited="2"><mathInput name="mi2"/><award>x</award><award credit="1/3">y</award></answer>
+    <p name="p">$d.creditAchieved $l.creditAchieved $l.displayDigitsForCreditAchieved $d.displayDigitsForCreditAchieved $d.numAwardsCredited $l.numAwardsCredited</p>
+expect: { shows: "[answer] [answer] 0 0 8 3 1 2" }
 steps:
     - { do: typeMath, name: mi1, value: y, expect: {} }
     - { do: typeMath, name: mi2, value: y, expect: {} }
@@ -7316,18 +7363,20 @@ steps:
     - do: submit
       name: l
       expect:
-          shows: "[answer] [answer] 0.333 0.33333333 8 1"
+          shows: "[answer] [answer] 0.333 0.33333333 8 3 1 2"
           references:
               - { ref: $d.creditAchieved, value: 0.3333333333333333 }
 expectedFailures:
     cells:
         ref: "#3760"
-        reason: "displayDigitsForCreditAchieved is cells-unsupported-attribute, and numAwardsCredited is no property"
+        reason: "displayDigitsForCreditAchieved is cells-unsupported-attribute, and neither it nor numAwardsCredited is a property"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"l\" displayDigitsForCreditAchieved=\"8\">'
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"l\" displayDigitsForCreditAchieved=\"8\" numAwardsCredited=\"2\">'
             - 'unexpected error cells-unknown-prop at "$l.displayDigitsForCreditAchieved"'
+            - 'unexpected error cells-unknown-prop at "$d.displayDigitsForCreditAchieved"'
             - 'unexpected error cells-unknown-prop at "$d.numAwardsCredited"'
+            - 'unexpected error cells-unknown-prop at "$l.numAwardsCredited"'
             - "after step 4 (submit): shows"
 ```
 

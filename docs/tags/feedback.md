@@ -341,6 +341,29 @@ expectedFailures:
             - "after step 2 (submit): shows"
 ```
 
+```yaml case
+name: with showFeedback false, a choice's feedback is hidden
+flags: { showFeedback: false }
+doenetML: |
+    <answer name="ans"><choiceInput name="ci"><choice credit="1" feedbackText="meow">cat</choice><choice>dog</choice></choiceInput></answer>
+    <div>$ans.feedbacks</div><div>$ci.feedbacks</div>
+    <p>$ans.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: choose, name: ci, text: cat, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 1" } }
+expectedFailures:
+    cells:
+        ref: "#2993, #2991, #2995"
+        reason: "a choice has no feedbackText, and an answer and a choice input no feedbacks"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<choice credit=\"1\" feedbackText=\"meow\">cat</choice>"'
+            - 'unexpected error cells-unknown-prop at "$ans.feedbacks"'
+            - 'unexpected error cells-unknown-prop at "$ci.feedbacks"'
+            - "after step 2 (submit): shows"
+```
+
 ## What a condition reads
 
 ### feedback.answer-condition: a condition reading an answer changes when the answer is submitted
@@ -1145,7 +1168,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2993"
-        reason: "an award has no feedbacks, and a choice no feedbackText or feedbackCodes"
+        reason: "an award has no feedbacks"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$award1.feedbacks"'
@@ -1181,7 +1204,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2993"
-        reason: "an award has no feedbacks, and a choice no feedbackText or feedbackCodes"
+        reason: "an award has no feedbacks"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$w1.feedbacks"'
@@ -1215,7 +1238,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2993"
-        reason: "an award has no feedbacks, and a choice no feedbackText or feedbackCodes"
+        reason: "an award has no feedbacks"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$w1.feedbacks"'
