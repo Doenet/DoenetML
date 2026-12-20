@@ -132,6 +132,10 @@ export type Case = {
     name: string;
     doenetML: string;
     variants?: number[];
+    /** The host's flags, as a viewer takes them (`maxNumAttempts`,
+     * `showCorrectness`): each core is created with them, at the load and
+     * at every `reload` and `load` step. */
+    flags?: Record<string, CaseFlag>;
     expect: Expectation;
     steps?: Step[];
     expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
@@ -141,6 +145,10 @@ export type Case = {
  * (`principles/interaction.md`, `tags/point.md`) and its cases. */
 export type CaseFile = { file: string; cases: Case[] };
 
+/** A flag's value, as YAML writes it: a number (`.inf` and `-.inf` for the
+ * infinities), a text, a boolean, or `null`. */
+export type CaseFlag = number | string | boolean | null;
+
 /** The info string of a fenced case in a spec file. */
 export const CASE_FENCE_INFO = "yaml case";
 
@@ -149,6 +157,7 @@ const CASE_KEYS = new Set([
     "name",
     "doenetML",
     "variants",
+    "flags",
     "expect",
     "steps",
     "expectedFailures",
@@ -191,6 +200,22 @@ export function caseProblems(c: any): string[] {
     }
     if (c.expectedFailures !== undefined) {
         problems.push(...expectedFailuresProblems(c.expectedFailures));
+    }
+    if (c.flags !== undefined) {
+        if (!isMapping(c.flags)) {
+            problems.push("flags is not a mapping from flags to values");
+        } else {
+            for (const [flag, value] of Object.entries(c.flags)) {
+                if (
+                    value !== null &&
+                    !["number", "string", "boolean"].includes(typeof value)
+                ) {
+                    problems.push(
+                        `flags.${flag} is not a number, a text, a boolean or null`,
+                    );
+                }
+            }
+        }
     }
     const expectations: [string, any][] = [["expect", c.expect]];
     if (c.steps !== undefined && !Array.isArray(c.steps)) {
@@ -302,6 +327,7 @@ const NOT_IN_DOCS_EXPECTATIONS: Record<string, string> = {
     name: "an expectation is named by its example",
     principle:
         "the docs are independent of the spec files and don't cite their ids",
+    flags: "an example is shown with the viewer's flags as they are",
     expectedFailures:
         "a core's known failures are listed in the docs-example runner (knownFailures/expectations.ts), not on the page",
 };

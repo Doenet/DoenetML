@@ -613,4 +613,1396 @@ The statements of part D (#3664) go here.
 
 ## E. Attempts, correctness display, check work and the label
 
-The statements of part E (#3664) go here.
+The statements of part E (#3664): how many submissions an answer takes, and what a host's flags
+change of that; how an answer shows its correctness, and how a container's settings pass to it; a
+container's check work, which submits every answer in it; and the answer's label and check-work
+button. A host's flag is written as the case's `flags`, and a `submit` step that names a container
+clicks the container's check-work button (the principles' README, "Cases" and "Steps").
+
+What each of these presents to a reader, the color of an input or of a check-work button, and the
+`"submitted"` event a host receives, is not a property, and no case reads it yet.
+
+### answer.max-attempts: `maxNumAttempts` counts the submissions an answer takes
+
+**Statement.** An answer with `maxNumAttempts` takes that many submissions (ANSWERS-1.4).
+`$a.numAttemptsLeft` counts down from `$a.maxNumAttempts` with each one, and never goes below 0,
+even when the limit is lowered below the submissions already made. After the last one the answer
+is disabled (`$a.disabled`), with its input (INHERITANCE-1.10), and a submission changes nothing:
+not the credit, not the count. With no `maxNumAttempts`, both are infinite. A write to
+`$a.maxNumAttempts` goes to the attribute, or to the `<number>` it references; with no attribute,
+to a stored value rounded to an integer, kept when the document is saved and loaded again
+(ANSWERS-1.4).
+
+```yaml case
+name: the attempts count down, and the last one disables the answer
+doenetML: |
+    <answer name="a" maxNumAttempts="2">x</answer>
+    <p>You have $a.maxNumAttempts attempts; $a.numAttemptsLeft left. $a.creditAchieved $a.numSubmissions $a.disabled</p>
+expect: { shows: "[answer] You have 2 attempts; 2 left. 0 0 false" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] You have 2 attempts; 1 left. 1 1 false" }
+    - { do: typeMath, name: a, value: y, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] You have 2 attempts; 0 left. 0 2 true" }
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] You have 2 attempts; 0 left. 0 2 true" }
+    - do: reload
+      expect: { shows: "[answer] You have 2 attempts; 0 left. 0 2 true" }
+```
+
+```yaml case
+name: a limit lowered below the submissions made leaves none, not fewer
+doenetML: |
+    <mathInput name="limit" prefill="3"/>
+    <answer name="a" maxNumAttempts="$limit">x</answer>
+    <p>$a.numAttemptsLeft $a.numSubmissions</p>
+expect: { shows: "[3] [answer] 3 0" }
+steps:
+    - { do: typeMath, name: a, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3] [answer] 2 1" } }
+    - { do: typeMath, name: a, value: z, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3] [answer] 1 2" } }
+    - do: typeMath
+      name: limit
+      value: "1"
+      expect: { shows: "[1] [answer] 0 2" }
+```
+
+```yaml case
+name: with no maxNumAttempts, the limit and the attempts left are infinite
+doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft</p>
+expect: { shows: "[answer] ∞ ∞" }
+steps:
+    - { do: typeMath, name: a, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] ∞ ∞" } }
+```
+
+```yaml case
+name: a write to maxNumAttempts goes to the number the attribute references
+doenetML: |
+    <number name="n">3</number>
+    <answer name="a" maxNumAttempts="$n">x</answer>
+    <updateValue name="uv" target="$a.maxNumAttempts" newValue="1"/>
+    <p>$a.maxNumAttempts $a.numAttemptsLeft</p>
+expect: { shows: "3 [answer] 3 3" }
+steps:
+    - { do: click, name: uv, expect: { shows: "1 [answer] 1 1" } }
+```
+
+```yaml case
+name: with no attribute, a write is stored, rounded, and kept after a reload
+doenetML: |
+    <answer name="a">x</answer>
+    <answer name="b" maxNumAttempts="5">x</answer>
+    <updateValue name="uv" target="$a.maxNumAttempts" newValue="2.5" type="number"/>
+    <updateValue name="uvb" target="$b.maxNumAttempts" newValue="2.5" type="number"/>
+    <p>$a.maxNumAttempts $a.numAttemptsLeft | $b.maxNumAttempts $b.numAttemptsLeft</p>
+expect: { shows: "[answer] [answer] ∞ ∞ | 5 5" }
+steps:
+    - { do: click, name: uv, expect: { shows: "[answer] [answer] 3 3 | 5 5" } }
+    - { do: click, name: uvb, expect: { shows: "[answer] [answer] 3 3 | 3 3" } }
+    - { do: reload, expect: { shows: "[answer] [answer] 3 3 | 3 3" } }
+expectedFailures:
+    cells:
+        ref: "#3678"
+        reason: "a write with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
+        fails:
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
+            - "after step 3 (reload): shows"
+```
+
+### answer.host-attempts: the host's `maxNumAttempts` flag only lowers the limit
+
+**Statement.** A host's `maxNumAttempts` flag caps every answer: an answer takes the smaller of
+its own `maxNumAttempts` and the flag, so the flag never raises a limit, and caps an answer with
+none (ANSWERS-1.4). `$a.maxNumAttempts` is the limit that applies, and `$a.numAttemptsLeft` counts
+down from it. A flag that is no number (`null`, positive infinity, an empty or unreadable text) sets no
+cap; a number written as text is a number; a fraction rounds down; a flag of 0, or below, allows no
+submission. A `maxNumAttempts` that can't be read is an error at it, and the answer is made as if
+it weren't written (ATTRIBUTES-1.1), so the flag caps it. A write can't raise the limit above the
+flag, and the cap holds after the document is saved and loaded again. The flag raises no
+diagnostic. A container's check work under the flag is `answer.check-work`'s.
+
+```yaml case
+name: the flag caps an answer with no limit of its own, after a reload too
+flags: { maxNumAttempts: 2 }
+doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft $a.numSubmissions $a.disabled</p>
+expect: { shows: "[answer] 2 2 0 false" }
+steps:
+    - { do: typeMath, name: a, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 2 1 1 false" } }
+    - { do: reload, expect: { shows: "[answer] 2 1 1 false" } }
+    - { do: typeMath, name: a, value: z, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 2 0 2 true" } }
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 2 0 2 true" } }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter drops the host's maxNumAttempts flag"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 3 (reload): shows"
+            - "after step 5 (submit): shows"
+            - "after step 7 (submit): shows"
+```
+
+```yaml case
+name: the smaller of the author's limit and the flag applies
+flags: { maxNumAttempts: 2 }
+doenetML: |
+    <answer name="a" maxNumAttempts="1">x</answer>
+    <answer name="b" maxNumAttempts="3">x</answer>
+    <p>You have $b.maxNumAttempts attempts; $b.numAttemptsLeft left. $a.maxNumAttempts $a.numSubmissions</p>
+expect: { shows: "[answer] [answer] You have 2 attempts; 2 left. 1 0" }
+steps:
+    - { do: typeMath, name: a, value: y, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] You have 2 attempts; 2 left. 1 1" }
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] You have 2 attempts; 2 left. 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter drops the host's maxNumAttempts flag"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+```
+
+```yaml case
+name: a flag larger than the author's limit doesn't raise it
+flags: { maxNumAttempts: 5 }
+doenetML: <answer name="a" maxNumAttempts="3">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft</p>
+expect: { shows: "[answer] 3 3" }
+```
+
+```yaml case
+name: a null flag sets no cap
+flags: { maxNumAttempts: null }
+doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft</p>
+expect: { shows: "[answer] ∞ ∞" }
+```
+
+```yaml case
+name: an infinite flag sets no cap
+flags: { maxNumAttempts: .inf }
+doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft</p>
+expect: { shows: "[answer] ∞ ∞" }
+```
+
+```yaml case
+name: an empty flag sets no cap
+flags: { maxNumAttempts: "" }
+doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft</p>
+expect: { shows: "[answer] ∞ ∞" }
+```
+
+```yaml case
+name: a flag that is a word sets no cap
+flags: { maxNumAttempts: abc }
+doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft</p>
+expect: { shows: "[answer] ∞ ∞" }
+```
+
+```yaml case
+name: a number written as text is a cap
+flags: { maxNumAttempts: "1" }
+doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numSubmissions $a.disabled</p>
+expect: { shows: "[answer] 1 0 false" }
+steps:
+    - { do: typeMath, name: a, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1 1 true" } }
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1 1 true" } }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter drops the host's maxNumAttempts flag"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+```
+
+```yaml case
+name: a fraction rounds down
+flags: { maxNumAttempts: 1.7 }
+doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft</p>
+expect: { shows: "[answer] 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter drops the host's maxNumAttempts flag"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a flag of 0 allows no submission
+flags: { maxNumAttempts: 0 }
+doenetML: |
+    <answer name="a">x</answer><mathInput name="free"/>
+    <p>$a.maxNumAttempts $a.numAttemptsLeft $a.creditAchieved $a.numSubmissions $a.disabled $free</p>
+expect: { shows: "[answer] [] 0 0 0 0 true ＿" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] [] 0 0 0 0 true ＿" } }
+    - { do: typeMath, name: free, value: y, expect: { shows: "[answer] [y] 0 0 0 0 true y" } }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter drops the host's maxNumAttempts flag"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 3 (typeMath): shows"
+```
+
+```yaml case
+name: a flag below 0 allows no submission
+flags: { maxNumAttempts: -.inf }
+doenetML: |
+    <answer name="a">x</answer><mathInput name="free"/>
+    <p>$a.maxNumAttempts $a.numSubmissions $a.disabled $free</p>
+expect: { shows: "[answer] [] 0 0 true ＿" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] [] 0 0 true ＿" } }
+    - { do: typeMath, name: free, value: y, expect: { shows: "[answer] [y] 0 0 true y" } }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter drops the host's maxNumAttempts flag"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 3 (typeMath): shows"
+```
+
+```yaml case
+name: a maxNumAttempts that can't be read is as if not written, and the flag caps the answer
+flags: { maxNumAttempts: 2 }
+doenetML: <answer name="a" maxNumAttempts="x">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft</p>
+expect:
+    shows: "[answer] ⟦⟧ 2 2"
+    diagnostics:
+        - { level: error, marks: maxNumAttempts="x" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an unreadable maxNumAttempts is read as no limit, with no error and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "maxNumAttempts=\"x\""'
+    cells:
+        ref: "#3075, #3675"
+        reason: "the unreadable value boxes the whole answer, and the adapter drops the flag"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "maxNumAttempts=\"x\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<answer name=\"a\" maxNumAttempts=\"x\">'
+```
+
+```yaml case
+name: a write can't raise the limit above the flag, and can lower it
+flags: { maxNumAttempts: 2 }
+doenetML: |
+    <number name="n">3</number>
+    <answer name="a" maxNumAttempts="1">x</answer>
+    <answer name="b" maxNumAttempts="$n">x</answer>
+    <answer name="c">x</answer>
+    <updateValue name="uv" target="$a.maxNumAttempts" newValue="5"/>
+    <updateValue name="uvb" target="$b.maxNumAttempts" newValue="1"/>
+    <updateValue name="uvc" target="$c.maxNumAttempts" newValue="1"/>
+    <p>$a.maxNumAttempts $a.numAttemptsLeft | $b.maxNumAttempts $b.numAttemptsLeft $n | $c.maxNumAttempts $c.numAttemptsLeft</p>
+expect: { shows: "3 [answer] [answer] [answer] 1 1 | 2 2 3 | 2 2" }
+steps:
+    - { do: click, name: uv, expect: { shows: "3 [answer] [answer] [answer] 2 2 | 2 2 3 | 2 2" } }
+    - { do: click, name: uvb, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 2 2" } }
+    - { do: click, name: uvc, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 1 1" } }
+expectedFailures:
+    cells:
+        ref: "#3675, #3678"
+        reason: "the adapter drops the host's maxNumAttempts flag, and a write with no attribute changes nothing"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - "after step 2 (click): shows"
+            - "after step 3 (click): shows"
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
+```
+
+### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit
+
+**Statement.** An answer with `disableAfterCorrect` takes no submission after one with full credit
+(ANSWERS-1.4): it is disabled, with its input (INHERITANCE-1.10), and its credit stays 1. A
+submission with less credit doesn't disable it.
+
+```yaml case
+name: the answer is disabled after full credit, and not before
+doenetML: <answer name="a" disableAfterCorrect>x</answer><p>$a.creditAchieved $a.numSubmissions $a.disabled</p>
+expect: { shows: "[answer] 0 0 false" }
+steps:
+    - { do: typeMath, name: a, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0 1 false" } }
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1 2 true" } }
+    - { do: typeMath, name: a, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1 2 true" } }
+expectedFailures:
+    cells:
+        ref: "#2991"
+        reason: "disableAfterCorrect is cells-unsupported-attribute, and a later submission regrades"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - "after step 4 (submit): shows"
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - "after step 6 (submit): shows"
+            - 'after step 6 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+```
+
+### answer.hand-graded: a hand-graded answer records what is submitted, for a person to grade
+
+**Statement.** An answer with `handGraded` is graded later, by a person: its awards credit nothing,
+so its credit stays 0 whatever is submitted, but each submission is counted and recorded
+(`$a.numSubmissions`, `$a.submittedResponse`). With nothing to compare, it adds a math input, or
+the input its `type` or its content names (answer.added-input). It doesn't show correctness unless
+told to: `$a.showCorrectness` is `false` by default, and `true` where `showCorrectness="true"` is
+written on it; its check-work button says what one that doesn't show correctness says
+(answer.submit-label). Its progress doesn't wait for the grade: it is complete once a response that
+isn't blank is submitted, so a `<cascade>` moves on past it (ANSWERS-1.5). Submitting an input left
+untouched doesn't complete it, but for a boolean input, where an unchecked box is itself a
+response.
+
+```yaml case
+name: a hand-graded answer records what is submitted and earns nothing
+doenetML: |
+    <answer handGraded name="a"/>
+    <answer handGraded name="b">x</answer>
+    <answer handGraded name="c" type="text"/>
+    <p>$a.creditAchieved $a.numSubmissions $a.submittedResponse | $b.creditAchieved $b.numSubmissions | $c.creditAchieved $c.numSubmissions</p>
+expect: { shows: "[answer] [answer] [answer] 0 0 ＿ | 0 0 | 0 0" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] [answer] 0 1 x | 0 0 | 0 0" }
+    - { do: typeMath, name: b, value: x, expect: {} }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] [answer] 0 1 x | 0 1 | 0 0" }
+    - { do: typeText, name: c, value: hello, expect: {} }
+    - do: submit
+      name: c
+      expect:
+          shows: "[answer] [answer] [answer] 0 1 x | 0 1 | 0 1"
+          references:
+              - { ref: $c.submittedResponse, value: hello }
+```
+
+```yaml case
+name: a hand-graded answer is complete once a response that isn't blank is submitted
+doenetML: |
+    <cascade><p><answer handGraded type="text" name="a"/></p><p>Next.</p></cascade>
+    <cascade><p><answer handGraded type="boolean" name="b"/></p><p>Then.</p></cascade>
+expect: { shows: "[answer] [answer]" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[answer] [answer]" } }
+    - { do: typeText, name: a, value: hi, expect: { shows: "[answer] [answer]" } }
+    - { do: submit, name: a, expect: { shows: "[answer] Next. [answer]" } }
+    - { do: submit, name: b, expect: { shows: "[answer] Next. [answer] Then." } }
+expectedFailures:
+    cells:
+        ref: "#3716"
+        reason: "a hand-graded boolean answer with no content is cells-unsupported, and the answer is boxed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - "after step 1 (submit): shows"
+            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - "after step 3 (submit): shows"
+            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: with several inputs, or responses it names, a hand-graded answer earns nothing
+doenetML: |
+    <mathInput name="mi1"/><mathInput name="mi2"/>
+    <answer handGraded name="a"><mathInput name="mj"/><textInput name="tj"/></answer>
+    <answer handGraded name="b"><considerAsResponses>$mi1$mi2</considerAsResponses></answer>
+    <p>$a.creditAchieved $a.numSubmissions | $b.creditAchieved $b.numSubmissions $b.submittedResponses</p>
+expect: { shows: "[] [] [answer] [answer] 0 0 | 0 0" }
+steps:
+    - { do: typeMath, name: mj, value: x, expect: {} }
+    - { do: typeText, name: tj, value: hello, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[] [] [answer] [answer] 0 1 | 0 0" } }
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: a, expect: {} }
+    - do: submit
+      name: b
+      expect: { shows: "[x] [a] [answer] [answer] 0 1 | 0 1 x, a" }
+expectedFailures:
+    cells:
+        ref: "#3667"
+        reason: "a text input beside a math input, and a considerAsResponses with no award, are cells-unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer handGraded name=\"a\">'
+            - 'after the load: unexpected error cells-unsupported at "<answer handGraded name=\"b\">'
+            - 'after the load: unexpected error doenet-e0102 at "$b.submittedResponses"'
+            - 'after step 1 (typeMath): Error: "mj" does not resolve: notFound'
+```
+
+```yaml case
+name: a hand-graded answer doesn't show correctness unless told to
+doenetML: |
+    <answer handGraded name="a">x</answer>
+    <answer handGraded name="b" showCorrectness="true">x</answer>
+    <answer handGraded name="c" showCorrectness="false">x</answer>
+expect:
+    shows: "[answer] [answer] [answer]"
+    references:
+        - { ref: $a.showCorrectness, value: false }
+        - { ref: $b.showCorrectness, value: true }
+        - { ref: $c.showCorrectness, value: false }
+        - { ref: $a.submitLabel, value: Submit Response }
+expectedFailures:
+    cells:
+        ref: "#3677, #2991"
+        reason: "an answer has no showCorrectness or submitLabel property"
+        fails:
+            - "after the load: $a.showCorrectness is"
+            - "after the load: $b.showCorrectness is"
+            - "after the load: $c.showCorrectness is"
+            - "after the load: $a.submitLabel is"
+```
+
+### answer.show-correctness: whether an answer shows its correctness passes down from its containers
+
+**Statement.** `showCorrectness` says whether an answer shows a reader if a submission was
+correct. Written on a container (a `<section>`, a `<p>`, an `<li>`, the `<document>`, …), it applies
+to every answer inside it, at any level, unless an answer, or a container nearer to it, writes its
+own (INHERITANCE-1.5); with none written, it is `true`. `$a.showCorrectness` is the value that
+applies, and so is a container's. A host's `showCorrectness` flag set to `false` hides correctness
+everywhere in the document: an author's `showCorrectness="true"` can't undo it, as the host's
+`maxNumAttempts` only lowers a limit (answer.host-attempts).
+
+```yaml case
+name: a section's and a paragraph's showCorrectness pass to the answers in them
+doenetML: |
+    <section name="s1" showCorrectness="false">
+        <p><answer name="a1">x</answer><answer name="a2" showCorrectness="true">x</answer></p>
+        <p name="p2" showCorrectness="true"><answer name="a3">x</answer><answer name="a4" showCorrectness="false">x</answer></p>
+    </section>
+    <section name="s2">
+        <p><answer name="a5">x</answer></p>
+        <p showCorrectness="false"><answer name="a6">x</answer><answer name="a7" showCorrectness="true">x</answer></p>
+    </section>
+expect:
+    shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer]"
+    references:
+        - { ref: $a1.showCorrectness, value: false }
+        - { ref: $a2.showCorrectness, value: true }
+        - { ref: $a3.showCorrectness, value: true }
+        - { ref: $a4.showCorrectness, value: false }
+        - { ref: $a5.showCorrectness, value: true }
+        - { ref: $a6.showCorrectness, value: false }
+        - { ref: $a7.showCorrectness, value: true }
+        - { ref: $s1.showCorrectness, value: false }
+        - { ref: $p2.showCorrectness, value: true }
+        - { ref: $s2.showCorrectness, value: true }
+expectedFailures:
+    cells:
+        ref: "#3677, #2994"
+        reason: "an answer and a container have no showCorrectness property"
+        fails:
+            - "after the load: $a1.showCorrectness is"
+            - "after the load: $a2.showCorrectness is"
+            - "after the load: $a3.showCorrectness is"
+            - "after the load: $a4.showCorrectness is"
+            - "after the load: $a5.showCorrectness is"
+            - "after the load: $a6.showCorrectness is"
+            - "after the load: $a7.showCorrectness is"
+            - "after the load: $s1.showCorrectness is"
+            - "after the load: $p2.showCorrectness is"
+            - "after the load: $s2.showCorrectness is"
+```
+
+```yaml case
+name: the document's showCorrectness passes through a section and a list item
+doenetML: |
+    <document name="d" showCorrectness="false">
+        <section name="s1" showCorrectness="true">
+            <ol><li><answer name="a1">x</answer></li><li showCorrectness="false"><answer name="a2">x</answer><answer name="a3" showCorrectness="true">x</answer></li></ol>
+        </section>
+        <section name="s2">
+            <ol><li><answer name="a4">x</answer></li><li showCorrectness="true"><answer name="a5">x</answer></li></ol>
+        </section>
+    </document>
+expect:
+    shows: "[answer] [answer] [answer] [answer] [answer]"
+    references:
+        - { ref: $a1.showCorrectness, value: true }
+        - { ref: $a2.showCorrectness, value: false }
+        - { ref: $a3.showCorrectness, value: true }
+        - { ref: $a4.showCorrectness, value: false }
+        - { ref: $a5.showCorrectness, value: true }
+        - { ref: $s1.showCorrectness, value: true }
+        - { ref: $s2.showCorrectness, value: false }
+        - { ref: $d.showCorrectness, value: false }
+expectedFailures:
+    cells:
+        ref: "#3677, #2994"
+        reason: "an answer and a container have no showCorrectness property"
+        fails:
+            - "after the load: $a1.showCorrectness is"
+            - "after the load: $a2.showCorrectness is"
+            - "after the load: $a3.showCorrectness is"
+            - "after the load: $a4.showCorrectness is"
+            - "after the load: $a5.showCorrectness is"
+            - "after the load: $s1.showCorrectness is"
+            - "after the load: $s2.showCorrectness is"
+            - "after the load: $d.showCorrectness is"
+```
+
+```yaml case
+name: the host's flag hides correctness, whatever the author writes
+flags: { showCorrectness: false }
+doenetML: |
+    <section name="s1" showCorrectness="true"><answer name="a1">x</answer><answer name="a2" showCorrectness="true">x</answer></section>
+    <section name="s2"><answer name="a3">x</answer><answer name="a4" showCorrectness="false">x</answer></section>
+expect:
+    shows: "[answer] [answer] [answer] [answer]"
+    references:
+        - { ref: $a1.showCorrectness, value: false }
+        - { ref: $a2.showCorrectness, value: false }
+        - { ref: $a3.showCorrectness, value: false }
+        - { ref: $a4.showCorrectness, value: false }
+        - { ref: $s1.showCorrectness, value: false }
+        - { ref: $s2.showCorrectness, value: false }
+expectedFailures:
+    js:
+        ref: "#3676"
+        reason: "an author's showCorrectness=\"true\" undoes the host's false flag"
+        fails:
+            - "after the load: $a1.showCorrectness is"
+            - "after the load: $a2.showCorrectness is"
+            - "after the load: $s1.showCorrectness is"
+    cells:
+        ref: "#3677"
+        reason: "an answer and a section have no showCorrectness property"
+        fails:
+            - "after the load: $a1.showCorrectness is"
+            - "after the load: $a2.showCorrectness is"
+            - "after the load: $a3.showCorrectness is"
+            - "after the load: $a4.showCorrectness is"
+            - "after the load: $s1.showCorrectness is"
+            - "after the load: $s2.showCorrectness is"
+```
+
+### answer.color-correctness: whether an answer colors its inputs passes down, and is off when correctness isn't shown
+
+**Statement.** `colorCorrectness` says whether an answer colors its inputs by the credit of the
+last submission. Written on a container, it applies to every answer inside it, unless the answer, or
+a container nearer to it, writes its own (INHERITANCE-1.5); with none written, it is `true`. Where
+correctness isn't shown (answer.show-correctness), it is `false`, whatever is written.
+`$a.colorCorrectness` and `$a.showCorrectness` are the values that apply; the core's own records
+of what was written aren't properties, so a reference to one names nothing, an error
+(DIAGNOSTICS-2.1).
+
+```yaml case
+name: a div's and a span's colorCorrectness pass to the answers in them
+doenetML: |
+    <answer name="a1">x</answer>
+    <div name="div" colorCorrectness="false">
+        <answer name="a2">x</answer><answer name="a3" colorCorrectness="true">x</answer>
+        <span name="span" colorCorrectness="true"><answer name="a4">x</answer><answer name="a5" colorCorrectness="false">x</answer></span>
+    </div>
+expect:
+    shows: "[answer] [answer] [answer] [answer] [answer]"
+    references:
+        - { ref: $a1.colorCorrectness, value: true }
+        - { ref: $a2.colorCorrectness, value: false }
+        - { ref: $a3.colorCorrectness, value: true }
+        - { ref: $a4.colorCorrectness, value: true }
+        - { ref: $a5.colorCorrectness, value: false }
+        - { ref: $div.colorCorrectness, value: false }
+        - { ref: $span.colorCorrectness, value: true }
+expectedFailures:
+    cells:
+        ref: "#3677, #2994"
+        reason: "an answer and a container have no colorCorrectness property"
+        fails:
+            - "after the load: $a1.colorCorrectness is"
+            - "after the load: $a2.colorCorrectness is"
+            - "after the load: $a3.colorCorrectness is"
+            - "after the load: $a4.colorCorrectness is"
+            - "after the load: $a5.colorCorrectness is"
+            - "after the load: $div.colorCorrectness is"
+            - "after the load: $span.colorCorrectness is"
+```
+
+```yaml case
+name: the document's colorCorrectness passes to the answers in it
+doenetML: |
+    <document name="d" colorCorrectness="false">
+        <answer name="a1">x</answer><answer name="a2" colorCorrectness="true">x</answer>
+        <section name="s" colorCorrectness="true"><answer name="a3">x</answer><answer name="a4" colorCorrectness="false">x</answer></section>
+    </document>
+expect:
+    shows: "[answer] [answer] [answer] [answer]"
+    references:
+        - { ref: $a1.colorCorrectness, value: false }
+        - { ref: $a2.colorCorrectness, value: true }
+        - { ref: $a3.colorCorrectness, value: true }
+        - { ref: $a4.colorCorrectness, value: false }
+        - { ref: $s.colorCorrectness, value: true }
+        - { ref: $d.colorCorrectness, value: false }
+expectedFailures:
+    cells:
+        ref: "#3677, #2994"
+        reason: "an answer and a container have no colorCorrectness property"
+        fails:
+            - "after the load: $a1.colorCorrectness is"
+            - "after the load: $a2.colorCorrectness is"
+            - "after the load: $a3.colorCorrectness is"
+            - "after the load: $a4.colorCorrectness is"
+            - "after the load: $s.colorCorrectness is"
+            - "after the load: $d.colorCorrectness is"
+```
+
+```yaml case
+name: where correctness isn't shown, no answer colors its inputs
+doenetML: |
+    <answer name="a1" showCorrectness="false">x</answer>
+    <answer name="a2" showCorrectness="false" colorCorrectness="true">x</answer>
+    <section name="s" showCorrectness="false"><answer name="a3">x</answer><answer name="a4" colorCorrectness="true">x</answer></section>
+expect:
+    shows: "[answer] [answer] [answer] [answer]"
+    references:
+        - { ref: $a1.colorCorrectness, value: false }
+        - { ref: $a2.colorCorrectness, value: false }
+        - { ref: $a3.colorCorrectness, value: false }
+        - { ref: $a4.colorCorrectness, value: false }
+        - { ref: $s.colorCorrectness, value: false }
+expectedFailures:
+    cells:
+        ref: "#3677, #2994"
+        reason: "an answer and a container have no colorCorrectness property"
+        fails:
+            - "after the load: $a1.colorCorrectness is"
+            - "after the load: $a2.colorCorrectness is"
+            - "after the load: $a3.colorCorrectness is"
+            - "after the load: $a4.colorCorrectness is"
+            - "after the load: $s.colorCorrectness is"
+```
+
+```yaml case
+name: the settings that apply are properties, and what was written isn't
+doenetML: |
+    <answer name="a" colorCorrectness="false" showCorrectness="false">x</answer>
+    <p><text extend="$a.colorCorrectness"/> <text extend="$a.showCorrectness"/></p>
+    <p><text extend="$a.colorCorrectnessPreliminary"/></p>
+expect:
+    shows: "[answer] false false ⟦⟧"
+    diagnostics:
+        - { level: error, marks: <text extend="$a.colorCorrectnessPreliminary"/> }
+expectedFailures:
+    cells:
+        ref: "#3677"
+        reason: "an answer has no colorCorrectness or showCorrectness property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a.colorCorrectness"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a.showCorrectness"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a.colorCorrectnessPreliminary"'
+```
+
+### answer.submit-label: the check-work button says "Check Work", or "Submit Response" where correctness isn't shown
+
+**Statement.** An answer's check-work button, and a container's, says `Check Work` where
+correctness is shown, and `Submit Response` where it isn't (answer.show-correctness): a
+hand-graded answer's, say. `submitLabel` gives it a label of its own, used either way, and
+`$a.submitLabel` is the label it has. `submitLabelNoCorrectness` is an older spelling of
+`submitLabel`: it means the same, with a warning at it that it is deprecated.
+
+```yaml case
+name: the button's label follows showCorrectness, and an authored one is used either way
+doenetML: |
+    <answer name="a1">x</answer>
+    <answer name="a2" showCorrectness="false">x</answer>
+    <answer name="a3" submitLabel="Go">x</answer>
+    <answer name="a4" submitLabel="Go" showCorrectness="false">x</answer>
+    <problem name="prob" sectionWideCheckWork showCorrectness="false"><answer>x</answer></problem>
+    <p>$a1.submitLabel|$a2.submitLabel|$a3.submitLabel|$a4.submitLabel|$prob.submitLabel</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] Check Work|Submit Response|Go|Go|Submit Response" }
+expectedFailures:
+    cells:
+        ref: "#2991, #2994"
+        reason: "an answer and a problem have no submitLabel property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a1.submitLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a2.submitLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a3.submitLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a4.submitLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$prob.submitLabel"'
+```
+
+```yaml case
+name: a container's button says the same, and an authored label is used either way
+doenetML: |
+    <section name="s1" sectionWideCheckWork><answer>x</answer></section>
+    <section name="s2" sectionWideCheckWork showCorrectness="false"><answer>x</answer></section>
+    <section name="s3" sectionWideCheckWork submitLabel="Go" showCorrectness="false"><answer>x</answer></section>
+    <p>$s1.submitLabel|$s2.submitLabel|$s3.submitLabel</p>
+expect: { shows: "[answer] [answer] [answer] Check Work|Submit Response|Go" }
+expectedFailures:
+    cells:
+        ref: "#2994"
+        reason: "a section has no submitLabel property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s1.submitLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s2.submitLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s3.submitLabel"'
+```
+
+```yaml case
+name: submitLabelNoCorrectness is read as submitLabel, with a warning
+doenetML: <answer name="a" submitLabelNoCorrectness="Guess" showCorrectness="false">x</answer><p>$a.submitLabel</p>
+expect:
+    shows: "[answer] Guess"
+    diagnostics:
+        - { level: warning, marks: submitLabelNoCorrectness="Guess", code: doenet-w0108 }
+expectedFailures:
+    cells:
+        ref: "#2991"
+        reason: "an answer has no submitLabel property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.submitLabel"'
+```
+
+### answer.label: an answer's `<label>` labels the answer, and its one input
+
+**Statement.** A `<label>` written in an answer is the answer's label, `$a.label`, as written, the
+math in it as LaTeX in `\(…\)`; with `labelIsName`, and no `<label>`, the label is the answer's name
+in words (INHERITANCE-1.9). The input an answer adds takes its label, which no case reads yet: that
+input has no name to read it by. The one input written in an
+answer, with no label of its own, takes its `<label>` too (ANSWERS-1.7), whatever its type; a
+label from `labelIsName` is not a `<label>`, and labels no input. An input with a label of its own
+keeps it, and with several inputs none takes the answer's: each is a warning at the `<label>`
+(ANSWERS-1.7). An answer with no input needs no label.
+
+```yaml case
+name: the label is the answer's, as written, or its name with labelIsName
+doenetML: |
+    <answer name="a1"><label>Enter x:</label><award>x</award></answer>
+    <answer name="a2"><label>Enter <m>y</m>:</label><award>y</award></answer>
+    <answer name="enterZ" labelIsName>z</answer>
+    <p>$a1.label</p>
+expect:
+    shows: "[answer] [answer] [answer] Enter x:"
+    references:
+        - { ref: $a1.label, value: "Enter x:" }
+        - { ref: $a2.label, value: 'Enter \(y\):' }
+        - { ref: $enterZ.label, value: enter z }
+expectedFailures:
+    cells:
+        ref: "#3677, #2984"
+        reason: "a label that holds math reads NaN, and a label from labelIsName is not a property"
+        fails:
+            - "after the load: $a2.label is"
+            - "after the load: $enterZ.label is"
+```
+
+```yaml case
+name: the one input written in the answer takes its label, not one from labelIsName
+doenetML: |
+    <answer name="a1"><mathInput name="mi1"/><label>Enter x:</label><award>x</award></answer>
+    <answer name="a2"><mathInput name="mi2"/><label>Enter <m>y</m>:</label><award>y</award></answer>
+    <answer name="enterZ" labelIsName><mathInput name="mi3"/>z</answer>
+expect:
+    shows: "[answer] [answer] [answer]"
+    references:
+        - { ref: $mi1.label, value: "Enter x:" }
+        - { ref: $mi2.label, value: 'Enter \(y\):' }
+        - { ref: $mi3.label, value: "" }
+        - { ref: $enterZ.label, value: enter z }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "an input's label, and a label from labelIsName, are not properties"
+        fails:
+            - "after the load: $mi1.label is"
+            - "after the load: $mi2.label is"
+            - "after the load: $mi3.label is"
+            - "after the load: $enterZ.label is"
+```
+
+```yaml case
+name: a written input of each type takes the answer's label
+doenetML: |
+    <answer name="a1"><label>first</label><mathInput name="in1"/><award>2</award></answer>
+    <answer name="a2"><label>second</label><mathInput name="in2"/></answer>
+    <answer name="a3"><label>third</label><textInput name="in3"/><award>hello</award></answer>
+    <answer name="a4"><label>fourth</label><choiceInput name="in4"><choice credit="1">A</choice><choice>B</choice></choiceInput></answer>
+expect:
+    shows: "[answer] [answer] [answer] [answer]"
+    references:
+        - { ref: $in1.label, value: first }
+        - { ref: $in2.label, value: second }
+        - { ref: $in3.label, value: third }
+        - { ref: $in4.label, value: fourth }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "an input's label is not a property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $in1.label is"
+            - "after the load: $in2.label is"
+            - "after the load: $in3.label is"
+            - "after the load: $in4.label is"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
+```
+
+```yaml case
+name: an input with a label of its own keeps it, and with several inputs none takes the answer's
+doenetML: |
+    <answer><label>the label</label><mathInput name="in"><label>own</label></mathInput><award>2</award></answer>
+    <answer><label>Speed</label><mathInput name="in1"/><mathInput name="in2"/><award><when>$in1 = $in2</when></award></answer>
+expect:
+    shows: "[answer] [answer]"
+    references:
+        - { ref: $in.label, value: own }
+        - { ref: $in1.label, value: "" }
+        - { ref: $in2.label, value: "" }
+    diagnostics:
+        - { level: warning, marks: <label>the label</label>, code: doenet-w0209 }
+        - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "an input's label is not a property"
+        fails:
+            - "after the load: $in1.label is"
+            - "after the load: $in2.label is"
+```
+
+```yaml case
+name: an answer with no input needs no label
+doenetML: |
+    <answer name="a"><label>Hello!</label><award><when>true</when></award></answer>
+    <answer><award><when>true</when></award></answer>
+    <p>$a.label</p>
+expect: { shows: "[answer] [answer] Hello!" }
+```
+
+### answer.focused: an answer is focused while one of its inputs is
+
+**Statement.** `$a.focused` is `true` while one of the answer's inputs has the reader's focus: the
+input it adds, one written in it, or one written elsewhere with `forAnswer` naming it; and `false`
+otherwise, so always for an answer with no input. That an input's focus makes it `true` isn't
+checked yet (a format feature, `a step that focuses an input`).
+
+```yaml case
+name: an answer with no input is never focused
+doenetML: <answer name="a"><award><when>true</when></award></answer><p>$a.focused</p>
+expect: { shows: "[answer] false" }
+expectedFailures:
+    cells:
+        ref: "#3677"
+        reason: "an answer has no focused property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.focused"'
+```
+
+### answer.check-work: a container's check work submits every answer in it
+
+**Statement.** A container with `sectionWideCheckWork` (a `<section>`, a `<problem>`, a `<p>`, an
+`<li>`, an `<ol>` or a `<ul>`, a `<div>`, a `<span>`, the `<document>`) has one check-work button,
+which submits every answer in it, at any level, and only those. `$s.numSubmissions` counts its
+clicks, and the container scores as one part, weighted by what it holds (ANSWERS-1.5). An answer
+in it can still be submitted on its own, by a `<callAction>`, say, and so can a container with check
+work nested in it: such a submission uses none of the container's attempts.
+
+The container's `maxNumAttempts` limits its button: `$s.numAttemptsLeft` counts down from it, the
+answers in it report the same attempts left, and once none is left they are disabled
+(INHERITANCE-1.10) and a click changes nothing. The container counts the attempts, so an answer's
+own `maxNumAttempts` inside it is ignored, with a warning at it, and so is a nested check-work
+container's, with a warning at it: the outer one counts (ANSWERS-1.4). A top-level container's
+`maxNumAttempts` is no warning. A write to the container's `maxNumAttempts` goes where an answer's
+does (answer.max-attempts). The host's `maxNumAttempts` flag caps the button as it caps an answer
+(answer.host-attempts); a container without check work keeps its own limit, and each answer in it
+is capped on its own. On the `<document>`, `documentWideCheckWork` is an older spelling of
+`sectionWideCheckWork`: it means the same, with a warning at it that it is deprecated.
+
+```yaml case
+name: a paragraph's check work submits the answers in it, and only those
+doenetML: |
+    <document name="d">
+        <p name="p1">1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></p>
+        <p name="p2" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></p>
+        <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $p2.numSubmissions</p>
+    </document>
+expect:
+    shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 0 0 0 0 0"
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "2", expect: {} }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - { do: typeMath, name: a4, value: "4", expect: {} }
+    - do: submit
+      name: a1
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 0 0 0"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+    - do: submit
+      name: p2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 0 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 0.6666666666666666 }
+    - do: submit
+      name: a2
+      expect:
+          shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 6 (submit): Error: the cells bridge has no renderer action p.submitAllAnswers"
+```
+
+```yaml case
+name: a list item's check work submits the answers in it, and only those
+doenetML: |
+    <ol>
+        <li>1: <answer name="a1">1</answer></li>
+        <li name="li" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li>
+    </ol>
+    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $li.numSubmissions</p>
+expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - { do: typeMath, name: a4, value: "4", expect: {} }
+    - do: submit
+      name: li
+      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 4 (submit): Error: the cells bridge has no renderer action li.submitAllAnswers"
+```
+
+```yaml case
+name: an ordered list's check work submits the answers in it, and only those
+doenetML: |
+    <ol><li>1: <answer name="a1">1</answer></li></ol>
+    <ol name="ol" sectionWideCheckWork><li>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li></ol>
+    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $ol.numSubmissions</p>
+expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - { do: typeMath, name: a4, value: "4", expect: {} }
+    - do: submit
+      name: ol
+      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 4 (submit): Error: the cells bridge has no renderer action ol.submitAllAnswers"
+```
+
+```yaml case
+name: an unordered list's check work submits the answers in it, and only those
+doenetML: |
+    <ul><li>1: <answer name="a1">1</answer></li></ul>
+    <ul name="ul" sectionWideCheckWork><li>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></li></ul>
+    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $ul.numSubmissions</p>
+expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - { do: typeMath, name: a4, value: "4", expect: {} }
+    - do: submit
+      name: ul
+      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 4 (submit): Error: the cells bridge has no renderer action ul.submitAllAnswers"
+```
+
+```yaml case
+name: a span's check work submits the answers in it, and only those
+doenetML: |
+    <p><span>1: <answer name="a1">1</answer></span> <span name="sp" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></span></p>
+    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $sp.numSubmissions</p>
+expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - { do: typeMath, name: a4, value: "4", expect: {} }
+    - do: submit
+      name: sp
+      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 4 (submit): Error: the cells bridge has no renderer action span.submitAllAnswers"
+```
+
+```yaml case
+name: a div's check work submits the answers in it, and only those
+doenetML: |
+    <div>1: <answer name="a1">1</answer></div>
+    <div name="dv" sectionWideCheckWork>3: <answer name="a3">3</answer>, 4: <answer name="a4">4</answer></div>
+    <p>$a1.creditAchieved $a3.creditAchieved $a4.creditAchieved $dv.numSubmissions</p>
+expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 0 0 0" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - { do: typeMath, name: a4, value: "4", expect: {} }
+    - do: submit
+      name: dv
+      expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 4 (submit): Error: the cells bridge has no renderer action div.submitAllAnswers"
+```
+
+```yaml case
+name: a problem's check work submits the answers in it, and only those
+doenetML: |
+    <problem name="prob" sectionWideCheckWork>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></problem>
+    <p>3: <answer name="a3">3</answer></p>
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $prob.numSubmissions</p>
+expect: { shows: "1: [answer], 2: [answer] 3: [answer] 0 0 0 0" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - do: submit
+      name: prob
+      expect: { shows: "1: [answer], 2: [answer] 3: [answer] 1 0 0 1" }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 3 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
+```
+
+```yaml case
+name: an answer in it submitted on its own uses none of the container's attempts
+doenetML: |
+    <section name="s" sectionWideCheckWork maxNumAttempts="1"><answer name="a">x</answer><answer name="b">y</answer></section>
+    <callAction name="submitA" target="$a" actionName="submitAnswer"/>
+    <p>$a.creditAchieved $a.numSubmissions $b.numSubmissions | $s.numSubmissions $s.numAttemptsLeft $a.numAttemptsLeft</p>
+expect: { shows: "[answer] [answer] 0 0 0 | 0 1 1" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: click, name: submitA, expect: { shows: "[answer] [answer] 1 1 0 | 0 1 1" } }
+```
+
+```yaml case
+name: a check work nested in it, submitted on its own, uses none of its attempts
+doenetML: |
+    <section name="outer" sectionWideCheckWork maxNumAttempts="2"><section name="inner" sectionWideCheckWork><answer name="a">x</answer></section></section>
+    <callAction name="submitInner" target="$inner" actionName="submitAllAnswers"/>
+    <p>$a.creditAchieved $inner.numSubmissions $outer.numSubmissions | $outer.numAttemptsLeft $inner.numAttemptsLeft $a.numAttemptsLeft</p>
+expect: { shows: "[answer] 0 0 0 | 2 2 2" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - do: click
+      name: submitInner
+      expect: { shows: "[answer] 1 1 0 | 2 2 2" }
+```
+
+```yaml case
+name: the container's maxNumAttempts limits its button, and disables its answers when none is left
+doenetML: |
+    <section name="s" sectionWideCheckWork maxNumAttempts="2"><answer name="a1">1</answer><answer name="a2">2</answer></section>
+    <p>$s.numAttemptsLeft $a1.numAttemptsLeft $a2.numAttemptsLeft $s.numSubmissions $a1.creditAchieved $a1.disabled $a2.disabled</p>
+expect: { shows: "[answer] [answer] 2 2 2 0 0 false false" }
+steps:
+    - { do: typeMath, name: a1, value: "3", expect: {} }
+    - { do: submit, name: s, expect: { shows: "[answer] [answer] 1 1 1 1 0 false false" } }
+    - { do: typeMath, name: a1, value: "4", expect: {} }
+    - { do: submit, name: s, expect: { shows: "[answer] [answer] 0 0 0 2 0 true true" } }
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: submit, name: s, expect: { shows: "[answer] [answer] 0 0 0 2 0 true true" } }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 2 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
+```
+
+```yaml case
+name: an answer's own maxNumAttempts inside check work is ignored, with a warning at it
+doenetML: |
+    <section name="s" sectionWideCheckWork><section><answer name="a" maxNumAttempts="1">x</answer></section></section>
+    <p>$a.numAttemptsLeft $a.numSubmissions $a.disabled</p>
+expect:
+    shows: "[answer] ∞ 0 false"
+    diagnostics:
+        - { level: warning, marks: maxNumAttempts="1", code: doenet-w0070 }
+steps:
+    - do: typeMath
+      name: a
+      value: y
+      expect:
+          diagnostics:
+              - { level: warning, marks: maxNumAttempts="1", code: doenet-w0070 }
+    - do: submit
+      name: s
+      expect:
+          diagnostics:
+              - { level: warning, marks: maxNumAttempts="1", code: doenet-w0070 }
+    - do: typeMath
+      name: a
+      value: z
+      expect:
+          diagnostics:
+              - { level: warning, marks: maxNumAttempts="1", code: doenet-w0070 }
+    - do: submit
+      name: s
+      expect:
+          shows: "[answer] ∞ 2 false"
+          diagnostics:
+              - { level: warning, marks: maxNumAttempts="1", code: doenet-w0070 }
+expectedFailures:
+    cells:
+        ref: "#3678, #3675"
+        reason: "no warning at the ignored maxNumAttempts, and the adapter doesn't translate the container's button"
+        fails:
+            - 'after the load: no warning at "maxNumAttempts=\"1\""'
+            - 'after step 1 (typeMath): no warning at "maxNumAttempts=\"1\""'
+            - "after step 2 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
+```
+
+```yaml case
+name: a nested check work's maxNumAttempts is ignored, with a warning at it, and the outer one counts
+doenetML: |
+    <section name="outer" sectionWideCheckWork maxNumAttempts="2"><section name="inner" sectionWideCheckWork maxNumAttempts="5"><answer name="a">x</answer></section></section>
+    <p>$outer.numAttemptsLeft $inner.numAttemptsLeft $a.numAttemptsLeft</p>
+expect:
+    shows: "[answer] 2 2 2"
+    diagnostics:
+        - { level: warning, marks: maxNumAttempts="5", code: doenet-w0081 }
+steps:
+    - do: typeMath
+      name: a
+      value: y
+      expect:
+          diagnostics:
+              - { level: warning, marks: maxNumAttempts="5", code: doenet-w0081 }
+    - do: submit
+      name: outer
+      expect:
+          shows: "[answer] 1 1 1"
+          diagnostics:
+              - { level: warning, marks: maxNumAttempts="5", code: doenet-w0081 }
+expectedFailures:
+    cells:
+        ref: "#3678, #3675"
+        reason: "no warning at the ignored maxNumAttempts, and the adapter doesn't translate the container's button"
+        fails:
+            - 'after the load: no warning at "maxNumAttempts=\"5\""'
+            - 'after step 1 (typeMath): no warning at "maxNumAttempts=\"5\""'
+            - "after step 2 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
+```
+
+```yaml case
+name: a top-level container's maxNumAttempts is no warning
+doenetML: <section name="s" sectionWideCheckWork maxNumAttempts="3"><answer>1</answer></section><p>$s.numAttemptsLeft</p>
+expect: { shows: "[answer] 3" }
+```
+
+```yaml case
+name: a write to a container's maxNumAttempts goes to its attribute, or is stored
+doenetML: |
+    <section name="withAttr" sectionWideCheckWork maxNumAttempts="3"><answer>1</answer></section>
+    <section name="noAttr" sectionWideCheckWork><answer>1</answer></section>
+    <updateValue name="uv1" target="$withAttr.maxNumAttempts" newValue="1"/>
+    <updateValue name="uv2" target="$noAttr.maxNumAttempts" newValue="2.5" type="number"/>
+    <p>$withAttr.maxNumAttempts $withAttr.numAttemptsLeft $noAttr.maxNumAttempts $noAttr.numAttemptsLeft</p>
+expect: { shows: "[answer] [answer] 3 3 ∞ ∞" }
+steps:
+    - { do: click, name: uv1, expect: { shows: "[answer] [answer] 1 1 ∞ ∞" } }
+    - { do: click, name: uv2, expect: { shows: "[answer] [answer] 1 1 3 3" } }
+expectedFailures:
+    cells:
+        ref: "#3678"
+        reason: "a write to maxNumAttempts with no attribute changes nothing, with w0223"
+        fails:
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$noAttr.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
+```
+
+```yaml case
+name: the host's flag caps a container's check work, and an answer outside one on its own
+flags: { maxNumAttempts: 2 }
+doenetML: |
+    <section name="s" sectionWideCheckWork><answer name="a1">1</answer><answer name="a2">2</answer></section>
+    <section name="capped" sectionWideCheckWork maxNumAttempts="1"><answer name="b">1</answer></section>
+    <section name="plain"><answer name="c">1</answer></section>
+    <p>$s.maxNumAttempts $s.numAttemptsLeft $a1.numAttemptsLeft | $capped.maxNumAttempts $b.numAttemptsLeft | $plain.maxNumAttempts $plain.numAttemptsLeft $c.numAttemptsLeft | $s.numSubmissions $a1.disabled $a2.disabled</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 2 2 2 | 1 1 | ∞ ∞ 2 | 0 false false" }
+steps:
+    - { do: typeMath, name: a1, value: "3", expect: {} }
+    - { do: submit, name: s, expect: {} }
+    - { do: typeMath, name: a1, value: "4", expect: {} }
+    - { do: submit, name: s, expect: {} }
+    - { do: typeMath, name: a1, value: "5", expect: {} }
+    - do: submit
+      name: s
+      expect: { shows: "[answer] [answer] [answer] [answer] 2 0 0 | 1 1 | ∞ ∞ 2 | 2 true true" }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter drops the host's maxNumAttempts flag and doesn't translate a container's check-work button"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
+```
+
+```yaml case
+name: documentWideCheckWork is read as sectionWideCheckWork, with a warning
+doenetML: <document name="d" documentWideCheckWork><answer name="a1">1</answer><answer name="a2">2</answer><p>$d.sectionWideCheckWork $d.numSubmissions $a1.creditAchieved $a2.creditAchieved</p></document>
+expect:
+    shows: "[answer] [answer] true 0 0 0"
+    diagnostics:
+        - { level: warning, marks: documentWideCheckWork, code: doenet-w0108 }
+steps:
+    - do: typeMath
+      name: a1
+      value: "1"
+      expect:
+          diagnostics:
+              - { level: warning, marks: documentWideCheckWork, code: doenet-w0108 }
+    - do: submit
+      name: d
+      expect:
+          shows: "[answer] [answer] true 1 1 0"
+          diagnostics:
+              - { level: warning, marks: documentWideCheckWork, code: doenet-w0108 }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate the document's check-work button"
+        fails:
+            - "after step 2 (submit): Error: the cells bridge has no renderer action document.submitAllAnswers"
+```
+
+### answer.weight: an answer's `weight` weighs its credit among the parts around it
+
+**Statement.** An answer counts as one part of the score of the container around it that
+aggregates, or of the document, weighted by its `weight`, 1 by default (ANSWERS-1.5): with weight
+2 it counts twice as much as an answer of weight 1. An answer of weight 0 counts for nothing: a
+container whose answers all weigh 0 has nothing to score, and full credit, whatever is submitted.
+
+```yaml case
+name: an answer of weight 2 counts twice as much
+doenetML: |
+    <document name="d">
+        <answer name="a1" weight="2">2</answer>
+        <answer name="a2">3</answer>
+        <p>$a1.creditAchieved $a2.creditAchieved $d.creditAchieved</p>
+    </document>
+expect: { shows: "[answer] [answer] 0 0 0" }
+steps:
+    - { do: typeMath, name: a2, value: "3", expect: {} }
+    - do: submit
+      name: a2
+      expect: { shows: "[answer] [answer] 0 1 0.333" }
+    - { do: typeMath, name: a1, value: "2", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "[answer] [answer] 1 1 1" } }
+```
+
+```yaml case
+name: an answer of weight 0 beside a weighted one counts for nothing
+doenetML: |
+    <p name="p" sectionWideCheckWork>1: <answer name="a1">1</answer>, 2: <answer name="a2" weight="0">2</answer></p>
+    <p>$p.creditAchieved</p>
+expect: { shows: "1: [answer], 2: [answer] 0" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "999", expect: {} }
+    - { do: submit, name: p, expect: { shows: "1: [answer], 2: [answer] 1" } }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 3 (submit): Error: the cells bridge has no renderer action p.submitAllAnswers"
+```
+
+```yaml case
+name: a container whose answers all weigh 0 has full credit, whatever is submitted
+doenetML: |
+    <document name="d" sectionWideCheckWork>
+        <problem name="prob">1: <answer name="a1" weight="0">1</answer>, 2: <answer name="a2" weight="0">2</answer></problem>
+        <p>$prob.creditAchieved $d.creditAchieved</p>
+    </document>
+expect: { shows: "1: [answer], 2: [answer] 1 1" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "999", expect: {} }
+    - { do: submit, name: d, expect: { shows: "1: [answer], 2: [answer] 1 1" } }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate the document's check-work button"
+        fails:
+            - "after step 3 (submit): Error: the cells bridge has no renderer action document.submitAllAnswers"
+```

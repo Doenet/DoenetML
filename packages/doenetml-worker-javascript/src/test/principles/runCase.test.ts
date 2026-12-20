@@ -573,6 +573,136 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 }
             });
 
+            it("a case's flags reach the core, at the load, a reload and a load step", async () => {
+                /** `x` typed into `mi` after the load (and again after a
+                 * reload), with the host's `flags`, claimed to show
+                 * `claimed`. Under `readOnly` the document refuses every
+                 * change a reader asks for, on both cores. */
+                const typed = (
+                    flags: RunnableCase["flags"],
+                    claimed: string,
+                ): Promise<string> =>
+                    failures(
+                        {
+                            doenetML: '<mathInput name="mi"/><p>$mi</p>',
+                            flags,
+                            expect: { shows: "[] ＿" },
+                            steps: [
+                                {
+                                    do: "typeMath",
+                                    name: "mi",
+                                    value: "x",
+                                    expect: { shows: claimed },
+                                },
+                                { do: "reload", expect: {} },
+                                {
+                                    do: "typeMath",
+                                    name: "mi",
+                                    value: "x",
+                                    expect: { shows: claimed },
+                                },
+                                { do: "load", expect: {} },
+                                {
+                                    do: "typeMath",
+                                    name: "mi",
+                                    value: "x",
+                                    expect: { shows: claimed },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(await typed({ readOnly: true }, "[] ＿")).eq("");
+                expect(await typed(undefined, "[x] x")).eq("");
+                // a flag that never reached the core: the value is taken
+                expect(await typed(undefined, "[] ＿")).toMatch(
+                    /^after step 1 \(typeMath\): shows "\[x\][^"]*x"/,
+                );
+                // the flag is lost at the reload and at the load: the second
+                // and third entries are taken
+                expect(await typed({ readOnly: true }, "[x] x")).toMatch(
+                    /^after step 1 \(typeMath\): shows "\[\][^"]*＿", expected "\[x\] x"\nafter step 3 \(typeMath\): shows "\[\][^"]*＿", expected "\[x\] x"\nafter step 5 \(typeMath\): shows "\[\][^"]*＿", expected "\[x\] x"$/,
+                );
+            });
+
+            it.runIf(core === "js")(
+                "a submit naming a matching clicks its own check-work button",
+                async () => {
+                    /** The matching `m`, with nothing matched, submitted,
+                     * its submissions claimed `claimed`. A matching is
+                     * graded as one, as an answer is: its button is its
+                     * own. */
+                    const submitted = (claimed: number): Promise<string> =>
+                        failures(
+                            {
+                                doenetML:
+                                    '<matching name="m"><premise>A</premise><response>1</response></matching>',
+                                expect: {},
+                                steps: [
+                                    {
+                                        do: "submit",
+                                        name: "m",
+                                        expect: {
+                                            references: [
+                                                {
+                                                    ref: "$m.numSubmissions",
+                                                    value: claimed,
+                                                },
+                                            ],
+                                        },
+                                    },
+                                ],
+                            },
+                            core,
+                        );
+                    expect(await submitted(1)).eq("");
+                    expect(await submitted(0)).toMatch(
+                        /^after step 1 \(submit\): \$m\.numSubmissions is \[1\], expected 0$/,
+                    );
+                },
+            );
+
+            it("a submit naming a container clicks its check-work button", async () => {
+                /** `x` typed into `a`, whose right response is `x`, then
+                 * the check-work button of the section `s` clicked, with
+                 * `a`'s credit claimed `claimed`. */
+                const checked = (claimed: number): Promise<string> =>
+                    failures(
+                        {
+                            doenetML:
+                                '<section name="s" sectionWideCheckWork><answer name="a">x</answer><answer name="b">y</answer></section>',
+                            expect: credit(0),
+                            steps: [
+                                {
+                                    do: "typeMath",
+                                    name: "a",
+                                    value: "x",
+                                    expect: credit(0),
+                                },
+                                {
+                                    do: "submit",
+                                    name: "s",
+                                    expect: credit(claimed),
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                if (core === "js") {
+                    expect(await checked(1)).eq("");
+                    expect(await checked(0)).toMatch(
+                        /^after step 2 \(submit\): \$a\.creditAchieved is \[1\], expected 0$/,
+                    );
+                } else {
+                    // The core API's adapter doesn't translate the
+                    // container's button yet (#3675): the step is sent as
+                    // `submitAllAnswers`, which it refuses.
+                    expect(await checked(1)).toMatch(
+                        /^after step 2 \(submit\): Error: .*section\.submitAllAnswers/,
+                    );
+                }
+            });
+
             it("a step naming a component the document doesn't have", async () => {
                 const step = (name: string) =>
                     failures(
