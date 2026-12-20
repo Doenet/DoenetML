@@ -52,9 +52,10 @@ const OPAQUE = new Set(["answer"]);
  * An operator is one (`<variance>`, `<and>`, `<pluralize>`): the cores name
  * its element by its tag and send its value as a math's, a boolean's or a
  * text's. A function is one too (`<function>`, `<derivative>`), sent as a
- * math is: its formula. Every element the prototype's renderer map draws in
- * text as a value (a math, a number, a boolean, a text, an angle or a point)
- * is here, or in `NOT_VALUES` (`shows.test.ts` checks it). */
+ * math is: its formula (the cells core sends a `<function>` with none,
+ * #3645, so it is a blank). Every element the prototype's renderer map
+ * draws in text as a value (a math, a number, a boolean, a text, an angle
+ * or a point) is here, or in `NOT_VALUES` (`shows.test.ts` checks it). */
 export const VALUES = new Set([
     "math",
     "matrix",
@@ -109,9 +110,9 @@ export const VALUES = new Set([
     "wrapFunctionPeriodic",
     // Other math: an interval, a set of reals, the math an element is
     // written as (a line outside a graph is its equation, a substitute
-    // over math is its result, a system of ODEs and its right-hand side
-    // are its equations), and a tuple (the cells core's iterate of a
-    // `<functionIterates>`).
+    // over math is its result, a system of ODEs is its equations and a
+    // right-hand side its formula), and a tuple (the cells core's iterate
+    // of a `<functionIterates>`).
     "interval",
     "subsetOfReals",
     "line",

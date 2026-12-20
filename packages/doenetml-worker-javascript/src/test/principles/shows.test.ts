@@ -110,9 +110,9 @@ describe("shows", () => {
         // What each core sends under these names (#3590): the JavaScript
         // core a function, an interval, a set of reals, a system of ODEs and
         // the chemistry tags under their own names; the cells core a line
-        // outside a graph, a substitute and a tuple. Each with the `latex`
-        // its renderer typesets, or none for a function the cells core
-        // doesn't draw.
+        // outside a graph, a substitute and a tuple. Each with a `latex` of
+        // the kind it sends (the JavaScript core sends `＿` for a clamp or a
+        // periodic wrap function).
         const sent: [string, string][] = [
             ["function", "x^{2}"],
             ["piecewiseFunction", "x"],
