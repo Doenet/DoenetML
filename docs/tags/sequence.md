@@ -42,7 +42,8 @@ numbers from 1 to 10. What isn't written is found from what is:
 - With all four written, `from`, `to` and `step` decide, and `length` is ignored, with a warning at
   `length` (DIAGNOSTICS-2.8, an attribute that overspecifies).
 - A `length` that isn't a whole number is rounded to the nearest one, written or read from a value,
-  as an integer attribute is (ATTRIBUTES-1.1): `length="2.5"` gives 3 values.
+  as an integer attribute is (ATTRIBUTES-1.1): `length="2.5"` gives 3 values, and `length="-0.4"`
+  rounds to 0, no values.
 
 How many values there are, where floating point leaves a count just short of a whole number, is
 CHOICES-2.5's rule. A parameter may be an expression, written or through references, and a
@@ -164,18 +165,19 @@ doenetML: |
     <p>a<sequence length="2.5"/>b</p>
     <p>c<sequence length="3.4"/>d</p>
     <p>e<sequence from="1" to="2" length="2.5"/>f</p>
+    <p>i<sequence length="-0.4"/>j</p>
     <mathInput name="n" prefill="2"/><p>g<sequence length="$n"/>h</p>
-expect: { shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f [2] g1, 2h" }
+expect: { shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f ij [2] g1, 2h" }
 steps:
     - do: typeMath
       name: n
       value: "2.5"
-      expect: { shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f [2.5] g1, 2, 3h" }
+      expect: { shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f ij [2.5] g1, 2, 3h" }
     - do: typeMath
       name: n
       value: "-1"
       expect:
-          shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f [-1] gh"
+          shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f ij [-1] gh"
           diagnostics:
               - { level: info, marks: length="$n" }
 expectedFailures:
@@ -204,8 +206,14 @@ letters are `a` to `j`. The values are lowercase, or uppercase when `from` is, w
 `to`; with no `from`, they take the case of `to`. A sequence of letters never goes before `a`,
 counted down from `from` or back from `to`: it has fewer values instead. Its step is a whole
 number: a `step` written that isn't is rounded to the nearest one, as an integer attribute is
-(ATTRIBUTES-1.1), and a step worked out from `from`, `to` and `length` is rounded down, so the
-values may stop short of `to` (`from="a" to="d" length="3"` is `a, b, c`).
+(ATTRIBUTES-1.1), and a step worked out from `from`, `to` and `length` is rounded toward zero, so the
+values never pass `to` and may stop short of it (`from="a" to="d" length="3"` is `a, b, c`, and
+`from="q" to="c" length="5"` is `q, n, k, h, e`). Where that rounding makes a step of 0 from one that
+isn't (`from="a" to="b" length="4"`: no whole step spaces 4 letters from `a` to `b`), the `length`
+can't be honored: it is an error at `length`, and the sequence is made as if it weren't written
+(DIAGNOSTICS-2.8); read from a value that can change, the sequence shows nothing, with an info at
+`length` (DIAGNOSTICS-2.2). A step of exactly 0 is kept: `from="a" to="a" length="4"` is
+`a, a, a, a`.
 
 ```yaml case
 name: with nothing written, the letters a to j
@@ -258,17 +266,86 @@ expectedFailures:
 
 ```yaml case
 # Pinning: both cores round a step worked out from from, to and length down today, and #3792
-# decided to keep it: the values stop short of to.
-name: a letters step worked out from from, to and length is rounded down
+# decided to keep it when counting up (toward zero): the values stop short of to.
+name: counting up, a letters step worked out from from, to and length is rounded down
 doenetML: <p><sequence type="letters" from="c" to="Q" length="5"/></p><p><sequence type="letters" from="a" to="d" length="3"/></p>
 expect: { shows: "c, f, i, l, o a, b, c" }
 ```
 
 ```yaml case
+name: counting down, a letters step worked out from from, to and length is rounded toward zero, never passing to
+doenetML: <p><sequence type="letters" from="q" to="c" length="5"/></p><p><sequence type="letters" from="Q" to="b" length="3"/></p>
+expect: { shows: "q, n, k, h, e Q, J, C" }
+expectedFailures:
+    js:
+        ref: "#3862"
+        reason: "the step is rounded toward minus infinity, so the values pass to: q, m, i, e, a and Q, I, A"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3862"
+        reason: "the step is rounded toward minus infinity, so the values pass to: q, m, i, e, a and Q, I, A"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.8, DIAGNOSTICS-2.2]
+name: a length no whole letters step can honor is an error at length, or an info when read from a value
+doenetML: |
+    <p>x<sequence type="letters" from="a" to="b" length="4"/>y</p>
+    <p><sequence type="letters" from="a" to="a" length="4"/></p>
+    <mathInput name="n" prefill="2"/><p>z<sequence type="letters" from="a" to="b" length="$n"/>w</p>
+expect:
+    shows: "xa, b⟦⟧y a, a, a, a [2] za, bw"
+    diagnostics:
+        - { level: error, marks: length="4" }
+steps:
+    - do: typeMath
+      name: n
+      value: "4"
+      expect:
+          shows: "xa, b⟦⟧y a, a, a, a [4] zw"
+          diagnostics:
+              - { level: error, marks: length="4" }
+              - { level: info, marks: length="$n" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "xa, b⟦⟧y a, a, a, a [2] za, bw"
+          diagnostics:
+              - { level: error, marks: length="4" }
+expectedFailures:
+    js:
+        ref: "#3862"
+        reason: "the step rounds to 0, giving a, a, a, a, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "length=\"4\""'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "length=\"4\""'
+            - 'after step 1 (typeMath): no info at "length=\"$n\""'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no error at "length=\"4\""'
+    cells:
+        ref: "#3862"
+        reason: "the step rounds to 0, giving a, a, a, a (and blanks from a value), with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "length=\"4\""'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "length=\"4\""'
+            - 'after step 1 (typeMath): no info at "length=\"$n\""'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no error at "length=\"4\""'
+```
+
+```yaml case
 principle: ATTRIBUTES-1.1
 name: a written letters step that isn't whole is rounded to the nearest whole number
-doenetML: <p><sequence type="letters" from="a" to="i" step="1.5"/></p><p><sequence type="letters" from="a" step="2.4" length="3"/></p>
-expect: { shows: "a, c, e, g, i a, c, e" }
+doenetML: <p><sequence type="letters" from="a" to="i" step="1.5"/></p><p><sequence type="letters" from="a" step="2.4" length="3"/></p><p><sequence type="letters" from="i" step="-1.5" length="4"/></p>
+expect: { shows: "a, c, e, g, i a, c, e i, h, g, f" }
 expectedFailures:
     js:
         ref: "#3862"
@@ -282,6 +359,7 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"a\" to=\"i\" step=\"1.5\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"a\" step=\"2.4\"'
+            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"i\" step=\"-1.5\"'
 ```
 
 ### sequence.math: `type="math"` counts in maths
