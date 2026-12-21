@@ -181,7 +181,7 @@ Select a new page variant from the pulldown menu at the top of the
 editor to see different variants of the document.
 
 A `<select>{:dn}` that picks several, as this one does, is reached by index:
-`$roll.firstDie`, with no index, names nothing, and DoenetML reports it, suggesting
+`$roll.firstDie`, with no index, names nothing: it is an error that suggests
 `$roll[1].firstDie`. A name or a property after it is the `<select>{:dn}`'s own,
 such as `numItems`. A `<select>{:dn}` that picks one stands for its pick, so a name
 after it, such as `$s.firstDie`, is that pick's, when every `<option>{:dn}`

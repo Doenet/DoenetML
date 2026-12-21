@@ -927,8 +927,10 @@ shown after the `<math>{:dn}`.
 
 Where what a property follows is decided only as the document runs, such as a
 property after a `<conditionalContent>{:dn}` or a `<select>{:dn}` that picks one,
-a property that what some case (or option) holds lacks is a warning instead, decided
-when the document loads, and shows `＿` while that case is shown. After a
+where every case (or option) holds one component, a property that some case's
+component lacks is a warning instead, decided when the document loads, and
+shows `＿` while that case is shown; where a case holds several components, a
+property after it is an error, decided when the document loads. After a
 `<group>{:dn}` or an iteration of a `<repeat>{:dn}`, what a property follows is
 decided when the document loads: a property the one component it holds doesn't
 have is an error, as is a property after one holding several (see

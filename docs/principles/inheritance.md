@@ -1781,6 +1781,34 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: REFERENCES-1.9
+name: fixed written on a group's extend fixes what it shows; the source still moves it
+doenetML: |
+    <graph><group name="g"><point name="A">(1,2)</point></group></graph>
+    <graph><group extend="$g" fixed name="g2"/></graph>
+expect:
+    shows: "[graph: point] [graph: point]"
+    renders:
+        A: { coords: [1, 2], movable: true }
+        g2.A: { coords: [1, 2], movable: false }
+steps:
+    - do: drag
+      name: g2.A
+      to: [5, 6]
+      expect:
+          renders:
+              A: { coords: [1, 2] }
+              g2.A: { coords: [1, 2] }
+    - do: drag
+      name: A
+      to: [3, 4]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g2.A: { coords: [3, 4] }
+```
+
+```yaml case
 name: hide on a repeat hides every iteration, which still follow the for
 doenetML: |
     <booleanInput name="h"/><mathInput name="n" prefill="2"/>
@@ -2352,6 +2380,49 @@ steps:
 ```
 
 ```yaml case
+name: fixed="false" on an extend of a fixed group's extend can't unfix what it shows
+doenetML: |
+    <graph><group name="g"><point name="A">(1,2)</point></group></graph>
+    <graph><group extend="$g" fixed name="g2"/></graph>
+    <graph><group extend="$g2" fixed="false" name="g3"/></graph>
+expect:
+    renders:
+        g3.A: { coords: [1, 2], movable: false }
+    references:
+        - { ref: $g3.A.fixed, value: true }
+steps:
+    - do: drag
+      name: g3.A
+      to: [7, 8]
+      expect:
+          renders:
+              A: { coords: [1, 2] }
+              g3.A: { coords: [1, 2] }
+    - do: drag
+      name: A
+      to: [3, 4]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g3.A: { coords: [3, 4] }
+expectedFailures:
+    js:
+        ref: "#3204"
+        reason: "the point in g3 reports fixed false, is drawn movable, and a drag of it moves the source"
+        fails:
+            - "after the load: renders g3.A: movable"
+            - "after the load: $g3.A.fixed is"
+            - "after step 1 (drag): renders A: coords"
+            - "after step 1 (drag): renders g3.A: coords"
+    cells:
+        ref: "#3204"
+        reason: "the point in g3 reports fixed false and is drawn movable; the drag is refused"
+        fails:
+            - "after the load: renders g3.A: movable"
+            - "after the load: $g3.A.fixed is"
+```
+
+```yaml case
 name: a reference to a repeat's index stays fixed, even written fixed false
 doenetML: |
     <repeatForSequence name="r" length="2" indexName="i"><number extend="$i" name="ind" fixed="false" /><mathInput name="mi">$ind</mathInput></repeatForSequence>
@@ -2475,6 +2546,39 @@ expect: { shows: b }
 ```
 
 ```yaml case
+name: a text made from a conditional is hidden with it, as the conditional's hide changes
+doenetML: |
+    <booleanInput name="h" />
+    <mathInput name="n" />
+    <p>a: <conditionalContent hide="$h" name="cc">
+        <case condition="$n < 0"><text>dog</text></case>
+        <else><text>mouse</text></else>
+    </conditionalContent></p>
+    <p>a1: <text extend="$cc" /></p>
+expect: { shows: "[false] [] a: mouse a1: mouse" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true] [] a: a1:" }
+    - do: typeMath
+      name: n
+      value: "-3"
+      expect: { shows: "[true] [-3] a: a1:" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] [-3] a: dog a1: dog" }
+expectedFailures:
+    cells:
+        ref: "#3871"
+        reason: "a tag made from a hidden conditional doesn't take its hide, and shows what the case shows"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (typeMath): shows"
+```
+
+```yaml case
 name: a property of a hidden component is shown
 doenetML: <text name="t" hide>a</text><p>$t.value</p>
 expect: { shows: a }
@@ -2570,6 +2674,59 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled><mathInput'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<section disabled><mathInput'
+```
+
+```yaml case
+principle: [INHERITANCE-1.5, INHERITANCE-1.7]
+name: disabled written on a group's extend; disabled="false" on an extend of that, or on a copy of it, decides
+doenetML: |
+    <group name="g"><textInput name="ti" prefill="hello"/><text extend="$ti.value"/></group>
+    <group extend="$g" disabled name="g2"/>
+    <group extend="$g2" disabled="false" name="g3"/>
+    <group copy="$g2" disabled="false" name="g4"/>
+expect: { shows: "[hello] hello [hello] hello [hello] hello [hello] hello" }
+steps:
+    - do: typeText
+      name: g2.ti
+      value: nope
+      expect: { shows: "[hello] hello [hello] hello [hello] hello [hello] hello" }
+    - do: typeText
+      name: g.ti
+      value: bye
+      expect: { shows: "[bye] bye [bye] bye [bye] bye [hello] hello" }
+    - do: typeText
+      name: g3.ti
+      value: this
+      expect: { shows: "[this] this [this] this [this] this [hello] hello" }
+    - do: typeText
+      name: g4.ti
+      value: that
+      expect: { shows: "[this] this [this] this [this] this [that] that" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <group>: errors, and typing into g2.ti goes through"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 3 (typeText): shows"
+            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 4 (typeText): shows"
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
 ```
 
 ```yaml case
@@ -2794,6 +2951,229 @@ expectedFailures:
         fails:
             - "after the load: renders XF: movable"
             - "after the load: $XF.fixLocation is"
+```
+
+
+```yaml case
+principle: COPIES-2.1
+name: a copy of a fixed group's extend is fixed, and unlinked; with fixed="false" written on it, it drags on its own
+doenetML: |
+    <graph><group name="g"><point name="A">(1,2)</point></group></graph>
+    <graph><group extend="$g" fixed name="g2"/></graph>
+    <graph><group copy="$g2" name="g3"/></graph>
+    <graph><group copy="$g2" fixed="false" name="g4"/></graph>
+expect:
+    renders:
+        g3.A: { coords: [1, 2], movable: false }
+        g4.A: { coords: [1, 2], movable: true }
+steps:
+    - do: drag
+      name: A
+      to: [3, 4]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g2.A: { coords: [3, 4] }
+              g3.A: { coords: [1, 2] }
+              g4.A: { coords: [1, 2] }
+    - do: drag
+      name: g3.A
+      to: [5, 6]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g3.A: { coords: [1, 2] }
+    - do: drag
+      name: g4.A
+      to: [9, 0]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g2.A: { coords: [3, 4] }
+              g3.A: { coords: [1, 2] }
+              g4.A: { coords: [9, 0] }
+expectedFailures:
+    cells:
+        ref: "#3843"
+        reason: "the copy of g2 reports fixed, but the point it shows isn't fixed: drawn movable, and it drags"
+        fails:
+            - "after the load: renders g3.A: movable"
+            - "after step 2 (drag): renders g3.A: coords"
+            - "after step 3 (drag): renders g3.A: coords"
+```
+
+```yaml case
+principle: LISTS-1.4
+name: "a copy of a component made from an entry takes what is written on the entry's source"
+doenetML: |
+  <booleanInput name="b" />
+  <graph name="g">
+    <point name="A" fixed="$b">(1,2)</point>
+    <point name="F" fixLocation>(5,6)</point>
+    <vector name="v" headDraggable="false">(1,2)</vector>
+    <point name="K" fixed>(9,9)</point>
+  </graph>
+  <collect name="c" componentType="point" from="$g" />
+  <collect name="cv" componentType="vector" from="$g" />
+  <graph>
+    <point name="E" extend="$c[1]" />
+    <point name="U" copy="$E" />
+    <point name="EF" extend="$c[2]" />
+    <point name="UF" copy="$EF" />
+    <vector name="EV" extend="$cv[1]" />
+    <vector name="UV" copy="$EV" />
+  </graph>
+  <graph>
+    <point name="EK" extend="$c[3]" />
+    <point name="UK" copy="$EK" />
+  </graph>
+  <graph fixed><point name="UG" copy="$E" /></graph>
+  <graph fixed="false" fixLocation="false">
+    <point name="UH" copy="$E" />
+    <point name="UHF" copy="$EF" />
+    <point name="UHA" copy="$A" />
+  </graph>
+expect:
+  renders:
+    U: { movable: true }
+    UF: { movable: false }
+    UG: { movable: true }
+    UHF: { movable: false }
+    UK: { movable: false }
+    UV: { movable: true, headMovable: false, tailMovable: true }
+  references:
+    - { ref: $U.fixed, value: false }
+    - { ref: $UF.fixLocation, value: true }
+    - { ref: $UG.fixed, value: false }
+    - { ref: $UH.fixed, value: false }
+    - { ref: $UHA.fixed, value: false }
+    - { ref: $UHF.fixLocation, value: true }
+    - { ref: $UK.fixed, value: true }
+steps:
+  - do: setBoolean
+    name: b
+    value: true
+    expect:
+      renders:
+        U: { movable: false }
+        UG: { movable: false }
+      references:
+        - { ref: $U.fixed, value: true }
+        - { ref: $UG.fixed, value: true }
+        - { ref: $UH.fixed, value: true }
+        - { ref: $UHA.fixed, value: true }
+  - do: setBoolean
+    name: b
+    value: false
+    expect: {}
+  - do: drag
+    name: U
+    to: [7, 7]
+    expect:
+      references:
+        - { ref: $U, value: "(7,7)" }
+        - { ref: $A, value: "(1,2)" }
+  - do: drag
+    name: UF
+    to: [0, 0]
+    expect:
+      references:
+        - { ref: $UF, value: "(5,6)" }
+  - do: drag
+    name: UHF
+    to: [0, 0]
+    expect:
+      references:
+        - { ref: $UHF, value: "(5,6)" }
+  - do: drag
+    name: UK
+    to: [3, 3]
+    expect:
+      references:
+        - { ref: $UK, value: "(9,9)" }
+        - { ref: $K, value: "(9,9)" }
+expectedFailures:
+  cells:
+    ref: "#3844"
+    reason: "a copy takes its container's fixed, not the fixed, fixLocation and headDraggable written on its source"
+    fails:
+      - "after the load: renders UF: movable"
+      - "after the load: renders UG: movable"
+      - "after the load: renders UHF: movable"
+      - "after the load: renders UK: movable"
+      - "after the load: renders UV: headMovable"
+      - "after the load: $UF.fixLocation is"
+      - "after the load: $UG.fixed is"
+      - "after the load: $UHF.fixLocation is"
+      - "after the load: $UK.fixed is"
+      - "after step 1 (setBoolean): renders U: movable"
+      - "after step 1 (setBoolean): $U.fixed is"
+      - "after step 1 (setBoolean): $UH.fixed is"
+      - "after step 4 (drag): $UF is"
+      - "after step 5 (drag): $UHF is"
+      - "after step 6 (drag): $UK is"
+```
+
+```yaml case
+principle: LISTS-1.4
+name: "a copy of an entry of a list of points, or of one reached through another list, takes what is written on the entry's source"
+doenetML: |
+  <booleanInput name="b" />
+  <graph>
+    <list type="point" name="pl"><point fixed="$b">(1,2)</point><point fixLocation>(3,4)</point></list>
+    <list extend="$pl" name="j" />
+    <list type="point" name="o">$pl</list>
+    <list type="point" name="o2">$pl[1] $pl[2]</list>
+    <point copy="$pl[1]" name="plC1" /><point extend="$pl[1]" name="plE1" /><point copy="$pl[2]" name="plC2" />
+    <point copy="$j[1]" name="jC1" /><point extend="$j[1]" name="jE1" /><point copy="$j[2]" name="jC2" />
+    <point copy="$o[1]" name="oC1" /><point extend="$o[1]" name="oE1" /><point copy="$o[2]" name="oC2" />
+    <point copy="$o2[1]" name="o2C1" /><point extend="$o2[1]" name="o2E1" /><point copy="$o2[2]" name="o2C2" />
+  </graph>
+expect:
+  references:
+    - { ref: $plC1.fixed, value: false }
+    - { ref: $plE1.fixed, value: false }
+    - { ref: $plC2.fixLocation, value: true }
+    - { ref: $jC1.fixed, value: false }
+    - { ref: $jE1.fixed, value: false }
+    - { ref: $jC2.fixLocation, value: true }
+    - { ref: $oC1.fixed, value: false }
+    - { ref: $oE1.fixed, value: false }
+    - { ref: $oC2.fixLocation, value: true }
+    - { ref: $o2C1.fixed, value: false }
+    - { ref: $o2E1.fixed, value: false }
+    - { ref: $o2C2.fixLocation, value: true }
+steps:
+  - do: setBoolean
+    name: b
+    value: true
+    expect:
+      references:
+        - { ref: $plC1.fixed, value: true }
+        - { ref: $plE1.fixed, value: true }
+        - { ref: $jC1.fixed, value: true }
+        - { ref: $jE1.fixed, value: true }
+        - { ref: $oC1.fixed, value: true }
+        - { ref: $oE1.fixed, value: true }
+        - { ref: $o2C1.fixed, value: true }
+        - { ref: $o2E1.fixed, value: true }
+expectedFailures:
+  cells:
+    ref: "#3844"
+    reason: "a copy or extend of an entry doesn't follow the fixed or fixLocation written on the entry's source"
+    fails:
+      - "after the load: $plC2.fixLocation is"
+      - "after the load: $jC2.fixLocation is"
+      - "after the load: $oC2.fixLocation is"
+      - "after the load: $o2C2.fixLocation is"
+      - "after step 1 (setBoolean): $plC1.fixed is"
+      - "after step 1 (setBoolean): $plE1.fixed is"
+      - "after step 1 (setBoolean): $jC1.fixed is"
+      - "after step 1 (setBoolean): $jE1.fixed is"
+      - "after step 1 (setBoolean): $oC1.fixed is"
+      - "after step 1 (setBoolean): $oE1.fixed is"
+      - "after step 1 (setBoolean): $o2C1.fixed is"
+      - "after step 1 (setBoolean): $o2E1.fixed is"
 ```
 
 ---

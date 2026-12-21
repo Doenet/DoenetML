@@ -84,6 +84,33 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
         },
     ],
     [
+        "principles/lists.md: numItems follows the number of items as it changes",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: ["after step 1 (typeMath), its diff: /13"],
+        },
+    ],
+    [
+        "principles/placement.md: an extend of a group, and an extend of that, show its repeat's items as their number changes, from none",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: ["after step 3 (typeMath), its diff: /8"],
+        },
+    ],
+    [
+        "tags/collect.md: a collect follows a repeat's count, and a repeat over it, and a collect of that",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /13",
+                "after step 3 (typeMath), its diff: /13",
+            ],
+        },
+    ],
+    [
         "principles/references.md: an extend of a repeat and a reference to it follow it from no items",
         {
             ref: "#3739",
@@ -91,6 +118,17 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
             fails: [
                 "after step 3 (typeMath), its diff: /9",
                 "after step 5 (typeMath), its diff: /9",
+            ],
+        },
+    ],
+    [
+        "tags/collect.md: a maxNumber from an input is followed as it and the count change",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 2 (typeMath), its diff: /9",
+                "after step 4 (typeMath), its diff: /9",
             ],
         },
     ],
@@ -133,6 +171,18 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
                 "after step 1 (typeMath), its diff: /9",
                 "after step 2 (typeMath), its diff: /9",
                 "after step 3 (typeMath), its diff: /9",
+            ],
+        },
+    ],
+    [
+        "tags/collect.md: a collect follows what it collects as it changes",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /17",
+                "after step 2 (typeMath), its diff: /17",
+                "after step 3 (typeMath), its diff: /17",
             ],
         },
     ],
