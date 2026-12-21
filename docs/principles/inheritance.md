@@ -26,7 +26,7 @@ in an invisible box makes no sense.
 |---|---|---|---|
 | `fixed`, `fixLocation`* | decides, `false` included, except that it can't unfix a fixed source (INHERITANCE-1.6) | yes | the source's, its container's included (INHERITANCE-1.6) |
 | `disabled` | decides, `false` included; only on what takes input or acts, and containers (INHERITANCE-1.4) | yes | the source's own (INHERITANCE-2.4) |
-| `hide`* | can only add: `false` can't unhide inside a hidden container | yes | the source's own (INHERITANCE-2.4) |
+| `hide`* | can only add: `false` can't unhide inside a hidden container; every component takes it (INHERITANCE-1.12) | yes | the source's own (INHERITANCE-2.4) |
 | `styleNumber` | decides | yes, the nearest setting | the source's own (INHERITANCE-2.4) |
 | display settings | decide | yes (#3214) | the source's own, through a property too (INHERITANCE-1.8) |
 | `draggable` | decides | yes (#3214) | the source's own |
@@ -966,6 +966,278 @@ expectedFailures:
             - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
             - "after step 3 (choose): shows"
             - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
+```
+
+### INHERITANCE-1.12: `hide`: the component isn't drawn, and nothing else about it changes
+
+**Rule.** A hidden component isn't drawn, and neither is anything inside it (INHERITANCE-1.5).
+Nothing else about it changes:
+- **Every component takes `hide`**, and `hide="false"`, the default: a value, an element drawn as
+  math, an input, a button, a graphical object, a container, a `<repeat>`, a `<select>`, a
+  `<conditionalContent>`, and a component that draws nothing of its own, such as a `<group>`, since
+  a reference to it, or a container around it, can draw it. Written as `true`, as `false`, or bound
+  to a boolean that changes, `hide` itself is never a diagnostic.
+- **An error box at its place is still drawn**, where the document would draw it (DIAGNOSTICS-1.2).
+- **It is still computed.** Its values and properties can be read and referenced (PROPERTIES-1.1),
+  and a hidden child or referent read inside a value takes part in it (VALUES-2.2). What a
+  reference to it shows: INHERITANCE-2.4. A hidden entry of a list: LISTS-1.5, LISTS-2.7.
+- **Its `text` is the text it would draw if it were shown.** The `text` of a hidden `<text>`,
+  `<math>` or `<number>` is its text. A container's `text` leaves out a child hidden by its own
+  `hide`, and ignores the container's own `hide` and what is hidden only by inheriting it: a value
+  includes a hidden child, while a container only draws, and a hidden child isn't part of what it
+  draws (VALUES-2.2).
+- **A reader's work in it survives** its being hidden and shown again (SAVING-1.1), and a selection
+  in it isn't made again (CHOICES-1.1). An edit not yet entered in an input is entered when the input
+  is hidden (SAVING-2.4).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<math name="m" hide>x+1</math><math hide="false">y</math><p>$m.value</p>` | shows `y x + 1` |
+| `<interval name="i" hide>(1,2)</interval><interval>[3,4]</interval><p>$i.value</p>` | shows `[3, 4] (1, 2)` |
+| `<mathInput name="mi" hide prefill="2"/><mathInput prefill="3"/><p>$mi.value</p>` | shows `[3] 2` |
+| `<graph><point name="P" hide>(1,2)</point><point>(3,4)</point></graph><p>$P.coords</p>` | shows `[graph: point] (1, 2)` |
+| `<p hide>a <math name="x">x</math></p><p>b</p><p>$x</p>` | shows `b x` |
+| `<text name="t" hide>a</text><text>c</text><p>$t.text</p>` | shows `c a` |
+| `<p name="p">a<text hide>b</text><text>c</text></p><p>$p.text</p>` | shows `ac ac` |
+| `<p name="p" hide>a<text>b</text></p><p>c</p><p>$p.text</p>` | shows `c ab` |
+| `<p>r: <repeat name="r" hide for="1 2" valueName="v"><number name="y">$v</number></repeat></p><p>$r[2].y</p>` | shows `r: 2` |
+| `<booleanInput name="b"/><section hide="$b"><mathInput name="mi"/></section>` | type `x` in `mi`: `[false] [x]`. Check `b`: `[true]`. Uncheck `b`: `[false] [x]` |
+| `<booleanInput name="b"/><p><selectFromSequence from="1" to="1000" hide="$b"/></p>` | shows `[false] «a»`. Check `b`: `[true]`. Uncheck `b`: `[false] «a»` |
+
+**Exceptions.** `hide="false"` inside a hidden container: INHERITANCE-1.5. Through a reference:
+INHERITANCE-2.4. Read inside a value: VALUES-2.2. A list's entries: LISTS-1.5, LISTS-2.7. A
+`hide` that reads a value: ATTRIBUTES-1.2, ATTRIBUTES-1.3. A reader's change to `hide`:
+ATTRIBUTES-2.1 to ATTRIBUTES-2.4.
+
+**Why.** An author hides something to keep it off the page, not to change what it is: a hidden
+value still feeds what reads it, and hiding a part of an activity for a while shouldn't cost the
+reader what they did there or redraw what was chosen. One meaning for every component means an
+author never has to ask which tags can be hidden.
+
+**Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
+SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
+
+**Status.** Known violations: #2982 (on the cells core, many tags refuse `hide`, `false` included,
+with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
+objects such as a circle, a line segment, a vector and a polygon among them), #3944 (on the cells
+core, `$P.coords` of a hidden point is hidden with it), #3946 (on the cells core, a `<text>`,
+`<math>` or `<number>` has no `text` property), #3837 (on the cells core, a `<p>` has no `text`
+property), #3947 (on the JavaScript core, a hidden container's `text` leaves out what is hidden only
+through it).
+
+**Cases.**
+
+```yaml case
+name: a hidden value isn't drawn, one with hide="false" is, and its value is still read
+doenetML: |
+    <math name="m" hide>x+1</math><number name="n" hide>3</number><text name="t" hide>a</text>
+    <math hide="false">y</math><number hide="false">4</number><text hide="false">c</text>
+    <p>$m.value $n.value $t.value</p>
+expect: { shows: "y 4 c x + 1 3 a" }
+```
+
+```yaml case
+name: a hidden boolean isn't drawn, and its value is still read
+doenetML: <boolean name="b" hide>true</boolean><boolean hide="false">false</boolean><p>$b.value</p>
+expect: { shows: "false true" }
+expectedFailures:
+    cells:
+        ref: "#3544"
+        reason: "a boolean's value property shows as 1"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a hidden interval or function isn't drawn, and its value is still read
+doenetML: |
+    <interval name="i" hide>(1,2)</interval><function name="f" hide>x^2</function>
+    <interval hide="false">[3,4]</interval><function hide="false">x^3</function>
+    <p>$i.value $f.formula $$f(3)</p>
+expect: { shows: "[3, 4] x^{3} (1, 2) x^{2} 9" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on <interval> or <function>, false included: an error box after each, which is still drawn"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<interval name=\"i\" hide>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<function name=\"f\" hide>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<interval hide=\"false\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<function hide=\"false\">'
+```
+
+```yaml case
+name: a hidden input isn't drawn, and its value is still read
+doenetML: |
+    <mathInput name="mi" hide prefill="2"/><textInput name="ti" hide prefill="a"/><booleanInput name="bi" hide prefill="true"/>
+    <mathInput hide="false" prefill="3"/><textInput hide="false" prefill="b"/><booleanInput hide="false"/>
+    <p>$mi.value $ti.value $bi</p>
+expect: { shows: "[3] [b] [false] 2 a true" }
+```
+
+```yaml case
+name: a hidden point isn't drawn in its graph, and its coordinates are still read
+doenetML: <graph><point name="P" hide>(1,2)</point><point name="Q" hide="false">(3,4)</point></graph><p>$P.coords</p>
+expect:
+    shows: "[graph: point] (1, 2)"
+    renders:
+        Q: { kind: point, coords: [3, 4] }
+expectedFailures:
+    cells:
+        ref: "#3944"
+        reason: "$P.coords of a hidden point is hidden with it"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: other hidden graphical objects aren't drawn, and their values are still read
+doenetML: |
+    <graph><circle name="c" hide center="(1,2)"/><vector name="v" hide head="(3,4)"/><lineSegment hide/><polygon hide vertices="(0,0) (1,0) (0,1)"/>
+    <circle name="c2" hide="false"/><vector name="v2" hide="false"/><lineSegment name="s2" hide="false"/><polygon name="pg2" hide="false" vertices="(0,0) (2,0) (0,2)"/><point/></graph>
+    <p>$c.center $v.head</p>
+expect:
+    shows: "[graph: circle, vector, lineSegment, polygon, point] (1, 2) (3, 4)"
+    renders:
+        c2: { kind: circle }
+        v2: { kind: vector }
+        s2: { kind: lineSegment }
+        pg2: { kind: polygon }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on a circle, vector, line segment or polygon, false included: an error box after each, which is still drawn"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c\" hide'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<vector name=\"v\" hide'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment hide/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon hide'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c2\" hide=\"false\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<vector name=\"v2\" hide=\"false\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"s2\" hide=\"false\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon name=\"pg2\" hide=\"false\"'
+```
+
+```yaml case
+name: a hidden container isn't drawn, nor what is in it, which is still computed
+doenetML: |
+    <p hide>a <math name="x">x</math></p><section hide><p>b</p></section><div hide><p>c</p></div>
+    <p>d <span hide>e</span></p><p hide="false">f</p><section hide="false"><p>g</p></section>
+    <div hide="false"><p>h</p></div><p><span hide="false">i</span></p><p>$x</p>
+expect: { shows: "d f g h i x" }
+```
+
+```yaml case
+name: the text of a hidden text, math or number is its text
+doenetML: |
+    <text name="t" hide>a</text><math name="m" hide>x+1</math><number name="n" hide>3</number>
+    <text hide="false">c</text><math hide="false">y</math><number hide="false">4</number>
+    <p>$t.text, $m.text, $n.text</p>
+expect: { shows: "c y 4 a, x + 1, 3" }
+expectedFailures:
+    cells:
+        ref: "#3946"
+        reason: "a <text>, <math> or <number> has no text property: an error at each reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$t.text"'
+            - 'after the load: unexpected error cells-unknown-prop at "$m.text"'
+            - 'after the load: unexpected error cells-unknown-prop at "$n.text"'
+```
+
+```yaml case
+name: a container's text leaves out a child hidden by its own hide, and keeps a visible one
+doenetML: <p name="p">a<text hide>b</text><text>c</text></p><p>$p.text</p>
+expect: { shows: "ac ac" }
+expectedFailures:
+    cells:
+        ref: "#3837"
+        reason: "a <p> has no text property: an error at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
+```
+
+```yaml case
+name: a hidden container's text is what it would draw if shown
+doenetML: <p name="p" hide>a<text>b</text><text hide>x</text></p><p>c</p><p>$p.text</p>
+expect: { shows: "c ab" }
+expectedFailures:
+    js:
+        ref: "#3947"
+        reason: "the <text> hidden only through the hidden <p> is left out of its text"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3837"
+        reason: "a <p> has no text property: an error at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
+```
+
+```yaml case
+name: a hidden group isn't drawn, nor what is in it, which is still computed
+doenetML: <p><group hide><text name="a">a</text></group><group hide="false"><text>b</text></group> c</p><p>$a.value</p>
+expect: { shows: "b c a" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on <group>, false included: an error box after each, which is still drawn"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide=\"false\">'
+```
+
+```yaml case
+name: a hidden repeat, select or conditional content isn't drawn, and what it makes is still read
+doenetML: |
+    <p>r: <repeat name="r" hide for="1 2" valueName="v"><number name="y">$v</number></repeat> <repeat hide="false" for="3 4" valueName="v">$v</repeat></p>
+    <p>s: <select name="s" hide><option><number name="x">5</number></option></select> <select hide="false"><option><number>6</number></option></select></p>
+    <p>c: <conditionalContent name="cc" hide><case condition="true"><number name="z">7</number></case><else><number name="z">0</number></else></conditionalContent> <conditionalContent hide="false"><case condition="true">8</case><else>9</else></conditionalContent></p>
+    <p>$r[2].y $s.x $cc.z</p>
+expect: { shows: "r: 3, 4 s: 6 c: 8 2 5 7" }
+```
+
+```yaml case
+name: a button written hide="false", beside a hidden one, is drawn and acts
+doenetML: <number name="n">1</number><updateValue name="uv" hide target="$n" newValue="$n+1"/><updateValue name="uv2" hide="false" target="$n" newValue="$n+10"/>
+expect:
+    shows: "1"
+    showsOf:
+        - { name: uv2, shows: "" }
+steps:
+    - do: click
+      name: uv2
+      expect: { shows: "11" }
+```
+
+```yaml case
+principle: SAVING-1.1
+name: what the reader did in a hidden container is kept, and back when it is shown
+doenetML: <booleanInput name="b"/><section hide="$b"><mathInput name="mi"/><choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput></section><p>$mi</p>
+expect: { shows: "[false] [] [] ＿" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "[false] [x] [] x" } }
+    - { do: choose, name: ci, text: b, expect: { shows: "[false] [x] [b] x" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] x" } }
+    - { do: reload, expect: { shows: "[true] x" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [x] [b] x" } }
+```
+
+```yaml case
+principle: CHOICES-1.1
+name: a selection hidden and shown again, with a reload between, is not made again
+doenetML: <booleanInput name="b"/><p><selectFromSequence from="1" to="1000" numToSelect="3" hide="$b"/></p><p>c</p>
+expect: { shows: "[false] «a» c" }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] c" } }
+    - { do: reload, expect: { shows: "[true] c" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] «a» c" } }
 ```
 
 ---
