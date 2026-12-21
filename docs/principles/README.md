@@ -612,7 +612,7 @@ An `expect` has any of:
   Outside a graph, `renders` describes how a submission's correctness is shown, as the renderers
   draw it from what each core sends (`correctness.ts`, beside `graphics.ts`):
     - An `<answer>`'s, `kind: answer`, and a container's with section-wide check work (`kind` its
-      element's name: a `<section>` is a `division`; a `p`, a `document`): `checkWork`, the
+      element's name, a sectioning tag's `division` (a `<section>`, a `<problem>`, a `<subsection>`, …); a `p`, a `document`): `checkWork`, the
       check-work button it draws, or `null` when it draws none (an answer whose container's check
       work submits it). Its fields: `state`, what it says (`unsubmitted` before a submission is
       checked, or once what was submitted is changed; then `correct`, `incorrect`, `partial`, or

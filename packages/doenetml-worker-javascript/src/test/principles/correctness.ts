@@ -111,10 +111,31 @@ export const INPUTS = new Set([
     "slider",
 ]);
 
+/** The sectioning elements, each drawn as a division: the cells core
+ * sends each as a `division`, the JavaScript core under its own name but a
+ * `<section>`'s (`flatDastFromJS.ts`). Each is described as a
+ * `division`. */
+const SECTIONING = new Set([
+    "division",
+    "aside",
+    "article",
+    "subsection",
+    "subsubsection",
+    "problem",
+    "exercise",
+    "example",
+    "theorem",
+    "note",
+    "proof",
+    "question",
+    "activity",
+    "paragraphs",
+]);
+
 /** The elements that hold a check-work button for what is inside them,
  * with section-wide check work. */
 const CONTAINERS = new Set([
-    "division",
+    ...SECTIONING,
     "document",
     "p",
     "ol",
@@ -141,25 +162,42 @@ function isCells(props: Record<string, any>): boolean {
     return !("showCheckWork" in props);
 }
 
+/** What a credit shows, as each core's renderer reads it: the JavaScript
+ * core's (`calculateValidationState`) exactly 1 correct, exactly 0
+ * incorrect, anything else partial; the prototype's (`validationState`,
+ * `useInputCreditClass`) 1 or more correct, 0 or less incorrect, a credit
+ * that isn't a number 0. */
+function shownCredit(
+    sent: unknown,
+    cells: boolean,
+): "correct" | "incorrect" | "partial" {
+    if (cells) {
+        const credit =
+            typeof sent === "number" && Number.isFinite(sent) ? sent : 0;
+        return credit >= 1 ? "correct" : credit <= 0 ? "incorrect" : "partial";
+    }
+    return sent === 1 ? "correct" : sent === 0 ? "incorrect" : "partial";
+}
+
 /** The state of a check-work button that was or wasn't just submitted
- * (`validated`), for the credit `credit`, shown or not
- * (`showCorrectness`): as `checkWork.tsx` and `_check-work.tsx` draw it. */
+ * (`validated`), for the credit `credit` as `cells`'s renderer or the
+ * JavaScript core's reads it, shown or not (`showCorrectness`): as
+ * `checkWork.tsx` and `_check-work.tsx` draw it. */
 function buttonState(
     validated: boolean,
-    credit: number,
+    credit: unknown,
     showCorrectness: boolean,
+    cells: boolean,
 ): Pick<CheckWork, "state" | "percent"> {
     if (!validated) return { state: "unsubmitted" };
     if (!showCorrectness) return { state: "submitted" };
-    if (credit >= 1) return { state: "correct" };
-    if (credit <= 0) return { state: "incorrect" };
-    return { state: "partial", percent: Math.round(credit * 100) };
-}
-
-/** A credit as a core sends it; one that isn't a number is 0, as the
- * prototype's button reads it. */
-function creditOf(sent: unknown): number {
-    return typeof sent === "number" && Number.isFinite(sent) ? sent : 0;
+    const shown = shownCredit(credit, cells);
+    if (shown !== "partial") return { state: shown };
+    const n = typeof credit === "number" ? credit : NaN;
+    return {
+        state: "partial",
+        percent: Math.round((cells && !Number.isFinite(n) ? 0 : n) * 100),
+    };
 }
 
 /** The button the JavaScript core's element draws from `props`
@@ -170,8 +208,9 @@ function jsButton(props: Record<string, any>): CheckWork {
     return {
         ...buttonState(
             validated,
-            creditOf(props.creditAchievedForCheckWork ?? props.creditAchieved),
+            props.creditAchievedForCheckWork ?? props.creditAchieved,
             props.showCorrectness !== false,
+            false,
         ),
         label: String(props.submitLabel ?? ""),
         disabled:
@@ -181,7 +220,8 @@ function jsButton(props: Record<string, any>): CheckWork {
 
 /** The button the cells core's answer or container draws from `props`:
  * submitted when it has a submission and was just submitted. A container's
- * button isn't disabled (`SubmitAllButton` passes no `disabled`). */
+ * button is disabled only with no attempts left (`SubmitAllButton` passes
+ * its `numAttemptsLeft`, and no `disabled`). */
 function cellsButton(
     props: Record<string, any>,
     { container }: { container: boolean },
@@ -193,8 +233,9 @@ function cellsButton(
     return {
         ...buttonState(
             submitted || noAttemptsLeft(props.numAttemptsLeft),
-            creditOf(props.creditAchieved),
+            props.creditAchieved,
             showCorrectness,
+            true,
         ),
         label: String(
             (showCorrectness
@@ -202,9 +243,9 @@ function cellsButton(
                 : props.submitLabelNoCorrectness) ??
                 (showCorrectness ? "Check Work" : "Submit Response"),
         ),
-        disabled: container
-            ? false
-            : Boolean(props.disabled) || noAttemptsLeft(props.numAttemptsLeft),
+        disabled:
+            (!container && Boolean(props.disabled)) ||
+            noAttemptsLeft(props.numAttemptsLeft),
     };
 }
 
@@ -269,26 +310,24 @@ function answerAround(
 
 /** The correctness an input shows. The JavaScript core: when its
  * `colorCorrectness` holds and what it shows was just submitted, or no
- * attempts are left, its `creditAchieved` (1 correct, 0 incorrect, else
- * partial). The cells core: its `creditAchieved`, while the answer around
- * it was just submitted; none outside an answer. */
+ * attempts are left, its `creditAchieved` (exactly 1 correct, exactly 0
+ * incorrect, else partial). The cells core: its `creditAchieved` (1 or more
+ * correct, more than 0 partial), while the answer around it was just
+ * submitted; none outside an answer. */
 function inputCorrectness(
     flatDast: HeadlessFlatDast,
     input: HeadlessFlatDastElement,
 ): InputCorrectness {
     const props = propsOf(input);
-    const byCredit = (credit: number): InputCorrectness =>
-        credit >= 1 ? "correct" : credit > 0 ? "partial" : "incorrect";
     if ("colorCorrectness" in props || "justSubmitted" in props) {
         const shown =
             props.colorCorrectness === true &&
             (props.justSubmitted === true ||
                 noAttemptsLeft(props.numAttemptsLeft));
         return shown
-            ? byCredit(
-                  creditOf(
-                      props.creditAchievedForCheckWork ?? props.creditAchieved,
-                  ),
+            ? shownCredit(
+                  props.creditAchievedForCheckWork ?? props.creditAchieved,
+                  false,
               )
             : "none";
     }
@@ -303,7 +342,7 @@ function inputCorrectness(
     ) {
         return "none";
     }
-    return byCredit(props.creditAchieved);
+    return shownCredit(props.creditAchieved, true);
 }
 
 /** What `element`, outside a graph, shows of a submission's correctness;
@@ -335,7 +374,7 @@ export function describeCorrectness(
             checkWork = jsButton(props);
         }
         const description: ContainerDescription = {
-            kind: element.name,
+            kind: SECTIONING.has(element.name) ? "division" : element.name,
             checkWork,
         };
         // A title is drawn in its color only in a bar: boxed or

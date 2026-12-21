@@ -7556,6 +7556,15 @@ steps:
               ans: { checkWork: { state: partial, percent: 80 } }
               mi1: { correctness: partial }
               mi2: { correctness: correct }
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: w, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: partial, percent: 40 } }
+              mi1: { correctness: correct }
+              mi2: { correctness: incorrect }
 ```
 
 ```yaml case
@@ -8043,10 +8052,11 @@ written on it; its check-work button says what one that doesn't show correctness
 isn't blank is submitted, so a `<cascade>` moves on past it (ANSWERS-1.5). Submitting an input left
 untouched doesn't complete it, but for a boolean input, where an unchecked box is itself a
 response. A container that tracks progress (one with `aggregateScores`, or a step of a `<cascade>`)
-and is drawn boxed or collapsible shows it in its title's color: gray (`var(--mainGray)`) until
-everything in it is complete, then green (`var(--lightGreen)`). A hand-graded answer counts there
-once its response is submitted, so the title turns green when the other answers are correct and the
-hand-graded one is submitted, though its credit stays 0.
+and is drawn boxed or collapsible shows it in its title's color, by default gray (`var(--mainGray)`)
+until everything in it is complete, then green (`var(--lightGreen)`); an author can set the colors.
+A hand-graded answer counts there once its response is submitted, so the title turns green when the
+other answers are correct and the hand-graded one is submitted, though its credit stays 0. With
+`completedColorRequiresCredit`, the title waits for the credit instead.
 
 ```yaml case
 name: a hand-graded answer records what is submitted and earns nothing
@@ -8814,10 +8824,11 @@ is capped on its own. On the `<document>`, `documentWideCheckWork` is an older s
 
 The container's button shows its credit as an answer's button shows the answer's (correct, incorrect,
 or partial with its percent), and the answers in it draw no button of their own. Each input of the
-answers in it is colored by the container's credit, not its own answer's, where its answer colors
-its inputs (answer.color-correctness): an input whose answer is correct shows partial credit when
-another answer in the container is wrong. With `colorAnswersSeparately` on the container, each input
-is colored by its own answer's credit.
+answers in it is colored by the container's credit and submission, not its own answer's, where its
+answer colors its inputs (answer.color-correctness): an input whose answer is correct shows partial
+credit when another answer in the container is wrong, and once any response in the container
+changes, no input is colored. With `colorAnswersSeparately` on the container, each input is colored
+by its own answer's credit.
 
 ```yaml case
 name: a paragraph's check work submits the answers in it, and only those
@@ -9174,13 +9185,22 @@ steps:
           references:
               - { ref: $ans1.creditAchieved, value: 1 }
               - { ref: $ans2.creditAchieved, value: 0 }
+    - do: typeMath
+      name: mi2
+      value: b
+      expect:
+          renders:
+              sec: { checkWork: { state: unsubmitted } }
+              mi1: { correctness: none }
+              mi2: { correctness: none }
 expectedFailures:
     cells:
         ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the section's"
+        reason: "each input is colored by its own answer's credit and submission, not the section's"
         fails:
             - "after step 3 (submit): renders mi1: correctness"
             - "after step 3 (submit): renders mi2: correctness"
+            - "after step 4 (typeMath): renders mi1: correctness"
 ```
 
 ```yaml case

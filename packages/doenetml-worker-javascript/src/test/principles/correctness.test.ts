@@ -131,6 +131,11 @@ describe("an answer's check-work button, on the JavaScript core", () => {
                 showCorrectness: false,
             }),
         ).toMatchObject({ checkWork: { state: "submitted" } });
+        // The JavaScript renderer shows exactly 1 as correct and exactly 0
+        // as incorrect; any other credit is a percent.
+        expect(
+            button({ justSubmitted: true, creditAchieved: 2 }),
+        ).toMatchObject({ checkWork: { state: "partial", percent: 200 } });
         // No attempts left: it shows the last result, disabled.
         expect(button({ numAttemptsLeft: 0, creditAchieved: 0 })).toMatchObject(
             {
@@ -244,6 +249,9 @@ describe("an input's correctness", () => {
         expect(input({ justSubmitted: true, creditAchieved: 0 })).toMatchObject(
             { correctness: "incorrect" },
         );
+        expect(input({ justSubmitted: true, creditAchieved: 2 })).toMatchObject(
+            { correctness: "partial" },
+        );
         expect(
             input({
                 justSubmitted: true,
@@ -279,6 +287,10 @@ describe("an input's correctness", () => {
         expect(
             around({ justSubmitted: true, numSubmissions: 1 }, 0),
         ).toMatchObject({ correctness: "incorrect" });
+        // The prototype's renderer: 1 or more is correct.
+        expect(
+            around({ justSubmitted: true, numSubmissions: 1 }, 2),
+        ).toMatchObject({ correctness: "correct" });
         // Credit held back (the host's showCorrectness flag).
         expect(
             around({ justSubmitted: true, numSubmissions: 1 }, undefined),
@@ -376,6 +388,53 @@ describe("a container's check work and title", () => {
         ).toMatchObject({ checkWork: { state: "correct" } });
         expect(section({ createSubmitAllButton: undefined })).toMatchObject({
             checkWork: null,
+        });
+    });
+
+    it("describes each sectioning element as a division, under its own name on the JavaScript core", () => {
+        for (const name of ["problem", "subsection", "exercise", "division"]) {
+            expect(
+                described(
+                    dast([
+                        ["document", {}, [1]],
+                        [
+                            name,
+                            {
+                                ...jsProps,
+                                showCheckWork: true,
+                                createSubmitAllButton: true,
+                            },
+                        ],
+                    ]),
+                    1,
+                ),
+            ).toMatchObject({
+                kind: "division",
+                checkWork: { state: "unsubmitted" },
+            });
+        }
+    });
+
+    it("on the cells core: a container's button is disabled with no attempts left", () => {
+        expect(
+            described(
+                dast([
+                    ["document", {}, [1]],
+                    [
+                        "division",
+                        {
+                            justSubmitted: true,
+                            numSubmissions: 1,
+                            creditAchieved: 0,
+                            numAttemptsLeft: 0,
+                            createSubmitAllButton: true,
+                        },
+                    ],
+                ]),
+                1,
+            ),
+        ).toMatchObject({
+            checkWork: { state: "incorrect", disabled: true },
         });
     });
 
