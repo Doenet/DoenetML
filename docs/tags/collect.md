@@ -559,12 +559,12 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$c.g\"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c\"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"c\"'
             - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): no info at "<collect from=\"$c.g\"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"c\"'
+            - 'after the load: unexpected error cells-unsupported at "<collect from=\"$c.g\" componentType=\"point\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$c.g\" componentType=\"point\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$c.g\" componentType=\"point\"/>"'
 ```
 
 ### collect.extend: an extend of what holds a collect holds a collect of the same source, with its attributes

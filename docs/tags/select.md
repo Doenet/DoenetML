@@ -497,9 +497,11 @@ expectedFailures:
         reason: "a <repeat> named in an option is refused (\"a <repeat> in a branch interface\"), so the select is an error box and every path through it a blank"
         fails:
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<select name=\"o\" numToSelect=\"2\" withReplacement>'
             - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<select name=\"o\" numToSelect=\"2\" withReplacement>'
+            - 'after the load (variant 1): unexpected error cells-unsupported at "$o[2].r"'
+            - 'after the load (variant 1): unexpected error cells-banned at "$o[2].r[2].s[1].p"'
+            - 'after the load (variant 2): unexpected error cells-unsupported at "$o[2].r"'
+            - 'after the load (variant 2): unexpected error cells-banned at "$o[2].r[2].s[1].p"'
 ```
 
 ## Options

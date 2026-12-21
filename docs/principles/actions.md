@@ -1500,12 +1500,12 @@ expectedFailures:
         reason: "$t, declared as different tags in the two cases, is an unknown reference, so the callAction has no target; and no resample action"
         fails:
             - 'after the load: no info at "actionName=\"resample\""'
-            - 'after the load: unexpected error doenet-w0104 at "$t"'
             - 'after step 1 (click): no info at "actionName=\"resample\""'
-            - 'after step 1 (click): unexpected error doenet-w0104 at "$t"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$t"'
             - "after step 3 (click): pt shows"
-            - 'after step 3 (click): unexpected error doenet-w0104 at "$t"'
+            - 'after the load: unexpected error doenet-e0094 at "$t"'
+            - 'after step 1 (click): unexpected error doenet-e0094 at "$t"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$t"'
+            - 'after step 3 (click): unexpected error doenet-e0094 at "$t"'
 ```
 
 ### ACTIONS-1.6: an action's target names one component
