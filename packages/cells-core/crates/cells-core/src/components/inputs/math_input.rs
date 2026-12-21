@@ -94,7 +94,7 @@ component! {
         resetFunctionNames: Text,
     }
     actions {
-        updateImmediateValue: update_immediate_value,
+        updateImmediateValue: update_immediate_value [Edit],
         updateValue: update_value,
     }
     params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE }

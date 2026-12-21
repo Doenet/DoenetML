@@ -1573,6 +1573,11 @@ impl<'c> Builder<'c> {
             }
             (target, Some(prop)) => {
                 let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
+                // A list prop of no entries (a multivariate sample's
+                // `means` with no categories) names no cell (#3913).
+                if targets.is_empty() {
+                    targets.push(self.missing_slot());
+                }
                 // A prop that stands for an expression (a math's `value`)
                 // shows the expression where it holds one, as math text
                 // reads it (ADR 0038).

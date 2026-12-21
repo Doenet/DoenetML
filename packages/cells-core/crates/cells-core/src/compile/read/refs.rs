@@ -63,6 +63,26 @@ impl<'a> SourceReader<'a> {
         Ok(ar.push_ref(plan))
     }
 
+    /// Entry (`i`, `j`), 1-based, of the matrix plan `p` names, as
+    /// `$A[i][j]` reads it: row `i` of its value, then entry `j` of the
+    /// row (ADR 0041, decision 2). Missing past its size.
+    pub(in crate::compile) fn plan_matrix_entry(
+        &self,
+        ar: &mut Arenas,
+        (p, ty): (RefId, ComponentType),
+        (i, j): (i64, i64),
+    ) -> Option<RefId> {
+        let mut plan = ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, ty.handle_sel()?));
+        for k in [i, j] {
+            plan.entries.push(EntryIndex {
+                index: IndexPlan::constant(k),
+                width: EntryIndex::IN_HANDLE,
+            });
+        }
+        Some(ar.push_ref(plan))
+    }
+
     /// Prop `name` of what plan `p`, planned from `t`, names, resolved on
     /// the type the path reaches. None where the templates reach no type: a
     /// box, what is under one, or a whole pick or iteration holding several
@@ -1199,7 +1219,10 @@ impl<'a> SourceReader<'a> {
                             )?);
                             break;
                         }
+                        // A `<matrix>` has no coordinates: `.x` names
+                        // nothing on it (LISTS-1.3, #3241).
                         if sel.is_none()
+                            && !component_type.def().flags.matrix
                             && let Some(hsel) = component_type.handle_sel()
                             && let Some(k) = named_entry(name)
                         {
@@ -1692,6 +1715,9 @@ impl<'a> SourceReader<'a> {
         if let Some(k) = parse_index(chars()) {
             return Ok(IndexPlan::constant(k));
         }
+        if let Some(k) = rounded_index(&chars().collect::<String>()) {
+            return Ok(IndexPlan::constant(k));
+        }
         if names_nothing(&chars().collect::<String>()) {
             return Ok(IndexPlan::constant(0));
         }
@@ -1727,10 +1753,10 @@ impl<'a> SourceReader<'a> {
                         .filter(|c| !c.is_whitespace())
                         .skip_while(|&c| c == '+');
                     let text: String = chars.collect();
-                    match parse_index(text.chars()) {
+                    match parse_index(text.chars()).or_else(|| rounded_index(&text)) {
                         Some(k) => terms.push(IndexTerm::Const(k)),
-                        // A number that is no integer: the whole index
-                        // names nothing, whatever else it adds (ADR 0041).
+                        // A number that is not finite: the whole index
+                        // names nothing, whatever else it adds.
                         None if names_nothing(&text) => nothing = true,
                         None => return Err(Error::BadIndex(display.to_string())),
                     }
@@ -1814,11 +1840,18 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
     reads.push((t, e, p));
 }
 
-/// Whether index text that is no integer is still a number (`2.5`, `NaN`),
-/// so the index names nothing rather than being refused (ADR 0041,
-/// decision 3: an index is never rounded).
+/// Whether index text that is no integer is still a number (`NaN`), so the
+/// index names nothing rather than being refused.
 pub(super) fn names_nothing(text: &str) -> bool {
     text.trim().parse::<f64>().is_ok()
+}
+
+/// Index text that is a finite number that is no integer (`2.5`), rounded
+/// to one (NAMES-1.3, decided over ADR 0041 §3 on #2880).
+pub(super) fn rounded_index(text: &str) -> Option<i64> {
+    let v = text.trim().parse::<f64>().ok().filter(|v| v.is_finite())?;
+    let r = v.round();
+    (r.abs() < i64::MAX as f64).then_some(r as i64)
 }
 
 /// An integer as `str::parse::<i64>` reads it, from `chars` with no
@@ -1852,6 +1885,56 @@ pub(super) fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> 
 /// What both outlining and planning read of a reference: its referent's type,
 /// and a choice's interface a path steps into.
 impl<'a> SourceReader<'a> {
+    /// A repeat's `for` that is a bare `$s` of a `<select>` (no index, no
+    /// prop), as the whole select: its plan, ending at the select, and
+    /// the select's choice; None for anything else. A bare `$s` elsewhere
+    /// names its one pick (`picks_one`); in a `for` it is its picks.
+    pub(in crate::compile) fn plan_whole_select(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(RefId, ChoiceId)> {
+        let d = self.dast;
+        let names = d.macro_path(m);
+        if names.len() != 1 || d.macro_has_index(m) {
+            return None;
+        }
+        let doc = if d.has_source_docs() {
+            d.source_doc(m)
+        } else {
+            0
+        };
+        let (hops, e0) = self.lookup_in_doc(t, scope, names[0], doc).ok()??;
+        let rt = self.template_up(t, hops);
+        let Body::Choice(cid) = self.outlined(rt).elems[e0.index()].body else {
+            return None;
+        };
+        if self.choice(cid).reactive {
+            return None;
+        }
+        let p = ar.push_ref(RefPlan {
+            hops,
+            steps: vec![Step::Elem(e0)],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Written,
+            node: m,
+        });
+        Some((p, cid))
+    }
+
+    /// The types of the one component each option of select `cid` holds,
+    /// in order; None for an option holding several or none.
+    pub(in crate::compile) fn option_types(&self, cid: ChoiceId) -> Vec<Option<ComponentType>> {
+        self.choice(cid)
+            .branches
+            .iter()
+            .map(|&b| self.single_child_type(b))
+            .collect()
+    }
+
     /// A reference `display` naming the one option select `cid` picks
     /// needs the select to pick one, which only a literal `numToSelect`
     /// says while planning.
@@ -1939,6 +2022,7 @@ impl<'a> SourceReader<'a> {
         if el.node == NodeId::NONE
             || el.component_type != el.planned_as
             || el.component_type.resolve_prop("entries").is_none()
+            || self.shapes_tuples(el.node)
         {
             return None;
         }

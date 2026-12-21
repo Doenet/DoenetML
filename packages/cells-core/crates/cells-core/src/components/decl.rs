@@ -904,6 +904,9 @@ pub enum Event {
     Click,
     /// The component taking focus, which changes nothing of it.
     Focus,
+    /// An edit typed into an input and not yet entered, which nothing waits
+    /// on: an input acts when a value is entered (ACTIONS-2.1).
+    Edit,
 }
 
 /// What presses a component of the type besides a student (ADR 0042): the
@@ -1374,6 +1377,9 @@ pub struct Flags {
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
+    /// Its press presses its children in turn, each a tick of its own that
+    /// sees what the one before it did (ACTIONS-2.1): a `<triggerSet>`.
+    pub presses_in_turn: bool,
     /// Its text, written in the DoenetML, warns at an operator with
     /// nothing on one side (`8/`), which is likely a typo, and holds the
     /// blank there (#3509, DIAGNOSTICS-2.2): a `<math>`.
@@ -1397,6 +1403,10 @@ pub struct Flags {
     /// html ids for them, not names or places (ADR 0120, step 5). No type
     /// sets it yet: `<matching>` will (the JavaScript core's `MatchingItem`).
     pub hides_authored_order: bool,
+    /// Its value is a matrix it was written as (a `<matrix>`): it has no
+    /// coordinates, so `.x` names nothing on it (LISTS-1.3), and it
+    /// multiplies a pair as a column (`<point>$A$P</point>`).
+    pub matrix: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator

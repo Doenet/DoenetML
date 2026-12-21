@@ -32,7 +32,7 @@ pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;
 use lists::Splice;
 pub(crate) use planner::Planner;
-pub(in crate::compile) use repeat_literal::{item_type, literal_for};
+pub(in crate::compile) use repeat_literal::{item_type, literal_for, one_value_kind, refs_for};
 use rows::Rows;
 
 /// Planning's view (ADR 0031, "The planner context"): what outlining
@@ -834,9 +834,11 @@ mod tests {
     #[test]
     fn a_free_owned_element_is_refused() {
         for (free, said) in [
+            // Only a point uses one: left out, with a warning
+            // (DIAGNOSTICS-2.1).
             (
                 el("constrainTo").child(mac("c")),
-                "a <constrainTo> outside a <point>",
+                "Found invalid children: `<constrainTo>`",
             ),
             (el("award").text("1"), "an <award> outside an <answer>"),
             (

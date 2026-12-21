@@ -375,12 +375,14 @@ pub(super) const fn definition(
             collapsible: false,
             derived_items: false,
             warns_when_dropped: false,
+            presses_in_turn: false,
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
             hides_authored_order: false,
+            matrix: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -686,9 +688,20 @@ impl ComponentDef {
         self.flags.warns_at_blank_content = true;
         self
     }
+    /// Its value is a matrix ([`super::Flags::matrix`]).
+    pub(super) const fn matrix(mut self) -> Self {
+        self.flags.matrix = true;
+        self
+    }
     /// A press whose write is dropped warns ([`super::Flags::warns_when_dropped`]).
     pub(super) const fn warns_when_dropped(mut self) -> Self {
         self.flags.warns_when_dropped = true;
+        self
+    }
+    /// Its press presses its children in turn
+    /// ([`super::Flags::presses_in_turn`]).
+    pub(super) const fn presses_in_turn(mut self) -> Self {
+        self.flags.presses_in_turn = true;
         self
     }
     /// An element among its value children is built and joined

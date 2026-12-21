@@ -3533,12 +3533,6 @@ steps:
     - { do: submit, name: LS, expect: {} }
     - { do: submit, name: RP, expect: {} }
     - { do: submit, name: RS, expect: { showsOf: [{ name: cr, shows: "0 0 0 0 0 0 0 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#3711"
-        reason: "a lone number typed earns half credit against an open interval under matchPartial"
-        fails:
-            - "after step 99 (submit): cr shows"
 ```
 
 ```yaml case
@@ -4275,12 +4269,6 @@ steps:
     - { do: submit, name: i, expect: { shows: "[(2,1)] [answer] 0" } }
     - { do: typeMath, name: resp, value: "(3,2)", expect: {} }
     - { do: submit, name: i, expect: { shows: "[(3,2)] [answer] 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3772"
-        reason: "(2,1) earns half of the open interval (1,2)"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
@@ -5013,12 +5001,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[(2,3)] [(3,4)] [answer] (2,3) (3,4) 1" } }
     - { do: typeMath, name: Q, value: "(3,1)", expect: {} }
     - { do: submit, name: a, expect: { shows: "[(2,3)] [(3,1)] [answer] (2,3) (3,1) 0" } }
-expectedFailures:
-    cells:
-        ref: "#3702"
-        reason: "a math input's y compared in the award is misread, so (3,1) earns 1; and the input's credit mark isn't kept through a save and reload (#3009)"
-        fails:
-            - "after step 5 (submit): shows"
 ```
 
 ```yaml case

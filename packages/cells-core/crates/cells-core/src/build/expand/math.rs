@@ -467,6 +467,11 @@ impl<'c> Builder<'c> {
         let e = self.arena.get(id).clone();
         match e {
             Expr::Num(v) => self.const_slot(v),
+            // A math handle read as a number (an entry of a matrix,
+            // `2$A[1][1]`) is its numeric value, not the handle (#3326).
+            Expr::Cell(slot) if self.value_type(slot) == ValueType::Math => {
+                self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[slot], scope)
+            }
             Expr::Cell(slot) => slot,
             Expr::Sym(_) | Expr::Operator(_) | Expr::Shape(_) | Expr::Written(_) => {
                 unreachable!("lowering a symbolic expression")

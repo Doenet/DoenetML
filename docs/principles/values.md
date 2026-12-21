@@ -731,18 +731,6 @@ doenetML: |
     <p>$r2[2].Q.z</p>
 expect:
     shows: "[graph] [graph] 1, 2, 3 ＿, ＿, ＿ ＿ ＿, ＿, ＿ ＿"
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a repeat over a repeat is cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.x'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.x"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.y'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.y"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r2\" valueName=\"ev\">$ev.z'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.z"'
 ```
 
 ```yaml case

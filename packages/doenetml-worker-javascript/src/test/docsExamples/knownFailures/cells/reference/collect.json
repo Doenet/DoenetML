@@ -22,9 +22,5 @@
     "reference/collect.mdx#f6d58b6179": {
         "ref": "#3163",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/collect.mdx#f97b8f1e44": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'word' has no prop 'value'"
     }
 }

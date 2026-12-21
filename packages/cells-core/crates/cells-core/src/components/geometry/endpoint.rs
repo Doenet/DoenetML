@@ -19,7 +19,7 @@ component! {
         y: by_planner { interactive, rendered },
         hide: by_planner { rendered },
         // As a point's (ADR 0080, ADR 0070).
-        constraintUsed: by_planner,
+        constraintUsed: by_planner { boolean },
         draggable: by_planner { rendered },
         // A boolean in the current core; here a 0/1 cell.
         open: by_planner { interactive, rendered },
@@ -48,6 +48,8 @@ component! {
             AttractToGrid,
             ConstrainToGraph,
             ConstrainToInterior,
+            ConstrainToAngles,
+            AttractToAngles,
             // regions-geometry group
             AttractToConstraint,
             ConstraintUnion,

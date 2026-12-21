@@ -633,13 +633,15 @@ impl Engine {
     /// The position (0-based) entry `k` (1-based) of `n` names: none for
     /// an index that is no integer from 1 to `n` (ADR 0041, decision 3).
     fn entry_at(k: f64, n: usize) -> Option<usize> {
-        (k.fract() == 0.0 && k >= 1.0 && k <= n as f64).then(|| k as usize - 1)
+        // An index is rounded to an integer (NAMES-1.3).
+        let k = k.round();
+        (k >= 1.0 && k <= n as f64).then(|| k as usize - 1)
     }
 
     /// Entry `k` (1-based) of the value `h` holds, a projection inside
     /// the handle (ADR 0041, decision 2): a scalar's first entry is
-    /// itself; none past the count or for an index that is no integer. A
-    /// matrix is read by rows, row `k` a tuple of its entries, and a
+    /// itself; none past the count. The index is rounded (NAMES-1.3). A
+    /// matrix is read by rows, row `k` a vector of its entries (NAMES-1.3), and a
     /// vector transposed (`(a, b)^T`, `(a, b)'`) as its one row, so `[i][j]`
     /// is entry (i, j) of a matrix, as a matrix input reads a value (ADR
     /// 0060).
@@ -1782,7 +1784,9 @@ fn rows_of(e: &Expr) -> Option<Vec<Expr>> {
                 .map(|r| {
                     let c = m.cols() as usize;
                     let row = m.entries()[r as usize * c..(r as usize + 1) * c].to_vec();
-                    Expr::Seq(SeqKind::Tuple, row)
+                    // A row is a vector (NAMES-1.3), so it equals `⟨1, 2⟩`
+                    // and not the interval `(1, 2)` (#3241).
+                    Expr::Seq(SeqKind::Vector, row)
                 })
                 .collect(),
         ),

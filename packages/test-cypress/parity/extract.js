@@ -1,0 +1,276 @@
+/**
+ * Runs in the page (`page.evaluate(extractDocument)`): reads what a viewer
+ * drew into the normalized form the harness compares.
+ *
+ * The result is a pre-order list of the drawn elements, each
+ * `{ d, sig, comp, text, rect, style }`:
+ *  - `d`: depth below the viewer root, for display only (the diff ignores
+ *    it, so one extra wrapper is one difference, not one per descendant);
+ *  - `sig`: tag, kept classes, role, aria-* and a few semantic attributes,
+ *    with generated ids left out (an id reference becomes `→tag`);
+ *  - `comp`: the DoenetML component that drew it, read from the React fiber
+ *    of the renderer above it (`componentInstructions.componentType` in the
+ *    JavaScript viewer, `node.name` of the flat DAST element in the
+ *    prototype). Chrome outside any component is `(page)`;
+ *  - `text`: the element's own visible text, whitespace collapsed;
+ *  - `rect`: its box in CSS px, relative to the viewer root;
+ *  - `style`: the computed styles the harness compares.
+ *
+ * MathJax output is one element, `math`, whose text is its assistive MathML
+ * text; MathQuill fields and JSXGraph boards are likewise not descended into
+ * past their own text and labels, since their insides are drawn by those
+ * libraries, not by our renderers.
+ */
+// eslint-disable-next-line no-unused-vars
+function extractDocument() {
+    const STYLE_PROPS = [
+        "display",
+        "position",
+        "float",
+        "vertical-align",
+        "text-align",
+        "font-family",
+        "font-size",
+        "font-weight",
+        "font-style",
+        "line-height",
+        "color",
+        "background-color",
+        "margin-top",
+        "margin-right",
+        "margin-bottom",
+        "margin-left",
+        "padding-top",
+        "padding-right",
+        "padding-bottom",
+        "padding-left",
+        "border-top-width",
+        "border-top-style",
+        "border-top-color",
+        "border-left-width",
+        "border-radius",
+        "list-style-type",
+        "white-space",
+    ];
+    const KEEP_ATTRS = [
+        "role",
+        "type",
+        "disabled",
+        "readonly",
+        "tabindex",
+        "alt",
+        "title",
+        "href",
+        "open",
+        "scope",
+        "colspan",
+        "rowspan",
+    ];
+    const ID_REF_ATTRS = new Set([
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-controls",
+        "aria-owns",
+        "aria-activedescendant",
+        "aria-details",
+        "aria-errormessage",
+        "for",
+    ]);
+    const SKIP_TAGS = new Set([
+        "SCRIPT",
+        "STYLE",
+        "LINK",
+        "META",
+        "TEMPLATE",
+        "NOSCRIPT",
+    ]);
+
+    const container = document.querySelector("#root > div");
+    if (!container) return { error: "no viewer container" };
+    const rootRect = container.getBoundingClientRect();
+
+    function fiberOf(el) {
+        for (const k in el) {
+            if (k.startsWith("__reactFiber$")) return el[k];
+        }
+        return null;
+    }
+    /** The component type of the renderer that drew `el`, or null. */
+    function compOf(el) {
+        // An element a library made (MathJax, MathQuill, JSXGraph) has no
+        // fiber: the renderer is the one of its nearest React-made ancestor.
+        let f = fiberOf(el);
+        while (!f && el.parentElement) {
+            el = el.parentElement;
+            f = fiberOf(el);
+        }
+        while (f) {
+            const p = f.memoizedProps;
+            if (p && typeof p === "object") {
+                const ci = p.componentInstructions;
+                if (ci && typeof ci.componentType === "string") {
+                    return ci.componentType;
+                }
+                const n = p.node;
+                if (
+                    n &&
+                    typeof n === "object" &&
+                    n.type === "element" &&
+                    typeof n.name === "string"
+                ) {
+                    return n.name;
+                }
+            }
+            f = f.return;
+        }
+        return null;
+    }
+    function keepClass(c) {
+        // generated: emotion/styled-components hashes, react-select ids
+        if (/^(css|sc|jsx)-[a-z0-9]+$/i.test(c)) return null;
+        const rs = /^css-[a-z0-9]+-(.+)$/i.exec(c);
+        if (rs) return rs[1];
+        if (/^JXG[a-zA-Z]*\d/.test(c)) return null;
+        if (/[0-9a-f]{6,}/i.test(c)) return null;
+        return c;
+    }
+    function ownText(el) {
+        let t = "";
+        for (const n of el.childNodes) {
+            if (n.nodeType === 3) t += n.nodeValue;
+        }
+        return t.replace(/\s+/g, " ").trim();
+    }
+    function sigOf(el) {
+        const tag = el.tagName.toLowerCase();
+        const classes = [...el.classList].map(keepClass).filter(Boolean).sort();
+        let s = tag + (classes.length ? "." + classes.join(".") : "");
+        const attrs = [];
+        for (const a of el.attributes) {
+            const name = a.name;
+            if (ID_REF_ATTRS.has(name)) {
+                const targets = a.value
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .map((id) => {
+                        const t = document.getElementById(id);
+                        return t ? "→" + t.tagName.toLowerCase() : "→missing";
+                    });
+                attrs.push(`${name}=${targets.join(",")}`);
+            } else if (name.startsWith("aria-") || KEEP_ATTRS.includes(name)) {
+                let v = a.value;
+                if (name === "href") v = v ? "*" : "";
+                attrs.push(v === "" ? name : `${name}=${v}`);
+            }
+        }
+        attrs.sort();
+        if (attrs.length) s += "[" + attrs.join(" ") + "]";
+        return s;
+    }
+    function styleOf(cs) {
+        const o = {};
+        for (const p of STYLE_PROPS) {
+            let v = cs.getPropertyValue(p);
+            if (p === "font-family") {
+                v = v.split(",")[0].trim().replace(/["']/g, "");
+            }
+            o[p] = v;
+        }
+        return o;
+    }
+    function rectOf(el) {
+        const r = el.getBoundingClientRect();
+        return [
+            Math.round(r.left - rootRect.left),
+            Math.round(r.top - rootRect.top),
+            Math.round(r.width),
+            Math.round(r.height),
+        ];
+    }
+
+    const out = [];
+    // index in `out` of the element being visited's parent, for `p`
+    let parent = -1;
+    function push(el, d, sig, text, cs) {
+        out.push({
+            d,
+            p: parent,
+            sig,
+            comp: compOf(el) ?? "(page)",
+            text,
+            rect: rectOf(el),
+            style: styleOf(cs),
+        });
+    }
+
+    function visit(el, d) {
+        if (SKIP_TAGS.has(el.tagName)) return;
+        const cs = getComputedStyle(el);
+        if (cs.display === "none") return;
+        const tag = el.tagName.toLowerCase();
+
+        if (tag === "mjx-container") {
+            const mml = el.querySelector("mjx-assistive-mml");
+            const text = (mml ? mml.textContent : el.textContent)
+                .replace(/\s+/g, "")
+                .trim();
+            const display = el.getAttribute("display") === "true";
+            push(el, d, display ? "math[display]" : "math", text, cs);
+            return;
+        }
+        if (
+            el.classList.contains("mq-editable-field") ||
+            el.classList.contains("mq-math-mode")
+        ) {
+            push(
+                el,
+                d,
+                sigOf(el),
+                (el.querySelector(".mq-root-block")?.textContent ?? "")
+                    .replace(/\s+/g, "")
+                    .trim(),
+                cs,
+            );
+            return;
+        }
+        if (el.classList.contains("jxgbox")) {
+            push(el, d, sigOf(el), "", cs);
+            const labels = [...el.querySelectorAll(".JXGtext")]
+                .map((t) => t.textContent.replace(/\s+/g, " ").trim())
+                .filter(Boolean)
+                .sort();
+            for (const l of labels) {
+                out.push({
+                    d: d + 1,
+                    p: out.length - 1,
+                    sig: "jxg-label",
+                    comp: out[out.length - 1].comp,
+                    text: l,
+                    rect: null,
+                    style: null,
+                });
+            }
+            return;
+        }
+        push(el, d, sigOf(el), ownText(el), cs);
+        const saved = parent;
+        parent = out.length - 1;
+        for (const c of el.children) visit(c, d + 1);
+        parent = saved;
+    }
+
+    // The first child is the Cypress page's own header ("Test DoenetML for
+    // Cypress"); the viewer is what follows it.
+    const parts = [...container.children].slice(1);
+    for (const c of parts) visit(c, 0);
+
+    const page = {
+        bodyFont: getComputedStyle(document.body).fontFamily,
+        bodySize: getComputedStyle(document.body).fontSize,
+        title: document.title,
+        height: Math.round(container.getBoundingClientRect().height),
+        mathCount: container.querySelectorAll("mjx-container").length,
+        unrenderedMath: /\\\(|\\\[/.test(container.innerText),
+    };
+    return { nodes: out, page };
+}

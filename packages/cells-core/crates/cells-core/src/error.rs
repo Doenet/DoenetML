@@ -14,12 +14,13 @@ pub enum Error {
     /// The source uses a tag (or `<division type>`) this core has no component for.
     #[error("unsupported tag <{0}>")]
     UnsupportedTag(String),
-    /// A typed list's tag, which `<list>` replaced (LISTS-1.8).
+    /// A retired tag: a typed list's, which `<list>` replaced (LISTS-1.8),
+    /// or `<asList>`, which `<group displayWithCommas>` replaced (LISTS-1.1).
     #[error("<{tag}> is no longer a tag: write {written}")]
-    RetiredListTag {
+    RetiredTag {
         /// The tag as written.
         tag: String,
-        /// The `<list>` to write instead.
+        /// What to write instead.
         written: String,
     },
     /// An element carries an attribute that nothing in the core reads, and that
@@ -104,6 +105,13 @@ pub enum Error {
         "{0} would make a list of lists, which aren't supported yet: each of its iterations holds a list. Write the values without the inner list."
     )]
     RepeatOfLists(String),
+    /// A `<repeat for>` whose items are of more than one type
+    /// (`doenet-e0081`, REPEATS-2.1): the repeat has no items.
+    #[error("the items of <repeat for> are of more than one type: {kinds}")]
+    RepeatForTypes {
+        /// The types its items have, as named for an author.
+        kinds: String,
+    },
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
     NoDefaultProp(String),
@@ -457,6 +465,34 @@ pub enum Error {
     CopyWithStateAddsOptions {
         /// The referent, as written.
         referent: String,
+    },
+    /// A reference names, through a `<select>` or `<conditionalContent>`,
+    /// a name some branch lacks (`doenet-e0093`, CHOICES-1.5): an error at
+    /// the reference.
+    #[error("'{name}' names nothing in every branch of '{choice}': {reason}")]
+    NameMissingInBranch {
+        /// The choice, as labelled for authors.
+        choice: String,
+        /// The interface name.
+        name: String,
+        /// Which branch lacks it.
+        reason: String,
+        /// The reference, as written, the error is marked at.
+        mark: crate::dast::NodeId,
+    },
+    /// A reference names, through a `<select>` or `<conditionalContent>`,
+    /// a name whose type differs between branches (`doenet-e0094`,
+    /// CHOICES-1.5): an error at the reference.
+    #[error("'{name}' changes type with the branch of '{choice}': {reason}")]
+    NameTypeChangesWithBranch {
+        /// The choice, as labelled for authors.
+        choice: String,
+        /// The interface name.
+        name: String,
+        /// Which branches give it which types.
+        reason: String,
+        /// The reference, as written, the error is marked at.
+        mark: crate::dast::NodeId,
     },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.
