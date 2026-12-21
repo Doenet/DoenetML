@@ -635,6 +635,11 @@ pub enum SymKind {
     },
     /// A fact of the math input 0 (#2987), a handle, else a number when
     /// input 1 isn't NaN: see [`MathFact`].
+    /// How many characters the text of input 0 (a string id) holds as a
+    /// reader sees it, trimmed and each run of spaces and line breaks one
+    /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
+    /// text. Reads the strings and makes none.
+    TextLength,
     MathFact(MathFact),
 }
 
@@ -1085,6 +1090,7 @@ impl SymKind {
                 | SymKind::SplitPiece
                 | SymKind::OdeLatex { .. }
                 | SymKind::MathDisplay { .. }
+                | SymKind::TextLength
         )
     }
 
@@ -1363,6 +1369,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::MathDisplay { .. }) => 7,
+            OpSpec::Sym(SymKind::TextLength) => 1,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
@@ -1714,6 +1721,7 @@ mod arity {
                 kinds: 0,
             }),
             OpSpec::Sym(SymKind::OdeLatex { n: 1, kinds: 0 }),
+            OpSpec::Sym(SymKind::TextLength),
         ]);
         ops
     }
@@ -1864,12 +1872,13 @@ mod arity {
                     SymKind::ListJoin { .. } => 90,
                     SymKind::MathDisplay { .. } => 91,
                     SymKind::MathFact(_) => 92,
+                    SymKind::TextLength => 93,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 121;
+    const N_TAGS: usize = 122;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

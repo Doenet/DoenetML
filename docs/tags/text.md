@@ -253,11 +253,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no numCharacters or characters property"
+        reason: "a text has no characters property, and numCharacters counts code points, not an emoji as one"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$t.characters"'
-            - "after the load: $t.numCharacters is"
             - "after the load: $t.characters[1] is"
             - "after the load: $t.characters[6] is"
             - "after the load: $t.characters[11] is"
