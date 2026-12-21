@@ -1070,10 +1070,11 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: considerAsResponses naming a text" {
+    case "considerAsResponses naming a text records it (ANSWERS-2.1)" {
         doenet r#"<number name="n">3</number><text name="t">hi</text>
-                  <answer><considerAsResponses>$t</considerAsResponses>
+                  <answer name="a"><considerAsResponses>$t</considerAsResponses>
                     <award><when>$n = 3</when></award></answer>"#;
-        diagnostics["cells-unsupported"]
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
     }
 }

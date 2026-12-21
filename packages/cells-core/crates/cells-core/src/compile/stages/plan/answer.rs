@@ -1793,7 +1793,10 @@ impl<'a> Planning<'a> {
                             .rd
                             .value_target(&self.ar, t, p)
                             .is_some_and(|v| values.contains(&v));
-                    if !input && !value {
+                    // An input in an iteration of a `<repeat>` in the
+                    // answer, a response per iteration (ANSWERS-1.2).
+                    let iteration = self.rd.iteration_input(&self.ar, t, answer_e, p).is_some();
+                    if !input && !value && !iteration {
                         return Err(refused());
                     }
                 }
@@ -1915,10 +1918,16 @@ impl<'a> Planning<'a> {
                     creditAchieved: Source::absent(),
                 }
             }
+            // A text (a `<label>`'s, a `<text>`'s), its submitted copy a
+            // text (ANSWERS-2.1).
+            Some(ValueKind::Text) => response::Props {
+                response: Source::reference(p),
+                submitted: Source::Leaf(Leaf::GivenText(None)),
+                value: Source::own(at.submitted),
+                creditAchieved: Source::absent(),
+            },
             _ => {
-                return Err(Error::Unsupported(
-                    "a response that is a text or a list".into(),
-                ));
+                return Err(Error::Unsupported("a response that is a list".into()));
             }
         };
         self.tables[t.index()].plans[r.index()].props = props.into_vec();

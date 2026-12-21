@@ -480,10 +480,12 @@ impl Outlining<'_> {
     /// value that is text or a list, which no math holds.
     fn value_key(&self, t: TemplateId, p: RefId) -> Option<ValueKey> {
         match self.rd().ref_value_kind(&self.ar, t, p)? {
-            ValueKind::Number | ValueKind::Math | ValueKind::Point | ValueKind::Boolean => {
-                self.rd().value_target(&self.ar, t, p)
-            }
-            ValueKind::Text | ValueKind::List => None,
+            ValueKind::Number
+            | ValueKind::Math
+            | ValueKind::Point
+            | ValueKind::Boolean
+            | ValueKind::Text => self.rd().value_target(&self.ar, t, p),
+            ValueKind::List => None,
         }
     }
 

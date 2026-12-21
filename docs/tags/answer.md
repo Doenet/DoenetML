@@ -5412,14 +5412,6 @@ steps:
     - { do: typeMath, name: "r[1].mi", value: "1", expect: {} }
     - { do: typeMath, name: "r[2].mi", value: "2", expect: { shows: "[answer] 1 ＿ 0" } }
     - { do: submit, name: a, expect: { shows: "[answer] 1 2 1" } }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming an input a repeat makes is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <repeat name=\"r\"'
-            - 'after step 1 (typeMath): Error: "r[1].mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -5474,12 +5466,10 @@ expectedFailures:
         reason: "a considerAsResponses naming a label, a matrix or an angle is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses>$L'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.L'
             - 'unexpected error doenet-e0101 at "<text extend=\"$ans.submittedResponses.L\"/>'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.M'
             - 'unexpected error doenet-e0101 at "<math extend=\"$ans.submittedResponses.A\"/>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'after step 1 (submit): shows'
+            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
@@ -5543,7 +5533,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
             - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s1'
             - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s2'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.sor'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -5590,8 +5579,6 @@ expectedFailures:
         reason: "a considerAsResponses naming a choice input is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$c1</'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><considerAsResponses>$c2</'
             - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 $'
             - 'unexpected error cells-unknown-prop at "$b.currentResponses.c2[1]'
             - 'unexpected error cells-unknown-prop at "$c.currentResponses.c2[1]'
@@ -5617,7 +5604,6 @@ expectedFailures:
         reason: "a considerAsResponses naming a choice input is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$c1</'
             - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 <'
 ```
 

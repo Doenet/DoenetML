@@ -79,4 +79,4 @@ considerAsResponses records a point, and the when reads live values: cells 44 ·
 considerAsResponses names inputs: cells 46 · essential 14 · constant 11 · instrs 20 · components 9
 a value considered a response beside an input: cells 31 · essential 9 · constant 12 · instrs 9 · components 9
 refused: considerAsResponses naming an entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 6
-refused: considerAsResponses naming a text: cells 8 · essential 0 · constant 8 · instrs 0 · components 4
+considerAsResponses naming a text records it (ANSWERS-2.1): cells 21 · essential 4 · constant 17 · instrs 0 · components 8

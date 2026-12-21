@@ -498,13 +498,6 @@ expectedFailures:
         fails:
             - 'unexpected warning doenet-w0104 at "$a.currentResponses.r[$i].mi'
             - "after step 2 (typeMath): shows"
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming an input a repeat makes is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><repeat name=\"r\" for=\"'
-            - 'after step 1 (typeMath): Error: "r[2].mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -3452,7 +3445,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$t.'
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.t'
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied
