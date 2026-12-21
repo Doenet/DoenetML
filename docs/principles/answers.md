@@ -3185,19 +3185,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[x] [y] [answer] x 1" }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "every reference in the award is a response, so the singular is e0102"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0102 at "$a.submittedResponse"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$a.submittedResponse"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error doenet-e0102 at "$a.submittedResponse"'
-            - "after step 3 (submit): shows"
-            - 'after step 3 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
 ```
 
 ```yaml case

@@ -55,7 +55,7 @@ a text in an award decides a text answer (ANSWERS-1.3): cells 39 · essential 8 
 refused: a text in a math answer's award: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: an award extending one with a when: cells 17 · essential 5 · constant 8 · instrs 4 · components 3
 refused: an award extending another with content of its own: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-referencesAreResponses may name a point: cells 35 · essential 11 · constant 13 · instrs 10 · components 8
+referencesAreResponses may name a point: cells 35 · essential 11 · constant 13 · instrs 10 · components 7
 refused: referencesAreResponses naming an index into a group: cells 20 · essential 7 · constant 9 · instrs 4 · components 5
 a hand-graded answer types into an input and earns nothing: cells 61 · essential 24 · constant 23 · instrs 13 · components 7
 refused: a text answer with nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

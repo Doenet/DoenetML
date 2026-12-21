@@ -315,6 +315,9 @@ impl Outlining<'_> {
                 names.extend(d.attr_children(a).iter().map(|&n| (form.e, n)));
             }
         }
+        // With an award's `referencesAreResponses`, the references it names
+        // are the responses its whens read, and no other (ANSWERS-2.1).
+        let selects = !names.is_empty();
         for &k in &considered {
             let node = self.outlined(t).elems[k.index()].node;
             names.extend(d.children(node).iter().map(|&n| (k, n)));
@@ -373,7 +376,9 @@ impl Outlining<'_> {
                     Some(&(_, r)) => r,
                     // With `forAnswer` inputs, a reference is a
                     // response only where it is named so.
-                    None if !for_answer.is_empty() && !also.contains(&key) => continue,
+                    None if (selects || !for_answer.is_empty()) && !also.contains(&key) => {
+                        continue;
+                    }
                     None => {
                         let r = self.add_response(t, e);
                         keys.push((key, r));

@@ -4933,21 +4933,6 @@ steps:
           shows: "[2] [2] [answer] 2 0 ⟦e0101⟧"
           diagnostics:
               - { level: error, marks: $a.submittedResponses.min, code: doenet-e0101 }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "every reference stays a response: the singular is e0102 and the field of min is read"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a.submittedResponses.min'
-            - 'unexpected error doenet-e0102 at "$a.submittedResponse'
-            - 'after step 1 (typeMath): no error at "$a.submittedResponses.min'
-            - 'after step 2 (typeMath): no error at "$a.submittedResponses.min'
-            - "after step 3 (submit): shows"
-            - 'after step 3 (submit): no error at "$a.submittedResponses.min'
-            - 'after step 4 (typeMath): no error at "$a.submittedResponses.min'
-            - "after step 5 (submit): shows"
-            - 'after step 5 (submit): no error at "$a.submittedResponses.min'
 ```
 
 ```yaml case
