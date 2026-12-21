@@ -32,6 +32,12 @@ shown (a case not shown, an iteration a shorter repeat withholds) doesn't act ei
 reference to it is not a click target; it acts again once shown. An action whose target isn't
 shown does nothing, with an info at the action.
 
+An action clicked or triggered while it can act (shown, not `disabled`) counts as having acted even
+when its target gives it nothing to do, so what is chained to it with `triggerWith` runs
+(DIAGNOSTICS-2.5). This covers a target that lacks the named action (ACTIONS-1.5) and a target that
+isn't shown (the info above). A `disabled` action, or one in content that isn't shown, doesn't act,
+and nothing chained to it acts.
+
 **Examples.**
 | Written | Result |
 |---|---|
@@ -47,15 +53,20 @@ shown does nothing, with an info at the action.
 | `<graph><point name="P">(1,2)</point></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$P" target="$n" newValue="$n+1"/>` | click `P`: `n` shows `1` |
 | `<booleanInput name="show" prefill="true"/><number name="n">1</number><updateValue name="a" target="$n" newValue="$n+1"/><conditionalContent><case condition="$show"><updateValue triggerWith="$a" target="$n" newValue="$n+10"/></case></conditionalContent>` | click `a`: `12`. Uncheck `show`, click `a`: `13`. Check `show`, click `a`: `24` |
 | `<booleanInput name="show" prefill="true"/><conditionalContent><case condition="$show"><number name="n">1</number></case></conditionalContent><updateValue name="uv" target="$n" newValue="$n+1"/>` | click `uv`: `2`. Uncheck `show`, click `uv`: nothing changes, an info at the `<updateValue>` (today `i0060`). Check `show`: `2` |
+| `<number name="k">2</number><p><repeatForSequence name="r" length="$k"><number name="n">5</number></repeatForSequence></p><number name="m">0</number><updateValue name="uv" target="$r[2].n" newValue="$r[2].n+1"/><updateValue triggerWith="$uv" target="$m" newValue="$m+1"/>` | click `uv`: `5, 6` and `1`. Set `k` to `1`, click `uv`: `5` and `2`, an info at `uv` |
 
 **Exceptions.** What a withheld component keeps while it isn't shown: SAVING-1.1. The order in
 which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.2.
 
-**Related.** ACTIONS-2.1, ACTIONS-2.2, SAVING-1.1, INTERACTION-1.5, INTERACTION-1.8.
+**Related.** ACTIONS-1.5, ACTIONS-2.1, ACTIONS-2.2, DIAGNOSTICS-2.5, SAVING-1.1, INTERACTION-1.5,
+INTERACTION-1.8.
 
 **Status.** Known violations: #3014 (the cells core fires on an edit not entered, and more than once
 for an entry); #3632 (the JavaScript core fires when a boolean input is set to
-the value it has); #3726 (both cores fire when a choice input is given the choice it has).
+the value it has); #3726 (both cores fire when a choice input is given the choice it has);
+#NEW-js-chain-after-target-not-shown (the JavaScript core doesn't run what is chained to an action
+whose target isn't shown); #NEW-cells-target-not-shown-warns (the cells core warns, instead of the
+info, at an action whose target isn't shown).
 
 **Cases.**
 
@@ -364,6 +375,50 @@ expectedFailures:
             - 'after step 4 (setBoolean): no info at "<updateValue name=\"uv\" target=\"$n\"'
             - 'after step 4 (setBoolean): unexpected error doenet-w0104 at "$n"'
             - 'after step 4 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
+```
+
+```yaml case
+name: what is chained to an action runs though the action's target isn't shown
+doenetML: <number name="k">2</number><p name="p"><repeatForSequence name="r" length="$k"><number name="n">5</number></repeatForSequence></p><number name="m">0</number><updateValue name="shrink" target="$k" newValue="1"/><updateValue name="uv" target="$r[2].n" newValue="$r[2].n+1"/><updateValue triggerWith="$uv" target="$m" newValue="$m+1"/>
+expect:
+    showsOf:
+        - { name: p, shows: "5, 5" }
+        - { name: m, shows: "0" }
+steps:
+    - do: click
+      name: uv
+      expect:
+          showsOf:
+              - { name: p, shows: "5, 6" }
+              - { name: m, shows: "1" }
+    - do: click
+      name: shrink
+      expect:
+          showsOf:
+              - { name: p, shows: "5" }
+              - { name: m, shows: "1" }
+    - do: click
+      name: uv
+      expect:
+          showsOf:
+              - { name: p, shows: "5" }
+              - { name: m, shows: "2" }
+          diagnostics:
+              - level: info
+                marks: <updateValue name="uv" target="$r[2].n" newValue="$r[2].n+1"/>
+                code: doenet-i0060
+expectedFailures:
+    js:
+        ref: "#NEW-js-chain-after-target-not-shown"
+        reason: "what is chained to the action doesn't run when its target isn't shown: m stays 1"
+        fails:
+            - "after step 3 (click): m shows"
+    cells:
+        ref: "#NEW-cells-target-not-shown-warns"
+        reason: "a warning (w0223) that the target can't take the value, not the info"
+        fails:
+            - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
 ```
 
 ```yaml case
@@ -1184,8 +1239,8 @@ a value of an unrelated type is REFERENCES-2.2's error.
 
 An `actionName` naming an action the target's tag doesn't have is, where the DoenetML decides the
 target's tag, an error at load, at `actionName`, as an attribute the tag doesn't have is
-(DIAGNOSTICS-2.8). That action does nothing when triggered, and the other actions the same trigger
-runs (the rest of a `<triggerSet>`, an action `triggerWith` it) still run (DIAGNOSTICS-2.5). Where a
+(DIAGNOSTICS-2.8). That action does nothing when triggered, but counts as having acted (ACTIONS-1.1),
+so the rest of a `<triggerSet>` and an action `triggerWith` it still run. Where a
 value that can change picks the target, it is an info instead (DIAGNOSTICS-2.2), given when the
 target picked lacks the action.
 

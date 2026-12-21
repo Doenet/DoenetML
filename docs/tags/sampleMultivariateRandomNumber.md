@@ -301,7 +301,7 @@ expect: { shows: "«a» true" }
 expectedFailures:
     js:
         ref: "#3927"
-        reason: "refused, counting the draw's cost once for each category but the last: NaN for each category, with a warning at the tag"
+        reason: "a violation: it multiplies the draw's cost by the number of categories − 1, so it refuses the draw: NaN for each category, with a warning at the tag"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0136 at "<sampleMultivariateRandomNumber name=\"s\"'
