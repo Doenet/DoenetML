@@ -16,5 +16,7 @@ a group holding one repeat stands for it: cells 19 · essential 0 · constant 17
 over a collect, each component it gathers: cells 28 · essential 8 · constant 20 · instrs 0 · components 13
 over a select of several, each pick's component: cells 11 · essential 0 · constant 11 · instrs 0 · components 11
 over a select of options of two types is an error at for: cells 9 · essential 0 · constant 9 · instrs 0 · components 6
+one number is one item: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
+a written type every item must be of: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 items of several types are an error at for: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
 hide hides it: cells 9 · essential 0 · constant 9 · instrs 0 · components 7

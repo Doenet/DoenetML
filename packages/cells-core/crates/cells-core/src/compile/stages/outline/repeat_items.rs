@@ -52,7 +52,7 @@ impl Outlining<'_> {
                             .collect()
                     })
                     .unwrap_or_default();
-                if !macros.is_empty() && self.dast.attr_peek(node, "type").is_none() {
+                if !macros.is_empty() {
                     self.check_for_types(t, e, name_scope, node, &macros);
                 }
                 let item = crate::compile::stages::plan::item_type(kind);
@@ -132,6 +132,20 @@ impl Outlining<'_> {
                 continue;
             };
             let ty = self.outlined(rt).elems[re.index()].component_type;
+            // One number, text or boolean: one item, of its kind
+            // (REPEATS-2.1).
+            if self.ar.refs[p.index()].prop.is_none()
+                && self.ar.refs[p.index()].entries.is_empty()
+                && crate::compile::stages::plan::one_value_kind(ty).is_some()
+            {
+                if let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m]) {
+                    let item = crate::compile::stages::plan::item_type(kind);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = item;
+                    it.planned_as = item;
+                }
+                continue;
+            }
             // Over a `<group>`, a value of the type its items share
             // (ADR 0041, decision 1: a group's sequence is its children).
             if is_plain_group(&self.outlined(rt).elems[re.index()]) {
@@ -159,10 +173,14 @@ impl Outlining<'_> {
                 continue;
             }
             // Over a `<collect>`, each component it gathers (REPEATS-2.1).
+            // Not one of a type whose copy takes its referent's list (a
+            // circle's points): such a copy is placed before collects
+            // gather.
             if let Body::Collect { component_type } = self.outlined(rt).elems[re.index()].body {
                 let plan = &self.ar.refs[p.index()];
                 if plan.prop.is_none()
                     && plan.entries.is_empty()
+                    && component_type.given_coords().is_none()
                     && component_type
                         .typing()
                         .is_some_and(|ty| ty.kind != crate::components::types::TypeKind::Content)
@@ -422,6 +440,46 @@ impl Outlining<'_> {
                 ItemTy::Other(_) => None,
             })
             .collect();
+        // A written `type` types every item: each must be of it, or of
+        // the other of number and math, which convert (REPEATS-2.1,
+        // repeat.type).
+        if let Some(written) = d
+            .attr(node, "type")
+            .and_then(|a| self.rd().attr_text(a))
+            .map(|w| match w.trim() {
+                "number" => crate::components::EntryKind::Number,
+                "text" => crate::components::EntryKind::Text,
+                "boolean" => crate::components::EntryKind::Boolean,
+                _ => crate::components::EntryKind::Math,
+            })
+        {
+            use crate::components::EntryKind;
+            let numeric = |k: EntryKind| matches!(k, EntryKind::Number | EntryKind::Math);
+            let fits = |k: EntryKind| k == written || (numeric(written) && numeric(k));
+            if kinds.len() == items.len() && kinds.iter().all(|&k| fits(k)) {
+                return Some(written);
+            }
+            if !self.tables[t.index()].is_box(e) {
+                let mut kinds: Vec<&str> = std::iter::once(entry_kind_name(written))
+                    .chain(items.iter().map(|i| match i {
+                        ItemTy::Value(k) => entry_kind_name(*k),
+                        ItemTy::Other(s) => s,
+                    }))
+                    .collect();
+                kinds.sort();
+                kinds.dedup();
+                self.boxes.box_in_place(
+                    &self.settled.templates,
+                    &mut self.tables,
+                    t,
+                    e,
+                    Error::RepeatForTypes {
+                        kinds: kinds.join(", "),
+                    },
+                );
+            }
+            return None;
+        }
         if kinds.len() == items.len() {
             if let Some(kind) = value_kind(&kinds) {
                 return Some(kind);

@@ -154,6 +154,19 @@ spec! {
         diagnostics["doenet-e0081"]
     }
 
+    case "one number is one item" {
+        doenet r#"<number name="n">3</number>
+                  <p><repeat name="r" for="$n" valueName="v"><number name="m">$v + 1</number></repeat></p>"#;
+        diagnostics[]
+        expect { "r.numItems" = 1, "r[1].m.value" = 4 }
+    }
+
+    case "a written type every item must be of" {
+        doenet r#"<number name="n">3</number>
+                  <p><repeat for="2 $n" type="text" valueName="v">$v</repeat></p>"#;
+        diagnostics["doenet-e0081"]
+    }
+
     case "items of several types are an error at for" {
         doenet r#"<number name="a">3</number><text name="t">x</text>
                   <p><repeat for="$a $t" valueName="v">$v</repeat></p>"#;

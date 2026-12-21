@@ -997,17 +997,6 @@ expect:
     diagnostics:
         - { level: error, marks: <point extend="$v"/>, code: doenet-e0065 }
         - { level: error, marks: <sort>$v <text>hi</text></sort>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for that is one text or one number is cells-unsupported: three error boxes, no error at the point or the sort"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<point extend=\"$v\"/>"'
-            - 'after the load: no error at "<sort>$v <text>hi</text></sort>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$t\"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$n\" valueName=\"v\"><number'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$n\" valueName=\"v\"><sort'
 ```
 
 ```yaml case

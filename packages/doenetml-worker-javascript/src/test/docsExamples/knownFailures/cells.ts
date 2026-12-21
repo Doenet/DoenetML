@@ -1873,10 +1873,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'c' has no prop 'radius'",
     },
-    "reference/collect.mdx#f97b8f1e44": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'word' has no prop 'value'",
-    },
     "reference/repeat.mdx#78943a734d": {
         ref: "#3825",
         reason: "cells-unknown-prop: component 'd' has no prop 'P'",

@@ -32,7 +32,7 @@ pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;
 use lists::Splice;
 pub(crate) use planner::Planner;
-pub(in crate::compile) use repeat_literal::{item_type, literal_for, refs_for};
+pub(in crate::compile) use repeat_literal::{item_type, literal_for, one_value_kind, refs_for};
 use rows::Rows;
 
 /// Planning's view (ADR 0031, "The planner context"): what outlining

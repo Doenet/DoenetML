@@ -308,6 +308,8 @@ impl<'a> Planning<'a> {
         // Several references (`for="$l $m8 $m7"`): their items, as a
         // literal list's references are (REPEATS-2.1).
         if super::repeat_literal::refs_for(self.rd.dast, el).is_some() {
+            // Read, so a written `type` is not refused as unread.
+            self.rd.dast.attr(el, "type");
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);
         }
@@ -349,6 +351,18 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // One number, text or boolean: one item, as a literal list's
+        // reference is (REPEATS-2.1).
+        if self.ar.refs[fp.index()].prop.is_none()
+            && self.ar.refs[fp.index()].entries.is_empty()
+            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, fp)
+            && super::repeat_literal::one_value_kind(self.rd.referent_row(rt, re).component_type)
+                .is_some()
+        {
+            self.rd.dast.attr(el, "type");
+            let kind = self.item_kind(t, e)?;
+            return self.plan_repeat_for_literal(t, e, kind);
+        }
         let unsupported = || {
             Error::Unsupported(
                 "<repeat for> takes a list, a sequence, a sampler or a <functionIterates>' \
@@ -603,7 +617,7 @@ impl<'a> Planning<'a> {
             && base.prop.is_none()
             && base.entries.is_empty()
         {
-            if item != Some(component_type) {
+            if item != Some(component_type) || component_type.given_coords().is_some() {
                 return None;
             }
             crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
@@ -617,7 +631,8 @@ impl<'a> Planning<'a> {
                     terms: vec![IndexTerm::Iter(0)],
                 },
             ));
-            return Some(self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled));
+            self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
+            return Some(());
         }
         // Over a repeat whose iterations each hold one component, the
         // item is that component of iteration `i` (REPEATS-2.1).
@@ -646,7 +661,8 @@ impl<'a> Planning<'a> {
                 terms: vec![IndexTerm::Iter(0)],
             }));
             steps.push(Step::Elem(x));
-            return Some(self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled));
+            self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
+            return Some(());
         }
         let (count, props) = if let (Some(declared), Some(count)) = (ty.def().item, ty.count_prop())
         {

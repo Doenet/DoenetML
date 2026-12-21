@@ -319,15 +319,6 @@ expect:
     diagnostics:
         - { level: error, marks: for="2 $n", code: doenet-e0081 }
         - { level: error, marks: for="$n", code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#3826"
-        reason: 'no error: for="2 $n" shows [2], [number] (the tag''s name as text), and for="$n" is cells-unsupported'
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "for=\"2 $n\""'
-            - 'after the load: no error at "for=\"$n\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$n\" type=\"text\"'
 ```
 
 ```yaml case

@@ -325,18 +325,13 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/collect.mdx#f97b8f1e44": {
-            ref: "#3847, #3797",
-            reason: "a repeat over a collect is refused, and the empty count gives no info",
+            ref: "#3797",
+            reason: "the empty count gives no info",
             fails: [
-                "after the load: shows",
                 'after the load: no info at "to=\\"$n\\""',
-                'after the load: unexpected error cells-unsupported at "<repeat for=\\"$collectWords\\"',
                 "after step 1 (typeMath): shows",
-                'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\\"$collectWords\\"',
                 "after step 2 (typeText): shows",
-                'after step 2 (typeText): unexpected error cells-unsupported at "<repeat for=\\"$collectWords\\"',
                 "after step 3 (typeText): shows",
-                'after step 3 (typeText): unexpected error cells-unsupported at "<repeat for=\\"$collectWords\\"',
             ],
         },
         "reference/collect.mdx#f6d58b6179": {
