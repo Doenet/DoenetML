@@ -103,9 +103,25 @@ pub(in crate::compile) fn outline<'a>(
 impl<'a> Outlining<'a> {
     /// Outlining of `dast`, with what boxing records: nothing made yet.
     fn new(dast: &'a Dast, boxes: Boxes<'a>) -> Self {
+        let mut settled = Settled::default();
+        // The references written in attributes, by the element they are
+        // written on (NAMES-2.1).
+        for k in 0..dast.len() {
+            let n = NodeId::from_index(k);
+            if dast.kind(n) != NodeKind::Element {
+                continue;
+            }
+            for a in dast.attrs(n) {
+                for &c in dast.attr_children(a) {
+                    if dast.kind(c) == NodeKind::Macro {
+                        settled.attr_owner.insert(c, n);
+                    }
+                }
+            }
+        }
         Outlining {
             dast,
-            settled: Settled::default(),
+            settled,
             tables: Vec::new(),
             ar: Arenas::default(),
             boxes,
@@ -340,7 +356,10 @@ impl<'a> Outlining<'a> {
         let dast = self.dast;
         self.tables[t.index()].boxes.push(BoxState::Live);
         let Settled {
-            names, templates, ..
+            names,
+            templates,
+            elem_at,
+            ..
         } = &mut self.settled;
         let tpl = &mut templates[t.index()];
         let name_id = (name != StrId::NONE).then(|| {
@@ -362,6 +381,9 @@ impl<'a> Outlining<'a> {
             id
         });
         let e = tpl.elems.len();
+        if node != NodeId::NONE {
+            elem_at.entry((t, node)).or_insert(ElemId::from_index(e));
+        }
         tpl.elems.push(Elem {
             node,
             component_type,

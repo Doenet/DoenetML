@@ -1150,6 +1150,26 @@ fn lists_2_8_an_extend_of_a_type_in_another_case_warns_once() {
     assert_eq!(warnings, 1, "{:?}", doc.diagnostics());
 }
 
+/// NAMES-2.1: an attribute resolves as if it were written in a child of its
+/// tag, so a child of the tag with the name comes first; on a copy, only
+/// the children written inside it, not its clones.
+#[test]
+fn names_2_1_an_attribute_sees_its_tags_children_first() {
+    let doc = load(
+        r#"<p name="q" hide="$h"><boolean name="h">true</boolean></p><boolean name="h">false</boolean>
+           <boolean name="g">false</boolean><p name="orig">hi</p>
+           <p name="c" copy="$orig" hide="$g"><boolean name="g">true</boolean></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-w0105"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.value("q", "hide"), Some(1.0));
+    assert_eq!(doc.value("c", "hide"), Some(1.0));
+}
+
 /// NAMES-1.2: from outside, a name inside a component of the same name is
 /// behind it; inside, the same-named child comes first.
 #[test]
