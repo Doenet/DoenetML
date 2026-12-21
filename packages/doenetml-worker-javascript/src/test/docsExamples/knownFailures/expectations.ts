@@ -167,11 +167,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
-        "reference/samplePrimeNumbers.mdx#c1d4803a7e": {
-            ref: "#3011",
-            reason: "a reload in a variant other than 1 brings back variant 1's draws",
-            fails: ["after a save and reload (variant 2):"],
-        },
         "reference/sampleMultivariateRandomNumber.mdx#ddfd36c50d": {
             ref: "#3011",
             reason: "no resample action: the button isn't drawn and does nothing, with a warning",
@@ -197,11 +192,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction actionName=\\"resample\\" target=\\"$draw\\"',
             ],
-        },
-        "reference/sampleRandomNumbers.mdx#b26da196e9": {
-            ref: "#3908",
-            reason: "a reload in a variant other than 1 brings back variant 1's draw of a single sample",
-            fails: ["after a save and reload: <document>"],
         },
         "reference/sampleRandomNumbers.mdx#cb19b54e4c": {
             ref: "#3011",
