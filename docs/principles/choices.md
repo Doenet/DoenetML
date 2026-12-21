@@ -111,6 +111,75 @@ steps:
       expect: { shows: «a» }
 ```
 
+```yaml case
+name: an extend of a select, an extend of that, and an extend of what holds it show the same pick
+variants: [1, 2, 3]
+doenetML: |
+    <p name="p1"><select name="a" type="number">1 2 3 4 5 6 7</select> <select name="b" type="number">1 2 3 4 5 6 7</select></p>
+    <p><select extend="$a" name="a2"/> <select extend="$b" name="b2"/> <select extend="$a2"/> <select extend="$b2"/></p>
+    <p extend="$p1" name="p2"/>
+    <p extend="$p2"/>
+expect: { shows: "«a» «b» «a» «b» «a» «b» «a» «b» «a» «b»" }
+expectedFailures:
+    cells:
+        ref: "#3893"
+        reason: 'an extend of a <select> is refused (cells-banned), and an extend of a <p> holding one shows nothing'
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - "after the load (variant 3): shows"
+            - 'unexpected error cells-banned at "<select extend=\"$a\" name=\"a2\"/>"'
+            - 'unexpected error cells-banned at "<select extend=\"$b\" name=\"b2\"/>"'
+            - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
+            - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
+```
+
+```yaml case
+principle: CHOICES-2.3
+name: an extend of what holds a repeat of selects shows the same picks as the iterations come and go
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <setup><sequence length="$n" name="s"/></setup>
+    <p name="p1"><repeat for="$s">|<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select></repeat></p>
+    <p extend="$p1"/>
+expect: { shows: "[1] |«a» |«a»" }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b»" } }
+expectedFailures:
+    cells:
+        ref: "#3868"
+        reason: 'an extend of a <p> holding a repeat is refused (cells-uncopyable-type)'
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\"/>"'
+```
+
+```yaml case
+name: an extend of a select of several shows the same picks, nested selections included
+variants: [1, 2]
+doenetML: |
+    <select name="o" numToSelect="2" withReplacement>
+      <option><p>|<select numToSelect="2"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select>|</p></option>
+      <option><p>|<selectFromSequence from="4" to="9" numToSelect="2"/>|</p></option>
+    </select>
+    <select extend="$o"/>
+expect: { shows: "|«a»||«b»| |«a»||«b»|" }
+expectedFailures:
+    cells:
+        ref: "#3893"
+        reason: "an extend of a <select> is cells-banned"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-banned at "<select extend=\"$o\"/>"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-banned at "<select extend=\"$o\"/>"'
+```
+
 ### CHOICES-1.2: the reader decides whether a selection appears, never what it chooses from, and every selection can be made
 
 **Rule.** What a selection chooses from comes from what the author wrote, never from what the
@@ -305,6 +374,24 @@ expectedFailures:
             - 'after the load: no error at "to=\"$r\""'
 ```
 
+```yaml case
+name: a select's numToSelect can't read an input
+doenetML: |
+    <mathInput prefill="2" name="n"/>
+    <select numToSelect="$n">a b c</select>
+expect:
+    shows: "[2] ⟦e0070⟧"
+    diagnostics:
+        - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
+expectedFailures:
+    cells:
+        ref: "#3896"
+        reason: 'the error marks the whole <select>, not numToSelect="$n"'
+        fails:
+            - 'after the load: no error at "numToSelect=\"$n\""'
+            - 'after the load: unexpected error cells-choice-not-constant at "<select numToSelect=\"$n\">'
+```
+
 ### CHOICES-2.2: whether a selection exists may depend on the reader
 
 **Rule.** A selection in a case whose condition reads an input, or in an iteration of a
@@ -376,6 +463,21 @@ steps:
     - do: load
       doenetML: <mathInput name="n" prefill="3"/><repeatForSequence to="$n">|<selectFromSequence from="1" to="1000"/></repeatForSequence>
       expect: { shows: "[3] |«a», |«b», |«c»" }
+```
+
+```yaml case
+name: a select in an iteration keeps its pick as the iterations come and go
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <setup><sequence length="$n" name="s"/></setup>
+    <p><repeat for="$s">|<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select></repeat></p>
+expect: { shows: "[1] |«a»" }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b»" } }
+    - { do: typeMath, name: n, value: "4", expect: { shows: "[4] |«a», |«b», |«c», |«d»" } }
+    - { do: reload, expect: { shows: "[4] |«a», |«b», |«c», |«d»" } }
 ```
 
 ### CHOICES-2.4: a selection never fails by chance
@@ -641,6 +743,45 @@ expectedFailures:
         reason: "no info that some variants may repeat"
         fails:
             - 'after the load: no info at "<selectFromSequence from=\"1\"'
+```
+
+```yaml case
+name: a numToSelect may read references that end at a literal number
+variants: [1, 2, 3]
+doenetML: |
+    <select name="sel" numToSelect="$n">
+      <option><math>u</math></option>
+      <option><math>v</math></option>
+      <option><math>w</math></option>
+    </select>
+    <setup>
+      <number extend="$n3" name="n2"/>
+      <math extend="$num1" name="n"/>
+      <math name="num1">$n2+$num2</math>
+      <math name="num2">$n3+$num3</math>
+      <number extend="$num3" name="n3"/>
+      <number name="num3">1</number>
+    </setup>
+    <p><boolean>$sel[1] + $sel[2] + $sel[3] = u + v + w</boolean></p>
+expect:
+    shows: "«a», «b», «c» true"
+    diagnostics:
+        - level: info
+          marks: |-
+              <select name="sel" numToSelect="$n">
+                <option><math>u</math></option>
+                <option><math>v</math></option>
+                <option><math>w</math></option>
+              </select>
+          code: doenet-i0023
+expectedFailures:
+    cells:
+        ref: "#3222"
+        reason: 'no info that some variants may repeat'
+        fails:
+            - 'after the load (variant 1): no info at "<select name=\"sel\" numToSelect=\"$n\">'
+            - 'after the load (variant 2): no info at "<select name=\"sel\" numToSelect=\"$n\">'
+            - 'after the load (variant 3): no info at "<select name=\"sel\" numToSelect=\"$n\">'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
@@ -1066,14 +1207,58 @@ expect:
         - { level: error, marks: $x, code: doenet-e0104 }
 ```
 
+```yaml case
+principle: NAMES-1.3
+name: a name nested inside a one-pick select's option is reached through the select, from outside it and from inside the option
+variants: [1, 2]
+doenetML: |
+    <setup><select name="o">
+      <option><math name="a"><math name="w">x</math><math>y</math></math><math name="b" simplify><math name="q">z</math> + 2<math extend="$q" name="v"/></math><math extend="$o.w" name="c"/></option>
+      <option><math name="a"><math name="w">u</math><math>v</math></math><math name="b" simplify><math name="q">t</math> + 2<math extend="$q" name="v"/></math><math extend="$o.w" name="c"/></option>
+    </select></setup>
+    <p>|$o.a|$o.b|$o.c|$o.w|$o.v|$o.a.w|$o.b.v|</p>
+expect: { shows: "|«w» «y»|3 «t»|«w»|«w»|«t»|«w»|«t»|" }
+```
+
+```yaml case
+name: a name in a one-pick select is reached from inside the option of a select around it
+doenetML: |
+    <select>
+      <option>
+        <p>q,r = <select name="s"><option><text name="q">a</text><text name="r">b</text></option></select></p>
+        <p>q2 = $s.q</p>
+        <p>r2 = $s.r</p>
+      </option>
+    </select>
+expect: { shows: "q,r = ab q2 = a r2 = b" }
+```
+
+```yaml case
+principle: [CHOICES-1.8, DIAGNOSTICS-2.7]
+name: an index after a one-pick select whose option holds several is an error
+doenetML: |
+    <select>
+      <option>
+        <p>q,r = <select name="s"><option><text name="q">a</text><text>b</text></option></select></p>
+        <p>q2 = $s[1]</p>
+        <p>r2 = $s[2]</p>
+      </option>
+    </select>
+expect:
+    shows: "q,r = ab q2 = ⟦e0095⟧ r2 = ⟦e0095⟧"
+    diagnostics:
+        - { level: error, marks: "$s[1]", code: doenet-e0095 }
+        - { level: error, marks: "$s[2]", code: doenet-e0095 }
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with
 `numToSelect="1"`, is one shown thing: a reference to it is what it shows, and an index after it
 reaches into that, as after a `<group>` of one (`$cc[2]` of a shown point `(1,2)` is `2`). Through
-a branch holding several components, or none, an index names nothing. It is not a collection, and
-has no `numItems`. A selection made with `extend` or `copy` of one that picks one, writing no
-`numToSelect` of its own, picks one too. A selection with any other `numToSelect`, a literal or a
+a branch holding several components an index is an error at load (CHOICES-1.5); through one
+holding none, it names nothing. It is not a collection, and has no `numItems`. A selection made
+with `extend` or `copy` of one that picks one, writing no `numToSelect` of its own, picks one too. A selection with any other `numToSelect`, a literal or a
 reference, is a collection of its picks (LISTS-1.3). Which of these a tag is comes from what is
 written, never from how many things it shows as the document runs.
 

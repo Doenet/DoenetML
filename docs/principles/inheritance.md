@@ -2572,6 +2572,67 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<section disabled><mathInput'
 ```
 
+```yaml case
+name: a reference to a hidden select is hidden
+variants: [1, 2]
+doenetML: |
+    <p><select name="s1"><option><text>a</text></option><option><text>b</text></option></select>, <select name="s2" hide><option><text>c</text></option><option><text>d</text></option></select></p>
+    <p>$s1, $s2</p>
+expect: { shows: "«a», «a»," }
+expectedFailures:
+    cells:
+        ref: "#3897"
+        reason: "$s2 shows the hidden select's pick"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+```
+
+```yaml case
+name: a reference to a name inside a hidden select is shown, unless it writes its own hide
+variants: [1, 2]
+doenetML: |
+    <p><select name="s1"><option><text name="t1">a</text><text name="t2">b</text></option><option><text name="t1">c</text><text name="t2">d</text></option></select>|<select name="s2" hide><option><text name="t1">e</text><text name="t2">f</text></option><option><text name="t1">g</text><text name="t2">h</text></option></select></p>
+    <p>$s1.t1, <text extend="$s1.t2" hide/>, <text extend="$s2.t1" hide="false"/>, $s2.t2</p>
+expect: { shows: "«a»«b»| «a», , «c», «d»" }
+expectedFailures:
+    cells:
+        ref: "#3894"
+        reason: "an extend with attributes of a name in a pick ($s1.t2, $s2.t1) is cells-unsupported"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<text extend=\"$s1.t2\" hide/>"'
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<text extend=\"$s2.t1\" hide=\"false\"/>"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-unsupported at "<text extend=\"$s1.t2\" hide/>"'
+            - 'after the load (variant 2): unexpected error cells-unsupported at "<text extend=\"$s2.t1\" hide=\"false\"/>"'
+```
+
+```yaml case
+name: a reference to a select is hidden and shown with it as its hide changes
+variants: [1, 2]
+doenetML: |
+    <booleanInput name="h1"/><booleanInput name="h2" prefill="true"/>
+    <p><select name="c" hide="$h1"><option><text>a</text></option><option><text>b</text></option></select>, <select name="d" hide="$h2"><option><text>c</text></option><option><text>d</text></option></select></p>
+    <p>$c, $d</p>
+expect: { shows: "[false] [true] «c», «c»," }
+steps:
+    - { do: setBoolean, name: h1, value: true, expect: { shows: "[true] [true] , ," } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[true] [false] , «d» , «d»" } }
+    - { do: setBoolean, name: h1, value: false, expect: { shows: "[false] [false] «c», «d» «c», «d»" } }
+expectedFailures:
+    cells:
+        ref: "#3897"
+        reason: "$c and $d show their selects' picks whatever the selects' hide"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after step 1 (setBoolean) (variant 1): shows"
+            - "after step 2 (setBoolean) (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - "after step 1 (setBoolean) (variant 2): shows"
+            - "after step 2 (setBoolean) (variant 2): shows"
+```
+
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
 
 **Rule.** `copy="$x"` takes exactly the attributes written on `x`, with references in them still

@@ -999,6 +999,40 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
             ],
         },
+        "reference/select.mdx#4598856c95": {
+            ref: "#3015",
+            reason: "a bare $groupSelect of a select of several is refused: an error box",
+            fails: [
+                "after the load (variant 1): shows",
+                'after the load (variant 1): unexpected error cells-banned at "$groupSelect"',
+                "after the load (variant 2): shows",
+                'after the load (variant 2): unexpected error cells-banned at "$groupSelect"',
+            ],
+        },
+        "reference/select.mdx#62d04124cb": {
+            ref: "#3907",
+            reason: "$f[1].formula is an unknown reference and $$f[1](0) is refused: blanks and error boxes",
+            fails: [
+                "after the load (variant 1): shows",
+                'after the load (variant 1): unexpected error doenet-w0104 at "$f[1].formula"',
+                'after the load (variant 1): unexpected error doenet-w0104 at "$f[2].formula"',
+                'after the load (variant 1): unexpected error cells-unsupported at "<point',
+                "after the load (variant 2): shows",
+                'after the load (variant 2): unexpected error doenet-w0104 at "$f[1].formula"',
+                'after the load (variant 2): unexpected error doenet-w0104 at "$f[2].formula"',
+                'after the load (variant 2): unexpected error cells-unsupported at "<point',
+            ],
+        },
+        "reference/select.mdx#fa7e630101": {
+            ref: "#3015",
+            reason: "a bare $s of a select of several is refused: an error box",
+            fails: [
+                "after the load (variant 1): shows",
+                'after the load (variant 1): unexpected error cells-banned at "$s"',
+                "after the load (variant 2): shows",
+                'after the load (variant 2): unexpected error cells-banned at "$s"',
+            ],
+        },
         "reference/repeat.mdx#eb17d9d0a8": {
             ref: "#3608",
             reason: "a point whose y is $v^2 is an info at load, though nothing drags it",

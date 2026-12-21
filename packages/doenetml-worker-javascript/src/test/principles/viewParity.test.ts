@@ -145,6 +145,18 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
         },
     ],
     [
+        "principles/choices.md: an extend of what holds a repeat of selects shows the same picks as the iterations come and go",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused extend's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /9",
+                "after step 2 (typeMath), its diff: /9",
+                "after step 3 (typeMath), its diff: /9",
+            ],
+        },
+    ],
+    [
         "principles/copies.md: a copy of a repeat of answers has answers of its own, and reads the same values",
         {
             ref: "#3739",

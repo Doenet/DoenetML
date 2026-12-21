@@ -1954,14 +1954,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3015",
         reason: "cells-banned: not allowed: copying a whole <fractionInput>: reference its interface names instead",
     },
-    // error cells-unsupported: unsupported: '…' names a whole pick, so every option must hold one component, all of one type: name the content and use $… (3)
+    // error cells-unsupported: unsupported: '…' names a whole pick, so every option must hold one component, all of one type: name the content and use $… (1)
     "reference/option.mdx#420db51526": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
-    },
-    "reference/select.mdx#970864d8d0": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: '$animalSelect' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
     },
     // error doenet-e0102: '…' names the one response of an answer that has several: name the input, as $… (1)
     "reference/mathInput.mdx#dbd75f9fe1": {

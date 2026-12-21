@@ -227,6 +227,43 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0108 at "<repeatForSequence to=\"3\"'
 ```
 
+```yaml case
+name: a select's picks show with spaces under displayWithCommas="false"
+doenetML: <p><select numToSelect="2" type="number">5 5</select></p><p><select numToSelect="2" type="number" displayWithCommas="false">5 5</select></p>
+expect: { shows: "5, 5 5 5" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: 'displayWithCommas is not a name yet: e0004, and the picks show with commas'
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+```
+
+```yaml case
+name: an extend of a select of several with displayWithCommas false shows its picks with spaces
+variants: [1, 2]
+doenetML: |
+    <p><select name="s" numToSelect="2" type="number">1 2 3 4 5 6 7</select></p>
+    <p><select extend="$s" displayWithCommas="false"/></p>
+expect: { shows: "«a», «b» «a» «b»" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: 'displayWithCommas is not a name yet: e0004, and the picks show with commas'
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - 'unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+    cells:
+        ref: "#3893"
+        reason: 'an extend of a <select> is refused (cells-banned)'
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - 'unexpected error cells-banned at "<select extend=\"$s\" displayWithCommas=\"false\"/>"'
+```
+
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
 
 **Rule.** Where lists and groups nest, each list puts commas between its own items:
@@ -868,6 +905,45 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): no warning at "$cc.x"'
             - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: an index after a group made from a select whose options hold text and strings is an error
+variants: [1, 2]
+doenetML: |
+    <setup><text name="animal1">fox</text><text name="verb1">jumps</text><text name="animal2">elephant</text><text name="verb2">trumpets</text></setup>
+    <p>a: <select name="a"><option>The $animal1 $verb1.</option><option>The $animal2 $verb2.</option></select></p>
+    <p>a1: <group extend="$a" name="a1"/></p>
+    <p>|$a1[1]|$a1[4]|</p>
+expect:
+    shows: "a: The «x» «y». a1: The «x» «y». |⟦e0095⟧|⟦e0095⟧|"
+    diagnostics:
+        - { level: error, marks: "$a1[1]" }
+        - { level: error, marks: "$a1[4]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning w0188 and a blank"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): no error at "$a1[1]"'
+            - 'after the load (variant 1): no error at "$a1[4]"'
+            - 'after the load (variant 1): unexpected warning doenet-w0188 at "$a1[1]"'
+            - 'after the load (variant 1): unexpected warning doenet-w0188 at "$a1[4]"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): no error at "$a1[1]"'
+            - 'after the load (variant 2): no error at "$a1[4]"'
+            - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[1]"'
+            - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[4]"'
+    cells:
+        ref: "#3893"
+        reason: "a <group> made from a <select> is cells-uncopyable-type"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
 ```
 
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load

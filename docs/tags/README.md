@@ -359,6 +359,10 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a step for <matrixInput>`: entering a matrix input's entries.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
+- `statistics over draws`: a check over many variants' draws (a distribution, or that a resample
+  changes a value), which a case can't make.
+- `a load from the variant a document reports`: a `load` step in the variant an earlier load
+  reported to its host (its `generatedVariantInfo`), not by index.
 
 ### The check
 

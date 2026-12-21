@@ -32,6 +32,13 @@ variants instead of relying on random selection.
 <p>Math selected = $defaultSelect</p>
 ```
 
+```yaml expect
+variants: [1, 2]
+expect:
+    shows: "«a» Math selected = «a»"
+```
+
+
 The default selection type is `math`. If options are simple math expressions these can be 
 written as a [list](../concepts/essentialConcepts#lists) between the opening and closing `<select>{:dn}` tags,
 separated by commas (`x + 1, y`) or by spaces (`x y z`).
@@ -47,15 +54,22 @@ editor to see different variants of the document.
 
 ```doenet-editor-horiz
 
-<select name="animalSelect" type="text">
-  <option>horse</option>
-  <option>monkey</option>
-  <option>mouse</option>
-  <option>frog</option>
+<select name="animalSelect">
+  <option><text>horse</text></option>
+  <option><text>monkey</text></option>
+  <option><text>mouse</text></option>
+  <option><text>frog</text></option>
 </select>
 
 <p>Animal selected = $animalSelect</p>
 ```
+
+```yaml expect
+variants: [1, 2]
+expect:
+    shows: "«a» Animal selected = «a»"
+```
+
 
 A text is selected from a group of options.
 
@@ -95,6 +109,13 @@ editor to see different variants of the document.
   <c>groupSelect[1].animal</c> = $groupSelect[1].animal</p>
 ```
 
+```yaml expect
+variants: [1, 2]
+expect:
+    shows: "«t1» «n1» «m1», «t2» «n2» «m2» The selected array = «t1» «n1» «m1», «t2» «n2» «m2» The second selected number: groupSelect[2].num = «n2» The first selected animal: groupSelect[1].animal = «t1»"
+```
+
+
 
 
 Multiple component types can be selected together within a single option, as a group. In order to reference
@@ -103,7 +124,7 @@ case of multiple selections), then the name of the child. Give that child the sa
 so that the name refers to it whichever option is selected.
 
 An index selects among the selections, not among the children of an option: `$groupSelect[2][2]` does not
-mean the second child of the second selection. It names nothing, and DoenetML gives a warning that shows the
+mean the second child of the second selection. It names nothing, and DoenetML reports it, with the
 name to use instead. (Earlier versions read it as that child.) A selection whose whole content is one
 component stands for it, and passes a further index on to it: with `<option><math>(1,2,3)</math></option>{:dn}`,
 `$s[1][2]` is `2`.
@@ -142,6 +163,13 @@ editor to see different variants of the document.
 <p hide="($b1 = true or $b2 = true)">Bummer. You did not roll a 6...</p>
 ```
 
+```yaml expect
+variants: [1, 2]
+expect:
+    shows: "«a1» «b1», «a2» «b2» A pair of dice are rolled two times, and the goal is for the sum of the dice to equal 6 at least once. Did you succeed? Roll 1: («a1», «b1») «s1» Roll 2: («a2», «b2») «s2» «result»"
+```
+
+
 
 
 In this example, two pairs of values are assigned to each `<option>{:dn}` within 
@@ -153,7 +181,7 @@ Select a new page variant from the pulldown menu at the top of the
 editor to see different variants of the document.
 
 A `<select>{:dn}` that picks several, as this one does, is reached by index:
-`$roll.firstDie`, with no index, names nothing, with a warning suggesting
+`$roll.firstDie`, with no index, names nothing, and DoenetML reports it, suggesting
 `$roll[1].firstDie`. A name or a property after it is the `<select>{:dn}`'s own,
 such as `numItems`. A `<select>{:dn}` that picks one stands for its pick, so a name
 after it, such as `$s.firstDie`, is that pick's, when every `<option>{:dn}`
@@ -217,6 +245,13 @@ of one type.
 </graph>
 ```
 
+```yaml expect
+variants: [1, 2]
+expect:
+    shows: "The selected function g(x) = «g» The selected function h(x) = «h» [graph: curve, curve, point, point, legend]"
+```
+
+
 
 
 In this example, two [`<function>{:dn}`](function.mdx)s are randomly selected 
@@ -256,6 +291,13 @@ editor to see different variants of the document.
 <p><m>c = $c</m></p>
 ```
 
+```yaml expect
+variants: [1, 2]
+expect:
+    shows: "Randomized math values: a = «a» b = «b» c = «c»"
+```
+
+
 
 
 The `<select>{:dn}` component is used to randomly select three [`<math>{:dn}`](math.mdx) values using the `numToSelect` attribute.
@@ -281,6 +323,13 @@ Different page variants (which can be accessed from the left-side menu) will hav
 <p>Selected: $s</p>
 <p>First selected: $s[1]</p>
 ```
+
+```yaml expect
+variants: [1, 2]
+expect:
+    shows: "«f», «r» Selected: «f», «r» First selected: «f»"
+```
+
 
 
 
@@ -338,6 +387,13 @@ editor to see different variants of the document.
 <p>x4 = $x[4]</p>
 ```
 
+```yaml expect
+variants: [1, 2]
+expect:
+    shows: "«x1», «x2», «x3», «x4» x1 = «x1» x2 = «x2» x3 = «x3» x4 = «x4»"
+```
+
+
 
 
 Use the `withReplacement` attribute if the options listed may be selected more than once.
@@ -361,6 +417,13 @@ Use the `withReplacement` attribute if the options listed may be selected more t
 <p>The first butterfly was $color[1] and $color[2].</p>
 <p>The second butterfly was $colorText[1] and $colorText[2].</p> 
 ```
+
+```yaml expect
+variants: [1, 2]
+expect:
+    shows: "«a», «b» «c», «d» The first butterfly was «a» and «b». The second butterfly was «c» and «d»."
+```
+
 
 
 
