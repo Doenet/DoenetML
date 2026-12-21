@@ -19,6 +19,12 @@
  * and a polyline have descriptions so far. Every other element drawn in a
  * graph is described by its kind alone (`kindOf`).
  */
+import {
+    CHECK_WORK_FIELDS,
+    CORRECTNESS_FIELDS,
+    type CheckWork,
+    type CorrectnessDescription,
+} from "./correctness";
 import type {
     HeadlessFlatDast,
     HeadlessFlatDastContent,
@@ -301,6 +307,7 @@ export const FILLED_STYLE_FIELDS = new Set([
  * `style`: what a check names is compared with the description of what is
  * drawn, which says which of them it has. */
 export const RENDERS_FIELDS = new Set([
+    ...CORRECTNESS_FIELDS,
     ...POINT_FIELDS,
     ...VECTOR_FIELDS,
     ...LINE_FIELDS,
@@ -315,6 +322,7 @@ export const RENDERS_STYLE_FIELDS = new Set([
     ...VECTOR_STYLE_FIELDS,
     ...FILLED_STYLE_FIELDS,
 ]);
+export { CHECK_WORK_FIELDS };
 /** The fields that are the coordinates of one point, a list of numbers. */
 export const COORDINATE_FIELDS = new Set([
     "coords",
@@ -774,8 +782,31 @@ const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
     regularPolygon: { style: FILLED_STYLE_FIELDS },
 };
 
+/** How a check-work button differs from `want`: `null` for none drawn, or
+ * the fields of its description named. */
+function checkWorkDifferences(want: unknown, got: CheckWork | null): string[] {
+    if (want === null) {
+        return got === null
+            ? []
+            : [`it draws a check-work button (${got.state}), expected none`];
+    }
+    if (got === null) return ["it draws no check-work button"];
+    const differences: string[] = [];
+    for (const [key, v] of Object.entries(want as Record<string, unknown>)) {
+        const g = (got as Record<string, unknown>)[key];
+        if (!sameValue(key, v, g)) {
+            differences.push(
+                key === "percent" && g === undefined
+                    ? `checkWork.percent: it shows no percent (${got.state}), expected ${written(v)}`
+                    : `checkWork.${key} is ${written(g)}, expected ${written(v)}`,
+            );
+        }
+    }
+    return differences;
+}
+
 /** A kind with its article: `a circle`, `an angle`. */
-function aKind(kind: string): string {
+export function aKind(kind: string): string {
     return `${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind}`;
 }
 
@@ -813,10 +844,12 @@ function sameValue(field: string, want: unknown, got: unknown): boolean {
  */
 export function rendersDifferences(
     want: Record<string, unknown>,
-    got: GraphicalDescription,
+    got: GraphicalDescription | CorrectnessDescription,
 ): string[] {
     const differences: string[] = [];
     const gotFields = got as Record<string, unknown>;
+    // A description of how correctness is shown (`./correctness.ts`).
+    const showsCorrectness = "checkWork" in got || "correctness" in got;
     for (const [field, value] of Object.entries(want)) {
         if (field === "kind") {
             if (value !== got.kind) {
@@ -828,9 +861,20 @@ export function rendersDifferences(
         }
         if (!(field in gotFields)) {
             differences.push(
-                DESCRIBED[got.kind]
-                    ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
-                    : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
+                showsCorrectness && /^titleColor/.test(field)
+                    ? `its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no ${field}`
+                    : DESCRIBED[got.kind] || showsCorrectness
+                      ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
+                      : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
+            );
+            continue;
+        }
+        if (field === "checkWork") {
+            differences.push(
+                ...checkWorkDifferences(
+                    value,
+                    gotFields.checkWork as CheckWork | null,
+                ),
             );
             continue;
         }
