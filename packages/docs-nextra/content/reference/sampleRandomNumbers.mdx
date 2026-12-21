@@ -597,7 +597,8 @@ back on. If any of the three attributes is omitted, or they do not describe a
 population (for example, more successes or more draws than there are items), nothing 
 can be sampled: every sample is blank, as are the reported `mean`, `variance`, and 
 `standardDeviation`, and the document reports an error at the attribute that can't be 
-used (or at the tag, for one that is missing).
+used (or at the tag, for one that is missing). When the parameters come from something 
+the reader can change, such as an input, the report is an info rather than an error.
 
 
 
@@ -683,9 +684,10 @@ The three discrete distributions &mdash; `hypergeometric`, `binomial`, and `pois
 parameters would take a long time and leave the page unresponsive while they ran. 
 Parameters that would need more than ten million draws for a single sample are 
 therefore treated as unusable, giving blank samples and statistics along with an 
-error explaining what to change. The limit is far above the populations, trial 
-counts, and rates that arise in practice; it is there so that mistyping an extra 
-digit reports a problem instead of freezing the activity. Parameters below the limit 
+error at the attribute to reduce, explaining what to change (an info instead, when the 
+parameter comes from something the reader can change). The limit is far above the 
+populations, trial counts, and rates that arise in practice; it is there so that 
+mistyping an extra digit reports a problem instead of freezing the activity. Parameters below the limit 
 are drawn as asked, though a sample needing many draws may take a moment, and the 
 document may note that. The limit applies to each sample individually &mdash; a 
 large `numSamples` still takes proportionally longer.

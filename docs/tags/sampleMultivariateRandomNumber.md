@@ -293,6 +293,21 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a draw of 900000 items from thirteen categories is drawn, since it costs 900000 draws however many categories there are
+doenetML: |
+    <p><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="200000 200000 200000 200000 200000 200000 200000 200000 200000 200000 200000 200000 200000" numDraws="900000"/></p>
+    <boolean>$s.numItems = 13 and <min>$s</min> >= 0 and $s[1] + $s[2] + $s[3] + $s[4] + $s[5] + $s[6] + $s[7] + $s[8] + $s[9] + $s[10] + $s[11] + $s[12] + $s[13] = 900000</boolean>
+expect: { shows: "«a» true" }
+expectedFailures:
+    js:
+        ref: "#3927"
+        reason: "refused, counting the draw's cost once for each category but the last: NaN for each category, with a warning at the tag"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0136 at "<sampleMultivariateRandomNumber name=\"s\"'
+```
+
+```yaml case
 name: a resample and a reload sample nothing again, and keep the error
 doenetML: |
     <p><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/></p>

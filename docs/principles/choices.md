@@ -879,7 +879,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3918, #3938"
-        reason: "the error marks the tag, and the picks and moments show NaN (or the box alone)"
+        reason: "the errors mark the tags; a's picks and mean show NaN, b shows only its box, and b's variance is -0.0833"
         fails:
             - "after the load (variant 1): shows"
             - 'after the load (variant 1): no error at "numSuccesses=\"11\""'
@@ -893,7 +893,7 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error doenet-e0036 at "<selectRandomNumbers name=\"b\"'
     cells:
         ref: "#3918, #3938"
-        reason: "a warning or an error at the tag, not at the attribute, and the picks and moments show NaN (or the box alone)"
+        reason: "a warning at a's tag, with NaN picks and mean, and an error at b's tag, with only its box; neither at the attribute"
         fails:
             - "after the load (variant 1): shows"
             - 'after the load (variant 1): no error at "numSuccesses=\"11\""'

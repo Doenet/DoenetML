@@ -394,9 +394,11 @@ doenetML: |
     <p><sampleRandomNumbers name="d" type="hypergeometric" numTotal="10" numSuccesses="-1" numDraws="4" numSamples="3"/></p>
     <p><sampleRandomNumbers name="e" type="hypergeometric" numTotal="10.5" numSuccesses="4" numDraws="4" numSamples="3"/></p>
     <p><sampleRandomNumbers name="f" type="hypergeometric" numTotal="0" numSuccesses="0" numDraws="0" numSamples="3"/></p>
-    <p>|$a.mean|$b.variance|$c.standardDeviation|$d.mean|$e.variance|$f.standardDeviation|</p>
+    <p><sampleRandomNumbers name="g" type="hypergeometric" numTotal="10" numDraws="4" numSamples="3"/></p>
+    <p><sampleRandomNumbers name="h" type="hypergeometric" numTotal="10" numSuccesses="4" numDraws="2.5" numSamples="3"/></p>
+    <p>|$a.mean|$b.variance|$c.standardDeviation|$d.mean|$e.variance|$f.standardDeviation|$g.mean|$h.variance|</p>
 expect:
-    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|"
+    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|"
     diagnostics:
         - { level: error, marks: '<sampleRandomNumbers name="a" type="hypergeometric" numSamples="3"/>' }
         - { level: error, marks: numSuccesses="11" }
@@ -404,6 +406,8 @@ expect:
         - { level: error, marks: numSuccesses="-1" }
         - { level: error, marks: numTotal="10.5" }
         - { level: error, marks: numTotal="0" }
+        - { level: error, marks: '<sampleRandomNumbers name="g" type="hypergeometric" numTotal="10" numDraws="4" numSamples="3"/>' }
+        - { level: error, marks: numDraws="2.5" }
 expectedFailures:
     js:
         ref: "#3938, #3074"
@@ -416,12 +420,16 @@ expectedFailures:
             - 'after the load: no error at "numSuccesses=\"-1\""'
             - 'after the load: no error at "numTotal=\"10.5\""'
             - 'after the load: no error at "numTotal=\"0\""'
+            - 'after the load: no error at "<sampleRandomNumbers name=\"g\"'
+            - 'after the load: no error at "numDraws=\"2.5\""'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"a\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"b\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"c\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"d\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"e\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"f\"'
+            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"g\"'
+            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"h\"'
     cells:
         ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
@@ -433,12 +441,16 @@ expectedFailures:
             - 'after the load: no error at "numSuccesses=\"-1\""'
             - 'after the load: no error at "numTotal=\"10.5\""'
             - 'after the load: no error at "numTotal=\"0\""'
+            - 'after the load: no error at "<sampleRandomNumbers name=\"g\"'
+            - 'after the load: no error at "numDraws=\"2.5\""'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"a\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"b\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"c\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"d\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"e\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"f\"'
+            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"g\"'
+            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"h\"'
 ```
 
 ### sampleRandomNumbers.binomial: a binomial counts the successes in `numTrials` trials, one fair trial by default
@@ -653,7 +665,7 @@ steps:
 expectedFailures:
     js:
         ref: "#3937, #3938"
-        reason: "a numSamples that isn't whole is rounded up; the unusable gaussian is a warning at the tag, with NaN"
+        reason: "a numSamples above 1 that isn't whole is rounded up (1.4 draws two); the unusable gaussian is a warning at the tag, with NaN"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "variance=\"-1\""'
@@ -907,9 +919,11 @@ doenetML: |
     <p><sampleRandomNumbers name="g" type="normalMixture" means="0 5" weights="0 0" numSamples="2"/></p>
     <p><sampleRandomNumbers name="h" type="normalMixture" means="0 5" weights="1 -1" numSamples="2"/></p>
     <p><sampleRandomNumbers name="i" type="normalMixture" means="0 5" weights="1e308 1e308" numSamples="2"/></p>
-    <p>|$a.mean|$b.variance|$c.standardDeviation|$d.mean|$e.variance|$f.standardDeviation|$g.mean|$h.variance|$i.standardDeviation|</p>
+    <p><sampleRandomNumbers name="j" type="normalMixture" means="0 5" standardDeviations="1 Infinity" numSamples="2"/></p>
+    <p><sampleRandomNumbers name="k" type="normalMixture" means="0 5" weights="1 Infinity" numSamples="2"/></p>
+    <p>|$a.mean|$b.variance|$c.standardDeviation|$d.mean|$e.variance|$f.standardDeviation|$g.mean|$h.variance|$i.standardDeviation|$j.mean|$k.variance|</p>
 expect:
-    shows: "＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|"
+    shows: "＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|"
     diagnostics:
         - { level: error, marks: '<sampleRandomNumbers name="a" type="normalMixture" numSamples="2"/>' }
         - { level: error, marks: means="0 Infinity" }
@@ -920,6 +934,8 @@ expect:
         - { level: error, marks: weights="0 0" }
         - { level: error, marks: weights="1 -1" }
         - { level: error, marks: weights="1e308 1e308" }
+        - { level: error, marks: standardDeviations="1 Infinity" }
+        - { level: error, marks: weights="1 Infinity" }
 expectedFailures:
     js:
         ref: "#3938, #3074"
@@ -935,6 +951,8 @@ expectedFailures:
             - 'after the load: no error at "weights=\"0 0\""'
             - 'after the load: no error at "weights=\"1 -1\""'
             - 'after the load: no error at "weights=\"1e308 1e308\""'
+            - 'after the load: no error at "standardDeviations=\"1 Infinity\""'
+            - 'after the load: no error at "weights=\"1 Infinity\""'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"a\"'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"b\"'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"c\"'
@@ -944,6 +962,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"g\"'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"h\"'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"i\"'
+            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"j\"'
+            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"k\"'
     cells:
         ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
@@ -958,6 +978,8 @@ expectedFailures:
             - 'after the load: no error at "weights=\"0 0\""'
             - 'after the load: no error at "weights=\"1 -1\""'
             - 'after the load: no error at "weights=\"1e308 1e308\""'
+            - 'after the load: no error at "standardDeviations=\"1 Infinity\""'
+            - 'after the load: no error at "weights=\"1 Infinity\""'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"a\"'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"b\"'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"c\"'
@@ -967,6 +989,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"g\"'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"h\"'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"i\"'
+            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"j\"'
+            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"k\"'
 ```
 
 ```yaml case
@@ -1042,7 +1066,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3938"
-        reason: "no diagnostic, no values drawn rather than blanks, and moments that are numbers"
+        reason: "no diagnostic, no values drawn rather than blanks, and moments that are numbers or NaN"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "to=\"-3\""'

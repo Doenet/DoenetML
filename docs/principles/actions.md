@@ -1383,6 +1383,63 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: an action a target picked by a value that can change lacks is an info while that target is picked
+doenetML: |
+    <booleanInput name="b"/>
+    <p name="pt"><conditionalContent>
+      <case condition="$b"><sampleRandomNumbers name="t" numSamples="5"/></case>
+      <else><selectRandomNumbers name="t" numToSelect="5"/></else>
+    </conditionalContent></p>
+    <callAction name="ca" target="$t" actionName="resample"/>
+expect:
+    showsOf:
+        - { name: pt, shows: "«a»" }
+    diagnostics:
+        - { level: info, marks: actionName="resample" }
+steps:
+    - do: click
+      name: ca
+      expect:
+          showsOf:
+              - { name: pt, shows: "«a»" }
+          diagnostics:
+              - { level: info, marks: actionName="resample" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf:
+              - { name: pt, shows: "«c»" }
+    - do: click
+      name: ca
+      expect:
+          showsOf:
+              - { name: pt, shows: "«≠c»" }
+expectedFailures:
+    js:
+        ref: "#3934"
+        reason: "a warning at the callAction, given at the click and kept after the target picked has the action, not an info at actionName"
+        fails:
+            - 'after the load: no info at "actionName=\"resample\""'
+            - 'after step 1 (click): no info at "actionName=\"resample\""'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+    cells:
+        ref: "#3840, #3011"
+        reason: "$t, declared as different tags in the two cases, is an unknown reference, so the callAction has no target; and no resample action"
+        fails:
+            - 'after the load: no info at "actionName=\"resample\""'
+            - 'after the load: unexpected error doenet-w0104 at "$t"'
+            - 'after step 1 (click): no info at "actionName=\"resample\""'
+            - 'after step 1 (click): unexpected error doenet-w0104 at "$t"'
+            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$t"'
+            - "after step 3 (click): pt shows"
+            - 'after step 3 (click): unexpected error doenet-w0104 at "$t"'
+```
+
 ### ACTIONS-1.6: an action's target names one component
 
 **Rule.** `target` names one component to change. A wrapper of one component stands for it, at
