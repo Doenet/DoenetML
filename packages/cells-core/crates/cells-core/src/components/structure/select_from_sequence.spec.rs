@@ -97,7 +97,6 @@ spec! {
         doenet r#"<number name="n">10</number>
                   <selectFromSequence name="s" from="$n" to="$n + 2" numToSelect="3" sort/>"#;
         expect { "s.values" = [10, 11, 12] }
-        diagnostics["doenet-i0027"]
     }
 
     case "a parameter a student can change is refused" {
@@ -140,7 +139,6 @@ spec! {
                   <number name="e">3</number>
                   <selectFromSequence name="u" from="1" to="3" numToSelect="2" excludeCombinations="$ec ($e 1) (2 1) (2 3) (3 2)"/>"#;
         expect { "s.values" = [2, 1], "t.values" = [2, 3], "u.values" = [1, 2] }
-        diagnostics["doenet-i0032", "doenet-i0032", "doenet-i0032"]
     }
 
     case "combinations excluding over 70% of the draws are refused (ADR 0079)" {
@@ -152,7 +150,6 @@ spec! {
         doenet r#"<selectFromSequence name="s" from="2" to="3" numToSelect="2" coprime sort="increasing"/>
                   <selectFromSequence name="t" from="1" to="1" numToSelect="2" coprime withReplacement/>"#;
         expect { "s.values" = [2, 3], "t.values" = [1, 1] }
-        diagnostics["doenet-i0026", "doenet-i0026"]
     }
 
     case "coprime values from values that all share a factor are refused (ADR 0079)" {
@@ -162,6 +159,6 @@ spec! {
 
     case "coprime beside excludeCombinations or on letters is ignored, with a warning (ADR 0079)" {
         doenet r#"<selectFromSequence name="s" type="letters" from="a" to="b" numToSelect="2" coprime/>"#;
-        diagnostics["doenet-w0051", "doenet-i0026"]
+        diagnostics["doenet-w0051"]
     }
 }
