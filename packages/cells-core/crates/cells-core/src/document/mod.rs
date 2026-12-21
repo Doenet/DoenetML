@@ -335,7 +335,11 @@ impl Loaded {
                     .collect(),
             ),
             source_docs: compiled.dast.source_docs().to_vec(),
-            compiled: compiled.plans.has_repeats().then_some(compiled),
+            // Kept to build again: a count may change, or a reload may
+            // bring back the seed its free samplers drew from (#3908).
+            compiled: (compiled.plans.has_repeats()
+                || !compiled.plans.variants.free_draws.is_empty())
+            .then_some(compiled),
         }
     }
 }

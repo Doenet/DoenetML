@@ -14,6 +14,7 @@
 
 
 # Tags.
+<asList>                           #2957  retired by LISTS-1.1: removed-in-0.8.md
 <card>                             #3349  matching and cardSort
 <cardSort>                         #3349  matching and cardSort
 <else>                             #3052  a branch its parent reads: the export lists types
@@ -551,9 +552,6 @@ aside.sectionWideCheckWork         #2866
 aside.styleNumber                  #2866
 aside.title                        #2866
 aside.weight                       #2866
-asList.latex                       #2866
-asList.styleNumber                 #2866
-asList.text                        #2866
 atom.avoidScientificNotation       #2866
 atom.displayDecimals               #2866
 atom.displayDigits                 #2866
@@ -575,7 +573,6 @@ attractToGrid.yOffset              #2866
 award@matchPartial                 #2866
 award@parseScientificNotation      #2866
 award@splitSymbols                 #2866
-award.creditAchieved               #2866
 award.styleNumber                  #2866
 bestFitLine@applyStyleToLabel      #2866
 bestFitLine@parallelTo             #2866
@@ -1817,7 +1814,6 @@ rectangle@allowDilation            #2866
 rectangle@allowReflection          #2866
 rectangle@allowRotation            #2866
 rectangle@allowTranslation         #2866
-rectangle@filled                   #2866
 rectangle@minShrink                #2866
 rectangle@preserveSimilarity       #2866
 rectangle@rigid                    #2866
@@ -1845,7 +1841,6 @@ regularPolygon@allowDilation       #2866
 regularPolygon@allowReflection     #2866
 regularPolygon@allowRotation       #2866
 regularPolygon@allowTranslation    #2866
-regularPolygon@filled              #2866
 regularPolygon@minShrink           #2866
 regularPolygon@rigid               #2866
 regularPolygon@rotateAround        #2866
@@ -2228,7 +2223,6 @@ textInput.width                    #2866
 theorem.styleNumber                #2866
 title.styleNumber                  #2866
 title.text                         #2866
-triangle@filled                    #2866
 triangle.avoidScientificNotation   #2866
 triangle.displayDecimals           #2866
 triangle.displayDigits             #2866

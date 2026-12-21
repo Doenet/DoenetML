@@ -545,7 +545,7 @@ The `variables` attribute is required for the `<odeSystem>{:dn}` component. Each
 <p><c>maxIterations</c> = $pendulum.maxIterations</p>
 <p><c>hideInitialCondition</c> = $pendulum.hideInitialCondition</p>
 <p><c>initialConditions</c> = $pendulum.initialConditions</p>
-<p><c>variables</c> = <asList>$pendulum.variables</asList></p>
+<p><c>variables</c> = $pendulum.variables</p>
 ```
 
 
@@ -566,7 +566,7 @@ The attributes listed in the example above are also available as properties.
   <rightHandSide>$g/5 (x/2 + 1)</rightHandSide>
 </odeSystem>
 <p><c>rhss</c> = 
-  <asList>$ode.rhss</asList></p>
+  $ode.rhss</p>
 <p><c>rhss[1]</c> = $ode.rhss[1]</p>
 <p><c>rhss[2]</c> = $ode.rhss[2]</p>      
 ```

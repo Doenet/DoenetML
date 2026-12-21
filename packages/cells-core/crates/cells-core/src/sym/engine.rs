@@ -641,7 +641,7 @@ impl Engine {
     /// Entry `k` (1-based) of the value `h` holds, a projection inside
     /// the handle (ADR 0041, decision 2): a scalar's first entry is
     /// itself; none past the count. The index is rounded (NAMES-1.3). A
-    /// matrix is read by rows, row `k` a tuple of its entries, and a
+    /// matrix is read by rows, row `k` a vector of its entries (NAMES-1.3), and a
     /// vector transposed (`(a, b)^T`, `(a, b)'`) as its one row, so `[i][j]`
     /// is entry (i, j) of a matrix, as a matrix input reads a value (ADR
     /// 0060).
@@ -1429,6 +1429,14 @@ impl Engine {
     /// How equal `a` and `b` are, from 0 to 1, as `opts` compares them
     /// (ADR 0041, decision 8).
     pub fn compare(&mut self, a: Handle, b: Handle, opts: CompareOpts) -> f64 {
+        // Each side simplified and expanded first, when `opts` asks
+        // (`simplifyOnCompare`, ADR 0095), as `compare_pair` does.
+        let post = crate::program::Post::of_level(opts.simplify, opts.expand);
+        let (a, b) = if post == crate::program::Post::None {
+            (a, b)
+        } else {
+            (post.apply(self, a), post.apply(self, b))
+        };
         super::compare::check_equality(
             &self.exprs[a.index()],
             &self.exprs[b.index()],
@@ -1784,7 +1792,9 @@ fn rows_of(e: &Expr) -> Option<Vec<Expr>> {
                 .map(|r| {
                     let c = m.cols() as usize;
                     let row = m.entries()[r as usize * c..(r as usize + 1) * c].to_vec();
-                    Expr::Seq(SeqKind::Tuple, row)
+                    // A row is a vector (NAMES-1.3), so it equals `⟨1, 2⟩`
+                    // and not the interval `(1, 2)` (#3241).
+                    Expr::Seq(SeqKind::Vector, row)
                 })
                 .collect(),
         ),
