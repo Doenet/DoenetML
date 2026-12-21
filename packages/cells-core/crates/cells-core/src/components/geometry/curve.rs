@@ -108,6 +108,9 @@ component! {
         splineForm: Text,
         flipFunction: LiteralFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { curveClicked: super::point::nothing [Click], curveFocused: super::point::nothing [Focus] }
     children: Math { functions: [Function], controls: [BezierControls] },
     planner: Plan(plan),
 }

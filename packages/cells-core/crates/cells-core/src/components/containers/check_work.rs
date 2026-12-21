@@ -384,8 +384,15 @@ scored_container! {
     }
 }
 
-/// What a renderer reads of a list: its marker, and its check work's.
-const LIST_PRESENTATION: [&str; 4] = ["marker", PRESENTATION[0], PRESENTATION[1], PRESENTATION[2]];
+/// What a renderer reads of a list: its marker, its level (which marker
+/// it takes without one, #3350), and its check work's.
+const LIST_PRESENTATION: [&str; 5] = [
+    "marker",
+    "level",
+    PRESENTATION[0],
+    PRESENTATION[1],
+    PRESENTATION[2],
+];
 
 scored_container! {
     /// A block, inline container or list that may hold section-wide check

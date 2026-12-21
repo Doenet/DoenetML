@@ -162,18 +162,14 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "ul",
                 Contract {
-                    props: Some(|r, c| {
-                        props([("listDepth", json!({ "Ul": list_depth(r.doc, c) }))])
-                    }),
+                    props: Some(|r, c| list_props(r, c, "Ul")),
                     ..Contract::default()
                 },
             ),
             (
                 "ol",
                 Contract {
-                    props: Some(|r, c| {
-                        props([("listDepth", json!({ "Ol": list_depth(r.doc, c) }))])
-                    }),
+                    props: Some(|r, c| list_props(r, c, "Ol")),
                     ..Contract::default()
                 },
             ),
@@ -541,7 +537,48 @@ fn division_props(
     ]);
     open_state(r, c, &mut out);
     out.insert("boxed".into(), boxed.into());
+    if boxed || out.get("collapsible") == Some(&Value::Bool(true)) {
+        title_colors(r, c, &mut out);
+    }
     out
+}
+
+/// The color of a boxed or collapsible division's heading (#3350), as
+/// the current core's `titleColor`: its heading color for the state its
+/// credit puts it in, `completed` at full credit, `inProgress` above none,
+/// else `notStarted`; in the light theme and the dark one. Its credit is
+/// its progress, or its credit with `completedColorRequiresCredit`.
+fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let Some(colors) = r
+        .doc
+        .heading_colors(c)
+        .and_then(|j| serde_json::from_str::<Value>(&j).ok())
+    else {
+        return;
+    };
+    let credit_prop = if flag(r.doc, c, "completedColorRequiresCredit") {
+        "creditAchieved"
+    } else {
+        "creditAchievedForProgress"
+    };
+    let credit = if prop_cell(r.doc, c, credit_prop).is_some() {
+        r.num(c, credit_prop)
+    } else {
+        0.0
+    };
+    // The states in the order of the colors (`style/headings.rs`).
+    let state = if credit == 1.0 {
+        0
+    } else if credit > 0.0 {
+        1
+    } else {
+        2
+    };
+    for (key, theme) in [("titleColor", "light"), ("titleColorDarkMode", "dark")] {
+        if let Some(color) = colors[theme].get(state).and_then(Value::as_str) {
+            out.insert(key.into(), color.into());
+        }
+    }
 }
 
 fn section_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -646,6 +683,29 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             "suppressFigureNameInCaption",
             flag(r.doc, c, "suppressFigureNameInCaption").into(),
         ),
+    ])
+}
+
+/// A list's props (#3350): its depth among the lists around it, its
+/// `level` (written, else its depth, as the current core's), and its
+/// `marker` as written, which picks the marker over the level's.
+fn list_props(r: &mut Reader<'_>, c: CompIdx, kind: &str) -> Props {
+    let depth = list_depth(r.doc, c);
+    let level = r
+        .doc
+        .attr_through(c, "level")
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .filter(|v| *v > 0.0)
+        .map_or(depth, |v| v.round() as usize);
+    let marker = r
+        .doc
+        .attr_through(c, "marker")
+        .map(|m| m.trim().to_string())
+        .unwrap_or_default();
+    props([
+        ("listDepth", json!({ kind: depth })),
+        ("level", level.into()),
+        ("marker", marker.into()),
     ])
 }
 

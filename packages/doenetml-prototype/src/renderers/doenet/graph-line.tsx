@@ -14,6 +14,7 @@ import {
     setVisible,
     useGraphObjects,
     xy,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
@@ -77,6 +78,7 @@ export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
                 };
                 dispatch(coreActions.dispatchAction(action));
             });
+            sendClicked(line, dispatch, id, "line", "lineClicked");
             return { objects: [line], line };
         },
         update: (

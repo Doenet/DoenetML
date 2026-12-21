@@ -2,6 +2,7 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
+import "./_button.css";
 
 type RefData = {
     props: {
@@ -11,6 +12,8 @@ type RefData = {
          * ref is written, so a ref in a repeat names its own iteration's
          * section (#2947); null when it names none. */
         targetId?: number | null;
+        /** Drawn as a button rather than a link (#3350). */
+        createButton?: boolean;
     };
 };
 
@@ -29,17 +32,48 @@ export function useElementHtmlId(id: number | null | undefined) {
     return id == null ? null : (htmlId ?? `doenet-id-${id}`);
 }
 
+/** Scroll the element `target` names into view, without changing the
+ * page's address, which a host may own; false when there is none. */
+function scrollTo(target: string): boolean {
+    const element = document.getElementById(target);
+    if (!element) return false;
+    element.scrollIntoView({ block: "start" });
+    return true;
+}
+
 /**
  * Ref renders its children as a link: to a web address, or to the element
- * it names, which a click scrolls into view.
+ * it names, which a click scrolls into view. With `createButton` it is a
+ * button that goes there, as `DoenetViewer`'s: a web address opens in a
+ * new tab.
  */
 export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
     node,
     children,
     htmlId,
 }) => {
-    const { url, targetId } = node.data.props;
+    const { url, targetId, createButton } = node.data.props;
     const target = useElementHtmlId(targetId);
+    if (createButton) {
+        return (
+            <span id={htmlId}>
+                <button
+                    type="button"
+                    className="button ref-button"
+                    id={`${htmlId}_button`}
+                    onClick={() => {
+                        if (target != null) {
+                            scrollTo(target);
+                        } else if (url) {
+                            window.open(url, "_blank");
+                        }
+                    }}
+                >
+                    {children}
+                </button>
+            </span>
+        );
+    }
     if (target != null) {
         return (
             <a
@@ -47,12 +81,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
                 id={htmlId}
                 href={`#${target}`}
                 onClick={(e) => {
-                    const element = document.getElementById(target);
-                    if (!element) return;
-                    // Scroll the element into view without changing the
-                    // page's address, which a host may own.
-                    e.preventDefault();
-                    element.scrollIntoView({ block: "start" });
+                    if (scrollTo(target)) e.preventDefault();
                 }}
             >
                 {children}

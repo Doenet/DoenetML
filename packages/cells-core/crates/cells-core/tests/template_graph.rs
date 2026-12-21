@@ -32,9 +32,12 @@ const REFUSALS: &[Findings] = &[
     ),
     (
         "dropped-power",
-        r#"<numberInput name="n" value="2"/><graph><point name="p" x="$n^2" y="0"/></graph>"#,
+        // A drag through a power is ordinary: nothing at the point. An
+        // input bound to it can never write (#3178).
+        r#"<numberInput name="n" value="2"/><graph><point name="p" x="$n^2" y="0"/></graph>
+           <number name="sq">$n^2</number><mathInput name="mi">$sq</mathInput>"#,
         &[
-            "a request on 'p.x' is dropped: it reaches an operator with no inverse (a power or a comparison)",
+            "a change to 'mi.value' can never land: what it is bound to, `$sq` reaches only values that are fixed or computed with no way back (a power, a comparison), so a change is undone; to change the value, bind to something that can change, and to only show it, make 'mi' disabled or fixed",
         ],
     ),
     (

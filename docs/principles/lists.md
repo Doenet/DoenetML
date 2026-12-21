@@ -512,11 +512,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3859"
-        reason: "the change is dropped, with an info at the input, at the load and at the edit (cells-request-meets-no-inverse)"
+        reason: "the change is dropped, with a warning at the input, at the load and at the edit (cells-request-lands-nowhere)"
         fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$s[1]</mathInput'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$s[1]</mathInput'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$s[1]</mathInput>'
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$s[1]</mathInput>'
 ```
 
 ```yaml case
@@ -705,14 +705,14 @@ expectedFailures:
     ref: "#3859"
     reason: "the change is dropped, with an info at each input (cells-request-meets-no-inverse)"
     fails:
-      - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi1\" bindValueTo=\"$'
-      - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi4\" bindValueTo=\"$'
+      - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi1\" bindValueTo=\"$'
+      - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi4\" bindValueTo=\"$'
       - "after step 1 (typeMath): shows"
-      - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi1\" bindValueTo=\"$'
-      - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi4\" bindValueTo=\"$'
+      - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi1\" bindValueTo=\"$'
+      - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi4\" bindValueTo=\"$'
       - "after step 2 (typeMath): shows"
-      - 'after step 2 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi1\" bindValueTo=\"$'
-      - 'after step 2 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi4\" bindValueTo=\"$'
+      - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi1\" bindValueTo=\"$'
+      - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi4\" bindValueTo=\"$'
 ```
 
 
@@ -752,11 +752,10 @@ expect: { shows: "(0, 1), (1, 2), (3, 4, 5)" }
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a point of three coordinates beside points of two is not parsed, with an error, and an info at load that a request on the point's x is dropped"
+        reason: "a point of three coordinates beside points of two is not parsed, with an error"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-bad-math at "<point>(3,4,5)</point>"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
 ```
 
 ### LISTS-1.3: one thing or many things

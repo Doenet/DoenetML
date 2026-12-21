@@ -9,12 +9,13 @@ use crate::tick::Request;
 
 component! {
     /// `<triggerSet>`: a button that, when pressed, presses every
-    /// `<updateValue>` and `<callAction>` inside it at once, in one tick;
-    /// what is inside waits on nothing of its own (ADR 0042). Its
+    /// `<updateValue>` and `<callAction>` inside it in turn, each in a tick
+    /// of its own that sees what the one before it did (ACTIONS-2.1); what
+    /// is inside waits on nothing of its own (ADR 0042). Its
     /// `<label>` is the button's text; hidden when something else presses
     /// it.
     tags: ["triggerSet"],
-    flags: [container],
+    flags: [container, presses_in_turn],
     triggers { when: triggerWhen }
     props {
         // Read by the core when a tick settles (ADR 0042).
@@ -53,7 +54,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// `trigger` (and the current core's `triggerActions`): presses each
-/// child, in order, in one tick.
+/// child, in order, in one tick, when another action calls it; a press of
+/// the set itself presses them in turn (`Flags::presses_in_turn`).
 fn press(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let children: Vec<_> = view.children().collect();
     children

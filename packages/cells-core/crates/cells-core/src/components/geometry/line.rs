@@ -58,6 +58,9 @@ component! {
         equation: Math,
         variables: Text,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { lineClicked: super::point::nothing [Click], lineFocused: super::point::nothing [Focus] }
     params {
         // The second point's distance along a slope or direction.
         DIST,

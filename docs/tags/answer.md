@@ -8045,14 +8045,6 @@ steps:
           renders: { s: { titleColor: "var(--lightGreen)" } }
           references:
               - { ref: $h.creditAchieved, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#3880"
-        reason: "no title color is sent"
-        fails:
-            - "after the load: renders s: titleColor"
-            - "after step 2 (submit): renders s: titleColor"
-            - "after step 4 (submit): renders s: titleColor"
 ```
 
 ### answer.show-correctness: whether an answer shows its correctness passes down from its containers

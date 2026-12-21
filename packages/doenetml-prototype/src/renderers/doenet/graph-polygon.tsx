@@ -14,6 +14,7 @@ import {
     setVisible,
     useGraphObjects,
     xy,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
@@ -114,6 +115,13 @@ function Shape({
             );
             vertices.forEach((v, i) =>
                 v.on("drag", () => move({ [i]: xy(v) })),
+            );
+            sendClicked(
+                polygon,
+                dispatch,
+                id,
+                node.name,
+                closed ? "polygonClicked" : "polylineClicked",
             );
             const objects = [polygon, ...vertices];
             for (const border of borders) {

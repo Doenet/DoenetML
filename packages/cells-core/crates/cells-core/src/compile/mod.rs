@@ -358,6 +358,16 @@ fn plan_and_check<T>(
                     }
                     continue;
                 }
+                // A name a branch lacks, or gives another type, is marked
+                // at the reference as written and boxes what holds it
+                // (CHOICES-1.5).
+                if let Error::NameMissingInBranch { mark, .. }
+                | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
+                    && node.is_some()
+                {
+                    errors.push(Diagnostic::error(Some(*mark), &f.error));
+                    continue;
+                }
                 errors.push(Diagnostic::error(node, &f.error));
                 if node.is_none() {
                     unboxed.get_or_insert(f.error);
