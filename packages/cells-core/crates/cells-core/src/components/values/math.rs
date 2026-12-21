@@ -217,11 +217,10 @@ pub(crate) fn level_post(simplify: Option<&str>, expand: bool) -> Result<Post> {
     use crate::program::Simplify;
     let level = match simplify {
         None => Simplify::None,
-        Some(text) => crate::program::simplify_level(text).ok_or_else(|| {
-            Error::Unsupported(format!(
-                "simplify=\"{}\": not none, full, numbers, numbersPreserveOrder or normalizeOrder",
-                text.trim()
-            ))
+        Some(text) => crate::program::simplify_level(text).ok_or_else(|| Error::BadKeyword {
+            attr: "simplify".into(),
+            text: text.trim().into(),
+            allowed: "none, full, numbers, numbersPreserveOrder or normalizeOrder".into(),
         })?,
     };
     Ok(match level {
@@ -290,7 +289,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest
             // (ADR 0041, decision 8).
-            let post = level_post(attrs.simplify.as_deref(), attrs.expand)?;
+            // A keyword simplify does not take is an error at it, and the
+            // math is made as if simplify were not written (DIAGNOSTICS-2.8).
+            let simplify = match level_post(attrs.simplify.as_deref(), attrs.expand) {
+                Ok(_) => attrs.simplify.as_deref(),
+                Err(error) => {
+                    ctx.error_not_boxing(&error);
+                    None
+                }
+            };
+            let post = level_post(simplify, attrs.expand)?;
             let shapes = (attrs.createVectors || coords, attrs.createIntervals);
             let full = matches!(
                 attrs

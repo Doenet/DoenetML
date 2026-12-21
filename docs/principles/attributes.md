@@ -132,13 +132,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "simplify=\"nonsense\""'
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"nonsense\">x+x</math>"'
-    cells:
-        ref: "#3075"
-        reason: "cells-unsupported at the whole tag, and the math is not shown"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "simplify=\"nonsense\""'
-            - 'after the load: unexpected error cells-unsupported at "<math simplify=\"nonsense\">x+x</math>"'
 ```
 
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept

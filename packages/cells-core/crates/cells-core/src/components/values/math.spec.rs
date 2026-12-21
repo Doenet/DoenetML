@@ -236,9 +236,12 @@ spec! {
         }
     }
 
-    case "a simplify the current core does not name is refused" {
-        doenet r#"<math simplify="some">x+x</math>"#;
-        diagnostics["cells-unsupported"]
+    // DIAGNOSTICS-2.8: an error at the attribute, and the math made as if
+    // it were not written.
+    case "a simplify keyword the math does not take is an error, and the math is made without it" {
+        doenet r#"<math name="m" simplify="some">x+x</math>"#;
+        diagnostics["cells-bad-keyword"]
+        expect { "m.expr" = "x + x" }
     }
 
     // ADR 0104: `math.test.ts`, "display small numbers as zero by default".
@@ -396,6 +399,8 @@ spec! {
                   <math name="a">$m3[1]</math><math name="b">$sx[1]</math><math name="c">$m[$k]</math>
                   <math name="d">$m.y</math><math name="e">$m3.x3</math><number name="n">$m[2] + 1</number>
                   <mathInput name="mi" bindValueTo="$m[1]"><label>m</label></mathInput>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect { "a.value" = 2, "b.expr" = "x", "c.value" = 2, "d.value" = 2, "e.value" = 3, "n.value" = 3 }
         request { "mi.value" = 7 }
         expect { "m.expr" = "(7, 2)" }

@@ -652,7 +652,11 @@ fn a_copy_draws_what_its_referent_drew() {
         let errors: Vec<_> = doc
             .diagnostics()
             .iter()
-            .filter(|d| d.kind != cells_core::DiagnosticKind::Accessibility)
+            // An index from an input is a permanent info (#3949).
+            .filter(|d| {
+                d.kind != cells_core::DiagnosticKind::Accessibility
+                    && d.kind != cells_core::DiagnosticKind::Info
+            })
             .collect();
         assert!(errors.is_empty(), "seed {seed}: {errors:?}");
         for (r, c, prop) in shared {

@@ -12,6 +12,8 @@ spec! {
         doenet r#"<numberInput name="n" value="2"/>
                   <line name="l" through="(2,-3) (3,4)"/>
                   <list type="point" extend="$l.points[$n]" name="Ps"/>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect { "Ps.numPoints" = 1, "Ps.x" = 3, "Ps.y" = 4 }
         request { "n.value" = 1 }
         expect { "Ps.numPoints" = 1, "Ps.x" = 2, "Ps.y" = -3 }
@@ -25,6 +27,8 @@ spec! {
         doenet r#"<numberInput name="n" value="3"/>
                   <polygon name="pg" vertices="(1,2) (3,4) (5,6)"/>
                   <list type="point" extend="$pg.vertices[$n]" name="Ps"/>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect { "Ps.numPoints" = 1, "Ps.x" = 5, "Ps.y" = 6 }
         request { "n.value" = 0 }
         expect { "Ps.numPoints" = 0 }
