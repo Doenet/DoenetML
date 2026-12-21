@@ -17,8 +17,10 @@ way, stated here for this tag: `sampleRandomNumbers.unusable-parameters` and
 or every list, does is stated by the principles, and checked there; a statement here names the
 principle:
 
-- a reload brings back its draws; unlike a selection, it draws again when what it reads changes
-  or when it is resampled, so a selection's parameters can't read it (CHOICES-1.1, CHOICES-2.1,
+- unlike a selection, it draws again when what it reads changes or when it is resampled, so a
+  selection's parameters can't read it; with `variantDeterminesSeed` it draws from the variant,
+  and without it two fresh loads in the same variant, with no saved state, draw differently;
+  either way, once its state is saved, a reload restores its draws (CHOICES-1.1, CHOICES-2.1,
   SAVING-2.1);
 - its numbers are a list: shown separated by commas, or by spaces with `displayWithCommas="false"`,
   which was written `asList` (LISTS-1.1); `$s[2]` is the second category's number and `$s.numItems`
@@ -34,7 +36,8 @@ principle:
 
 A result reads as the principle cases do: `shows` is what the document shows, `＿` a blank. A draw
 left to chance is written `«a»`, and its range is checked by a `<boolean>` written in the document,
-over several variants. No case says that two draws differ; how the draws are distributed (their
+over several variants. A case says that draws changed, after a resample or in another variant,
+with `«≠a»`, only where a repeat by chance is negligible, and its name says so; how the draws are distributed (their
 frequencies, or moments computed from many draws) isn't checked here: that needs the format
 feature `statistics over draws`.
 
@@ -154,7 +157,8 @@ expectedFailures:
 or more than the population holds, or a category's size is negative or not a whole number, the
 parameters describe no population that can be drawn from; so do a category, a population or a
 `numDraws` too large for whole numbers to be counted exactly (past 2⁵³), and a draw so large that
-making it would stop the page responding (more than about ten million random draws). Then it
+making it would stop the page responding (more than about ten million random draws, counted as `sampleRandomNumbers.draw-limit` counts
+them, by whichever of the items taken and the items left is fewer). Then it
 samples nothing: it shows a blank for each category (DIAGNOSTICS-2.2), and gives a warning at the
 tag, since the DoenetML decides its parameters (an info where they read a value that can change,
 DIAGNOSTICS-2.2). A resample samples nothing again, and the warning stays, through a reload too
@@ -222,6 +226,20 @@ expectedFailures:
             - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"1e308 5e307\"'
             - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"9007199254740991 9007199254740991\"'
             - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"1000000000 1000000000 1000000000\"'
+```
+
+```yaml case
+name: a draw that leaves ten items of a large population is drawn, since it costs ten draws
+doenetML: |
+    <p><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="1000000000 1000000000 1000000000" numDraws="2999999990"/></p>
+    <boolean>$s.numItems = 3 and $s[1] >= 999999990 and $s[2] >= 999999990 and $s[3] >= 999999990 and $s[1] + $s[2] + $s[3] = 2999999990</boolean>
+expect: { shows: "«a» true" }
+expectedFailures:
+    cells:
+        ref: "#3927"
+        reason: "refused: NaN for each category, with no diagnostic"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -324,7 +342,8 @@ expectedFailures:
 
 **Statement.** Its `resample` action, which a `<callAction actionName="resample">` runs
 (ACTIONS-1.5), draws again from the same parameters: new numbers, each in its category's range and
-together adding up to `numDraws`, which may happen to be the same as before. A reload brings back
+together adding up to `numDraws`, which, from a small population, may happen to be the same as
+before. A reload brings back
 the numbers last drawn (CHOICES-1.1, SAVING-2.1). Its moments don't change.
 
 ```yaml case
@@ -354,13 +373,41 @@ expectedFailures:
             - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
 ```
 
+```yaml case
+name: a resample draws other numbers (a population of a million, so a repeat by chance is negligible)
+doenetML: |
+    <p name="p"><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="400000 300000 300000" numDraws="300000"/></p>
+    <p name="ok"><boolean>$s.numItems = 3 and $s[1] >= 0 and $s[2] >= 0 and $s[3] >= 0 and $s[1] + $s[2] + $s[3] = 300000</boolean></p>
+    <callAction name="again" target="$s" actionName="resample"><label>Resample</label></callAction>
+expect:
+    showsOf:
+        - { name: p, shows: "«a»" }
+        - { name: ok, shows: "true" }
+steps:
+    - do: click
+      name: again
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠a»" }
+              - { name: ok, shows: "true" }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "no resample action: the button isn't drawn and does nothing, with a warning"
+        fails:
+            - "after step 1 (click): p shows"
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+```
+
 ## Variants
 
 ### sampleMultivariateRandomNumber.variant-determines-seed: with `variantDeterminesSeed`, the variant decides the draws
 
 **Statement.** With `variantDeterminesSeed`, its draws come from the document's variant: loaded
 again in the same variant, with nothing saved, it draws the same numbers, as a selection does
-(CHOICES-1.6).
+(CHOICES-1.6); loaded in another variant, it draws that variant's numbers. Without it, two fresh
+loads in the same variant draw differently (CHOICES-1.1).
 
 ```yaml case
 name: the same variant draws the same with variantDeterminesSeed
@@ -372,4 +419,23 @@ steps:
       expect: { shows: "«a»" }
     - do: reload
       expect: { shows: "«a»" }
+```
+
+```yaml case
+name: with variantDeterminesSeed, samplers draw the same in the same variant and others in another (five samplers compared together, so a repeat by chance is negligible)
+doenetML: |
+    <p name="p"><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="40 30 30" numDraws="30" variantDeterminesSeed/> <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="40 30 30" numDraws="30" variantDeterminesSeed/> <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="40 30 30" numDraws="30" variantDeterminesSeed/> <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="40 30 30" numDraws="30" variantDeterminesSeed/> <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="40 30 30" numDraws="30" variantDeterminesSeed/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "«a»" }
+steps:
+    - do: load
+      expect:
+          showsOf:
+              - { name: p, shows: "«a»" }
+    - do: load
+      variant: 2
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠a»" }
 ```

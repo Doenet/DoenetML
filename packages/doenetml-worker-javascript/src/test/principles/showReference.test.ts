@@ -108,9 +108,11 @@ function describeShown(shown: HeadlessReferenceShown): Read {
 
 /**
  * Whether `doenetML` holds a sampler (`<sampleRandomNumbers>`,
- * `<samplePrimeNumbers>`, `<sampleMultivariateRandomNumber>`, …), which may
- * draw afresh on each load and when resampled: two loads of it, asked about
- * or not, need not show the same draws, so it can't be compared with itself.
+ * `<samplePrimeNumbers>`, `<sampleMultivariateRandomNumber>`, …). Without
+ * `variantDeterminesSeed`, a sampler draws differently on each fresh load in
+ * the same variant (CHOICES-1.1, decided on #3792), so two loads of such a
+ * document, asked about or not, rightly show different draws. Skipping the
+ * comparison for it is the behavior the principle asks for, not a workaround.
  */
 function drawsAfresh(doenetML: string): boolean {
     return /<sample[A-Z]/.test(doenetML);

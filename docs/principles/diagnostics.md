@@ -1173,8 +1173,8 @@ expect:
         - { level: warning, marks: mean="3", code: doenet-w0217 }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §3"
-        reason: "refused as an error, where the principle says a warning"
+        ref: "#3926"
+        reason: "refused as an error at the tag, where the principle says a warning at the attribute"
         fails:
             - 'after the load: no warning at "mean=\"3\""'
             - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers type=\"uniform\"'
@@ -1197,8 +1197,8 @@ expect:
         - { level: warning, marks: standardDeviation="7", code: doenet-w0217 }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §3"
-        reason: "refused as an error, where the principle says a warning"
+        ref: "#3926"
+        reason: "refused as an error at the tag, where the principle says a warning at the attribute"
         fails:
             - "after the load: $g.mean is"
             - "after the load: $g.variance is"

@@ -32,9 +32,12 @@ made is an error, CHOICES-2.5). An `extend` and a `copyWithState` of a selection
 picks, however deeply the selection is nested in what they reach. What a picked option holds
 stays live: the pick is fixed, not its content.
 
-A sampler is not a selection. It draws from the variant too, but it draws again when what it
-reads changes and when it is resampled, so it may read what the reader changes. A reload still
-brings back the draws it had.
+A sampler is not a selection. It draws again when what it reads changes and when it is
+resampled, so it may read what the reader changes. With `variantDeterminesSeed` it draws from the
+variant, so two loads in the same variant draw the same. Without it, different readers who get the
+same variant get different samples: two fresh loads in the same variant, with no saved state, draw
+differently. Either way, once its state is saved, a reload restores every draw. Selections always
+choose from the variant.
 
 **Examples.**
 | Written | Result |
@@ -43,6 +46,7 @@ brings back the draws it had.
 | `<mathInput name="mi" prefill="x"/><select><option><p>a $mi</p></option><option><p>b $mi</p></option></select>` | shows `[x] «o» x`, `«o»` the option's letter. Type `y` in `mi`: `[y] «o» y` |
 | `<booleanInput name="b"/><conditionalContent condition="$b"><selectFromSequence from="1" to="1000"/></conditionalContent>` | shows `[false]`. Check `b`: `[true] «a»`. Uncheck it and check it again: `[true] «a»`; after a reload, the same |
 | `<sampleRandomNumbers from="1" to="1000" type="discreteUniform"/>` | shows `«a»`; after a reload, the same |
+| `<p><sampleRandomNumbers numSamples="5"/></p><p><sampleRandomNumbers numSamples="5" variantDeterminesSeed/></p>` | shows `«a» «b»`; loaded again in the same variant, with nothing saved: other draws in the first, `«b»` in the second; after a reload, the same as before it |
 
 **Exceptions.**
 - A `copy` is a new selection, written again, which chooses for itself: COPIES-1.1. A
@@ -109,6 +113,35 @@ expect: { shows: «a» }
 steps:
     - do: reload
       expect: { shows: «a» }
+```
+
+```yaml case
+name: without variantDeterminesSeed a fresh load in the same variant draws again, with it the same, and a reload restores both (five draws from a continuous range each, so a repeat by chance is negligible)
+doenetML: |
+    <p name="p"><sampleRandomNumbers numSamples="5"/></p>
+    <p name="q"><sampleRandomNumbers numSamples="5" variantDeterminesSeed/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "«a»" }
+        - { name: q, shows: "«b»" }
+steps:
+    - do: load
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠a»" }
+              - { name: p, shows: "«c»" }
+              - { name: q, shows: "«b»" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "«c»" }
+              - { name: q, shows: "«b»" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-sampler-same-draws-each-load"
+        reason: "a sampler without variantDeterminesSeed draws from the variant: a fresh load draws the same"
+        fails:
+            - "after step 1 (load): p shows"
 ```
 
 ```yaml case

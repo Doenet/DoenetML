@@ -14,9 +14,10 @@ and under it the cases that check it, run on the JavaScript core and the cells c
 What a sampler shares with other tags is stated by the principles, and checked there; a statement
 here names the principle:
 
-- a sampler is not a selection (CHOICES-1.1): a reload brings back the draws it had, but it draws
-  again when what it reads changes, or when it is resampled, so its parameters may read what a
-  reader changes;
+- a sampler is not a selection (CHOICES-1.1): it draws again when what it reads changes, or when
+  it is resampled, so its parameters may read what a reader changes; with `variantDeterminesSeed`
+  it draws from the variant, and without it two fresh loads in the same variant, with no saved
+  state, draw differently; either way, once its state is saved, a reload restores every draw;
 - a `<selectRandomNumbers>` is a selection: its parameters may not read what a reader changes
   (CHOICES-2.1), and one that can't be made is an error at load (CHOICES-2.5);
 - a parameter written for another `type` does nothing, with a warning saying which type reads it
@@ -25,7 +26,9 @@ here names the principle:
   info (DIAGNOSTICS-2.2), and the diagnostics are the same after a reload (DIAGNOSTICS-2.6).
 
 A draw is left to chance, so a case writes it `«a»` (the principles' README, "`shows`"): a case
-never says which number is drawn, nor that two draws differ. It checks each draw's range with a
+never says which number is drawn. It says that draws changed, after a resample or in another
+variant, with `«≠a»`, only where a repeat by chance is negligible: several draws compared
+together, and the case's name says so. It checks each draw's range with a
 `<boolean>` written in the document, in several variants, and the moments the sampler reports
 exactly, with a reference check. Whether the draws follow the distribution, their frequencies or
 the moments of many draws, is not checked: the case format has no check of the statistics of
@@ -958,54 +961,148 @@ resampled draws again; every other sampler keeps its values. A reload restores t
 drawn (CHOICES-1.1, SAVING-2.1).
 
 ```yaml case
-name: a resample draws again from the same distribution, and only the sampler resampled
+name: a resample draws again from the same distribution, and only the sampler resampled (ten draws of each count distribution and five from a continuous range, compared together, so a repeat by chance is negligible)
 doenetML: |
-    <p>|<sampleRandomNumbers name="s" type="binomial" numTrials="20" probability="0.5" numSamples="3"/>|</p>
-    <p>|<sampleRandomNumbers name="t" from="1000" to="10000"/>|</p>
-    <p><boolean><min>$s</min> >= 0 and <max>$s</max> <= 20</boolean> $s.numItems</p>
-    <callAction name="rs" target="$s" actionName="resample"/>
-expect: { shows: "|«a»| |«t»| true 3" }
+    <p name="ph"><sampleRandomNumbers name="h" type="hypergeometric" numTotal="50" numSuccesses="25" numDraws="20" numSamples="10"/></p>
+    <p name="pb"><sampleRandomNumbers name="b" type="binomial" numTrials="20" probability="0.5" numSamples="10"/></p>
+    <p name="pp"><sampleRandomNumbers name="p" type="poisson" mean="10" numSamples="10"/></p>
+    <p name="pt"><sampleRandomNumbers name="t" from="1" to="10" numSamples="5"/></p>
+    <p name="ok"><boolean><min>$h</min> >= 0 and <max>$h</max> <= 20 and <min>$b</min> >= 0 and <max>$b</max> <= 20 and <min>$p</min> >= 0 and <min>$t</min> >= 1 and <max>$t</max> <= 10</boolean> $h.numItems $b.numItems $p.numItems $t.numItems</p>
+    <callAction name="rh" target="$h" actionName="resample"/>
+    <callAction name="rb" target="$b" actionName="resample"/>
+    <callAction name="rp" target="$p" actionName="resample"/>
+    <callAction name="rt" target="$t" actionName="resample"/>
+expect:
+    showsOf:
+        - { name: ph, shows: "«h»" }
+        - { name: pb, shows: "«b»" }
+        - { name: pp, shows: "«p»" }
+        - { name: pt, shows: "«t»" }
+        - { name: ok, shows: "true 10 10 10 5" }
 steps:
     - do: click
-      name: rs
-      expect: { shows: "|«b»| |«t»| true 3" }
+      name: rh
+      expect:
+          showsOf:
+              - { name: ph, shows: "«≠h»" }
+              - { name: ph, shows: "«h2»" }
+              - { name: pb, shows: "«b»" }
+              - { name: pp, shows: "«p»" }
+              - { name: pt, shows: "«t»" }
+              - { name: ok, shows: "true 10 10 10 5" }
+    - do: click
+      name: rb
+      expect:
+          showsOf:
+              - { name: ph, shows: "«h2»" }
+              - { name: pb, shows: "«≠b»" }
+              - { name: pb, shows: "«b2»" }
+              - { name: pp, shows: "«p»" }
+              - { name: pt, shows: "«t»" }
+              - { name: ok, shows: "true 10 10 10 5" }
+    - do: click
+      name: rp
+      expect:
+          showsOf:
+              - { name: ph, shows: "«h2»" }
+              - { name: pb, shows: "«b2»" }
+              - { name: pp, shows: "«≠p»" }
+              - { name: pp, shows: "«p2»" }
+              - { name: pt, shows: "«t»" }
+              - { name: ok, shows: "true 10 10 10 5" }
+    - do: click
+      name: rt
+      expect:
+          showsOf:
+              - { name: ph, shows: "«h2»" }
+              - { name: pb, shows: "«b2»" }
+              - { name: pp, shows: "«p2»" }
+              - { name: pt, shows: "«≠t»" }
+              - { name: pt, shows: "«t2»" }
+              - { name: ok, shows: "true 10 10 10 5" }
     - do: reload
-      expect: { shows: "|«b»| |«t»| true 3" }
+      expect:
+          showsOf:
+              - { name: ph, shows: "«h2»" }
+              - { name: pb, shows: "«b2»" }
+              - { name: pp, shows: "«p2»" }
+              - { name: pt, shows: "«t2»" }
+              - { name: ok, shows: "true 10 10 10 5" }
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "resample is refused: a warning at the callAction, and the button does nothing"
+        reason: "resample is refused: a warning at each callAction, and the buttons draw nothing new"
         fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
-            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
+            - "after step 1 (click): ph shows"
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
+            - "after step 2 (click): pb shows"
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
+            - "after step 3 (click): pp shows"
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
+            - "after step 4 (click): pt shows"
+            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
+            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
 ```
 
 ```yaml case
-name: a resample of a continuous distribution stays in its range
+name: a resample of a continuous distribution draws again in its range (five draws each, compared together, so a repeat by chance is negligible)
 doenetML: |
-    <p>|<sampleRandomNumbers name="g" type="gaussian" mean="10" standardDeviation="2" numSamples="3"/>|</p>
-    <p>|<sampleRandomNumbers name="l" type="logNormal" logMean="3" logStandardDeviation="0.5" numSamples="3"/>|</p>
-    <p><boolean><min>$l</min> > 0</boolean> $g.numItems $l.numItems</p>
+    <p name="pg"><sampleRandomNumbers name="g" type="gaussian" mean="10" standardDeviation="2" numSamples="5"/></p>
+    <p name="pl"><sampleRandomNumbers name="l" type="logNormal" logMean="3" logStandardDeviation="0.5" numSamples="5"/></p>
+    <p name="ok"><boolean><min>$l</min> > 0</boolean> $g.numItems $l.numItems</p>
     <callAction name="rg" target="$g" actionName="resample"/>
     <callAction name="rl" target="$l" actionName="resample"/>
-expect: { shows: "|«g»| |«l»| true 3 3" }
+expect:
+    showsOf:
+        - { name: pg, shows: "«g»" }
+        - { name: pl, shows: "«l»" }
+        - { name: ok, shows: "true 5 5" }
 steps:
     - do: click
       name: rg
-      expect: { shows: "|«g2»| |«l»| true 3 3" }
+      expect:
+          showsOf:
+              - { name: pg, shows: "«≠g»" }
+              - { name: pg, shows: "«g2»" }
+              - { name: pl, shows: "«l»" }
+              - { name: ok, shows: "true 5 5" }
     - do: click
       name: rl
-      expect: { shows: "|«g2»| |«l2»| true 3 3" }
+      expect:
+          showsOf:
+              - { name: pg, shows: "«g2»" }
+              - { name: pl, shows: "«≠l»" }
+              - { name: ok, shows: "true 5 5" }
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "resample is refused: a warning at each callAction, and the buttons do nothing"
+        reason: "resample is refused: a warning at each callAction, and the buttons draw nothing new"
         fails:
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rg\"'
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rl\"'
+            - "after step 1 (click): pg shows"
             - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rg\"'
             - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rl\"'
+            - "after step 2 (click): pl shows"
             - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rg\"'
             - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rl\"'
 ```
@@ -1014,8 +1111,9 @@ expectedFailures:
 
 **Statement.** A `<sampleRandomNumbers variantDeterminesSeed>` draws its values from the document's
 variant: loaded again in the same variant, with nothing saved, it draws the same values, as a
-selection does (CHOICES-1.6), in an iteration of a repeat too. (What a sampler without it draws on
-a new load is the maintainer's question C on #3792; nothing here says.)
+selection does (CHOICES-1.6), in an iteration of a repeat too; loaded in another variant, it draws
+that variant's values. Without it, two fresh loads in the same variant draw differently
+(CHOICES-1.1).
 
 ```yaml case
 name: with variantDeterminesSeed, a load in the same variant draws the same values
@@ -1040,6 +1138,44 @@ expect: { shows: "|«a» true, |«b» true, |«c» true, |«d» true" }
 steps:
     - do: load
       expect: { shows: "|«a» true, |«b» true, |«c» true, |«d» true" }
+```
+
+```yaml case
+name: with variantDeterminesSeed, a load in another variant draws that variant's values (ten draws of each, compared together, so a repeat by chance is negligible)
+doenetML: |
+    <p name="ph">|<sampleRandomNumbers name="h" type="hypergeometric" numTotal="50" numSuccesses="25" numDraws="20" numSamples="10" variantDeterminesSeed/>|</p>
+    <p name="pb">|<sampleRandomNumbers name="b" type="binomial" numTrials="20" probability="0.3" numSamples="10" variantDeterminesSeed/>|</p>
+    <p name="pp">|<sampleRandomNumbers name="p" type="poisson" mean="6" numSamples="10" variantDeterminesSeed/>|</p>
+expect:
+    showsOf:
+        - { name: ph, shows: "|«h»|" }
+        - { name: pb, shows: "|«b»|" }
+        - { name: pp, shows: "|«p»|" }
+steps:
+    - do: load
+      variant: 2
+      expect:
+          showsOf:
+              - { name: ph, shows: "|«≠h»|" }
+              - { name: pb, shows: "|«≠b»|" }
+              - { name: pp, shows: "|«≠p»|" }
+```
+
+```yaml case
+name: with variantDeterminesSeed, samplers in a repeat draw others in another variant (four draws from a continuous range, compared together, so a repeat by chance is negligible)
+doenetML: |
+    <p name="p"><repeatForSequence to="4">|<sampleRandomNumbers name="x" variantDeterminesSeed/> <boolean>$x > 0 and $x <= 1</boolean></repeatForSequence></p>
+expect:
+    showsOf:
+        - { name: p, shows: "|«a» true, |«b» true, |«c» true, |«d» true" }
+        - { name: p, shows: "«all»" }
+steps:
+    - do: load
+      variant: 2
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠all»" }
+              - { name: p, shows: "|«e» true, |«f» true, |«g» true, |«h» true" }
 ```
 
 ## `<selectRandomNumbers>`
@@ -1083,12 +1219,12 @@ steps:
 (CHOICES-2.1): in each variant it selects as many values as that selection picks there. An index
 past its values is decided by the range the load proves for `numToSelect` (CHOICES-2.5): past
 every count the range allows, it is an error at load, at the reference; within the range but past
-this variant's count, it is a blank, with an info at the reference (DIAGNOSTICS-2.2).
+this variant's count, it is a blank, with an info at the reference (DIAGNOSTICS-2.2). A
+`numToSelect` that reads a reference stops the count of unique variants of a
+`type="discreteUniform"`, whose values may repeat, so that selection has the info that some
+variants may repeat (CHOICES-2.10); a continuous `type` has none.
 
 ```yaml case
-# Question B on #3792 is open: whether a <selectRandomNumbers> whose numToSelect reads a
-# reference has CHOICES-2.10's info that variants may repeat. This case lists none at it; if
-# the answer is yes, it gains that info.
 name: an index past this variant's count is a blank with an info
 doenetML: |
     <variantControl numVariants="2"/>
@@ -1119,9 +1255,6 @@ expectedFailures:
 ```
 
 ```yaml case
-# Question B on #3792 is open: whether a <selectRandomNumbers> whose numToSelect reads a
-# reference has CHOICES-2.10's info that variants may repeat. This case lists none at it; if
-# the answer is yes, it gains that info.
 name: numToSelect from a selection selects as many values as it picks
 doenetML: |
     <variantControl numVariants="2"/>
@@ -1146,9 +1279,6 @@ expectedFailures:
 ```
 
 ```yaml case
-# Question B on #3792 is open: whether a <selectRandomNumbers> whose numToSelect reads a
-# reference has CHOICES-2.10's info that variants may repeat. This case lists none at it; if
-# the answer is yes, it gains that info.
 name: an index past every count numToSelect can take is an error at load
 doenetML: |
     <selectFromSequence name="n" from="1" to="3" hide/>
@@ -1183,6 +1313,45 @@ expectedFailures:
             - "after the load (variant 3): shows"
             - 'after the load (variant 3): no error at "$nums[4]"'
             - 'after the load (variant 3): unexpected error cells-banned at "<selectRandomNumbers name=\"nums\"'
+```
+
+```yaml case
+name: a numToSelect from a selection gives a discreteUniform the info that some variants may repeat, and a continuous type none
+doenetML: |
+    <selectFromSequence name="n" from="1" to="3" hide/>
+    <p><selectRandomNumbers name="c" numToSelect="$n"/></p>
+    <p><selectRandomNumbers name="d" type="discreteUniform" from="1" to="100" numToSelect="$n"/></p>
+    <p>$c.numItems $d.numItems <boolean>$c.numItems = $n and $d.numItems = $n</boolean></p>
+variants: [1, 2, 3]
+expect:
+    shows: "«c» «d» «k» «k» true"
+    diagnostics:
+        - level: info
+          marks: <selectRandomNumbers name="d" type="discreteUniform" from="1" to="100" numToSelect="$n"/>
+expectedFailures:
+    js:
+        ref: "#NEW-js-select-random-numbers-unique-variants-info"
+        reason: "no unique-variants info at a selectRandomNumbers whose parameter reads a reference"
+        fails:
+            - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"d\" type=\"discreteUniform\" from=\"1\" to=\"100\" numToSelect=\"$n\"/>"'
+            - 'after the load (variant 2): no info at "<selectRandomNumbers name=\"d\" type=\"discreteUniform\" from=\"1\" to=\"100\" numToSelect=\"$n\"/>"'
+            - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"d\" type=\"discreteUniform\" from=\"1\" to=\"100\" numToSelect=\"$n\"/>"'
+    cells:
+        ref: "#3004, #3222"
+        reason: "a numToSelect from a reference is refused; no info that variants may repeat"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"d\" type=\"discreteUniform\" from=\"1\" to=\"100\" numToSelect=\"$n\"/>"'
+            - 'after the load (variant 1): unexpected error cells-banned at "<selectRandomNumbers name=\"c\"'
+            - 'after the load (variant 1): unexpected error cells-banned at "<selectRandomNumbers name=\"d\"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): no info at "<selectRandomNumbers name=\"d\" type=\"discreteUniform\" from=\"1\" to=\"100\" numToSelect=\"$n\"/>"'
+            - 'after the load (variant 2): unexpected error cells-banned at "<selectRandomNumbers name=\"c\"'
+            - 'after the load (variant 2): unexpected error cells-banned at "<selectRandomNumbers name=\"d\"'
+            - "after the load (variant 3): shows"
+            - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"d\" type=\"discreteUniform\" from=\"1\" to=\"100\" numToSelect=\"$n\"/>"'
+            - 'after the load (variant 3): unexpected error cells-banned at "<selectRandomNumbers name=\"c\"'
+            - 'after the load (variant 3): unexpected error cells-banned at "<selectRandomNumbers name=\"d\"'
 ```
 
 ### sampleRandomNumbers.select-no-resample: a `<selectRandomNumbers>` has no `resample` action
