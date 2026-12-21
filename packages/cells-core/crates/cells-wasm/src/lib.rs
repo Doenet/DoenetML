@@ -17,6 +17,8 @@ use cells_core::dast::{NodeId, StrId};
 use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request};
 use wasm_bindgen::prelude::*;
 
+#[cfg(feature = "alloc-count")]
+mod alloc_count;
 mod analysis;
 mod host;
 mod panic;
