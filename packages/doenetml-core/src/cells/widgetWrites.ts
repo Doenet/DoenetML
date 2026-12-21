@@ -16,7 +16,7 @@ import type { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
 import {
     parsonsAuthoredPlace,
     parsonsBlocks,
-} from "../../../doenetml-worker/src/cells/contracts";
+} from "../../../doenetml-worker/src/cells/items";
 import type { RefusalReason } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /** What a request for one widget property does. */
