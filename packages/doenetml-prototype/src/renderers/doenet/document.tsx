@@ -2,6 +2,7 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { SubmitAllButton } from "./_check-work";
 import { Element } from "../element";
+import { useAppStore } from "../../state/hooks";
 
 type DocumentData = {
     props: {
@@ -19,9 +20,18 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
     ancestors,
     htmlId,
 }) => {
+    // The host's `onInit`, as `DoenetViewer` calls it: with the root
+    // element, here this one, once it is mounted.
+    const store = useAppStore();
+    const onMount = React.useCallback(
+        (element: HTMLElement | null) => {
+            if (element) store.instance?.host.onInit?.(element);
+        },
+        [store],
+    );
     const titleId = node.data.props?.title;
     return (
-        <article className="doenet-document" id={htmlId}>
+        <article className="doenet-document" id={htmlId} ref={onMount}>
             {titleId != null ? (
                 <h1 className="heading document-title">
                     <Element id={titleId} ancestors={ancestors} />

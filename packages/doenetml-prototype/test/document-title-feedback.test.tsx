@@ -12,12 +12,14 @@ import { resolve } from "node:path";
 import { Provider } from "react-redux";
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const store = createDoenetStore();
 // jsdom has none; a section watches whether it is seen.
 (globalThis as any).IntersectionObserver ??= class {
     observe() {}

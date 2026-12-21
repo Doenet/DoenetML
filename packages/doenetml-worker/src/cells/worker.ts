@@ -20,6 +20,7 @@ import type {
     CoreInitializeOptions,
     CoreType,
     DoenetCoreWorker,
+    LoadedVariant,
 } from "../coreWorkerInterface";
 import { CellsSession } from "./session";
 import type { DisplayFlags } from "../../../doenetml-core/src/cells/bridge/bridge";
@@ -306,6 +307,24 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 allPossibleVariants: info.allPossibleVariants,
                 activityId: this._attempt.activityId,
                 docId: this._attempt.docId,
+            };
+        });
+    }
+
+    /**
+     * The variant the document loaded as: its index and name, and every
+     * variant it may be. `null` before a load and for a load at a seed.
+     * Unlike `generatedVariant`, there whatever the document holds, since
+     * it does not say what each variant component picked.
+     */
+    variant(): Promise<LoadedVariant | null> {
+        return this._run(() => {
+            const variant = this._cells.variant();
+            if (!variant) return null;
+            return {
+                index: variant.index,
+                name: variant.name,
+                allPossibleVariants: variant.allPossibleVariants,
             };
         });
     }
