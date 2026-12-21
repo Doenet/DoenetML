@@ -255,8 +255,8 @@ fn the_check_over_the_template_graph_finds_what_it_found() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-// More references inside one math than an operator reads: the stamping
-// refuses the math, and the element is boxed.
+// More references inside one math than an operator reads: the compile
+// refuses the math, and the element is boxed (#3016).
 #[test]
 fn a_math_over_more_references_than_an_operator_reads_is_refused() {
     let numbers: String = (0..260)
@@ -270,7 +270,7 @@ fn a_math_over_more_references_than_an_operator_reads_is_refused() {
         .map(|d| d.message)
         .collect();
     assert!(
-        found.len() == 1 && found[0].ends_with("more than 255 references"),
+        found.len() == 1 && found[0].contains("more than the 255 one math reads"),
         "{found:?}"
     );
 }
