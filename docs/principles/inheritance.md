@@ -199,14 +199,6 @@ steps:
       expect:
           renders:
               free: { tail: [2, 2], head: [4, 4] }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "fixed isn't sent to the renderer, so the vector is drawn movable; the drags are refused"
-        fails:
-            - 'after the load: renders v: movable is'
-            - 'after the load: renders v: headMovable is'
-            - 'after the load: renders v: tailMovable is'
 ```
 
 ```yaml case
@@ -236,13 +228,6 @@ steps:
       expect:
           renders:
               free: { center: [4, 4], radius: 1 }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "fixed isn't sent for a ray or a circle, so they are drawn movable; the drag is refused"
-        fails:
-            - "after the load: renders r: movable is true, expected false"
-            - "after the load: renders c: movable is true, expected false"
 ```
 
 ```yaml case
@@ -344,14 +329,6 @@ steps:
       expect:
           renders:
               free: { tail: [1, 2], head: [5, 5] }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "fixLocation isn't sent to the renderer, so the vector is drawn movable; the drags are refused"
-        fails:
-            - 'after the load: renders v: movable is'
-            - 'after the load: renders v: headMovable is'
-            - 'after the load: renders v: tailMovable is'
 ```
 
 ```yaml case
@@ -454,14 +431,6 @@ steps:
       expect:
           renders:
               free: { points: [[1, 0], [2, 1]] }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "fixLocation isn't sent for a line or a polyline, so they are drawn movable; the drag is refused"
-        fails:
-            - "after the load: renders l: movable is true, expected false"
-            - "after the load: renders pl: movable is true, expected false"
-            - "after the load: renders pl: verticesMovable is [true,true,true], expected [false,false,false]"
 ```
 
 ### INHERITANCE-2.1: what counts as a component's location
@@ -1784,13 +1753,6 @@ expect:
                 markerColorDarkMode: "#648FFF"
                 labelColor: "#2963FF"
                 labelColorDarkMode: "#92B4FF"
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no label and no style"
-        fails:
-            - "after the load: renders P: style.labelColor"
-            - "after the load: renders P: style.labelColorDarkMode"
 ```
 
 ```yaml case
@@ -2276,24 +2238,6 @@ expect:
         p:
             filled: false
             style: { lineColor: "#1f5dff", lineWidth: 4 }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "no style is sent for a line, a circle or a polygon"
-        fails:
-            - "after the load: renders l: style.lineColor is not sent"
-            - "after the load: renders l: style.lineColorDarkMode is not sent"
-            - "after the load: renders l: style.lineWidth is not sent"
-            - "after the load: renders l: style.lineStyle is not sent"
-            - "after the load: renders l: style.lineOpacity is not sent"
-            - "after the load: renders l: style.labelColor is not sent"
-            - "after the load: renders l: style.labelColorDarkMode is not sent"
-            - "after the load: renders c: style.lineColor is not sent"
-            - "after the load: renders c: style.fillColor is not sent"
-            - "after the load: renders c: style.fillColorDarkMode is not sent"
-            - "after the load: renders c: style.fillOpacity is not sent"
-            - "after the load: renders p: style.lineColor is not sent"
-            - "after the load: renders p: style.lineWidth is not sent"
 ```
 
 ### INHERITANCE-2.3: generated values are fixed by default
