@@ -307,7 +307,13 @@ pub(crate) fn refuse_warnings(
                             .copied()
                             .find(|&k| d.kind(k) == crate::dast::NodeKind::Macro)
                     })
-                    .map(|m| format!("`${}` ", c.dast.macro_written(m)))
+                    .map(|m| {
+                        let written = c.dast.macro_written(m);
+                        match written_as(c.dast, &written) {
+                            Some(text) => format!("`${written}`, written as `{text}`, "),
+                            None => format!("`${written}` "),
+                        }
+                    })
                     .unwrap_or_default();
                 Diagnostic::warning(
                     "cells-request-lands-nowhere",
@@ -388,4 +394,44 @@ pub(crate) fn written_maths(
         }
     }
     written
+}
+
+/// What attribute `name.attr` of the element named `name` is written as
+/// (`$p.hide` of `<p name="p" hide="$a or $b">`: `$a or $b`), for a warning
+/// that quotes why the value can't change (DIAGNOSTICS-2.3, #3178). None
+/// when `written` is not one name and an attribute, or no one element has
+/// the name.
+fn written_as(d: &crate::dast::Dast, written: &str) -> Option<String> {
+    use crate::dast::{NodeId, NodeKind};
+    let (name, attr) = written.split_once('.')?;
+    if attr.contains(['.', '[']) || name.contains('[') {
+        return None;
+    }
+    let named = |n: NodeId| {
+        d.kind(n) == NodeKind::Element
+            && d.attr_peek(n, "name").is_some_and(|a| {
+                d.attr_children(a)
+                    .iter()
+                    .map(|&k| d.str(k))
+                    .collect::<String>()
+                    .trim()
+                    == name
+            })
+    };
+    let mut hits = NodeId::below(d.len()).filter(|&n| named(n));
+    let el = hits.next()?;
+    if hits.next().is_some() {
+        return None;
+    }
+    let a = d.attr_peek(el, attr)?;
+    let text: String = d
+        .attr_children(a)
+        .iter()
+        .map(|&k| match d.kind(k) {
+            NodeKind::Macro => format!("${}", d.macro_written(k)),
+            _ => d.str(k).to_string(),
+        })
+        .collect();
+    let text = text.trim().to_string();
+    (!text.is_empty()).then_some(text)
 }
