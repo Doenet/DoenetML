@@ -27,6 +27,7 @@ use crate::components::prop::{
     answer, award, boolean, boolean_input, choice, choice_input, math_input, response, text_input,
     when,
 };
+use crate::compile::ir::MathRead;
 use crate::limits::{MAX_CHOICES, MAX_VEC_IN};
 
 /// The most awards that may show feedback an answer joins the feedback of
@@ -2141,12 +2142,22 @@ impl<'a> Planning<'a> {
         el: NodeId,
         nodes: &[NodeId],
     ) -> Result<ExprId> {
-        // Read as a `<math>`'s own text is (`ctx.rs`), so what the engine
-        // reads and this parser does not, a unit such as `40%` or `$98.89`,
-        // is the content too (#4015).
-        let read = self.rd.answer_math_read(el)?.unwrap_or_default();
-        let mt = self.rd.own_math_text(nodes, read)?;
-        self.rd.parse_math_text(&mut self.ar, t, scope, &mt)
+        match self.rd.answer_math_read(el)? {
+            None => match self.rd.plan_sym_math(&mut self.ar, t, scope, nodes) {
+                // Text this parser does not read, a unit such as `40%` or
+                // `$98.89`, read as a `<math>`'s own text is (`ctx.rs`), so
+                // what the engine reads is the content too (#4015).
+                Err(Error::BadMath { .. }) => {
+                    let mt = self.rd.own_math_text(nodes, MathRead::default())?;
+                    self.rd.parse_math_text(&mut self.ar, t, scope, &mt)
+                }
+                planned => planned,
+            },
+            Some(read) => {
+                let mt = self.rd.own_math_text(nodes, read)?;
+                self.rd.parse_math_text(&mut self.ar, t, scope, &mt)
+            }
+        }
     }
 
     /// The equality an answer or award compares with.
