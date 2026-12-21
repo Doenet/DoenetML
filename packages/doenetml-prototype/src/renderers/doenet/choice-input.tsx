@@ -208,7 +208,6 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 <label
                     key={choice.id}
                     className={choice.isDisabled ? "disabled" : undefined}
-                    onClick={keepNestedControlsApart}
                 >
                     <input
                         type={inputType}
@@ -230,24 +229,6 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
         </div>
     );
 };
-
-/**
- * A click on a control inside a choice (an inline choice input in it, an
- * input, a button) is that control's, not the choice's (#3972): the label
- * would otherwise pass it on to its own radio or checkbox, choosing the
- * outer choice too.
- */
-function keepNestedControlsApart(e: React.MouseEvent<HTMLLabelElement>) {
-    const own = e.currentTarget.querySelector(":scope > input");
-    const target = e.target as Element;
-    if (target === own) return;
-    const control = target.closest(
-        "input, select, textarea, button, [role=combobox], [role=listbox], [role=option], .choice-input-select",
-    );
-    if (control && control !== own && e.currentTarget.contains(control)) {
-        e.preventDefault();
-    }
-}
 
 /**
  * An inline choice input, as `DoenetViewer`'s: a dropdown sized to its
