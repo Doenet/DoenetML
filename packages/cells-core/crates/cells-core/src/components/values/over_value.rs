@@ -221,6 +221,9 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         // Unconstrained and draggable (ADR 0080, ADR 0070).
         constraintUsed: Wire::constant(0.0),
         draggable: Wire::constant(1.0),
+        // A point of two coordinates (#2989).
+        z: Wire::missing(),
+        numDimensions: Wire::constant(2.0),
     }
 }
 

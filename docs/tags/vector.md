@@ -132,13 +132,6 @@ expectedFailures:
         reason: "with its displacement written, the vector shows the displacement"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: three are an error, cells-bad-math"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at'
-            - 'after the load: unexpected error cells-bad-math at'
 ```
 
 ```yaml case
@@ -162,12 +155,10 @@ expectedFailures:
         fails:
             - 'after the load: shows'
     cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: three are an error, cells-bad-math"
+        ref: "#3327"
+        reason: "a tail that is an array, [1,2], gives no warning"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at'
-            - 'after the load: unexpected error cells-bad-math at'
+            - "after the load: no warning at"
 ```
 
 ```yaml case
@@ -325,16 +316,6 @@ expect:
         - { ref: $a.head, value: 1 }
         - { ref: $a.tail, value: 0 }
         - { ref: $b.numDimensions, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: one or three are an error, cells-bad-math"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $a.head is'
-            - 'after the load: $a.tail is'
-            - 'after the load: $b.numDimensions is'
-            - 'after the load: unexpected error cells-bad-math at'
 ```
 
 ```yaml case
@@ -1226,13 +1207,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a vector has two coordinates: z is refused, and one coordinate is an error, cells-bad-math"
+        reason: "a drag writes two coordinates to a vector's ends of three or of one, and the core API refuses a write of other than as many values as the prop has cells"
         fails:
-            - '$v.displacement is'
-            - 'unexpected error cells-unsupported-attribute at'
-            - 'unexpected error cells-bad-math at'
-            - '$w.x is'
-            - 'after step 2 (drag): Error: no drag for a <_error>'
+            - "$v.displacement is"
+            - "$w.x is"
+            - "after step 1 (drag): renders Q: coords is"
 ```
 
 
@@ -1487,17 +1466,6 @@ expect:
         - { ref: $v.y, value: 9 }
         - { ref: $v.z, value: 11 }
         - { ref: $v.numDimensions, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates and no numDimensions property: three are an error, cells-bad-math"
-        fails:
-            - 'after the load: $u.numDimensions is'
-            - 'after the load: $v.x is'
-            - 'after the load: $v.y is'
-            - 'after the load: $v.z is'
-            - 'after the load: $v.numDimensions is'
-            - 'after the load: unexpected error cells-bad-math at'
 ```
 
 ```yaml case
@@ -1868,12 +1836,10 @@ expect:
         w: { tail: [1, null], head: [null, 2] }
 expectedFailures:
     cells:
-        ref: "#3441, #2989"
-        reason: "a coordinate that isn't a number is NaN, and a tail or head of one coordinate is an error, cells-bad-math"
+        ref: "#3441"
+        reason: "a coordinate that isn't a number is NaN"
         fails:
             - "after the load: p shows"
-            - "after the load: renders v: it is not drawn"
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"v\" tail=\"B\" head=\"A\"/>"'
 ```
 
 ### vector.style: a vector is drawn as a line in its style

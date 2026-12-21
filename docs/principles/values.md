@@ -733,18 +733,16 @@ expect:
     shows: "[graph] [graph] 1, 2, 3 ＿, ＿, ＿ ＿ ＿, ＿, ＿ ＿"
 expectedFailures:
     cells:
-        ref: "#2989, #3825"
-        reason: "a point of one coordinate is cells-bad-math, a repeat over a repeat is cells-unsupported, and z of a point of two is cells-unknown-prop"
+        ref: "#3825"
+        reason: "a repeat over a repeat is cells-unsupported"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">($i)</point>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.x'
             - 'after the load: unexpected error cells-unknown-prop at "$ev.x"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.y'
             - 'after the load: unexpected error cells-unknown-prop at "$ev.y"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r2\" valueName=\"ev\">$ev.z'
             - 'after the load: unexpected error cells-unknown-prop at "$ev.z"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r2[2].Q.z"'
 ```
 
 ```yaml case
@@ -960,12 +958,6 @@ expectedFailures:
         reason: "the number made from $P.z is NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2989"
-        reason: "a point has no z property: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.z"'
 ```
 
 ```yaml case
@@ -1211,12 +1203,6 @@ expectedFailures:
 name: a vector takes the point's order, and x alone gives two coordinates
 doenetML: <vector x="3">(5,6)</vector><vector x="3"/>
 expect: { shows: "(3, 6) (3, 0)" }
-expectedFailures:
-    cells:
-        ref: "#3432"
-        reason: "a vector's content comes before its x: (5, 6)"
-        fails:
-            - "after the load: shows"
 ```
 
 ---
@@ -1244,18 +1230,6 @@ expect:
         - { level: warning, marks: '<vector name="a" displacement="(9,10)"><point>(-4,2)</point></vector>', code: doenet-w0202 }
         - { level: warning, marks: '<vector name="b" xs="9 10"><vector>(-4,2)</vector></vector>', code: doenet-w0202 }
         - { level: warning, marks: '<vector name="d" x="9" y="10">(-4,2)</vector>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3432, #2989"
-        reason: "the content comes before xs, x and y, with no warning, and z is refused"
-        fails:
-            - 'after the load: $b.displacement is'
-            - 'after the load: $d.displacement is'
-            - 'after the load: $e.displacement is'
-            - 'after the load: $f.displacement is'
-            - 'after the load: $g.displacement is'
-            - 'after the load: no warning at'
-            - 'after the load: unexpected error cells-unsupported-attribute at'
 ```
 
 ## Values of different types

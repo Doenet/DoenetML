@@ -668,11 +668,11 @@ expectedFailures:
             - 'after the load: no warning at "$l"'
     cells:
         ref: "#3163"
-        reason: "an error at the <point>, for another reason: a point with 1 coordinates is unsupported"
+        reason: "an error at the <point>, for another reason: a list of no default prop can't give xs"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-unsupported at "<point xs=\"$l\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<point xs=\"$l\"/>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it

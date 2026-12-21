@@ -871,7 +871,9 @@ fn d75_an_index_that_can_never_give_anything_is_an_error() {
         .filter(|d| d.code == "cells-no-entry")
         .map(|d| d.message.as_str())
         .collect();
-    assert_eq!(never.len(), 3, "{never:?}");
+    // `$P[3]` is the point's `z`, the blank for a point of two (#2989).
+    assert_eq!(never.len(), 2, "{never:?}");
+    assert_eq!(text(&doc, "a"), "＿");
     assert!(
         never
             .iter()

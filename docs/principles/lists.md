@@ -752,10 +752,9 @@ expect: { shows: "(0, 1), (1, 2), (3, 4, 5)" }
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a point of three coordinates beside points of two is not parsed, with an error, and an info at load that a request on the point's x is dropped"
+        reason: "a sort's entries are points of two coordinates: a point of three is cut to two, with an info at load that a request on each point's x and y is dropped"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<point>(3,4,5)</point>"'
             - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
 ```
 

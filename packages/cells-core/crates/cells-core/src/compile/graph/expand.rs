@@ -98,19 +98,31 @@ impl<'c> Stamp<'c> {
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (at, Some(prop)) if !entries && prop.is_pair() => {
-                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
+                // A point's or a vector's coordinates are as many as it has
+                // (#2989); shown as a point of their first two.
+                let expected = (!prop.is_coords()).then_some(2);
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, expected);
                 let ty = Role::ListPoint.ty();
                 self.place_value(m, ty);
                 let coords = ty.default_sel().expect("a point's coordinates");
-                for (&pi, &coord) in coords.parts().iter().zip(&targets) {
+                for (k, &pi) in coords.parts().iter().enumerate() {
                     let s = self.slot(Comp::Made(m), usize::from(pi));
-                    let coord = self.or_missing(coord);
-                    self.set(s, Def::Alias(coord));
-                    self.label(s, coord, &label);
+                    match targets.get(k) {
+                        Some(&coord) => {
+                            let coord = self.or_missing(coord);
+                            self.set(s, Def::Alias(coord));
+                            self.label(s, coord, &label);
+                        }
+                        None => self.set(s, Def::Const(Some(crate::program::MISSING))),
+                    }
                 }
                 for (name, v) in MADE_POINT {
                     if let Some(i) = ty.prop_index(name) {
                         let s = self.slot(Comp::Made(m), i);
+                        let v = match name {
+                            "numDimensions" => targets.len() as f64,
+                            _ => v,
+                        };
                         self.set(s, Def::Const(Some(v)));
                     }
                 }
@@ -374,6 +386,11 @@ impl<'c> Stamp<'c> {
                         let coord = self.or_missing(coord);
                         self.set(s, Def::Alias(coord));
                         self.label(s, coord, &label);
+                    }
+                    // A point of the plane (#2989).
+                    if let Some(i) = ty.prop_index("z") {
+                        let s = self.slot(Comp::Made(pt), i);
+                        self.set(s, Def::Const(Some(crate::program::MISSING)));
                     }
                     for (name, v) in MADE_POINT {
                         if let Some(i) = ty.prop_index(name) {

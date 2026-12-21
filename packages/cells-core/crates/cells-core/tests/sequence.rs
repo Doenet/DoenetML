@@ -37,7 +37,8 @@ fn a_point_is_a_sequence_of_its_coordinates() {
         .iter()
         .filter(|d| d.code == "cells-no-entry")
         .count();
-    assert_eq!(never, 4);
+    // `$P[3]` is its `z`, the blank for a point of two (#2989).
+    assert_eq!(never, 3);
     assert_eq!(v(&doc, "byk", "value"), 3.0);
     for (k, want) in [(2.0, Some(4.0)), (2.5, None), (3.0, None), (0.0, None)] {
         doc.request(&[req(&doc, "k", "value", k)]);

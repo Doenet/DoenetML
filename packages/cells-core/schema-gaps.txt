@@ -1727,7 +1727,6 @@ point.displayDecimals              #2866
 point.displayDigits                #2866
 point.displaySmallAsZero           #2866
 point.latex                        #2866
-point.numDimensions                #2866
 point.padZeros                     #2866
 point.styleNumber                  #2866
 point.value                        #2866
@@ -2284,7 +2283,6 @@ vector.displayDecimals             #2866
 vector.displayDigits               #2866
 vector.displaySmallAsZero          #2866
 vector.latex                       #2866
-vector.numDimensions               #2866
 vector.padZeros                    #2866
 vector.styleNumber                 #2866
 vectorField.styleNumber            #2866
