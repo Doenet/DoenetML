@@ -51,10 +51,7 @@
     "reference/award.mdx#aca00e6c9b": {
         "ref": "#3712, #2995",
         "reason": "simplifyOnCompare isn't applied to an award's content, so x^2+x+x+1 earns nothing; preselectChoice is an error",
-        "fails": [
-            "after step 8 (submit): $c.creditAchieved is",
-            "unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"simpOnComp\\\""
-        ]
+        "fails": ["after step 8 (submit): $c.creditAchieved is"]
     },
     "reference/award.mdx#af6f1b5780": {
         "ref": "#3668",

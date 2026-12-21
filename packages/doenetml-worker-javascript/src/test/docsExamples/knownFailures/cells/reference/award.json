@@ -15,10 +15,6 @@
         "ref": "#2993",
         "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/award.mdx#aca00e6c9b": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/award.mdx#cfff0edcf8": {
         "ref": "#2993",
         "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"

@@ -11,14 +11,6 @@
             "after step 4 (submit): shows"
         ]
     },
-    "reference/choice.mdx#27deb487d7": {
-        "ref": "#3693",
-        "reason": "preSelect is an unsupported attribute on a choice: nothing starts selected",
-        "fails": [
-            "after the load: $t.selected is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<choice name=\\\"t\\\" preSelect credit=\\\"1\\\">"
-        ]
-    },
     "reference/choice.mdx#3c7f5483e4": {
         "ref": "#3693",
         "reason": "math is not a property of a choice",

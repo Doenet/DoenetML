@@ -90,8 +90,7 @@
             "after step 8 (submit): $c.creditAchieved is",
             "unexpected error cells-unsupported-attribute at \"<label for=\\\"$a\\\">",
             "unexpected error cells-unsupported-attribute at \"<label for=\\\"$b\\\">",
-            "unexpected error cells-unsupported-attribute at \"<label for=\\\"$c\\\">",
-            "unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"simpOnComp\\\""
+            "unexpected error cells-unsupported-attribute at \"<label for=\\\"$c\\\">"
         ]
     },
     "reference/answer.mdx#72315f3549": {
