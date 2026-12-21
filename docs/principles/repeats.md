@@ -61,13 +61,6 @@ expect: { shows: hi hi 1 hi 2 }
 name: a reference inside an item keeps its meaning, though it shares the value's name
 doenetML: <list name="m">11 22 33 44</list><repeatForSequence from="2" to="3" valueName="i" name="rounded"><math>$m[$i]</math></repeatForSequence><p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>
 expect: { shows: "11, 22, 33, 44 22, 33 22, 33" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <repeat> whose for is another repeat is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$rounded\"'
 ```
 
 ```yaml case
@@ -131,12 +124,12 @@ steps:
     - { do: click, name: "r[2].v", expect: { shows: "11, 99, 99, 44 b2, b3 11, 99, 99, 44 b2, b3" } }
 expectedFailures:
     cells:
-        ref: "#3825"
-        reason: "a repeat whose for is a repeatForSequence is cells-unsupported: an error box, and r[1].v names nothing to click"
+        ref: "#3015"
+        reason: "a bare reference to an <updateValue> is cells-uncopyable-type, so the item can't be shown or clicked"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$items\"'
-            - 'after step 1 (click): Error: "r[1].v" does not resolve'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "$v"'
+            - 'after step 1 (click): Error: "r[1].v" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -152,12 +145,12 @@ steps:
     - { do: click, name: "r[2].i", expect: { shows: "11, 99, 99, 44 b2, b3 11, 99, 99, 44 b2, b3" } }
 expectedFailures:
     cells:
-        ref: "#3825"
-        reason: "a repeat whose for is a repeatForSequence is cells-unsupported: an error box, and r[1].i names nothing to click"
+        ref: "#3015"
+        reason: "a bare reference to an <updateValue> is cells-uncopyable-type, so the item can't be shown or clicked"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$items\"'
-            - 'after step 1 (click): Error: "r[1].i" does not resolve'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "$i"'
+            - 'after step 1 (click): Error: "r[1].i" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -197,13 +190,6 @@ steps:
 name: a repeat over another repeat's iterations numbers them with its own index
 doenetML: '<repeatForSequence from="2" to="3" valueName="v" name="items"><text>v$v</text></repeatForSequence><p><repeat for="$items" valueName="w" indexName="j">$j: $w</repeat></p>'
 expect: { shows: "v2, v3 1: v2, 2: v3" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for that is another repeat is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$items\"'
 ```
 
 ```yaml case
@@ -754,13 +740,6 @@ expect:
     shows: hi ⟦e0081⟧
     diagnostics:
         - { level: error, marks: for="2 $t", code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no error: a math and a text in a for are iterated"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "for=\"2 $t\""'
 ```
 
 ```yaml case
@@ -1018,17 +997,6 @@ expect:
     diagnostics:
         - { level: error, marks: <point extend="$v"/>, code: doenet-e0065 }
         - { level: error, marks: <sort>$v <text>hi</text></sort>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for that is one text or one number is cells-unsupported: three error boxes, no error at the point or the sort"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<point extend=\"$v\"/>"'
-            - 'after the load: no error at "<sort>$v <text>hi</text></sort>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$t\"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$n\" valueName=\"v\"><number'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$n\" valueName=\"v\"><sort'
 ```
 
 ```yaml case
@@ -1057,13 +1025,6 @@ expect:
     shows: "⟦e0081⟧"
     diagnostics:
         - { level: error, marks: for="$h 5", code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a group in a for of several references is cells-no-default-prop at the repeat, not an error at for"
-        fails:
-            - 'after the load: no error at "for=\"$h 5\""'
-            - 'after the load: unexpected error cells-no-default-prop at "<repeat for=\"$h 5\"'
 ```
 
 ```yaml case

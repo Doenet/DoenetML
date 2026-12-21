@@ -1746,6 +1746,56 @@ pub(super) fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> 
 /// What both outlining and planning read of a reference: its referent's type,
 /// and a choice's interface a path steps into.
 impl<'a> SourceReader<'a> {
+    /// A repeat's `for` that is a bare `$s` of a `<select>` (no index, no
+    /// prop), as the whole select: its plan, ending at the select, and
+    /// the select's choice; None for anything else. A bare `$s` elsewhere
+    /// names its one pick (`picks_one`); in a `for` it is its picks.
+    pub(in crate::compile) fn plan_whole_select(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(RefId, ChoiceId)> {
+        let d = self.dast;
+        let names = d.macro_path(m);
+        if names.len() != 1 || d.macro_has_index(m) {
+            return None;
+        }
+        let doc = if d.has_source_docs() {
+            d.source_doc(m)
+        } else {
+            0
+        };
+        let (hops, e0) = self.lookup_in_doc(t, scope, names[0], doc).ok()??;
+        let rt = self.template_up(t, hops);
+        let Body::Choice(cid) = self.outlined(rt).elems[e0.index()].body else {
+            return None;
+        };
+        if self.choice(cid).reactive {
+            return None;
+        }
+        let p = ar.push_ref(RefPlan {
+            hops,
+            steps: vec![Step::Elem(e0)],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Written,
+            node: m,
+        });
+        Some((p, cid))
+    }
+
+    /// The types of the one component each option of select `cid` holds,
+    /// in order; None for an option holding several or none.
+    pub(in crate::compile) fn option_types(&self, cid: ChoiceId) -> Vec<Option<ComponentType>> {
+        self.choice(cid)
+            .branches
+            .iter()
+            .map(|&b| self.single_child_type(b))
+            .collect()
+    }
+
     /// A reference `display` naming the one option select `cid` picks
     /// needs the select to pick one, which only a literal `numToSelect`
     /// says while planning.

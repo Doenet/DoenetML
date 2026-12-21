@@ -739,16 +739,11 @@ expect:
     shows: "[graph] [graph] 1, 2, 3 ＿, ＿, ＿ ＿ ＿, ＿, ＿ ＿"
 expectedFailures:
     cells:
-        ref: "#2989, #3825"
-        reason: "a point of one coordinate is cells-bad-math, a repeat over a repeat is cells-unsupported, and z of a point of two is cells-unknown-prop"
+        ref: "#2989"
+        reason: "a point of one coordinate is cells-bad-math, and z of a point of two is cells-unknown-prop"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">($i)</point>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.x'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.x"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.y'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.y"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r2\" valueName=\"ev\">$ev.z'
             - 'after the load: unexpected error cells-unknown-prop at "$ev.z"'
             - 'after the load: unexpected error cells-unknown-prop at "$r2[2].Q.z"'
 ```

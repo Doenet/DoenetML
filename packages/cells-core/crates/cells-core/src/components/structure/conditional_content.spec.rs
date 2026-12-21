@@ -169,24 +169,34 @@ spec! {
         expect { "cc.t.value" = "hi" }
     }
 
-    case "a name of another type in another branch is not named through it" {
+    case "a name of another type in another branch is an error at the reference" {
         doenet r#"<numberInput name="ni"/>
                   <conditionalContent name="cc">
                     <case condition="$ni = 1"><math name="x">a + 2 b</math></case>
                     <else><text name="x">Hi there</text></else>
                   </conditionalContent>
                   <math>$cc.x</math>"#;
-        diagnostics["cells-not-in-interface"]
+        diagnostics["doenet-e0094"]
     }
 
-    case "a name missing from a branch is not named through it" {
+    case "a name missing from a branch is an error at the reference" {
         doenet r#"<numberInput name="n"/>
                   <conditionalContent name="cc">
                     <case condition="$n > 0"><number name="x">1</number></case>
                     <else><number name="y">2</number></else>
                   </conditionalContent>
                   <number>$cc.x</number>"#;
-        diagnostics["cells-not-in-interface"]
+        diagnostics["doenet-e0093"]
+    }
+
+    case "a group of one component stands for it in a branch" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><group name="x"><group><number>1</number></group></group></case>
+                    <else><number name="x">2</number></else>
+                  </conditionalContent>
+                  <number name="m">$cc.x</number>"#;
+        expect { "m.value" = 1 }
     }
 
     case "without an else, no name is named through it" {
