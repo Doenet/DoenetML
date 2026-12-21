@@ -25,7 +25,7 @@ import { dastActions } from "../src/state/redux-slices/dast";
 import { PageViewer } from "../src/viewer/page-viewer";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
-import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
+import { CellsCoreWorker } from "../../doenetml-core/src/cells/worker";
 
 beforeAll(async () => {
     await initCellsCore(
@@ -192,8 +192,9 @@ describe("the variant a host gets from the cells core", () => {
 
     // The README's `generatedVariantCallback` row.
     it("does not call generatedVariantCallback when the core reports no variant", async () => {
+        // A load that names no variant loads the first, as every consumer
+        // of the core API does (ADR 0120, drift 3), so it reports one.
         for (const [source, index] of [
-            [SELECT, undefined],
             [`<problem><p>x</p></problem>${SELECT}`, 2],
             [
                 `<repeatForSequence length="2"><p>x</p></repeatForSequence>${SELECT}`,

@@ -260,8 +260,12 @@ fn census() {
     // text input and a math input keep the edit being typed apart from
     // their value (#3277): the edit, the value it was typed over, whether
     // they typed, and `immediateValue` with its two operators, 27 more in
-    // all, a text input's live since its renderer draws it.
-    assert!(golden[0] <= 200 && golden[1] == 375, "{golden:?}");
+    // all, a text input's live since its renderer draws it. A math input's
+    // `immediateValue` is computed too in a document that renders, so a
+    // typed edit through the core API is accepted there (ADR 0120): its
+    // operators and the cells they read, 26 more live, a raise of the cap
+    // from 200 the user approved.
+    assert!(golden[0] <= 226 && golden[1] == 375, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

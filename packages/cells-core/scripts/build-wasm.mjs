@@ -148,7 +148,8 @@ function build(outDir, features, { dev = false } = {}) {
 
 // The shipped binding (`pkg/`); with `--test-trap`, only the one the
 // worker's tests load (`pkg-test/`, `npm run build:rust:test`), which adds
-// `Core.panic_for_test` for its tests of the recovery from a trap. No
+// `Core.panic_for_test` for its tests of the recovery from a trap, and
+// the counted allocator the memory check's leak check reads. No
 // shipped export panics on purpose (ADR 0114, proposed in #3117).
 //
 // The test build is a debug build, about 45 seconds from cold and not a
@@ -156,7 +157,7 @@ function build(outDir, features, { dev = false } = {}) {
 // link-time optimization for each set of features, about 1m45s on its own,
 // and runs wasm-opt, which no test needs.
 if (process.argv.includes("--test-trap")) {
-    build("pkg-test", ["test-trap"], { dev: true });
+    build("pkg-test", ["test-trap", "alloc-count"], { dev: true });
 } else {
     build("pkg", []);
 }

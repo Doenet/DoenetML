@@ -5,7 +5,7 @@
  * ADR 0120) and its reference sites (`./showReference.ts`).
  */
 import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import { isTypedListTag } from "@doenet/parser";
+import { isTypedListTag } from "@doenet/parser/typed-list-tags";
 import {
     type ComponentProperty,
     propertiesOfTag,

@@ -8,9 +8,13 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { initCellsCore, takeCellsPanicMessage } from "./loadCellsCore";
-import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
-import { CellsSession } from "./session";
+import {
+    initCellsCore,
+    takeCellsPanicMessage,
+} from "../../doenetml-worker/src/cells/loadCellsCore";
+import { DOCUMENT_BUILD_ERROR_NAME } from "../../doenetml-worker/src/documentBuildError";
+import { CellsSession } from "../src/cells/session";
+import { loadCore } from "../src";
 
 /** Panic in the core, in a method that holds it mutably borrowed, as a bug
  * in a tick would: `Core.panic_for_test`, which only the test build has
@@ -25,7 +29,7 @@ beforeAll(async () => {
             path.resolve(
                 __dirname,
                 // The test build, with `Core.panic_for_test` (test-trap).
-                "../../../cells-core/pkg-test/cells_wasm_bg.wasm",
+                "../../cells-core/pkg-test/cells_wasm_bg.wasm",
             ),
         ),
     );
@@ -33,7 +37,7 @@ beforeAll(async () => {
 
 async function open(source: string) {
     const session = new CellsSession();
-    session.setSource(normalizeDocumentDast(lezerToDast(source)));
+    session.setSource(normalizeDocumentDast(lezerToDast(source)), source);
     const root = await session.load();
     const id = (name: string, i = 0) =>
         (root.elements as any[]).filter((e) => e?.name === name)[i].data.id;
@@ -57,11 +61,13 @@ describe("superseded moves", () => {
         const b = move(1, 2);
         const c = move(0, 3);
         const [ca, cb, cc] = [a, b, c].map((m) => session.claim(m));
-        expect(session.dispatch(a, ca)).toEqual({ payload: {} });
+        expect(session.dispatch(a, ca).response).toEqual({ payload: {} });
         expect(
-            Object.keys(session.dispatch(b, cb).payload).length,
+            Object.keys(session.dispatch(b, cb).response.payload).length,
         ).toBeGreaterThan(0);
-        expect(session.dispatch(c, cc).payload[id("point", 0)]).toEqual({
+        expect(
+            session.dispatch(c, cc).response.payload[id("point", 0)],
+        ).toEqual({
             type: "elementUpdate",
             changedState: { x: { math_object: "3" } },
         });
@@ -93,30 +99,46 @@ describe("superseded moves", () => {
     });
 });
 
+/** A trap in a call on the session's document, as a bug in a tick would
+ * be: the document turns it into its fatal result, which the session
+ * answers. */
+function trapIn(session: CellsSession, message: string) {
+    const doc = session.doc!;
+    const core = doc._bridge!.core;
+    return session._throwIfFailed(
+        doc._run(() => trap(core, message))!,
+        { load: false },
+    );
+}
+
+/** The new instance a trap's reset makes is ready after a turn of the
+ * event loop. */
+const restarted = () => new Promise((r) => setTimeout(r, 0));
+
 describe("recovery from a trap", () => {
     it("reports the panic, then loads another document in the same worker", async () => {
         const { session } = await open(`<p>first</p>`);
         const core = session.bridge!.core;
         let thrown: any;
         try {
-            session._recovering(() => trap(core, "boom in a tick"));
+            trapIn(session, "boom in a tick");
         } catch (e) {
             thrown = e;
         }
         expect(thrown.name).toBe(DOCUMENT_BUILD_ERROR_NAME);
         expect(thrown.message).toContain("boom in a tick");
-        expect(thrown.message).toContain("panic.rs");
-        // The poisoned core is dropped, not freed.
-        expect(session.bridge).toBeUndefined();
+        // The poisoned document is dropped.
+        expect(session.doc).toBeUndefined();
         // Its objects belong to the old instance.
         expect(() => core.root()).toThrow(/stale/);
 
         // The worker goes on: the next document loads in a new instance,
         // and its panic message slot starts empty.
+        await restarted();
         const { session: next, id } = await open(
             `<booleanInput name="b"/><boolean copy="$b"/>`,
         );
-        const updates = next.dispatch(
+        const { response } = next.dispatch(
             {
                 component: "booleanInput",
                 actionName: "updateBoolean",
@@ -125,62 +147,59 @@ describe("recovery from a trap", () => {
             },
             () => true,
         );
-        expect(Object.keys(updates.payload).length).toBeGreaterThan(0);
+        expect(Object.keys(response.payload).length).toBeGreaterThan(0);
         expect(takeCellsPanicMessage()).toBeUndefined();
     });
 
-    it("rethrows an error that is not a trap as it is, keeping the core", async () => {
+    it("answers a refused call that is no trap as it is, keeping the document", async () => {
         const { session } = await open(`<p>kept</p>`);
-        const err = new Error("not a trap");
+        const doc = session.doc!;
+        const result = doc._run(() => {
+            throw new Error("not a trap");
+        })!;
+        expect(result.ok).toBe(false);
         expect(() =>
-            session._recovering(() => {
-                throw err;
-            }),
-        ).toThrow(err);
-        expect(err.name).toBe("Error");
-        expect(session.bridge).toBeDefined();
+            session._throwIfFailed(result, { load: false }),
+        ).not.toThrow();
+        expect(session.doc).toBe(doc);
     });
 
-    it("reports a trap just after a load, and loads again", async () => {
-        // The trap comes after `load` resolves, in the outer `_recovering`;
-        // nothing in a load can be made to trap on purpose.
-        const session = new CellsSession();
-        session.setSource(normalizeDocumentDast(lezerToDast(`<p/>`)));
-        await expect(
-            session._recovering(async () => {
-                await session.load();
-                trap(session.bridge!.core, "boom at load");
-            }),
-        ).rejects.toMatchObject({
-            name: DOCUMENT_BUILD_ERROR_NAME,
-            message: expect.stringContaining("boom at load"),
-        });
-        // The same session loads again, on the new instance.
+    it("loads again after a trap, on the new instance", async () => {
+        const { session } = await open(`<p/>`);
+        expect(() => trapIn(session, "boom after load")).toThrow(
+            /boom after load/,
+        );
+        await restarted();
         const root = await session.load();
         expect(root.type).toBe("root");
     });
 
-    it("recovers from a trap that recorded no panic message", async () => {
+    it("refuses a call until the next load once a trap dropped the document", async () => {
         // A trap that is not a panic (an abort, an allocation failure) runs
         // no hook, so it is told apart by its type alone.
         const { session } = await open(`<p>no message</p>`);
+        const doc = session.doc!;
         let thrown: any;
         try {
-            session._recovering(() => {
-                throw new WebAssembly.RuntimeError("unreachable");
-            });
+            session._throwIfFailed(
+                doc._run(() => {
+                    throw new WebAssembly.RuntimeError("unreachable");
+                })!,
+                { load: false },
+            );
         } catch (e) {
             thrown = e;
         }
         expect(thrown.name).toBe(DOCUMENT_BUILD_ERROR_NAME);
-        expect(thrown.message).toBe("unreachable");
-        expect(session.bridge).toBeUndefined();
+        expect(thrown.message).toContain("unreachable");
+        expect(session.doc).toBeUndefined();
         // Until the next load, a call is refused, not sent to the new
         // instance with the old one's indices.
         expect(() =>
             session.resolvePath([{ name: "p", index: [] }] as any),
         ).toThrow(/before returning dast/);
         expect(session.submitAllAnswers()).toBeUndefined();
+        await restarted();
         const root = await session.load();
         expect(root.type).toBe("root");
     });
@@ -192,10 +211,7 @@ describe("cores sharing one instance", () => {
             `<booleanInput name="b"/><boolean copy="$b"/>`,
         );
         const { session } = await open(`<p>traps</p>`);
-        const core = session.bridge!.core;
-        expect(() => session._recovering(() => trap(core, "boom"))).toThrow(
-            /boom/,
-        );
+        expect(() => trapIn(session, "boom")).toThrow(/boom/);
 
         // The sibling's core belonged to the dropped instance: its next call
         // says so, and its core is dropped without reaching the new one.
@@ -217,13 +233,46 @@ describe("cores sharing one instance", () => {
         }
         expect(thrown.name).toBe(DOCUMENT_BUILD_ERROR_NAME);
         expect(thrown.message).toMatch(/restarted/);
-        expect(sibling.bridge).toBeUndefined();
+        expect(sibling.doc).toBeUndefined();
         sibling.free();
         expect(free).not.toHaveBeenCalled();
 
         // It loads again, on the new instance.
+        await restarted();
         const root = await sibling.load();
         expect(root.type).toBe("root");
+    });
+
+    it("reads the new instance in the API's core after the worker's trap, and in the worker after the API's (#3865)", async () => {
+        // The API's core and the worker's sessions hold one instance; a
+        // reset by either is the other's too, or it reads the dropped
+        // instance's memory (a walk up its parents looped).
+        const core = await loadCore();
+        const { session } = await open(`<p>traps</p>`);
+        expect(() => trapIn(session, "boom")).toThrow(/boom/);
+        await restarted();
+
+        const doc = core.createDocument();
+        expect(doc.load({ source: `<p>after the worker's trap</p>` }).ok).toBe(
+            true,
+        );
+        expect(JSON.stringify(doc.getFlatDast())).toContain(
+            "after the worker's trap",
+        );
+        const run = doc as unknown as {
+            _run(f: () => void): unknown;
+            _bridge: { core: object };
+        };
+        run._run(() => trap(run._bridge.core, "boom in the API"));
+        await restarted();
+
+        const next = new CellsSession();
+        const source = `<p>after the API's trap</p>`;
+        next.setSource(normalizeDocumentDast(lezerToDast(source)), source);
+        expect(JSON.stringify(await next.load())).toContain(
+            "after the API's trap",
+        );
+        next.free();
     });
 });
 
@@ -316,7 +365,9 @@ describe("a math input as it is typed into (#3359)", () => {
                         args,
                     },
                     () => true,
-                ).payload[mi] as { changedState?: Record<string, unknown> }
+                ).response.payload[mi] as {
+                    changedState?: Record<string, unknown>;
+                }
             )?.changedState ?? {};
         expect(
             act("updateRawValue", { rawRendererValue: "\\frac{1}{" }),

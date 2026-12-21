@@ -365,6 +365,8 @@ The features of the case format a row may name, as `open: needs a format feature
   what it renders.
 - `the style of a value outside a graph`: the text color a value drawn outside a graph takes
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
+- `a check of a value's type`: which type a value has where nothing shown or read tells it
+  apart (a number typed `math`), which a reference check compares by value.
 
 ### The check
 

@@ -758,7 +758,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/repeat.mdx#3321cdf2dc": {
-        ref: "#3163",
+        ref: "#3616",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/repeatForSequence.mdx#f913f9bc27": {
@@ -1681,13 +1681,17 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <p>",
     },
-    "reference/repeat.mdx#0485905e85": {
-        ref: "#3015",
-        reason: "cells-uncopyable-type: cannot copy a <repeat>",
-    },
-    "reference/repeat.mdx#4d89148e95": {
+    "reference/repeat.mdx#0675558406": {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <p>",
+    },
+    "reference/repeat.mdx#465306cf8e": {
+        ref: "#3015",
+        reason: "cells-uncopyable-type: cannot copy a <p>",
+    },
+    "reference/repeat.mdx#e3cc8ee8b1": {
+        ref: "#3015",
+        reason: "cells-uncopyable-type: cannot copy a <repeat>",
     },
     "reference/repeatForSequence.mdx#786699b151": {
         ref: "#3015",
@@ -1874,7 +1878,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'word' has no prop 'value'",
     },
     "reference/repeat.mdx#78943a734d": {
-        ref: "#3163",
+        ref: "#3825",
         reason: "cells-unknown-prop: component 'd' has no prop 'P'",
     },
     // error cells-unsupported: unsupported: <…> of more than N cut points and operands together (4)
@@ -1955,10 +1959,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
     },
-    "reference/repeat.mdx#6427d1e676": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: '$toys' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
-    },
     "reference/select.mdx#970864d8d0": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: '$animalSelect' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
@@ -2005,8 +2005,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-path-too-deep: reference path '$eig.eigenvectors.x' is too deep; only $name and $name.prop are supported",
     },
     // error cells-unsupported: unsupported: '…' names a component by a cell, which only a value can be read through: name a prop of it (2)
-    "reference/repeat.mdx#f42f42373e": {
-        ref: "#3163",
+    "reference/repeat.mdx#fa4317cee1": {
+        ref: "#3794",
         reason: "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it",
     },
     "reference/repeatForSequence.mdx#2171f68d25": {

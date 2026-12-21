@@ -16,9 +16,13 @@ import { data_format_version } from "@doenet/utils";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { initCellsCore } from "./loadCellsCore";
-import type { CellsScoreAndState, CellsStateReport } from "./stateReport";
-import type { CellsEvent } from "./events";
+import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
+import type {
+    CellsScoreAndState,
+    CellsStateReport,
+} from "../../doenetml-worker/src/cells/stateReport";
+import type { CellsEvent } from "../../doenetml-worker/src/cells/events";
+import type { ViewerReply } from "../src/cells/worker";
 import { createJavascriptHeadlessCore } from "@doenet/doenetml-worker-javascript/headless";
 
 vi.hoisted(() => {
@@ -34,15 +38,12 @@ const {
     attemptsCap,
     displayFlags,
     localStateStore,
-} = await import("./worker");
+} = await import("../src/cells/worker");
 
 beforeAll(async () => {
     await initCellsCore(
         fs.readFileSync(
-            path.resolve(
-                __dirname,
-                "../../../cells-core/pkg/cells_wasm_bg.wasm",
-            ),
+            path.resolve(__dirname, "../../cells-core/pkg/cells_wasm_bg.wasm"),
         ),
     );
 });
@@ -93,11 +94,13 @@ describe("initializing the cells worker", () => {
         expect(worker._cells.variant()?.index).toBe(1);
     });
 
-    it("loads at a seed when no variant is requested", async () => {
+    // Every consumer of the core API loads the first variant when it names
+    // none (ADR 0120, drift 3), where this worker loaded at seed 0.
+    it("loads the first variant when no variant is requested", async () => {
         const worker = await start(SELECT);
         await worker.initialize({ flags: FLAGS });
         await worker.returnDast();
-        expect(worker._cells.variant()).toBeNull();
+        expect(worker._cells.variant()?.index).toBe(1);
     });
 
     it("restores in one load the state reported from another", async () => {
@@ -298,7 +301,7 @@ describe("score reports", () => {
             wasm: fs.readFileSync(
                 path.resolve(
                     __dirname,
-                    "../../../doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
+                    "../../doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
                 ),
             ),
         });
@@ -897,14 +900,19 @@ describe("variant information for a host", () => {
         expect((generated!.variantInfo as any).subvariants).toHaveLength(1);
     });
 
-    it("lists the variants of a load at a seed, which names none", async () => {
+    it("lists the variants of a load that names none, as the first", async () => {
         const worker = await start(SOURCE);
         await worker.initialize({ flags: FLAGS });
         await worker.returnDast();
         expect(
             (await worker.documentStructure())!.args.allPossibleVariants,
         ).toEqual(["x", "y", "z"]);
-        expect(await worker.generatedVariant()).toBeNull();
+        // ADR 0120, drift 3: the first variant, as every consumer loads it.
+        expect((await worker.generatedVariant())!.allPossibleVariants).toEqual([
+            "x",
+            "y",
+            "z",
+        ]);
     });
 });
 
@@ -1260,5 +1268,94 @@ describe("a failed rebuild, shown where the change was made", () => {
         expect(ids[ids.indexOf(inputs[0].data.id) + 1]).not.toBe(
             errorBox.data.id,
         );
+    });
+});
+
+// The core API's calls (ADR 0120, migration step 6): what a viewer that
+// makes property requests and the verbs calls, each answered with the
+// viewer-facing part of its result.
+describe("the core API's calls", () => {
+    /** Stop its clock and free its document; as a hosted core, so the
+     * test's own scope is not closed. */
+    async function end(worker: InstanceType<typeof CellsCoreWorker>) {
+        worker._isHostedCore = true;
+        await worker.terminate();
+    }
+
+    async function loaded(source: string, flags = {}) {
+        const worker = await start(source);
+        await worker.initialize({ flags: { ...FLAGS, ...flags } });
+        const reply = await worker.loadDocument();
+        const id = (name: string) =>
+            Number(
+                Object.values(reply.diff!.elements).find(
+                    (u: any) => u.newFlatDastElement?.name === name,
+                )!.newFlatDastElement!.data.id,
+            );
+        return { worker, reply, id };
+    }
+
+    it("loads with the whole flat DAST as its diff", async () => {
+        const { worker, reply } = await loaded(`<p>Hi <text>there</text></p>`);
+        expect(reply.ok).toBe(true);
+        expect(reply.diff!.root).toHaveLength(1);
+        const flat = await worker.getFlatDast();
+        expect(Object.keys(reply.diff!.elements).sort()).toEqual(
+            Object.keys(flat.elements).sort(),
+        );
+        await end(worker);
+    });
+
+    it("requests a property, and answers with what changed", async () => {
+        const { worker, id } = await loaded(
+            `<booleanInput name="b"/><boolean name="v">$b</boolean>`,
+        );
+        const b = id("booleanInput");
+        const reply = await worker.request([
+            { component: b, prop: "value", value: true },
+        ]);
+        expect(reply.ok).toBe(true);
+        expect(JSON.stringify(reply.diff)).toContain("true");
+        await end(worker);
+    });
+
+    it("lets a newer request of the same property supersede one waiting", async () => {
+        const { worker, id } = await loaded(`<mathInput name="m"/>`);
+        const m = id("mathInput");
+        const [first, second] = await Promise.all([
+            worker.request([{ component: m, prop: "value", value: "1" }]),
+            worker.request([{ component: m, prop: "value", value: "2" }]),
+        ]);
+        expect(first.diff).toEqual({ elements: {} });
+        expect(JSON.stringify(second.diff)).toContain("2");
+        await end(worker);
+    });
+
+    it("opens a solution once the host allows it, in a pushed reply", async () => {
+        const { worker, id } = await loaded(
+            `<solution><p>inside</p></solution>`,
+            { solutionDisplayMode: "buttonRequirePermission" },
+        );
+        const pushed: ViewerReply[] = [];
+        worker.setDiffListener((r) => pushed.push(r));
+        worker.setSolutionViewRequester(async () => ({ allowView: true }));
+        const reply = await worker.revealSolution(id("solution"));
+        expect(reply.ok).toBe(true);
+        await vi.waitFor(() => expect(pushed).toHaveLength(1));
+        expect(JSON.stringify(pushed[0].diff)).toContain("inside");
+        await end(worker);
+    });
+
+    it("keeps the document's time, pushing each animation step", async () => {
+        const { worker } = await loaded(
+            `<number name="n">1</number>
+<animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="20" animationOn/>`,
+        );
+        const pushed: ViewerReply[] = [];
+        worker.setDiffListener((r) => pushed.push(r));
+        await vi.waitFor(() => expect(pushed.length).toBeGreaterThan(1), {
+            timeout: 2000,
+        });
+        await end(worker);
     });
 });

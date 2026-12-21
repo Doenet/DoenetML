@@ -35,6 +35,9 @@ export default defineConfig({
                 // The rule for an attribute written in another case, which the
                 // core applies too (NAMES-1.1), without the parser around it.
                 "attribute-name-case": "./src/attribute-name-case.ts",
+                // The typed list tags, which the cells worker reads, without
+                // the parser around them.
+                "typed-list-tags": "./src/typed-list-tag-names.ts",
             },
             formats: ["es"],
         },

@@ -351,6 +351,64 @@ steps:
 ```
 
 ```yaml case
+name: a graph with fixLocation holds an iteration's point against a drag and a bound input
+doenetML: |
+    <list name="ns">1 2 3</list>
+    <graph fixLocation><repeatForSequence name="r" from="1" to="3" indexName="i"><point name="P">($ns[$i], 1)</point></repeatForSequence></graph>
+    <mathInput name="mi" bindValueTo="$r[2]" />
+    <graph><point name="free">(0, 0)</point></graph>
+expect:
+    shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+    renders:
+        r[1].P: { coords: [1, 1], movable: false }
+steps:
+    - do: drag
+      name: r[1].P
+      to: [-1, -2]
+      expect:
+          shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+          renders:
+              r[1].P: { coords: [1, 1] }
+    - do: typeMath
+      name: mi
+      value: "(9,9)"
+      expect:
+          shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+    - do: drag
+      name: free
+      to: [5, 6]
+      expect:
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+          renders:
+              free: { coords: [5, 6] }
+expectedFailures:
+    js:
+        ref: "#3809, #3178"
+        reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it; no warning at the binding"
+        fails:
+            - "after the load: renders r[1].P: it does not resolve"
+            - 'after step 1 (drag): Error: "r[1].P" does not resolve'
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+    cells:
+        ref: "#3818, #3178"
+        reason: "$ns[$i] of an untyped list reads entry i-1: the first point is at (0, 1); no warning at the binding"
+        fails:
+            - "after the load: renders r[1].P: coords"
+            - "after step 1 (drag): renders r[1].P: coords"
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+            - 'after step 1 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+            - 'after step 3 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+```
+
+```yaml case
 name: a line with fixLocation can't be dragged; it and a polyline with fixLocation are drawn with no part movable
 doenetML: |
     <graph>
@@ -1750,6 +1808,19 @@ steps:
               g2.A: { coords: [3, 4] }
 ```
 
+```yaml case
+name: hide on a repeat hides every iteration, which still follow the for
+doenetML: |
+    <booleanInput name="h"/><mathInput name="n" prefill="2"/>
+    <setup><sequence name="s" length="$n"/></setup>
+    <p>r: <repeat hide="$h" for="$s" valueName="a">hi$a</repeat></p>
+expect: { shows: "[false] [2] r: hi1, hi2" }
+steps:
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [2] r:" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [3] r:" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [3] r: hi1, hi2, hi3" } }
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -2017,6 +2088,67 @@ expectedFailures:
             - "after step 1 (drag): shows"
             - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+```
+
+```yaml case
+principle: ACTIONS-1.2
+name: a repeatForSequence's value is fixed against an input and an updateValue
+doenetML: |
+    <mathInput name="free"/>
+    <repeatForSequence from="5" to="6" valueName="v" name="r"><mathInput name="mv" bindValueTo="$v"/></repeatForSequence>
+    <updateValue name="uv" target="$r[2].v" newValue="100"/>
+expect:
+    shows: "[] [5], [6]"
+    diagnostics:
+        - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+        - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
+steps:
+    - do: typeMath
+      name: r[1].mv
+      value: "9"
+      expect:
+          shows: "[] [5], [6]"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
+    - do: click
+      name: uv
+      expect:
+          shows: "[] [5], [6]"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
+    - do: typeMath
+      name: free
+      value: "9"
+      expect:
+          shows: "[9] [5], [6]"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the updateValue or at the binding: the click and the typing silently change nothing"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\"'
+            - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uv\"'
+            - 'after step 3 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 2 (click): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "the warning at the updateValue comes only once it is clicked, and there is none at the binding"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\"'
+            - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 2 (click): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
 ---

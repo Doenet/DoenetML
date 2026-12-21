@@ -11,17 +11,11 @@
  * requests with `writable`, the verbs, credit and time (`setTime`).
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import {
-    expandExternalReferencesSync,
-    lezerToDast,
-    normalizeDocumentDast,
-    isDastElement,
-    visit,
-    type DastElement,
-    type DastRoot,
-} from "@doenet/parser";
+import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
 import { savedStateMismatch } from "@doenet/utils/saved-state";
-import { defaultFlags } from "@doenet/utils";
+// The flags' source alone: the package's index brings a math engine, which
+// the cells worker, which takes this document, must not carry.
+import { defaultFlags } from "../../../utils/src/flags/flags";
 import type { DiagnosticRecord as UtilsDiagnosticRecord } from "@doenet/utils";
 import { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
 import { cellsDiagnosticRecords } from "../../../doenetml-worker/src/cells/diagnostics";
@@ -50,6 +44,7 @@ import {
     parseTypedLatex,
 } from "../../../doenetml-worker/src/cells/actions";
 import { NONE } from "../../../doenetml-worker/src/cells/table";
+import { resolveRendererAction } from "../../../doenetml-worker/src/cells/actions";
 import { cellsWords } from "../../../doenetml-worker/src/cells/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
@@ -81,7 +76,7 @@ import type {
     SavedState,
     Variant,
 } from "../index";
-import type { CellsCoreHandle } from "./core";
+import type { CellsCoreHandle } from "./handle";
 
 /** The flags a document loads with when its input sets none: the viewer's
  * defaults, so every consumer loads alike. */
@@ -100,6 +95,24 @@ const DEFAULT_FLAGS: Required<
     showHints: defaultFlags.showHints,
     solutionDisplayMode: defaultFlags.solutionDisplayMode,
     readOnly: defaultFlags.readOnly,
+};
+
+/** Source text as the viewer parses it: normalized, with each external
+ * reference whose source is given expanded, and the references whose source
+ * is not. */
+export type SourceParser = (
+    source: string,
+    externals: Record<string, string>,
+) => {
+    dast: DastRoot;
+    missing: { uri: string; position?: ExternalReference["position"] }[];
+};
+
+/** How a document turns text into a DAST: its source, and the text of a
+ * declared reference (`lezerToDast`). */
+export type DocumentParsers = {
+    source: SourceParser;
+    text: (text: string) => unknown;
 };
 
 /**
@@ -186,6 +199,13 @@ export class CellsDocument implements DoenetDocument {
     /** Each element as last returned in a diff, as JSON, by id. */
     _sent = new Map<number, string>();
     _sentRoot = "";
+    /** Whether the next result's diff is whole elements compared with
+     * `_sent`: after a load (`_sent` empty, so every element) or a reload
+     * (`_sent` the elements as the viewer holds them). Otherwise a diff is
+     * the core's own (ADR 0120, step 5), with `writable` added. */
+    _wholeDiff = true;
+    /** Each element's `writable` as last returned, joined, by id. */
+    _sentWritable = new Map<number, string>();
     /** The diagnostics as last returned, as JSON. */
     _sentDiagnostics = "";
     /** The fatal result every call returns until the next load. */
@@ -193,7 +213,7 @@ export class CellsDocument implements DoenetDocument {
     /** Why the last load could not restore the state it was given. */
     _unrestorable: string | undefined;
     /** The references the load declared, to show (`showReference`). */
-    _references: ReferenceSites = referenceSites([]);
+    _references: ReferenceSites = { sites: [], byKey: new Map() };
     /** Each answer's number among those written in the source, by DAST
      * node. */
     _answerNumbers = new Map<number, number>();
@@ -216,18 +236,64 @@ export class CellsDocument implements DoenetDocument {
      * document, so a reload keeps the ids the viewer holds. */
     readonly _salt = Math.random();
 
+    /** How text becomes a DAST, which the API's core gives (`loadCore`);
+     * a document made without them, as the cells worker makes it, loads
+     * only a DAST (`_loadDast`) and declares no reference, so the worker
+     * carries no parser. */
+    readonly _parsers: DocumentParsers | undefined;
+
     /** Whether it computes only what its renderers and graders read. */
     readonly _prune: boolean;
 
-    constructor(core: CellsCoreHandle, render: boolean, prune = render) {
+    constructor(
+        core: CellsCoreHandle,
+        render: boolean,
+        parsers?: DocumentParsers,
+        prune = render,
+    ) {
         this._core = core;
         this._render = render;
+        this._parsers = parsers;
         this._prune = render && prune;
+    }
+
+    /** DoenetML text as a DAST, for a declared reference. */
+    _parseText(): (text: string) => unknown {
+        return (text) => {
+            if (!this._parsers) {
+                throw Error(
+                    "This document parses no text: it declares no reference.",
+                );
+            }
+            return this._parsers.text(text);
+        };
     }
 
     // --- Changes --------------------------------------------------------
 
     load(input: LoadInput): CallResult {
+        return this._loadFrom(input);
+    }
+
+    /**
+     * `load`, of `dast` as given in place of `input.source` parsed: for the
+     * cells worker, whose host may have expanded its external references
+     * itself (`expandExternalReferences`) and normalized it. Not part of
+     * `DoenetDocument`; `input.source` still places what diagnostics point
+     * at.
+     */
+    _loadDast(dast: DastRoot, input: LoadInput, state?: string): CallResult {
+        return this._loadFrom(input, dast, state);
+    }
+
+    /** A load, of `parsed` when given, and restoring `rawState`, the
+     * core's own state (`save_state`) that the caller checked, when given
+     * in place of `input.savedState`. */
+    _loadFrom(
+        input: LoadInput,
+        parsed?: DastRoot,
+        rawState?: string,
+    ): CallResult {
         this._fatal = undefined;
         this._source = input.source;
         this._externals = { ...(input.externals ?? {}) };
@@ -239,16 +305,19 @@ export class CellsDocument implements DoenetDocument {
                 ref,
                 ...(at !== undefined ? { at } : {}),
             })),
+            this._parseText(),
         );
         this._variantIndex = input.variantIndex ?? DEFAULT_VARIANT;
         // The source, parsed and normalized as the viewer does, with each
         // external reference the caller supplied expanded.
-        const { dast, missing } = expandExternalReferencesSync(
-            lezerToDast(input.source),
-            this._externals,
-        );
-        this._dast = normalizeDocumentDast(dast);
-        let state: string | undefined;
+        if (!parsed && !this._parsers) {
+            throw Error("This document loads only a DAST (`_loadDast`).");
+        }
+        const { dast, missing } = parsed
+            ? { dast: parsed, missing: [] }
+            : this._parsers!.source(input.source, this._externals);
+        this._dast = dast;
+        let state: string | undefined = rawState;
         let stateDiagnostic: DiagnosticRecord | undefined;
         if (input.savedState !== undefined) {
             const why = this._stateMismatch(input.savedState);
@@ -265,6 +334,8 @@ export class CellsDocument implements DoenetDocument {
         this._sent.clear();
         this._sentRoot = "";
         this._sentDiagnostics = "";
+        this._sentWritable.clear();
+        this._wholeDiff = true;
         this._answerNumbers = answerNumbers(this._dast);
         const loaded = this._run(() => this._loadDocument(state));
         if (loaded) return loaded;
@@ -604,6 +675,94 @@ export class CellsDocument implements DoenetDocument {
         return this._result({ stateChanged: stepped });
     }
 
+    /**
+     * A renderer action, translated as the prototype's actions have been
+     * (`cells/actions.ts`), for the cells worker while the prototype sends
+     * them, until it makes property requests and the verbs (ADR 0120,
+     * migration step 9). Not part of `DoenetDocument`. An action on no
+     * element, or one no entry translates, changes nothing.
+     */
+    _rendererAction(action: {
+        componentIdx: number;
+        actionName: string;
+        args?: Record<string, unknown>;
+    }): CallResult {
+        if (this._fatal) return this._fatal;
+        const bridge = this._loaded();
+        let ticked = false;
+        const start = performance.now();
+        const failed = this._run(() => {
+            bridge.table.sync();
+            const c = bridge._componentById.get(action.componentIdx);
+            if (c === undefined || c === NONE) {
+                console.warn(
+                    `the cells document: no element ${action.componentIdx} for ${action.actionName}`,
+                );
+                return;
+            }
+            const effect = resolveRendererAction(
+                bridge.table,
+                c,
+                action.actionName,
+                action.args ?? {},
+            );
+            if (effect === null) {
+                console.warn(
+                    `the cells document has no renderer action ${bridge.table.componentType(c)}.${action.actionName}`,
+                );
+                return;
+            }
+            const core = bridge.core;
+            let changed: Uint32Array;
+            switch (effect.kind) {
+                case "none":
+                    return;
+                case "request":
+                case "points": {
+                    const cells = Uint32Array.from(effect.pairs, (p) => p[0]);
+                    const values = Float64Array.from(effect.pairs, (p) => p[1]);
+                    changed =
+                        effect.kind === "points"
+                            ? core.request_points(cells, values)
+                            : core.request(cells, values);
+                    break;
+                }
+                case "submit":
+                    changed = core.submit(effect.answer);
+                    break;
+                case "trigger":
+                    changed = core.trigger(effect.component);
+                    break;
+                case "act":
+                    changed = effect.args
+                        ? core.act_with(
+                              effect.component,
+                              effect.action,
+                              new Float64Array(effect.args),
+                          )
+                        : core.act_by_name(effect.component, effect.action);
+                    break;
+            }
+            this._tick(bridge, changed);
+            ticked = true;
+        });
+        if (failed) return failed;
+        const tickedAt = performance.now();
+        const result = this._result({ stateChanged: ticked });
+        if (ticked) {
+            this._lastTickTiming = {
+                core: tickedAt - start,
+                bridge: performance.now() - tickedAt,
+            };
+        }
+        return result;
+    }
+
+    /** For the benchmark: the last renderer action's time in the core's
+     * tick and in making its result (the column the bridge's flat DAST
+     * had), when it ticked. */
+    _lastTickTiming: { core: number; bridge: number } | undefined;
+
     // --- Reads ----------------------------------------------------------
 
     get variant(): Variant {
@@ -739,10 +898,17 @@ export class CellsDocument implements DoenetDocument {
 
     showReference(ref: string, at?: string): ReferenceShown {
         const bridge = this._loaded();
-        const shown = showSite(bridge, this._references, ref, at, (path) => {
-            const c = bridge.core.resolve_path(path);
-            return c === NONE ? undefined : c;
-        });
+        const shown = showSite(
+            bridge,
+            this._references,
+            ref,
+            at,
+            (path) => {
+                const c = bridge.core.resolve_path(path);
+                return c === NONE ? undefined : c;
+            },
+            this._parseText(),
+        );
         const elements: Record<ComponentIdx, FlatDastElement> = {};
         shown.flatDast.elements.forEach((element, id) => {
             if (element) {
@@ -1237,8 +1403,27 @@ export class CellsDocument implements DoenetDocument {
         state: string | undefined,
         options: { refuseUnrestorable?: boolean } = {},
     ): CallResult {
-        const failed = this._run(() => this._loadDocument(state, options));
+        const failed = this._run(() => {
+            // What the viewer holds, to compare the new load with.
+            if (this._render && this._bridge) this._holdSent(this._bridge);
+            this._loadDocument(state, options);
+        });
         return failed ?? this._result({ stateChanged: true });
+    }
+
+    /** Keep the elements as the viewer holds them, whole, in `_sent`, for
+     * the next diff to compare a new load with. */
+    _holdSent(bridge: CellsBridge) {
+        const flat = this._coreFlatDast(bridge);
+        this._sent.clear();
+        for (const e of Object.values(flat.elements)) {
+            this._sent.set(
+                e.data.id,
+                JSON.stringify(this._withWritable(bridge, e)),
+            );
+        }
+        this._sentRoot = JSON.stringify(flat.children);
+        this._wholeDiff = true;
     }
 
     _applyFlags(bridge: CellsBridge) {
@@ -1351,12 +1536,53 @@ export class CellsDocument implements DoenetDocument {
         return failed ?? result;
     }
 
-    /** The flat DAST's elements that differ from what was last returned,
-     * whole, and the root's children when they changed. */
+    /** What changed in the flat DAST since the last result: after a load
+     * or a reload, whole elements that differ from what was returned (every
+     * one after a load), and the root's children when they changed; else
+     * the core's own diff of the ticks since, each new element with its
+     * `writable`, and the `writable` of every other that changed. */
     _diff(bridge: CellsBridge): FlatDastDiff {
+        if (this._wholeDiff) return this._wholeElementsDiff(bridge);
+        const json = bridge.core.view_take_diff_json();
+        const diff: FlatDastDiff = json
+            ? (JSON.parse(json) as FlatDastDiff)
+            : { elements: {} };
+        if (diff.root) {
+            const root = JSON.stringify(diff.root);
+            if (root === this._sentRoot) delete diff.root;
+            else this._sentRoot = root;
+        }
+        for (const update of Object.values(diff.elements)) {
+            const e = update.newFlatDastElement;
+            if (!e) continue;
+            this._withWritable(bridge, e);
+            if (e.type === "element") {
+                this._sentWritable.set(
+                    e.data.id,
+                    JSON.stringify(e.data.writable),
+                );
+            }
+        }
+        // What a request may change follows what holds it (`fixed="$b"`),
+        // which any tick may change.
+        for (const [id, before] of this._sentWritable) {
+            if (diff.elements[id]?.newFlatDastElement) continue;
+            const c = bridge._componentById.get(id);
+            if (c === undefined || c === NONE) continue;
+            const writable = this._writable(bridge, c);
+            const now = JSON.stringify(writable);
+            if (now === before) continue;
+            this._sentWritable.set(id, now);
+            (diff.elements[id] ??= {}).writable = writable;
+        }
+        return diff;
+    }
+
+    /** Whole elements that differ from `_sent`, the root's children when
+     * they differ from `_sentRoot`; `_sent` is let go after. */
+    _wholeElementsDiff(bridge: CellsBridge): FlatDastDiff {
         const flat = this._coreFlatDast(bridge);
-        // The document compares whole elements with what it last returned,
-        // so the core's own diff, kept since the last call, is let go.
+        // The core's own diff, kept since the last call, is let go.
         bridge.core.view_take_diff_json();
         const diff: FlatDastDiff = { elements: {} };
         const root = JSON.stringify(flat.children);
@@ -1364,14 +1590,21 @@ export class CellsDocument implements DoenetDocument {
             diff.root = flat.children;
             this._sentRoot = root;
         }
+        this._sentWritable.clear();
         for (const element of Object.values(flat.elements)) {
             const e = this._withWritable(bridge, element);
-            const json = JSON.stringify(e);
-            if (this._sent.get(e.data.id) !== json) {
+            if (e.type === "element") {
+                this._sentWritable.set(
+                    e.data.id,
+                    JSON.stringify(e.data.writable),
+                );
+            }
+            if (this._sent.get(e.data.id) !== JSON.stringify(e)) {
                 diff.elements[e.data.id] = { newFlatDastElement: e };
-                this._sent.set(e.data.id, json);
             }
         }
+        this._sent.clear();
+        this._wholeDiff = false;
         return diff;
     }
 
@@ -1477,14 +1710,20 @@ function drawnAs(
         };
     };
     const copy = structuredClone(dast);
-    visit(copy, (node) => {
-        if (!isDastElement(node)) return;
-        if (node.name === "graph" && graphRenderer !== null) {
-            set(node, "renderer", graphRenderer);
-        } else if (node.name === "cascade" && revealCascades) {
-            set(node, "revealAll", "true");
+    // Every element, walked here: the parser's `visit` would bring the
+    // parser into the cells worker, which carries none.
+    const walk = (nodes: DastNodes[]) => {
+        for (const node of nodes) {
+            if (node.type !== "element") continue;
+            if (node.name === "graph" && graphRenderer !== null) {
+                set(node, "renderer", graphRenderer);
+            } else if (node.name === "cascade" && revealCascades) {
+                set(node, "revealAll", "true");
+            }
+            walk(node.children);
         }
-    });
+    };
+    walk(copy.children);
     return copy;
 }
 
