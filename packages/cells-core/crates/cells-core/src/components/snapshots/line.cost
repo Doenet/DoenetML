@@ -24,7 +24,7 @@ a copy given points is a two-point line: cells 30 · essential 11 · constant 15
 a copy overriding the slope shares the point: cells 28 · essential 9 · constant 15 · instrs 2 · components 4
 a copy of a defaulted line shares both points: cells 23 · essential 8 · constant 15 · instrs 0 · components 4
 fixed: drags are refused: cells 22 · essential 4 · constant 18 · instrs 0 · components 3
-two points from points, and a point list of them: an entry's drag moves its point: cells 30 · essential 8 · constant 22 · instrs 0 · components 8
+two points from points, and a point list of them: an entry's drag moves its point: cells 34 · essential 8 · constant 26 · instrs 0 · components 8
 a point and a slope from an input: a drag of the second point writes the slope: cells 35 · essential 12 · constant 17 · instrs 5 · components 5
 a point and a slope, the second point dragged onto the first: the slope undefined: cells 35 · essential 12 · constant 17 · instrs 5 · components 5
 two points, one on a grid: a whole drag moves both by the snapped shift: cells 29 · essential 8 · constant 18 · instrs 1 · components 5

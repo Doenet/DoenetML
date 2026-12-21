@@ -1,11 +1,10 @@
 import React from "react";
 import { DoenetMLFlags } from "../DoenetML";
-import { useAppDispatch } from "../state/hooks";
+import { useAppDispatch, useAppStore } from "../state/hooks";
 import { dastActions } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
 import { globalActions } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
-import { setHost } from "../host";
 import type { HostSettings } from "../host";
 
 export function PageViewer({
@@ -20,17 +19,35 @@ export function PageViewer({
     darkMode: string;
     /** The attempt to load; the document reloads when it names another. */
     attempt?: Attempt;
-    /** The host's attempt and callbacks; the latest are used. */
+    /** The host's attempt and callbacks; the latest are used. They are
+     * kept beside this document's store, so another document on the page
+     * has its own. */
     host?: HostSettings;
 }) {
+    const store = useAppStore();
     if (host) {
-        setHost(host);
+        store.instance.host = host;
     }
     const dispatch = useAppDispatch();
 
+    // The theme: the host's when it names one (the editor passes the one
+    // it resolved from its own `darkMode`), and otherwise the system's,
+    // followed as it changes.
     React.useEffect(() => {
-        dispatch(globalActions.watchForDarkModePreferenceChange());
-    }, []);
+        if (darkMode === "dark" || darkMode === "light") {
+            dispatch(globalActions.setDarkMode(darkMode === "dark"));
+            return;
+        }
+        if (typeof window === "undefined" || !window.matchMedia) {
+            return;
+        }
+        const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+        const listener = () =>
+            dispatch(globalActions.setDarkMode(mediaQuery.matches));
+        mediaQuery.addEventListener("change", listener);
+        listener();
+        return () => mediaQuery.removeEventListener("change", listener);
+    }, [darkMode, dispatch]);
 
     const flagsKey = JSON.stringify(flags);
     // The saved state is read when the attempt loads, so a new one alone

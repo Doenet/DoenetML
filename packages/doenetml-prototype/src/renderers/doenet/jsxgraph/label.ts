@@ -121,6 +121,7 @@ export function labelAttributes(
     kind: LabelKind,
     props: GraphLabelProps,
     color: string,
+    textColor = "var(--canvasText)",
 ): Record<string, unknown> {
     const { position, offset, anchorX, anchorY } = labelPlacement(
         kind,
@@ -134,10 +135,8 @@ export function labelAttributes(
         useMathJax: Boolean(props.labelHasLatex),
         parse: false,
         highlight: false,
-        strokeColor: props.applyStyleToLabel ? color : "var(--canvasText)",
-        highlightStrokeColor: props.applyStyleToLabel
-            ? color
-            : "var(--canvasText)",
+        strokeColor: props.applyStyleToLabel ? color : textColor,
+        highlightStrokeColor: props.applyStyleToLabel ? color : textColor,
         highlightStrokeOpacity: 1,
     };
 }
@@ -145,8 +144,12 @@ export function labelAttributes(
 /** What a label was last drawn as, so it changes only when its props do. */
 export type DrawnLabel = { key: string | null };
 
-/** A label as it is drawn: none, or its text and settings. */
-function labelKey(props: GraphLabelProps): string | null {
+/** A label as it is drawn: none, or its text, settings and colors. */
+function labelKey(
+    props: GraphLabelProps,
+    color: string,
+    textColor: string,
+): string | null {
     const text = props.labelForGraph ?? "";
     if (text === "") return null;
     return JSON.stringify([
@@ -154,13 +157,16 @@ function labelKey(props: GraphLabelProps): string | null {
         Boolean(props.labelHasLatex),
         props.labelPosition ?? null,
         Boolean(props.applyStyleToLabel),
+        color,
+        textColor,
     ]);
 }
 
 /**
  * Bring `element`'s label in step with `props`: made, shown, its text and
  * its settings changed, or hidden when it has none. `drawn` is what it was
- * last drawn as, kept by the renderer.
+ * last drawn as, kept by the renderer. It is drawn in `color`, the
+ * object's, when it applies its style to its label, else in `textColor`.
  */
 export function syncLabel(
     element: JSG.GeometryElement,
@@ -168,8 +174,9 @@ export function syncLabel(
     kind: LabelKind,
     props: GraphLabelProps,
     color: string,
+    textColor = "var(--canvasText)",
 ) {
-    const key = labelKey(props);
+    const key = labelKey(props, color, textColor);
     if (key === drawn.key) {
         return;
     }
@@ -182,7 +189,7 @@ export function syncLabel(
     }
     // Its settings before its text, so a LaTeX label is typeset as set:
     // given to the label JSXGraph makes, and to the one it already has.
-    const attributes = labelAttributes(kind, props, color);
+    const attributes = labelAttributes(kind, props, color, textColor);
     element.setAttribute({
         withLabel: true,
         label: attributes,
