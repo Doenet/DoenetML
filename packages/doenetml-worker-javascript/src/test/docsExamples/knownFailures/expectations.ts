@@ -1407,13 +1407,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/repeat.mdx#e3cc8ee8b1": {
             ref: "#3015, #3794",
-            reason: "a bare $randomPoints is refused, and so is $randomPoints[$n] in a <p>: error boxes",
+            reason: "$randomPoints[$n] in a <p> is refused: an error box",
             fails: [
                 "after the load: shows",
-                'after the load: unexpected error cells-uncopyable-type at "$randomPoints"',
                 'after the load: unexpected error cells-unsupported at "$randomPoints[$n]"',
                 "after step 1 (typeMath): shows",
-                'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$randomPoints"',
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
             ],
         },
@@ -1827,15 +1825,13 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/repeatForSequence.mdx#786699b151": {
             ref: "#3015, #3794, #3798, #3075",
-            reason: "$randomPoints and $randomPoints[$n] are refused, and no info for the blank to or the index",
+            reason: "$randomPoints[$n] is refused, and no info for the blank to or the index",
             fails: [
                 "after the load: shows",
                 'after the load: no info at "to=\\"$n\\""',
                 'after the load: no info at "$randomPoints[$n]"',
-                'after the load: unexpected error cells-uncopyable-type at "$randomPoints"',
                 'after the load: unexpected error cells-unsupported at "$randomPoints[$n]"',
                 "after step 1 (typeMath): shows",
-                'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$randomPoints"',
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
             ],
         },
