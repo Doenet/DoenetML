@@ -49,9 +49,39 @@ export function isStaleLoad(instance: DoenetInstance, generation?: number) {
     return generation !== undefined && generation !== instance.loadGeneration;
 }
 
-/** End the instance's worker, if it has one; a later load starts another. */
-export function terminateWorker(instance: DoenetInstance) {
-    instance.terminate?.();
+/** How long a worker's own `terminate` may take before its thread is
+ * ended regardless, as `DocViewer`'s teardown allows (`coreWorkerBoot.ts`). */
+export const GRACEFUL_TERMINATE_TIMEOUT_MS = 2000;
+
+/**
+ * End the instance's worker, if it has one; a later load starts another.
+ * Any load still running is overtaken, so it reports nothing more. The
+ * worker first gets its own `terminate`, which hands the host the state
+ * it has not reported yet (the cells worker holds a report back for
+ * `STATE_REPORT_DELAY_MS`), as `DocViewer` does when it unmounts (#1726);
+ * its thread is ended once that is done, or after
+ * `GRACEFUL_TERMINATE_TIMEOUT_MS`, so a wedged worker is ended too.
+ */
+export async function terminateWorker(instance: DoenetInstance) {
+    const { worker, terminate } = instance;
     instance.worker = undefined;
     instance.terminate = undefined;
+    instance.loadGeneration++;
+    if (!terminate) return;
+    if (worker) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            await Promise.race([
+                worker.terminate(),
+                new Promise((resolve) => {
+                    timer = setTimeout(resolve, GRACEFUL_TERMINATE_TIMEOUT_MS);
+                }),
+            ]);
+        } catch {
+            // Ended below regardless.
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+    terminate();
 }

@@ -9,6 +9,10 @@
  * thread, behind a `MessageChannel`, so `DoenetML` starts it as it would
  * the real `cells-worker.js`.
  */
+// Render as in a browser, so inputs are fields (`renderingOnServer`).
+vi.hoisted(() => {
+    process.env.browser = "true";
+});
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
 import "../src/index";
@@ -21,20 +25,28 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DoenetML } from "../src/DoenetML";
 import { doenetGlobalConfig } from "../src/global-config";
 import { createDoenetStore } from "../src/state/store";
+import {
+    GRACEFUL_TERMINATE_TIMEOUT_MS,
+    terminateWorker,
+} from "../src/state/instance";
 import { coreThunks } from "../src/state/redux-slices/core/thunks";
 import type { HostSettings } from "../src/host";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
-import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
+import {
+    CellsCoreWorker,
+    STATE_REPORT_DELAY_MS,
+} from "../../doenetml-worker/src/cells/worker";
 
 /** A `Worker` running the cells core on this thread. */
 class InProcessWorker {
     static started: InProcessWorker[] = [];
     terminated = false;
     private port: MessagePort;
+    private core = new CellsCoreWorker();
     constructor() {
         const { port1, port2 } = new MessageChannel();
-        Comlink.expose(new CellsCoreWorker(), port2);
+        Comlink.expose(this.core, port2);
         this.port = port1;
         InProcessWorker.started.push(this);
     }
@@ -48,13 +60,17 @@ class InProcessWorker {
     removeEventListener(type: string, listener: any) {
         this.port.removeEventListener(type, listener);
     }
+    /** As a killed thread: its pending report never goes out. */
     terminate() {
         this.terminated = true;
+        this.core._cancelReport();
+        this.core._reporter = undefined;
         this.port.close();
     }
 }
 
 const originalWorker = globalThis.Worker;
+const originalClose = (globalThis as any).close;
 const originalUrl = doenetGlobalConfig.doenetCellsWorkerUrl;
 
 beforeAll(async () => {
@@ -64,12 +80,16 @@ beforeAll(async () => {
         ),
     );
     (globalThis as any).Worker = InProcessWorker;
+    // The worker's own `terminate` ends with `close()`, which here would
+    // close the test's window.
+    (globalThis as any).close = () => {};
     doenetGlobalConfig.doenetCellsWorkerUrl = "cells-worker.js";
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 afterAll(() => {
     (globalThis as any).Worker = originalWorker;
+    (globalThis as any).close = originalClose;
     doenetGlobalConfig.doenetCellsWorkerUrl = originalUrl;
 });
 
@@ -125,11 +145,83 @@ describe("two documents on one page", () => {
             const workers = InProcessWorker.started.slice(-2);
             expect(workers).toHaveLength(2);
             await act(async () => roots[0].unmount());
-            expect(workers.map((w) => w.terminated)).toEqual([true, false]);
+            await vi.waitFor(() =>
+                expect(workers.map((w) => w.terminated)).toEqual([true, false]),
+            );
         } finally {
             await act(async () => roots[1].unmount());
         }
-        expect(InProcessWorker.started.every((w) => w.terminated)).toBe(true);
+        await vi.waitFor(() =>
+            expect(InProcessWorker.started.every((w) => w.terminated)).toBe(
+                true,
+            ),
+        );
+    });
+
+    it("hands its host the state not yet reported when it unmounts", async () => {
+        const reportScoreAndStateCallback = vi.fn();
+        const initializedCallback = vi.fn();
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        await act(async () => {
+            root.render(
+                <DoenetML
+                    doenetML={`<textInput name="t" /><p>Typed: $t</p>`}
+                    activityId="act"
+                    docId="saved"
+                    initializedCallback={initializedCallback}
+                    reportScoreAndStateCallback={reportScoreAndStateCallback}
+                />,
+            );
+        });
+        let unmounted = false;
+        try {
+            await vi.waitFor(
+                () => expect(initializedCallback).toHaveBeenCalled(),
+                { timeout: 10000 },
+            );
+            const worker = InProcessWorker.started.at(-1)!;
+            await vi.waitFor(
+                () => expect(container.querySelector("input")).not.toBeNull(),
+                { timeout: 10000 },
+            );
+            const input = container.querySelector("input")!;
+            await act(async () => {
+                const setValue = Object.getOwnPropertyDescriptor(
+                    Object.getPrototypeOf(input),
+                    "value",
+                )!.set!;
+                setValue.call(input, "kept");
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+            await act(async () => {
+                input.dispatchEvent(
+                    new FocusEvent("focusout", { bubbles: true }),
+                );
+            });
+            // The core has the change; its report waits
+            // `STATE_REPORT_DELAY_MS`, and the document goes before it.
+            await vi.waitFor(() =>
+                expect(container.textContent).toContain("Typed: kept"),
+            );
+            const before = reportScoreAndStateCallback.mock.calls.length;
+            await act(async () => root.unmount());
+            unmounted = true;
+            await vi.waitFor(() => expect(worker.terminated).toBe(true), {
+                timeout: STATE_REPORT_DELAY_MS / 2,
+            });
+            const after = reportScoreAndStateCallback.mock.calls.slice(before);
+            expect(after).toHaveLength(1);
+            expect(after[0][0]).toMatchObject({
+                activityId: "act",
+                docId: "saved",
+            });
+            expect(JSON.stringify(after[0][0].state)).toContain("kept");
+        } finally {
+            if (!unmounted) await act(async () => root.unmount());
+            container.remove();
+        }
     });
 
     it("two stores report to their own hosts", async () => {
@@ -195,6 +287,35 @@ describe("two documents on one page", () => {
         ).toEqual([
             [{ score: 0, state: "second", activityId: "act", docId: "two" }],
         ]);
+    });
+});
+
+describe("ending a document's worker", () => {
+    it("ends the thread of a worker whose own terminate never answers", async () => {
+        vi.useFakeTimers();
+        try {
+            const store = createDoenetStore();
+            const kill = vi.fn();
+            const worker = { terminate: vi.fn(() => new Promise(() => {})) };
+            store.instance.worker = worker as any;
+            store.instance.terminate = kill;
+            const generation = store.instance.loadGeneration;
+            const ended = terminateWorker(store.instance);
+            // Gone at once, so nothing more is asked of it, and any load
+            // still running is overtaken.
+            expect(store.instance.worker).toBeUndefined();
+            expect(store.instance.loadGeneration).toBe(generation + 1);
+            expect(worker.terminate).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(
+                GRACEFUL_TERMINATE_TIMEOUT_MS - 1,
+            );
+            expect(kill).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(1);
+            await ended;
+            expect(kill).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
 

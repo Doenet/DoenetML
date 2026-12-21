@@ -346,7 +346,12 @@ async function refreshDiagnostics(
     instance: DoenetInstance,
     worker: CoreWorker,
 ) {
-    if (!instance.host.setDiagnosticsCallback || !instance.diagnosticsSent) {
+    if (
+        !instance.host.setDiagnosticsCallback ||
+        !instance.diagnosticsSent ||
+        // The worker has been ended (`terminateWorker`) since the action.
+        instance.worker !== worker
+    ) {
         return;
     }
     const generation = instance.loadGeneration;
