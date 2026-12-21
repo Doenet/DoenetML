@@ -456,15 +456,16 @@ steps:
       expect: { shows: "3 3 + x [3]" }
 ```
 
-### VALUES-2.7: a text read as math keeps its own notation, or else takes the reader's
+### VALUES-2.7: a text read as math keeps its own notation, or else takes the reader's; in typeset math it is LaTeX as written
 
 **Rule.** A text read as math is parsed in its own notation when that is known: `isLatex`
 written on the `<text>` (true or false), or a value that is LaTeX by where it comes from, such as
 a `.latex` property. Otherwise it is just characters, read as if written at that place: inside
-`<math format="latex">`, as LaTeX, and with the `splitSymbols` and `functionSymbols` of the math
-that reads it, its own or passed down to it (INHERITANCE-1.8). Only a written `format` or `isLatex`
-counts, not a default. One text reference is one operand: in `<math>2$tt</math>` the text is parsed
-on its own. A write through the reference is stored in the notation it is read in.
+`<math format="latex">`, as LaTeX. Only a written `format` or `isLatex` counts, not a default.
+Whatever its notation, it is read with the `splitSymbols` and `functionSymbols` of the math that
+reads it, its own or passed down to it (INHERITANCE-1.8). One text reference is one operand: in
+`<math>2$tt</math>` the text is parsed on its own. A write through the reference is stored in the
+notation it is read in.
 
 An `<m>`, `<me>` or `<md>` shows LaTeX and parses nothing, so a text there goes into its LaTeX as
 its characters, raw, with nothing escaped: a text `x^2` shows as x squared, and `\text{$t}` shows
@@ -490,8 +491,7 @@ notation means a value read and written back through the reference round-trips.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
 plain text); #4048 (cells: a text in an `<m>`, `<me>` or `<md>` is wrapped in `\text{}`); #4049
-(both cores: a math's `splitSymbols` and `functionSymbols` don't apply to a text it reads). The
-second changes what 0.7 documents show; its migration note is in #2457.
+(both cores: a math's `splitSymbols` and `functionSymbols` don't apply to a text it reads).
 
 **Cases.**
 
@@ -619,6 +619,37 @@ expectedFailures:
         reason: "the text is wrapped in \\text{}: \\text{abc}"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a text in an me goes into its LaTeX raw
+doenetML: <setup><text name="t">x^2</text></setup><me>$t + 1</me>
+expect: { shows: x^2 + 1 }
+expectedFailures:
+    cells:
+        ref: "#4048"
+        reason: "the text is wrapped in \\text{}: \\text{x^2} + 1"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a text read in a math inside one with splitSymbols="false" is one symbol
+principle: INHERITANCE-1.8
+doenetML: <setup><text name="t">abc</text></setup><p><math splitSymbols="false"><math>$t</math></math></p>
+expect: { shows: "\\operatorname{abc}" }
+expectedFailures:
+    js:
+        ref: "#4049"
+        reason: "the text is split into the symbols a, b and c: a b c"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3473"
+        reason: "a math read with splitSymbols can't hold an evaluation: an error, and the math is ⟦⟧"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math splitSymbols=\"false\"><math>$t</math></math>"'
 ```
 
 ```yaml case
@@ -2188,6 +2219,10 @@ expectedFailures:
 
 ## Tier 3
 
+- **Migration.** A `<math>` with `splitSymbols` or `functionSymbols`, written or passed down, now
+  reads a text with them (VALUES-2.7, #4049), so what a 0.7 document shows can change: a text `abc`
+  in `<math splitSymbols="false">` was three symbols and is now one. The converter's note is item 2
+  of #2457.
 - **Whether a text operator keeps its input's known notation** (a `<substitute type="text">` of a
   `.latex` property) is not settled. Without that, a `<math>` with the default `format` reads such
   a substitute as plain text.
