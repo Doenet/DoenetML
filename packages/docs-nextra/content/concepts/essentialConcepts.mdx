@@ -239,8 +239,9 @@ a number (`width="wide"`), and a negative size. On a component written with
 written, so the component keeps the size of what it is made from. A size that
 comes from a reference (`width="$w px"`, or `width="$m"` of a `<math>{:dn}`
 holding `150%`) is read as its value written there, as its value changes too:
-past `100%` it is `100%`, and one DoenetML can't read is read as if it weren't
-written.
+past `100%` it is `100%`, with a warning, and one DoenetML can't read is read as
+if it weren't written, with an error. Where the value is one the reader can
+change, such as what is typed in an input, these are infos instead.
 </Callout>
 
 ```doenet-example expect-error
@@ -252,8 +253,11 @@ written.
   <textInput name="src" width="250px"/> <textInput name="cp" extend="$src" width="huge"/>
 </p>
 <p>
-  <number name="w">300</number> <math name="m">150%</math>
-  <textInput name="r" width="$w px"/> <textInput name="q" expanded width="$m"/>
+  <math name="m">150%</math> <text name="s">wide</text>
+  <textInput name="q" expanded width="$m"/> <textInput name="t" width="$s"/>
+</p>
+<p>
+  <mathInput name="w" prefill="300"/> <textInput name="r" width="$w px"/>
 </p>
 ```
 
@@ -264,13 +268,30 @@ expect:
         word: { width: "100px" }
         neg: { width: "100px" }
         cp: { width: "250px" }
-        r: { width: "300px" }
         q: { width: "100%" }
+        t: { width: "100px" }
+        r: { width: "300px" }
     diagnostics:
         - { level: error, marks: width="300 furlongs" }
         - { level: error, marks: width="wide" }
         - { level: error, marks: width="-50px" }
         - { level: error, marks: width="huge" }
+        - { level: warning, marks: width="$m" }
+        - { level: error, marks: width="$s" }
+steps:
+    - do: typeMath
+      name: w
+      value: "200"
+      expect:
+          renders:
+              r: { width: "200px" }
+          diagnostics:
+              - { level: error, marks: width="300 furlongs" }
+              - { level: error, marks: width="wide" }
+              - { level: error, marks: width="-50px" }
+              - { level: error, marks: width="huge" }
+              - { level: warning, marks: width="$m" }
+              - { level: error, marks: width="$s" }
 ```
 
 ### Sizes that snap to a preset

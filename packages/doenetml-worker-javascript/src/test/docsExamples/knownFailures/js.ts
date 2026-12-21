@@ -5,8 +5,8 @@ import type { KnownFailure } from "./knownFailure";
 
 export const JS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     // no error where one is expected (1)
-    "concepts/essentialConcepts.mdx#04b861848d": {
-        ref: "#3072",
-        reason: "a size that can't be read is a warning, not an error: marked expect-error, but has no error",
+    "concepts/essentialConcepts.mdx#7c5aae89a4": {
+        ref: "#3072, #4043",
+        reason: "a size that can't be read is a warning, not an error, and one from a reference has no diagnostic: marked expect-error, but has no error",
     },
 };
