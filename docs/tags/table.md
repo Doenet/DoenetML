@@ -16,11 +16,12 @@ here names the principle:
   (PROPERTIES-1.1);
 - `extend` and `copy` (REFERENCES-1.6, COPIES-1.1, COPIES-1.9, COPIES-1.10), with what is the
   table's own in `table.copies`;
-- `hide` (INHERITANCE-1.12);
+- `hide` (INHERITANCE-1.12), which changes nothing but what is drawn, so a hidden table keeps its
+  number (`table.number`);
 - a sectioning tag inside a table is numbered as PROPERTIES-2.2 says, with what is the table's own
   in `table.number-sections`;
 - `number` written as text other than `true` or `false`, or with no value (ATTRIBUTES-1.1);
-- a diagnostic's level (DIAGNOSTICS-2.1).
+- a diagnostic's level (DIAGNOSTICS-2.1), and that a table in a `<p>` is a warning there.
 
 A result reads as the principle cases do: `shows` is what the document shows, and a reference check
 is a reference's exact `value`. `shows` doesn't read a table's title nor the name drawn before it
@@ -28,8 +29,7 @@ today, so a case about them checks `$t.title` and `$t.tableName`, and a case tha
 draws no name: its table has `suppressTableNameInTitle` and no title.
 
 Open, and stated nowhere here: `disabled`, `fixed`, `fixLocation`, `styleNumber` and `isResponse`
-on a table, which nothing in it reads, and its `doenetML` property; whether a hidden table takes a
-number; and what a `<row>` written directly in a table is (#1335).
+on a table, which nothing in it reads, and its `doenetML` property.
 
 ## What it holds
 
@@ -51,6 +51,38 @@ name: a table with nothing in it is no error
 doenetML: <p>a</p><table suppressTableNameInTitle/><p>b</p>
 expect:
     shows: "a b"
+```
+
+### table.rows: `<row>`s written directly in a table are one `<tabular>`, and its title stays the table's
+
+**Statement.** `<row>`s written directly in a `<table>`, with no `<tabular>` around them, are read as
+one `<tabular>` holding them in the order written, with no diagnostic (#1335). A `<title>` or a
+`<caption>` written beside them stays the table's: it is not part of the tabular.
+
+```yaml case
+name: rows written in a table make one tabular, and the title stays the table's
+doenetML: |
+    <table name="t"><title>F</title><row><cell>A</cell></row><row><cell>B</cell><cell>C</cell></row></table>
+    <collect name="cl" from="$t" componentType="tabular"/>
+    <p name="q">$cl[1].numColumns $t.title</p>
+expect:
+    showsOf:
+        - { name: q, shows: "2 F" }
+expectedFailures:
+    js:
+        ref: "#1335"
+        reason: "the rows are a warning at the table, and no tabular is made, so the collect has none"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected warning doenet-w0181 at "$cl[1].numColumns"'
+            - 'after the load: unexpected warning doenet-w0107 at "<table name=\"t\"><title>F</title><row>'
+    cells:
+        ref: "#1335, #3846"
+        reason: "no tabular is made (the rows are drawn as the table's children), and a collect of tabulars is cells-bad-collect-type"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"cl\"'
+            - 'after the load: unexpected error cells-not-indexable at "$cl[1].numColumns"'
 ```
 
 ## The title
@@ -102,7 +134,9 @@ in the order the tables are drawn, and that the figures share: a table after a t
 is Table 3. A table in a repeat takes a number in each iteration. `$t.tableEnumeration` is the
 number, a text (`2`), and `$t.tableName` the name drawn with it, `Table 2`, without the colon
 drawn before a title. The name is in the language of the document: `Tabla 2` in a
-`<document lang="es">`, where the number stays `2`.
+`<document lang="es">`, where the number stays `2`. A hidden table keeps its number, so the numbers
+don't shift as content is hidden or shown: hiding changes nothing but what is drawn
+(INHERITANCE-1.12).
 
 ```yaml case
 name: tables are numbered in order, with a figure between them taking its place in the count
@@ -167,6 +201,24 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$t.tableName"'
             - 'after the load: unexpected error cells-unknown-prop at "$t.tableEnumeration"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
+```
+
+```yaml case
+name: a hidden table keeps its number
+principle: INHERITANCE-1.12
+doenetML: |
+    <table name="a" hide><tabular><row><cell>1</cell></row></tabular></table>
+    <table name="b"><tabular><row><cell>2</cell></row></tabular></table>
+expect:
+    references:
+        - { ref: $b.tableName, value: Table 2 }
+expectedFailures:
+    cells:
+        ref: "#2982, #3001"
+        reason: "hide is cells-unsupported-attribute on a table; a table has no tableName property"
+        fails:
+            - "after the load: $b.tableName is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<table name=\"a\" hide>'
 ```
 
 ### table.number-sections: a table's number is apart from the sections and titled blocks, and sections inside a table are numbered among themselves

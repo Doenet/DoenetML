@@ -14,7 +14,10 @@ What every tag does, a table tag too, is stated by the principles, and checked t
 here names the principle:
 
 - a child a tag doesn't use, such as text or a `<p>` loose in a `<tabular>` or a `<row>`, or a
-  `<sequence>` in a `<row>`, is a warning at the tag (DIAGNOSTICS-2.1);
+  `<sequence>` in a `<row>`, is a warning at the tag, and so is a `<cell>` outside a row, a `<row>`
+  outside a tabular, and a tabular in a `<p>` (DIAGNOSTICS-2.1);
+- an alignment or a border may be written as a reference, which it reads and follows
+  (ATTRIBUTES-1.2);
 - what a `<repeat>`, a `<repeatForSequence>` or a `<select>` makes in a tabular or a row is rows or
   cells in their places, with no commas between them (LISTS-2.1, PLACEMENT-1.1);
 - a property with an attribute's name is the attribute's value, written or default
@@ -43,7 +46,9 @@ cell draws what it holds as it would be drawn anywhere: text, values, lists sepa
 `<column>`s as children, and a row only `<cell>`s; a `<group>`, a `<conditionalContent>`, a
 `<select>`, a `<repeat>` or a `<collect>` written in their place may make them, and what it makes is
 drawn where it is written (PLACEMENT-1.1, PLACEMENT-1.2). A tabular may be written on its own,
-without a `<table>` around it.
+without a `<table>` around it. A `<cell>` is used only in a row, and a `<row>` only in a tabular (a
+`<spreadsheet>` and a `<matrix>` aside): one written anywhere else, in a `<p>` or at the top of the
+document, is a warning (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: the cells show in order, row after row
@@ -134,8 +139,10 @@ expectedFailures:
 
 **Statement.** A row's first cell is in column 1, and each cell after it starts in the column after
 the last one the cell before it covers. A cell covers `colSpan` columns, 1 by default: a whole
-number from 1 up, and at most 1000, which a larger one is read as; one that isn't a whole number of
-at least 1 (`0`, `-2`, a word) covers one column. Rows need not reach the same column: a shorter row
+number from 1 up, and at most 1000, which a larger one is read as. A `colSpan` that isn't a whole
+number is rounded to the nearest one, a half up, as a computed index is (NAMES-1.3) and as a
+`numSamples` is (#3937): `2.2` covers two columns, `2.5` three. One below 1 once rounded (`0`, `-2`,
+`0.4`) or a word covers one column. Rows need not reach the same column: a shorter row
 leaves the columns after its last cell empty. A tabular's `numColumns` is the number of columns it
 draws: the furthest column any of its rows reaches, or any of its `<column>`s lands at
 (`tabular.column-placement`), whichever is larger, and 0 when it has neither. It follows the rows
@@ -161,7 +168,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a colSpan that isn't a whole number of at least 1 covers one column
+name: a colSpan below 1, or a word, covers one column
 doenetML: |
     <tabular name="t">
       <row><cell colSpan="0">A</cell><cell colSpan="-2">B</cell><cell colSpan="x">C</cell><cell>D</cell></row>
@@ -176,6 +183,34 @@ expectedFailures:
         reason: "a tabular has no numColumns property: cells-unknown-prop"
         fails:
             - "after the load: $t.numColumns is"
+```
+
+```yaml case
+name: a colSpan that isn't a whole number is rounded to the nearest whole number
+doenetML: |
+    <tabular name="t">
+      <column/><column/><column hAlign="end"/>
+      <row><cell name="a" colSpan="2.2">A</cell><cell name="b">B</cell></row>
+    </tabular>
+    <tabular name="u"><row><cell name="c" colSpan="2.5">C</cell><cell>D</cell></row></tabular>
+expect:
+    shows: "ABCD"
+    references:
+        - { ref: $t.numColumns, value: 3 }
+        - { ref: $a.colSpan, value: 2 }
+        - { ref: $b.hAlign, value: end }
+        - { ref: $u.numColumns, value: 4 }
+        - { ref: $c.colSpan, value: 3 }
+expectedFailures:
+    cells:
+        ref: "#4023, #4038"
+        reason: "a tabular and a cell have no numColumns, colSpan or hAlign property; a colSpan that isn't whole covers one column"
+        fails:
+            - "after the load: $t.numColumns is"
+            - "after the load: $a.colSpan is"
+            - "after the load: $b.hAlign is"
+            - "after the load: $u.numColumns is"
+            - "after the load: $c.colSpan is"
 ```
 
 ```yaml case
@@ -384,7 +419,9 @@ expectedFailures:
 ### tabular.column-cells: the cells of a `<column>` in a tabular are not drawn, with a warning at the column
 
 **Statement.** A tabular is built row by row: a `<cell>` written in a `<column>` of a tabular is
-not drawn, and the `<column>` is a warning, at the `<column>`. Its settings still apply to the
+not drawn, and the `<column>` is a warning, at the `<column>`. Cells a `<conditionalContent>` or
+another tag whose content can change makes in a `<column>` are an info instead, there while the
+cells are and gone when they go (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). Its settings still apply to the
 column's cells. (In a `<spreadsheet>` a `<column>`'s cells fill its column; that is the
 spreadsheet's spec.) `<col>` is not a tag: a column is written `<column>`, and `<col>` is an error,
 an error box in its place (DIAGNOSTICS-1.2).
@@ -415,6 +452,42 @@ expectedFailures:
 ```
 
 ```yaml case
+name: the cells a conditional content makes in a column are an info while they are there
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <booleanInput name="b"/>
+    <tabular>
+      <column><conditionalContent condition="$b"><cell>X</cell></conditionalContent></column>
+      <row><cell>A</cell></row>
+    </tabular>
+expect:
+    shows: "[false] A"
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] A"
+          diagnostics:
+              - level: info
+                marks: '<column><conditionalContent condition="$b"><cell>X</cell></conditionalContent></column>'
+                code: doenet-w0266
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] A" } }
+expectedFailures:
+    js:
+        ref: "#4033"
+        reason: "a warning while the cells are there, where the cells come from a value that can change"
+        fails:
+            - 'after step 1 (setBoolean): no info at "<column><conditionalContent'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0266 at "<column><conditionalContent'
+    cells:
+        ref: "#4024"
+        reason: "no diagnostic for the cells of a column"
+        fails:
+            - 'after step 1 (setBoolean): no info at "<column><conditionalContent'
+```
+
+```yaml case
 name: col is not a tag
 doenetML: |
     <tabular><col hAlign="end"/><row><cell>A</cell></row></tabular>
@@ -422,6 +495,50 @@ expect:
     shows: "⟦⟧ A"
     diagnostics:
         - { level: error, marks: '<col hAlign="end"/>', code: doenet-e0002 }
+```
+
+### tabular.row-col-num-ignored: in a tabular, a `rowNum` or a `colNum` on a row or a cell is ignored, with a warning
+
+**Statement.** A `<row>`'s `rowNum` and a `<cell>`'s `rowNum` and `colNum` place it in a
+`<spreadsheet>`. In a tabular they move nothing: its rows are drawn in the order written, and a
+row's cells fill it from its first column (`tabular.num-columns`). Each is a warning that the
+attribute is ignored, at the attribute (DIAGNOSTICS-2.8). A `<column>`'s `colNum` is not one of
+these: it places the column (`tabular.column-placement`).
+
+```yaml case
+name: a row's rowNum and a cell's rowNum and colNum move nothing, with a warning at each
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <tabular>
+      <column colNum="3" hAlign="end"/>
+      <row rowNum="5"><cell name="a" colNum="3">A</cell><cell name="b" rowNum="2">B</cell></row>
+    </tabular>
+expect:
+    shows: "AB"
+    references:
+        - { ref: $a.hAlign, value: start }
+        - { ref: $b.hAlign, value: start }
+    diagnostics:
+        - { level: warning, marks: rowNum="5" }
+        - { level: warning, marks: colNum="3" }
+        - { level: warning, marks: rowNum="2" }
+expectedFailures:
+    js:
+        ref: "#4037"
+        reason: "no warning at an ignored rowNum or colNum"
+        fails:
+            - 'after the load: no warning at "rowNum=\"5\""'
+            - 'after the load: no warning at "colNum=\"3\""'
+            - 'after the load: no warning at "rowNum=\"2\""'
+    cells:
+        ref: "#4037, #4023"
+        reason: "no warning at an ignored rowNum or colNum, and a cell has no hAlign property"
+        fails:
+            - "after the load: $a.hAlign is"
+            - "after the load: $b.hAlign is"
+            - 'after the load: no warning at "rowNum=\"5\""'
+            - 'after the load: no warning at "colNum=\"3\""'
+            - 'after the load: no warning at "rowNum=\"2\""'
 ```
 
 ## Headers
@@ -473,7 +590,10 @@ A cell that writes none takes its row's, then the one the `<column>` at the colu
 sets, then the tabular's, then `start`. So a `<column>`'s `hAlign` reaches every cell that starts in
 its column, in every row, and a cell that spans several columns aligns as the first one it covers.
 A row's `hAlign` is the one it writes, else the tabular's; a cell's, a row's and a tabular's
-`hAlign` are properties (PROPERTIES-2.1), which give the alignment found so.
+`hAlign` are properties (PROPERTIES-2.1), which give the alignment found so. A value that isn't one
+of these words (`hAlign="middle"`) is an error at the attribute, and the tag is read as if it
+weren't written (DIAGNOSTICS-2.8): it takes its row's, column's or tabular's alignment, not
+`start`.
 
 ```yaml case
 name: the cell beats the row, the row the column, the column the tabular
@@ -603,12 +723,42 @@ expectedFailures:
             - "after the load: $c.hAlign is"
 ```
 
+```yaml case
+name: an alignment a cell can't take is an error at it, and the cell aligns as its row does
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <tabular><row hAlign="end"><cell name="c" hAlign="middle">A</cell></row></tabular>
+expect:
+    shows: "A ⟦⟧"
+    references:
+        - { ref: $c.hAlign, value: end }
+    diagnostics:
+        - { level: error, marks: hAlign="middle" }
+expectedFailures:
+    js:
+        ref: "#3072, #2825"
+        reason: "no diagnostic, and the cell reads the value as start, not as not written; no box"
+        fails:
+            - "after the load: shows"
+            - "after the load: $c.hAlign is"
+            - 'after the load: no error at "hAlign=\"middle\""'
+    cells:
+        ref: "#4031, #4023"
+        reason: "no diagnostic, and a cell has no hAlign property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $c.hAlign is"
+            - 'after the load: no error at "hAlign=\"middle\""'
+```
+
 ### tabular.row-valign: a row aligns its cells vertically by its own `vAlign`, else the tabular's
 
 **Statement.** The content of a row's cells is aligned up and down the row by the row's `vAlign`:
 `top`, `middle` (the default) or `bottom`, written in any case. A row that writes none takes the
 tabular's. A cell has no `vAlign` of its own. A row's and a tabular's `vAlign` are properties
-(PROPERTIES-2.1), which give the alignment found so.
+(PROPERTIES-2.1), which give the alignment found so. A value that isn't one of these words
+(`vAlign="sideways"`) is an error at the attribute, and the row is read as if it weren't written
+(DIAGNOSTICS-2.8): it takes the tabular's alignment, not `middle`.
 
 ```yaml case
 name: a row's own vAlign, else the tabular's, else middle
@@ -635,6 +785,34 @@ expectedFailures:
             - "after the load: $r3.vAlign is"
 ```
 
+```yaml case
+name: an alignment a row can't take is an error at it, and the row aligns as its tabular does
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <tabular vAlign="top"><row name="r" vAlign="sideways"><cell>A</cell></row></tabular>
+expect:
+    shows: "A ⟦⟧"
+    references:
+        - { ref: $r.vAlign, value: top }
+    diagnostics:
+        - { level: error, marks: vAlign="sideways" }
+expectedFailures:
+    js:
+        ref: "#3072, #2825"
+        reason: "no diagnostic, and the row reads the value as middle, not as not written; no box"
+        fails:
+            - "after the load: shows"
+            - "after the load: $r.vAlign is"
+            - 'after the load: no error at "vAlign=\"sideways\""'
+    cells:
+        ref: "#4031, #4023"
+        reason: "no diagnostic, and a row has no vAlign property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $r.vAlign is"
+            - 'after the load: no error at "vAlign=\"sideways\""'
+```
+
 ### tabular.borders: a border is `none`, `minor`, `medium` or `major`, and each edge has its own place to come from
 
 **Statement.** A border is drawn at one of four weights: `none` (the default, no line), `minor`,
@@ -651,7 +829,10 @@ expectedFailures:
 
 A cell's own value wins, `none` included, which leaves a gap in a line its row, column or tabular
 draws. Each of these attributes is a property (PROPERTIES-2.1) that gives the weight found so: a
-cell's `bottomBorder` and `endBorder`, a row's `startBorder` and `bottomBorder`, a tabular's four.
+cell's `bottomBorder` and `endBorder`, a row's `startBorder` and `bottomBorder`, a tabular's four. A
+weight that isn't one of these words (`topBorder="thick"`) is an error at the attribute, and the tag
+is read as if it weren't written (DIAGNOSTICS-2.8): it takes the weight from where it would with
+none written, not `none`.
 
 ```yaml case
 name: a cell's bottom border from the cell, else the row, else the tabular
@@ -775,6 +956,43 @@ expectedFailures:
             - "after the load: $u.topBorder is"
 ```
 
+```yaml case
+name: a border weight a tabular or a row can't take is an error at it, and is read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <tabular name="t" topBorder="thick" bottomBorder="major"><row name="r" bottomBorder="dotted"><cell name="c">A</cell></row></tabular>
+expect:
+    shows: "A ⟦⟧"
+    references:
+        - { ref: $t.topBorder, value: none }
+        - { ref: $r.bottomBorder, value: major }
+        - { ref: $c.bottomBorder, value: major }
+    diagnostics:
+        - { level: error, marks: topBorder="thick" }
+        - { level: error, marks: bottomBorder="dotted" }
+expectedFailures:
+    js:
+        ref: "#3072, #2825"
+        reason: "an info at the whole tabular, and nothing for the row, whose value reads as none, not as not written; no box"
+        fails:
+            - "after the load: shows"
+            - "after the load: $r.bottomBorder is"
+            - "after the load: $c.bottomBorder is"
+            - 'after the load: no error at "topBorder=\"thick\""'
+            - 'after the load: no error at "bottomBorder=\"dotted\""'
+            - 'after the load: unexpected info doenet-i0048 at "<tabular name=\"t\" topBorder=\"thick\"'
+    cells:
+        ref: "#4031, #4023"
+        reason: "no diagnostic, and a tabular, a row and a cell have no border properties"
+        fails:
+            - "after the load: shows"
+            - "after the load: $t.topBorder is"
+            - "after the load: $r.bottomBorder is"
+            - "after the load: $c.bottomBorder is"
+            - 'after the load: no error at "topBorder=\"thick\""'
+            - 'after the load: no error at "bottomBorder=\"dotted\""'
+```
+
 ## What a cell holds
 
 ### tabular.cell-values: a cell's `text` is its content's text, its `math` that read as math, its `number` that math's value
@@ -783,7 +1001,9 @@ expectedFailures:
 and the empty text when it holds nothing. Its `math` is the value of the one `<math>` it holds when
 that is all it holds, and otherwise its text read as math, a blank (`＿`) when the text can't be
 read so. Its `number` is the numeric value of its `math`, `NaN` when it has none (a word, a blank, a
-complex number). The three follow what the cell holds as it changes.
+complex number). The three follow what the cell holds as it changes. Where a value is read, a
+cell is read as one of these: `<text>$c</text>` reads its `text`, `<math>$c+1</math>` its `math`,
+and `<number>$c</number>` its `number`.
 
 ```yaml case
 name: text, math and number of a cell
@@ -816,6 +1036,24 @@ doenetML: |
 expect: { shows: "[2] 2 2" }
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { shows: "[5] 5 5" } }
+```
+
+```yaml case
+name: a cell where a value is read is read as its text, math or number
+doenetML: |
+    <tabular><row><cell name="c">7</cell><cell name="d">x</cell></row></tabular>
+    <p><text>$c</text> <math>$c+1</math> <number>$c+1</number> <math>$d^2</math></p>
+expect: { shows: "7x 7 7+1 8 x^{2}" }
+expectedFailures:
+    cells:
+        ref: "#4034"
+        reason: "a cell has no value: a warning in a text, an error in a math or a number"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$c"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$c+1</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$c+1</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$d^2</math>"'
 ```
 
 ### tabular.cell-prefill: a cell that holds nothing holds its `prefill`
@@ -858,13 +1096,6 @@ expectedFailures:
   drawn as such, the alignment and the lines drawn, and a `prefill` drawn in an empty cell are read
   today only through the properties above: `shows` reads a tabular as its cells' text. Each wants a
   reading of a tabular's structure.
-- **`rowNum` and `colNum` in a tabular.** A `<row>`'s `rowNum` and a `<cell>`'s `rowNum` and
-  `colNum` place it in a `<spreadsheet>`; in a tabular they move nothing today, with no diagnostic.
-  No statement yet.
-- **A value outside the vocabulary** (`hAlign="middle"`, `vAlign="center"`, `startBorder="dotted"`)
-  and **a reference in a layout attribute** (`hAlign="$a"`): open questions, no statement yet.
-- **A `<cell>` or `<row>` outside a tabular**, and **a `<cell>` where a value is read**
-  (`<math>$c+1</math>`): open questions, no statement yet.
 - **`addChildren` and `deleteChildren`**, the actions that add rows to a tabular and remove them:
   no statement yet.
 - The meta properties every tag has (`hidden`, `disabled`, `fixed`, `fixLocation`, `styleNumber`,

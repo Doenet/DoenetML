@@ -273,6 +273,36 @@ doenetML: <number name="n">-3</number><graph name="g" xMin="$n"/><p>$g.xMin</p>
 expect: { shows: "-3 [graph] -3" }
 ```
 
+```yaml case
+name: a cell's alignment that is one reference reads it, and follows it
+doenetML: |
+    <textInput name="a" prefill="end"/>
+    <tabular><row><cell name="c" hAlign="$a">A</cell></row></tabular>
+expect:
+    shows: "[end] A"
+    references:
+        - { ref: $c.hAlign, value: end }
+steps:
+    - do: typeText
+      name: a
+      value: center
+      expect:
+          shows: "[center] A"
+          references:
+              - { ref: $c.hAlign, value: center }
+expectedFailures:
+    cells:
+        ref: "#4032, #4023"
+        reason: "a reference in a layout attribute is cells-banned, and the cell an error box; a cell has no hAlign property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $c.hAlign is"
+            - 'after the load: unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
+            - "after step 1 (typeText): shows"
+            - "after step 1 (typeText): $c.hAlign is"
+            - 'after step 1 (typeText): unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
+```
+
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references
 
 **Rule.** A change to an attribute written as exactly one reference, from an input bound to it or
