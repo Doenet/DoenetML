@@ -860,8 +860,9 @@ expectedFailures:
 
 ```yaml case
 principle: CHOICES-2.10
-# Two options and unique variants: the document's variants 1 and 2 are its two combinations, so
-# they pick differently, with no repeat by chance.
+# Relies on unique variants (on by default, and not turned off here): this select is the document's
+# only selection, so its variants 1 and 2 are its two combinations, and its options show as
+# different text (x, y), so the two variants show different picks, with no repeat by chance.
 name: options all written with copy are counted, so the document's two variants pick the two options
 variants: [1]
 doenetML: |
@@ -886,8 +887,9 @@ expectedFailures:
 
 ```yaml case
 principle: CHOICES-2.10
-# Two options and unique variants: the document's variants 1 and 2 are its two combinations, so
-# they pick differently, with no repeat by chance.
+# Relies on unique variants (on by default, and not turned off here): this select is the document's
+# only selection, so its variants 1 and 2 are its two combinations, and its options show as
+# different text (x, y), so the two variants show different picks, with no repeat by chance.
 name: an option written with copy beside a written one is counted, so the document's two variants pick the two options
 variants: [1]
 doenetML: |

@@ -728,14 +728,20 @@ The rendered document as one line of text, in document order:
   case, not a failure; if the check that would bind `«a»` fails, the `«≠a»` is a failure too, since
   it can't be checked. So after `«a»` binds `0.27, 0.91`, `|«≠a»|` holds for `|0.27, 0.95|` and
   not for `|0.27, 0.91|`. It says that a draw changed: after a `resample()`, or in another variant
-  (a `load` in another variant keeps `«a»`). It is used only where a chance repeat of the text
-  shown is negligible: several draws compared together, or a draw from a continuous range shown to
-  enough digits (a sampler shows three, so a single draw from 0 to 1 repeats about once in a
-  thousand: compare several). The case says so, in its
-  name or a comment. It is never used on a single draw from a small discrete set, such as one die
-  roll, which repeats by chance, unless unique variants rule the repeat out: a document whose
-  one selection has two combinations has two variants, one for each (CHOICES-2.10), so its
-  variants 1 and 2 differ. No case pins what a draw is.
+  (a `load` in another variant keeps `«a»`). It may be used only where a repeat of the text shown
+  is negligible by chance, or impossible by a principle, and the case says which, in its name or a
+  comment.
+  - Negligible by chance: several draws compared together, or a draw from a continuous range shown
+    to enough digits (a sampler shows three, so a single draw from 0 to 1 repeats about once in a
+    thousand: compare several).
+  - Impossible by a principle: for example, with unique variants (the default, CHOICES-2.10),
+    variants 1 and 2 are different combinations, so they can't show the same picks. That holds only
+    when the selections compared are the only ones that create the document's variants, so that
+    each variant is a combination of exactly these; the options show as different text; and the
+    case keeps unique variants on and says, in its name or a comment, that it relies on them.
+
+  It is never used on a single chance draw from a small discrete set, such as one die roll, which
+  repeats by chance. No case pins what a draw is.
 
 So `<p>a <bogus/> b</p><p>c</p>` shows `a ⟦e0002⟧ b c`, and
 `<math>1 + $nothing</math><p>c</p>` shows `1 + ＿ ⟦e0104⟧ c`.

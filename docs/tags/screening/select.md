@@ -23,8 +23,9 @@ states only what is the select's own. A pick left to chance is checked with a `<
 document, under several variants, never pinned. How often each option is picked over many draws is
 a statistic over draws, which a case can't check: those tests are open, naming `statistics over
 draws`, with their cases for the rest. That two variants pick differently is checked with a differs check (`«≠a»`) only
-where unique variants make it certain: a document whose one select has two options has two
-variants, its two combinations (CHOICES-2.10), so variants 1 and 2 pick the two options. Otherwise
+where unique variants make it certain: a document whose one select, its only selection, has two
+options that show as different text has two variants, its two combinations (CHOICES-2.10), so
+variants 1 and 2 show the two options. Otherwise
 one pick of a few options repeats by chance, and that each option is picked in some variant is a
 check over many variants' draws: those tests are open the same way.
 

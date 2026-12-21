@@ -2905,5 +2905,5 @@ steps:
 - Attributes on a copy of a choice (`condition`, `numToSelect`).
 - The extend warnings for `<selectFromSequence>` and `<conditionalContent>`.
 - Samplers and `resample()`: a case states that draws changed with `«≠a»` (see the README),
-  only where a chance repeat of the text shown is negligible: several draws, or draws from a
-  continuous range shown to enough digits.
+  only where a repeat of the text shown is negligible by chance (several draws, or draws from a
+  continuous range shown to enough digits) or impossible by a principle, such as unique variants.
