@@ -1,27 +1,51 @@
 /**
- * The public properties of a component and how to read them: the schema's
- * `properties`, the public state variables of DoenetML, each read as the
- * schema types it. Read by the core API's document (`@doenet/doenetml-core`,
+ * The public properties of a component and how to read them: the props
+ * the cells core declares a reference reads (`components::schema`, the
+ * schema it writes in the shape of DoenetML's), each read as the core
+ * types it. Read by the core API's document (`@doenet/doenetml-core`,
  * ADR 0120) and its reference sites (`./showReference.ts`).
  */
 import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
+import componentProperties from "@doenet/cells-core/pkg/component-properties.json";
 import { isTypedListTag } from "@doenet/parser/typed-list-tags";
-import {
-    type ComponentProperty,
-    propertiesOfTag,
-} from "@doenet/static-assets/component-properties";
 import type { CellsTable } from "./table";
 
-/** A property as the schema describes it: its type (`""` where the schema
- * gives none, as for a `<slider>`'s `value`) and whether it is an array. */
-export type PropertyType = ComponentProperty;
+/** A property as the core declares it: its type (`""` where it gives
+ * none) and whether it is an array. */
+export type PropertyType = { type: string; isArray: boolean };
 
-/** The properties of a component type: the schema's `properties`, the
- * public state variables of DoenetML, with each one's type, from the
- * schema's table of them alone (`@doenet/static-assets/component-properties`,
- * which keeps the whole schema out of the cells worker). A typed list
- * (`numberList`, …), which is not a tag (the parser rewrites a typed list tag
- * to a `<list>`), has the properties of a `<list>`. */
+/** The table, as the cells core's build writes it beside the binding
+ * (`scripts/build-wasm.mjs`): each property once, and each tag's
+ * properties as indices into them. */
+const table = componentProperties as unknown as {
+    properties: [name: string, type: string, isArray: number][];
+    tags: Record<string, number[]>;
+};
+
+const byTag = new Map<string, Map<string, PropertyType>>();
+
+/** The public properties of component type `tag`, by name, in the core's
+ * order; `undefined` when the core declares no such type. */
+function propertiesOfTag(tag: string): Map<string, PropertyType> | undefined {
+    if (!Object.prototype.hasOwnProperty.call(table.tags, tag)) {
+        return undefined;
+    }
+    let properties = byTag.get(tag);
+    if (properties === undefined) {
+        properties = new Map(
+            table.tags[tag].map((index) => {
+                const [name, type, isArray] = table.properties[index];
+                return [name, { type, isArray: isArray === 1 }];
+            }),
+        );
+        byTag.set(tag, properties);
+    }
+    return properties;
+}
+
+/** The properties of a component type, with each one's type. A typed
+ * list (`numberList`, …), which is not a tag (the parser rewrites a typed
+ * list tag to a `<list>`), has the properties of a `<list>`. */
 export function propertiesOf(componentType: string): Map<string, PropertyType> {
     return (
         propertiesOfTag(componentType) ??

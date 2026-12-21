@@ -146,6 +146,60 @@ function build(outDir, features, { dev = false } = {}) {
     }
 }
 
+/**
+ * Write the component-properties table into `outDir`
+ * (`component-properties.json`): each component type's public properties,
+ * as the cells core declares them (`components::schema`, the `cells-schema`
+ * binary), with each one's type and whether it is an array. The core API
+ * reads it (`@doenet/cells-core/pkg/component-properties.json`) to say what
+ * a request may change and to read a property; it is data beside the
+ * binding, not in the wasm. Each property is stored once, and each tag
+ * lists indices into them, as `@doenet/static-assets`' table of the
+ * JavaScript core's schema is.
+ */
+function writeComponentProperties(outDir) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cells-schema-"));
+    try {
+        const schemaPath = path.join(tmp, "schema.json");
+        // A debug build: the schema is the same in every profile.
+        run("cargo", [
+            "run",
+            "--quiet",
+            "-p",
+            "cells-core",
+            "--bin",
+            "cells-schema",
+            "--",
+            schemaPath,
+        ]);
+        const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
+        const properties = [];
+        const indexOf = new Map();
+        // Without a prototype, so that no tag name can be read as one of its
+        // keys.
+        const tags = Object.create(null);
+        for (const element of schema.elements) {
+            tags[element.name] = element.properties.map((p) => {
+                const entry = [p.name, p.type ?? "", p.isArray ? 1 : 0];
+                const key = JSON.stringify(entry);
+                let index = indexOf.get(key);
+                if (index === undefined) {
+                    index = properties.length;
+                    properties.push(entry);
+                    indexOf.set(key, index);
+                }
+                return index;
+            });
+        }
+        fs.writeFileSync(
+            path.join(root, outDir, "component-properties.json"),
+            JSON.stringify({ properties, tags }) + "\n",
+        );
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+}
+
 // The shipped binding (`pkg/`); with `--test-trap`, only the one the
 // worker's tests load (`pkg-test/`, `npm run build:rust:test`), which adds
 // `Core.panic_for_test` for its tests of the recovery from a trap, and
@@ -158,6 +212,8 @@ function build(outDir, features, { dev = false } = {}) {
 // and runs wasm-opt, which no test needs.
 if (process.argv.includes("--test-trap")) {
     build("pkg-test", ["test-trap", "alloc-count"], { dev: true });
+    writeComponentProperties("pkg-test");
 } else {
     build("pkg", []);
+    writeComponentProperties("pkg");
 }
