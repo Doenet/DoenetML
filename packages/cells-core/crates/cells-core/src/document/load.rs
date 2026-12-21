@@ -59,6 +59,11 @@ pub struct LoadOptions {
     /// document's locale. Empty, the English the core has. A change of
     /// locale is a new load: the words are planned into the compile.
     pub words: crate::Words,
+    /// The host's `showCorrectness` flag: false, no answer shows whether
+    /// a response is correct, whatever its author writes, and a reference
+    /// to an answer's or a container's `showCorrectness` reads false. A
+    /// change of it is a new load: it is planned into the compile.
+    pub show_correctness: bool,
     /// References to show apart from the document (a core API
     /// `showReference`, ADR 0120): each its reference and the path to
     /// where it stands as if its last child (none: the root), each a DAST
@@ -78,6 +83,7 @@ impl LoadOptions {
         crate::compile::HostSettings {
             max_num_attempts,
             words: std::sync::Arc::new(self.words.clone()),
+            show_correctness: self.show_correctness,
         }
     }
 
@@ -136,6 +142,7 @@ impl Default for LoadOptions {
             max_num_attempts: None,
             auto_submit: false,
             words: crate::Words::default(),
+            show_correctness: true,
             sites: Vec::new(),
         }
     }

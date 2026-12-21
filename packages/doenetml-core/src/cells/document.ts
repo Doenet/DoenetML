@@ -1323,6 +1323,9 @@ export class CellsDocument implements DoenetDocument {
             prune: this._prune && this._references.sites.length === 0,
             words: words.core,
             sites: this._references.sites,
+            // A change of it is a new load (`setFlags`): the planners read
+            // it (answer.show-correctness).
+            showCorrectness: this._display().showCorrectness !== false,
         };
         this._unrestorable = undefined;
         const memory = this._core.memory();

@@ -8160,15 +8160,6 @@ expectedFailures:
             - "after the load: $a1.showCorrectness is"
             - "after the load: $a2.showCorrectness is"
             - "after the load: $s1.showCorrectness is"
-    cells:
-        ref: "#3677"
-        reason: "an answer and a section have no showCorrectness property"
-        fails:
-            - "after the load: $a1.showCorrectness is"
-            - "after the load: $a2.showCorrectness is"
-            - "after the load: $a3.showCorrectness is"
-            - "after the load: $s1.showCorrectness is"
-            - "after the load: $s2.showCorrectness is"
 ```
 
 ### answer.color-correctness: whether an answer colors its inputs passes down, and is off when correctness isn't shown

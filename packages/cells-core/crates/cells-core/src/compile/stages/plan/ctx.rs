@@ -1659,6 +1659,8 @@ impl Planning<'_> {
         // Writing neither, it takes its container's settings as they are.
         let inherits = own_show.is_none() && own_color.is_none() && !hand_graded;
         let show = match own_show {
+            // The host hides correctness everywhere (answer.show-correctness).
+            _ if !self.host.show_correctness => Source::constant(0.0),
             Some(s) => s,
             None if hand_graded => Source::constant(0.0),
             None => self
