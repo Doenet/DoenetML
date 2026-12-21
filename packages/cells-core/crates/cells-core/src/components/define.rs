@@ -381,6 +381,7 @@ pub(super) const fn definition(
             shows_source: false,
             source_content: false,
             hides_authored_order: false,
+            matrix: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -684,6 +685,11 @@ impl ComponentDef {
     /// ([`super::Flags::warns_at_blank_content`]).
     pub(super) const fn warns_at_blank_content(mut self) -> Self {
         self.flags.warns_at_blank_content = true;
+        self
+    }
+    /// Its value is a matrix ([`super::Flags::matrix`]).
+    pub(super) const fn matrix(mut self) -> Self {
+        self.flags.matrix = true;
         self
     }
     /// A press whose write is dropped warns ([`super::Flags::warns_when_dropped`]).

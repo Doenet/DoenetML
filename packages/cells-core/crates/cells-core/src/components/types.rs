@@ -583,7 +583,6 @@ impl ComponentType {
             | PostponeRenderContainer
             | Table
             | SbsGroup
-            | AsList
             | Latex
             | Pretext
             | Article

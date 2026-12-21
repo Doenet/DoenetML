@@ -20,7 +20,6 @@ const TRANSPARENT = new Set([
     "select",
     "case",
     "_postponeRenderContainer",
-    "asList",
     // A list whose entries are its own (ADR 0041, decision 4) stands as
     // its rows, each drawn by its own type's contract: a number, a text, a
     // boolean, a math value or a point.

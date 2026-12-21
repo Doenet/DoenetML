@@ -125,7 +125,7 @@ spec! {
     }
 
     case "refused: an element inside that shows in no text" {
-        doenet r#"<text name="t">a <asList>x</asList></text>"#;
+        doenet r#"<text name="t">a <group displayWithCommas>x</group></text>"#;
         diagnostics["cells-unsupported"]
     }
 

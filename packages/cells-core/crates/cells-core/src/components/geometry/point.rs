@@ -23,8 +23,9 @@ component! {
         y: by_planner { interactive, rendered },
         // A boolean in the current core; here a 0/1 cell.
         hide: by_planner { rendered },
-        // Whether any of its constraints applied (ADR 0080), 0/1.
-        constraintUsed: by_planner,
+        // Whether any of its constraints applied (ADR 0080), a boolean
+        // (#3320).
+        constraintUsed: by_planner { boolean },
         // Whether a drag may move it (ADR 0070), 0/1.
         draggable: by_planner { rendered },
         // Where its label sits (ADR 0089).

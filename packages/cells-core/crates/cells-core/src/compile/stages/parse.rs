@@ -134,7 +134,10 @@ impl Parsing<'_> {
                 }
                 _ => None,
             };
-            let math = mt.and_then(|mt| self.rd.parse_math(self.ar, t, scope, component_type, &mt));
+            let math = mt.and_then(|mt| {
+                self.rd
+                    .parse_math(self.ar, t, scope, (component_type, node), &mt)
+            });
             // The author's math that doesn't parse is a warning, and the
             // math is the blank (VALUES-1.2, DIAGNOSTICS-2.2).
             let math = match math {

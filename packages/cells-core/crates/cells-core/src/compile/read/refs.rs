@@ -63,6 +63,26 @@ impl<'a> SourceReader<'a> {
         Ok(ar.push_ref(plan))
     }
 
+    /// Entry (`i`, `j`), 1-based, of the matrix plan `p` names, as
+    /// `$A[i][j]` reads it: row `i` of its value, then entry `j` of the
+    /// row (ADR 0041, decision 2). Missing past its size.
+    pub(in crate::compile) fn plan_matrix_entry(
+        &self,
+        ar: &mut Arenas,
+        (p, ty): (RefId, ComponentType),
+        (i, j): (i64, i64),
+    ) -> Option<RefId> {
+        let mut plan = ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, ty.handle_sel()?));
+        for k in [i, j] {
+            plan.entries.push(EntryIndex {
+                index: IndexPlan::constant(k),
+                width: EntryIndex::IN_HANDLE,
+            });
+        }
+        Some(ar.push_ref(plan))
+    }
+
     /// Prop `name` of what plan `p`, planned from `t`, names, resolved on
     /// the type the path reaches. None where the templates reach no type: a
     /// box, what is under one, or a whole pick or iteration holding several
@@ -1199,7 +1219,10 @@ impl<'a> SourceReader<'a> {
                             )?);
                             break;
                         }
+                        // A `<matrix>` has no coordinates: `.x` names
+                        // nothing on it (LISTS-1.3, #3241).
                         if sel.is_none()
+                            && !component_type.def().flags.matrix
                             && let Some(hsel) = component_type.handle_sel()
                             && let Some(k) = named_entry(name)
                         {
@@ -1939,6 +1962,7 @@ impl<'a> SourceReader<'a> {
         if el.node == NodeId::NONE
             || el.component_type != el.planned_as
             || el.component_type.resolve_prop("entries").is_none()
+            || self.shapes_tuples(el.node)
         {
             return None;
         }

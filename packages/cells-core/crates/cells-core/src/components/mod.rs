@@ -302,7 +302,6 @@ component_types! {
     Pluralize => values::pluralize::DEFINITION,
     Table => containers::layout::TABLE,
     SbsGroup => containers::layout::SBS_GROUP,
-    AsList => containers::group::TAGS["asList"],
     Latex => containers::layout::LATEX,
     Pretext => containers::layout::wrapper::TAGS["pretext"],
     Article => containers::layout::wrapper::TAGS["article"],
@@ -1465,6 +1464,15 @@ impl ComponentType {
             Some((attr, to)) if has_attr(attr) => to,
             _ => self,
         }
+    }
+
+    /// Whether an element of the type is only ever its owner's, which reads
+    /// it from its own children, never built (a point's constraints): one
+    /// built anywhere does nothing there, so it is left out, with
+    /// `doenet-w0107` at its parent (DIAGNOSTICS-2.1).
+    pub fn only_in_owner(self) -> bool {
+        let def = self.def();
+        def.flags.owned && def.owner.is_some_and(|o| !o.def().children.built())
     }
 
     /// Why an element of an owned type standing free is refused: what owns

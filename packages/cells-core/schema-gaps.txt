@@ -14,6 +14,7 @@
 
 
 # Tags.
+<asList>                           #2957  retired by LISTS-1.1: removed-in-0.8.md
 <card>                             #3349  matching and cardSort
 <cardSort>                         #3349  matching and cardSort
 <else>                             #3052  a branch its parent reads: the export lists types
@@ -555,9 +556,6 @@ aside.sectionWideCheckWork         #2866
 aside.styleNumber                  #2866
 aside.title                        #2866
 aside.weight                       #2866
-asList.latex                       #2866
-asList.styleNumber                 #2866
-asList.text                        #2866
 atom.avoidScientificNotation       #2866
 atom.displayDecimals               #2866
 atom.displayDigits                 #2866
