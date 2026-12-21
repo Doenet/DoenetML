@@ -1548,17 +1548,10 @@ impl<'c> Builder<'c> {
             }
             (target, Some(prop)) => {
                 let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
-                // No cell to read (an empty list's entries, a list response
-                // submitted empty): the missing value, as one naming
-                // nothing reads.
+                // A list prop of no entries (a multivariate sample's
+                // `means` with no categories) names no cell (#3913).
                 if targets.is_empty() {
-                    let ty = Role::Value.ty();
-                    self.components.component_type[idx.index()] = ty;
-                    self.allocate_value_slots(idx, ty);
-                    let s = self.slot(idx, ty.scalar_prop().expect("a value"));
-                    let source = BuiltSource::Alias(self.missing_slot());
-                    self.set_source(s, source);
-                    return Ok(());
+                    targets.push(self.missing_slot());
                 }
                 // A prop that stands for an expression (a math's `value`)
                 // shows the expression where it holds one, as math text

@@ -424,9 +424,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3746"
-        reason: "a list response read in a <p> is built once at load, so it shows a blank, not what was submitted"
+        reason: "an empty list response shows a blank, not nothing (it once stopped the core at load)"
         fails:
-            - 'after step 1 (submit): shows'
+            - "after step 1 (submit): shows"
 ```
 
 ```yaml case
@@ -575,10 +575,10 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3746"
-        reason: "a list response read in a <p> is built once at load, so it shows a blank, not what was submitted"
+        reason: "the submitted fields show blanks, before and after the reload (it once stopped the core at load)"
         fails:
-            - 'after step 4 (typeMath): shows'
-            - 'after step 5 (reload): shows'
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (reload): shows"
 ```
 
 ### ANSWERS-1.3: an answer's type comes from its input

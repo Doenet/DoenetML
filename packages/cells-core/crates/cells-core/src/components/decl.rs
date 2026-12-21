@@ -1386,6 +1386,10 @@ pub struct Flags {
     /// html ids for them, not names or places (ADR 0120, step 5). No type
     /// sets it yet: `<matching>` will (the JavaScript core's `MatchingItem`).
     pub hides_authored_order: bool,
+    /// Its value is a matrix it was written as (a `<matrix>`): it has no
+    /// coordinates, so `.x` names nothing on it (LISTS-1.3), and it
+    /// multiplies a pair as a column (`<point>$A$P</point>`).
+    pub matrix: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator

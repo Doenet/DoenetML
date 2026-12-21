@@ -65,12 +65,6 @@ doenetML: |
     <setup><list name="ml">1 2</list><group name="g"><list>3 4</list></group><sequence name="s" from="5" to="6" /><number name="n7">7</number><math name="m8">8</math></setup>
     <p><repeat for="$ml $g $s $n7 $m8 9" valueName="n"><number>$n^2</number></repeat></p>
 expect: { shows: "1, 4, 9, 16, 25, 36, 49, 64, 81" }
-expectedFailures:
-    cells:
-        ref: "#3818"
-        reason: "a number made from a value of an untyped list is off: the squares come out wrong"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -98,12 +92,6 @@ doenetML: |
     <p><repeat valueName="v" for="$tl"><text>Hello $v!</text></repeat></p>
     <p><repeat valueName="v" for="$bl"><boolean>not $v</boolean></repeat></p>
 expect: { shows: "2x, 2y 2, 3 Hello dog!, Hello cat! false, true" }
-expectedFailures:
-    cells:
-        ref: "#3818"
-        reason: "a number made from a value of an untyped list is off: $v + 1 over 1 2 shows 3, 4"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

@@ -7,18 +7,18 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 
 <ComponentDisplay name='asList'/>
 
-`<asList>{:dn}` is an inline component that renders its children as a
-**comma-separated list**. Unlike a [`<list>{:dn}`](list), the children
-of an `<asList>{:dn}` are not collected into an indexable list of values — the
-component is purely for display, joining the rendered text of its children
-with `,` between them.
+`<asList>{:dn}` is **deprecated**: write a [`<group>{:dn}`](group) that
+shows its children separated by commas instead, as the examples below do. The
+`<asList>{:dn}` tag is gone in the next version of DoenetML, where the
+group's attribute is named `displayWithCommas`.
 
-`<asList>{:dn}` is a legacy display helper. When you want to display a single
-**array property** (e.g. `$eig.eigenvalues`, `$ode.rhss`,
-`$choiceInput.selectedValues`), the property already renders as a
-comma-separated list on its own — no wrapper is needed. Use `<asList>{:dn}`
-only when joining a fixed set of **individually-named** components with
-commas between them.
+`<asList>{:dn}` rendered its children as a **comma-separated list**. Unlike a
+[`<list>{:dn}`](list), the children were not collected into an indexable list
+of values: the component was purely for display.
+
+When you want to display a single **array property** (e.g.
+`$eig.eigenvalues`, `$ode.rhss`, `$choiceInput.selectedValues`), the property
+already renders as a comma-separated list on its own, so no wrapper is needed.
 
 <AttrPropDisplay name='asList'/>
 
@@ -34,14 +34,15 @@ commas between them.
   <number name="c">5</number>
 </setup>
 
-<p>The first three primes are: <asList>$a $b $c</asList>.</p>
+<p>The first three primes are: <group asList>$a $b $c</group>.</p>
 ```
 
 
 
-Each child is rendered in place; `<asList>{:dn}` inserts `,` between them.
-Without the wrapper, the three references would be separated only by the
-whitespace of the surrounding markup.
+Where `<asList>{:dn}` was written, write `<group asList>{:dn}`: each
+child is rendered in place, with `,` between them. Without it, the three
+references would be separated only by the whitespace of the surrounding
+markup.
 
 
 
@@ -57,54 +58,11 @@ whitespace of the surrounding markup.
   <text name="t">hello</text>
 </setup>
 
-<p>The values are: <asList>$n $m $t</asList>.</p>
+<p>The values are: <group asList>$n $m $t</group>.</p>
 ```
 
 
 
-`<asList>{:dn}` accepts any inline children — numbers, maths, texts, booleans,
-references, and so on — and joins their rendered output with commas.
-
-
-
-## Property Examples
-
-### Property Example: text
-
-
-```doenet-editor-horiz
-<asList name="al">
-  <number>1</number>
-  <number>2</number>
-  <number>3</number>
-</asList>
-
-<p>$al.text</p>
-```
-
-
-
-The `text` property exposes the rendered list as a single comma-separated
-text string, suitable for downstream text processing.
-
-
-
----
-
-### Property Example: latex
-
-
-```doenet-editor-horiz
-<asList name="al">
-  <math>x^2</math>
-  <math>y^{1/2}</math>
-  <math>1/z</math>
-</asList>
-
-<p>latex = $al.latex</p>
-```
-
-
-
-The `latex` property returns the children's LaTeX representations joined
-with commas, suitable for further LaTeX processing.
+Such a group accepts any inline children (numbers,
+maths, texts, booleans, references, and so on) and joins their rendered
+output with commas.

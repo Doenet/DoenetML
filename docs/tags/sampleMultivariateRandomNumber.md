@@ -66,15 +66,6 @@ expect: { shows: "«a», «b», «c» |«b»| true" }
 steps:
     - do: reload
       expect: { shows: "«a», «b», «c» |«b»| true" }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload in a variant other than the first brings back the first variant's draws"
-        fails:
-            - "after step 1 (reload) (variant 2): shows"
-            - "after step 1 (reload) (variant 3): shows"
-            - "after step 1 (reload) (variant 4): shows"
-            - "after step 1 (reload) (variant 5): shows"
 ```
 
 ```yaml case
@@ -87,13 +78,6 @@ doenetML: |
     <boolean>$e[2] = 0 and $e[1] + $e[3] = 3</boolean>
 variants: [1, 2, 3]
 expect: { shows: "5, 3, 2 0, 0, 0 «a», 0, «b» 3 true" }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload in a variant other than the first brings back the first variant's draws"
-        fails:
-            - "after a save and reload (variant 2): <p>"
-            - "after a save and reload (variant 3): <p>"
 ```
 
 ## Moments
@@ -423,10 +407,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3913"
-        reason: "$s.means of no categories shows a blank, not nothing, and no warning"
+        reason: "$s.means and $s.variances of no categories show a blank, as a list prop placed by a reference shows only its first entry; and nothing is shown between a and b"
         fails:
-            - 'after the load: shows'
-            - 'no warning at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -449,10 +432,9 @@ expectedFailures:
             - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\"'
     cells:
         ref: "#3914"
-        reason: "no diagnostic"
+        reason: "no error for the missing numDraws, and no error box"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber name=\"s\"'
             - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\"'
 ```
 
