@@ -120,13 +120,6 @@ expect:
     shows: (1, 2) ⟦e0065⟧
     diagnostics:
         - { level: error, marks: <text extend="$c.center"/>, code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text is made from a point, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<text extend=\"$c.center\"/>"'
 ```
 
 ```yaml case
@@ -921,13 +914,6 @@ expect:
         - level: error
           marks: <tally><number>1</number><text>a</text></tally>
           code: doenet-e0076
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no error: the tally counts both"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<tally><number>1</number><text>a</text>'
 ```
 
 ---

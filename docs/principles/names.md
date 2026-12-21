@@ -461,11 +461,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P.x[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$P.x[2]"'
-    cells:
-        ref: "#3075"
-        reason: "a silent blank, no diagnostic"
-        fails:
-            - 'after the load: no error at "$P.x[2]"'
 ```
 
 ```yaml case
