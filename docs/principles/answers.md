@@ -1875,12 +1875,6 @@ expect:
         - { level: warning, marks: <section name="s" weight="3"><answer>x</answer></section>, code: doenet-w0254 }
         - { level: warning, marks: <p name="p" weight="2"><answer>y</answer></p>, code: doenet-w0254 }
         - { level: warning, marks: <div name="d" weight="0"><answer>z</answer></div>, code: doenet-w0254 }
-expectedFailures:
-    cells:
-        ref: "#3703"
-        reason: "weight reads the weight written, not the weight carried"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1940,8 +1934,6 @@ expectedFailures:
         ref: "#3703"
         reason: "a step's weight reads the weight written, or 1"
         fails:
-            - "after the load: $step1.weight is"
-            - "after the load: $step2.weight is"
             - "after the load: $prose.weight is"
 ```
 

@@ -348,7 +348,12 @@ macro_rules! scored_container {
                 let aggregate = aggregates(ctx.component_type().tag(), attrs.aggregateScores, false, w.literal)?;
                 warn_unused_weight(ctx, aggregate);
                 wiring.set_planned(Planned {
-                    weight: attrs.weight.map_or(Wire::constant(1.0), Wire::from),
+                    // One that does not aggregate carries no weight.
+                    weight: if aggregate {
+                        attrs.weight.map_or(Wire::constant(1.0), Wire::from)
+                    } else {
+                        Wire::constant(0.0)
+                    },
                     aggregateScores: Wire::constant(f64::from(aggregate)),
                     showCorrectness: correctness.show.into(),
                     colorCorrectness: correctness.color.into(),

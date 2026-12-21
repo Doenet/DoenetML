@@ -461,7 +461,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let title = title(ctx, &mut wiring, &attrs, &word);
     wiring.set_planned(Planned {
-        weight: attrs.weight.unwrap_or(Source::given(1.0)).into(),
+        // A section that does not aggregate carries no weight: its answers
+        // count on their own (ANSWERS-1.5).
+        weight: if aggregate {
+            attrs.weight.unwrap_or(Source::given(1.0)).into()
+        } else {
+            Wire::constant(0.0)
+        },
         aggregateScores: Wire::constant(f64::from(aggregate)),
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(label as f64),

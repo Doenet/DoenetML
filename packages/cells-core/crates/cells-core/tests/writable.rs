@@ -110,8 +110,10 @@ fn census() {
     // count three each here. What an answer's and a section's check-work
     // button says (answer.submit-label) is a given text no student's
     // action writes: the golden set's six answers and seven sections count
-    // one each here.
-    assert_eq!(golden.0, 514, "the golden set as Context counted it");
+    // one each here. A section that does not aggregate carries weight 0,
+    // a constant (ANSWERS-1.5): the golden set's four such sections no
+    // longer count their weight here.
+    assert_eq!(golden.0, 510, "the golden set as Context counted it");
     assert_eq!(sir.0, 1942, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
