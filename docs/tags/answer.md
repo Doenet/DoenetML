@@ -6770,18 +6770,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 0" } }
     - { do: choose, name: a, text: cat, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3690"
-        reason: "the choices are drawn in written order but chosen by the shuffled one"
-        fails:
-            - "after step 2 (submit) (variant 1): shows"
-            - "after step 6 (submit) (variant 1): shows"
-            - "after step 2 (submit) (variant 2): shows"
-            - "after step 6 (submit) (variant 2): shows"
-            - "after step 2 (submit) (variant 3): shows"
-            - "after step 4 (submit) (variant 3): shows"
-            - "after step 6 (submit) (variant 3): shows"
 ```
 
 ```yaml case

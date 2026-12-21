@@ -497,6 +497,8 @@ expect: { shows: "(1, 0), (2, 0) 2" }
 ```
 
 ```yaml case
+# Pinning: as decided on #3792, an index in a template that names nothing in some iterations only is a
+# blank there with no diagnostic, since the reference names something in the others; both cores agree.
 name: in a repeat, an index into a scalar value is a blank in that iteration
 principle: VALUES-2.3
 doenetML: <setup><list name="l">(1,2) 5 (3,4,7)</list></setup><p><repeat for="$l" valueName="x"><math>$x[1]</math></repeat></p><p><repeat for="$l" valueName="x"><number>$x[3]</number></repeat></p><p><repeat for="$l" valueName="x"><math>$x[2] + 1</math></repeat></p>

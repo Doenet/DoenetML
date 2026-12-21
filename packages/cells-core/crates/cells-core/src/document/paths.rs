@@ -16,6 +16,11 @@ struct Lookup<'a> {
     keep: &'a dyn Fn(CompIdx) -> bool,
     gates: bool,
     index: Option<&'a HashMap<&'a str, Vec<CompIdx>>>,
+    /// Whether a name visible nowhere falls back to the first component of
+    /// that name inside a repeat, as a test's path reaches into one
+    /// (`resolve_path`). A root name does not: what a repeat makes is
+    /// reached only through it (NAMES-1.2), as `$path` resolves.
+    into_repeats: bool,
 }
 
 /// What a path as a test or a reference writes it is looked up with.
@@ -23,6 +28,7 @@ const PLAIN: Lookup<'static> = Lookup {
     keep: &|_| true,
     gates: true,
     index: None,
+    into_repeats: true,
 };
 
 /// Where a path has led: the component it names, and the iteration of a
@@ -77,6 +83,7 @@ impl Built {
             keep,
             gates: false,
             index: Some(&index),
+            into_repeats: false,
         };
         let mut names: Vec<Option<String>> = vec![None; self.components.len()];
         let mut iterations: HashSet<(CompIdx, ScopeId)> = HashSet::new();
@@ -407,6 +414,13 @@ impl Built {
         {
             return Some(sc);
         }
+        // A name after a repeat with no index reaches nothing it makes:
+        // `$r[2].x`, never `$r.x` (REPEATS-1.2), as `$path` resolves.
+        if !look.into_repeats
+            && scope.is_some_and(|sc| self.component_type(sc).count_prop().is_some())
+        {
+            return None;
+        }
         let named = self.named(name, look);
         let matches: Vec<CompIdx> = named
             .iter()
@@ -418,7 +432,7 @@ impl Built {
             [] => named
                 .iter()
                 .copied()
-                .find(|&c| (look.keep)(c) && self.is_descendant(scope, c))
+                .find(|&c| look.into_repeats && (look.keep)(c) && self.is_descendant(scope, c))
                 .or_else(|| self.collected_named(scope?, name)),
             many => {
                 // Children of a container copy are reached through the copy's

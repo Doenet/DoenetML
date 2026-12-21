@@ -1230,6 +1230,8 @@ expectedFailures:
 ```
 
 ```yaml case
+# Pinning: as decided on #3792, an index in a template that names nothing in some iterations only is a
+# blank there with no diagnostic, since the reference names something in the others; both cores agree.
 name: an index into a number item is a blank coordinate, which takes no drag
 principle: [point.coordinates, NAMES-1.3]
 doenetML: |

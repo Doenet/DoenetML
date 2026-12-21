@@ -995,7 +995,7 @@ expectedFailures:
 ```yaml case
 name: in a repeat, a number from an index past a fixed end is a blank in that iteration only
 principle: VALUES-1.3
-# Pinning: as decided on #3792 (a blank there; nothing said of a diagnostic, and neither core reports one)
+# Pinning: as decided on #3792, a blank there with no diagnostic, since the reference names something in the other iterations; both cores agree.
 doenetML: <setup><list name="l" type="number">10 20</list></setup><p><repeatForSequence name="r" from="1" to="3" indexName="i"><number>$l[$i] + 1</number></repeatForSequence></p><p>[$r[3]][<boolean>$r[3] = $r[3]</boolean>]</p><p><repeatForSequence from="1" to="3" indexName="i"><number>$l[$i]</number></repeatForSequence></p>
 expect: { shows: "11, 21, ＿ [＿][false] 10, 20, ＿" }
 ```

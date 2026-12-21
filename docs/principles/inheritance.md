@@ -209,6 +209,42 @@ expectedFailures:
             - 'after the load: renders v: tailMovable is'
 ```
 
+```yaml case
+name: a fixed ray and a fixed circle are drawn as not movable, and the circle can't be dragged
+doenetML: |
+    <graph>
+      <ray name="r" fixed endpoint="(1,2)" through="(3,5)"/>
+      <circle name="c" fixed center="(1,2)" radius="3"/>
+      <circle name="free" center="(0,0)" radius="1"/>
+    </graph>
+expect:
+    shows: "[graph: ray, circle, circle]"
+    renders:
+        r: { endpoint: [1, 2], through: [3, 5], movable: false }
+        c: { center: [1, 2], radius: 3, movable: false }
+        free: { center: [0, 0], radius: 1, movable: true }
+steps:
+    - do: drag
+      name: c
+      to: [5, 5]
+      expect:
+          renders:
+              c: { center: [1, 2], radius: 3 }
+    - do: drag
+      name: free
+      to: [4, 4]
+      expect:
+          renders:
+              free: { center: [4, 4], radius: 1 }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "fixed isn't sent for a ray or a circle, so they are drawn movable; the drag is refused"
+        fails:
+            - "after the load: renders r: movable is true, expected false"
+            - "after the load: renders c: movable is true, expected false"
+```
+
 ### INHERITANCE-1.2: `fixLocation`: it can't move, by a drag or by any other change
 
 **Rule.** `fixLocation` is `fixed` for an object's location only (INHERITANCE-2.1): no drag and no
@@ -372,6 +408,43 @@ expectedFailures:
             - 'after step 3 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
 ```
 
+```yaml case
+name: a line with fixLocation can't be dragged; it and a polyline with fixLocation are drawn with no part movable
+doenetML: |
+    <graph>
+      <line name="l" fixLocation through="(1,2) (3,5)"/>
+      <polyline name="pl" fixLocation vertices="(0,0) (3,0) (1,2)"/>
+      <line name="free" through="(0,0) (1,1)"/>
+    </graph>
+expect:
+    shows: "[graph: line, polyline, line]"
+    renders:
+        l: { points: [[1, 2], [3, 5]], movable: false }
+        pl: { vertices: [[0, 0], [3, 0], [1, 2]], movable: false, verticesMovable: [false, false, false] }
+        free: { movable: true }
+steps:
+    - do: drag
+      name: l
+      to: [[2, 2], [4, 5]]
+      expect:
+          renders:
+              l: { points: [[1, 2], [3, 5]] }
+    - do: drag
+      name: free
+      to: [[1, 0], [2, 1]]
+      expect:
+          renders:
+              free: { points: [[1, 0], [2, 1]] }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "fixLocation isn't sent for a line or a polyline, so they are drawn movable; the drag is refused"
+        fails:
+            - "after the load: renders l: movable is true, expected false"
+            - "after the load: renders pl: movable is true, expected false"
+            - "after the load: renders pl: verticesMovable is [true,true,true], expected [false,false,false]"
+```
+
 ### INHERITANCE-2.1: what counts as a component's location
 
 **Rule.** An object's location is where it is drawn: a point's coordinates, a vector's, a circle's
@@ -530,6 +603,37 @@ expectedFailures:
             - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
             - "after step 2 (drag): shows"
             - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
+```
+
+```yaml case
+name: draggable="false" on a line segment and a polygon holds the whole and, by default, its endpoints and vertices
+doenetML: |
+    <graph>
+      <lineSegment name="s" draggable="false" endpoints="(1,2) (3,5)"/>
+      <polygon name="p" draggable="false" vertices="(0,0) (3,0) (1,2)"/>
+      <polygon name="q" draggable="false" verticesDraggable="true" vertices="(0,0) (3,0) (1,2)"/>
+      <lineSegment name="free" endpoints="(0,0) (1,1)"/>
+    </graph>
+expect:
+    shows: "[graph: lineSegment, polygon, polygon, lineSegment]"
+    renders:
+        s: { endpoints: [[1, 2], [3, 5]], movable: false, endpointsMovable: false }
+        p: { vertices: [[0, 0], [3, 0], [1, 2]], movable: false, verticesMovable: [false, false, false] }
+        q: { movable: false, verticesMovable: [true, true, true] }
+        free: { movable: true, endpointsMovable: true }
+steps:
+    - do: drag
+      name: s
+      to: [[2, 2], [4, 5]]
+      expect:
+          renders:
+              s: { endpoints: [[1, 2], [3, 5]] }
+    - do: drag
+      name: free
+      to: [[1, 0], [2, 1]]
+      expect:
+          renders:
+              free: { endpoints: [[1, 0], [2, 1]] }
 ```
 
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable
@@ -1771,6 +1875,52 @@ expect:
         P:
             label: A
             style: { markerColor: "#D4042D", labelColor: "#D4042D", labelColorDarkMode: "#F1466A" }
+```
+
+```yaml case
+name: a line, a circle and a polygon are drawn in their style; a fill only when filled
+doenetML: |
+    <setup><styleDefinition styleNumber="3" fillColor="green" fillColorDarkMode="lightgreen"/></setup>
+    <graph>
+      <line name="l" styleNumber="2" through="(1,2) (3,5)"><label>L</label></line>
+      <circle name="c" styleNumber="3" filled center="(1,2)" radius="3"/>
+      <polygon name="p" vertices="(0,0) (3,0) (1,2)"/>
+    </graph>
+expect:
+    renders:
+        l:
+            style:
+                lineColor: "#D4042D"
+                lineColorDarkMode: "#F1466A"
+                lineWidth: 2
+                lineStyle: solid
+                lineOpacity: 0.7
+                labelColor: "#D4042D"
+                labelColorDarkMode: "#FF7A7A"
+        c:
+            filled: true
+            style: { lineColor: "#a6510c", fillColor: green, fillColorDarkMode: lightgreen, fillOpacity: 0.3 }
+        p:
+            filled: false
+            style: { lineColor: "#1f5dff", lineWidth: 4 }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "no style is sent for a line, a circle or a polygon"
+        fails:
+            - "after the load: renders l: style.lineColor is not sent"
+            - "after the load: renders l: style.lineColorDarkMode is not sent"
+            - "after the load: renders l: style.lineWidth is not sent"
+            - "after the load: renders l: style.lineStyle is not sent"
+            - "after the load: renders l: style.lineOpacity is not sent"
+            - "after the load: renders l: style.labelColor is not sent"
+            - "after the load: renders l: style.labelColorDarkMode is not sent"
+            - "after the load: renders c: style.lineColor is not sent"
+            - "after the load: renders c: style.fillColor is not sent"
+            - "after the load: renders c: style.fillColorDarkMode is not sent"
+            - "after the load: renders c: style.fillOpacity is not sent"
+            - "after the load: renders p: style.lineColor is not sent"
+            - "after the load: renders p: style.lineWidth is not sent"
 ```
 
 ### INHERITANCE-2.3: generated values are fixed by default
