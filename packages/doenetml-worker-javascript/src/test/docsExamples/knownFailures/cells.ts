@@ -73,10 +73,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'displayDigitsForCreditAchieved' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer.mdx#90e0e391b4": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/answer.mdx#93772d3103": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'inline' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
@@ -96,6 +92,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/answer.mdx#e85e7d8e35": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#90e0e391b4": {
+        ref: "#3001",
+        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/aside.mdx#6885738138": {
         ref: "#3163",
@@ -249,11 +249,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <circle> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/collect.mdx#6773163b59": {
+    "reference/collect.mdx#f6d58b6179": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/collect.mdx#f6d58b6179": {
+    "reference/collect.mdx#6773163b59": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it",
     },
@@ -961,7 +961,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (136)
+    // error cells-unknown-prop: component '…' has no prop '…' (139)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -994,13 +994,21 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
     },
+    "reference/answer.mdx#60c21927bd": {
+        ref: "#2991",
+        reason: "cells-unknown-prop: component 'ans' has no prop 'feedbacks'",
+    },
     "reference/answer.mdx#44b9083d12": {
         ref: "#2991",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
     },
-    "reference/answer.mdx#60c21927bd": {
-        ref: "#2991",
-        reason: "cells-unknown-prop: component 'ans' has no prop 'feedbacks'",
+    "reference/asList.mdx#4f08f112d7": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'al' has no prop 'text'",
+    },
+    "reference/asList.mdx#95a4a5fd5e": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'al' has no prop 'latex'",
     },
     "reference/award.mdx#07f1e7ea1b": {
         ref: "#2991",
@@ -1033,6 +1041,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/bestFitLine.mdx#579ff89366": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'equation'",
+    },
+    "reference/bestFitLine.mdx#8b7a4826fd": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'line1' has no prop 'numDimensions'",
     },
     "reference/bestFitLine.mdx#8dda2a8c01": {
         ref: "#3163",
@@ -1648,7 +1660,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
     },
-    // error cells-uncopyable-type: cannot copy a <…> (10)
+    // error cells-uncopyable-type: cannot copy a <…> (9)
     "reference/collect.mdx#40f693b6eb": {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <collect>",
@@ -1688,43 +1700,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/span.mdx#415144ec01": {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <span>",
-    },
-    // error doenet-e0002: <…> is no longer a tag: write <group displayWithCommas> (9)
-    "reference/asList.mdx#4f08f112d7": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/asList.mdx#95a4a5fd5e": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/asList.mdx#a87800646f": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/asList.mdx#e2730382c8": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/bestFitLine.mdx#8b7a4826fd": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/cobwebPolyline.mdx#bbddcc5df5": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/odeSystem.mdx#1b5c85031e": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/odeSystem.mdx#b9160e3dbf": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/polygon.mdx#4930435dee": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
     },
     // error cells-unsupported: unsupported: a <…> inside a <…> (7)
     "reference/boolean.mdx#0ee91c1ea0": {
@@ -1979,6 +1954,16 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3015",
         reason: "cells-banned: not allowed: copying a whole <fractionInput>: reference its interface names instead",
     },
+    // error cells-unsupported: unsupported: '…' names a whole pick, so every option must hold one component, all of one type: name the content and use $… (1)
+    "reference/option.mdx#420db51526": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
+    },
+    // error doenet-e0102: '…' names the one response of an answer that has several: name the input, as $… (1)
+    "reference/mathInput.mdx#dbd75f9fe1": {
+        ref: "#3163",
+        reason: "doenet-e0102: '$ans.submittedResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi",
+    },
     // error cells-bad-math: cannot parse math '…': Invalid symbol '…' (at N) (2)
     "reference/fractionInput.mdx#d9c60099da": {
         ref: "#3163",
@@ -2023,15 +2008,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/repeatForSequence.mdx#2171f68d25": {
         ref: "#3794",
         reason: "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it",
-    },
-    // error cells-unsupported: unsupported: '…' names a whole pick, so every option must hold one component, all of one type: name the content and use $… (2)
-    "reference/option.mdx#420db51526": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
-    },
-    "reference/select.mdx#970864d8d0": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: '$animalSelect' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
     },
     // error cells-unsupported: unsupported: <award caseInsensitiveMatch> (2)
     "reference/award.mdx#440b599107": {
@@ -2145,10 +2121,5 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/list.mdx#1a43e90b45": {
         ref: "#3163",
         reason: 'doenet-e0099: type="content" names no type of list; the type is decided from the items',
-    },
-    // error doenet-e0102: '…' names the one response of an answer that has several: name the input, as $… (1)
-    "reference/mathInput.mdx#dbd75f9fe1": {
-        ref: "#3163",
-        reason: "doenet-e0102: '$ans.submittedResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi",
     },
 };
