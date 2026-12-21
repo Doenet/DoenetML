@@ -830,61 +830,6 @@ steps:
 ```
 
 ```yaml case
-name: a select in an iteration keeps its pick as the iterations come and go
-doenetML: |
-    <mathInput name="n" prefill="1"/>
-    <setup><sequence length="$n" name="s"/></setup>
-    <p><repeat for="$s">|<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select></repeat></p>
-expect: { shows: "[1] |«a»" }
-steps:
-    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c»" } }
-    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
-    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b»" } }
-    - { do: typeMath, name: n, value: "4", expect: { shows: "[4] |«a», |«b», |«c», |«d»" } }
-    - { do: reload, expect: { shows: "[4] |«a», |«b», |«c», |«d»" } }
-```
-
-### CHOICES-2.4: a selection never fails by chance
-
-**Rule.** If a valid choice exists, the selection finds one, drawing among the valid choices
-rather than retrying up to a limit. Which values a variant gets may change for this. A choice
-with no valid combination at all (a `coprime` request whose values all share a factor) is an error
-at load (CHOICES-2.5).
-
-**Examples.**
-| Written | Result |
-|---|---|
-| `<selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>` | shows `2, 3`, in every variant; an info at the tag that variants may repeat (CHOICES-2.10) |
-| `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows an error box; an error at the tag, in every variant, and no info that variants may repeat: the error says enough (CHOICES-2.10) |
-
-**Related.** CHOICES-1.2, CHOICES-2.5.
-
-**Status.** Holds.
-
-**Cases.**
-
-```yaml case
-name: a selection finds its one valid combination
-doenetML: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
-variants: [1, 2, 3, 4]
-expect:
-    shows: 2, 3
-    diagnostics:
-        - level: info
-          marks: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
-          code: doenet-i0032
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 4): no info at "<selectFromSequence from=\"1\"'
-```
-
-```yaml case
 principle: CHOICES-1.1
 name: a selectRandomNumbers in an iteration keeps its values when the iteration is removed and made again
 doenetML: |
@@ -962,6 +907,20 @@ expectedFailures:
             - 'after step 7 (reload): unexpected error cells-uncopyable-type at "$r"'
 ```
 
+```yaml case
+name: a select in an iteration keeps its pick as the iterations come and go
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <setup><sequence length="$n" name="s"/></setup>
+    <p><repeat for="$s">|<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select></repeat></p>
+expect: { shows: "[1] |«a»" }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b»" } }
+    - { do: typeMath, name: n, value: "4", expect: { shows: "[4] |«a», |«b», |«c», |«d»" } }
+    - { do: reload, expect: { shows: "[4] |«a», |«b», |«c», |«d»" } }
+```
 
 ### CHOICES-2.4: a selection never fails by chance
 
@@ -981,6 +940,27 @@ at load (CHOICES-2.5).
 **Status.** Holds.
 
 **Cases.**
+
+```yaml case
+name: a selection finds its one valid combination
+doenetML: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
+variants: [1, 2, 3, 4]
+expect:
+    shows: 2, 3
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
+          code: doenet-i0032
+expectedFailures:
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
+            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
+            - 'after the load (variant 4): no info at "<selectFromSequence from=\"1\"'
+```
 
 ```yaml case
 principle: CHOICES-2.5
