@@ -775,6 +775,104 @@ pub(crate) fn is_too_deep(reason: &str) -> bool {
     reason == too_deep(crate::limits::MAX_MATH_DEPTH) || reason.contains("too deeply nested")
 }
 
+/// Whether math text has an operator written with nothing on one side
+/// (`8/`, `2+`, `/2`, `2+ = 3`, `x^`): likely a typo, which the author is
+/// warned of (#3509, DIAGNOSTICS-2.2). An empty pair of brackets (`2+()`,
+/// `(,]`) is a blank written on purpose and is not one; nor is a sign
+/// (`-x`, `2*-3`) or a factorial (`5!`). Text the tokenizer does not read
+/// is the engine's, and is not looked at.
+pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
+    if toks.iter().any(|t| matches!(t, Token::Opaque(_))) {
+        return false;
+    }
+    // An operator of one or more characters: a run of `Op`s and `=`s
+    // (`**`, `<=`, `!=`, `==`).
+    let is_op = |t: &Token| matches!(t, Token::Op('+' | '-' | '*' | '/' | '^' | '<' | '>' | '!') | Token::Eq);
+    let mut i = 0;
+    while i < toks.len() {
+        if !is_op(&toks[i]) {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < toks.len() && is_op(&toks[i]) {
+            i += 1;
+        }
+        let run = &toks[start..i];
+        let before = start.checked_sub(1).map(|j| &toks[j]);
+        let after = toks.get(i);
+        // Nothing to its left: the start, an opening bracket or a comma.
+        let nothing_before = before.is_none_or(|t| t.opens() || *t == Token::Comma);
+        // Nothing to its right: the end, a closing bracket or a comma.
+        let nothing_after = after.is_none_or(|t| t.closes() || *t == Token::Comma);
+        let first = &run[0];
+        let last = &run[run.len() - 1];
+        // A sign may start a term; a lone `!` (a factorial, or a not) is
+        // not looked at.
+        let prefix = matches!(first, Token::Op('+' | '-'));
+        if run == [Token::Op('!')] {
+            continue;
+        }
+        if nothing_after {
+            return true;
+        }
+        if nothing_before && !(prefix && run.len() == 1) {
+            return true;
+        }
+        // Inside a run, a sign may follow an operator (`2*-3`, `x=-1`);
+        // anything else after an operator has nothing on its left.
+        if run.len() > 1 {
+            let joined: String = run
+                .iter()
+                .map(|t| match t {
+                    Token::Op(c) => *c,
+                    _ => '=',
+                })
+                .collect();
+            let operator = |s: &str| {
+                matches!(
+                    s,
+                    "+" | "-" | "*" | "/" | "^" | "**" | "<" | ">" | "=" | "<=" | ">=" | "==" | "!="
+                )
+            };
+            // The run is an operator, then at most one sign.
+            let ok = operator(&joined)
+                || (matches!(last, Token::Op('+' | '-'))
+                    && operator(&joined[..joined.len() - 1]));
+            if !ok {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// The code of the warning at math text with a [`dangling_operator`].
+pub(crate) const MISSING_OPERAND: &str = "cells-missing-operand";
+
+/// The code of the warning at a `<number>` whose content is a `<math>`
+/// holding a blank ([`holds_blank`]).
+pub(crate) const NUMBER_OF_BLANK: &str = "cells-number-of-blank";
+
+/// The warning at math text `text` with a [`dangling_operator`], quoting
+/// it as written (DIAGNOSTICS-2.3).
+pub(crate) fn missing_operand(text: &str) -> String {
+    format!(
+        "'{}' has an operator with nothing on one side, so it holds a blank there; write what is missing, or `()` for a blank on purpose",
+        text.trim()
+    )
+}
+
+/// Whether math text holds a blank: a dangling operator
+/// ([`dangling_operator`]) or an empty pair of brackets (`()`, the empty
+/// entry of `(,]`). A `<number>` can't hold one (#3509).
+pub(crate) fn holds_blank(toks: &[Token]) -> bool {
+    dangling_operator(toks)
+        || toks.windows(2).any(|w| {
+            (w[0].opens() || w[0] == Token::Comma) && (w[1].closes() || w[1] == Token::Comma)
+        })
+}
+
 /// Split tokens at every `sep` that sits outside brackets.
 pub(crate) fn split_top(toks: &[Token], sep: &Token) -> Vec<Vec<Token>> {
     let mut out = vec![Vec::new()];

@@ -190,6 +190,15 @@ impl SourceReader<'_> {
                 pieces.push(inlined);
                 continue;
             }
+            // An input stands for no value: an error at it, and the math
+            // made as if it were not written (REFERENCES-1.11).
+            if self.dast.kind(m) == NodeKind::Element
+                && self.value_elem(t, m).is_none()
+                && self.report_input_in_value(ar, m)
+            {
+                pieces.push(Vec::new());
+                continue;
+            }
             let p = self.plan_value_ref(
                 ar,
                 t,

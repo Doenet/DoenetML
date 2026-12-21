@@ -327,3 +327,30 @@ fn constants_numbers_and_arithmetic_are_the_engines_values() {
     }
     parity.report();
 }
+
+/// Math text as tokens.
+fn tokens(text: &str) -> Vec<Token> {
+    let mut out = Vec::new();
+    tokenize(text, &mut out).expect("text that tokenizes");
+    out
+}
+
+#[test]
+fn an_operator_with_nothing_on_one_side_dangles() {
+    for text in ["8/", "2+", "/2", "/a", "x^", "2+ = 3", "2+ != 3", "x+=", "/", "-", "2+2+", "x^() + /2", "(2*)", "1, *2", "2 <"] {
+        assert!(dangling_operator(&tokens(text)), "{text} dangles");
+    }
+    for text in ["8/2", "-x", "2*-3", "x=-1", "x^()", "2+()+5", "(,]", "() = ()", "5!", "x <= 3", "a != b", "x^-2", "+3", "(-1, 2)", ""] {
+        assert!(!dangling_operator(&tokens(text)), "{text} does not dangle");
+    }
+}
+
+#[test]
+fn a_blank_is_a_dangling_operator_or_empty_brackets() {
+    for text in ["8/", "2+()", "()", "(,]", "(1,,2)"] {
+        assert!(holds_blank(&tokens(text)), "{text} holds a blank");
+    }
+    for text in ["8/2", "(1, 2)", "x^2", "-1"] {
+        assert!(!holds_blank(&tokens(text)), "{text} holds none");
+    }
+}

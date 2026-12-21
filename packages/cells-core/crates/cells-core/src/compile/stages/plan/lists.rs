@@ -58,23 +58,35 @@ impl<'a> Planning<'a> {
         if splice != Splice::Value {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
         }
-        // A literal index past an end the DoenetML fixes names nothing
-        // in any state: an error where it is written (DIAGNOSTICS-2.7). One below 1
-        // is reported where the reference is planned.
         if splice == Splice::Nothing {
-            let plan = &self.ar.refs[p.index()];
-            let past_end = plan
-                .entries
-                .first()
-                .and_then(|x| x.index.constant_value())
-                .is_some_and(|k| k >= 1);
-            if past_end && plan.node != NodeId::NONE {
-                let node = plan.node;
-                let written = self.rd.dast.macro_written(node);
-                self.ar.error_at(node, &Error::BadIndex(written));
-            }
+            self.report_past_end(p);
         }
         splice
+    }
+
+    /// An error at reference `p`, planned from template `t`, when it is a
+    /// literal index past an end the DoenetML fixes (`$l[5]` of a list of
+    /// three), which names nothing in any state (DIAGNOSTICS-2.7).
+    pub(super) fn error_past_fixed_end(&mut self, t: TemplateId, p: RefId) {
+        if self.splice_within(t, p, &mut Vec::new(), false) == Splice::Nothing {
+            self.report_past_end(p);
+        }
+    }
+
+    /// The error at reference `p`, which [`Splice::Nothing`] found past a
+    /// fixed end. One below 1 is reported where the reference is planned.
+    fn report_past_end(&mut self, p: RefId) {
+        let plan = &self.ar.refs[p.index()];
+        let past_end = plan
+            .entries
+            .first()
+            .and_then(|x| x.index.constant_value())
+            .is_some_and(|k| k >= 1);
+        if past_end && plan.node != NodeId::NONE && self.rd.dast.kind(plan.node) == NodeKind::Macro {
+            let node = plan.node;
+            let written = self.rd.dast.macro_written(node);
+            self.ar.error_at(node, &Error::BadIndex(written));
+        }
     }
 
     fn splice_within(

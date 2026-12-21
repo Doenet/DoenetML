@@ -767,8 +767,7 @@ expectedFailures:
         ref: "#3075"
         reason: "an unsupported error at the <math>"
         fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math><mathInput/></math>"'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -800,8 +799,7 @@ expectedFailures:
         ref: "#3075"
         reason: "an error at the outer <mathInput>"
         fails:
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mi\"><mathInput/>'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -868,8 +866,8 @@ expectedFailures:
         ref: "#3075"
         reason: "an unsupported error at the <math>"
         fails:
-            - 'after the load: no error at "<mathInput copy=\"$mi\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math><mathInput copy=\"$mi\"/></math>"'
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0100 at "<mathInput copy=\"$mi\"/>'
 ```
 
 ### REFERENCES-1.4: a reference is linked in both directions
@@ -1465,13 +1463,6 @@ expect:
     shows: 2 ⟦e0057⟧
     diagnostics:
         - { level: error, marks: <number extend="$n">5</number>, code: doenet-e0057 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the children are added"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<number extend=\"$n\">5</number>"'
 ```
 
 ```yaml case
@@ -1483,13 +1474,6 @@ expect:
         - level: error
           marks: <number name="e" extend="$n">5</number>
           code: doenet-e0057
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the children are added"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<number name=\"e\" extend=\"$n\">5</'
 ```
 
 ```yaml case
@@ -1499,13 +1483,6 @@ expect:
     shows: x ⟦e0057⟧
     diagnostics:
         - { level: error, marks: <m extend="$e">+1</m>, code: doenet-e0057 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the children are added"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<m extend=\"$e\">+1</m>"'
 ```
 
 ```yaml case
@@ -1539,13 +1516,6 @@ expect:
     shows: 1, 2, 3 ⟦e0057⟧
     diagnostics:
         - { level: error, marks: <sequence extend="$s">7</sequence>, code: doenet-e0057 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the children are ignored"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sequence extend=\"$s\">7</sequence>"'
 ```
 
 ```yaml case

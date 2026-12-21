@@ -149,13 +149,6 @@ expectedFailures:
             - 'after the load: no warning at "<number><math>2+()</math></number>"'
             - 'after the load: no warning at "<number><math>8/</math></number>"'
             - 'after the load: no warning at "<math>8/</math>"'
-    cells:
-        ref: "#3509"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<number><math>2+()</math></number>"'
-            - 'after the load: no warning at "<number><math>8/</math></number>"'
-            - 'after the load: no warning at "<math>8/</math>"'
 ```
 
 ```yaml case
@@ -186,11 +179,9 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "<number><math>2+()</math></number>"'
     cells:
         ref: "#3509"
-        reason: "no diagnostic"
+        reason: "the info stays after the value changes: the cells core fixes its diagnostics at load (ADR 0013)"
         fails:
-            - 'after the load: no info at "<number><math name=\"m\">2+()</math></number>"'
-            - 'after the load: no warning at "<number><math>2+()</math></number>"'
-            - 'after step 1 (typeMath): no warning at "<number><math>2+()</math></number>"'
+            - 'after step 1 (typeMath): unexpected info cells-number-of-blank at "<number><math name=\"m\">2+()</math></number>'
 ```
 
 ```yaml case

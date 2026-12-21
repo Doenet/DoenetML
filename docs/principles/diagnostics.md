@@ -562,11 +562,9 @@ expectedFailures:
             - 'after step 1 (click): no warning at "<math>8/</math>"'
     cells:
         ref: "#3509"
-        reason: "no diagnostic"
+        reason: "the info stays after the value changes: the cells core fixes its diagnostics at load (ADR 0013)"
         fails:
-            - 'after the load: no info at "<math name=\"m\">8/</math>"'
-            - 'after the load: no warning at "<math>8/</math>"'
-            - 'after step 1 (click): no warning at "<math>8/</math>"'
+            - 'after step 1 (click): unexpected info cells-missing-operand at "<math name=\"m\">8/</math>'
 ```
 
 ---
@@ -1035,11 +1033,6 @@ expect:
 expectedFailures:
     js:
         ref: "#2674"
-        reason: "a literal index past a fixed end is a silent `＿`"
-        fails:
-            - 'after the load: no error at "$l[5]"'
-    cells:
-        ref: "#3075"
         reason: "a literal index past a fixed end is a silent `＿`"
         fails:
             - 'after the load: no error at "$l[5]"'

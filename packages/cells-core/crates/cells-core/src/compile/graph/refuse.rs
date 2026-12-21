@@ -346,3 +346,35 @@ pub(super) fn slot_label(g: &TemplateGraph, c: CompiledRef<'_>, n: GraphNode) ->
         None => format!("{owner}.(hidden slot {pi})"),
     }
 }
+
+/// The `<math>` elements written in the DoenetML whose value a reader or
+/// an action can write: content written in place that an input or an
+/// action writes to is a value that can change, so a condition from it is
+/// an info, not a warning (DIAGNOSTICS-2.2, #3509).
+pub(crate) fn written_maths(
+    g: &TemplateGraph,
+    d: &Defined,
+    c: CompiledRef<'_>,
+) -> std::collections::HashSet<crate::dast::NodeId> {
+    let cells = Cells::new(g, d);
+    let mut written = std::collections::HashSet::new();
+    for comp in &g.comps {
+        let ty = comp.component_type;
+        let Some((t, e)) = comp.elem else { continue };
+        if !ty.def().flags.warns_at_dangling_operator || comp.base.is_none() {
+            continue;
+        }
+        let node = c.plans.templates[t.index()].row(e).node;
+        if node.is_none() {
+            continue;
+        }
+        // Its expression, which a write lands on.
+        let value = (0..comp.n_public as usize).find(|&pi| comp.prop_name(pi).as_deref() == Some("expr"));
+        if let Some(pi) = value
+            && cells.is_essential(d.cell_of(comp.base.offset(pi)))
+        {
+            written.insert(node);
+        }
+    }
+    written
+}

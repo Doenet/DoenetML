@@ -66,9 +66,11 @@ spec! {
         diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
     }
 
-    case "text that does not parse is a warning and a blank (DIAGNOSTICS-2.2); a missing operand is a blank" {
+    // #3509: an operator with nothing on one side is likely a typo, a
+    // warning; the math holds the blank there.
+    case "text that does not parse is a warning and a blank (DIAGNOSTICS-2.2); a missing operand is a blank, with a warning" {
         doenet r#"<math name="m">(1 + 2</math><math name="b">3 +</math><boolean name="k">isblank($m)</boolean>"#;
-        diagnostics["cells-bad-math"]
+        diagnostics["cells-bad-math", "cells-missing-operand"]
         expect { "b.expr" = "3+", "k.value" = 1 }
     }
 
@@ -123,6 +125,8 @@ spec! {
                   <math name="b">a ± b</math>
                   <math name="c">x^() + /2</math>
                   <math name="d">$n x^()</math>"#;
+        // `/2` has nothing on its left (#3509); `x^()` is a blank on purpose.
+        diagnostics["cells-missing-operand"]
         expect {
             "a.expr" = "2 x_1 y_23 + z_456", "b.expr" = "a ± b",
             "c.expr" = "x^＿ + ＿/2", "d.expr" = "3 x^＿",

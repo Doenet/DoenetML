@@ -393,13 +393,6 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>2+ = 3</boolean>"'
             - 'after the load: no warning at "<boolean>/a = /a</boolean>"'
             - 'after the load: no warning at "<boolean>2+ != 3</boolean>"'
-    cells:
-        ref: "#3509"
-        reason: "no warning at a missing operand"
-        fails:
-            - 'after the load: no warning at "<boolean>2+ = 3</boolean>"'
-            - 'after the load: no warning at "<boolean>/a = /a</boolean>"'
-            - 'after the load: no warning at "<boolean>2+ != 3</boolean>"'
 ```
 
 ```yaml case
@@ -429,11 +422,9 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "<math>1+</math>"'
     cells:
         ref: "#3509"
-        reason: "no diagnostic at a missing operand"
+        reason: "the info stays after the value changes: the cells core fixes its diagnostics at load (ADR 0013)"
         fails:
-            - 'after the load: no info at "<math name=\"m\">2+</math>"'
-            - 'after the load: no warning at "<math>1+</math>"'
-            - 'after step 1 (typeMath): no warning at "<math>1+</math>"'
+            - 'after step 1 (typeMath): unexpected info cells-missing-operand at "<math name=\"m\">2+</math>'
 ```
 
 ### boolean.symbolic-equality: `symbolicEquality` compares as written, and `simplifyOnCompare` and `expandOnCompare` say what is done first
@@ -556,13 +547,6 @@ expect:
         - { level: warning, marks: <boolean matchBlanks symbolicEquality><math>/b</math> = /b</boolean> }
 expectedFailures:
     js:
-        ref: "#3509"
-        reason: "no warning at a missing operand"
-        fails:
-            - 'after the load: no warning at "<boolean matchBlanks>/a = /a</boolean>"'
-            - 'after the load: no warning at "<math>/b</math>"'
-            - 'after the load: no warning at "<boolean matchBlanks symbolicEquality><math>/b</math> = /b</boolean>"'
-    cells:
         ref: "#3509"
         reason: "no warning at a missing operand"
         fails:
