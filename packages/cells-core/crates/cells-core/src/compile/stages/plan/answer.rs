@@ -203,8 +203,9 @@ impl<'a> Planning<'a> {
         let mut never = Vec::new();
         if several {
             for form in forms.iter().filter(|f| f.when.is_none()) {
-                // One reference to a boolean, a `<when>`'s value, is a
-                // condition, not content.
+                // One reference to what holds a `<when>` (an iteration of
+                // a repeat of whens) is a condition, not content; one to a
+                // `<when>` or a `<boolean>` is its value, content.
                 let condition = match form
                     .nodes
                     .iter()
@@ -213,11 +214,21 @@ impl<'a> Planning<'a> {
                     .collect::<Vec<_>>()[..]
                 {
                     [m] if d.kind(m) == crate::dast::NodeKind::Macro => {
-                        self.rd
-                            .plan_ref(&mut self.ar, t, scope, m)
-                            .ok()
-                            .and_then(|p| self.rd.ref_value_kind(&self.ar, t, p))
-                            == Some(crate::compile::read::ValueKind::Boolean)
+                        match self.rd.plan_ref(&mut self.ar, t, scope, m) {
+                            Ok(p) => {
+                                let boolean = self.rd.ref_value_kind(&self.ar, t, p)
+                                    == Some(crate::compile::read::ValueKind::Boolean);
+                                let value =
+                                    self.rd
+                                        .static_target(&self.ar, t, p)
+                                        .is_some_and(|(rt, x)| {
+                                            let ty = self.rd.referent_row(rt, x).component_type;
+                                            ty.plays(Role::When) || ty.plays(Role::BooleanValue)
+                                        });
+                                boolean && !value
+                            }
+                            Err(_) => false,
+                        }
                     }
                     _ => false,
                 };
@@ -1727,7 +1738,7 @@ impl<'a> Planning<'a> {
     }
 
     /// `<when>` `w` (at `w_el`): its condition, its value.
-    fn plan_when(
+    pub(super) fn plan_when(
         &mut self,
         t: TemplateId,
         w: ElemId,

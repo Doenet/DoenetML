@@ -2872,14 +2872,7 @@ expectedFailures:
         ref: "#3667"
         reason: "a <when> inside a <when> is refused (a <when> outside an <award>)"
         fails:
-            - 'unexpected error cells-unsupported at "<when unorderedCompare>$m2 = (3,4)</when>"'
-            - 'unexpected error cells-unsupported at "<when unorderedCompare matchPartial=\"false\">$m2 = (3,'
-            - 'unexpected error cells-unsupported at "<when unorderedCompare matchPartial>$m2 = (3,4)</when>"'
-            - "after step 5 (submit): cr shows"
-            - "after step 10 (submit): cr shows"
             - "after step 15 (submit): cr shows"
-            - "after step 20 (submit): cr shows"
-            - "after step 25 (submit): cr shows"
 ```
 
 ```yaml case
@@ -2954,11 +2947,6 @@ expectedFailures:
         reason: "a <when> inside a <when> is refused, and unorderedCompare isn't read on a <when> (#3710)"
         fails:
             - 'unexpected error cells-unsupported-attribute at "<when unorderedCompare=\"false\">$m1 = (1,2) and <when '
-            - 'unexpected error cells-unsupported at "<when unorderedCompare>$m2 = (3,4)</when>"'
-            - "after step 4 (submit): cr shows"
-            - "after step 8 (submit): cr shows"
-            - "after step 12 (submit): cr shows"
-            - "after step 16 (submit): cr shows"
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches

@@ -1216,8 +1216,8 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\'
-            - 'after the load: unexpected error cells-unsupported at "<when>$mf = x</when>'
             - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
+            - 'unexpected warning doenet-w0203 at "<when>$mf = x</when>"'
 ```
 
 ```yaml case
@@ -1297,7 +1297,6 @@ expectedFailures:
         reason: "a <group> or <conditionalContent> in an award, and a <when> outside one, are cells-unsupported"
         fails:
             - 'after the load: no warning at "<award><group><math>x</math></group></award>"'
-            - 'after the load: unexpected error cells-unsupported at "<when>$i4 = x</when>'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\"><mathInput name=\"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"><mathInput name=\"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\"><mathInput name=\"'
@@ -1331,7 +1330,6 @@ expectedFailures:
             - 'after the load: no warning at "<award><group copy=\"$g\"/></award>"'
             - 'after the load: no warning at "<award><group><p><when>true</when></p></group></award>"'
             - 'after the load: no warning at "<p><when>true</when></p>"'
-            - 'after the load: unexpected error cells-unsupported at "<when>$mi1 = 1</when>'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><mathInput/><award><'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput name=\"mi1\"/><'
 ```
@@ -1348,8 +1346,6 @@ expectedFailures:
         ref: "#3667"
         reason: "a <when> outside an award, and several inputs, are cells-unsupported"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<when>$mi1 = $v</when>'
             - 'unexpected warning doenet-w0203 at "$r[1]"'
 ```
 
@@ -1408,15 +1404,6 @@ steps:
           diagnostics:
               - { level: warning, marks: $w }
               - { level: warning, marks: <award>$w</award> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <when> outside an award, and several inputs, are cells-unsupported, and no w0205"
-        fails:
-            - 'after the load: shows'
-            - 'no warning at "<award>$w</award>"'
-            - 'unexpected error cells-unsupported at "<when name=\"w\">$n = 1</when>'
-            - 'after step 6 (submit): shows'
 ```
 
 ```yaml case
