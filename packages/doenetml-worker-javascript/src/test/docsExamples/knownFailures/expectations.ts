@@ -459,18 +459,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unknown-prop at "$aw.matchBlanks"',
             ],
         },
-        "reference/award.mdx#28dfaca525": {
-            ref: "#3761",
-            reason: "an award has no creditAchieved",
-            fails: [
-                "after the load: shows",
-                'unexpected error cells-unknown-prop at "$aw1.creditAchieved"',
-                'unexpected error cells-unknown-prop at "$aw2.creditAchieved"',
-                "after step 2 (submit): shows",
-                "after step 3 (typeMath): shows",
-                "after step 4 (submit): shows",
-            ],
-        },
         "reference/answer.mdx#0e5abc8a4b": {
             ref: "#3679",
             reason: "referencesAreResponses naming a property is refused, and a function has no styleNumber (#2983)",
@@ -485,11 +473,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/answer.mdx#1bcfb88825": {
             ref: "#3640",
-            reason: "caseInsensitiveMatch on a math answer is refused",
-            fails: [
-                'unexpected error cells-unsupported at "<answer name=\\"c\\" caseInsensitiveMatch>',
-                "after step 7 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
-            ],
+            reason: "caseInsensitiveMatch on a math answer doesn't match maths without regard to case",
+            fails: ["after step 8 (submit): $c.creditAchieved is"],
         },
         "reference/answer.mdx#2379656f86": {
             ref: "#2991",
@@ -542,7 +527,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#3712, #3001, #2995",
             reason: "simplifyOnCompare isn't applied to an answer's content, so x^2+x+x+1 earns nothing; a label's for and preselectChoice are errors",
             fails: [
-                "after step 8 (submit): $c.creditAchieved is",
                 'unexpected error cells-unsupported-attribute at "<label for=\\"$a\\">',
                 'unexpected error cells-unsupported-attribute at "<label for=\\"$b\\">',
                 'unexpected error cells-unsupported-attribute at "<label for=\\"$c\\">',
@@ -553,8 +537,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#3712, #3001",
             reason: "simplifyOnCompare isn't applied to an answer's content, so 1+2x+x^2 and (x+1)^2 earn nothing; a label's for is an error",
             fails: [
-                "after step 8 (submit): $c.creditAchieved is",
-                "after step 12 (submit): $d.creditAchieved is",
                 'unexpected error cells-unsupported-attribute at "<label for=\\"$a\\">',
                 'unexpected error cells-unsupported-attribute at "<label for=\\"$b\\">',
                 'unexpected error cells-unsupported-attribute at "<label for=\\"$c\\">',
@@ -574,14 +556,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: 'an answer whose content is a <math splitSymbols="false"> is refused',
             fails: [
                 'unexpected error cells-unsupported at "<answer name=\\"a\\" splitSymbols=\\"false\\">',
-                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
-            ],
-        },
-        "reference/answer.mdx#f0172c7bca": {
-            ref: "#3700",
-            reason: "the content f() is refused: cells-bad-math",
-            fails: [
-                'unexpected error cells-bad-math at "<answer name=\\"ans\\" matchBlanks>',
                 "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
             ],
         },
@@ -624,7 +598,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#3712, #2995",
             reason: "simplifyOnCompare isn't applied to an award's content, so x^2+x+x+1 earns nothing; preselectChoice is an error",
             fails: [
-                "after step 8 (submit): $c.creditAchieved is",
                 'unexpected error cells-unsupported-attribute at "<choiceInput name=\\"simpOnComp\\"',
             ],
         },
@@ -636,14 +609,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 8 (submit): $b.creditAchieved is",
             ],
         },
-        "reference/award.mdx#c05e95d2fd": {
-            ref: "#3712",
-            reason: "simplifyOnCompare isn't applied to an award's content, so 1+2x+x^2 and (x+1)^2 earn nothing",
-            fails: [
-                "after step 8 (submit): $c.creditAchieved is",
-                "after step 12 (submit): $d.creditAchieved is",
-            ],
-        },
         "reference/award.mdx#d6386a438e": {
             ref: "#3668",
             reason: "an award whose content is a list is refused",
@@ -651,14 +616,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unsupported at "<answer name=\\"a\\">',
                 'unexpected error cells-unsupported at "<answer name=\\"b\\">',
                 'unexpected error cells-unsupported at "<answer name=\\"c\\">',
-                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
-            ],
-        },
-        "reference/award.mdx#ead431e993": {
-            ref: "#3700",
-            reason: "the award's content f() is refused: cells-bad-math",
-            fails: [
-                'unexpected error cells-bad-math at "<answer name=\\"ans\\">',
                 "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
             ],
         },
@@ -682,17 +639,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#3544",
             reason: "the value property shows as 0 or 1",
             fails: ["after the load: shows", "after step 1 (typeMath): shows"],
-        },
-        "reference/boolean.mdx#5075d916a1": {
-            ref: "#3535",
-            reason: "caseInsensitiveMatch is not read: an error, and TTKLP doesn't match",
-            fails: [
-                "after the load: shows",
-                "after step 1 (typeText): shows",
-                "after step 2 (typeText): shows",
-                "after step 3 (typeText): shows",
-                'unexpected error cells-unsupported-attribute at "<boolean caseInsensitiveMatch>',
-            ],
         },
         "reference/boolean.mdx#6c0999307b": {
             ref: "#3535",
@@ -1513,6 +1459,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#2995, #3640",
             reason: "forAnswer on a text input and caseInsensitiveMatch on an answer are unsupported: error boxes, and no submission",
             fails: [
+                'unexpected error doenet-e0102 at "$ans.submittedResponses"',
                 "after the load: shows",
                 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"c1\\" forAnswer=',
                 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"c2\\" forAnswer=',
@@ -1646,16 +1593,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 2 (submit): shows",
                 "after step 4 (submit): shows",
             ],
-        },
-        "reference/award.mdx#0bd2dbbee8": {
-            ref: "#3718",
-            reason: "an award of credit 0 that matches isn't awarded, so the feedback reading it doesn't show",
-            fails: ["after step 2 (submit): shows"],
-        },
-        "reference/award.mdx#4b45aeacf2": {
-            ref: "#3718",
-            reason: "an award of credit 0 that matches isn't awarded, so the feedback reading it doesn't show",
-            fails: ["after step 2 (submit): shows"],
         },
         "reference/award.mdx#5563d3bef2": {
             ref: "#2991",

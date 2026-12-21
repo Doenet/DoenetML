@@ -22,12 +22,12 @@
 //! refused, never left blank.
 
 use super::Planning;
+use crate::compile::ir::MathRead;
 use crate::compile::*;
 use crate::components::prop::{
     answer, award, boolean, boolean_input, choice, choice_input, math_input, response, text_input,
     when,
 };
-use crate::compile::ir::MathRead;
 use crate::limits::{MAX_CHOICES, MAX_VEC_IN};
 
 /// The most awards that may show feedback an answer joins the feedback of
@@ -302,14 +302,7 @@ impl<'a> Planning<'a> {
         let mut reads = Vec::with_capacity(forms.len());
         let awards: Vec<ElemId> = forms.iter().map(|f| f.e).collect();
         for (j, form) in forms.iter().enumerate() {
-            reads.push(self.plan_award(
-                t,
-                e,
-                el,
-                form,
-                &mut responses,
-                (&awards, j, credited),
-            )?);
+            reads.push(self.plan_award(t, e, el, form, &mut responses, (&awards, j, credited))?);
         }
         // The inputs written in it its awards read none of, a response
         // each too, after those (ANSWERS-1.2).
@@ -1327,7 +1320,10 @@ impl<'a> Planning<'a> {
                 fractionSatisfied: Source::own(holds),
                 creditAchieved: Source::computed(
                     OpSpec::Mul,
-                    vec![award::Props::PORTS.credit, award::Props::PORTS.fractionSatisfied],
+                    vec![
+                        award::Props::PORTS.credit,
+                        award::Props::PORTS.fractionSatisfied,
+                    ],
                 ),
                 awarded,
                 feedbackText: feedback.text,
@@ -1489,7 +1485,10 @@ impl<'a> Planning<'a> {
                     fractionSatisfied: Source::own(holds),
                     creditAchieved: Source::computed(
                         OpSpec::Mul,
-                        vec![award::Props::PORTS.credit, award::Props::PORTS.fractionSatisfied],
+                        vec![
+                            award::Props::PORTS.credit,
+                            award::Props::PORTS.fractionSatisfied,
+                        ],
                     ),
                     awarded,
                     feedbackText: feedback.text,
@@ -1630,7 +1629,10 @@ impl<'a> Planning<'a> {
             fractionSatisfied: Source::own(holds),
             creditAchieved: Source::computed(
                 OpSpec::Mul,
-                vec![award::Props::PORTS.credit, award::Props::PORTS.fractionSatisfied],
+                vec![
+                    award::Props::PORTS.credit,
+                    award::Props::PORTS.fractionSatisfied,
+                ],
             ),
             awarded,
             feedbackText: feedback.text,
