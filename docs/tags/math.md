@@ -196,7 +196,7 @@ subscript takes the letter just before it: `xy_uv` is `x y_u v`. `splitSymbols="
 word one symbol (`xy_uv` is `xy_{uv}`), in LaTeX too (`<math format="latex"
 splitSymbols="false">xyx</math>` is one symbol). It is written literally (TYPES-2.5). A math written
 inside another takes the outer math's `splitSymbols` unless it writes its own (INHERITANCE-1.8), and
-a text a math reads takes its `splitSymbols` too (VALUES-2.7). (On an extend: REFERENCES-2.4.)
+a text a math reads takes that math's `splitSymbols` too (VALUES-2.7). (On an extend: REFERENCES-2.4.)
 
 ```yaml case
 name: words split into letters unless splitSymbols is false
@@ -226,8 +226,8 @@ unless `functionSymbols` lists the letters that are, in their place (`functionSy
 and `h`, and not `f`). `referencesAreFunctionSymbols` lists references in the content whose values
 are function symbols there. `functionSymbols` is written literally (TYPES-2.5). A math written
 inside another takes the outer math's `functionSymbols` unless it writes its own (INHERITANCE-1.8),
-and a text a math reads takes its `functionSymbols` too (VALUES-2.7). (On an extend:
-REFERENCES-2.4.)
+and a text a math reads takes that math's `functionSymbols` too (VALUES-2.7). (On an
+extend: REFERENCES-2.4.)
 
 ```yaml case
 name: f and g are functions, unless functionSymbols says which letters are

@@ -456,20 +456,20 @@ steps:
       expect: { shows: "3 3 + x [3]" }
 ```
 
-### VALUES-2.7: a text read as math keeps its own notation, or else takes the reader's; in typeset math it is LaTeX as written
+### VALUES-2.7: a text read as math keeps its own notation, or else takes the reader's; in an `<m>`, `<me>` or `<md>` it is LaTeX as written
 
 **Rule.** A text read as math is parsed in its own notation when that is known: `isLatex`
 written on the `<text>` (true or false), or a value that is LaTeX by where it comes from, such as
 a `.latex` property. Otherwise it is just characters, read as if written at that place: inside
 `<math format="latex">`, as LaTeX. Only a written `format` or `isLatex` counts, not a default.
-Whatever its notation, it is read with the `splitSymbols` and `functionSymbols` of the math that
+It is read with the `splitSymbols` and `functionSymbols` of the math that
 reads it, its own or passed down to it (INHERITANCE-1.8). One text reference is one operand: in
 `<math>2$tt</math>` the text is parsed on its own. A write through the reference is stored in the
 notation it is read in.
 
 An `<m>`, `<me>` or `<md>` shows LaTeX and parses nothing, so a text there goes into its LaTeX as
 its characters, raw, with nothing escaped: a text `x^2` shows as x squared, and `\text{$t}` shows
-the text's words upright. A list there: LISTS-1.1.
+the text's words upright.
 
 **Examples.**
 | Written | Result |
@@ -482,7 +482,7 @@ the text's words upright. A list there: LISTS-1.1.
 | `<text name="t">abc</text><math splitSymbols="false">$t</math>` | the math is the one symbol `abc` |
 | `<text name="t">h(x)</text><math functionSymbols="h">$t</math>` | the math is `h` applied to `x`, `h(x)` |
 | `<text name="t">x^2</text><m>$t</m>` | the LaTeX is `x^2`: shows x squared |
-| `<text name="t">two words</text><m>\text{$t}</m>` | the LaTeX is `\text{two words}`: shows the words upright |
+| `<text name="t">two words</text><m>\text{$t}</m>` | shows the words upright |
 
 **Why.** Notation decides the value itself, unlike a display setting; keeping the source's
 notation means a value read and written back through the reference round-trips.
@@ -490,8 +490,8 @@ notation means a value read and written back through the reference round-trips.
 **Related.** VALUES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.8, LISTS-1.1.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
-plain text); #4048 (cells: a text in an `<m>`, `<me>` or `<md>` is wrapped in `\text{}`); #4049
-(both cores: a math's `splitSymbols` and `functionSymbols` don't apply to a text it reads).
+plain text); #4048 (the cells core wraps a text in an `<m>`, `<me>` or `<md>` in `\text{}`); #4049
+(neither core applies a math's `splitSymbols` and `functionSymbols` to a text it reads).
 
 **Cases.**
 
@@ -646,10 +646,53 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3473"
-        reason: "a math read with splitSymbols can't hold an evaluation: an error, and the math is ⟦⟧"
+        reason: "a math read with splitSymbols can't hold a math: cells-unsupported, and the math is ⟦⟧"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<math splitSymbols=\"false\"><math>$t</math></math>"'
+```
+
+```yaml case
+name: a text in an md goes into its LaTeX raw
+doenetML: <setup><text name="t">x^2</text></setup><md><mrow>$t</mrow></md>
+expect: { shows: "\\notag x^2" }
+expectedFailures:
+    cells:
+        ref: "#4048"
+        reason: "the text is wrapped in \\text{}: \\notag \\text{x^2}"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a text in an m is not escaped
+doenetML: <setup><text name="t">\frac{1}{2}</text></setup><p><m>$t</m></p>
+expect: { shows: "\\frac{1}{2}" }
+expectedFailures:
+    cells:
+        ref: "#4048"
+        reason: "the text is wrapped in \\text{}: \\text{\\frac{1}{2}}"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a text read in a math inside one with functionSymbols="h" is a function of h
+principle: INHERITANCE-1.8
+doenetML: <setup><text name="t">h(x)</text></setup><p><math functionSymbols="h"><math>$t</math></math></p>
+expect: { shows: h(x) }
+expectedFailures:
+    js:
+        ref: "#4049"
+        reason: "h is read as a variable, not a function: h x"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3473"
+        reason: "a math read with functionSymbols can't hold a math: cells-unsupported, and the math is ⟦⟧"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math functionSymbols=\"h\"><math>$t</math></math>"'
 ```
 
 ```yaml case
@@ -2219,13 +2262,13 @@ expectedFailures:
 
 ## Tier 3
 
-- **Migration.** A `<math>` with `splitSymbols` or `functionSymbols`, written or passed down, now
-  reads a text with them (VALUES-2.7, #4049), so what a 0.7 document shows can change: a text `abc`
-  in `<math splitSymbols="false">` was three symbols and is now one. The converter's note is item 2
-  of #2457.
 - **Whether a text operator keeps its input's known notation** (a `<substitute type="text">` of a
   `.latex` property) is not settled. Without that, a `<math>` with the default `format` reads such
   a substitute as plain text.
+- **Migration.** In 0.8 a `<math>` with `splitSymbols` or `functionSymbols`, written or passed
+  down, reads a text with them (VALUES-2.7, #4049); through 0.7 it read the text with the defaults,
+  so a text `abc` in `<math splitSymbols="false">` was three symbols and is one in 0.8. The
+  `v07-to-v08` converter (#2457, item 2) reports each such math and rewrites nothing.
 - **Census and structure assertions.** `copying/value_references.test.ts` (its census and
   `valueRefs(core)` assertions, `referentInfo`, `presentedComponentType`) and
   `copying/attribute_values.test.ts` (`componentType === "_ref"`, `isDrawn`, "what each attribute
