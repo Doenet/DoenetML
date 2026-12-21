@@ -301,10 +301,17 @@ expect:
 
 **Statement.** With `coprime`, two or more numbers drawn have no common factor greater than 1:
 the greatest common divisor of them all is 1, though two of them may share a factor (22, 24, 26,
-27). 1 has no factor, so 1 and 1 are coprime. It selects only positive whole numbers: a sequence
-with any other value is an error at load, however many are drawn; and when two or more are drawn,
-so are one whose values all share a factor and a single value other than 1 drawn with replacement
-(CHOICES-2.4, CHOICES-2.5). `coprime` does nothing when the
+27). 1 has no factor, so 1 and 1 are coprime. Whether `coprime` can be met is decided by the
+counts the load proves `numToSelect` can take (CHOICES-2.5). When some possible count is 2 or
+more, the values must be positive whole numbers and some combination of that count must have no
+common factor; otherwise the selection is an error at load in every variant and draws nothing, even
+in a variant whose count is 1. So a sequence with a value that isn't a positive whole number is an
+error, and so are one whose values all share a factor and a single value other than 1 drawn with
+replacement (CHOICES-2.4, CHOICES-2.5). When every possible count is 1 (`numToSelect` written as 1,
+left out, or computed but always 1), `coprime` does nothing as written: any value may be drawn, no
+range is an error, and it is a warning at `coprime`, the same in every variant (DIAGNOSTICS-2.8).
+Otherwise there is no diagnostic, and a variant that draws one number draws any value. What
+`coprime` gives is never decided as the reader works. `coprime` also does nothing when the
 selection isn't of numbers, or when `excludeCombinations` is written, which decides alone: then it
 is a warning at `coprime` (DIAGNOSTICS-2.8).
 
@@ -330,14 +337,86 @@ doenetML: |
     <p>a<selectFromSequence from="2.5" to="5.5" numToSelect="2" coprime/>b</p>
     <p>c<selectFromSequence from="2" step="4" length="4" numToSelect="2" coprime/>d</p>
     <p>e<selectFromSequence from="2" to="2" numToSelect="2" withReplacement coprime/>f</p>
-    <p>g<selectFromSequence from="0" to="3" coprime/>h</p>
 expect:
-    shows: "a⟦e0041⟧b c⟦e0042⟧d e⟦e0043⟧f g⟦e0041⟧h"
+    shows: "a⟦e0041⟧b c⟦e0042⟧d e⟦e0043⟧f"
     diagnostics:
         - { level: error, marks: '<selectFromSequence from="2.5" to="5.5" numToSelect="2" coprime/>', code: doenet-e0041 }
         - { level: error, marks: '<selectFromSequence from="2" step="4" length="4" numToSelect="2" coprime/>', code: doenet-e0042 }
         - { level: error, marks: '<selectFromSequence from="2" to="2" numToSelect="2" withReplacement coprime/>', code: doenet-e0043 }
-        - { level: error, marks: '<selectFromSequence from="0" to="3" coprime/>', code: doenet-e0041 }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: with one number drawn in every variant, coprime does nothing, a warning at it, and any value is drawn
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectFromSequence name="a" from="4" to="8" step="4" coprime/> <boolean>$a = 4 or $a = 8</boolean></p>
+    <p><selectFromSequence name="b" from="0" to="3" numToSelect="1" coprime/> <boolean>$b >= 0 and $b <= 3</boolean></p>
+    <p><selectFromSequence name="n" from="1" to="1"/> <selectFromSequence name="c" from="4" to="8" step="4" numToSelect="$n" coprime/> <boolean>$c = 4 or $c = 8</boolean></p>
+variants: [1, 2]
+expect:
+    shows: "«a» true «b» true 1 «c» true"
+    diagnostics:
+        - { level: warning, marks: coprime }
+        - { level: warning, marks: coprime }
+        - { level: warning, marks: coprime }
+expectedFailures:
+    js:
+        ref: "#3933"
+        reason: "each is an error at the whole tag, and draws nothing"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): no warning at "coprime"'
+            - 'after the load (variant 1): unexpected error doenet-e0042 at "<selectFromSequence name=\"a\"'
+            - 'after the load (variant 1): unexpected error doenet-e0041 at "<selectFromSequence name=\"b\"'
+            - 'after the load (variant 1): unexpected error doenet-e0042 at "<selectFromSequence name=\"c\"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): no warning at "coprime"'
+            - 'after the load (variant 2): unexpected error doenet-e0042 at "<selectFromSequence name=\"a\"'
+            - 'after the load (variant 2): unexpected error doenet-e0041 at "<selectFromSequence name=\"b\"'
+            - 'after the load (variant 2): unexpected error doenet-e0042 at "<selectFromSequence name=\"c\"'
+    cells:
+        ref: "#3933, #3012"
+        reason: "the first two are an error at the whole tag; a computed numToSelect is refused"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): no warning at "coprime"'
+            - 'after the load (variant 1): unexpected error cells-choice-domain at "<selectFromSequence name=\"a\"'
+            - 'after the load (variant 1): unexpected error cells-choice-domain at "<selectFromSequence name=\"b\"'
+            - 'after the load (variant 1): unexpected error cells-banned at "<selectFromSequence name=\"c\"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): no warning at "coprime"'
+            - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectFromSequence name=\"a\"'
+            - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectFromSequence name=\"b\"'
+            - 'after the load (variant 2): unexpected error cells-banned at "<selectFromSequence name=\"c\"'
+```
+
+```yaml case
+principle: CHOICES-2.5
+name: with a computed numToSelect, coprime is decided by every count it can take
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectFromSequence name="n" from="1" to="2"/></p>
+    <p>a<selectFromSequence from="4" to="8" step="4" numToSelect="$n" coprime/>b</p>
+    <p><selectFromSequence name="m" from="2" to="3" numToSelect="$n" coprime/> <boolean>$m[1] = 2 or $m[1] = 3</boolean></p>
+variants: [1, 2, 3, 4]
+expect:
+    shows: "«n» a⟦⟧b «m» true"
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence from="4" to="8" step="4" numToSelect="$n" coprime/>' }
+expectedFailures:
+    cells:
+        ref: "#3012"
+        reason: "a computed numToSelect is refused, so the selection that could be made is an error box too"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-banned at "<selectFromSequence name=\"m\"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-banned at "<selectFromSequence name=\"m\"'
+            - "after the load (variant 3): shows"
+            - 'after the load (variant 3): unexpected error cells-banned at "<selectFromSequence name=\"m\"'
+            - "after the load (variant 4): shows"
+            - 'after the load (variant 4): unexpected error cells-banned at "<selectFromSequence name=\"m\"'
 ```
 
 ```yaml case
