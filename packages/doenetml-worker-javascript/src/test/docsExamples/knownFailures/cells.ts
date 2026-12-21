@@ -617,10 +617,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2996",
         reason: "cells-unsupported-attribute: attribute 'parseScientificNotation' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/ol.mdx#c5977a886f": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'level' is not supported on <ol> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/orbitalDiagram.mdx#69472d0782": {
         ref: "#2974",
         reason: "doenet-e0002: unsupported tag <orbitalDiagram>",
@@ -717,10 +713,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/ref.mdx#989fb296a7": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'createButton' is not supported on <ref> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/regionBetweenCurveXAxis.mdx#90db25ada7": {
         ref: "#2959",
         reason: "doenet-e0002: unsupported tag <regionBetweenCurveXAxis>",
@@ -788,14 +780,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/slider.mdx#40b9f3cf53": {
         ref: "#2997",
         reason: "cells-unsupported-attribute: attribute 'width' is not supported on <slider> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/slider.mdx#4fe1e91c88": {
-        ref: "#2997",
-        reason: "cells-unsupported-attribute: attribute 'showTicks' is not supported on <slider> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/slider.mdx#63af5e809a": {
-        ref: "#2997",
-        reason: "cells-unsupported-attribute: attribute 'showValue' is not supported on <slider> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/slider.mdx#d7d8be56ec": {
         ref: "#2997",
@@ -897,10 +881,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'circ' has no prop 'styleNumber'",
     },
-    "reference/ul.mdx#e4c8bddeb9": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'level' is not supported on <ul> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/updateValue.mdx#26876ad457": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <updateValue> in this core: nothing reads it, so the tag is made without it",
@@ -952,10 +932,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "tutorials/introdTutorial/iT1-8-domains.mdx#6b45a5e04a": {
         ref: "#2998",
         reason: "cells-unsupported-attribute: attribute 'derivVariables' is not supported on <derivative> in this core: nothing reads it, so the tag is made without it",
-    },
-    "tutorials/introdTutorial/iT1-9-sliders.mdx#96dd680786": {
-        ref: "#2997",
-        reason: "cells-unsupported-attribute: attribute 'showValue' is not supported on <slider> in this core: nothing reads it, so the tag is made without it",
     },
     "tutorials/quickStart/quickStart-1.mdx#58a7e7550d": {
         ref: "#3002",
