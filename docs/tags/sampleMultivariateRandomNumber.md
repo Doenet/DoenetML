@@ -64,7 +64,7 @@ steps:
       expect: { shows: "«a», «b», «c» |«b»| true" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-sampler-reload-variant"
+        ref: "#3908"
         reason: "a reload in a variant other than the first brings back the first variant's draws"
         fails:
             - "after step 1 (reload) (variant 2): shows"
@@ -85,7 +85,7 @@ variants: [1, 2, 3]
 expect: { shows: "5, 3, 2 0, 0, 0 «a», 0, «b» 3 true" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-sampler-reload-variant"
+        ref: "#3908"
         reason: "a reload in a variant other than the first brings back the first variant's draws"
         fails:
             - "after a save and reload (variant 2): <p>"
@@ -125,7 +125,7 @@ expect:
         - { ref: "$s.variances[3]", value: 0.4266666666666667 }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-list-property-first-entry"
+        ref: "#3913"
         reason: "$s.means and $s.variances show only their first entry"
         fails:
             - "after the load: m shows"
@@ -140,7 +140,7 @@ doenetML: |
 expect: { shows: "0, 0|0, 0|0, 0 1, 0|1, 0|0, 0" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-list-property-first-entry"
+        ref: "#3913"
         reason: "$z.means and the others show only their first entry"
         fails:
             - "after the load: shows"
@@ -209,7 +209,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#NEW-cells-multivariate-sampler-no-warning"
+        ref: "#3914"
         reason: "no warning, and NaN for each category (#3075)"
         fails:
             - "after the load: shows"
@@ -260,7 +260,7 @@ expectedFailures:
             - "after step 1 (click): shows"
             - "after step 2 (reload): shows"
     cells:
-        ref: "#NEW-cells-multivariate-sampler-no-warning"
+        ref: "#3914"
         reason: "no warning, NaN for each category (#3075), and no resample action (#3011)"
         fails:
             - "after the load: shows"
@@ -295,7 +295,7 @@ expect:
           code: doenet-w0135
 expectedFailures:
     cells:
-        ref: "#NEW-cells-list-property-first-entry"
+        ref: "#3913"
         reason: "$s.means of no categories stops the core"
         fails:
             - "does not load: RuntimeError: unreachable: The cells core stopped"
@@ -312,7 +312,7 @@ expect:
           code: doenet-w0135
 expectedFailures:
     cells:
-        ref: "#NEW-cells-multivariate-sampler-no-warning"
+        ref: "#3914"
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<sampleMultivariateRandomNumber name=\"s\"'

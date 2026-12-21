@@ -110,7 +110,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/sampleMultivariateRandomNumber.mdx#a4b3ebbbaa": {
-            ref: "#NEW-cells-list-property-first-entry, #3011",
+            ref: "#3913, #3011",
             reason: "$draw.means and $draw.variances show only their first entry, and the resample button isn't drawn, with a warning",
             fails: [
                 "after the load: shows",

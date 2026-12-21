@@ -1037,7 +1037,7 @@ doenetML: <tally name="t">1 3 1</tally><p>$t.categories</p>
 expect: { shows: "2, 1 1, 3" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3913"
         reason: "`$t.categories` shows only the first category"
         fails:
             - "after the load: shows"

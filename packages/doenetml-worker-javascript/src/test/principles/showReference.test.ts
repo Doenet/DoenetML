@@ -107,12 +107,23 @@ function describeShown(shown: HeadlessReferenceShown): Read {
 }
 
 /**
+ * Whether `doenetML` holds a sampler (`<sampleRandomNumbers>`,
+ * `<samplePrimeNumbers>`, `<sampleMultivariateRandomNumber>`, …), which may
+ * draw afresh on each load and when resampled: two loads of it, asked about
+ * or not, need not show the same draws, so it can't be compared with itself.
+ */
+function drawsAfresh(doenetML: string): boolean {
+    return /<sample[A-Z]/.test(doenetML);
+}
+
+/**
  * Run `c`'s steps on four cores of the JavaScript core, after the load and
  * after each step reading each reference check by `showReference` on the
  * case's own document, by the `<setup>` route, and drawn, and give every
  * difference, by `${when}: ${ref} at ${at}`, and the number of checks read.
  * The fourth is the case's document never asked about: the one asked about
- * must show, save and report what it does (`${when}: the document`).
+ * must show, save and report what it does (`${when}: the document`), unless
+ * the document holds a sampler (`drawsAfresh`).
  */
 async function compareRoutes(
     c: RunnableCase,
@@ -153,7 +164,10 @@ async function compareRoutes(
                 await seen(cores.plain),
                 await seen(cores.untouched),
             ];
-            if (JSON.stringify(asked) !== JSON.stringify(untouched)) {
+            if (
+                !drawsAfresh(doenetML) &&
+                JSON.stringify(asked) !== JSON.stringify(untouched)
+            ) {
                 differences.set(
                     `${when}${v}: the document`,
                     `asked about, it is ${JSON.stringify(asked)}; never asked, ${JSON.stringify(untouched)}`,

@@ -55,7 +55,7 @@ expect:
         - { ref: $c.mean, value: -4.5 }
 expectedFailures:
     cells:
-        ref: "#3011"
+        ref: "#3908"
         reason: "a reload in a variant other than 1 brings back variant 1's draw of a single sample"
         fails:
             - "after a save and reload (variant 2): <p>"
@@ -225,7 +225,7 @@ expect:
     shows: "«a» «b» -4, 6 | 1, 4 | 1, 2 | 1, 3 1, 2 | 1, 4 | 1"
 expectedFailures:
     cells:
-        ref: "#NEW-mixture-parameter-props"
+        ref: "#3915"
         reason: "a sampler has no means, standardDeviations, variances or weights property: an error at each reference"
         fails:
             - "after the load: shows"
@@ -338,7 +338,7 @@ expect:
         - { ref: $s.standardDeviation, value: 0.7947194142390263 }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-sampler-reload-variant"
+        ref: "#3908"
         reason: "a reload restores variant 1's draws, not the variant's"
         fails:
             - "after a save and reload (variant 2): <p>"
@@ -418,7 +418,7 @@ expect:
         - { ref: $s.standardDeviation, value: 1.449137674618944 }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-sampler-reload-variant"
+        ref: "#3908"
         reason: "a reload restores variant 1's draws, not the variant's"
         fails:
             - "after a save and reload (variant 2): <p>"
@@ -440,7 +440,7 @@ expect:
         - { ref: $s.probability, value: 0.5 }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-sampler-reload-variant"
+        ref: "#3908"
         reason: "a reload restores variant 1's draws, not the variant's"
         fails:
             - "after a save and reload (variant 2): <p>"
@@ -506,7 +506,7 @@ expect:
         - { ref: $s.standardDeviation, value: 2 }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-sampler-reload-variant"
+        ref: "#3908"
         reason: "a reload restores variant 1's draws, not the variant's"
         fails:
             - "after a save and reload (variant 2): <p>"
@@ -648,7 +648,7 @@ expect:
         - { ref: $e.variance, value: 0 }
 expectedFailures:
     cells:
-        ref: "#NEW-lognormal-extreme-moments"
+        ref: "#3916"
         reason: "a spread whose square underflows or overflows, or a center whose double overflows, gives NaN draws and moments"
         fails:
             - "after the load: shows"
@@ -904,7 +904,7 @@ expect:
         - { ref: $s.mean, value: 4 }
 expectedFailures:
     cells:
-        ref: "#3011"
+        ref: "#3908"
         reason: "a reload in a variant other than 1 brings back variant 1's draws"
         fails:
             - "after a save and reload (variant 2): <p>"
@@ -934,7 +934,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#NEW-sampler-count-past-exact"
+        ref: "#3917"
         reason: "a count of 1e16 or 1e308 draws nothing with no warning, and each value shows NaN (#3075)"
         fails:
             - "after the load: shows"

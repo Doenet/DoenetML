@@ -3248,7 +3248,7 @@ doenetML: |
 expect: { shows: "12.3 12.0 12.346" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-sampler-display-settings"
+        ref: "#3920"
         reason: "the number takes the default display settings: 12.35 12 12.35"
         fails:
             - "after the load: shows"

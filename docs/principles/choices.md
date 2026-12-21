@@ -260,7 +260,7 @@ steps:
       expect: { shows: "|«a»| |«b»|" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-sampler-reload-variant"
+        ref: "#3908"
         reason: "a reload restores variant 1's draws, not the variant's"
         fails:
             - "after step 1 (reload) (variant 2): shows"
@@ -483,7 +483,7 @@ expect:
         - { level: error, marks: logStandardDeviation="$sd", code: doenet-e0070 }
 expectedFailures:
     js:
-        ref: "#NEW-select-each-parameter-error"
+        ref: "#3919"
         reason: "only the first parameter that reads an input is an error"
         fails:
             - 'after the load: no error at "logStandardDeviation=\"$sd\""'
@@ -815,13 +815,13 @@ expect:
           code: doenet-w0127
 expectedFailures:
     js:
-        ref: "#NEW-select-random-unusable"
+        ref: "#3918"
         reason: "it shows NaN for each pick before the error box"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
     cells:
-        ref: "#NEW-select-random-unusable"
+        ref: "#3918"
         reason: "a warning, not an error, and it shows NaN for each pick"
         fails:
             - "after the load (variant 1): shows"
