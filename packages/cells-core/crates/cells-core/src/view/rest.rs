@@ -548,7 +548,15 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .link_target(c)
         .and_then(|t| r.id_of(t))
         .map_or(Value::Null, Value::from);
-    props([("url", url), ("targetId", target)])
+    props([
+        ("url", url),
+        ("targetId", target),
+        // Drawn as a button (#3350).
+        (
+            "createButton",
+            super::graph::flag_or(r.doc, c, "createButton", false).into(),
+        ),
+    ])
 }
 
 /// The contracts of the rest of the types, by tag.

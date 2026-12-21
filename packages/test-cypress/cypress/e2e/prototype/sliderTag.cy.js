@@ -6,9 +6,8 @@
  * `DoenetViewer`'s, `#s`, holds the index of its value. A drag is the range
  * input's `input` event, as in the original.
  *
- * The prototype's slider has no tick labels, no previous and next
- * controls, and no items other than numbers from `from` to `to` by `step`
- * (#3348): those cases are recorded known failures.
+ * The prototype's slider has no items other than numbers from `from` to
+ * `to` by `step` (#3348): those cases are recorded known failures.
  *
  * The original's "enter x, ignored" step is its own known failure here
  * (#3972), so the rest of its case still runs.
@@ -165,47 +164,37 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#s").should("contain.text", "1");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype's slider has no tick labels",
-        "change by clicking tick label",
-        () => {
-            loadPrototype(`
+    it("change by clicking tick label", () => {
+        loadPrototype(`
   <slider name="s" />
   <p>Value: <number name="sv">$s</number></p>
-    `);
+`);
 
-            cy.get("#sv").should("have.text", "0");
-            cy.get("#s-datalist option:nth-child(3)").click();
-            cy.get("#sv").should("have.text", "2");
-            cy.get("#s_input").should("have.value", "2");
-        },
-    );
+        cy.get("#sv").should("have.text", "0");
+        cy.get("#s-datalist option:nth-child(3)").click();
+        cy.get("#sv").should("have.text", "2");
+        cy.get("#s_input").should("have.value", "2");
+    });
 
-    knownFailure(
-        "#3348",
-        "the prototype's slider has no previous and next controls",
-        "show controls",
-        () => {
-            loadPrototype(`
+    it("show controls", () => {
+        loadPrototype(`
   <slider name="s" showControls />
   <p>Value: <number name="sv">$s</number></p>
-    `);
+`);
 
-            cy.get("#sv").should("have.text", "0");
-            cy.get("#s-prevbutton").should("be.disabled");
-            cy.get("#s-nextbutton").should("not.be.disabled");
+        cy.get("#sv").should("have.text", "0");
+        cy.get("#s-prevbutton").should("be.disabled");
+        cy.get("#s-nextbutton").should("not.be.disabled");
 
-            cy.get("#s-nextbutton").click();
-            cy.get("#sv").should("have.text", "1");
-            cy.get("#s_input").should("have.value", "1");
-            cy.get("#s-prevbutton").should("not.be.disabled");
+        cy.get("#s-nextbutton").click();
+        cy.get("#sv").should("have.text", "1");
+        cy.get("#s_input").should("have.value", "1");
+        cy.get("#s-prevbutton").should("not.be.disabled");
 
-            cy.get("#s-prevbutton").click();
-            cy.get("#sv").should("have.text", "0");
-            cy.get("#s-prevbutton").should("be.disabled");
-        },
-    );
+        cy.get("#s-prevbutton").click();
+        cy.get("#sv").should("have.text", "0");
+        cy.get("#s-prevbutton").should("be.disabled");
+    });
 
     it("slider handle snaps to core-constrained", () => {
         loadPrototype(`

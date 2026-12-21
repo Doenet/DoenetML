@@ -72,6 +72,18 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("value", r.num(c, "value").into()),
     ]);
     presentation(r, c, &mut out);
+    // How it is drawn (#3348): ticks and their labels, previous and next
+    // buttons, and its value beside it, by the current core's defaults.
+    for (name, fallback) in [
+        ("showTicks", true),
+        ("showControls", false),
+        ("showValue", true),
+    ] {
+        out.insert(
+            name.into(),
+            super::graph::flag_or(r.doc, c, name, fallback).into(),
+        );
+    }
     out
 }
 

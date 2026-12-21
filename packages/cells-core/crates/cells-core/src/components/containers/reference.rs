@@ -26,6 +26,8 @@ component! {
         activityId: by_planner { text },
         activityUrlPostfix: by_planner { text },
     }
+    // Drawn as a button rather than a link (#3350).
+    presentation { createButton }
     attributes {
         to: Link,
     }

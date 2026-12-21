@@ -1,6 +1,0 @@
-{
-    "reference/ref.mdx#989fb296a7": {
-        "ref": "#3001",
-        "reason": "cells-unsupported-attribute: attribute 'createButton' is not supported on <ref> in this core: nothing reads it, so the tag is made without it"
-    }
-}
