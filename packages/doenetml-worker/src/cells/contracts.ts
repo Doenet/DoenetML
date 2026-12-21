@@ -1694,10 +1694,11 @@ export const CONTRACTS: Record<string, Contract> = {
                 // them (a screen reader's announcements, typing to find
                 // one), and its placeholder shows while none is chosen.
                 // The core's text of each, until it marks a choice's
-                // `text` rendered for the bridge to read.
-                choiceTexts: choices.map((k) =>
-                    r.table.core.component_text(k).trim(),
-                ),
+                // `text` rendered for the bridge to read, in the order
+                // shown, as its choices are sent (#3307).
+                choiceTexts: (
+                    shownItems(r.table, c, (cell) => r.cell(cell)) ?? choices
+                ).map((k) => r.table.core.component_text(k).trim()),
                 placeHolder: r.table.attr(c, "placeHolder") ?? "",
                 // Its choices are sent as shown (`shownItems`, #3307), so
                 // the order drawn is theirs; `selectedIndices` are places

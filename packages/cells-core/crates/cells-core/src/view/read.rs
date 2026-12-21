@@ -32,6 +32,20 @@ pub(crate) struct Reader<'d> {
     /// Whether the element is drawn in a graph: it takes its in-graph
     /// props (the bridge's `inGraph`).
     pub(crate) in_graph: bool,
+    /// What is being typed into the element, a math input (#3359), as
+    /// [`View::type_latex`](super::View::type_latex) recorded it.
+    pub(crate) typed: Option<TypedLatex>,
+}
+
+/// LaTeX typed into a math input and not yet entered (#3359): what was
+/// typed, the expression the core parsed it to, and the input's expression
+/// it was typed over. It shows while the input still holds that
+/// expression, so MathQuill is not rewritten under the cursor.
+#[derive(Clone, Debug)]
+pub(crate) struct TypedLatex {
+    pub(crate) latex: String,
+    pub(crate) handle: f64,
+    pub(crate) base: f64,
 }
 
 impl<'d> Reader<'d> {
@@ -48,6 +62,7 @@ impl<'d> Reader<'d> {
             seen: HashSet::new(),
             refs: Vec::new(),
             in_graph: false,
+            typed: None,
         }
     }
 

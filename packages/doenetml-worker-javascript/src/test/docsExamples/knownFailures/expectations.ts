@@ -71,14 +71,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
-        "reference/answer.mdx#93bc6f4979": {
-            ref: "#3690",
-            reason: "the choices are drawn in written order but chosen by the shuffled one",
-            fails: [
-                "after step 2 (submit): $a.creditAchieved is",
-                "after step 4 (submit): $a.creditAchieved is",
-            ],
-        },
         "reference/answer.mdx#809bd81c43": {
             ref: "#3760",
             reason: "displayDigitsForCreditAchieved is cells-unsupported-attribute: the credit shows 0.333",

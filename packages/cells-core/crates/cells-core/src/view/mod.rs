@@ -124,6 +124,10 @@ pub struct View {
     html_id_of: Vec<Option<String>>,
     /// The opaque html ids handed out, for the life of the view.
     opaque: ids::Opaque,
+    /// What is being typed into each math input (#3359), and the inputs
+    /// whose typing changed since the last tick, described again at it.
+    typed: HashMap<CompIdx, read::TypedLatex>,
+    typed_changed: Vec<CompIdx>,
 }
 
 impl View {
@@ -207,6 +211,30 @@ impl View {
         }
     }
 
+    /// Record LaTeX typed into math input `c` and not yet entered (#3359):
+    /// `latex` as typed, `handle` the expression the core parsed it to, and
+    /// `base` the input's expression it was typed over; `None` once
+    /// entered. The input is described again at the next tick, which shows
+    /// what was typed while the input still holds `base`.
+    pub fn type_latex(&mut self, c: CompIdx, typed: Option<(String, f64, f64)>) {
+        match typed {
+            Some((latex, handle, base)) => {
+                self.typed.insert(
+                    c,
+                    read::TypedLatex {
+                        latex,
+                        handle,
+                        base,
+                    },
+                );
+            }
+            None => {
+                self.typed.remove(&c);
+            }
+        }
+        self.typed_changed.push(c);
+    }
+
     /// What a tick changed in what the viewer was sent: the elements that
     /// read a changed cell, or after a rebuild every element, described
     /// again and compared with what was sent.
@@ -222,6 +250,9 @@ impl View {
                 .into_iter()
                 .map(|(id, e)| (id, Some(e)))
                 .collect();
+            // A rebuild renumbers the components: what was typed is let go.
+            self.typed.clear();
+            self.typed_changed.clear();
             self.comp_by_id.clear();
             self.readers.clear();
             self.deps.clear();
@@ -238,6 +269,11 @@ impl View {
         } else {
             self.before = Some(BTreeMap::new());
             let mut affected: Vec<u32> = shown_at;
+            // What is typed shows in an element already sent; one not
+            // shown (in a hidden iteration) is described when it is.
+            for c in std::mem::take(&mut self.typed_changed) {
+                affected.extend(self.id_of(c).filter(|id| self.sent.contains_key(id)));
+            }
             for cell in &tick.changed {
                 if let Some(ids) = self.readers.get(cell) {
                     affected.extend(ids.iter().copied());
