@@ -408,16 +408,16 @@ impl Core {
     }
 
     pub fn comp_name_ptr(&self) -> *const u32 {
-        StrId::as_u32s(&self.doc.components.name).as_ptr()
+        StrId::u32_ptr(&self.doc.components.name)
     }
     pub fn comp_parent_ptr(&self) -> *const u32 {
-        CompIdx::as_u32s(&self.doc.components.parent).as_ptr()
+        CompIdx::u32_ptr(&self.doc.components.parent)
     }
     pub fn comp_prop_base_ptr(&self) -> *const u32 {
         self.doc.components.prop_base.as_ptr()
     }
     pub fn prop_cells_ptr(&self) -> *const u32 {
-        CellIdx::as_u32s(&self.doc.components.prop_cells).as_ptr()
+        CellIdx::u32_ptr(&self.doc.components.prop_cells)
     }
     pub fn prop_cells_len(&self) -> usize {
         self.doc.components.prop_cells.len()
@@ -438,14 +438,14 @@ impl Core {
     }
     /// Stable identity across rebuilds: DAST node (NONE if synthesized) and scope.
     pub fn comp_node_ptr(&self) -> *const u32 {
-        NodeId::as_u32s(&self.doc.components.dast_node).as_ptr()
+        NodeId::u32_ptr(&self.doc.components.dast_node)
     }
     pub fn comp_scope_ptr(&self) -> *const u32 {
-        ScopeId::as_u32s(&self.doc.components.scope).as_ptr()
+        ScopeId::u32_ptr(&self.doc.components.scope)
     }
     /// The component each one is a reference to, or `u32::MAX`.
     pub fn comp_referent_ptr(&self) -> *const u32 {
-        CompIdx::as_u32s(&self.doc.components.referent).as_ptr()
+        CompIdx::u32_ptr(&self.doc.components.referent)
     }
     /// String table: `n_strings + 1` offsets into the UTF-8 byte blob.
     pub fn string_offsets_ptr(&self) -> *const u32 {
