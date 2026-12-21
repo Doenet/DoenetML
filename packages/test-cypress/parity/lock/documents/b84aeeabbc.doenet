@@ -1,0 +1,6 @@
+<!-- from tags/answer.md:7743 -->
+<answer name="a">x</answer>
+<answer name="b" maxNumAttempts="5">x</answer>
+<updateValue name="uv" target="$a.maxNumAttempts" newValue="2.5" type="number"/>
+<updateValue name="uvb" target="$b.maxNumAttempts" newValue="2.5" type="number"/>
+<p>$a.maxNumAttempts $a.numAttemptsLeft | $b.maxNumAttempts $b.numAttemptsLeft</p>

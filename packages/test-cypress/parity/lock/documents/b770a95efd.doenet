@@ -1,0 +1,15 @@
+<!-- from docs/guides/accessible-activities.mdx:179 -->
+<tabular>
+  <row header>
+    <cell>Function</cell>
+    <cell>Derivative</cell>
+  </row>
+  <row>
+    <cell><m>x^2</m></cell>
+    <cell><m>2x</m></cell>
+  </row>
+  <row>
+    <cell><m>\sin x</m></cell>
+    <cell><m>\cos x</m></cell>
+  </row>
+</tabular>
