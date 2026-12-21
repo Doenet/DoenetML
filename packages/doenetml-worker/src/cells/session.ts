@@ -8,6 +8,8 @@
  * (`./worker.ts`) serves the renderer through one.
  */
 import type { LocaleData } from "@doenet/i18n";
+import { resolveWasmInput } from "../wasmLoading";
+import { CELLS_WASM_FILE_NAME } from "../../../doenetml-core/src/cells/bridge/loadCellsCore";
 import type { DastRoot } from "@doenet/parser";
 import type {
     ActionResponse,
@@ -97,7 +99,11 @@ export type CellsVariant = {
  * have no parser (`CellsDocument._parse`). */
 let handlePromise: Promise<CellsCoreHandle> | undefined;
 function theCore(): Promise<CellsCoreHandle> {
-    return (handlePromise ??= cellsCoreHandle());
+    // The wasm beside the worker's script, found as the Rust core's is
+    // (`../wasmLoading.ts`), when nothing loaded it first.
+    return (handlePromise ??= cellsCoreHandle(() =>
+        resolveWasmInput(CELLS_WASM_FILE_NAME),
+    ));
 }
 
 /** A call's flat-DAST diff as a renderer action's updates. */
