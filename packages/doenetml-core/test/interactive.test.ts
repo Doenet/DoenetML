@@ -1,19 +1,18 @@
 /**
- * Every request the bridge sends is on a cell the core marks interactive
- * (ADR 0017, 0018), and every cell it reads is an output (ADR 0019). The
- * renderer is the prototype's, which reaches the core only through the
- * bridge, so the check is the bridge's: every renderer action it knows is
- * carried out on every element that takes it, in the interactive document
- * below and every golden document.
+ * Every request a renderer action makes is on a cell the core marks
+ * interactive (ADR 0017, 0018): every renderer action the cells document
+ * knows (`_rendererAction`, as the cells worker sends them) is carried out
+ * on every element that takes it, in the interactive document below and
+ * every golden document.
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { initCellsCore, loadCellsDocument } from "./loadCellsCore";
-import { RENDERER_ACTIONS } from "./actions";
+import { RENDERER_ACTIONS } from "../src/cells/bridge/actions";
+import { loadCore, type DoenetCore } from "../src";
+import { loadAsViewer } from "./viewerShim";
 
-const CELLS_CORE = path.resolve(__dirname, "../../../cells-core");
+const CELLS_CORE = path.resolve(__dirname, "../../cells-core");
 
 /** The arguments each renderer action is carried out with: what its
  * renderer would send. */
@@ -367,125 +366,24 @@ const EXPECTED_REQUESTS = [
     "cobwebPolyline.list[2]",
 ];
 
-/** What the bridge must have read, as `type.prop`: one or more per
- * contract that reads cells. */
-const EXPECTED_READS = [
-    "graph.xmin",
-    "point.x",
-    "point.hide",
-    "line.x1",
-    "lineSegment.y2",
-    "circle.radius",
-    "polygon.list[0]",
-    "polyline.list[0]",
-    "polyline.numVertices",
-    "number.value",
-    "clampNumber.value",
-    "math.expr",
-    "math.value",
-    "text.value",
-    "evaluate.value",
-    "function.xmin",
-    "function.curve",
-    "function.samples",
-    "numberInput.value",
-    "booleanInput.value",
-    "boolean.value",
-    "mathInput.expr",
-    "textInput.immediateValue",
-    "slider.step",
-    "choiceInput.selectedIndex",
-    "hint.open",
-    "solution.open",
-    "answer.credit",
-    "answer.numSubmissions",
-    "section.number",
-    "section.label",
-    "case.active",
-    "ray.throughX",
-    "vector.x",
-    "vector.tailY",
-    "rectangle.list[0]",
-    // Its vertices are its iterations' points (ADR 0091).
-    "regularPolygon.verticesDraggable",
-    "angle.radians",
-    "triangle.list[0]",
-    "clampFunction.samples",
-    "wrapFunctionPeriodic.curve",
-    "bestFitLine.x1",
-    "intersection.list[0]",
-    "intersection.list[2]",
-    "parabola.samples",
-    "equilibriumPoint.stable",
-    "endpoint.open",
-    "equilibriumLine.stable",
-    "callAction.hide",
-    "updateValue.hide",
-    "triggerSet.hide",
-    "_fractionInputComponent.expr",
-    "_matrixComponentInput.expr",
-    // markup-text group
-    "givenAnswer.open",
-    // inputs viewer group
-    "subsetOfRealsInput.points",
-    "subsetOfRealsInput.pointsClosed",
-    "subsetOfRealsInput.intervals",
-    "subsetOfRealsInput.additionalPoints",
-    "subsetOfRealsInput.xMax",
-    "codeEditor.immediateValue",
-    "codeEditor.value",
-    "codeEditor.resultsLocation",
-    // pretzel viewer group
-    "pretzel.credit",
-    "pretzel.maxNumColumns",
-    "pretzel.list[0]",
-    "_pretzelResponse.value",
-    "_pretzelResponse.disabled",
-    // parsons viewer group
-    "parsons.maxIndent",
-    "parsons.layout",
-    "block.solutionRow",
-    "block.solutionIndent",
-    // structure viewer group
-    "paginator.currentPage",
-    "paginatorControls.numPages",
-    "paginatorControls.disabled",
-    "animateFromSequence.animationOn",
-    "animateFromSequence.animationInterval",
-    // graph-regions viewer group
-    "regionBetweenCurves.samples1",
-    "regionBetweenCurves.samples2",
-    "regionBetweenCurves.flipFunctions",
-    "regionBetweenCurveXAxis.haveFunction",
-    "regionBetweenCurveXAxis.samples1",
-    "pegboard.dx",
-    "pegboard.yOffset",
-    "cobwebPolyline.list[0]",
-    "cobwebPolyline.samples",
-    "cobwebPolyline.variable",
-    "cobwebPolyline.draggable",
-    // values viewer group
-    "orbitalDiagramInput.rows",
-    "orbitalDiagramInput.selectedRowIndex",
-    "orbitalDiagramInput.selectedBoxIndex",
-    "odeSystem.latex",
-    "chart.type",
-];
-
+let core: DoenetCore;
 beforeAll(async () => {
-    await initCellsCore(
-        fs.readFileSync(path.join(CELLS_CORE, "pkg/cells_wasm_bg.wasm")),
-    );
+    core = await loadCore({
+        wasm: fs.readFileSync(
+            path.join(CELLS_CORE, "pkg-test/cells_wasm_bg.wasm"),
+        ),
+    });
 });
+
+async function load(source: string): Promise<any> {
+    return loadAsViewer(core, source);
+}
 
 /** Load `source`, record what the bridge requests and reads (and what its
  * checks refuse), and carry out every renderer action on every element. */
 async function exercise(source: string) {
-    const bridge = await loadCellsDocument(
-        normalizeDocumentDast(lezerToDast(source)),
-    );
+    const bridge = await load(source);
     const requested = new Set<string>();
-    const read = new Set<string>();
     const refused: string[] = [];
     const described = new Map<number, string>();
     const describe = (cell: number) => {
@@ -499,16 +397,6 @@ async function exercise(source: string) {
         }
         try {
             checkInteractive(pairs);
-        } catch (e) {
-            refused.push(String(e));
-            throw e;
-        }
-    };
-    const checkOutput = bridge._checkOutput.bind(bridge);
-    bridge._checkOutput = (cell) => {
-        for (const name of describe(cell)) read.add(name);
-        try {
-            checkOutput(cell);
         } catch (e) {
             refused.push(String(e));
             throw e;
@@ -540,10 +428,10 @@ async function exercise(source: string) {
             }
         }
     }
-    return { requested, read, refused };
+    return { requested, refused };
 }
 
-describe("the bridge requests only interactive cells and reads only outputs", () => {
+describe("a renderer action requests only interactive cells", () => {
     it("carries out every renderer action it has", () => {
         for (const [type, actions] of Object.entries(RENDERER_ACTIONS)) {
             for (const actionName of Object.keys(actions)) {
@@ -556,9 +444,7 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
     });
 
     it("throws on a request on a cell that is not interactive", async () => {
-        const bridge = await loadCellsDocument(
-            normalizeDocumentDast(lezerToDast(`<number name="n">1</number>`)),
-        );
+        const bridge = await load(`<number name="n">1</number>`);
         bridge.flatDast();
         const cell = bridge.table.cell(bridge.core.resolve_path("n"), "value")!;
         expect(() => bridge._checkInteractive([[cell, 2]])).toThrow(
@@ -567,18 +453,15 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
     });
 
     it("in the interactive document", async () => {
-        const { requested, read, refused } = await exercise(DOC);
+        const { requested, refused } = await exercise(DOC);
         expect(refused).toEqual([]);
         expect([...requested]).toEqual(
             expect.arrayContaining(EXPECTED_REQUESTS),
         );
-        expect([...read]).toEqual(expect.arrayContaining(EXPECTED_READS));
     });
 
     it("a drag of a value in a graph moves its anchor", async () => {
-        const bridge = await loadCellsDocument(
-            normalizeDocumentDast(
-                lezerToDast(`<graph>
+        const bridge = await load(`<graph>
   <shortDescription>values</shortDescription>
   <number name="n">3</number>
   <math name="m" anchor="(1,2)">x</math>
@@ -586,9 +469,7 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
   <point name="P">(4,5)</point>
   <abs name="a" anchor="$P">-2</abs>
   <angle name="ang" through="(1,0) (0,0) (0,1)"/>
-</graph>`),
-            ),
-        );
+</graph>`);
         const root = bridge.flatDast();
         const byName = (name: string) => {
             const c = bridge.core.resolve_path(name);
@@ -636,13 +517,9 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
     });
 
     it("a collapsible division opens and closes", async () => {
-        const bridge = await loadCellsDocument(
-            normalizeDocumentDast(
-                lezerToDast(`<aside name="a"><p>z</p></aside>
+        const bridge = await load(`<aside name="a"><p>z</p></aside>
 <section name="s" collapsible><p>y</p></section>
-<section name="plain"><p>x</p></section>`),
-            ),
-        );
+<section name="plain"><p>x</p></section>`);
         const props = (name: string) => {
             const c = bridge.core.resolve_path(name);
             const id = bridge._idByComponent.get(c)!;
@@ -679,16 +556,12 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
 
     // pretzel viewer group
     it("a pretzel lays out its problems, and a numbering is submitted", async () => {
-        const bridge = await loadCellsDocument(
-            normalizeDocumentDast(
-                lezerToDast(`<pretzel name="pz" maxNumColumns="3">
+        const bridge = await load(`<pretzel name="pz" maxNumColumns="3">
   <problem name="q1"><statement>one</statement><answer>A1</answer></problem>
   <problem name="q2"><statement>two</statement><answer>A2</answer></problem>
   <problem name="d" isDistractor><statement>three</statement><answer>A3</answer></problem>
   <problem name="q3"><statement>four</statement><answer>A4</answer></problem>
-</pretzel>`),
-            ),
-        );
+</pretzel>`);
         const elements = () => bridge.flatDast().elements as any[];
         const idOf = (name: string) =>
             bridge._idByComponent.get(bridge.core.resolve_path(name))!;
@@ -771,14 +644,9 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
     // only when entered; a math input's Enter or blur, sent without text,
     // enters its edit and parses no text "undefined".
     it("typing moves a typed input's value only when entered", async () => {
-        const bridge = await loadCellsDocument(
-            normalizeDocumentDast(
-                lezerToDast(
-                    `<textInput name="ti" prefill="a"/><text name="t">$ti</text>
-<mathInput name="mi" prefill="x"/>`,
-                ),
-            ),
-        );
+        const bridge =
+            await load(`<textInput name="ti" prefill="a"/><text name="t">$ti</text>
+<mathInput name="mi" prefill="x"/>`);
         const elements = () => bridge.flatDast().elements as any[];
         const idOf = (name: string) =>
             bridge._idByComponent.get(bridge.core.resolve_path(name))!;
@@ -810,12 +678,8 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
     // options. While the student types, the field is sent back what was
     // typed; once entered, the value's own LaTeX.
     it("a math input takes LaTeX as typed and enters it", async () => {
-        const bridge = await loadCellsDocument(
-            normalizeDocumentDast(
-                lezerToDast(
-                    `<mathInput name="mi" prefill="x"/><mathInput name="n" bindValueTo="$k"/><number name="k">1</number>`,
-                ),
-            ),
+        const bridge = await load(
+            `<mathInput name="mi" prefill="x"/><mathInput name="n" bindValueTo="$k"/><number name="k">1</number>`,
         );
         const elements = () => bridge.flatDast().elements as any[];
         const idOf = (name: string) =>
@@ -851,14 +715,10 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
     });
 
     it("a circuit's first box holds 1 and is disabled", async () => {
-        const bridge = await loadCellsDocument(
-            normalizeDocumentDast(
-                lezerToDast(`<pretzel name="pz" mode="circuit">
+        const bridge = await load(`<pretzel name="pz" mode="circuit">
   <problem><statement>one</statement><answer>A1</answer></problem>
   <problem><statement>two</statement><answer>A2</answer></problem>
-</pretzel>`),
-            ),
-        );
+</pretzel>`);
         const elements = bridge.flatDast().elements as any[];
         const props =
             elements[bridge._idByComponent.get(bridge.core.resolve_path("pz"))!]

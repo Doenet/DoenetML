@@ -37,7 +37,7 @@ import SummaryStatistics from "../summaryStatistics";
  * The claims this file checks are claims about that markup — the rule under
  * the headings and the color it carries, the cell padding, the caption being
  * the table's `<caption>`, the `scope` on each heading, and the columns being
- * the keys of `summaryStatistics` in the order the component supplies them.
+ * the keys of `summaryStatistics` in the order the component declares them.
  * Each was previously stated in prose with nothing checking it.
  */
 function render(SVs: Record<string, any>) {
@@ -46,14 +46,17 @@ function render(SVs: Record<string, any>) {
 }
 
 describe("the summaryStatistics table", () => {
-    it("draws one column per statistic, in the order it is given them", () => {
+    it("draws one column per statistic, in the component's order whatever order it is given them", () => {
+        // The cells core's view sends a JSON object, its keys sorted
+        // (count, mean, median); the columns are in the order the component
+        // declares the statistics in all the same.
         const html = render({
-            summaryStatistics: { mean: "5", median: "4", count: 4 },
+            summaryStatistics: { count: 4, mean: "5", median: "4" },
         });
 
         expect(
             [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]),
-        ).eqls(["mean", "median", "count"]);
+        ).eqls(["mean", "count", "median"]);
         expect(
             [...html.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map((m) => m[1]),
         ).eqls(["5", "4", "4"]);

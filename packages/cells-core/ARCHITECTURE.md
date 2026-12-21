@@ -532,16 +532,15 @@ A `View` is what a viewer was sent of a `Document`: the flat DAST, with
 element ids by stable component identity (DAST node and scope), what the
 host's flags withhold, and, after each tick, the diff of the elements
 that read a changed cell (every element after a rebuild). It produces the
-API's types (`api::FlatDastRoot`, `api::FlatDastDiff`). It is being
-ported from the bridge type by type; until the switch the bridge still
-serves the renderer, and the principle cases check that the two send
-the same (`viewParity.test.ts` in `doenetml-worker-javascript`).
+API's types (`api::FlatDastRoot`, `api::FlatDastDiff`). It is the only
+flat DAST: the bridge that built one in JavaScript was removed once the
+viewer and the API read the view (ADR 0120).
 
 ### The worker and the bridge
 
 The core runs in a web worker of its own (`cells-worker.js`, ADR 0020).
 The prototype's renderer talks to the worker through Comlink. The bridge
-(`packages/doenetml-worker/src/cells/`) translates between the renderer's
+(`packages/doenetml-core/src/cells/bridge/`) translates between the renderer's
 vocabulary and the core's: it turns the component table into the flat
 DAST that the renderer draws, turns each renderer action into requests or
 an action, and turns the cells a tick changed into updates for the

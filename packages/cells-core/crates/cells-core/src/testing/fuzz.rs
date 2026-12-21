@@ -105,6 +105,15 @@ fn acts(bytes: &[u8]) -> Vec<Act> {
         .collect()
 }
 
+/// How many components the acts of one [`load_and_tick`] input may tick
+/// through, each act counting the document's components: past it, the
+/// rest are dropped. A tick that rebuilds costs as many components as the
+/// document has, and a student who retypes a count fed to a repeat
+/// rebuilds at each act (#3576), so 64 acts on a large document run for
+/// minutes, which the nightly reports as a hang though each act is
+/// bounded. A small document still runs all 64.
+const WORK: usize = 50_000;
+
 /// A document and what a student does to it: `bytes` is a four-byte
 /// little-endian length, that many bytes of DAST (either wire format),
 /// then the acts ([`acts`]). Each act runs as a tick, a rebuild included;
@@ -123,7 +132,12 @@ pub fn load_and_tick(bytes: &[u8]) {
         let Ok(mut doc) = Document::from_bytes(dast) else {
             return;
         };
+        let mut work = 0;
         for act in acts(acts_bytes) {
+            if work > WORK {
+                break;
+            }
+            work += doc.n_components();
             match act {
                 Act::Request { cell, value } => {
                     let cells = doc.interactive_cells();

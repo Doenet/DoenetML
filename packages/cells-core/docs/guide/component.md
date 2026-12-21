@@ -271,13 +271,14 @@ methods. Rules for planners:
 
 The renderer for the new type is the prototype's
 (`packages/doenetml-prototype/src/renderers/`), fed by a contract for the
-type in the bridge (`packages/doenetml-worker/src/cells/contracts.ts`) and
-its actions in `actions.ts`.
+type in the core's view (`crates/cells-core/src/view/`, ADR 0120) and its
+actions in the bridge's `actions.ts`
+(`packages/doenetml-core/src/cells/bridge/`).
 Mark every prop it requests `interactive` in the block (`value: attr(0.0) {
 interactive }`; a list whose points it drags, `interactive: true`): these
 are the document's inputs (ADR 0017), and the core refuses a request on any
 other (ADR 0018), which the bridge's test
-(`packages/doenetml-worker/src/cells/interactive.test.ts`) catches first. A prop an action writes instead is `written_by_action`. A
+(`packages/doenetml-core/test/interactive.test.ts`) catches first. A prop an action writes instead is `written_by_action`. A
 spec reaches a prop no renderer requests (a circle's `radius`) through an
 input bound to it, `<mathInput bindValueTo="$c.radius"/>`, as a document
 does; never mark a prop interactive for its spec. Mark every prop the
@@ -303,8 +304,9 @@ candidate for a hook, or for removal.
 2. One line in `component_types!` (`components/mod.rs`).
 3. Prop flags for its renderer: `interactive`, `rendered`, and, where it
    applies, `written_by_action`, `read_by_action`, `score`.
-4. A contract in the bridge (`contracts.ts`, and `actions.ts` for its
-   actions), and a renderer in the prototype when no existing one draws it.
+4. A contract in the core's view (`crates/cells-core/src/view/`), its
+   actions in the bridge's `actions.ts`, and a renderer in the prototype
+   when no existing one draws it.
 5. A spec beside it (`<file>.spec.rs`, included by `#[path]`), or the type
    in `WITHOUT_SPEC`.
 

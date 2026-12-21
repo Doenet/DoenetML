@@ -25,10 +25,7 @@ import { store } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { ChoiceInput } from "../src/renderers/doenet/choice-input";
-import {
-    initCellsCore,
-    loadCellsDocument,
-} from "../../doenetml-worker/src/cells/loadCellsCore";
+import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
 // The thunk sending an action to the worker becomes a plain action the
 // test store hands to the bridge.

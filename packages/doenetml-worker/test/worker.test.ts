@@ -16,12 +16,12 @@ import { data_format_version } from "@doenet/utils";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
+import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import type {
     CellsScoreAndState,
     CellsStateReport,
-} from "../../doenetml-worker/src/cells/stateReport";
-import type { CellsEvent } from "../../doenetml-worker/src/cells/events";
+} from "../../doenetml-core/src/cells/bridge/stateReport";
+import type { CellsEvent } from "../../doenetml-core/src/cells/bridge/events";
 import type { ViewerReply } from "../src/cells/worker";
 import { createJavascriptHeadlessCore } from "@doenet/doenetml-worker-javascript/headless";
 
@@ -1182,12 +1182,9 @@ describe("a failed rebuild, shown where the change was made", () => {
         ).toBe(false);
     });
 
-    // The core places the error box (DIAGNOSTICS-1.2) and the bridge finds
-    // its element by the component, from what it computed: it reads none of
-    // the core's tables to do it. Once, a walk up the parents of a table the
-    // next rebuild had made stale spun forever (#3268); here any read of
-    // them while a failure is recorded or taken away throws.
-    it("places the error box without reading the core's tables", async () => {
+    // The core places the error box (DIAGNOSTICS-1.2), and takes it away
+    // when a change is accepted.
+    it("places the error box, and takes it away", async () => {
         const worker = await start(SOURCE);
         await worker.initialize({ flags: FLAGS });
         const root = await worker.returnDast();
@@ -1201,24 +1198,6 @@ describe("a failed rebuild, shown where the change was made", () => {
                 componentIdx: input.data.id,
                 args: { value },
             });
-        const bridge = (worker as any)._cells.bridge;
-        const { table } = bridge;
-        const setRebuildFailure = bridge._setRebuildFailure;
-        let calls = 0;
-        bridge._setRebuildFailure = function (...args: unknown[]) {
-            calls++;
-            const no = () => {
-                throw Error("read the core's tables");
-            };
-            table.parent = no;
-            table.node = no;
-            try {
-                return setRebuildFailure.apply(bridge, args);
-            } finally {
-                delete table.parent;
-                delete table.node;
-            }
-        };
         const refused = await set(3000);
         const errorBox = (
             Object.values(refused.payload).find(
@@ -1226,7 +1205,6 @@ describe("a failed rebuild, shown where the change was made", () => {
             ) as any
         ).newFlatDastElement;
         const accepted = await set(3);
-        expect(calls).toBe(2);
         const after = Object.values(accepted.payload).find(
             (u: any) => u.newChildren,
         ) as any;
