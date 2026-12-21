@@ -206,7 +206,9 @@ letters are `a` to `j`. The values are lowercase, or uppercase when `from` is, w
 `to`; with no `from`, they take the case of `to`. A sequence of letters never goes before `a`,
 counted down from `from` or back from `to`: it has fewer values instead. Its step is a whole
 number: a `step` written that isn't is rounded to the nearest one, as an integer attribute is
-(ATTRIBUTES-1.1), and a step worked out from `from`, `to` and `length` is rounded toward zero, so the
+(ATTRIBUTES-1.1), and one that rounds to 0 can't be honored: it is an error at `step`, and the
+sequence is made as if it weren't written (`from="a" to="c" step="0.4"` is `a, b, c`). A step
+worked out from `from`, `to` and `length` is rounded toward zero, so the
 values never pass `to` and may stop short of it (`from="a" to="d" length="3"` is `a, b, c`, and
 `from="q" to="c" length="5"` is `q, n, k, h, e`). Where that rounding makes a step of 0 from one that
 isn't (`from="a" to="b" length="4"`: no whole step spaces 4 letters from `a` to `b`), the `length`
@@ -342,6 +344,30 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.8
+name: counting down, a length no whole letters step can honor is an error at length too
+doenetML: <p>u<sequence type="letters" from="b" to="a" length="3"/>v</p>
+expect:
+    shows: "ub, a⟦⟧v"
+    diagnostics:
+        - { level: error, marks: length="3" }
+expectedFailures:
+    js:
+        ref: "#3862"
+        reason: "the step rounds to -1 past a: b, a, ` with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "length=\"3\""'
+    cells:
+        ref: "#3862"
+        reason: "a sequence of letters reaching below a is unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "length=\"3\""'
+            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"b\" to=\"a\"'
+```
+
+```yaml case
 principle: ATTRIBUTES-1.1
 name: a written letters step that isn't whole is rounded to the nearest whole number
 doenetML: <p><sequence type="letters" from="a" to="i" step="1.5"/></p><p><sequence type="letters" from="a" step="2.4" length="3"/></p><p><sequence type="letters" from="i" step="-1.5" length="4"/></p>
@@ -360,6 +386,30 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"a\" to=\"i\" step=\"1.5\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"a\" step=\"2.4\"'
             - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"i\" step=\"-1.5\"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a written letters step that rounds to 0 is an error at step, and the sequence is made as if it weren't written
+doenetML: <p>x<sequence type="letters" from="a" to="c" step="0.4"/>y</p>
+expect:
+    shows: "xa, b, c⟦⟧y"
+    diagnostics:
+        - { level: error, marks: step="0.4" }
+expectedFailures:
+    js:
+        ref: "#3862"
+        reason: "the step rounds to 0 and each value is rounded down: a, a, a, b, b, c, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "step=\"0.4\""'
+    cells:
+        ref: "#3862"
+        reason: "a letters step that isn't whole is unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "step=\"0.4\""'
+            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"a\" to=\"c\" step=\"0.4\"'
 ```
 
 ### sequence.math: `type="math"` counts in maths
