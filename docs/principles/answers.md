@@ -3409,8 +3409,8 @@ expectedFailures:
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - 'unexpected error cells-unknown-prop at "$b.numSubmittedResponses'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<award name=\"src\" referencesAreResponses=\"$mi2\"><when>$m'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<award name=\"src\" referencesAreResponses=\"$mi2\"><when>$m'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<award name=\"src\" referencesAreResponses=\"$mi2\"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<award name=\"src\" referencesAreResponses=\"$mi2\"'
 ```
 
 ```yaml case
@@ -3522,7 +3522,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<choice copyWithState=\"$c\"/>'
-            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"ci\"><choice name=\"c\">a</choice><choic'
+            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"ci\"><choice name=\"c\">'
 ```
 
 ```yaml case
