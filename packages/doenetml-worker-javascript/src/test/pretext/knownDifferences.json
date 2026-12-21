@@ -272,9 +272,6 @@
     "reference/award.mdx#5563d3bef2": {
         "first": "<text>"
     },
-    "reference/award.mdx#aca00e6c9b": {
-        "first": "<em>"
-    },
     "reference/award.mdx#cfff0edcf8": {
         "first": "<text>"
     },
@@ -536,16 +533,10 @@
     "reference/choice.mdx#ee37ff19cb": {
         "first": "<ol>"
     },
-    "reference/choiceInput.mdx#342e344ce8": {
-        "first": "<p>"
-    },
     "reference/choiceInput.mdx#463bb80c2a": {
         "first": "<p>"
     },
     "reference/choiceInput.mdx#7e027f2b58": {
-        "first": "<text>"
-    },
-    "reference/choiceInput.mdx#7e6f8c35a8": {
         "first": "<text>"
     },
     "reference/choiceInput.mdx#8208a0cb40": {
@@ -670,9 +661,6 @@
     },
     "reference/constrainToInterior.mdx#57d67731d1": {
         "first": "<text>"
-    },
-    "reference/controlVectors.mdx#36a4a10a4d": {
-        "first": "<ol>"
     },
     "reference/controlVectors.mdx#7ff9611423": {
         "first": "<text>"
@@ -1399,9 +1387,6 @@
     },
     "reference/mathInput.mdx#91e8519947": {
         "first": "<p>"
-    },
-    "reference/mathInput.mdx#9339463853": {
-        "first": "<m>"
     },
     "reference/mathInput.mdx#a93b2341d0": {
         "first": "<m>"

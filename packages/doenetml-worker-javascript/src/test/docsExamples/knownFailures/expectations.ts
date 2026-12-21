@@ -546,7 +546,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unsupported-attribute at "<label for=\\"$a\\">',
                 'unexpected error cells-unsupported-attribute at "<label for=\\"$b\\">',
                 'unexpected error cells-unsupported-attribute at "<label for=\\"$c\\">',
-                'unexpected error cells-unsupported-attribute at "<choiceInput name=\\"simpOnComp\\"',
             ],
         },
         "reference/answer.mdx#90e0e391b4": {
@@ -623,10 +622,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         "reference/award.mdx#aca00e6c9b": {
             ref: "#3712, #2995",
             reason: "simplifyOnCompare isn't applied to an award's content, so x^2+x+x+1 earns nothing; preselectChoice is an error",
-            fails: [
-                "after step 8 (submit): $c.creditAchieved is",
-                'unexpected error cells-unsupported-attribute at "<choiceInput name=\\"simpOnComp\\"',
-            ],
+            fails: ["after step 8 (submit): $c.creditAchieved is"],
         },
         "reference/award.mdx#af6f1b5780": {
             ref: "#3668",
@@ -808,14 +804,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unknown-prop at "$CheckMe.label"',
             ],
         },
-        "reference/choice.mdx#27deb487d7": {
-            ref: "#3693",
-            reason: "preSelect is an unsupported attribute on a choice: nothing starts selected",
-            fails: [
-                "after the load: $t.selected is",
-                'after the load: unexpected error cells-unsupported-attribute at "<choice name=\\"t\\" preSelect credit=\\"1\\">',
-            ],
-        },
         "reference/choice.mdx#982a57dbc9": {
             ref: "#2993",
             reason: "feedbackText is an unsupported attribute on a choice, and not a property",
@@ -853,14 +841,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load (variant 2): $shuffled.shuffleOrder is",
             ],
         },
-        "reference/choiceInput.mdx#342e344ce8": {
-            ref: "#2995",
-            reason: "preselectChoice is an unsupported attribute: nothing starts selected",
-            fails: [
-                "after the load: shows",
-                'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\\"preselected\\" preselectChoice=\\"2\\">',
-            ],
-        },
         "reference/choiceInput.mdx#463bb80c2a": {
             ref: "#2995",
             reason: "bindValueTo is an unsupported attribute: the choice input is bound to nothing",
@@ -871,22 +851,10 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\\"bound\\" bindValueTo=\\"$m\\">',
             ],
         },
-        "reference/choiceInput.mdx#7e6f8c35a8": {
-            ref: "#2995",
-            reason: "numChoices is not a property",
-            fails: [
-                "after the load: shows",
-                'after the load: unexpected error cells-unknown-prop at "$question1.numChoices"',
-            ],
-        },
         "reference/choiceInput.mdx#dc8339258e": {
             ref: "#2995",
             reason: "choiceTexts is not a property",
-            fails: [
-                "after the load: shows",
-                'after the load: unexpected error cells-unknown-prop at "$question1.choiceTexts"',
-                'after the load: unexpected error cells-unknown-prop at "$question1.choiceTexts[2]"',
-            ],
+            fails: ["after the load: shows"],
         },
         "reference/choiceInput.mdx#ba2d7289b9": {
             ref: "#2995",
@@ -1018,7 +986,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "prefillLatex is an unsupported attribute, and rawRendererValue an unknown prop, on <mathInput>",
             fails: [
                 "after the load: shows",
-                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"userInput\\" prefillLatex',
                 'unexpected error cells-unknown-prop at "$userInput.rawRendererValue',
             ],
         },
@@ -1057,7 +1024,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unknown-prop at "$mi1.unionFromU',
                 'unexpected error cells-unknown-prop at "$mi1.hideNaN',
                 'unexpected error cells-unknown-prop at "$mi1.minWidth',
-                'unexpected error cells-unsupported-attribute at "<mathInput',
                 'unexpected error cells-unknown-prop at "$mi2.prefillLatex',
                 'unexpected error cells-unknown-prop at "$mi2.format',
             ],
@@ -1071,8 +1037,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#2996",
             reason: "functionSymbols is an unsupported attribute on <mathInput>, and a math read with it is read without it after a reload",
             fails: [
-                "after the load: shows",
-                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"function2\\" functionSymbols',
                 "after step 2 (typeMath): shows",
                 "after a save and reload: <p> (<document> (the document's child 1)'s child 5)'s child 2 is",
                 "after a save and reload: it saves",
@@ -1096,10 +1060,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         "reference/mathInput.mdx#7ff7b18281": {
             ref: "#2996",
             reason: "hideNaN is an unsupported attribute on <mathInput>; a <number/> with no content is a blank (#3509)",
-            fails: [
-                "after the load: shows",
-                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi2\\" hideNaN',
-            ],
+            fails: ["after the load: shows"],
         },
         "reference/mathInput.mdx#90902bac75": {
             ref: "#3557",
@@ -1120,11 +1081,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         "reference/mathInput.mdx#9339463853": {
             ref: "#2996",
             reason: "unionFromU is an unsupported attribute on <mathInput>",
-            fails: [
-                "after the load: shows",
-                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"union\\" unionFromU',
-                "after step 2 (typeMath): shows",
-            ],
+            fails: ["after step 2 (typeMath): shows"],
         },
         "reference/mathInput.mdx#a93b2341d0": {
             ref: "#3630",
@@ -1159,7 +1116,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "a <mathInput list> bound by its content is an error; numItems is an unknown prop",
             fails: [
                 "after the load: shows",
-                'unexpected error cells-unknown-prop at "$roots.numItems',
                 'unexpected error cells-arity-mismatch at "<mathInput name=\\"li\\" list>',
                 "after step 1 (typeMath): shows",
                 "after step 2 (typeMath): Error",
@@ -1175,11 +1131,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         "reference/mathInput.mdx#e80cfe9a6e": {
             ref: "#2996",
             reason: "removeStrings is an unsupported attribute on <mathInput>",
-            fails: [
-                "after the load: shows",
-                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi2\\" removeStrings',
-                "after step 2 (typeMath): shows",
-            ],
+            fails: ["after step 2 (typeMath): shows"],
         },
         "reference/mathInput.mdx#e81cce0330": {
             ref: "#2996",

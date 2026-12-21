@@ -113,10 +113,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'name' is not supported on <attractToGrid> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/award.mdx#aca00e6c9b": {
-        ref: "#2995",
-        reason: "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/bestFitLine.mdx#859d02ef0a": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'dx' is not supported on <constrainToGrid> in this core: nothing reads it, so the tag is made without it",
@@ -225,17 +221,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/choice.mdx#27deb487d7": {
-        ref: "#3693",
-        reason: "cells-unsupported-attribute: attribute 'preSelect' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/choice.mdx#982a57dbc9": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/choiceInput.mdx#342e344ce8": {
-        ref: "#2995",
-        reason: "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/choiceInput.mdx#463bb80c2a": {
         ref: "#2995",
@@ -553,25 +541,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2996",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/mathInput.mdx#61743b5c2e": {
-        ref: "#2996",
-        reason: "cells-unsupported-attribute: attribute 'functionSymbols' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/mathInput.mdx#7ff7b18281": {
-        ref: "#2996",
-        reason: "cells-unsupported-attribute: attribute 'hideNaN' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/mathInput.mdx#9339463853": {
-        ref: "#2996",
-        reason: "cells-unsupported-attribute: attribute 'unionFromU' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/mathInput.mdx#b3b9fdeb08": {
         ref: "#2996",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/mathInput.mdx#e80cfe9a6e": {
-        ref: "#2996",
-        reason: "cells-unsupported-attribute: attribute 'removeStrings' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/mathInput.mdx#e81cce0330": {
         ref: "#2996",
@@ -1102,17 +1074,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3755",
         reason: "cells-unknown-prop: component 'c1' has no prop 'submitted'",
     },
-    "reference/choiceInput.mdx#7e6f8c35a8": {
-        ref: "#2995",
-        reason: "cells-unknown-prop: component 'question1' has no prop 'numChoices'",
-    },
     "reference/choiceInput.mdx#ba2d7289b9": {
         ref: "#2995",
         reason: "cells-unknown-prop: component 'question1' has no prop 'choiceMaths'",
-    },
-    "reference/choiceInput.mdx#dc8339258e": {
-        ref: "#2995",
-        reason: "cells-unknown-prop: component 'question1' has no prop 'choiceTexts'",
     },
     "reference/circle.mdx#bd7aa0f657": {
         ref: "#2983",
