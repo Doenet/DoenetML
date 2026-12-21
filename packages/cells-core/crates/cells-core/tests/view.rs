@@ -468,6 +468,44 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
     assert_eq!(prop("sec", "titleColorDarkMode"), Some("#3a3a3a".into()));
 }
 
+/// A `<label for>` written apart from its input names it (#2927): the
+/// input, or the one an answer makes, sends its text as its accessible
+/// name.
+#[test]
+fn a_label_written_apart_names_its_input() {
+    let doc = load(
+        r#"<p><label for="$t">Your name:</label></p><textInput name="t"/>
+<p><label for="$a">1+1=</label></p><answer name="a">2</answer>
+<textInput name="u"/>
+<textInput name="d"><shortDescription>hello</shortDescription></textInput>"#,
+    )
+    .unwrap();
+    // `for` is accepted, and counts as labeling `t`: only `u`, which
+    // nothing labels, asks for a label.
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-a0003"], "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("t", "externalLabel"), Some("Your name:".into()));
+    assert_eq!(prop("u", "externalLabel"), None);
+    // A `<shortDescription>` child describes it, as the attribute does.
+    assert_eq!(prop("d", "shortDescription"), Some("hello".into()));
+    let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "a") else {
+        panic!("an error box");
+    };
+    let input = children
+        .iter()
+        .find_map(|c| match c {
+            FlatDastContent::Element(e) => Some(e.id),
+            FlatDastContent::Text(_) => None,
+        })
+        .unwrap();
+    assert_eq!(
+        props(&root.elements[&input]).get("externalLabel"),
+        Some(&"1+1=".into())
+    );
+}
+
 /// A list of problems shows its items alone, as the current core renders
 /// one: no text and nothing but its divisions, cascades, pages,
 /// introduction and conclusion. With `asList="false"` it shows everything.

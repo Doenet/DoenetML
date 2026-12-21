@@ -12,6 +12,7 @@ import {
     setCoords,
     setFixed,
     useGraphObjects,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, POINT_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
@@ -70,6 +71,7 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
                 };
                 dispatch(coreActions.dispatchAction(action));
             });
+            sendClicked(point, dispatch, id, "point", "pointClicked");
             return {
                 objects: [point],
                 point,

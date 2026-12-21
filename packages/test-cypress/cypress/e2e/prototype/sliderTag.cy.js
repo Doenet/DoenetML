@@ -111,40 +111,35 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#mi .mq-editable-field").should("contain.text", "10");
     });
 
-    knownFailure(
-        "#3972",
-        "the math input keeps the entry the slider refuses",
-        "a math input bound to a slider goes back to the slider's value after an entry it refuses",
-        () => {
-            loadPrototype(`
+    it("a math input bound to a slider goes back to the slider's value after an entry it refuses", () => {
+        loadPrototype(`
   <slider name="s" />
   <p>Value: <number name="sv">$s</number></p>
   <p>Change value: <mathInput name="mi" bindValueTo="$s" /></p>
   <p>
-    <booleanInput name="bi"/>
-    <boolean name="b" extend="$bi" />
+<booleanInput name="bi"/>
+<boolean name="b" extend="$bi" />
   </p>
-    `);
+`);
 
-            cy.get("#mi textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
-            cy.get("#sv").should("have.text", "3");
+        cy.get("#mi textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
+        cy.get("#sv").should("have.text", "3");
 
-            cy.log("enter x, ignored");
-            cy.get("#mi textarea").type(
-                "{ctrl+home}{shift+end}{backspace}x{enter}",
-                { force: true },
-            );
-            // The booleanInput is a wait, since the above has no effect.
-            cy.get("#bi_input").click();
-            cy.get("#b").should("have.text", "true");
-            cy.get("#sv").should("have.text", "3");
-            cy.get("#s_input").should("have.value", "3");
-            cy.get("#mi .mq-editable-field").should("contain.text", "3");
-            cy.get("#mi .mq-editable-field").should("not.contain.text", "x");
-        },
-    );
+        cy.log("enter x, ignored");
+        cy.get("#mi textarea").type(
+            "{ctrl+home}{shift+end}{backspace}x{enter}",
+            { force: true },
+        );
+        // The booleanInput is a wait, since the above has no effect.
+        cy.get("#bi_input").click();
+        cy.get("#b").should("have.text", "true");
+        cy.get("#sv").should("have.text", "3");
+        cy.get("#s_input").should("have.value", "3");
+        cy.get("#mi .mq-editable-field").should("contain.text", "3");
+        cy.get("#mi .mq-editable-field").should("not.contain.text", "x");
+    });
 
     it("label with math", () => {
         loadPrototype(`

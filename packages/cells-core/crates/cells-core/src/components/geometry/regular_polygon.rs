@@ -71,6 +71,9 @@ component! {
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { polygonClicked: super::point::nothing [Click], polygonFocused: super::point::nothing [Focus] }
     params {
         // The number of vertices when none is written; the center when
         // not given, the direction from it (or, given a vertex, toward it)
