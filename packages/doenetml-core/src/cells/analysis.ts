@@ -17,7 +17,7 @@ import {
     cellsDiagnosticRecords,
     dastNodes,
     type CellsDiagnostic,
-} from "../../../doenetml-worker/src/cells/diagnostics";
+} from "./bridge/diagnostics";
 import type {
     AnalysisResolution,
     DiagnosticRecord,

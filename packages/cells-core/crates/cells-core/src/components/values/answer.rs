@@ -81,7 +81,7 @@ component! {
         numSubmittedResponses: by_planner,
         // What its button says: the `submitLabel` written, else as
         // correctness is shown (answer.submit-label).
-        submitLabel: by_planner { text },
+        submitLabel: by_planner { text, rendered },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
