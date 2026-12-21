@@ -11,7 +11,7 @@ import {
     initCellsCore,
     resetCellsCore,
     takeCellsPanicMessage,
-} from "../../../doenetml-worker/src/cells/loadCellsCore";
+} from "./bridge/loadCellsCore";
 import type { LoadCoreOptions } from "./core";
 
 /** One input failing one condition of the edit check (ADR 0017, step 4). */

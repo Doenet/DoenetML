@@ -1,11 +1,11 @@
 /**
  * The cells core's document behind the core API (ADR 0120, migration step 3).
  *
- * It is today's cells bridge and the document parts of the cells worker's
- * session, behind synchronous calls that each return a `CallResult`. The
- * bridge, the loader, the diagnostics, the words and the saved state are
- * imported from `doenetml-worker/src/cells`, never copied, until the
- * cut-over moves them here (ADR 0120, "While both exist").
+ * It is the cells bridge (`./bridge/`: the table, the loader, the
+ * diagnostics, the words and the saved state) and the document parts of the
+ * cells worker's session, behind synchronous calls that each return a
+ * `CallResult`. The cells worker (`doenetml-worker/src/cells`) is a consumer
+ * of it.
  *
  * It has the load, the reads, the state, the host's calls, property
  * requests with `writable`, the verbs, credit and time (`setTime`).
@@ -17,36 +17,33 @@ import { savedStateMismatch } from "@doenet/utils/saved-state";
 // the cells worker, which takes this document, must not carry.
 import { defaultFlags } from "../../../utils/src/flags/flags";
 import type { DiagnosticRecord as UtilsDiagnosticRecord } from "@doenet/utils";
-import { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
-import { parseView } from "../../../doenetml-worker/src/cells/viewJson";
-import { cellsDiagnosticRecords } from "../../../doenetml-worker/src/cells/diagnostics";
+import { CellsBridge } from "./bridge/bridge";
+import { parseView } from "./bridge/viewJson";
+import { cellsDiagnosticRecords } from "./bridge/diagnostics";
 import {
     loadCellsDocumentNow,
     type CellsLoadOptions,
-} from "../../../doenetml-worker/src/cells/loadCellsCore";
+} from "./bridge/loadCellsCore";
 import {
     propertiesOf,
     readProperty,
     type PropertyType,
-} from "../../../doenetml-worker/src/cells/properties";
+} from "./bridge/properties";
 import {
     answerNumbers,
     submissionCounts,
     submittedEvents,
-} from "../../../doenetml-worker/src/cells/events";
+} from "./bridge/events";
 import {
     referenceSites,
     showReference as showSite,
     type ReferenceSites,
-} from "../../../doenetml-worker/src/cells/showReference";
-import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
-import {
-    boundToNumber,
-    parseTypedLatex,
-} from "../../../doenetml-worker/src/cells/actions";
-import { NONE } from "../../../doenetml-worker/src/cells/table";
-import { resolveRendererAction } from "../../../doenetml-worker/src/cells/actions";
-import { cellsWords } from "../../../doenetml-worker/src/cells/words";
+} from "./bridge/showReference";
+import { stateReport } from "./bridge/stateReport";
+import { boundToNumber, parseTypedLatex } from "./bridge/actions";
+import { NONE } from "./bridge/table";
+import { resolveRendererAction } from "./bridge/actions";
+import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
     AnswerChange,

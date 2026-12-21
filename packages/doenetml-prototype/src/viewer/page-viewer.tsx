@@ -1,7 +1,7 @@
 import React from "react";
 import { DoenetMLFlags } from "../DoenetML";
-import { useAppDispatch, useAppSelector } from "../state/hooks";
-import { dastActions, errorsSelector } from "../state/redux-slices/dast";
+import { useAppDispatch } from "../state/hooks";
+import { dastActions } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
 import { globalActions } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
@@ -27,8 +27,6 @@ export function PageViewer({
         setHost(host);
     }
     const dispatch = useAppDispatch();
-    const errors = useAppSelector(errorsSelector);
-    const isInErrorState = errors.length > 0;
 
     React.useEffect(() => {
         dispatch(globalActions.watchForDarkModePreferenceChange());
@@ -53,10 +51,9 @@ export function PageViewer({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [source, flagsKey, attemptKey]);
 
-    if (isInErrorState) {
-        return `Error: ${JSON.stringify(errors)}`;
-    }
-
-    // Render the document element
+    // The document is rendered whatever the parser found in its source:
+    // the cells core shows a syntax error as a box where it is, beside the
+    // content around it (its ADR 0096), and a warning (a deprecation, an
+    // attribute's case) goes to the diagnostics, not over the document.
     return <Element id={0} ancestors="" annotation="original" />;
 }
