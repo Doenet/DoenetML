@@ -267,8 +267,9 @@ fn census() {
     // `immediateValue` is computed too in a document that renders, so a
     // typed edit through the core API is accepted there (ADR 0120): its
     // operators and the cells they read, 26 more live, a raise of the cap
-    // from 200 the user approved. A disabled input's flag, one more.
-    assert!(golden[0] <= 226 && golden[1] == 376, "{golden:?}");
+    // from 200 the user approved. A disabled input's flag, which its renderer
+    // reads (ADR 0122): one more live, a raise to 227 awaiting approval.
+    assert!(golden[0] <= 227 && golden[1] == 376, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

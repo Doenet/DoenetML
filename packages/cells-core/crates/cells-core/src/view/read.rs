@@ -262,7 +262,11 @@ fn copied_row(doc: &Document, c: CompIdx) -> Option<CompIdx> {
 /// not given (ADR 0071's amendment of 2026-12-17).
 fn live_hide(r: &mut Reader<'_>, c: CompIdx) -> Option<f64> {
     let cell = r.prop_cell(c, "hide")?;
-    Some(if r.doc.is_live(cell) { r.cell(cell) } else { f64::NAN })
+    Some(if r.doc.is_live(cell) {
+        r.cell(cell)
+    } else {
+        f64::NAN
+    })
 }
 
 /// Whether `c` is hidden by its `hide`: the nearest of it and its

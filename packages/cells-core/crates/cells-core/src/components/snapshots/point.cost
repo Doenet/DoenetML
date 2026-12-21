@@ -4,6 +4,7 @@ x and y override coords and children: cells 24 · essential 8 · constant 16 · 
 coordinates from references: a drag moves what they name: cells 22 · essential 6 · constant 16 · instrs 0 · components 4
 content coords, xs, or x and y override entirely is a warning: cells 29 · essential 13 · constant 16 · instrs 0 · components 7
 hide and draggable are flags: cells 24 · essential 8 · constant 16 · instrs 0 · components 4
+a container's draggable passes to its points; a point's own wins: cells 48 · essential 23 · constant 23 · instrs 1 · components 9
 a point of vector arithmetic has its value and drags: cells 33 · essential 6 · constant 23 · instrs 4 · components 5
 the midpoint of two points: cells 29 · essential 8 · constant 17 · instrs 4 · components 5
 a grid, then a line: cells 31 · essential 6 · constant 22 · instrs 1 · components 4
