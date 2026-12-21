@@ -108,14 +108,17 @@ function describeShown(shown: HeadlessReferenceShown): Read {
 
 /**
  * Whether `doenetML` holds a sampler (`<sampleRandomNumbers>`,
- * `<samplePrimeNumbers>`, `<sampleMultivariateRandomNumber>`, …). Without
- * `variantDeterminesSeed`, a sampler draws differently on each fresh load in
- * the same variant (CHOICES-1.1, decided on #3792), so two loads of such a
+ * `<samplePrimeNumbers>`, `<sampleMultivariateRandomNumber>`, …) without
+ * `variantDeterminesSeed`. Such a sampler draws differently on each fresh load
+ * in the same variant (CHOICES-1.1, decided on #3792), so two loads of the
  * document, asked about or not, rightly show different draws. Skipping the
- * comparison for it is the behavior the principle asks for, not a workaround.
+ * comparison for it is the behavior the principle asks for, not a workaround;
+ * a sampler with `variantDeterminesSeed` draws the same, and is compared.
  */
 function drawsAfresh(doenetML: string): boolean {
-    return /<sample[A-Z]/.test(doenetML);
+    return (doenetML.match(/<sample[A-Z][^>]*>/g) ?? []).some(
+        (tag) => !/\bvariantDeterminesSeed\b(?!\s*=\s*"false")/.test(tag),
+    );
 }
 
 /**
@@ -125,7 +128,7 @@ function drawsAfresh(doenetML: string): boolean {
  * difference, by `${when}: ${ref} at ${at}`, and the number of checks read.
  * The fourth is the case's document never asked about: the one asked about
  * must show, save and report what it does (`${when}: the document`), unless
- * the document holds a sampler (`drawsAfresh`).
+ * the document holds a sampler that draws afresh (`drawsAfresh`).
  */
 async function compareRoutes(
     c: RunnableCase,
