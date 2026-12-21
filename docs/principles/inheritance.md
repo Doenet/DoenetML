@@ -2572,6 +2572,29 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<section disabled><mathInput'
 ```
 
+```yaml case
+name: a reference to a hidden selection is hidden, unless it writes hide false, and follows a hide that changes
+doenetML: |
+    <booleanInput name="h"/>
+    <p><selectFromSequence name="c" from="5" to="5" hide="$h"/> <selectFromSequence name="d" from="6" to="6" hide/></p>
+    <p>$c $d <number extend="$d" hide="false"/></p>
+expect: { shows: "[false] 5 5 6" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true] 6" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a selection as a number is refused (e0065): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
+```
+
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
 
 **Rule.** `copy="$x"` takes exactly the attributes written on `x`, with references in them still

@@ -111,6 +111,17 @@ steps:
       expect: { shows: «a» }
 ```
 
+```yaml case
+name: extends of a selection, of an extend and of a paragraph holding it show the same picks
+doenetML: |
+    <p name="p1"><selectFromSequence name="a" from="1" to="100"/> <selectFromSequence name="b" type="letters" from="a" to="z" numToSelect="2"/></p>
+    <p><selectFromSequence extend="$a" name="a2"/> <selectFromSequence extend="$a2"/> $b</p>
+    <p extend="$p1" name="p2"/>
+    <p extend="$p2"/>
+variants: [1, 2]
+expect: { shows: "«a» «b» «a» «a» «b» «a» «b» «a» «b»" }
+```
+
 ### CHOICES-1.2: the reader decides whether a selection appears, never what it chooses from, and every selection can be made
 
 **Rule.** What a selection chooses from comes from what the author wrote, never from what the
@@ -305,6 +316,28 @@ expectedFailures:
             - 'after the load: no error at "to=\"$r\""'
 ```
 
+```yaml case
+name: a selection's numToSelect may read another selection
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <selectFromSequence name="n" from="1" to="3"/>
+    <p><selectFromSequence name="s" from="1" to="10" numToSelect="$n"/></p>
+    <p><boolean>$s.numItems = $n</boolean></p>
+variants: [1, 2, 3]
+expect: { shows: "«n» «s» true" }
+expectedFailures:
+    cells:
+        ref: "#3012"
+        reason: "a numToSelect read from another selection is refused (cells-banned): an error box"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
+            - "after the load (variant 3): shows"
+            - 'after the load (variant 3): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
+```
+
 ### CHOICES-2.2: whether a selection exists may depend on the reader
 
 **Rule.** A selection in a case whose condition reads an input, or in an iteration of a
@@ -439,6 +472,21 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "<selectFromSequence from=\"2\"'
             - 'after the load (variant 2): no info at "<selectFromSequence from=\"2\"'
+```
+
+```yaml case
+principle: CHOICES-2.5
+name: prime numbers whose combinations leave none are an error at load
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p>a<selectPrimeNumbers numToSelect="3" to="5" excludeCombinations="(2 _ _) (_ 2 _) (_ _ 2)"/>b</p>
+variants: [1, 2]
+expect:
+    shows: "a⟦e0051⟧b"
+    diagnostics:
+        - level: error
+          marks: <selectPrimeNumbers numToSelect="3" to="5" excludeCombinations="(2 _ _) (_ 2 _) (_ _ 2)"/>
+          code: doenet-e0051
 ```
 
 ### CHOICES-2.5: that a selection can be made is proven at load, over every value its parameters can take
@@ -641,6 +689,48 @@ expectedFailures:
         reason: "no info that some variants may repeat"
         fails:
             - 'after the load: no info at "<selectFromSequence from=\"1\"'
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: an exclude may read a literal number, and the selection has an info that variants may repeat
+doenetML: <number name="e">2</number><p><selectFromSequence name="s" from="1" to="3" exclude="$e"/> <boolean>$s = 1 or $s = 3</boolean></p>
+variants: [1, 2, 3]
+expect:
+    shows: "2 «s» true"
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence name="s" from="1" to="3" exclude="$e"/>
+          code: doenet-i0034
+expectedFailures:
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 3): no info at "<selectFromSequence name=\"s\"'
+```
+
+```yaml case
+principle: CHOICES-2.7
+name: a numToSelect may read a chain of numbers and maths written after the selection
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectPrimeNumbers numToSelect="$n" withReplacement name="s" from="1020" to="1050" exclude="1031 1049"/></p>
+    <setup><number extend="$n3" name="n2"/><math extend="$num1" name="n"/><math name="num1">$n2+$num2+2</math><math name="num2">$n3+$num3</math><number extend="$num3" name="n3"/><number name="num3">1</number></setup>
+    <p>$s.numItems</p>
+variants: [1, 2]
+expect: { shows: "«s» 5" }
+expectedFailures:
+    cells:
+        ref: "#3012"
+        reason: "a numToSelect read from a math is refused (cells-banned): an error box"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-banned at "<selectPrimeNumbers'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-banned at "<selectPrimeNumbers'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle

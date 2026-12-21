@@ -24,6 +24,11 @@ component that randomly selects values from a user-defined sequence of numbers, 
 <selectFromSequence/>
 ```
 
+```yaml expect
+variants: [1, 2, 3]
+expect: { shows: "«a» «b» «c»" }
+```
+
 
 
 The default `<selectFromSequence>{:dn}` has a sequence range from $1$ to $10$.
@@ -48,6 +53,11 @@ editor to see different variants of the document.
 <me>x_1 = $x[1]</me>
 <me>x_2 = $x[2]</me>
 <me>x_3 = $x[3]</me>  
+```
+
+```yaml expect
+variants: [1, 2, 3]
+expect: { shows: "«a», «b», «c» x_1 = «a» x_2 = «b» x_3 = «c»" }
 ```
 
 
@@ -81,9 +91,14 @@ editor to see different variants of the document.
 <me>y = $expr</me>
 ```
 
+```yaml expect
+variants: [1, 2, 3]
+expect: { shows: "y = «e»" }
+```
 
 
-Three numbers are selected between -5 and 5 (stepping in increments of 0.5). 
+
+Three whole numbers between -5 and 5, other than 0, are selected. 
 Selections can be assigned more descriptive names by defining individual components
 which reference the selected values.
 
@@ -104,6 +119,11 @@ editor to see different variants of the document.
 />
 
 <p>The first selection is <c>s[1]</c> = $s[1]</p>
+```
+
+```yaml expect
+variants: [1, 2, 3]
+expect: { shows: "«a», «b», «c», «d», «e» The first selection is s[1] = «a»" }
 ```
 
 
@@ -164,6 +184,14 @@ editor to see different variants of the document.
 <p>The fifth selection is <c>s[5]</c> = $s[5]</p>
 ```
 
+```yaml expect
+variants: [1, 2, 3]
+expect:
+    shows: "«a», «b», «c», «d», «e» The first selection is s[1] = «a» The second selection is s[2] = «b» The third selection is s[3] = «c» The fourth selection is s[4] = «d» The fifth selection is s[5] = «e»"
+    diagnostics:
+        - { level: info, marks: "<selectFromSequence \n  name=\"s\" \n  sort=\"increasing\" \n  from=\"0\" \n  to=\"50\" \n  numToSelect=\"5\"\n/>" }
+```
+
 
 
 The `sort` attribute determines how selected results are sorted. It accepts three values:
@@ -193,6 +221,11 @@ editor to see different variants of the document.
 <p>The third selection is <c>s[3]</c> = $s[3]</p>
 ```
 
+```yaml expect
+variants: [1, 2, 3]
+expect: { shows: "«a», «b», «c», «d» The third selection is s[3] = «c»" }
+```
+
 
 
 The `from` and `to` attributes specify the endpoints of the selection interval.
@@ -218,6 +251,11 @@ editor to see different variants of the document.
 <p>The third selection is <c>s[3]</c> = $s[3]</p>
 ```
 
+```yaml expect
+variants: [1, 2, 3]
+expect: { shows: "«a», «b», «c», «d» The third selection is s[3] = «c»" }
+```
+
 The `step` attribute specifies the size of each increment in the sequence. The default `step` is $1$
 
 Select a new page variant from the pulldown menu at the top of the 
@@ -238,6 +276,11 @@ editor to see different variants of the document.
 />
 
 <p>The third selection is <c>s[3]</c> = $s[3]</p>
+```
+
+```yaml expect
+variants: [1, 2, 3]
+expect: { shows: "«a», «b», «c», «d», «e», «f», «g», «h», «i», «j» The third selection is s[3] = «c»" }
 ```
 
 
@@ -263,6 +306,11 @@ editor to see different variants of the document.
 />
 
 <p>The third selection is <c>s[3]</c> = $s[3]</p>
+```
+
+```yaml expect
+variants: [1, 2, 3]
+expect: { shows: "«a», «b», «c», «d», «e», «f», «g», «h», «i», «j» The third selection is s[3] = «c»" }
 ```
 
 
@@ -292,6 +340,14 @@ editor to see different variants of the document.
 <p><math simplify>$s[1] x + $s[2] x</math></p>       
 ```
 
+```yaml expect
+variants: [1, 2, 3]
+expect:
+    shows: "«a», «b» «e»"
+    diagnostics:
+        - { level: info, marks: "<selectFromSequence \n  name=\"s\" \n  exclude=\"0\" \n  numToSelect=\"2\"  \n  from=\"-3\" \n  to=\"3\" \n  excludeCombinations=\"(-3 3) (3 -3) (-2 2) (2 -2) (-1 1) (1 -1)\" \n/>" }
+```
+
 
 The `excludeCombinations` attribute can be used to exclude unfavorable combinations of 
 parameters. In this example, the exclusions have been designed to prevent the condition 
@@ -318,9 +374,14 @@ editor to see different variants of the document.
 <p>The third selection is <c>alpha[3]</c> = $alpha[3]</p>    
 ```
 
+```yaml expect
+variants: [1, 2, 3]
+expect: { shows: "«a», «b», «c», «d», «e» The third selection is alpha[3] = «c»" }
+```
 
 
-The `type` attribute takes either `letters` or `number` as a text input. If unspecified, 
+
+The `type` attribute takes `number`, `letters` or `math` as a text input. If unspecified, 
 the default `type` is `number`. 
 
 Select a new page variant from the pulldown menu at the top of the 

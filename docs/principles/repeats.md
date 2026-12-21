@@ -689,6 +689,24 @@ expectedFailures:
             - "after step 5 (typeMath): $r[2].ans.submittedResponse is"
 ```
 
+```yaml case
+principle: CHOICES-1.1
+name: a sampler in a withheld iteration comes back with its draws
+doenetML: <mathInput name="n" prefill="3"/><p><repeatForSequence to="$n">|<samplePrimeNumbers to="1000"/></repeatForSequence></p>
+expect: { shows: "[3] |«a», |«b», |«c»" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] |«a»" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] |«a», |«b», |«c»" }
+    - do: reload
+      expect: { shows: "[3] |«a», |«b», |«c»" }
+```
+
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
 
 **Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into
