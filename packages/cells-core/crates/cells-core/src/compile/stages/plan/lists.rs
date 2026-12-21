@@ -82,7 +82,8 @@ impl<'a> Planning<'a> {
             .first()
             .and_then(|x| x.index.constant_value())
             .is_some_and(|k| k >= 1);
-        if past_end && plan.node != NodeId::NONE && self.rd.dast.kind(plan.node) == NodeKind::Macro {
+        if past_end && plan.node != NodeId::NONE && self.rd.dast.kind(plan.node) == NodeKind::Macro
+        {
             let node = plan.node;
             let written = self.rd.dast.macro_written(node);
             self.ar.error_at(node, &Error::BadIndex(written));

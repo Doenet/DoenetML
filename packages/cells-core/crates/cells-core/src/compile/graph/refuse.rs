@@ -369,7 +369,8 @@ pub(crate) fn written_maths(
             continue;
         }
         // Its expression, which a write lands on.
-        let value = (0..comp.n_public as usize).find(|&pi| comp.prop_name(pi).as_deref() == Some("expr"));
+        let value =
+            (0..comp.n_public as usize).find(|&pi| comp.prop_name(pi).as_deref() == Some("expr"));
         if let Some(pi) = value
             && cells.is_essential(d.cell_of(comp.base.offset(pi)))
         {

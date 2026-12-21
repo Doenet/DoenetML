@@ -229,10 +229,9 @@ fn blanks_written_to_are_infos(dast: &Dast, list: &mut [Diagnostic], written: &H
         let Some(node) = d.node else { continue };
         let at_written = match d.code {
             crate::compile::ir::expr::MISSING_OPERAND => written.contains(&node),
-            crate::compile::ir::expr::NUMBER_OF_BLANK => dast
-                .children(node)
-                .iter()
-                .any(|k| written.contains(k)),
+            crate::compile::ir::expr::NUMBER_OF_BLANK => {
+                dast.children(node).iter().any(|k| written.contains(k))
+            }
             _ => false,
         };
         if at_written && d.kind == crate::diagnostics::Kind::Warning {

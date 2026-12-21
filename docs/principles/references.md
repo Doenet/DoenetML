@@ -765,7 +765,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3075"
-        reason: "an unsupported error at the <math>"
+        reason: "the error is at the input now, but the math shows a blank, `＿`, beside its box"
         fails:
             - "after the load: shows"
 ```
@@ -797,7 +797,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3075"
-        reason: "an error at the outer <mathInput>"
+        reason: "the error is at the inner input now, but the outer <mathInput> is shown beside its box"
         fails:
             - "after the load: shows"
 ```
@@ -864,10 +864,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3075"
-        reason: "an unsupported error at the <math>"
+        reason: "the error is at the copy now, but the math shows a blank, `＿`, beside its box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput copy=\"$mi\"/>'
 ```
 
 ### REFERENCES-1.4: a reference is linked in both directions

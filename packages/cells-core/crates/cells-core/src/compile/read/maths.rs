@@ -512,6 +512,15 @@ impl SourceReader<'_> {
         mt: &MathText,
     ) -> Result<ExprId> {
         let (toks, plans) = self.resolve_math(ar, t, scope, mt)?;
+        // Each reference is an input of the operator the math lowers to,
+        // which counts them in a byte (#3016).
+        let leaves = toks.iter().filter(|t| matches!(t, Token::Cell(_))).count();
+        if leaves > crate::limits::MAX_REFERENCES {
+            return Err(Error::TooLarge(format!(
+                "this math holds {leaves} references, more than the {} one math reads; split it into several maths",
+                crate::limits::MAX_REFERENCES
+            )));
+        }
         let opts = mt.read.as_ref().and_then(|r| r.opts.clone());
         // Text holding an evaluation is its inlined tokens (ADR 0088),
         // spelled for the engine as the compile reads them.

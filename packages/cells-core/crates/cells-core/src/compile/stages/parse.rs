@@ -83,8 +83,17 @@ impl Parsing<'_> {
         let mut blank: HashMap<(TemplateId, ElemId), String> = HashMap::new();
         for ((t, e), mt) in &math_texts {
             if let Ok(mt) = mt
-                && self.rd.elem(*t, *e).component_type.def().flags.warns_at_dangling_operator
-                && mt.read.as_ref().is_none_or(|r| r.opts.as_ref().is_none_or(|o| !o.latex))
+                && self
+                    .rd
+                    .elem(*t, *e)
+                    .component_type
+                    .def()
+                    .flags
+                    .warns_at_dangling_operator
+                && mt
+                    .read
+                    .as_ref()
+                    .is_none_or(|r| r.opts.as_ref().is_none_or(|o| !o.latex))
                 && expr::holds_blank(mt.tokens())
             {
                 blank.insert((*t, *e), mt.src().text(self.rd.dast));
@@ -115,7 +124,10 @@ impl Parsing<'_> {
                 Ok(mt)
                     if node != NodeId::NONE
                         && component_type.def().flags.warns_at_dangling_operator
-                        && mt.read.as_ref().is_none_or(|r| r.opts.as_ref().is_none_or(|o| !o.latex))
+                        && mt
+                            .read
+                            .as_ref()
+                            .is_none_or(|r| r.opts.as_ref().is_none_or(|o| !o.latex))
                         && expr::dangling_operator(mt.tokens()) =>
                 {
                     Some(mt.src().text(self.rd.dast))
@@ -141,7 +153,8 @@ impl Parsing<'_> {
                 // and the math holds its blank (#3509, DIAGNOSTICS-2.2).
                 // Empty brackets are a blank on purpose.
                 Ok(parsed) if let Some(text) = &dangles => {
-                    self.ar.warn(node, expr::MISSING_OPERAND, &expr::missing_operand(text));
+                    self.ar
+                        .warn(node, expr::MISSING_OPERAND, &expr::missing_operand(text));
                     Ok(parsed)
                 }
                 other => other,

@@ -266,7 +266,9 @@ impl<'a> Planning<'a> {
             self.plan_unlinked_clone(t, e, w, maps);
             return;
         }
-        let r = self.plan_elem_body(t, e);
+        let r = self
+            .plan_elem_body(t, e)
+            .and_then(|()| self.check_ports(t, e));
         // Boxed where it fails; what reads it reads the box.
         if let Err(error) = r {
             self.box_in_place(t, e, error);
@@ -400,6 +402,20 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// Element `e` planned with no more ports than one holds
+    /// ([`crate::limits::MAX_PORTS`]); else refused, naming the limit.
+    fn check_ports(&self, t: TemplateId, e: ElemId) -> Result<()> {
+        let n = self.tables[t.index()].plans[e.index()].props.len();
+        if n <= crate::limits::MAX_PORTS {
+            return Ok(());
+        }
+        Err(Error::TooLarge(format!(
+            "this <{}> needs {n} values to compute, more than the {} one element holds; split it into several (fewer cases, choices or conditions in each)",
+            self.rd.own_row(t, e).planned_as.tag(),
+            crate::limits::MAX_PORTS
+        )))
+    }
+
     /// An `extend` written in the source, of a type whose value is made
     /// from its content (math text, a value, a list's entries, notation),
     /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
@@ -410,7 +426,9 @@ impl<'a> Planning<'a> {
         let (Some(p), false, CopyKind::Extend) = (row.extend, row.node.is_none(), row.copy) else {
             return Ok(());
         };
-        if row.cloned {
+        // An extend that names nothing extends nothing, and is planned
+        // from its own record (ADR 0073): its error is at the reference.
+        if row.cloned || matches!(self.ar.refs[p.index()].steps[..], [Step::Nothing]) {
             return Ok(());
         }
         // A list written as its entries takes more in its extend, after

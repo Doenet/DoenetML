@@ -86,6 +86,12 @@ pub(crate) const MAX_MATH_NESTING: usize = 128;
 /// (`tests/math_depth.rs`).
 pub(crate) const MAX_MATH_DEPTH: usize = 512;
 
+/// The most ports one element is planned with, its props and the hidden
+/// ports its planner adds (a `<conditionalContent>`'s conditions, an
+/// answer's comparisons): a port is a byte. An element planned with more
+/// is refused with `cells-too-large`, naming what to split.
+pub(crate) const MAX_PORTS: usize = 256;
+
 /// The most distinct references in one math template (its leaves).
 pub(crate) const MAX_REFERENCES: usize = u8::MAX as usize;
 

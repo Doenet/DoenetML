@@ -787,7 +787,12 @@ pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
     }
     // An operator of one or more characters: a run of `Op`s and `=`s
     // (`**`, `<=`, `!=`, `==`).
-    let is_op = |t: &Token| matches!(t, Token::Op('+' | '-' | '*' | '/' | '^' | '<' | '>' | '!') | Token::Eq);
+    let is_op = |t: &Token| {
+        matches!(
+            t,
+            Token::Op('+' | '-' | '*' | '/' | '^' | '<' | '>' | '!') | Token::Eq
+        )
+    };
     let mut i = 0;
     while i < toks.len() {
         if !is_op(&toks[i]) {
@@ -832,13 +837,23 @@ pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
             let operator = |s: &str| {
                 matches!(
                     s,
-                    "+" | "-" | "*" | "/" | "^" | "**" | "<" | ">" | "=" | "<=" | ">=" | "==" | "!="
+                    "+" | "-"
+                        | "*"
+                        | "/"
+                        | "^"
+                        | "**"
+                        | "<"
+                        | ">"
+                        | "="
+                        | "<="
+                        | ">="
+                        | "=="
+                        | "!="
                 )
             };
             // The run is an operator, then at most one sign.
             let ok = operator(&joined)
-                || (matches!(last, Token::Op('+' | '-'))
-                    && operator(&joined[..joined.len() - 1]));
+                || (matches!(last, Token::Op('+' | '-')) && operator(&joined[..joined.len() - 1]));
             if !ok {
                 return true;
             }
