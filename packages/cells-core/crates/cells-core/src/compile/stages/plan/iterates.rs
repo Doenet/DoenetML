@@ -312,6 +312,42 @@ impl<'a> Planning<'a> {
             return self.plan_repeat_for_literal(t, e, kind);
         }
         let m = self.attr_macro(el, "repeat", "for")?;
+        // Over a `<select>`, its picks: the item is a bare copy of the
+        // component pick `i` holds (REPEATS-2.1).
+        if let Some((p, cid)) = self.rd.plan_whole_select(&mut self.ar, t, scope, m) {
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
+            let n = self.rd.choice(cid).num_to_select.ok_or_else(|| {
+                Error::Unsupported(
+                    "<repeat for> over a <select> whose numToSelect is not a literal".into(),
+                )
+            })?;
+            let item = self.has_item(t, e).then(|| body[0].component_type);
+            let types = self.rd.option_types(cid);
+            if item.is_some_and(|it| types.iter().any(|&ty| ty != Some(it))) {
+                return Err(Error::Unsupported(
+                    "<repeat for> over a <select> whose options hold several components".into(),
+                ));
+            }
+            let base = self.ar.refs[p.index()].clone();
+            let spelled = display_of(self.rd.dast, &base);
+            let mut steps = base.steps.clone();
+            steps.push(Step::Item(
+                crate::components::Collection::Picks,
+                IndexPlan {
+                    terms: vec![IndexTerm::Iter(0)],
+                },
+            ));
+            self.plan_item_copy(
+                t,
+                e,
+                sub,
+                Source::constant(f64::from(n)),
+                base.hops + 1,
+                steps,
+                &spelled,
+            );
+            return Ok(());
+        }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
         let unsupported = || {
             Error::Unsupported(
@@ -496,7 +532,7 @@ impl<'a> Planning<'a> {
     /// aliases each prop of iteration `i`'s item. The item is of the type
     /// outlining settled from the sequence (`settle_repeat_items`). None
     /// for anything else.
-    fn plan_repeat_for_sequence(
+    pub(super) fn plan_repeat_for_sequence(
         &mut self,
         t: TemplateId,
         e: ElemId,
@@ -561,6 +597,28 @@ impl<'a> Planning<'a> {
             }
             return Some(());
         }
+        // Over a `<collect>`, the item is the `i`-th component it gathers,
+        // a bare copy of it (REPEATS-2.1).
+        if let Body::Collect { component_type } = self.rd.referent_row(rt, re).body
+            && base.prop.is_none()
+            && base.entries.is_empty()
+        {
+            if item != Some(component_type) {
+                return None;
+            }
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+            let mut counted = base.clone();
+            counted.prop = Some(RefProp::of(ty, ty.resolve_prop("count")?));
+            let count = Source::reference(self.ar.push_ref(counted));
+            let mut steps = base.steps.clone();
+            steps.push(Step::Item(
+                crate::components::Collection::Gathered,
+                IndexPlan {
+                    terms: vec![IndexTerm::Iter(0)],
+                },
+            ));
+            return Some(self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled));
+        }
         // Over a repeat whose iterations each hold one component, the
         // item is that component of iteration `i` (REPEATS-2.1).
         if let Some(count) = ty.count_prop()
@@ -588,24 +646,7 @@ impl<'a> Planning<'a> {
                 terms: vec![IndexTerm::Iter(0)],
             }));
             steps.push(Step::Elem(x));
-            let path = self.ar.push_ref(RefPlan {
-                hops: base.hops + 1,
-                steps,
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(format!("{spelled}[i]").into()),
-                node: NodeId::NONE,
-            });
-            let hide = self.repeat_hide(t, e);
-            self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
-                count,
-                numItems: Source::own(prop::repeat_for::Props::PORTS.count),
-                hide,
-            }
-            .into_vec();
-            self.tables[sub.index()].plans[0].extend = Some(path);
-            self.plan_bare_copy(sub, ElemId::new(0));
-            return Some(());
+            return Some(self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled));
         }
         let (count, props) = if let (Some(declared), Some(count)) = (ty.def().item, ty.count_prop())
         {
@@ -730,6 +771,40 @@ impl<'a> Planning<'a> {
             self.tables[sub.index()].plans[0].props = props;
         }
         Some(())
+    }
+
+    /// Repeat `e` of template `t` whose item, element 0 of its body
+    /// `sub`, is a bare copy of the component the path `steps` (`hops` up
+    /// from the body) names in iteration `i`, every prop aliased as a
+    /// clone's is; its count `count`.
+    #[allow(clippy::too_many_arguments)]
+    fn plan_item_copy(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        sub: TemplateId,
+        count: Source,
+        hops: u32,
+        steps: Vec<Step>,
+        spelled: &str,
+    ) {
+        let path = self.ar.push_ref(RefPlan {
+            hops,
+            steps,
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Spelled(format!("{spelled}[i]").into()),
+            node: NodeId::NONE,
+        });
+        let hide = self.repeat_hide(t, e);
+        self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+            count,
+            numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            hide,
+        }
+        .into_vec();
+        self.tables[sub.index()].plans[0].extend = Some(path);
+        self.plan_bare_copy(sub, ElemId::new(0));
     }
 
     /// The live length of the named sequence `base` names as a whole,

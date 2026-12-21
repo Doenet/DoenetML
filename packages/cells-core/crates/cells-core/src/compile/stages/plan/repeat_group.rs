@@ -44,7 +44,43 @@ impl Planning<'_> {
             return None;
         }
         crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+        // A group holding one repeat stands for it (LISTS-2.4): the repeat
+        // is over that repeat's iterations.
+        if let Some(x) = self.group_of_one_repeat(rt, g) {
+            let mut inner = self.ar.refs[fp.index()].clone();
+            inner.steps.pop();
+            inner.steps.push(Step::Elem(x));
+            let inner = self.ar.push_ref(inner);
+            let (sub, _) = self.rd.body_rows(t, e)?;
+            return Some(self.plan_repeat_for_sequence(t, e, sub, inner).ok_or_else(|| {
+                Error::Unsupported(
+                    "<repeat for> over a <group> holding a repeat whose iterations hold several components"
+                        .into(),
+                )
+            }));
+        }
         Some(self.plan_repeat_over_group(t, e, fp, rt, g))
+    }
+
+    /// The one repeat-like element with a body of its own that `<group>`
+    /// `g` of template `t` holds, beside blank text and a `<setup>`.
+    fn group_of_one_repeat(&self, t: TemplateId, g: ElemId) -> Option<ElemId> {
+        let mut one = None;
+        for c in &self.rd.referent_row(t, g).children {
+            match *c {
+                Child::Text(s) if self.rd.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x) if self.rd.referent_row(t, x).component_type.tag() == "setup" => {}
+                Child::Elem(x) if one.is_none() => one = Some(x),
+                _ => return None,
+            }
+        }
+        let x = one?;
+        let ty = self.rd.referent_row(t, x).component_type;
+        let has_body = self
+            .rd
+            .body_rows(t, x)
+            .is_some_and(|(_, rows)| rows.iter().any(|r| r.node != NodeId::NONE));
+        (matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. })) && has_body).then_some(x)
     }
 
     /// The references to the items of the group `fp` names, planned from

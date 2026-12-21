@@ -127,6 +127,33 @@ spec! {
         expect { "r.numItems" = 5, "r[3].n.value" = 3, "r[5].n.value" = 2 }
     }
 
+    case "a group holding one repeat stands for it" {
+        doenet r#"<setup><group name="g"><repeat for="4 5" valueName="x"><number>$x</number></repeat></group></setup>
+                  <p><repeat name="r" for="$g" valueName="v"><number name="n">$v + 1</number></repeat></p>"#;
+        diagnostics[]
+        expect { "r.numItems" = 2, "r[1].n.value" = 5, "r[2].n.value" = 6 }
+    }
+
+    case "over a collect, each component it gathers" {
+        doenet r#"<graph name="g"><point>(1,2)</point><point>(3,4)</point></graph>
+                  <collect name="c" from="$g" componentType="point" hide/>
+                  <p><repeat name="r" for="$c" valueName="v"><number name="n">$v.y</number></repeat></p>"#;
+        expect { "r.numItems" = 2, "r[1].n.value" = 2, "r[2].n.value" = 4 }
+    }
+
+    case "over a select of several, each pick's component" {
+        doenet r#"<setup><select name="s" numToSelect="2"><option><number>5</number></option><option><number>5</number></option></select></setup>
+                  <p><repeat name="r" for="$s" valueName="v"><number name="n">$v</number></repeat></p>"#;
+        diagnostics[]
+        expect { "r.numItems" = 2, "r[1].n.value" = 5, "r[2].n.value" = 5 }
+    }
+
+    case "over a select of options of two types is an error at for" {
+        doenet r#"<setup><select name="s"><option><math>1</math></option><option><text>a</text></option></select></setup>
+                  <p><repeat for="$s" valueName="v">$v</repeat></p>"#;
+        diagnostics["doenet-e0081"]
+    }
+
     case "items of several types are an error at for" {
         doenet r#"<number name="a">3</number><text name="t">x</text>
                   <p><repeat for="$a $t" valueName="v">$v</repeat></p>"#;

@@ -79,13 +79,6 @@ doenetML: |
     <setup><group name="g"><repeat for="4 5" valueName="x"><math>$x</math></repeat></group></setup>
     <p><repeat for="$g" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
 expect: { shows: "(1,4), (2,5)" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a group of one repeat in for is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$g\"'
 ```
 
 ```yaml case
@@ -164,15 +157,6 @@ steps:
       name: n
       value: "3"
       expect: { shows: "[3] [1: 1], [2: 2], [3: 3]" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a group in for is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$g\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$g\"'
 ```
 
 ```yaml case
@@ -264,14 +248,6 @@ doenetML: |
     <collect name="c" from="$g" componentType="point" hide/>
     <p><repeat for="$c" valueName="v" indexName="i">[$i: $v.y]</repeat></p>
 expect: { shows: "[graph: point, point] [1: 2], [2: 4]" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for that is a collect is cells-unsupported, and $v.y cells-unknown-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.y"'
 ```
 
 ```yaml case
@@ -280,13 +256,6 @@ doenetML: |
     <setup><select name="s" numToSelect="2"><option><math>5</math></option><option><math>5</math></option></select></setup>
     <p><repeat name="r" for="$s" valueName="v" indexName="i">[$i: $v]</repeat> $r.numItems</p>
 expect: { shows: "[1: 5], [2: 5] 2" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for that is a select of several is cells-banned (it needs an index): an error box, and numItems a blank"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"r\" for=\"$s\"'
 ```
 
 ### repeat.type: `type` says how to read literal text in `for`, and types every item when written
@@ -417,13 +386,6 @@ expect:
     shows: "⟦e0081⟧"
     diagnostics:
         - { level: error, marks: for="$s", code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a select of options of two types is cells-unsupported: an error at the repeat, not at for"
-        fails:
-            - 'after the load: no error at "for=\"$s\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s\"'
 ```
 
 ```yaml case

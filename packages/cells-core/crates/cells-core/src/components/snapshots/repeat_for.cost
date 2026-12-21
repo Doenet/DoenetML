@@ -12,5 +12,9 @@ over a sequence whose count follows an input, its numbers: cells 26 · essential
 over a repeatForSequence of one component, each item is that component: cells 41 · essential 0 · constant 41 · instrs 0 · components 17
 over a repeatForSequence of several components is refused: cells 31 · essential 0 · constant 31 · instrs 0 · components 10
 several references are their items, of one type: cells 30 · essential 0 · constant 30 · instrs 0 · components 17
+a group holding one repeat stands for it: cells 19 · essential 0 · constant 17 · instrs 2 · components 14
+over a collect, each component it gathers: cells 28 · essential 8 · constant 20 · instrs 0 · components 13
+over a select of several, each pick's component: cells 11 · essential 0 · constant 11 · instrs 0 · components 11
+over a select of options of two types is an error at for: cells 9 · essential 0 · constant 9 · instrs 0 · components 6
 items of several types are an error at for: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
 hide hides it: cells 9 · essential 0 · constant 9 · instrs 0 · components 7

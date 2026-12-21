@@ -81,6 +81,49 @@ impl Outlining<'_> {
             else {
                 continue;
             };
+            // Over a `<select>`, the component each pick holds, of the type
+            // every option's one component has (REPEATS-2.1).
+            if let Some((p, cid)) = Reader::new(self.dast, &self.settled).plan_whole_select(
+                &mut self.ar,
+                t,
+                name_scope,
+                m,
+            ) {
+                crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                let types = self.rd().option_types(cid);
+                let mut distinct: Vec<&str> = types
+                    .iter()
+                    .map(|ty| ty.map_or("content", |ty| ty.tag()))
+                    .collect();
+                distinct.sort();
+                distinct.dedup();
+                match types[..] {
+                    [Some(first), ..]
+                        if types.iter().all(|&ty| ty == Some(first))
+                            && first.typing().is_some_and(|ty| {
+                                ty.kind != crate::components::types::TypeKind::Content
+                            }) =>
+                    {
+                        let it = &mut self.outlined_mut(sub).elems[0];
+                        it.component_type = first;
+                        it.planned_as = first;
+                        self.ar.forget_walks();
+                    }
+                    _ if distinct.len() > 1 && !self.tables[t.index()].is_box(e) => {
+                        self.boxes.box_in_place(
+                            &self.settled.templates,
+                            &mut self.tables,
+                            t,
+                            e,
+                            Error::RepeatForTypes {
+                                kinds: distinct.join(", "),
+                            },
+                        );
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             let rd = Reader::new(self.dast, &self.settled);
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
                 continue;
@@ -93,6 +136,14 @@ impl Outlining<'_> {
             // (ADR 0041, decision 1: a group's sequence is its children).
             if is_plain_group(&self.outlined(rt).elems[re.index()]) {
                 let plan = &self.ar.refs[p.index()];
+                // A group holding one repeat stands for it (LISTS-2.4).
+                if plan.prop.is_none()
+                    && plan.entries.is_empty()
+                    && let Some(x) = self.group_of_one_repeat(rt, re)
+                {
+                    self.type_item_over_repeat(t, e, sub, p, rt, x);
+                    continue;
+                }
                 if plan.prop.is_none() && plan.entries.is_empty() {
                     let mut items = Vec::new();
                     if self.group_item_kinds(rt, re, &mut items)
@@ -104,6 +155,23 @@ impl Outlining<'_> {
                         it.component_type = item;
                         it.planned_as = item;
                     }
+                }
+                continue;
+            }
+            // Over a `<collect>`, each component it gathers (REPEATS-2.1).
+            if let Body::Collect { component_type } = self.outlined(rt).elems[re.index()].body {
+                let plan = &self.ar.refs[p.index()];
+                if plan.prop.is_none()
+                    && plan.entries.is_empty()
+                    && component_type
+                        .typing()
+                        .is_some_and(|ty| ty.kind != crate::components::types::TypeKind::Content)
+                {
+                    crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = component_type;
+                    it.planned_as = component_type;
+                    self.ar.forget_walks();
                 }
                 continue;
             }
@@ -137,22 +205,7 @@ impl Outlining<'_> {
                 && matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
                 && self.repeat_has_body(rt, re);
             if over_repeat {
-                let rd = Reader::new(self.dast, &self.settled);
-                if let Some((bt, x)) = rd.one_per_iteration(rt, re) {
-                    let item = self.outlined(bt).elems[x.index()].component_type;
-                    if item
-                        .typing()
-                        .is_some_and(|ty| ty.kind != crate::components::types::TypeKind::Content)
-                    {
-                        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
-                        let it = &mut self.outlined_mut(sub).elems[0];
-                        it.component_type = item;
-                        it.planned_as = item;
-                        // A path through the item walked before it was
-                        // typed (`$w.x`) is walked again.
-                        self.ar.forget_walks();
-                    }
-                }
+                self.type_item_over_repeat(t, e, sub, p, rt, re);
                 continue;
             }
             // Over the value a math or a math input holds, a math value
@@ -261,6 +314,59 @@ fn item_ty(ty: ComponentType) -> Option<ItemTy> {
 
 /// Outlining, the types of the items of a repeat's `for`.
 impl Outlining<'_> {
+    /// The item of repeat `e` of template `t` (its body `sub`, its `for`
+    /// `p`) over repeat-like element `re` of template `rt` whose
+    /// iterations each hold one component: typed as that component
+    /// (REPEATS-2.1, LISTS-2.4), unless it is content.
+    fn type_item_over_repeat(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        sub: TemplateId,
+        p: RefId,
+        rt: TemplateId,
+        re: ElemId,
+    ) {
+        let rd = Reader::new(self.dast, &self.settled);
+        let Some((bt, x)) = rd.one_per_iteration(rt, re) else {
+            return;
+        };
+        let item = self.outlined(bt).elems[x.index()].component_type;
+        if item
+            .typing()
+            .is_none_or(|ty| ty.kind == crate::components::types::TypeKind::Content)
+        {
+            return;
+        }
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        let it = &mut self.outlined_mut(sub).elems[0];
+        it.component_type = item;
+        it.planned_as = item;
+        // A path through the item walked before it was typed (`$w.x`) is
+        // walked again.
+        self.ar.forget_walks();
+    }
+
+    /// The one repeat-like element with a body of its own that `<group>`
+    /// `g` of template `t` holds, beside blank text and a `<setup>`.
+    fn group_of_one_repeat(&self, t: TemplateId, g: ElemId) -> Option<ElemId> {
+        let mut one = None;
+        for c in &self.outlined(t).elems[g.index()].children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x)
+                    if self.outlined(t).elems[x.index()].component_type.tag() == "setup" => {}
+                Child::Elem(x) if one.is_none() => one = Some(x),
+                _ => return None,
+            }
+        }
+        let x = one?;
+        let ty = self.outlined(t).elems[x.index()].component_type;
+        (matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
+            && self.repeat_has_body(t, x))
+        .then_some(x)
+    }
+
     /// Whether repeat-like element `e` of template `t` has a body of its
     /// own, elements written in it: its iterations are components, not
     /// the numbers it counts.
