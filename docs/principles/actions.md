@@ -64,8 +64,8 @@ INTERACTION-1.8.
 **Status.** Known violations: #3014 (the cells core fires on an edit not entered, and more than once
 for an entry); #3632 (the JavaScript core fires when a boolean input is set to
 the value it has); #3726 (both cores fire when a choice input is given the choice it has);
-#NEW-js-chain-after-target-not-shown (the JavaScript core doesn't run what is chained to an action
-whose target isn't shown); #NEW-cells-target-not-shown-warns (the cells core warns, instead of the
+#3940 (the JavaScript core doesn't run what is chained to an action
+whose target isn't shown); #3941 (the cells core warns, instead of the
 info, at an action whose target isn't shown).
 
 **Cases.**
@@ -409,12 +409,12 @@ steps:
                 code: doenet-i0060
 expectedFailures:
     js:
-        ref: "#NEW-js-chain-after-target-not-shown"
+        ref: "#3940"
         reason: "what is chained to the action doesn't run when its target isn't shown: m stays 1"
         fails:
             - "after step 3 (click): m shows"
     cells:
-        ref: "#NEW-cells-target-not-shown-warns"
+        ref: "#3941"
         reason: "a warning (w0223) that the target can't take the value, not the info"
         fails:
             - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
