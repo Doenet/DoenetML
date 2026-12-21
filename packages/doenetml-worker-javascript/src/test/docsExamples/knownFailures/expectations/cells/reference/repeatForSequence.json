@@ -29,13 +29,5 @@
             "after step 1 (typeMath): unexpected error cells-uncopyable-type at \"$randomPoints\"",
             "after step 1 (typeMath): unexpected error cells-unsupported at \"$randomPoints[$n]\""
         ]
-    },
-    "reference/repeatForSequence.mdx#f913f9bc27": {
-        "ref": "#2921",
-        "reason": "filled on a regular polygon is an unsupported attribute: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<regularPolygon numSides=\\\"5\\\""
-        ]
     }
 }

@@ -1,7 +1,7 @@
 //! Layout and presentation containers beside the text markup: a titled
 //! `<table>` around a `<tabular>`, a tabular's `<column>`, an `<sbsGroup>` of
-//! side-by-sides, an
-//! `<asList>`, a `<latex>` snippet, the graph's axis labels, and the
+//! side-by-sides, a
+//! `<latex>` snippet, the graph's axis labels, and the
 //! PreTeXt wrappers `<pretext>`, `<article>` and `<book>`.
 //!
 //! Only a table has a prop, its `number` flag: what each looks like is its
@@ -11,7 +11,7 @@
 //! sections inside it among themselves, as a figure does, and itself
 //! takes no place among them: its number ("Table 2") runs through the
 //! document apart from the sections, shared with the figures (ADR 0044,
-//! see [`blocks`](super::blocks)). An sbsGroup, an asList and the PreTeXt
+//! see [`blocks`](super::blocks)). An sbsGroup and the PreTeXt
 //! wrappers are looked through: a section inside one is numbered among the
 //! sections around it.
 
@@ -227,13 +227,30 @@ mod tests {
     }
 
     #[test]
-    fn an_as_list_shows_its_children_separated_by_commas() {
+    fn a_group_with_display_with_commas_shows_its_children_separated_by_commas() {
         assert_eq!(
             text(
-                r#"<p name="p">s = <asList><number>1</number> <number>2</number><text>three</text></asList></p>"#,
+                r#"<p name="p">s = <group displayWithCommas><number>1</number> <number>2</number><text>three</text></group></p>"#,
                 "p"
             ),
             "s = 1, 2, three"
+        );
+    }
+
+    /// `<asList>` is retired: `<group displayWithCommas>` replaced it
+    /// (LISTS-1.1), and the error says so.
+    #[test]
+    fn as_list_is_retired() {
+        let doc = load(r#"<p name="p"><asList><number>1</number></asList></p>"#).unwrap();
+        let d = doc
+            .diagnostics()
+            .iter()
+            .find(|d| d.code == "doenet-e0002")
+            .expect("an error for <asList>");
+        assert!(
+            d.message.contains("<group displayWithCommas>"),
+            "{}",
+            d.message
         );
     }
 

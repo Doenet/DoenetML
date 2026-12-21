@@ -126,6 +126,9 @@ pub struct Built {
     interactive: Vec<u64>,
     /// One bit per interactive cell whose requests are refused.
     refused: Vec<u64>,
+    /// Each interactive cell of a component that may be disabled, with
+    /// that component's `disabled` cell, by cell (ADR 0122).
+    disabled_by: Vec<(CellIdx, CellIdx)>,
     /// Which cells the document computes.
     live: crate::build::Live,
     /// The components something other than a student presses (ADR 0042),
@@ -228,6 +231,7 @@ impl Built {
             sticky: Vec::new(),
             interactive: Vec::new(),
             refused: Vec::new(),
+            disabled_by: Vec::new(),
             live,
             pressed: Vec::new(),
             watches: std::sync::OnceLock::new(),
@@ -237,6 +241,7 @@ impl Built {
         built.sticky = built.sticky_tables();
         built.interactive = built.interactive_bits();
         built.refused = built.refused_bits();
+        built.disabled_by = built.disabled_inputs();
         built.pressed = built.pressed_components();
         built
     }
@@ -330,7 +335,11 @@ impl Loaded {
                     .collect(),
             ),
             source_docs: compiled.dast.source_docs().to_vec(),
-            compiled: compiled.plans.has_repeats().then_some(compiled),
+            // Kept to build again: a count may change, or a reload may
+            // bring back the seed its free samplers drew from (#3908).
+            compiled: (compiled.plans.has_repeats()
+                || !compiled.plans.variants.free_draws.is_empty())
+            .then_some(compiled),
         }
     }
 }

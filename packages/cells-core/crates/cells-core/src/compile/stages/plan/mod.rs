@@ -57,7 +57,7 @@ struct Planning<'a> {
     /// Per flag of [`HOLD_PROPS`], whether the source names it in a
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
-    flags_named: [bool; 2],
+    flags_named: [bool; 3],
     /// Whether the source names `hide` in a reference anywhere (`$p.hide`):
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
@@ -834,9 +834,11 @@ mod tests {
     #[test]
     fn a_free_owned_element_is_refused() {
         for (free, said) in [
+            // Only a point uses one: left out, with a warning
+            // (DIAGNOSTICS-2.1).
             (
                 el("constrainTo").child(mac("c")),
-                "a <constrainTo> outside a <point>",
+                "Found invalid children: `<constrainTo>`",
             ),
             (el("award").text("1"), "an <award> outside an <answer>"),
             (

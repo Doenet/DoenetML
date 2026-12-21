@@ -16,6 +16,7 @@ component! {
     /// (`addChildren`, `deleteChildren`, `resample`) is not one the core
     /// has (ADR 0037).
     tags: ["callAction"],
+    flags: [worked],
     triggers { when: triggerWhen }
     props {
         // Read by the core when a tick settles (ADR 0042).

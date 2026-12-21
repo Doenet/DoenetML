@@ -156,6 +156,9 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("createSubmitAllButton", Is(C::Boolean)),
     ("justSubmitted", Is(C::Boolean)),
     ("disabled", Is(C::Boolean)),
+    // Whether it takes no more input: an answer out of submissions, a
+    // circuit's first box (ADR 0122).
+    ("closed", Is(C::Boolean)),
     ("delegateCheckWork", Is(C::Boolean)),
     ("delegateCheckWorkToAncestor", Is(C::Boolean)),
     ("delegateCheckWorkToInput", Is(C::Boolean)),
@@ -275,7 +278,6 @@ impl ComponentType {
             | PostponeRenderContainer
             | Table
             | SbsGroup
-            | AsList
             | Latex
             | Pretext
             | Article
@@ -297,6 +299,8 @@ impl ComponentType {
             | AttractToGrid
             | ConstrainToGraph
             | ConstrainToInterior
+            | ConstrainToAngles
+            | AttractToAngles
             | BezierControls
             | ControlVectors => &[],
             // parsons group

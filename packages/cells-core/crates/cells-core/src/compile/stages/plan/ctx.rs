@@ -418,6 +418,23 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Source::sym_expr(id, crate::program::Post::None))
     }
 
+    /// A reference to each element among `nodes`, which outlining made
+    /// components of this element (a `<line>` written in a point's
+    /// `<constrainTo>`, ADR 0113), as a reference to it is read.
+    pub(crate) fn element_refs(&mut self, nodes: &[NodeId]) -> Result<Vec<RefId>> {
+        let d = self.p.rd.dast;
+        nodes
+            .iter()
+            .filter(|&&n| d.kind(n) == crate::dast::NodeKind::Element)
+            .map(|&n| {
+                let x = self
+                    .built_child(n)
+                    .ok_or_else(|| Error::Internal(format!("<{}> was never outlined", d.str(n))))?;
+                Ok(self.p.rd.plan_value_elem(&mut self.p.ar, x, n))
+            })
+            .collect()
+    }
+
     /// A reference to a prop of the element `p` names (`$l` -> `$l.x2`);
     /// an error when what it names has no such prop.
     pub(crate) fn with_prop(&mut self, p: RefId, prop: &'static str) -> Result<RefId> {
@@ -1270,12 +1287,16 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Plans owned input `inner` with `wiring`: the one plan a planner
-    /// writes besides its element's, since nothing else plans it.
-    pub(crate) fn plan_inner(&mut self, inner: Inner, wiring: ElemWiring) {
+    /// writes besides its element's, since nothing else plans it; and its
+    /// flags (`fixed`, `fixLocation`, `disabled`), as every element's.
+    pub(crate) fn plan_inner(&mut self, inner: Inner, wiring: ElemWiring) -> Result<()> {
         let (props, list) = wiring.finish();
         let plan = &mut self.p.tables[self.t.index()].plans[inner.0.index()];
         plan.props = props;
         plan.list = list;
+        let hold = self.p.plan_hold(self.t, inner.0)?;
+        self.p.tables[self.t.index()].plans[inner.0.index()].hold = hold;
+        Ok(())
     }
 
     /// The expression `num / den` over two expressions the owned inputs
