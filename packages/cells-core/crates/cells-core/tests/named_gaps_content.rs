@@ -49,7 +49,7 @@ fn a_reference_boxed_on_a_later_compile_loads() {
 fn a_text_holding_an_element_joins_it() {
     let doc = load(r#"<text name="t">a <number>1</number></text>"#).unwrap();
     assert_eq!(text(&doc, "t"), "a 1");
-    let doc = load(r#"<text name="t">a <asList>x</asList></text>"#).unwrap();
+    let doc = load(r#"<text name="t">a <group displayWithCommas>x</group></text>"#).unwrap();
     assert!(
         doc.diagnostics()
             .iter()

@@ -383,6 +383,7 @@ pub(super) const fn definition(
             shows_source: false,
             source_content: false,
             hides_authored_order: false,
+            matrix: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -691,6 +692,11 @@ impl ComponentDef {
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
+        self
+    }
+    /// Its value is a matrix ([`super::Flags::matrix`]).
+    pub(super) const fn matrix(mut self) -> Self {
+        self.flags.matrix = true;
         self
     }
     /// A press whose write is dropped warns ([`super::Flags::warns_when_dropped`]).

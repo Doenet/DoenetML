@@ -17,7 +17,7 @@ component! {
     /// expression it names. `numRows`, `numColumns` and `matrixSize` are
     /// its size.
     tags: ["matrix"],
-    flags: [copyable, no_num_values],
+    flags: [copyable, no_num_values, matrix],
     text: Math(expr, value),
     child_types { row: MatrixRow, column: MatrixColumn }
     extend_value: Expr(extended),
@@ -58,6 +58,9 @@ pub(crate) mod line {
             "matrixColumn",
         }
         flags: [copyable, internal, no_num_values],
+        // A `<cell>` in it is one entry, a math, as in a tabular's row
+        // (#3241).
+        child_types { cell: Math }
         default_prop: maths,
         props {
             numComponents: by_planner,

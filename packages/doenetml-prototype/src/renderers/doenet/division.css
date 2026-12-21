@@ -4,10 +4,14 @@
     }
 
     .boxed {
-        @apply border-2 rounded-md border-black my-3;
+        @apply rounded-md my-3;
+        border: var(--mainBorder);
         > .summary .heading,
         > .heading {
-            @apply bg-gray-200 px-3 py-2 m-0 font-bold text-base w-full rounded-t-md;
+            @apply px-3 py-2 m-0 font-bold text-base w-full rounded-t-md;
+            /* `DoenetViewer`'s `notStartedColor` defaults, when the core
+               sends no title color. */
+            background-color: var(--sectionHeadingSurface);
         }
         .content {
             @apply px-3 py-0;
@@ -18,7 +22,7 @@
         &[open] > .summary .heading,
         &[open] > .heading,
         &:not(.collapsible) > .heading {
-            @apply border-black border-b-2;
+            border-bottom: var(--mainBorder);
         }
         &.collapsible:not([open]) {
             > .summary .heading,
@@ -52,7 +56,8 @@
 
         > .summary .heading::after {
             font-weight: normal;
-            @apply text-gray-700 float-right;
+            @apply float-right;
+            opacity: 0.75;
             content: "(click to open)";
         }
         &[open] > .summary .heading::after {

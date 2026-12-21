@@ -16,3 +16,4 @@ supported or listed here. A tag that is merely missing belongs in
 | `<dataFrame>` | `DataFrame.js` | Schema-hidden in the JS core; not part of 0.8 (user decision 2026-12-17, #2980). |
 | `<embed>` | `Embed.js` | Schema-hidden in the JS core; not part of 0.8 (user decision 2026-12-17, #2980). |
 | `<extrema>`, `<extremum>`, `<maxima>`, `<minima>` | `Extrema.js` | Schema-hidden in the JS core; not part of 0.8 (user decision 2026-12-17, #2980). Only the tags: a function's `extrema`, `maxima` and `minima` properties (`$f.maxima`) stay. |
+| `<asList>` | `AsList.js` | Retired by LISTS-1.1: write `<group displayWithCommas>`. Loading `<asList>` is `doenet-e0002`, and its message says what to write (#2957). The JS core still reads it, so the schema lists it (`schema-gaps.txt`). |

@@ -170,6 +170,47 @@ pub(crate) mod constrain_to_interior {
     }
 }
 
+pub(crate) mod constrain_to_angles {
+    use super::*;
+
+    component! {
+        /// `<constrainToAngles center="(1,1)">0, pi/2</constrainToAngles>`
+        /// among a point's constraints: the point moves to the nearest of
+        /// the angles (radians) about the center, the origin unless given,
+        /// keeping its distance from it, as the current core's
+        /// `ConstrainToAngles.js`. Its angles are a list (LISTS-1.6): split
+        /// by commas, else by spaces; a reference to a list gives one per
+        /// entry. Only ever a member of a point's `constraints` group, or
+        /// of another constraint's (ADR 0080).
+        tags: ["constrainToAngles"],
+        flags: [owned],
+        attributes {
+            center: Point,
+        }
+        children: List,
+        owner: Point,
+    }
+}
+
+pub(crate) mod attract_to_angles {
+    use super::*;
+
+    component! {
+        /// `<attractToAngles threshold="0.3">` among a point's constraints:
+        /// [`constrain_to_angles`] only when
+        /// that moves the point less than `threshold`, as the current
+        /// core's `AttractToAngles.js`.
+        tags: ["attractToAngles"],
+        flags: [owned],
+        attributes {
+            center: Point,
+            threshold: Scalar,
+        }
+        children: List,
+        owner: Point,
+    }
+}
+
 // regions-geometry group
 
 pub(crate) mod attract_to_constraint {
@@ -195,6 +236,8 @@ pub(crate) mod attract_to_constraint {
                 AttractToGrid,
                 ConstrainToGraph,
                 ConstrainToInterior,
+                ConstrainToAngles,
+                AttractToAngles,
                 AttractToConstraint,
                 ConstraintUnion,
             ],
@@ -222,6 +265,8 @@ pub(crate) mod constraint_union {
                 AttractToGrid,
                 ConstrainToGraph,
                 ConstrainToInterior,
+                ConstrainToAngles,
+                AttractToAngles,
                 AttractToConstraint,
                 ConstraintUnion,
             ],

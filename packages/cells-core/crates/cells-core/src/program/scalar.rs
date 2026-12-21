@@ -364,7 +364,9 @@ scalar_ops! {
         // `not ＿` is true (VALUES-1.3).
         missing: reads,
         eval: bit(!holds(a)),
-        drops,
+        // Its operand is the negation of what is asked (#3208): `not $b`
+        // runs backward.
+        exact |d| (!d.is_nan()).then(|| (A, bit(!holds(d)))),
         range: Range::UNIT,
     }
     /// `|a|`. An ask below zero, which no input gives, writes 0, the

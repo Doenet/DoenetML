@@ -54,4 +54,15 @@ spec! {
             "none.means" = [f64::NAN, f64::NAN],
         }
     }
+
+    // No categories: no numbers, with a warning; a reference to its moments,
+    // which have no entries, is the missing value. It once stopped the core
+    // (#3913).
+    case "no categories, and a reference to their moments" {
+        doenet r#"<p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>b</p>
+                  <p>|$s.means|$s.variances|</p>
+                  <number name="n">$s.numItems</number>"#;
+        diagnostics["doenet-w0135"]
+        expect { "n.value" = 0, "s.numCategories" = 0 }
+    }
 }

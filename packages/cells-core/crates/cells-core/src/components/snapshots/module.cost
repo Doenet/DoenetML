@@ -17,5 +17,6 @@ an attribute naming itself is ignored, with an error: cells 7 · essential 0 · 
 a copy's attribute reading the copy's own is a cycle: cells 8 · essential 0 · constant 8 · instrs 0 · components 7
 a declared boolean written bare is true: cells 7 · essential 0 · constant 7 · instrs 0 · components 9
 a declared number written empty keeps its default, with an error: cells 7 · essential 0 · constant 7 · instrs 0 · components 9
-a point and a boolean: cells 35 · essential 14 · constant 21 · instrs 0 · components 15
+a point and a boolean: cells 33 · essential 14 · constant 19 · instrs 0 · components 15
 the moduleAttributes are not shown, and a container among them takes no attribute: cells 19 · essential 12 · constant 7 · instrs 0 · components 11
+a copy in an iteration sets its attribute from the iteration's value: cells 34 · essential 0 · constant 34 · instrs 0 · components 27

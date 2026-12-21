@@ -231,9 +231,9 @@ containers! {
     };
 }
 
-/// `<group>` and `<asList>`.
+/// `<group>`. The `<asList>` it replaced is retired (LISTS-1.1): see
+/// [`RETIRED`](group::RETIRED).
 pub(crate) mod group {
-    use crate::components::TextKind;
     use crate::components::define::*;
 
     component! {
@@ -242,10 +242,6 @@ pub(crate) mod group {
             /// `<group>`: what a repeat is over the items of (its role). The
             /// prototype renders `<label>` (`label.rs`) the same way.
             "group",
-            /// `<asList>`: a `<group displayWithCommas>`, its children shown separated
-            /// by commas; its text is theirs, so separated; no repeat is over
-            /// its items.
-            "asList" => .roles(&[]).text(TextKind::Separated(", ")),
         }
         flags: [container],
         roles: [Group],
@@ -255,6 +251,10 @@ pub(crate) mod group {
         presentation { asList }
         planner: Props,
     }
+
+    /// The tag `<group displayWithCommas>` replaced (LISTS-1.1), with what an
+    /// author writes instead.
+    pub(crate) const RETIRED: (&str, &str) = ("asList", "<group displayWithCommas>");
 }
 
 // The specs of the inline modules here sit beside this file.

@@ -414,6 +414,23 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Source::sym_expr(id, crate::program::Post::None))
     }
 
+    /// A reference to each element among `nodes`, which outlining made
+    /// components of this element (a `<line>` written in a point's
+    /// `<constrainTo>`, ADR 0113), as a reference to it is read.
+    pub(crate) fn element_refs(&mut self, nodes: &[NodeId]) -> Result<Vec<RefId>> {
+        let d = self.p.rd.dast;
+        nodes
+            .iter()
+            .filter(|&&n| d.kind(n) == crate::dast::NodeKind::Element)
+            .map(|&n| {
+                let x = self
+                    .built_child(n)
+                    .ok_or_else(|| Error::Internal(format!("<{}> was never outlined", d.str(n))))?;
+                Ok(self.p.rd.plan_value_elem(&mut self.p.ar, x, n))
+            })
+            .collect()
+    }
+
     /// A reference to a prop of the element `p` names (`$l` -> `$l.x2`);
     /// an error when what it names has no such prop.
     pub(crate) fn with_prop(&mut self, p: RefId, prop: &'static str) -> Result<RefId> {

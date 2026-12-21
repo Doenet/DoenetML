@@ -239,9 +239,7 @@ impl Error {
             Error::UnknownName(name) | Error::AmbiguousName(name) => {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
-            Error::UnsupportedTag(tag) | Error::RetiredListTag { tag, .. } => {
-                BTreeMap::from([("componentType", tag.clone())])
-            }
+            Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
             _ => BTreeMap::new(),
         }
     }
@@ -254,7 +252,7 @@ impl Error {
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
             // component-type-invalid
-            UnsupportedTag(_) | RetiredListTag { .. } => "doenet-e0002",
+            UnsupportedTag(_) | RetiredTag { .. } => "doenet-e0002",
             UnsupportedAttribute { .. } => "cells-unsupported-attribute",
             // attribute-invalid-for-component
             UndeclaredModuleAttribute { .. } => "doenet-e0004",

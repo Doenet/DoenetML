@@ -14,12 +14,13 @@ pub enum Error {
     /// The source uses a tag (or `<division type>`) this core has no component for.
     #[error("unsupported tag <{0}>")]
     UnsupportedTag(String),
-    /// A typed list's tag, which `<list>` replaced (LISTS-1.8).
+    /// A retired tag: a typed list's, which `<list>` replaced (LISTS-1.8),
+    /// or `<asList>`, which `<group displayWithCommas>` replaced (LISTS-1.1).
     #[error("<{tag}> is no longer a tag: write {written}")]
-    RetiredListTag {
+    RetiredTag {
         /// The tag as written.
         tag: String,
-        /// The `<list>` to write instead.
+        /// What to write instead.
         written: String,
     },
     /// An element carries an attribute that nothing in the core reads, and that

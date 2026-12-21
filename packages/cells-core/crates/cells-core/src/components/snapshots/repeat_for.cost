@@ -1,5 +1,5 @@
 a written list is math by default, one iteration per piece: cells 17 · essential 0 · constant 17 · instrs 0 · components 6
-a written list of numbers, texts or booleans, by type: cells 30 · essential 0 · constant 30 · instrs 0 · components 16
+a written list of numbers, texts or booleans, by type: cells 28 · essential 0 · constant 28 · instrs 0 · components 16
 the index counts from 1: cells 21 · essential 0 · constant 21 · instrs 0 · components 11
 without a valueName, one iteration per piece still: cells 8 · essential 0 · constant 8 · instrs 0 · components 4
 a written piece may be a reference, and follows it: cells 25 · essential 5 · constant 12 · instrs 8 · components 8
