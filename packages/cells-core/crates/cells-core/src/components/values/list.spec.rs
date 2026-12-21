@@ -147,6 +147,8 @@ spec! {
                   <numberInput name="k" value="2"><label>k</label></numberInput>
                   <number name="sk">$flat[$k].slope</number>
                   <list name="empty" type="line"/>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect {
             "r2.value" = 3, "refs.numItems" = 2, "s3.value" = 3, "l.numItems" = 3,
             "sk.value" = 2, "empty.numItems" = 0,

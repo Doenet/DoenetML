@@ -40,7 +40,8 @@ spec! {
         expect { "byK.value" = 3 }
         request { "k.value" = 0 }
         expect { "byK.value" = crate::program::MISSING }
-        diagnostics["cells-bad-index"]
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["cells-bad-index", "doenet-i0054"]
     }
 
     case "a write through an entry lands on the list's own text piece" {

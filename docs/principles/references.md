@@ -108,10 +108,10 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after the load: no info at "<math extend=\"$l[$i]\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$l[$i]\"/>'
 ```
 
 ```yaml case
@@ -127,11 +127,6 @@ expectedFailures:
         reason: "the flat document shows the missing <number> as NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<number extend=\"$l[$i]\"/>"'
 ```
 
 ```yaml case
@@ -255,12 +250,6 @@ expect:
     shows: 1, 2 [3] ＿ ＿
     diagnostics:
         - { level: info, marks: '<math name="m" extend="$l[$i]"/>', code: doenet-i0054 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<math name=\"m\" extend=\"$l[$i]\"/>"'
 ```
 
 ```yaml case
@@ -270,12 +259,6 @@ expect:
     shows: 1, 2 [3] a
     diagnostics:
         - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<math extend=\"$l[$i]\" hide/>"'
 ```
 
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
@@ -360,10 +343,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$l[$i]"'
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after the load: no info at "$l[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case

@@ -15,6 +15,8 @@ spec! {
                   <booleanInput name="b"><label>b</label></booleanInput>
                   <list type="boolean" name="l">true $b</list>
                   <boolean name="e">$l[$k]</boolean>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect { "e.value" = 1, "l.booleans" = [1, 0] }
         request { "k.value" = 2 }
         expect { "e.value" = 0 }

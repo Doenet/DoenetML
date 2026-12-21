@@ -510,10 +510,116 @@ impl<'a> SourceReader<'a> {
                 if bad {
                     ar.error_at(m, &Error::BadIndex(self.dast.macro_written(m)));
                 }
+                self.info_index_from_input(ar, t, r, m);
                 Ok(r)
             }
             other => other,
         }
+    }
+
+    /// A permanent info at reference `m`, planned as `r` from template
+    /// `t`, when an index of it is read from an input: some values the
+    /// reader enters name nothing, and the reference is a blank then. It
+    /// is decided from the source at compile, from the start and for
+    /// good (#3949, DIAGNOSTICS-2.2, ADR 0013).
+    pub(in crate::compile) fn info_index_from_input(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        r: RefId,
+        m: NodeId,
+    ) {
+        let plan = &ar.refs[r.index()];
+        let indices = plan
+            .entries
+            .iter()
+            .map(|e| &e.index)
+            .chain(plan.steps.iter().filter_map(|s| match s {
+                Step::Iter(ip) | Step::Item(_, ip) => Some(ip),
+                _ => None,
+            }));
+        let from_input = indices
+            .flat_map(|ip| ip.terms.iter())
+            .filter_map(|term| match term {
+                IndexTerm::Cell(c) => Some(*c),
+                _ => None,
+            })
+            .find(|&c| {
+                let index = &ar.refs[c.index()];
+                let Some(&Step::Elem(x)) = index.steps.last() else {
+                    return false;
+                };
+                let rt = self.template_up(t, index.hops);
+                self.elem(rt, x).component_type.is_input()
+            });
+        let written = || self.dast.macro_written(m);
+        let message = match from_input {
+            Some(c) => format!(
+                "'${}' names nothing for some values of '${}', which a reader enters: it shows a blank then",
+                written(),
+                ar.ref_display(self.dast, c)
+            ),
+            // An index into a repeat or a list whose length is read from
+            // an input: past the length a reader enters, it names nothing.
+            None => {
+                let rt = self.template_up(t, plan.hops);
+                // The attributes a count follows: a repeat's, or what a
+                // type whose count is structural declares (a sequence's).
+                let length = match (&plan.steps[..], plan.entries.is_empty()) {
+                    ([Step::Elem(x), Step::Iter(_), ..], _) => {
+                        self.length_from_input(rt, *x, REPEAT_COUNT_ATTRS)
+                    }
+                    ([Step::Elem(x)], false) => self
+                        .elem(rt, *x)
+                        .component_type
+                        .def()
+                        .structural
+                        .and_then(|st| self.length_from_input(rt, *x, st.when)),
+                    _ => None,
+                };
+                let Some(length) = length else {
+                    return;
+                };
+                format!(
+                    "'${}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then",
+                    written()
+                )
+            }
+        };
+        // An extend's reference is marked at its element, which it makes.
+        let d = self.dast;
+        let at = NodeId::below(d.len())
+            .find(|&n| {
+                d.kind(n) == NodeKind::Element
+                    && d.attr_peek(n, "extend")
+                        .is_some_and(|a| d.attr_children(a).contains(&m))
+            })
+            .unwrap_or(m);
+        ar.warn(at, "doenet-i0054", &message);
+    }
+
+    /// The reference, as written, by which element `x` of template `t`
+    /// reads its count from an input: one of its attributes `count`
+    /// holding a reference to one (`length="$n"` of a `<mathInput
+    /// name="n">`). None when none reads an input.
+    fn length_from_input(&self, t: TemplateId, x: ElemId, count: &[&str]) -> Option<String> {
+        let d = self.dast;
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+            return None;
+        }
+        d.attrs(el.node)
+            .filter(|&a| count.iter().any(|c| crate::dast::same_attr(c, d.attr_name(a))))
+            .flat_map(|a| d.attr_children(a).iter().copied())
+            .filter(|&k| d.kind(k) == NodeKind::Macro)
+            .find(|&k| {
+                let names = d.macro_path(k);
+                matches!(
+                    self.lookup_in_doc(t, el.name_scope, names[0], 0),
+                    Ok(Some((hops, e))) if self.elem(self.template_up(t, hops), e).component_type.is_input()
+                )
+            })
+            .map(|k| d.macro_written(k))
     }
 
     /// `plan_ref`, failing on a reference that names nothing. Once the
@@ -2153,6 +2259,9 @@ impl SourceReader<'_> {
         Err(none())
     }
 }
+
+/// The attributes a repeat's count follows.
+const REPEAT_COUNT_ATTRS: &[&str] = &["for", "from", "to", "step", "length", "exclude"];
 
 #[cfg(test)]
 mod tests {

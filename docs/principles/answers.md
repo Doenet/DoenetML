@@ -500,11 +500,12 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming an input a repeat makes is refused"
+        reason: "a considerAsResponses naming an input a repeat makes is refused; and the info at an index from an input, decided at compile and kept (#3949)"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><repeat name=\"r\" for=\"'
             - 'after step 1 (typeMath): Error: "r[2].mi" does not resolve: notFound'
+            - 'after the load: unexpected info doenet-i0054 at "$a.currentResponses.r[$i].mi'
 ```
 
 ```yaml case
@@ -3397,12 +3398,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3679"
-        reason: "a referencesAreResponses naming an indexed reference is refused"
+        reason: "a referencesAreResponses naming an indexed reference is refused; and the info at an index from an input, decided at compile and kept (#3949)"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a2\"><award'
             - 'unexpected error cells-unknown-prop at "$a2.numSubmittedResponses'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'after the load: unexpected info doenet-i0054 at "$r[$i].q.x'
 ```
 
 ```yaml case

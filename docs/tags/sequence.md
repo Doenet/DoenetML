@@ -551,6 +551,7 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (reload): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -621,6 +622,7 @@ expectedFailures:
             - "after step 8 (typeMath): shows"
             - "after step 9 (typeMath): shows"
             - "after step 10 (typeMath): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -654,6 +656,7 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 3 (typeMath): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -704,6 +707,7 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 8 (typeMath): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ## When a parameter is invalid

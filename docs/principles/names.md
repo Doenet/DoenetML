@@ -389,6 +389,14 @@ steps:
       name: i
       value: "1.5"
       expect: { shows: "10, 20, 30 [1.5] 20" }
+expectedFailures:
+    cells:
+        ref: "#3949"
+        reason: "the info at an index from an input, decided at compile and kept"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case
