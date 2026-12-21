@@ -14,30 +14,36 @@ import type {
     FlatPathPart,
     RefResolution,
 } from "@doenet/doenetml-worker-rust";
-import type { FlatDastRootWithErrors } from "../../../doenetml-worker/src/CoreWorker";
+import type { FlatDastRootWithErrors } from "../CoreWorker";
 import type { DiagnosticRecord } from "@doenet/utils";
 import type {
     CallResult,
     FlatDastElementUpdate,
     FlatDastRoot,
     Flags,
-} from "../index";
-import { CellsDocument, FATAL_PREFIX } from "./document";
-import { type CellsCoreHandle, cellsCoreHandle } from "./handle";
+} from "../../../doenetml-core/src/index";
+import {
+    CellsDocument,
+    FATAL_PREFIX,
+} from "../../../doenetml-core/src/cells/document";
+import {
+    type CellsCoreHandle,
+    cellsCoreHandle,
+} from "../../../doenetml-core/src/cells/handle";
 import {
     type CellsBridge,
     type CellsComponentDump,
     type DisplayFlags,
     type RendererAction,
     SHOW_EVERYTHING,
-} from "../../../doenetml-worker/src/cells/bridge";
+} from "../../../doenetml-core/src/cells/bridge/bridge";
 import {
     type CellsLoadOptions,
     cellsCoreGeneration,
     loadCellsDocument,
-} from "../../../doenetml-worker/src/cells/loadCellsCore";
-import { DOCUMENT_BUILD_ERROR_NAME } from "../../../doenetml-worker/src/documentBuildError";
-import { answerNumbers } from "../../../doenetml-worker/src/cells/events";
+} from "../../../doenetml-core/src/cells/bridge/loadCellsCore";
+import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
+import { answerNumbers } from "../../../doenetml-core/src/cells/bridge/events";
 
 /** Renderer actions that say where something is, not how far it moved: a
  * later one makes an earlier one that has not run yet pointless. */

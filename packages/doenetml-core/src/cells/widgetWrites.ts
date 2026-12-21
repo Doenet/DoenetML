@@ -12,11 +12,8 @@
  * only names it for the API, as `cells/actions.ts` did for renderer
  * actions, which it replaces.
  */
-import type { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
-import {
-    parsonsAuthoredPlace,
-    parsonsBlocks,
-} from "../../../doenetml-worker/src/cells/items";
+import type { CellsBridge } from "./bridge/bridge";
+import { parsonsAuthoredPlace, parsonsBlocks } from "./bridge/items";
 import type { RefusalReason } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /** What a request for one widget property does. */

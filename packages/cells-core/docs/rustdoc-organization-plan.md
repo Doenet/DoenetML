@@ -226,7 +226,7 @@ visibility changed. Record how many items moved from `pub` to
 Today there is one build, with private items, and it is the only one.
 Add the public one and make it the entry for the reader who is not a
 contributor to the core: a renderer author, the bridge in
-`packages/doenetml-worker/src/cells`, a test author.
+`packages/doenetml-core/src/cells/bridge`, a test author.
 
 In `package.json`:
 

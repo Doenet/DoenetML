@@ -273,12 +273,12 @@ The renderer for the new type is the prototype's
 (`packages/doenetml-prototype/src/renderers/`), fed by a contract for the
 type in the core's view (`crates/cells-core/src/view/`, ADR 0120) and its
 actions in the bridge's `actions.ts`
-(`packages/doenetml-worker/src/cells/`).
+(`packages/doenetml-core/src/cells/bridge/`).
 Mark every prop it requests `interactive` in the block (`value: attr(0.0) {
 interactive }`; a list whose points it drags, `interactive: true`): these
 are the document's inputs (ADR 0017), and the core refuses a request on any
 other (ADR 0018), which the bridge's test
-(`packages/doenetml-worker/src/cells/interactive.test.ts`) catches first. A prop an action writes instead is `written_by_action`. A
+(`packages/doenetml-core/test/interactive.test.ts`) catches first. A prop an action writes instead is `written_by_action`. A
 spec reaches a prop no renderer requests (a circle's `radius`) through an
 input bound to it, `<mathInput bindValueTo="$c.radius"/>`, as a document
 does; never mark a prop interactive for its spec. Mark every prop the
