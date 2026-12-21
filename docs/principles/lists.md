@@ -759,6 +759,32 @@ expectedFailures:
             - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
 ```
 
+```yaml case
+name: a polygon's and a polyline's vertices read a list of points as its entries
+doenetML: |
+    <list type="point" name="l">(1,2) (3,4) (5,0)</list>
+    <graph>
+      <polygon name="pg" vertices="$l"/>
+      <polyline name="c" vertices="$l"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [5, 0]] }
+        c: { vertices: [[1, 2], [3, 4], [5, 0]] }
+    references:
+        - { ref: $pg.numVertices, value: 3 }
+        - { ref: $c.numVertices, value: 3 }
+expectedFailures:
+    cells:
+        ref: "#4058"
+        reason: "a list of points gives only its first point as vertices"
+        fails:
+            - "after the load: renders pg: vertices"
+            - "after the load: renders c: vertices"
+            - "after the load: $pg.numVertices is"
+            - "after the load: $c.numVertices is"
+```
+
 ### LISTS-1.3: one thing or many things
 
 **Rule.** What an index, a name or a property after a tag reaches depends on what the tag is to

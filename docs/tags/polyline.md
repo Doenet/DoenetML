@@ -1,0 +1,333 @@
+# `<polyline>`
+
+What a `<polyline>` does: how its vertices are written, what it gives as properties, how a reader
+drags it, whole or by one vertex, and how it is drawn. A polyline is a polygon's open path: drawn
+through its vertices in order, with no side from the last back to the first and no inside to fill.
+This is a tag spec ([README](README.md)): each statement has an id from what it says,
+`polyline.vertices`, and under it the cases that check it, run on the JavaScript core and the cells
+core. Where a polyline does what a polygon does, the statement names the polygon's
+([polygon.md](polygon.md)) and its cases check it on a polyline. What every graphical object shares
+(`fixed`, `fixLocation`, `draggable`, a drag passing back through what a vertex is written from, a
+reference, a reload, being drawn in its style with its label) is stated by the principles, and
+checked there, with polylines among their cases.
+
+A result reads as the principle cases do: `shows` is what the document shows, a graph the kinds it
+draws, `[graph: polyline]`; `renders` is what a polyline in a graph is drawn as (its vertices, its
+label, its style, and which of its parts a reader can drag); a reference check is a reference's
+exact `value`, written at the end of the document without changing it.
+
+## Vertices
+
+### polyline.vertices: a polyline is drawn through its `vertices`, in the order written
+
+**Statement.** `vertices` lists a polyline's vertices as a polygon's does (polygon.vertices): points
+separated by spaces or by commas, a point written as a reference being that point, a list of points
+one vertex per entry, and a vertex written as a number or a symbol, or vertices of different
+dimensions, as a polygon's (polygon.vertex-not-a-point, polygon.dimensions). In a graph the polyline is drawn through them in the order written, from the
+first to the last, with a handle at each vertex. With nothing else written, it has no label and a
+reader can drag it whole and by each vertex. Outside a graph it draws nothing.
+
+```yaml case
+name: a polyline through four vertices
+doenetML: <graph><polyline name="c" vertices="(0,0) (2,2) (-1,5) (-5,1)"/></graph>
+expect:
+    shows: "[graph: polyline]"
+    renders:
+        c:
+            kind: polyline
+            vertices: [[0, 0], [2, 2], [-1, 5], [-5, 1]]
+            label: ""
+            labelHasLatex: false
+            movable: true
+            verticesMovable: [true, true, true, true]
+```
+
+```yaml case
+name: vertices written from points, separated by commas
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point>
+      <polyline name="c" vertices="$A, (3,4), (5,0)"/>
+    </graph>
+expect:
+    renders:
+        c: { vertices: [[1, 2], [3, 4], [5, 0]] }
+    references:
+        - { ref: $c.numVertices, value: 3 }
+```
+
+## Properties
+
+### polyline.properties: its vertices, their number, its length and its center
+
+**Statement.** A polyline's properties (PROPERTIES-1.1) are `vertices`, an index reaching one vertex
+(PROPERTIES-1.5); `numVertices`, how many vertices it has; `length`, the sum of the lengths of its
+sides; and `center`, the mean of its vertices (whether a center worked out from numbers is
+written exactly or as a decimal is open, #4066). It has no `area`, `perimeter`, `text` or `latex`.
+
+```yaml case
+name: the vertices, their number and the length
+doenetML: |
+    <graph><polyline name="c" vertices="(0,0) (4,0) (4,3)"/></graph>
+    <p name="p">$c.vertices</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(0,0), (4,0), (4,3)" }
+    references:
+        - { ref: $c.numVertices, value: 3 }
+        - { ref: $c.length, value: 7 }
+        - { ref: "$c.vertices[2]", value: "(4,0)" }
+        - { ref: "$c.vertices[3][2]", value: 3 }
+expectedFailures:
+    cells:
+        ref: "#3447"
+        reason: "vertices gives one coordinate, not points"
+        fails:
+            - "after the load: p shows"
+            - "after the load: $c.vertices[2] is"
+```
+
+```yaml case
+name: the center is the mean of the vertices
+doenetML: <graph><polyline name="c" vertices="(0,0) (6,0) (3,3) (-1,1)"/></graph>
+expect:
+    references:
+        - { ref: $c.center, value: "(2,1)" }
+```
+
+```yaml case
+name: a polyline has no area, perimeter, text or latex
+doenetML: <graph><polyline name="c" vertices="(0,0) (4,0) (4,3)"/></graph><p>$c.area</p><p>$c.perimeter</p><p>$c.text</p><p>$c.latex</p>
+expect:
+    shows: "[graph] ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $c.area }
+        - { level: error, marks: $c.perimeter }
+        - { level: error, marks: $c.text }
+        - { level: error, marks: $c.latex }
+```
+
+### polyline.attribute-properties: `draggable`, `verticesDraggable` and `rigid` are properties
+
+**Statement.** A polyline's `draggable`, `verticesDraggable` and `rigid` are properties too,
+booleans, each the attribute's value (PROPERTIES-2.1).
+
+```yaml case
+name: attributes read as properties
+doenetML: <graph><polyline name="c" rigid draggable="false" vertices="(0,0) (4,0) (4,3)"/></graph>
+expect:
+    references:
+        - { ref: $c.draggable, value: false }
+        - { ref: $c.verticesDraggable, value: false }
+        - { ref: $c.rigid, value: true }
+expectedFailures:
+    cells:
+        ref: "#3320, #4059"
+        reason: "draggable and verticesDraggable read as a number, 1 or 0, and rigid is an unknown property"
+        fails:
+            - "after the load: $c.draggable is"
+            - "after the load: $c.verticesDraggable is"
+            - "after the load: $c.rigid is"
+```
+
+### polyline.style-description: its style in words
+
+**Statement.** `styleDescription` describes a polyline's style in words, its line's width and color
+(`thick blue` for style 1), and `styleDescriptionWithNoun` adds the noun (`thick blue polyline`). A
+polyline has no `borderStyleDescription` or `fillStyleDescription`.
+
+```yaml case
+name: a polyline in style 1 and one in style 2
+doenetML: |
+    <graph>
+      <polyline name="a" vertices="(0,0) (4,0) (4,3)"/>
+      <polyline name="b" styleNumber="2" vertices="(0,0) (4,0) (4,3)"/>
+    </graph>
+    <p name="pa">$a.styleDescription | $a.styleDescriptionWithNoun</p>
+    <p name="pb">$b.styleDescriptionWithNoun</p>
+expect:
+    showsOf:
+        - { name: pa, shows: "thick blue | thick blue polyline" }
+        - { name: pb, shows: "red polyline" }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "the style descriptions are unknown properties: an error box for each"
+        fails:
+            - "after the load: pa shows"
+            - "after the load: pb shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescriptionWithNoun"'
+```
+
+## Drawing
+
+### polyline.not-filled: a polyline isn't filled
+
+**Statement.** A polyline is drawn as its sides alone, in its style's line (INHERITANCE-1.11). It
+has no `filled` and no `fillOpacity`: written, each is an attribute the tag doesn't have
+(DIAGNOSTICS-2.8).
+
+```yaml case
+name: filled isn't an attribute of a polyline
+doenetML: <graph><polyline name="c" filled vertices="(0,0) (1,0) (0,1)"/></graph>
+expect:
+    shows: "[graph: polyline] ⟦⟧"
+    renders:
+        c: { vertices: [[0, 0], [1, 0], [0, 1]] }
+    diagnostics:
+        - { level: error, marks: filled }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3075"
+        reason: "filled is an unsupported attribute: an error at the whole tag, not at the attribute"
+        fails:
+            - 'after the load: no error at "filled"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<polyline name=\"c\" filled'
+```
+
+### polyline.label: a polyline's label, with no `labelPosition`
+
+**Statement.** A polyline is labeled as every object is (INHERITANCE-1.9), as a polygon is
+(polygon.label). It has no `labelPosition` and no `label` attribute: written, each is an attribute
+the tag doesn't have (DIAGNOSTICS-2.8).
+
+```yaml case
+name: labelPosition isn't an attribute of a polyline
+doenetML: <graph><polyline name="c" labelPosition="left" vertices="(0,0) (1,0) (0,1)"><label>c</label></polyline></graph>
+expect:
+    shows: "[graph: polyline] ⟦⟧"
+    renders:
+        c: { label: c }
+    diagnostics:
+        - { level: error, marks: labelPosition="left" }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4060"
+        reason: "labelPosition is accepted silently"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "labelPosition=\"left\""'
+```
+
+## Dragging
+
+### polyline.drag: a reader drags the whole polyline, or one vertex alone
+
+**Statement.** A polyline is dragged as a polygon is (polygon.drag): by a side, the whole polyline
+moves; by one vertex, that vertex moves and the others stay. Which parts a reader may drag, and
+where a drag lands, are the principles' (INHERITANCE-1.3, INHERITANCE-1.1, INHERITANCE-1.2,
+INTERACTION-1.2, INTERACTION-1.4), as is a reload (SAVING-2.1).
+
+```yaml case
+name: whole, then by one vertex
+doenetML: <graph><polyline name="c" vertices="(1,2) (3,4) (-5,6)"/></graph>
+expect:
+    renders:
+        c: { vertices: [[1, 2], [3, 4], [-5, 6]] }
+steps:
+    - do: drag
+      name: c
+      to: [[2, 2], [4, 4], [-4, 6]]
+      expect:
+          renders:
+              c: { vertices: [[2, 2], [4, 4], [-4, 6]] }
+    - do: drag
+      name: c
+      part: 3
+      to: [7, 8]
+      expect:
+          renders:
+              c: { vertices: [[2, 2], [4, 4], [7, 8]] }
+```
+
+### polyline.rigid: `rigid` and `preserveSimilarity` keep its shape, as a polygon's
+
+**Statement.** `rigid`, `preserveSimilarity`, `allowTranslation`, `allowRotation`, `allowDilation`,
+`rotateAround` and `rotationVertex` do for a polyline what they do for a polygon (polygon.rigid),
+about its center, the mean of its vertices.
+
+```yaml case
+name: a rigid polyline turns about its center; one with preserveSimilarity turns and scales
+doenetML: |
+    <graph>
+      <polyline name="r" rigid vertices="(0,0) (2,0) (1,3)"/>
+      <polyline name="s" preserveSimilarity vertices="(0,0) (2,0) (1,3)"/>
+    </graph>
+expect:
+    references:
+        - { ref: $r.center, value: "(1,1)" }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [4, 4]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [1, -1]] }
+    - do: drag
+      name: s
+      part: 1
+      to: [3, 3]
+      expect:
+          renders:
+              s: { vertices: [[3, 3], [-1, 3], [1, -3]] }
+    - do: drag
+      name: r
+      to: [[3, 2], [1, 2], [2, -1]]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [1, 2], [2, -1]] }
+```
+
+### polyline.reflect: the `reflectPolyline` action flips it across a vertical line through its center
+
+**Statement.** The action `reflectPolyline` flips a polyline as `reflectPolygon` flips a polygon
+(polygon.reflect); with `allowReflection="false"`, it does nothing.
+
+```yaml case
+name: a polyline flipped, and one with allowReflection="false" that isn't
+doenetML: |
+    <graph>
+      <polyline name="c" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+      <polyline name="d" allowReflection="false" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+    </graph>
+    <callAction name="flipC" target="$c" actionName="reflectPolyline"><label>flip c</label></callAction>
+    <callAction name="flipD" target="$d" actionName="reflectPolyline"><label>flip d</label></callAction>
+expect:
+    shows: "[graph: polyline, polyline] flip c flip d"
+steps:
+    - do: click
+      name: flipD
+      expect:
+          renders:
+              d: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
+    - do: click
+      name: flipC
+      expect:
+          renders:
+              c: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+expectedFailures:
+    cells:
+        ref: "#4065"
+        reason: "reflectPolyline isn't an action of a polyline: a warning at each callAction, and nothing flips"
+        fails:
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
+            - "after step 2 (click): renders c: vertices"
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
+```

@@ -237,6 +237,9 @@ source.
   angle, a label, the graph itself) has no description yet, and an off-graph indicator isn't
   described. Grading isn't
   checked yet.
+- `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
+  (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
+  case checks such a vertex's value, with a reference check, not what it `renders`.
 
 ## Running them
 

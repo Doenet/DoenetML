@@ -689,28 +689,28 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <polygon> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/polygon.mdx#91d13cb068": {
-        ref: "#3163",
+    "reference/polygon.mdx#e5a5b1220d": {
+        ref: "#3013",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/polyline.mdx#db224aa31c": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <polyline> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/rectangle.mdx#17f6e4125d": {
-        ref: "#3163",
+    "reference/rectangle.mdx#338f2d3f5d": {
+        ref: "#3616",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/rectangle.mdx#446f7c8216": {
-        ref: "#3163",
+    "reference/rectangle.mdx#2c7544d221": {
+        ref: "#4063",
         reason: "cells-unsupported-attribute: attribute 'rigid' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/rectangle.mdx#de7993d3c0": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/rectangle.mdx#ec48778da0": {
-        ref: "#3163",
+    "reference/rectangle.mdx#9e0ef8ae72": {
+        ref: "#3616",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/ref.mdx#989fb296a7": {
@@ -1395,7 +1395,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'p' has no prop 'numDimensions'",
     },
     "reference/polygon.mdx#abb15b1dbb": {
-        ref: "#3163",
+        ref: "#4059",
         reason: "cells-unknown-prop: component 'p1' has no prop 'filled'",
     },
     "reference/polygon.mdx#ef266b7977": {
