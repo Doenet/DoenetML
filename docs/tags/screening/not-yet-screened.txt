@@ -234,12 +234,6 @@ tagSpecific/rectangle.test.ts
 tagSpecific/ref.test.ts
 tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
-tagSpecific/repeat.test.ts
-tagSpecific/repeatForOneType.test.ts
-tagSpecific/repeatIterationValues.test.ts
-tagSpecific/repeatPointLists.test.ts
-tagSpecific/repeatTemplateLists.test.ts
-tagSpecific/repeatValueLists.test.ts
 tagSpecific/samplemultivariaterandomnumber.test.ts
 tagSpecific/sampleprimenumbers.test.ts
 tagSpecific/sectionWordsLocale.test.ts

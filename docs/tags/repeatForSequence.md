@@ -214,6 +214,20 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$start\"'
 ```
 
+```yaml case
+name: the values follow a from and a step read from inputs, and a longer repeat shows the values now
+doenetML: |
+    <mathInput name="from" prefill="1"/><mathInput name="step" prefill="1"/><mathInput name="n" prefill="3"/>
+    <p><repeatForSequence from="$from" step="$step" length="$n" valueName="v" indexName="i"><text>$i:$v</text></repeatForSequence></p>
+expect: { shows: "[1] [1] [3] 1:1, 2:2, 3:3" }
+steps:
+    - { do: typeMath, name: from, value: "2", expect: { shows: "[2] [1] [3] 1:2, 2:3, 3:4" } }
+    - { do: typeMath, name: step, value: "3", expect: { shows: "[2] [3] [3] 1:2, 2:5, 3:8" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[2] [3] [1] 1:2" } }
+    - { do: typeMath, name: from, value: "0", expect: { shows: "[0] [3] [1] 1:0" } }
+    - { do: typeMath, name: n, value: "4", expect: { shows: "[0] [3] [4] 1:0, 2:3, 3:6, 4:9" } }
+```
+
 ## Hiding
 
 ### repeatForSequence.hide: `hide` hides every iteration
