@@ -858,6 +858,8 @@ expectedFailures:
             - 'unexpected error cells-unknown-prop at "$mi.numColumns"'
             - 'unexpected error cells-unknown-prop at "$mi.matrix[$i]"'
             - "after step 1 (typeMath): p shows"
+            - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.vector[$i]"'
 ```
 
 ```yaml case

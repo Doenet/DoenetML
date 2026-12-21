@@ -1889,9 +1889,9 @@ mod tests {
         // made without it (DIAGNOSTICS-2.8: `<math simplify="banana">`).
         // `coords` reads a point's content of one or three coordinates
         // (#2989).
-                // `warn_at_attribute` marks an attribute, not the element (a
+        // `warn_at_attribute` marks an attribute, not the element (a
         // math input's function names, #2996).
-                const PLAN_CTX_METHODS: usize = 84;
+        const PLAN_CTX_METHODS: usize = 84;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
