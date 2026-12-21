@@ -172,6 +172,17 @@ describe("a list input and a container known by what it sends, on the JavaScript
         });
     });
 
+    it("describes a statement the cells core sends with no props as a container drawing no button", () => {
+        const d = dast([
+            ["document", {}, [1]],
+            ["statement", {}],
+        ]);
+        expect(described(d, 1)).toEqual({
+            kind: "statement",
+            checkWork: null,
+        });
+    });
+
     it("describes any element that sends createSubmitAllButton as a container", () => {
         const d = dast([
             ["document", {}, [1]],

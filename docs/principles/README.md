@@ -627,8 +627,7 @@ An `expect` has any of:
       to (inside it, or naming it in `forAnswer`) that the core tells its renderer to show:
       `correct`, `incorrect`, `partial`, or `none` (not just submitted, correctness not shown, or
       `colorCorrectness` off). Which inputs draw it as a color is the renderer's: on the JavaScript
-      core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, and a `<booleanInput>`
-      and a `<matrixInput>` don't. An input drawn in a graph isn't described.
+      core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph isn't described.
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
       `titleColorDarkMode`, the bar's color in the light and dark themes, which shows the progress
       of a container that tracks it (`var(--mainGray)` until it is complete, then

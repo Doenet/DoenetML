@@ -149,6 +149,11 @@ const SECTIONING = new Set([
  * with section-wide check work. */
 const CONTAINERS = new Set([
     ...SECTIONING,
+    // Sent under their own names by both cores (the cells core with no
+    // props).
+    "statement",
+    "introduction",
+    "conclusion",
     "document",
     "p",
     "ol",
