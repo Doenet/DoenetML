@@ -69,6 +69,32 @@ export class LSP {
      * Once init runs, later assignments are ignored (see `setDoenetWorkerUrl`).
      */
     doenetWorkerUrl?: string;
+    /**
+     * URL of the cells core's WebAssembly. When set before init, the server
+     * runs its resolver and diagnostics on the cells core, through the core
+     * API (see `setCellsWasmUrl`).
+     */
+    cellsWasmUrl?: string;
+
+    /**
+     * Set the cells core's WebAssembly URL used during LSP initialization.
+     * Like `setDoenetWorkerUrl`, only the value set before `init()` runs
+     * takes effect.
+     */
+    setCellsWasmUrl(cellsWasmUrl: string | undefined) {
+        if (this.initStatus !== "uninitialized") {
+            if (cellsWasmUrl && cellsWasmUrl !== this.cellsWasmUrl) {
+                console.warn(
+                    "DoenetML LSP: cellsWasmUrl is a process-wide singleton; " +
+                        "the URL passed by a later <CodeMirror> instance is being ignored.",
+                );
+            }
+            return;
+        }
+        if (cellsWasmUrl) {
+            this.cellsWasmUrl = cellsWasmUrl;
+        }
+    }
 
     /**
      * Set the doenet worker URL used during LSP initialization.  Only takes
@@ -132,6 +158,7 @@ export class LSP {
             const { lspConn, workerConn } = await initWorker(
                 this.worker!,
                 this.doenetWorkerUrl,
+                this.cellsWasmUrl,
             );
             this.lspConn = lspConn;
             this.workerConn = workerConn;

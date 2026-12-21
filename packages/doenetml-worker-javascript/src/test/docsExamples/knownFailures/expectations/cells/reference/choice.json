@@ -35,17 +35,5 @@
             "after the load: unexpected error cells-unsupported-attribute at \"<choice name=\\\"first\\\" credit=\\\"1\\\" feedbackText=\\\"A is correct\\\">",
             "after the load: unexpected error cells-unknown-prop at \"$first.feedbackText\""
         ]
-    },
-    "reference/choice.mdx#a5d49e27b4": {
-        "ref": "#3755",
-        "reason": "a choice has no submitted property",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at",
-            "after step 1 (choose): shows",
-            "after step 2 (submit): shows",
-            "after step 3 (choose): shows",
-            "after step 4 (submit): shows"
-        ]
     }
 }

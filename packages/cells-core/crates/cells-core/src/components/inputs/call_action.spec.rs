@@ -54,10 +54,18 @@ spec! {
     }
 
     case "an action that would change which components exist is a warning" {
-        doenet r#"<sampleRandomNumbers name="s" numSamples="2" from="1" to="6" type="discreteUniform"/>
-                  <callAction name="ca" target="$s" actionName="resample"><label>roll</label></callAction>"#;
+        doenet r#"<section name="s"><p>a</p></section>
+                  <callAction name="ca" target="$s" actionName="addChildren"><label>add</label></callAction>"#;
         diagnostics["cells-action-unsupported"]
         act("ca", "trigger")
+    }
+
+    // A sampler's `resample` draws again (CHOICES-1.1, #3011).
+    case "resample on a sampler draws again" {
+        doenet r#"<sampleRandomNumbers name="s" numSamples="2" from="1" to="6" type="discreteUniform"/>
+                  <callAction name="ca" target="$s" actionName="resample"><label>roll</label></callAction>"#;
+        act("ca", "trigger")
+        expect { "s.resampleCount" = 1 }
     }
 
     case "with no target it does nothing" {

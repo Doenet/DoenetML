@@ -200,6 +200,15 @@ fn abs_range(a: Range) -> Range {
 /// The input an inverse writes: every scalar operator writes its first.
 const A: usize = 0;
 
+/// Draw `a` drawn again `b` times: `a` for `b` 0 (or no whole number), else
+/// a value of `a`'s stream (`draw_stream`) at a place no sample reaches.
+fn reseed(a: f64, b: f64) -> f64 {
+    if !(b.is_finite() && b >= 1.0) || !a.is_finite() {
+        return a;
+    }
+    super::vector::draw_stream(a, (1usize << 30).wrapping_add(b as usize))
+}
+
 scalar_ops! {
     // A request through an operator whose other input is not a finite
     // number (an emptied input) is dropped: no value of `a` gives it, and
@@ -417,6 +426,13 @@ scalar_ops! {
     SmallToZero(a, b) {
         eval: small_to_zero(a, b),
         projection |d| (!d.is_nan()).then(|| (A, small_to_zero(d, b))),
+    }
+    /// A sampler's draw `a` drawn again `b` times (`resample`, #3011): `a`
+    /// itself for no redraw, else a value in [0, 1) the stream of `a`
+    /// gives far past any sample it draws. A request cannot change it.
+    Reseed(a, b) {
+        eval: reseed(a, b),
+        drops,
     }
     /// `a mod b` (`modulo`). A request cannot change it.
     Mod(a, b) {
