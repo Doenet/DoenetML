@@ -1320,7 +1320,7 @@ impl<'a> Planning<'a> {
                 }
             };
             let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
-            let awarded = award_awarded(&mut award_wiring, awards, j, credited);
+            let awarded = award_awarded(&mut award_wiring, e, awards, j, credited);
             award_wiring.set_public_sources(award::Props {
                 credit,
                 fractionSatisfied: Source::own(holds),
@@ -1482,7 +1482,7 @@ impl<'a> Planning<'a> {
                     vec![Arg::Elem(e, ports.submitted), Arg::Own(correct)],
                 ));
                 let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
-                let awarded = award_awarded(&mut award_wiring, awards, j, credited);
+                let awarded = award_awarded(&mut award_wiring, e, awards, j, credited);
                 award_wiring.set_public_sources(award::Props {
                     credit,
                     fractionSatisfied: Source::own(holds),
@@ -1623,7 +1623,7 @@ impl<'a> Planning<'a> {
         };
         self.check_references_are_responses(t, answer_e, form, responses)?;
         let feedback = self.award_feedback(t, form.e, &form.attr_els(), &mut wiring);
-        let awarded = award_awarded(&mut wiring, awards, j, credited);
+        let awarded = award_awarded(&mut wiring, answer_e, awards, j, credited);
         wiring.set_public_sources(award::Props {
             credit,
             fractionSatisfied: Source::own(holds),
@@ -2221,14 +2221,25 @@ fn award_earned(wiring: &mut ElemWiring, a: ElemId) -> Port {
 /// With more awards than one vector takes, whether it earned anything.
 fn award_awarded(
     wiring: &mut ElemWiring,
+    answer: ElemId,
     awards: &[ElemId],
     j: usize,
     credited: u8,
 ) -> Source {
     let at = award::Props::PORTS;
     let m = awards.len();
+    // Nothing is awarded before the answer's first submission, though a
+    // condition may hold of blank responses (`answer.awards-credited`).
+    let ever = wiring.hidden(Source::alias(Arg::Elem(
+        answer,
+        answer::Props::PORTS.responseHasBeenSubmitted,
+    )));
     if j >= m || 2 * m > MAX_VEC_IN {
-        return Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(at.creditAchieved)]);
+        let earned = wiring.hidden(Source::op(
+            OpSpec::Lt,
+            vec![Arg::Const(0.0), Arg::Own(at.creditAchieved)],
+        ));
+        return Source::computed(OpSpec::Mul, vec![earned, ever]);
     }
     let mut inputs = Vec::with_capacity(2 * m);
     for (i, &a) in awards.iter().enumerate() {
@@ -2245,7 +2256,7 @@ fn award_awarded(
             wiring.hidden(Source::alias(Arg::Elem(a, at.fractionSatisfied)))
         });
     }
-    Source::computed(
+    let used = wiring.hidden(Source::computed(
         OpSpec::Vec(VecOp::Reduce {
             op: crate::program::Reduction::AwardUsed {
                 k: credited.max(1),
@@ -2254,7 +2265,8 @@ fn award_awarded(
             n: byte(2 * m),
         }),
         inputs,
-    )
+    ));
+    Source::computed(OpSpec::Mul, vec![used, ever])
 }
 
 /// The credit of an answer's awards: the best one's, or with
