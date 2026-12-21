@@ -312,9 +312,10 @@ export const coreThunks = {
 /**
  * The variant the load chose, for `generatedVariantCallback`. The worker's
  * `generatedVariant` is `null` for a document whose variant components the
- * cells core does not report the picks of yet: one holding a section or
- * problem, a group, a repeat, a `<conditionalContent>`, a `<choiceInput>`
- * or a random number (ADR 0085 in `packages/cells-core/docs/adr/`). Then
+ * cells core does not report the picks of yet: one holding a section,
+ * problem or feedback, a group, a repeat, a `<conditionalContent>`, a
+ * `<choiceInput>` or a random number (ADR 0085 in
+ * `packages/cells-core/docs/adr/`). Then
  * the host still gets the variant's index and name and every variant,
  * which is all the editor's variant picker reads; `variantInfo` lacks the
  * `subvariants` that `DoenetViewer` reports, since the core does not say

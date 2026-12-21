@@ -387,4 +387,18 @@ describe("what the editor's viewer is handed", () => {
             await shown.unmount();
         }
     });
+
+    it("takes the theme the editor resolved, as the dark class on <html>", async () => {
+        const html = document.documentElement;
+        for (const darkMode of ["dark", "light"] as const) {
+            const shown = await show("<p>theme</p>", { darkMode });
+            try {
+                expect(html.classList.contains("dark")).toBe(
+                    darkMode === "dark",
+                );
+            } finally {
+                await shown.unmount();
+            }
+        }
+    });
 });
