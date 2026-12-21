@@ -17,11 +17,11 @@ import type { Core, FlatDastRoot } from "@doenet/cells-core/pkg/cells_wasm.js";
 import { parseView } from "./viewJson";
 import type {
     DiagnosticRecord,
-    HeadlessReferenceShown,
-    HeadlessReferenceSite,
-    HeadlessReferenceValue,
     Position,
-} from "@doenet/utils";
+    ReferenceShown,
+    ReferenceSite,
+    ReferenceValue,
+} from "@doenet/cells-core/pkg/cells_wasm.js";
 import { CellsBridge } from "./bridge";
 import { cellsDiagnosticRecord, type CellsDiagnostic } from "./diagnostics";
 import { propertiesOf, readProperty } from "./properties";
@@ -83,7 +83,7 @@ export type ReferenceSites = {
 /** The sites `references` declare. A reference that is not one with
  * literal indices is left out: asking about it rejects, saying why. */
 export function referenceSites(
-    references: HeadlessReferenceSite[] | undefined,
+    references: ReferenceSite[] | undefined,
     parse: ParseText,
 ): ReferenceSites {
     const sites: [unknown, unknown | null][] = [];
@@ -108,7 +108,7 @@ export function referenceSites(
 
 /** What a reference site shows: the core API's `ReferenceShown`, with
  * its diagnostics as `@doenet/utils` records. */
-export type SiteShown = Omit<HeadlessReferenceShown, "flatDast"> & {
+export type SiteShown = Omit<ReferenceShown, "flatDast"> & {
     flatDast: FlatDastRoot;
 };
 
@@ -205,7 +205,7 @@ function valuesOf(
     core: Core,
     table: CellsBridge["table"],
     c: number,
-): HeadlessReferenceValue[] {
+): ReferenceValue[] {
     const componentType = table.componentType(c);
     const properties = propertiesOf(componentType);
     for (const name of ["value", "coords", "displacement"]) {

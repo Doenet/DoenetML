@@ -269,13 +269,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "resample is refused, with a warning, and the button isn't drawn"
+        reason: "resample is refused, with a warning"
         fails:
-            - "after the load: shows"
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
-            - "after step 1 (click): shows"
             - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
-            - "after step 2 (reload): shows"
             - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
 ```
 
