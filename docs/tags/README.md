@@ -154,18 +154,29 @@ expect:
 
 `shows` lists a graph's kinds, `[graph: point, circle]`; `[graph]` matches any graph.
 
-Outside a graph, `renders` checks how a component shows a submission's correctness
-(`src/test/principles/correctness.ts`): an `<answer>`'s `checkWork`, and a container's with
-section-wide check work, with its `titleColor` and `titleColorDarkMode` when it is boxed or
-collapsible; an input's `correctness` (`correct`, `incorrect`, `partial` or `none`). `checkWork` is
-`null` where the component draws no button of its own, else its `state` (`unsubmitted`, `correct`,
-`incorrect`, `partial` with its `percent`, or `submitted` where correctness isn't shown), `label`
-and `disabled`:
+Outside a graph, `renders` checks how a component shows a submission's correctness, and how an
+input is presented (`src/test/principles/correctness.ts`): an `<answer>`'s `checkWork`, and a
+container's with section-wide check work, with its `titleColor` and `titleColorDarkMode` when it is
+boxed or collapsible; an input's `correctness` (`correct`, `incorrect`, `partial` or `none`).
+`checkWork` is `null` where the component draws no button of its own, else its `state`
+(`unsubmitted`, `correct`, `incorrect`, `partial` with its `percent`, or `submitted` where
+correctness isn't shown), `label` and `disabled`:
 
 ```yaml
 renders:
     a: { checkWork: { state: partial, percent: 50 } }
     mi: { correctness: partial }
+```
+
+An input's description also says how it is presented, each size as the CSS length its renderer
+draws it at: a `<textInput>`'s `expanded`, its `width` and, when it is expanded, its `height`
+(`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`). A size a core doesn't send fails the
+check as not sent:
+
+```yaml
+renders:
+    ti: { expanded: true, width: "50%", height: "200px" }
+    mi: { minWidth: "120px" }
 ```
 
 ### Reference checks
@@ -227,8 +238,8 @@ source.
 - A point's `value` is its coordinates (`coords`), a vector's its displacement, and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
-- Outside a graph, `renders` checks only how a submission's correctness is shown. In a graph,
-  what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
+- Outside a graph, `renders` checks only how a submission's correctness is shown, and how a text
+  input and a math input are presented. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
   and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
   angle, a label, the graph itself) has no description yet, and an off-graph indicator isn't
