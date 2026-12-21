@@ -849,6 +849,43 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     },
 };
 
+// A click on or a focus of a graph object (#3346): the core's action of
+// that name, which a button may wait on (`triggerWhenObjectsClicked`, ADR
+// 0042). A triangle, a rectangle and a regular polygon are polygons to it.
+for (const [type, name] of [
+    ["line", "line"],
+    ["lineSegment", "lineSegment"],
+    ["ray", "ray"],
+    ["vector", "vector"],
+    ["circle", "circle"],
+    ["polygon", "polygon"],
+    ["triangle", "polygon"],
+    ["rectangle", "polygon"],
+    ["regularPolygon", "polygon"],
+    ["polyline", "polyline"],
+    ["curve", "curve"],
+]) {
+    RENDERER_ACTIONS[type] = {
+        ...RENDERER_ACTIONS[type],
+        ...coreActs([`${name}Clicked`, `${name}Focused`]),
+    };
+}
+// Drawn by the point's and the line's renderers, which send their clicks,
+// these types have no click of their own in the core: a click changes
+// nothing.
+for (const [type, name] of [
+    ["endpoint", "point"],
+    ["equilibriumPoint", "point"],
+    ["bestFitLine", "line"],
+    ["equilibriumLine", "line"],
+]) {
+    RENDERER_ACTIONS[type] = {
+        ...RENDERER_ACTIONS[type],
+        [`${name}Clicked`]: () => ({ kind: "none" }),
+        [`${name}Focused`]: () => ({ kind: "none" }),
+    };
+}
+
 /** A paginator's `setPage`, the page `number` asks for. */
 function setPage(
     _t: CellsTable,

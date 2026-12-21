@@ -75,6 +75,9 @@ component! {
         headDraggable: OptFlag,
         tailDraggable: OptFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { vectorClicked: super::point::nothing [Click], vectorFocused: super::point::nothing [Focus] }
     params {
         // The tail and displacement when not given: (0, 0) and (1, 0).
         TAILX, TAILY, DISPLACEMENTX, DISPLACEMENTY,
