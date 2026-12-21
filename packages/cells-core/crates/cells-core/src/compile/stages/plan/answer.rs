@@ -1541,6 +1541,7 @@ impl<'a> Planning<'a> {
                 credit,
                 fractionSatisfied: Source::own(holds),
                 awarded: award_awarded(),
+                creditAchieved: award_awarded(),
                 feedbackText: feedback.text,
                 numFeedbacks: feedback.count,
                 feedback: feedback.first,
@@ -1699,6 +1700,7 @@ impl<'a> Planning<'a> {
                     credit,
                     fractionSatisfied: Source::own(holds),
                     awarded: award_awarded(),
+                    creditAchieved: award_awarded(),
                     feedbackText: feedback.text,
                     numFeedbacks: feedback.count,
                     feedback: feedback.first,
@@ -1840,6 +1842,7 @@ impl<'a> Planning<'a> {
                 Source::own(holds)
             },
             awarded: award_awarded(),
+            creditAchieved: award_awarded(),
             feedbackText: feedback.text,
             numFeedbacks: feedback.count,
             feedback: feedback.first,

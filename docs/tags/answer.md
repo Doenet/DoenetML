@@ -6649,13 +6649,6 @@ expectedFailures:
         ref: "#3761"
         reason: "an award has no creditAchieved, and a used award of credit 0.5 shows false"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$aw1.creditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$aw2.creditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$aw3.creditAchieved"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
             - "after step 4 (submit): shows"
 ```
 
