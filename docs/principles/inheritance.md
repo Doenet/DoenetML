@@ -976,13 +976,11 @@ Nothing else about it changes:
   math, an input, a button, a graphical object, a container, a `<repeat>`, a `<select>`, a
   `<conditionalContent>`, and a component that draws nothing of its own, such as a `<group>`, since
   a reference to it, or a container around it, can draw it. Written as `true`, as `false`, or bound
-  to a value that changes, `hide` itself is never a diagnostic.
-- **An error box at its place is still drawn**, where the document would draw it (the README's
-  "`shows`").
+  to a boolean that changes, `hide` itself is never a diagnostic.
+- **An error box at its place is still drawn**, where the document would draw it (DIAGNOSTICS-1.2).
 - **It is still computed.** Its values and properties can be read and referenced (PROPERTIES-1.1),
-  and a hidden child or referent read inside a value takes part in it (VALUES-2.2). A reference
-  written elsewhere shows it, unless the reference takes the source's own `hide`
-  (INHERITANCE-2.4). A hidden entry of a list: LISTS-1.5, LISTS-2.7.
+  and a hidden child or referent read inside a value takes part in it (VALUES-2.2). What a
+  reference to it shows: INHERITANCE-2.4. A hidden entry of a list: LISTS-1.5, LISTS-2.7.
 - **A reader's work in it survives** its being hidden and shown again (SAVING-1.1), and a selection
   in it isn't made again (CHOICES-1.1).
 
@@ -1008,11 +1006,12 @@ reader what they did there or redraw what was chosen. One meaning for every comp
 author never has to ask which tags can be hidden.
 
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
-SAVING-1.1, CHOICES-1.1.
+SAVING-1.1, CHOICES-1.1, DIAGNOSTICS-1.2.
 
 **Status.** Known violations: #2982 (on the cells core, many tags refuse `hide`, `false` included,
-with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and every
-graphical object but a point among them).
+with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
+objects such as a circle, a line, a vector and a polygon among them), #3944 (on the cells core,
+`$P.coords` of a hidden point is hidden with it).
 
 **Cases.**
 
@@ -1059,10 +1058,10 @@ expectedFailures:
 ```yaml case
 name: a hidden input isn't drawn, and its value is still read
 doenetML: |
-    <mathInput name="mi" hide prefill="2"/><textInput name="ti" hide prefill="a"/><booleanInput hide/>
-    <mathInput hide="false" prefill="3"/><textInput hide="false" prefill="b"/>
-    <p>$mi.value $ti.value</p>
-expect: { shows: "[3] [b] 2 a" }
+    <mathInput name="mi" hide prefill="2"/><textInput name="ti" hide prefill="a"/><booleanInput name="bi" hide prefill="true"/>
+    <mathInput hide="false" prefill="3"/><textInput hide="false" prefill="b"/><booleanInput hide="false"/>
+    <p>$mi.value $ti.value $bi</p>
+expect: { shows: "[3] [b] [false] 2 a true" }
 ```
 
 ```yaml case
@@ -1083,10 +1082,11 @@ expectedFailures:
 ```yaml case
 name: other hidden graphical objects aren't drawn, and their values are still read
 doenetML: |
-    <graph><circle name="c" hide center="(1,2)"/><vector name="v" hide head="(3,4)"/><lineSegment hide/><polygon hide vertices="(0,0) (1,0) (0,1)"/><circle name="c2" hide="false"/><point/></graph>
+    <graph><circle name="c" hide center="(1,2)"/><vector name="v" hide head="(3,4)"/><lineSegment hide/><polygon hide vertices="(0,0) (1,0) (0,1)"/>
+    <circle name="c2" hide="false"/><vector hide="false"/><lineSegment hide="false"/><polygon hide="false" vertices="(0,0) (2,0) (0,2)"/><point/></graph>
     <p>$c.center $v.head</p>
 expect:
-    shows: "[graph: circle, point] (1, 2) (3, 4)"
+    shows: "[graph: circle, vector, lineSegment, polygon, point] (1, 2) (3, 4)"
     renders:
         c2: { kind: circle }
 expectedFailures:
@@ -1100,14 +1100,18 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment hide/>"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<polygon hide'
             - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c2\" hide=\"false\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<vector hide=\"false\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment hide=\"false\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon hide=\"false\"'
 ```
 
 ```yaml case
 name: a hidden container isn't drawn, nor what is in it, which is still computed
 doenetML: |
     <p hide>a <math name="x">x</math></p><section hide><p>b</p></section><div hide><p>c</p></div>
-    <p>d <span hide>e</span></p><p hide="false">f</p><p>$x</p>
-expect: { shows: "d f x" }
+    <p>d <span hide>e</span></p><p hide="false">f</p><section hide="false"><p>g</p></section>
+    <div hide="false"><p>h</p></div><p><span hide="false">i</span></p><p>$x</p>
+expect: { shows: "d f g h i x" }
 ```
 
 ```yaml case
@@ -1135,7 +1139,7 @@ expect: { shows: "r: 3, 4 s: 6 c: 8 2 5 7" }
 ```
 
 ```yaml case
-name: a hidden button isn't drawn; one with hide="false" is, and acts
+name: a button written hide="false", beside a hidden one, is drawn and acts
 doenetML: <number name="n">1</number><updateValue name="uv" hide target="$n" newValue="$n+1"/><updateValue name="uv2" hide="false" target="$n" newValue="$n+10"/>
 expect:
     shows: "1"
