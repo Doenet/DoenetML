@@ -1,0 +1,261 @@
+#!/usr/bin/env node
+/**
+ * The side-by-side parity harness: renders DoenetML documents in the
+ * JavaScript viewer and in the prototype viewer (cells core), compares them
+ * (DOM, computed styles, pixels) and writes a ranked report. See README.md.
+ *
+ *   node parity/run.mjs [--sources docs,spec,cypress] [--dir DIR]...
+ *       [--sample N] [--seed S] [--jobs J] [--out DIR] [--url URL]
+ *       [--only TEXT] [--no-cache] [--diff-images N]
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { collectCorpus, sampleCorpus, hash } from "./corpus.mjs";
+import { openBrowser, renderOne, VIEWERS } from "./render.mjs";
+import { compareRenders } from "./compare.mjs";
+import { writeReport } from "./report.mjs";
+
+const RANDOM =
+    /<(select|sample|shuffle)|\b(randomizeOrder|shuffleOrder|randomize)\s*(=|\b)/i;
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const PKG = path.resolve(here, "..");
+
+function parseArgs(argv) {
+    const o = {
+        sources: ["docs", "spec", "cypress"],
+        dirs: [],
+        sample: 60,
+        seed: 1,
+        jobs: 4,
+        out: path.join(here, "out"),
+        url: null,
+        only: null,
+        cache: true,
+        diffImages: 40,
+    };
+    for (let i = 0; i < argv.length; i++) {
+        const a = argv[i];
+        const v = () => argv[++i];
+        if (a === "--sources") o.sources = v().split(",").filter(Boolean);
+        else if (a === "--dir") o.dirs.push(v());
+        else if (a === "--sample") o.sample = Number(v());
+        else if (a === "--seed") o.seed = Number(v());
+        else if (a === "--jobs") o.jobs = Number(v());
+        else if (a === "--out") o.out = path.resolve(v());
+        else if (a === "--url") o.url = v();
+        else if (a === "--only") o.only = v();
+        else if (a === "--no-cache") o.cache = false;
+        else if (a === "--diff-images") o.diffImages = Number(v());
+        else if (a === "--help" || a === "-h") {
+            console.log(
+                fs
+                    .readFileSync(fileURLToPath(import.meta.url), "utf8")
+                    .split("*/")[0],
+            );
+            process.exit(0);
+        } else throw Error(`unknown argument ${a}`);
+    }
+    if (o.sources.length === 1 && o.sources[0] === "none") o.sources = [];
+    return o;
+}
+
+/**
+ * What a cached render depends on: the built host's asset names, which vite
+ * hashes by content. The JavaScript viewer's render ignores the prototype's
+ * lazy chunk and the cells worker; the prototype's depends on everything
+ * (the page's global stylesheet included).
+ */
+function fingerprints() {
+    const dist = path.join(PKG, "dist");
+    const files = [];
+    function walk(d) {
+        for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+            const p = path.join(d, e.name);
+            if (e.isDirectory()) walk(p);
+            else files.push(path.relative(dist, p));
+        }
+    }
+    walk(path.join(dist, "assets"));
+    const worker = path.join(dist, "doenetml-worker");
+    const workerHash = (name) => {
+        const p = path.join(worker, name);
+        return fs.existsSync(p)
+            ? createHash("sha256").update(fs.readFileSync(p)).digest("hex")
+            : "none";
+    };
+    // the harness's own reading of a page is part of every render
+    const harness = ["extract.js", "render.mjs"].map((f) =>
+        createHash("sha256")
+            .update(fs.readFileSync(path.join(here, f)))
+            .digest("hex"),
+    );
+    files.push(...harness);
+    const isProto = (f) => /PrototypeRenderer|prototype/i.test(f);
+    const h = (list) =>
+        createHash("sha256")
+            .update(list.sort().join("\n"))
+            .digest("hex")
+            .slice(0, 12);
+    return {
+        js: h([...files.filter((f) => !isProto(f)), workerHash("index.js")]),
+        prototype: h([...files, workerHash("cells-worker.js")]),
+    };
+}
+
+async function startPreview() {
+    const port = 4400 + Math.floor(Math.random() * 400);
+    const child = spawn(
+        "npx",
+        ["vite", "preview", "--port", String(port), "--strictPort"],
+        { cwd: PKG, stdio: ["ignore", "pipe", "pipe"], detached: true },
+    );
+    const url = `http://localhost:${port}/`;
+    for (let i = 0; i < 100; i++) {
+        await new Promise((r) => setTimeout(r, 300));
+        try {
+            const r = await fetch(url);
+            if (r.ok) return { url, stop: () => process.kill(-child.pid) };
+        } catch {}
+    }
+    process.kill(-child.pid);
+    throw Error("vite preview did not start");
+}
+
+async function pool(items, jobs, fn) {
+    let next = 0;
+    await Promise.all(
+        Array.from({ length: jobs }, async (_, j) => {
+            while (next < items.length) {
+                const i = next++;
+                await fn(items[i], j, i);
+            }
+        }),
+    );
+}
+
+async function main() {
+    const opts = parseArgs(process.argv.slice(2));
+    if (!fs.existsSync(path.join(PKG, "dist/index.html"))) {
+        throw Error(
+            "packages/test-cypress/dist is missing: run `npm run build -w @doenet/test-cypress` (or `npm run parity -w @doenet/test-cypress`, which builds first)",
+        );
+    }
+    let docs = sampleCorpus(
+        collectCorpus({ sources: opts.sources, dirs: opts.dirs }),
+        opts.sample,
+        opts.seed,
+    );
+    if (opts.only) {
+        docs = docs.filter(
+            (d) => d.key.includes(opts.only) || d.origin.includes(opts.only),
+        );
+    }
+    const fp = fingerprints();
+    fs.mkdirSync(opts.out, { recursive: true });
+    const cacheDir = path.join(opts.out, "cache");
+
+    const server = opts.url ? null : await startPreview();
+    const base = opts.url ?? server.url;
+    const { browser, contexts, blocked } = await openBrowser(base, opts.jobs);
+
+    const results = [];
+    let done = 0;
+    let rendered = 0;
+    const t0 = Date.now();
+    try {
+        await pool(docs, opts.jobs, async (doc, j) => {
+            const renders = {};
+            for (const viewer of VIEWERS) {
+                const dir = path.join(cacheDir, viewer, fp[viewer]);
+                const h = hash(doc.doenetML);
+                const jsonPath = path.join(dir, `${h}.json`);
+                const pngPath = path.join(dir, `${h}.png`);
+                if (opts.cache && fs.existsSync(pngPath)) {
+                    const r = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
+                    r.png = fs.readFileSync(pngPath);
+                    renders[viewer] = r;
+                    continue;
+                }
+                const r = await renderOne(contexts[j], base, doc, viewer);
+                rendered++;
+                fs.mkdirSync(dir, { recursive: true });
+                const { png, ...rest } = r;
+                fs.writeFileSync(jsonPath, JSON.stringify(rest));
+                if (png) fs.writeFileSync(pngPath, png);
+                renders[viewer] = r;
+            }
+            const entry = {
+                key: doc.key,
+                source: doc.source,
+                origin: doc.origin,
+                private: !!doc.private,
+                // the two cores draw different random numbers for the same
+                // variant, so such a document's values differ by design
+                random: RANDOM.test(doc.doenetML),
+                errors: {
+                    js: renders.js.errors ?? [],
+                    prototype: renders.prototype.errors ?? [],
+                },
+            };
+            if (renders.js.failed || renders.prototype.failed) {
+                entry.failed = {
+                    js: renders.js.failed ?? null,
+                    prototype: renders.prototype.failed ?? null,
+                };
+            } else {
+                const c = compareRenders(renders.js, renders.prototype);
+                const { diffPng, ...rest } = c;
+                Object.assign(entry, rest);
+                entry.hasDiffImage = !!diffPng;
+                if (diffPng) {
+                    const d = path.join(opts.out, "diffs");
+                    fs.mkdirSync(d, { recursive: true });
+                    fs.writeFileSync(path.join(d, `${doc.key}.png`), diffPng());
+                    if (!doc.private) {
+                        fs.writeFileSync(
+                            path.join(d, `${doc.key}.js.png`),
+                            renders.js.png,
+                        );
+                        fs.writeFileSync(
+                            path.join(d, `${doc.key}.prototype.png`),
+                            renders.prototype.png,
+                        );
+                    }
+                }
+            }
+            results.push(entry);
+            done++;
+            if (done % 10 === 0 || done === docs.length) {
+                const s = ((Date.now() - t0) / 1000).toFixed(0);
+                process.stdout.write(
+                    `  ${done}/${docs.length} documents (${rendered} renders, ${s}s)\n`,
+                );
+            }
+        });
+    } finally {
+        await browser.close();
+        server?.stop();
+    }
+    results.sort((a, b) => (a.key < b.key ? -1 : 1));
+    fs.writeFileSync(
+        path.join(opts.out, "results.json"),
+        JSON.stringify(results, null, 1),
+    );
+    const summary = writeReport(results, opts.out, {
+        blocked: [...blocked],
+        seconds: Math.round((Date.now() - t0) / 1000),
+        sample: opts.sample,
+        sources: opts.sources,
+        dirs: opts.dirs.length,
+    });
+    console.log(summary);
+}
+
+main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+});

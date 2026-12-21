@@ -3,7 +3,7 @@ max iterations and chunk size decide how far it reaches: cells 49 · essential 1
 variables: the solution is missing past t0 while they are not distinct symbols: cells 44 · essential 10 · constant 17 · instrs 17 · components 10
 display digits round its LaTeX: cells 26 · essential 5 · constant 15 · instrs 6 · components 5
 an initial time of its own: cells 39 · essential 5 · constant 17 · instrs 17 · components 10
-hideInitialCondition leaves the initial conditions out of its LaTeX: cells 22 · essential 2 · constant 16 · instrs 4 · components 8
+hideInitialCondition leaves the initial conditions out of its LaTeX: cells 21 · essential 2 · constant 16 · instrs 3 · components 8
 2D linear system: functions of its solutions: cells 471 · essential 14 · constant 28 · instrs 31 · components 16
 more than three equations: x_1, x_2, ... where variables names none: cells 27 · essential 0 · constant 27 · instrs 0 · components 10
 its right-hand sides and initial conditions, copied: cells 27 · essential 0 · constant 27 · instrs 0 · components 16
