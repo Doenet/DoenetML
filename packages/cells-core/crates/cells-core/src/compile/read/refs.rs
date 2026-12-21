@@ -552,10 +552,11 @@ impl<'a> SourceReader<'a> {
                 let rt = self.template_up(t, index.hops);
                 self.elem(rt, x).component_type.is_input()
             });
-        let written = self.dast.macro_written(m);
+        let written = || self.dast.macro_written(m);
         let message = match from_input {
             Some(c) => format!(
-                "'${written}' names nothing for some values of '${}', which a reader enters: it shows a blank then",
+                "'${}' names nothing for some values of '${}', which a reader enters: it shows a blank then",
+                written(),
                 ar.ref_display(self.dast, c)
             ),
             // An index into a repeat or a list whose length is read from
@@ -580,7 +581,8 @@ impl<'a> SourceReader<'a> {
                     return;
                 };
                 format!(
-                    "'${written}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then"
+                    "'${}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then",
+                    written()
                 )
             }
         };
