@@ -1228,7 +1228,7 @@ two directly, not an exception. A `<legend>` takes one `<label>` per item, and i
 | `<graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"><label>B</label></point></graph><p>$P.label $Q.label</p>` | shows `[graph] A B` |
 | `<hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>` | shows `B x B` |
 | `<graph name="g"><shortDescription>A</shortDescription><shortDescription>B</shortDescription></graph><p>$g.shortDescription</p>` | shows `[graph] B` |
-| `<section name="s"><title>Old</title><p>x</p></section><section name="s2" extend="$s"><title>New</title></section><p>$s.title $s2.title</p>` | shows `x x Old New` |
+| `<section name="s"><title>Old</title><p>x</p></section><section name="s2" extend="$s"><title>New</title></section><p>$s.title $s2.title</p>` | shows `Old x New x Old New` |
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when><when>$mi = y</when></award></answer><p>$a.creditAchieved</p>` | type `y` in `mi`, submit `a`: `[answer] 1` |
 | `<table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>` | shows `B 1 B` |
 | `<table name="t"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table><table name="t2" extend="$t"><title>New</title></table><p>$t.title $t2.title</p>` | shows `Old 1 New 1 Old New` |
@@ -1269,7 +1269,7 @@ expect: { shows: "[graph] B" }
 ```yaml case
 name: a title written inside a section's extend replaces the source's
 doenetML: <section name="s"><title>Old</title><p>x</p></section><section name="s2" extend="$s"><title>New</title></section><p>$s.title $s2.title</p>
-expect: { shows: x x Old New }
+expect: { shows: Old x New x Old New }
 ```
 
 ```yaml case
@@ -1400,7 +1400,7 @@ in every branch.
 | `<number name="n">2</number><number name="e" extend="$n">5</number><p>$e</p>` | shows `2`, an error box, then `＿`; one error, at the extend |
 | `<m name="e">x</m><m extend="$e">+1</m>` | shows `x`, then an error box; an error at the extend |
 | `<math name="m" displayDigits="2">1.2345</math><p><math extend="$m" displayDigits="4"/></p>` | shows `1.2 1.235` |
-| `<section name="s"><title>A</title><p>hi</p></section><section name="e" extend="$s"><title>B</title><p>more</p></section><p>$s.title $e.title</p>` | shows `hi hi more A B` |
+| `<section name="s"><title>A</title><p>hi</p></section><section name="e" extend="$s"><title>B</title><p>more</p></section><p>$s.title $e.title</p>` | shows `A hi B hi more A B` |
 | `<p name="p">a</p><p extend="$p">b</p>` | shows `a ab` |
 | `<tabular><row name="r"><cell>1</cell></row><row extend="$r"><cell>2</cell></row></tabular>` | shows `1 1 2` |
 | `<p><sequence name="s" from="1" to="3"/></p><p><sequence extend="$s">7</sequence></p>` | shows `1, 2, 3`, then an error box; an error at the extend |
@@ -1476,7 +1476,7 @@ expect: { shows: 1.2 1.235 }
 ```yaml case
 name: "a section's extend presents more: a new title, added content"
 doenetML: <section name="s"><title>A</title><p>hi</p></section><section name="e" extend="$s"><title>B</title><p>more</p></section><p>$s.title $e.title</p>
-expect: { shows: hi hi more A B }
+expect: { shows: A hi B hi more A B }
 ```
 
 ```yaml case

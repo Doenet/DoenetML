@@ -151,6 +151,9 @@ export const VALUES = new Set([
  * `shows` deliberately does not read as one, each with why. None now. */
 export const NOT_VALUES = new Map<string, string>();
 
+/** Elements drawn as a button with a label. */
+const BUTTONS = new Set(["callAction", "triggerSet", "updateValue"]);
+
 /** Elements that draw nothing. */
 const NOT_DRAWN = new Set(["setup"]);
 
@@ -158,16 +161,26 @@ type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
 
 /** The text form of LaTeX a renderer typesets: its blank as `＿`, its
  * spacing and `\left`/`\right` dropped (only as delimiter sizing, so
- * `\rightarrow` and `\leftarrow` stay apart). */
+ * `\rightarrow` and `\leftarrow` stay apart). A blank is `＿`, or
+ * underscores (`\_\_`), or the line the JavaScript core draws for an empty
+ * input written in typeset math (`\underline{\hspace{2em}}`, `MATH_BLANK_LATEX`
+ * in `@doenet/utils`, which an author may also write, of any width), where
+ * the cells core writes `＿`; and a blank alone in `\text{}` (`\text{ ＿ }`,
+ * as both cores write an empty input embedded there). */
 export function latexToText(latex: string): string {
-    return latex
-        .replace(/\\(?:left|right)(?![a-zA-Z])/g, "")
-        .replace(/\\[,;: !]/g, " ")
-        .replace(/\\_/g, "_")
-        .replace(/_{2,}/g, BLANK)
-        .replace(/\\(?:cdot|times)/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+    return (
+        latex
+            .replace(/\\underline\{\s*\\hspace\{[^{}]*\}\s*\}/g, BLANK)
+            // A blank alone in `\text{}`, as either core writes one.
+            .replace(/\\text\{\s*＿\s*\}/g, BLANK)
+            .replace(/\\(?:left|right)(?![a-zA-Z])/g, "")
+            .replace(/\\[,;: !]/g, " ")
+            .replace(/\\_/g, "_")
+            .replace(/_{2,}/g, BLANK)
+            .replace(/\\(?:cdot|times)/g, " ")
+            .replace(/\s+/g, " ")
+            .trim()
+    );
 }
 
 /** What `flatDast` shows, as one line of text. */
@@ -319,7 +332,41 @@ function renderer(flatDast: HeadlessFlatDast) {
         if (el.name === "feedback" && typeof props.feedbackText === "string") {
             return props.feedbackText + el.children.map(render).join("");
         }
-        return el.children.map(render).join("");
+        return titleOf(el) + buttonLabel(el) + el.children.map(render).join("");
+    }
+
+    /** The title an element names by its element's id (`props.title`, a
+     * division's or a table's, which their renderers draw first), when
+     * that element isn't among its children: both cores send a section's
+     * title so; the JavaScript core sends a `<part>`'s as a child. */
+    function titleOf(el: HeadlessFlatDastElement): string {
+        const id = propsOf(el).title;
+        if (typeof id !== "number") return "";
+        const isChild = el.children.some(
+            (c) => typeof c !== "string" && c.id === id,
+        );
+        return isChild ? "" : render({ id, annotation: "original" });
+    }
+
+    /** A button's label, as the cells core sends it: a `label` prop, with
+     * math between `\(` and `\)` when `labelHasLatex` holds, and no
+     * `<label>` child, which the JavaScript core sends instead. */
+    function buttonLabel(el: HeadlessFlatDastElement): string {
+        const props = propsOf(el);
+        if (!BUTTONS.has(el.name) || typeof props.label !== "string") return "";
+        const hasLabelChild = el.children.some((c) => {
+            const child = elementOf(c);
+            return child?.type === "element" && child.name === "label";
+        });
+        if (hasLabelChild) return "";
+        return props.labelHasLatex === true
+            ? props.label
+                  .split(/\\\(|\\\)/)
+                  .map((part: string, i: number) =>
+                      i % 2 === 1 ? latexToText(part) : part,
+                  )
+                  .join("")
+            : props.label;
     }
 
     /** The id in `elements` of the element drawn for `componentIdx`,
@@ -339,6 +386,20 @@ function renderer(flatDast: HeadlessFlatDast) {
                 continue;
             }
             if (element.data?.id === componentIdx) return child.id;
+            // A title drawn first though sent apart (`titleOf`).
+            const title = propsOf(element).title;
+            if (
+                typeof title === "number" &&
+                !(element.children ?? []).some(
+                    (c) => typeof c !== "string" && c.id === title,
+                )
+            ) {
+                const inTitle = drawnId(
+                    [{ id: title, annotation: "original" }],
+                    componentIdx,
+                );
+                if (inTitle !== null) return inTitle;
+            }
             const inside = drawnId(element.children ?? [], componentIdx);
             if (inside !== null) return inside;
         }
