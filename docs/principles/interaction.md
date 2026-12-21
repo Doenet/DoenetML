@@ -765,12 +765,6 @@ steps:
       name: i
       value: "y"
       expect: { shows: "y x [y]" }
-expectedFailures:
-    cells:
-        ref: "#3486"
-        reason: "two maths written the same share the value written to one"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value

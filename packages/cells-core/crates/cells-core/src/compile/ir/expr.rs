@@ -445,6 +445,16 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
     }
 
     /// Distinct cell leaves, in first-appearance order.
+    /// Whether expression `id` reads no cell: math text with no reference.
+    pub(crate) fn no_cells(&self, id: ExprId) -> bool
+    where
+        L: PartialEq + Copy,
+    {
+        let mut leaves = Vec::new();
+        self.cell_leaves(id, &mut leaves);
+        leaves.is_empty()
+    }
+
     pub(crate) fn cell_leaves(&self, id: ExprId, out: &mut Vec<L>) {
         match self.get(id) {
             Expr::Cell(c) => {
