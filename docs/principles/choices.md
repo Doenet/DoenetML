@@ -1299,7 +1299,8 @@ branch holds a text.
 **Related.** CHOICES-1.8, NAMES-1.2, NAMES-1.4, REFERENCES-1.2, TYPES-1.1, DIAGNOSTICS-2.7, LISTS-1.3.
 
 **Status.** Known violations: #2686 (a container reached through a case, `$cc[1].r`), #2851 (a
-`<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes).
+`<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes), #3886 (the
+JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag).
 
 **Cases.**
 

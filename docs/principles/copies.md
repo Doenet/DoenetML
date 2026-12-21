@@ -242,6 +242,42 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a copy made as its source's case changes is made from the case shown after the change, when written after its source
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b"><p name="p">m: <mathInput name="a" prefill="1" /></p></case>
+        <else><p name="p">t: <textInput name="a" prefill="hi" /></p></else>
+    </conditionalContent>
+    <conditionalContent name="cc2">
+        <case condition="$b"><p copy="$cc.p" name="cp" /></case>
+        <else><p copy="$cc.p" name="cp" /></else>
+    </conditionalContent>
+expect: { shows: "[true] m: [1] m: [1]" }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] t: [hi] t: [hi]" }
+    - do: reload
+      expect: { shows: "[false] t: [hi] t: [hi]" }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a <p> named in every branch is refused, an error at the <conditionalContent>, and the copies of it are boxed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - 'after the load: unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - 'after step 2 (reload): unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
+```
+
+```yaml case
 name: a group copied from a conditional holds the case shown when it was made, and keeps what was entered in it
 doenetML: |
     <booleanInput name="b" prefill="true" />

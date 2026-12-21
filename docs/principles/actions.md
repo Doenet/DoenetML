@@ -915,7 +915,7 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
 | `<number name="a">1</number><list name="l">$a <list name="l2"/></list><updateValue name="uv" target="$l2" newValue="$l2 4"/>` | click `uv`: `l` shows `1, 4`; again: `1, 4, 4` |
 | `<list name="l">1 2 3</list><updateValue name="uv" target="$l[2]" newValue="7"/>` | click `uv`: `1, 7, 3` |
 | `<list name="l">1 2</list><list name="l3">$l</list><updateValue name="uv" target="$l3" newValue="7 8 9"/>` | click `uv`: both show `7, 8, 9` |
-| `<repeatForSequence name="r" from="1" to="2"><number name="n">1</number></repeatForSequence><updateValue name="uv" target="$r.n" newValue="3"/><updateValue name="uv2" target="$r[1].n" newValue="3"/>` | an error at `$r.n`, a box after `uv`; click `uv`: still `1, 1`; click `uv2`: `3, 1` |
+| `<repeatForSequence name="r" from="1" to="2"><number name="n">1</number></repeatForSequence><updateValue name="uv" target="$r.n" newValue="3"/> | <updateValue name="uv2" target="$r[1].n" newValue="3"/>` | an error at `$r.n`, a box after `uv`; click `uv`: still `1, 1`; click `uv2`: `3, 1` |
 | `<list name="l" maxNumber="3">1 2 3</list><updateValue name="uv" target="$l" newValue="$l 4"/>` | click `uv`: still `1, 2, 3`, an info at the `<updateValue>` |
 | `<sort name="s">3 1 2</sort><updateValue name="uv" target="$s" newValue="5 6 7"/>` | a warning at the `<updateValue>`; click `uv`: still `1, 2, 3` |
 
@@ -1054,9 +1054,9 @@ expectedFailures:
 
 ```yaml case
 name: a name after a repeat names nothing as a target, an error; an index reaches one iteration
-doenetML: <repeatForSequence name="r" from="1" to="2"><number name="n">1</number></repeatForSequence><updateValue name="uv" target="$r.n" newValue="3"/><updateValue name="uv2" target="$r[1].n" newValue="3"/>
+doenetML: <repeatForSequence name="r" from="1" to="2"><number name="n">1</number></repeatForSequence><updateValue name="uv" target="$r.n" newValue="3"/> | <updateValue name="uv2" target="$r[1].n" newValue="3"/>
 expect:
-    shows: 1, 1 ⟦⟧
+    shows: 1, 1 ⟦⟧ |
     diagnostics:
         - level: error
           marks: $r.n
@@ -1066,7 +1066,7 @@ steps:
     - do: click
       name: uv
       expect:
-          shows: 1, 1 ⟦⟧
+          shows: 1, 1 ⟦⟧ |
           diagnostics:
               - level: error
                 marks: $r.n
@@ -1075,7 +1075,7 @@ steps:
     - do: click
       name: uv2
       expect:
-          shows: 3, 1 ⟦⟧
+          shows: 3, 1 ⟦⟧ |
           diagnostics:
               - level: error
                 marks: $r.n

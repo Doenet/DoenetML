@@ -640,8 +640,9 @@ one, shows the blank or the error box again but reports nothing more.
 
 **Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
 
-**Status.** Open: #2857 (whether a tag made with a blank for a reference in error also reports what
-the blank does to it).
+**Status.** Known violations: #3886 (the JavaScript core marks an error in a reference written in
+`extend="$cc.x"` at the tag, not at the reference). Open: #2857 (whether a tag made with a blank for
+a reference in error also reports what the blank does to it).
 
 **Cases.**
 
