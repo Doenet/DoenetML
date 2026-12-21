@@ -2301,6 +2301,18 @@ fn slot_off_of(b: &Builder<'_>, inst: Instance) -> TemplateSlot {
 /// the test-only components: a bare copy's prop aliases its referent's port
 /// in every instance, a copy of a list holds as many points as its
 /// referent, and a held copy reads its referent through a cell of its own.
+/// The typed list a list prop's entries show as: booleans where the prop
+/// shows as them, else as the first entry holds (a text, a math), else
+/// numbers.
+fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType {
+    match (role, held) {
+        (Some(Role::BooleanValue), _) => Role::BooleanValues.ty(),
+        (_, Some(ValueType::Text)) => Role::TextValues.ty(),
+        (_, Some(ValueType::Math)) => Role::MathValues.ty(),
+        _ => Role::NumberValues.ty(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::Document;
@@ -2403,17 +2415,5 @@ mod tests {
         request(&mut doc, "f.value", 0.0);
         assert!(request(&mut doc, "w.value", 9.0).dropped.is_empty());
         assert_eq!(value(&doc, "v.value"), 9.0);
-    }
-}
-
-/// The typed list a list prop's entries show as: booleans where the prop
-/// shows as them, else as the first entry holds (a text, a math), else
-/// numbers.
-fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType {
-    match (role, held) {
-        (Some(Role::BooleanValue), _) => Role::BooleanValues.ty(),
-        (_, Some(ValueType::Text)) => Role::TextValues.ty(),
-        (_, Some(ValueType::Math)) => Role::MathValues.ty(),
-        _ => Role::NumberValues.ty(),
     }
 }
