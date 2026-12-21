@@ -141,6 +141,51 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math simplify=\"nonsense\">x+x</math>"'
 ```
 
+```yaml case
+name: a table's number written with no value is true
+doenetML: <table name="t" number><tabular><row><cell>1</cell></row></tabular></table><table name="u"><tabular><row><cell>2</cell></row></tabular></table>
+expect:
+    references:
+        - { ref: $t.tableName, value: Table 1 }
+        - { ref: $u.tableName, value: Table 2 }
+expectedFailures:
+    cells:
+        ref: "#4028"
+        reason: "number with no value is refused as a number, at the whole table; a table has no tableName property (#3001)"
+        fails:
+            - "after the load: $t.tableName is"
+            - "after the load: $u.tableName is"
+            - 'after the load: unexpected error cells-bad-attribute-value at "<table name=\"t\" number>'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: text that isn't a boolean in a table's number is an error, and the table is numbered as if it weren't written
+doenetML: <table name="t" number="maybe"><tabular><row><cell>1</cell></row></tabular></table><table name="u"><tabular><row><cell>2</cell></row></tabular></table>
+expect:
+    references:
+        - { ref: $t.tableName, value: Table 1 }
+        - { ref: $u.tableName, value: Table 2 }
+    diagnostics:
+        - { level: error, marks: number="maybe" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "silent; maybe is read as false, so t is unnumbered"
+        fails:
+            - "after the load: $t.tableName is"
+            - "after the load: $u.tableName is"
+            - 'after the load: no error at "number=\"maybe\""'
+    cells:
+        ref: "#4028"
+        reason: "refused as a number, at the whole table; a table has no tableName property (#3001)"
+        fails:
+            - "after the load: $t.tableName is"
+            - "after the load: $u.tableName is"
+            - 'after the load: no error at "number=\"maybe\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<table name=\"t\" number=\"maybe\">'
+```
+
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept
 
 **Rule.** A value a reader gives an attribute written as plain text, or not written at all,

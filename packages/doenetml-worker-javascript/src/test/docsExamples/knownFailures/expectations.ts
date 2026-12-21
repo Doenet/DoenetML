@@ -116,6 +116,18 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
+        "reference/cell.mdx#bd0fbda5f0": {
+            ref: "#4023",
+            reason: "a cell has no colSpan, hAlign, bottomBorder, endBorder or prefill property: cells-unknown-prop",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$c1.colSpan"',
+                'after the load: unexpected error cells-unknown-prop at "$c1.hAlign"',
+                'after the load: unexpected error cells-unknown-prop at "$c1.bottomBorder"',
+                'after the load: unexpected error cells-unknown-prop at "$c2.endBorder"',
+                'after the load: unexpected error cells-unknown-prop at "$c2.prefill"',
+            ],
+        },
         "reference/selectFromSequence.mdx#62c731677a": {
             ref: "#3222",
             reason: "no info that some variants may repeat",

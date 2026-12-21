@@ -388,6 +388,29 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<constrainToGrid/>"'
 ```
 
+```yaml case
+name: text, a cell or a sequence where a tabular or a row uses none is a warning at it
+doenetML: |
+    <tabular>
+      <row>loose <cell>A</cell></row>
+      <row><sequence from="1" to="2"/></row>
+    </tabular>
+    <tabular>text<row><cell>B</cell></row><cell>C</cell></tabular>
+expect:
+    diagnostics:
+        - { level: warning, marks: "<row>loose <cell>A</cell></row>", code: doenet-w0107 }
+        - { level: warning, marks: '<row><sequence from="1" to="2"/></row>', code: doenet-w0107 }
+        - { level: warning, marks: "<tabular>text<row><cell>B</cell></row><cell>C</cell></tabular>", code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#4024"
+        reason: "no warning for a child a tabular or a row doesn't use"
+        fails:
+            - 'after the load: no warning at "<row>loose'
+            - 'after the load: no warning at "<row><sequence'
+            - 'after the load: no warning at "<tabular>text'
+```
+
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
 
 **Rule.** The same condition can be reported at different levels, so the level is decided where

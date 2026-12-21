@@ -245,6 +245,25 @@ expectedFailures:
             - "after the load: renders c: movable is true, expected false"
 ```
 
+```yaml case
+name: a fixed cell refuses a change written to its math
+principle: PROPERTIES-1.2
+doenetML: |
+    <tabular><row><cell name="c" fixed>5</cell><cell name="d">6</cell></row></tabular>
+    <mathInput name="mi" bindValueTo="$c.math"/><mathInput name="free" bindValueTo="$d.math"/>
+expect: { shows: "5 6 [5] [6]" }
+steps:
+    - { do: typeMath, name: mi, value: "4", expect: { shows: "5 6 [5] [6]" } }
+    - { do: typeMath, name: free, value: "7", expect: { shows: "5 7 [5] [7]" } }
+expectedFailures:
+    cells:
+        ref: "#4026, #3178"
+        reason: "a change to a cell's math lands nowhere: the free cell doesn't change either, and the binding to the fixed one warns"
+        fails:
+            - "after step 2 (typeMath): shows"
+            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
+```
+
 ### INHERITANCE-1.2: `fixLocation`: it can't move, by a drag or by any other change
 
 **Rule.** `fixLocation` is `fixed` for an object's location only (INHERITANCE-2.1): no drag and no
@@ -1240,6 +1259,21 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] «a» c" } }
 ```
 
+```yaml case
+name: hide on a row hides its cells, and on a cell hides the cell
+doenetML: |
+    <tabular><row hide><cell>a</cell></row><row><cell hide>b</cell><cell>c</cell></row></tabular>
+expect: { shows: "c" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide on a row or a cell is cells-unsupported-attribute, and both are drawn"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<row hide>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<cell hide>'
+```
+
 ---
 
 ## How they are inherited
@@ -2091,6 +2125,45 @@ steps:
     - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [2] r:" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [3] r:" } }
     - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [3] r: hi1, hi2, hi3" } }
+```
+
+```yaml case
+name: fixed on a tabular or a cell fixes the inputs inside
+principle: INHERITANCE-1.1
+doenetML: |
+    <tabular fixed><row><cell><mathInput name="mi" prefill="1"/></cell></row></tabular>
+    <tabular><row><cell fixed><mathInput name="mk" prefill="3"/></cell></row></tabular>
+    <mathInput name="free" prefill="4"/>
+expect: { shows: "[1] [3] [4]" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[1] [3] [4]" } }
+    - { do: typeMath, name: mk, value: "5", expect: { shows: "[1] [3] [4]" } }
+    - { do: typeMath, name: free, value: "5", expect: { shows: "[1] [3] [5]" } }
+```
+
+```yaml case
+name: disabled on a tabular or a row disables the inputs inside
+principle: INHERITANCE-1.4
+doenetML: |
+    <tabular disabled><row><cell><mathInput name="mi" prefill="1"/></cell></row></tabular>
+    <tabular><row disabled><cell><mathInput name="mj" prefill="2"/></cell></row></tabular>
+    <mathInput name="free" prefill="4"/>
+expect: { shows: "[1] [2] [4]" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[1] [2] [4]" } }
+    - { do: typeMath, name: mj, value: "5", expect: { shows: "[1] [2] [4]" } }
+    - { do: typeMath, name: free, value: "5", expect: { shows: "[1] [2] [5]" } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled on a tabular or a row is cells-unsupported-attribute, and the inputs take what is typed"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - 'unexpected error cells-unsupported-attribute at "<tabular disabled>'
+            - 'unexpected error cells-unsupported-attribute at "<row disabled>'
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's

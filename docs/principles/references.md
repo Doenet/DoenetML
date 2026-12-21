@@ -406,6 +406,18 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected error cells-uncopyable-type at "$g"'
 ```
 
+```yaml case
+name: a tabular, a row and a cell shown again by a reference and by an extend
+principle: REFERENCES-1.3
+doenetML: |
+    <tabular name="t"><row name="r"><cell name="c">a</cell><cell>b</cell></row></tabular>
+    $t
+    <tabular extend="$t"/>
+    <tabular>$r<row extend="$r"/></tabular>
+    <tabular><row>$c<cell extend="$c"/></row></tabular>
+expect: { shows: "ab ab ab abab aa" }
+```
+
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
 
 **Rule.** The two forms are built the same way, so they agree on every property and behave the

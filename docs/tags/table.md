@@ -1,0 +1,324 @@
+# `<table>`
+
+What a `<table>` does: what it holds and draws, its title, its number and the name drawn with it
+("Table 2"), and what a copy of it is. A table is a numbered, titled block around a `<tabular>`, an
+image, a graph or other content; how a `<tabular>` lays out its rows and cells is
+[tabular.md](tabular.md)'s. This is a tag spec ([README](README.md)): each statement has an id from
+what it says, `table.number`, and under it the cases that check it, run on the JavaScript core and
+the cells core.
+
+What a table shares with other tags is stated by the principles, and checked there; a statement
+here names the principle:
+
+- of two `<title>`s, the last is the table's, and a title written inside an extend replaces the
+  source's (REFERENCES-1.7);
+- `$t.title`, `$t.tableName` and `$t.tableEnumeration` are new values, not the table
+  (PROPERTIES-1.1);
+- `extend` and `copy` (REFERENCES-1.6, COPIES-1.1, COPIES-1.9, COPIES-1.10), with what is the
+  table's own in `table.copies`;
+- `hide` (INHERITANCE-1.12);
+- a sectioning tag inside a table is numbered as PROPERTIES-2.2 says, with what is the table's own
+  in `table.number-sections`;
+- `number` written as text other than `true` or `false`, or with no value (ATTRIBUTES-1.1);
+- a diagnostic's level (DIAGNOSTICS-2.1).
+
+A result reads as the principle cases do: `shows` is what the document shows, and a reference check
+is a reference's exact `value`. `shows` doesn't read a table's title nor the name drawn before it
+today, so a case about them checks `$t.title` and `$t.tableName`, and a case that checks `shows`
+draws no name: its table has `suppressTableNameInTitle` and no title.
+
+Open, and stated nowhere here: `disabled`, `fixed`, `fixLocation`, `styleNumber` and `isResponse`
+on a table, which nothing in it reads, and its `doenetML` property; whether a hidden table takes a
+number; and what a `<row>` written directly in a table is (#1335).
+
+## What it holds
+
+### table.content: a table draws its content in order, a tabular, an image, a graph or anything else, after its title
+
+**Statement.** A table draws its title (`table.title`) and then its content, everything written in
+it but the title, in the order written: usually one `<tabular>`, but an image, a graph, a paragraph,
+text, several of these, or nothing at all are drawn the same way, with no diagnostic.
+
+```yaml case
+name: a table draws text, a paragraph and a graph in the order written
+doenetML: <table suppressTableNameInTitle>See <p>hi</p><graph><point>(1,2)</point></graph></table><p>b</p>
+expect:
+    shows: "See hi [graph: point] b"
+```
+
+```yaml case
+name: a table with nothing in it is no error
+doenetML: <p>a</p><table suppressTableNameInTitle/><p>b</p>
+expect:
+    shows: "a b"
+```
+
+## The title
+
+### table.title: a table's `<title>` is drawn after its name, and `$t.title` is the title's text, blank without one
+
+**Statement.** A `<title>` written in a table is its title: it is drawn above the content, after
+the table's name and a colon, "Table 2: Results" (`table.number`), or alone with
+`suppressTableNameInTitle` (`table.suppress-name`). `$t.title` is the title's text, and follows it
+as it changes. A table with no title draws its name alone, "Table 2", and its `title` is blank. Of
+two titles, the last is used (REFERENCES-1.7).
+
+```yaml case
+name: the title property is the title's text, and follows it
+doenetML: <textInput name="ti" prefill="Data"/><table name="t"><title>$ti</title><tabular><row><cell>1</cell></row></tabular></table>
+expect:
+    references:
+        - { ref: $t.title, value: Data }
+steps:
+    - do: typeText
+      name: ti
+      value: Results
+      expect:
+          references:
+              - { ref: $t.title, value: Results }
+```
+
+```yaml case
+name: a table with no title has a blank title
+doenetML: <table name="t"><tabular><row><cell>1</cell></row></tabular></table><p name="p">[$t.title]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[＿]" }
+expectedFailures:
+    cells:
+        ref: "#3001"
+        reason: "a table with no title has no title property: an error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$t.title"'
+```
+
+## Its number
+
+### table.number: tables are numbered 1, 2, 3, … through the document, sharing the count with the figures; `tableName` is "Table 2", `tableEnumeration` "2"
+
+**Statement.** Each table takes the next number in one count that runs through the whole document,
+in the order the tables are drawn, and that the figures share: a table after a table and a figure
+is Table 3. A table in a repeat takes a number in each iteration. `$t.tableEnumeration` is the
+number, a text (`2`), and `$t.tableName` the name drawn with it, `Table 2`, without the colon
+drawn before a title. The name is in the language of the document: `Tabla 2` in a
+`<document lang="es">`, where the number stays `2`.
+
+```yaml case
+name: tables are numbered in order, with a figure between them taking its place in the count
+doenetML: |
+    <table name="a"><tabular><row><cell>1</cell></row></tabular></table>
+    <figure><p>x</p></figure>
+    <table name="b"><title>B</title><tabular><row><cell>2</cell></row></tabular></table>
+expect:
+    references:
+        - { ref: $a.tableName, value: Table 1 }
+        - { ref: $a.tableEnumeration, value: "1" }
+        - { ref: $b.tableName, value: Table 3 }
+        - { ref: $b.tableEnumeration, value: "3" }
+expectedFailures:
+    cells:
+        ref: "#3001"
+        reason: "a table has no tableName or tableEnumeration property"
+        fails:
+            - "after the load: $a.tableName is"
+            - "after the load: $a.tableEnumeration is"
+            - "after the load: $b.tableName is"
+            - "after the load: $b.tableEnumeration is"
+```
+
+```yaml case
+name: a table in a repeat is numbered in each iteration
+doenetML: |
+    <repeatForSequence name="r" from="1" to="2" valueName="v">
+      <table name="t"><title>T$v</title><tabular><row><cell>$v</cell></row></tabular></table>
+    </repeatForSequence>
+expect:
+    references:
+        - { ref: "$r[1].t.tableName", value: Table 1 }
+        - { ref: "$r[2].t.tableName", value: Table 2 }
+        - { ref: "$r[2].t.title", value: T2 }
+expectedFailures:
+    cells:
+        ref: "#3001"
+        reason: "a table has no tableName property"
+        fails:
+            - "after the load: $r[1].t.tableName is"
+            - "after the load: $r[2].t.tableName is"
+```
+
+```yaml case
+name: the name is in the document's language, and the number isn't
+doenetML: <document lang="es"><table name="t"><tabular><row><cell>1</cell></row></tabular></table><p name="p">$t.tableName|$t.tableEnumeration</p></document>
+expect:
+    showsOf:
+        - { name: p, shows: "Tabla 1|1" }
+expectedFailures:
+    js:
+        ref: "#4027"
+        reason: "the name stays English: the language a document declares is not loaded where the case runs"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#3001"
+        reason: "a table has no tableName or tableEnumeration property; lang is not read on a document (#3537)"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$t.tableName"'
+            - 'after the load: unexpected error cells-unknown-prop at "$t.tableEnumeration"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
+```
+
+### table.number-sections: a table's number is apart from the sections and titled blocks, and sections inside a table are numbered among themselves
+
+**Statement.** A table takes no place among the sections, nor among the titled blocks of its
+section (PROPERTIES-2.2): a `<definition>` before a table and an `<example>` after it are numbered
+1 and 2. Its own count doesn't start again in each section: a table in section 2 after one in
+section 1 is Table 2. A section written inside a table is numbered among the sections inside that
+table, from 1, and the sections after the table go on from those before it.
+
+```yaml case
+name: tables count through the sections, apart from the titled blocks
+doenetML: |
+    <section><definition name="d">x</definition><table name="t"><tabular><row><cell>1</cell></row></tabular></table><example name="e">y</example></section>
+    <section><table name="u"><tabular><row><cell>2</cell></row></tabular></table><example name="e2">z</example></section>
+expect:
+    references:
+        - { ref: $d.sectionNumber, value: "1" }
+        - { ref: $e.sectionNumber, value: "2" }
+        - { ref: $e2.sectionNumber, value: "1" }
+        - { ref: $t.tableName, value: Table 1 }
+        - { ref: $u.tableName, value: Table 2 }
+expectedFailures:
+    cells:
+        ref: "#3001"
+        reason: "a table has no tableName property"
+        fails:
+            - "after the load: $t.tableName is"
+            - "after the load: $u.tableName is"
+```
+
+```yaml case
+name: a section inside a table is numbered from 1, and the sections around it go on
+doenetML: <section name="a"/><table suppressTableNameInTitle><section name="b"/></table><section name="c"/>
+expect:
+    references:
+        - { ref: $a.sectionNumber, value: "1" }
+        - { ref: $b.sectionNumber, value: "1" }
+        - { ref: $c.sectionNumber, value: "2" }
+```
+
+### table.number-false: with `number="false"` a table has no number, is named "Table", and takes no place in the count
+
+**Statement.** `number="false"` leaves a table unnumbered: it draws the name `Table` (before its
+title, "Table: Results"), its `tableName` is `Table` and its `tableEnumeration` blank, and the
+next table takes the number it would have taken. `number` is `true` when it isn't written, and may
+be a reference to a boolean, which the number follows as it changes (ATTRIBUTES-1.2).
+
+```yaml case
+name: an unnumbered table is named Table, and the next table takes its number
+doenetML: |
+    <table name="a"><tabular><row><cell>1</cell></row></tabular></table>
+    <table name="b" number="false"><tabular><row><cell>2</cell></row></tabular></table>
+    <table name="c"><tabular><row><cell>3</cell></row></tabular></table>
+    <p name="p">[$b.tableEnumeration]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[＿]" }
+    references:
+        - { ref: $a.tableName, value: Table 1 }
+        - { ref: $b.tableName, value: Table }
+        - { ref: $c.tableName, value: Table 2 }
+expectedFailures:
+    cells:
+        ref: "#3001"
+        reason: "a table has no tableName or tableEnumeration property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$b.tableEnumeration"'
+            - "after the load: $a.tableName is"
+            - "after the load: $b.tableName is"
+            - "after the load: $c.tableName is"
+```
+
+```yaml case
+name: number follows a boolean it references
+principle: ATTRIBUTES-1.2
+doenetML: <booleanInput name="bi"/><table name="t" number="$bi"><tabular><row><cell>1</cell></row></tabular></table>
+expect:
+    references:
+        - { ref: $t.tableName, value: Table }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          references:
+              - { ref: $t.tableName, value: Table 1 }
+expectedFailures:
+    cells:
+        ref: "#3001"
+        reason: "a table has no tableName property"
+        fails:
+            - "after the load: $t.tableName is"
+            - "after step 1 (setBoolean): $t.tableName is"
+```
+
+### table.suppress-name: `suppressTableNameInTitle` draws the title without the name, and the table keeps its number
+
+**Statement.** With `suppressTableNameInTitle`, a table draws its title alone, without its name,
+and a table with no title draws nothing above its content. The table is still numbered: its
+`tableName` and `tableEnumeration` are what they would be without it, and the next table's number
+follows it.
+
+```yaml case
+name: a table with its name suppressed keeps its number
+doenetML: |
+    <table name="t" suppressTableNameInTitle><title>Data</title><tabular><row><cell>1</cell></row></tabular></table>
+    <table name="u"><tabular><row><cell>2</cell></row></tabular></table>
+expect:
+    references:
+        - { ref: $t.title, value: Data }
+        - { ref: $t.tableName, value: Table 1 }
+        - { ref: $u.tableName, value: Table 2 }
+expectedFailures:
+    cells:
+        ref: "#3001"
+        reason: "a table has no tableName property"
+        fails:
+            - "after the load: $t.tableName is"
+            - "after the load: $u.tableName is"
+```
+
+## Copies
+
+### table.copies: a copy or extend of a table has the source's title and content, and a number of its own where it is drawn
+
+**Statement.** A table written with `extend` or `copy`, and `$t` written as content, draw the
+source's title and content (REFERENCES-1.6, COPIES-1.1), and each is a table of its own in the
+count: it takes the number of its own place (`table.number`), not the source's.
+
+```yaml case
+name: an extend and a copy of a table keep its title and take numbers of their own
+doenetML: |
+    <table name="t"><title>Data</title><tabular><row><cell>1</cell></row></tabular></table>
+    <table name="u" extend="$t"/>
+    <table name="w" copy="$t"/>
+expect:
+    references:
+        - { ref: $t.tableName, value: Table 1 }
+        - { ref: $u.title, value: Data }
+        - { ref: $u.tableName, value: Table 2 }
+        - { ref: $w.title, value: Data }
+        - { ref: $w.tableName, value: Table 3 }
+expectedFailures:
+    cells:
+        ref: "#3001"
+        reason: "a table has no tableName property, and an extend or a copy of one no title property"
+        fails:
+            - "after the load: $t.tableName is"
+            - "after the load: $u.title is"
+            - "after the load: $u.tableName is"
+            - "after the load: $w.title is"
+            - "after the load: $w.tableName is"
+```
