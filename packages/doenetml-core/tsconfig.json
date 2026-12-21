@@ -1,8 +1,8 @@
 {
     "extends": "../../tsconfig.build.json",
-    // Not a composite project: the document imports the cells bridge, the
-    // loader and their helpers from `doenetml-worker/src/cells` (ADR 0120,
-    // "While both exist"), which lie outside this package.
+    // Not a composite project: it imports source from outside this
+    // package (`@doenet/utils`'s flags, until the API depends on cells-core
+    // and the parser alone).
     "compilerOptions": {
         "composite": false,
         "incremental": false,
