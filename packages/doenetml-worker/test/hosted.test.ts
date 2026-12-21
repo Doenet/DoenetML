@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
+import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 
 vi.hoisted(() => {
     // `worker.ts` exposes an instance over Comlink as it loads, which in a
