@@ -322,3 +322,20 @@ fn a_when_in_a_text_answer_reads_the_submitted_text() {
         assert_eq!(reference::check(&doc), None);
     }
 }
+
+/// A reference to a list with no entries yet (a list response before its
+/// first submission, a draw of no categories) loads as the missing value,
+/// never a panic (exit criterion 5).
+#[test]
+fn a_reference_to_an_empty_list_loads_as_missing() {
+    for src in [
+        r#"<answer name="a" matchBlanks><mathInput name="mi" list/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>true</when></award></answer>
+           <p>[$a.submittedResponses.mi] [$a.submittedResponses.ci]</p>"#,
+        r#"<answer name="a"><mathInput name="mi"/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>$mi = x</when></award></answer>
+           <p>$a.submittedResponses.mi | $a.submittedResponses.ci</p>"#,
+        r#"<p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>b</p>
+           <p>|$s.numItems|$s.numCategories|$s.means|$s.variances|</p>"#,
+    ] {
+        load(src).unwrap_or_else(|e| panic!("{src}: {e:?}"));
+    }
+}

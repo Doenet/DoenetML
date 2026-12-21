@@ -423,9 +423,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3913"
-        reason: "$s.means of no categories stops the core"
+        reason: "$s.means of no categories shows a blank, not nothing, and no warning"
         fails:
-            - "does not load: RuntimeError: unreachable: The cells core stopped"
+            - 'after the load: shows'
+            - 'no warning at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
 ```
 
 ```yaml case
