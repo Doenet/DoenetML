@@ -1134,6 +1134,39 @@ for (const core of ["js", "cells"] as CoreName[]) {
     );
 }
 
+describe("an open or a close step", () => {
+    it("sends what each core's renderer sends for a click on the heading", () => {
+        const step = (d: "open" | "close") =>
+            ({ do: d, name: "x" }) as Extract<Step, { do: "open" | "close" }>;
+        for (const core of ["js", "cells"] as const) {
+            expect(stepActions(core, step("open"), 3, "solution")).toEqual([
+                { componentIdx: 3, actionName: "revealSolution", args: {} },
+            ]);
+            expect(stepActions(core, step("close"), 3, "solution")).toEqual([
+                { componentIdx: 3, actionName: "closeSolution", args: {} },
+            ]);
+            expect(stepActions(core, step("open"), 3, "section")).toEqual([
+                { componentIdx: 3, actionName: "revealSection", args: {} },
+            ]);
+            expect(stepActions(core, step("close"), 3, "aside")).toEqual([
+                { componentIdx: 3, actionName: "closeSection", args: {} },
+            ]);
+        }
+        expect(stepActions("js", step("open"), 3, "hint")).toEqual([
+            { componentIdx: 3, actionName: "revealHint", args: {} },
+        ]);
+        expect(stepActions("js", step("close"), 3, "hint")).toEqual([
+            { componentIdx: 3, actionName: "closeHint", args: {} },
+        ]);
+        expect(stepActions("cells", step("open"), 3, "hint")).toEqual([
+            { componentIdx: 3, actionName: "toggle", args: { open: true } },
+        ]);
+        expect(stepActions("cells", step("close"), 3, "hint")).toEqual([
+            { componentIdx: 3, actionName: "toggle", args: { open: false } },
+        ]);
+    });
+});
+
 describe("a choose step driven outside runCase", () => {
     const step = { do: "choose", name: "ci", text: "dog" } as Extract<
         Step,

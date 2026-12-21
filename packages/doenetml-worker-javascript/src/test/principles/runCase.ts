@@ -35,7 +35,13 @@ import type {
     HeadlessFlatDast,
 } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
-import { shows, showsMatch, showsOf, UnboundDiffers } from "./shows";
+import {
+    shows,
+    showsMatch,
+    showsOf,
+    showsOfElement,
+    UnboundDiffers,
+} from "./shows";
 import {
     aKind,
     describe as describeDrawn,
@@ -84,6 +90,35 @@ function clickAction(componentType: string): string {
         default:
             throw Error(`no click for a <${componentType}>`);
     }
+}
+
+/** What `coreName`'s renderer sends when a reader opens (`open`) or closes
+ * a solution, a hint or a collapsible division by its heading: on the
+ * JavaScript core `revealSolution`/`closeSolution`, `revealHint`/
+ * `closeHint`, `revealSection`/`closeSection` (`solution.tsx`, `hint.tsx`,
+ * `section.tsx`); on the cells core the same, but a hint's `toggle` with
+ * the state it is toggled to (the prototype's `hint.tsx`). */
+function disclose(
+    coreName: CoreName,
+    componentIdx: number,
+    componentType: string,
+    open: boolean,
+): HeadlessAction[] {
+    let actionName: string;
+    let args: Record<string, unknown> = {};
+    if (componentType === "solution") {
+        actionName = open ? "revealSolution" : "closeSolution";
+    } else if (componentType === "hint") {
+        if (coreName === "cells") {
+            actionName = "toggle";
+            args = { open };
+        } else {
+            actionName = open ? "revealHint" : "closeHint";
+        }
+    } else {
+        actionName = open ? "revealSection" : "closeSection";
+    }
+    return [{ componentIdx, actionName, args }];
 }
 
 /** What a text input's renderer sends on both cores: the text typed, then
@@ -468,6 +503,14 @@ export function stepActions(
             return driver.drag(componentIdx, componentType, step.to, step.part);
         case "click":
             return driver.click(componentIdx, componentType);
+        case "open":
+        case "close":
+            return disclose(
+                coreName,
+                componentIdx,
+                componentType,
+                step.do === "open",
+            );
     }
 }
 
@@ -550,7 +593,7 @@ async function check(
             const described = element
                 ? describeDrawn(element)
                 : outside
-                  ? describeCorrectness(flatDast, outside)
+                  ? describeCorrectness(flatDast, outside, showsOfElement)
                   : null;
             if (described === null) {
                 failures.push(

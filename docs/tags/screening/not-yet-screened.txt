@@ -84,7 +84,6 @@ diagnostics/loadCycleBackstop.test.ts
 diagnostics/namesAfterCollections.test.ts
 diagnostics/namesAreCaseSensitive.test.ts
 diagnostics/removedComponents.test.ts
-diagnostics/sectionNumberingDifferential.test.ts
 diagnostics/selectErrorCodes.test.ts
 diagnostics/selectionParameters.test.ts
 diagnostics/styleContrastAccessibility.test.ts
@@ -148,7 +147,6 @@ tagSpecific/curve.function.test.ts
 tagSpecific/curve.parametrized.test.ts
 tagSpecific/curve.test.ts
 tagSpecific/deepPropertyChains.test.ts
-tagSpecific/document.test.ts
 tagSpecific/dragLeftovers.test.ts
 tagSpecific/dragWholeObjectWritesDisagree.test.ts
 tagSpecific/dragWritesOneValueTwice.test.ts
@@ -165,7 +163,6 @@ tagSpecific/functioniterates.test.ts
 tagSpecific/functionoperators.test.ts
 tagSpecific/graph.test.ts
 tagSpecific/graphicalListLeftovers.test.ts
-tagSpecific/hint.test.ts
 tagSpecific/image.test.ts
 tagSpecific/indexAfterProperty.test.ts
 tagSpecific/intersection.test.ts
@@ -219,21 +216,17 @@ tagSpecific/polygon.test.ts
 tagSpecific/polygonTriangleCenter.test.ts
 tagSpecific/polyline.test.ts
 tagSpecific/pretzel.test.ts
-tagSpecific/problem.test.ts
 tagSpecific/ray.test.ts
 tagSpecific/rectangle-characterization.test.ts
 tagSpecific/rectangle.test.ts
 tagSpecific/ref.test.ts
 tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
-tagSpecific/sectionWordsLocale.test.ts
-tagSpecific/sectioning.test.ts
 tagSpecific/shuffle.test.ts
 tagSpecific/sidebyside.test.ts
 tagSpecific/singlecharactercomponents.test.ts
 tagSpecific/slider.test.ts
 tagSpecific/slopeField.test.ts
-tagSpecific/solution.test.ts
 tagSpecific/solveequations.test.ts
 tagSpecific/sort.test.ts
 tagSpecific/sortShuffleOneType.test.ts

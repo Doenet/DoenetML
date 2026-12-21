@@ -262,6 +262,33 @@ describe("shows", () => {
         expect(shows(child)).toBe("Ta");
     });
 
+    it("shows a closed hint's title only, and an open one's content too, its title named either way", () => {
+        // The cells core names the title by `title`.
+        const cells = (open: boolean) =>
+            flat({
+                name: "hint",
+                props: { open, title: 1 },
+                children: [{ name: "title", children: ["T"] }, "body"],
+            });
+        expect(shows(cells(false))).toBe("T");
+        expect(shows(cells(true))).toBe("Tbody");
+        // The JavaScript core names it by `titleChildName`, with `title`
+        // its text.
+        const js = flat({
+            name: "hint",
+            props: { open: false, title: "T", titleChildName: 1 },
+            children: [{ name: "title", children: ["T"] }, "body"],
+        });
+        expect(shows(js)).toBe("T");
+        // A closed hint with no title shows nothing.
+        const untitled = flat({
+            name: "hint",
+            props: { open: false },
+            children: ["body"],
+        });
+        expect(shows(untitled)).toBe("");
+    });
+
     it("drops \\left and \\right as delimiter sizing, and keeps the arrows", () => {
         expect(latexToText("\\left(x\\right) \\left\\{y\\right\\}")).toBe(
             "(x) \\{y\\}",

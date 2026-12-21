@@ -202,6 +202,16 @@ export function showsOf(
     return renderer(flatDast).component(componentIdx);
 }
 
+/** What the element whose id in `flatDast.elements` is `elementId` shows,
+ * read as `shows` reads the whole document (a division's title, which its
+ * heading draws: `./divisions.ts`). */
+export function showsOfElement(
+    flatDast: HeadlessFlatDast,
+    elementId: number,
+): string {
+    return renderer(flatDast).element(elementId);
+}
+
 /** The `shows` of a flat DAST: of the whole document, or of one drawn
  * component. */
 function renderer(flatDast: HeadlessFlatDast) {
@@ -314,6 +324,21 @@ function renderer(flatDast: HeadlessFlatDast) {
         // The prototype's `as-list.tsx` puts `, ` between every two
         // children, whatever each draws.
         if (el.name === "asList") return el.children.map(render).join(", ");
+        // A hint draws its content only while it is open (`hint.tsx`, in
+        // both viewers); closed, only its heading: its title, which both
+        // cores send as a child (the cells core names it by `title`, the
+        // JavaScript core by `titleChildName`).
+        if (el.name === "hint" && props.open !== true) {
+            const titleId =
+                typeof props.title === "number"
+                    ? props.title
+                    : typeof props.titleChildName === "number"
+                      ? props.titleChildName
+                      : null;
+            return titleId === null
+                ? ""
+                : render({ id: titleId, annotation: "original" });
+        }
         // A feedback's renderer draws its `feedbackText` before its children.
         if (el.name === "feedback" && typeof props.feedbackText === "string") {
             return props.feedbackText + el.children.map(render).join("");
@@ -394,6 +419,7 @@ function renderer(flatDast: HeadlessFlatDast) {
 
     return {
         document: () => flatDast.children.map(render).join(""),
+        element: (id: number) => render({ id, annotation: "original" }),
         component(componentIdx: number): string | null {
             const id = drawnId(flatDast.children, componentIdx);
             return id === null ? null : render({ id });

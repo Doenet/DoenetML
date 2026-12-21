@@ -425,7 +425,8 @@ describe("a container's check work and title", () => {
                 ]),
                 1,
             );
-        expect(section({})).toEqual({
+        // With its heading and frame (`./divisions.test.ts`).
+        expect(section({})).toMatchObject({
             kind: "division",
             checkWork: {
                 state: "unsubmitted",
