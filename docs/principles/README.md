@@ -632,10 +632,10 @@ An `expect` has any of:
       core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph isn't described.
 
       The same description says how an input is presented, each size as the CSS length its
-      renderer draws it at (`300px`, `50%`): a `<textInput>`'s `expanded`, whether it is a box of
+      renderer draws it at (`300px`, `50%`, `10em`): a `<textInput>`'s `expanded`, whether it is a box of
       several lines; its `width`; and, when it is expanded, its `height` (a one-line input is a
       line tall: a check of its `height` fails saying so). A `<mathInput>`'s `minWidth`, the least
-      width of its box, in pixels. A size a core doesn't send fails the check as not sent
+      width of its box. A size a core doesn't send fails the check as not sent
       (`width is not sent, expected "300px"`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
       `titleColorDarkMode`, the bar's color in the light and dark themes, which shows the progress

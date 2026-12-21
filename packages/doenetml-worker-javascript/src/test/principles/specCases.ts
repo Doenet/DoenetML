@@ -571,11 +571,11 @@ function rendersProblems(renders: unknown, where: string): string[] {
                     field === "minWidth") &&
                 !(
                     typeof value === "string" &&
-                    /^\d+(\.\d+)?(px|%)$/.test(value)
+                    /^\d+(\.\d+)?(px|%|em)$/.test(value)
                 )
             ) {
                 problems.push(
-                    `${where}: renders ${name}: ${field} is not a CSS length in px or %, such as "300px" or "50%"`,
+                    `${where}: renders ${name}: ${field} is not a CSS length in px, % or em, such as "300px", "50%" or "10em"`,
                 );
             } else if (
                 field === "radius" &&

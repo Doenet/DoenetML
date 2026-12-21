@@ -170,7 +170,7 @@ renders:
 
 An input's description also says how it is presented, each size as the CSS length its renderer
 draws it at: a `<textInput>`'s `expanded`, its `width` and, when it is expanded, its `height`
-(`300px`, `50%`); a `<mathInput>`'s `minWidth` (`120px`). A size a core doesn't send fails the
+(`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`). A size a core doesn't send fails the
 check as not sent:
 
 ```yaml

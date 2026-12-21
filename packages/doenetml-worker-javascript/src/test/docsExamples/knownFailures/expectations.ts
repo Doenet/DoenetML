@@ -24,6 +24,25 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
     Record<string, NamedFailure>
 > = {
     js: {
+        "reference/mathInput.mdx#e81cce0330": {
+            ref: "#4005",
+            reason: "minWidth is an integer, not a size: its value is a number, not 50px",
+            fails: [
+                "after the load: $mi1.minWidth is",
+                "after the load: $mi2.minWidth is",
+                "after the load: $mi3.minWidth is",
+            ],
+        },
+        "reference/mathInput.mdx#4efac63c51": {
+            ref: "#4005",
+            reason: "minWidth is an integer, not a size: it shows as 50, not 50px",
+            fails: ["after the load: shows"],
+        },
+        "reference/textInput.mdx#08213df71f": {
+            ref: "#4006",
+            reason: "a size property is a <componentSize>, which shows nothing and has no text value",
+            fails: ["after the load: $ti.width is"],
+        },
         "reference/selectPrimeNumbers.mdx#80d6adef52": {
             ref: "#3888",
             reason: "an info that some variants may repeat, at a constant exclude with from",
@@ -1592,6 +1611,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 "after the load: $ti.prefill is",
                 "after the load: $ti.expanded is",
+                "after the load: $ti.width is",
                 "after the load: $ti.labelIsName is",
                 "after the load: $ti.draggable is",
                 'after the load: unexpected error cells-unsupported-attribute at "<textInput',
