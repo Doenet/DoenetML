@@ -297,6 +297,8 @@ impl ComponentType {
             | AttractToGrid
             | ConstrainToGraph
             | ConstrainToInterior
+            | ConstrainToAngles
+            | AttractToAngles
             | BezierControls
             | ControlVectors => &[],
             // parsons group
