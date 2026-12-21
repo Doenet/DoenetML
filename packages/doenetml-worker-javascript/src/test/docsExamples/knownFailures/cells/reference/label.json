@@ -38,9 +38,5 @@
     "reference/label.mdx#c6ede75bd3": {
         "ref": "#3001",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/label.mdx#c8861d7f95": {
-        "ref": "#3001",
-        "reason": "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
     }
 }

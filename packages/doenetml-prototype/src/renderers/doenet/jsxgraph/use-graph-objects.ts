@@ -15,6 +15,7 @@ import {
     type StyleTargets,
 } from "./style";
 import { useAppSelector } from "../../../state/hooks";
+import { coreActions } from "../../../state/redux-slices/core";
 import { darkModeSelector } from "../../../state/redux-slices/global";
 
 /** What a graph element made on its board. */
@@ -215,4 +216,26 @@ export function onClick(o: JSG.GeometryElement, handler: () => void) {
             handler();
         }
     });
+}
+
+/** Send the core `actionName` (`pointClicked`, `lineClicked`, …) when `o`
+ * is clicked (#3346): what waits on a click of the object
+ * (`triggerWhenObjectsClicked`) acts. */
+export function sendClicked(
+    o: JSG.GeometryElement,
+    dispatch: (action: any) => unknown,
+    componentIdx: number,
+    component: string,
+    actionName: string,
+) {
+    onClick(o, () =>
+        dispatch(
+            coreActions.dispatchAction({
+                component,
+                actionName,
+                componentIdx,
+                args: {},
+            }),
+        ),
+    );
 }

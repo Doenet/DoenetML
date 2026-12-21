@@ -1,6 +1,0 @@
-{
-    "guides/accessible-activities.mdx#33214472db": {
-        "ref": "#3001",
-        "reason": "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
-    }
-}

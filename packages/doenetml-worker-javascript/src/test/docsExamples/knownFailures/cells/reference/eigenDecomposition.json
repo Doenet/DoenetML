@@ -1,8 +1,4 @@
 {
-    "reference/eigenDecomposition.mdx#0404b53d78": {
-        "ref": "#3001",
-        "reason": "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/eigenDecomposition.mdx#32ef212777": {
         "ref": "#3163",
         "reason": "cells-arity-mismatch: prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
