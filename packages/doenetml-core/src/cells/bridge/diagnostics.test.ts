@@ -49,8 +49,11 @@ describe("a cells diagnostic's position", () => {
             cellsDiagnosticRecord(plain, [list], undefined).position,
         ).toEqual(position(0, 29));
         expect(
-            cellsDiagnosticRecord({ ...plain, attribute: "name" }, [list], undefined)
-                .position,
+            cellsDiagnosticRecord(
+                { ...plain, attribute: "name" },
+                [list],
+                undefined,
+            ).position,
         ).toEqual(position(0, 29));
     });
 });
