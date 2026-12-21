@@ -413,13 +413,6 @@ expectedFailures:
         reason: "not in an attribute doesn't run backward: the input snaps back"
         fails:
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3208"
-        reason: "not in an attribute doesn't run backward: a warning at the input that it never writes, and it snaps back"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>'
-            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>'
 ```
 
 ```yaml case
