@@ -1357,7 +1357,7 @@ steps:
               - { level: error, marks: $cc.c, code: doenet-e0093 }
 expectedFailures:
     js:
-        ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+        ref: "#3886"
         reason: "the error on a tag made from a reference is marked at the tag"
         fails:
             - 'after the load: no error at "$cc.c"'
@@ -1390,7 +1390,7 @@ expect:
         - { level: error, marks: $x, code: doenet-e0094 }
 expectedFailures:
     js:
-        ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+        ref: "#3886"
         reason: "the error on a tag made from a reference is marked at the tag"
         fails:
             - 'after the load: no error at "$x"'
@@ -1793,7 +1793,7 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
   js:
-    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    ref: "#3886"
     reason: "the error on a tag made from a reference is marked at the tag"
     fails:
       - 'after the load: no error at "$cc.x"'
@@ -1818,7 +1818,7 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
   js:
-    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    ref: "#3886"
     reason: "the error on a tag made from a reference is marked at the tag"
     fails:
       - 'after the load: no error at "$cc.x"'
@@ -1843,7 +1843,7 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
   js:
-    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    ref: "#3886"
     reason: "the error on a tag made from a reference is marked at the tag"
     fails:
       - 'after the load: no error at "$cc.x"'
@@ -1979,7 +1979,7 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
   js:
-    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    ref: "#3886"
     reason: "the error on a tag made from a reference is marked at the tag"
     fails:
       - 'after the load: no error at "$cc.x"'
@@ -2046,7 +2046,7 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
   js:
-    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    ref: "#3886"
     reason: "the error on a tag made from a reference is marked at the tag"
     fails:
       - 'after the load: no error at "$cc.x"'
@@ -2074,7 +2074,7 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
   js:
-    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    ref: "#3886"
     reason: "the error on a tag made from a reference is marked at the tag"
     fails:
       - 'after the load: no error at "$cc.x"'
@@ -2156,7 +2156,7 @@ expect:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
   js:
-    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    ref: "#3886"
     reason: "the error on a tag made from a reference is marked at the tag"
     fails:
       - 'after the load: no error at "$cc.x"'
@@ -2365,7 +2365,7 @@ steps:
               - { level: error, marks: "$cc[1]", code: doenet-e0095 }
 expectedFailures:
     js:
-        ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+        ref: "#3886"
         reason: "the error on a tag made from a reference is marked at the tag"
         fails:
             - 'after the load: no error at "$cc[1]"'

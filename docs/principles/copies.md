@@ -66,7 +66,7 @@ hand choose independently.
 SAVING-2.1, INHERITANCE-1.7.
 
 **Status.** Known violations: #2580 (an `<award copy>` whose source isn't known at load, or written
-in an `<answer copy>`, still gets the input an answer adds), #NEW-js-copy-made-in-update (a copy
+in an `<answer copy>`, still gets the input an answer adds), #3885 (a copy
 made as its source's case changes, written before the source, is made from the case shown before
 the change).
 
@@ -215,7 +215,7 @@ steps:
       expect: { shows: "[false] t: [hi] t: [hi] t: [hi] t: [hi]" }
 expectedFailures:
     js:
-        ref: "#NEW-js-copy-made-in-update"
+        ref: "#3885"
         reason: "the copies in cc2, written first, are made from the case cc showed before the change, and kept through a reload"
         fails:
             - "after step 1 (setBoolean): shows"

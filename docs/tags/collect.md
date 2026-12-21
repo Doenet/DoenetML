@@ -667,12 +667,12 @@ expect:
         - { level: warning, marks: maxNumber="0" }
 expectedFailures:
     js:
-        ref: "#NEW-js-collect-gathers-nothing"
+        ref: "#3887"
         reason: "no warning for a collect that can gather nothing"
         fails:
             - 'after the load: no warning at "maxNumber=\"0\""'
     cells:
-        ref: "#NEW-cells-collect-gathers-nothing"
+        ref: "#3887"
         reason: "no warning for a collect that can gather nothing"
         fails:
             - 'after the load: no warning at "maxNumber=\"0\""'
@@ -689,12 +689,12 @@ expect:
         - { level: warning, marks: <collect from="$q" componentType="point"/> }
 expectedFailures:
     js:
-        ref: "#NEW-js-collect-gathers-nothing"
+        ref: "#3887"
         reason: "no warning for a collect that can gather nothing"
         fails:
             - 'after the load: no warning at "<collect from=\"$q\" componentType=\"point\"/>"'
     cells:
-        ref: "#NEW-cells-collect-gathers-nothing"
+        ref: "#3887"
         reason: "no warning for a collect that can gather nothing"
         fails:
             - 'after the load: no warning at "<collect from=\"$q\" componentType=\"point\"/>"'
