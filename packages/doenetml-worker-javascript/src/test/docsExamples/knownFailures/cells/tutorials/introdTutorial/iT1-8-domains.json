@@ -1,0 +1,10 @@
+{
+    "tutorials/introdTutorial/iT1-8-domains.mdx#30654f8d09": {
+        "ref": "#2998",
+        "reason": "cells-unsupported-attribute: attribute 'derivVariables' is not supported on <derivative> in this core: nothing reads it, so the tag is made without it"
+    },
+    "tutorials/introdTutorial/iT1-8-domains.mdx#6b45a5e04a": {
+        "ref": "#2998",
+        "reason": "cells-unsupported-attribute: attribute 'derivVariables' is not supported on <derivative> in this core: nothing reads it, so the tag is made without it"
+    }
+}

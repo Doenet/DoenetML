@@ -1,0 +1,6 @@
+{
+    "reference/considerAsResponses.mdx#720ccea2c2": {
+        "ref": "#2982",
+        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <lineSegment> in this core: nothing reads it, so the tag is made without it"
+    }
+}

@@ -1,0 +1,22 @@
+{
+    "reference/collect.mdx#3bea1b015a": {
+        "ref": "#3797",
+        "reason": "the info for the empty count is at the whole repeatForSequence, and stays once a count is typed",
+        "fails": [
+            "after the load: no info at \"to=\\\"$n\\\"\"",
+            "after the load: unexpected info doenet-i0014 at \"<repeatForSequence from=\\\"1\\\"",
+            "after step 1 (typeMath): unexpected info doenet-i0014 at \"<repeatForSequence from=\\\"1\\\""
+        ]
+    },
+    "reference/collect.mdx#f97b8f1e44": {
+        "ref": "#3797",
+        "reason": "the info for the empty count is at the whole repeatForSequence, and stays once a count is typed",
+        "fails": [
+            "after the load: no info at \"to=\\\"$n\\\"\"",
+            "after the load: unexpected info doenet-i0014 at \"<repeatForSequence name=\\\"wordRepeat\\\"",
+            "after step 1 (typeMath): unexpected info doenet-i0014 at \"<repeatForSequence name=\\\"wordRepeat\\\"",
+            "after step 2 (typeText): unexpected info doenet-i0014 at \"<repeatForSequence name=\\\"wordRepeat\\\"",
+            "after step 3 (typeText): unexpected info doenet-i0014 at \"<repeatForSequence name=\\\"wordRepeat\\\""
+        ]
+    }
+}

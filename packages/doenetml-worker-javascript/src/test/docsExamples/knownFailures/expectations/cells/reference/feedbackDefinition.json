@@ -1,0 +1,32 @@
+{
+    "reference/feedbackDefinition.mdx#171625d673": {
+        "ref": "#2991",
+        "reason": "an answer has no feedbacks property",
+        "fails": [
+            "unexpected error cells-unknown-prop at",
+            "after step 2 (submit): shows",
+            "after step 4 (submit): shows"
+        ]
+    },
+    "reference/feedbackDefinition.mdx#6b744ffc42": {
+        "ref": "#2991",
+        "reason": "an answer has no feedbacks property",
+        "fails": [
+            "after the load: shows",
+            "unexpected error cells-unknown-prop at",
+            "after step 2 (submit): shows",
+            "after step 4 (submit): shows",
+            "after step 6 (submit): shows"
+        ]
+    },
+    "reference/feedbackDefinition.mdx#de4ce2c550": {
+        "ref": "#2991",
+        "reason": "an answer has no feedbacks property",
+        "fails": [
+            "after the load: shows",
+            "unexpected error cells-unknown-prop at",
+            "after step 2 (submit): shows",
+            "after step 4 (submit): shows"
+        ]
+    }
+}

@@ -1,0 +1,6 @@
+{
+    "reference/ul.mdx#e4c8bddeb9": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'level' is not supported on <ul> in this core: nothing reads it, so the tag is made without it"
+    }
+}

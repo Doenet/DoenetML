@@ -1,0 +1,22 @@
+{
+    "guides/multiple-choice-questions.mdx#2c63a9db06": {
+        "ref": "#2991",
+        "reason": "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
+    },
+    "guides/multiple-choice-questions.mdx#62c9a8ae9c": {
+        "ref": "#2991",
+        "reason": "cells-unsupported-attribute: attribute 'inline' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
+    },
+    "guides/multiple-choice-questions.mdx#a236235765": {
+        "ref": "#2991",
+        "reason": "cells-unsupported-attribute: attribute 'disableWrongChoices' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
+    },
+    "guides/multiple-choice-questions.mdx#b8a10ec7db": {
+        "ref": "#2991",
+        "reason": "cells-unsupported-attribute: attribute 'creditByAttempt' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
+    },
+    "guides/multiple-choice-questions.mdx#d062090ff3": {
+        "ref": "#2991",
+        "reason": "cells-unsupported-attribute: attribute 'creditByAttempt' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
+    }
+}

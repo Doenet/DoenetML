@@ -1,0 +1,14 @@
+{
+    "reference/intersection.mdx#3a19ec493b": {
+        "ref": "#3163",
+        "reason": "cells-not-indexable: '$intPoints' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
+    },
+    "reference/intersection.mdx#4c9c144d60": {
+        "ref": "#3163",
+        "reason": "cells-not-indexable: '$intPoints' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
+    },
+    "reference/intersection.mdx#e698929098": {
+        "ref": "#3163",
+        "reason": "cells-not-indexable: '$intPoints' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
+    }
+}

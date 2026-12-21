@@ -1,0 +1,6 @@
+{
+    "concepts/essentialConcepts.mdx#97d533b67f": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'line1' has no prop 'yIntercept'"
+    }
+}

@@ -1,0 +1,6 @@
+{
+    "reference/option.mdx#420db51526": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+    }
+}

@@ -1,0 +1,18 @@
+{
+    "reference/animateFromSequence.mdx#40eafafb42": {
+        "ref": "#2977",
+        "reason": "doenet-e0002: unsupported tag <animateFromSequence>"
+    },
+    "reference/animateFromSequence.mdx#7928e1ff84": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: <evaluate> among the constraints"
+    },
+    "reference/animateFromSequence.mdx#9aa074270e": {
+        "ref": "#2977",
+        "reason": "doenet-e0002: unsupported tag <animateFromSequence>"
+    },
+    "reference/animateFromSequence.mdx#db4175b18d": {
+        "ref": "#2977",
+        "reason": "doenet-e0002: unsupported tag <animateFromSequence>"
+    }
+}

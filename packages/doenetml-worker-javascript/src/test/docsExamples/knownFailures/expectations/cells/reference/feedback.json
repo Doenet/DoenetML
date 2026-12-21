@@ -1,0 +1,44 @@
+{
+    "reference/feedback.mdx#15f46f188e": {
+        "ref": "#3668",
+        "reason": "an award holding a list is refused",
+        "fails": [
+            "after the load: shows",
+            "unexpected error cells-unsupported at",
+            "after step 1 (typeMath): Error:"
+        ]
+    },
+    "reference/feedback.mdx#364a558415": {
+        "ref": "#2993, #2991",
+        "reason": "a choice's feedbackText is refused, and an answer has no feedbacks property",
+        "fails": [
+            "after the load: shows",
+            "unexpected error cells-unsupported-attribute at",
+            "unexpected error cells-unknown-prop at",
+            "after step 1 (choose): shows",
+            "after step 2 (submit): shows",
+            "after step 4 (submit): shows"
+        ]
+    },
+    "reference/feedback.mdx#60bab02a65": {
+        "ref": "#3762",
+        "reason": "a choice answer's submitted response is the place of the choice chosen, so it never equals the choice's text",
+        "fails": [
+            "after step 2 (submit): shows",
+            "after step 4 (submit): shows",
+            "after step 6 (submit): shows"
+        ]
+    },
+    "reference/feedback.mdx#737d45c2eb": {
+        "ref": "#3765, #3766",
+        "reason": "a feedback with no condition is refused, and updateWith is not read",
+        "fails": [
+            "after the load: shows",
+            "unexpected error cells-unsupported at",
+            "after step 1 (typeMath): shows",
+            "after step 2 (submit): shows",
+            "after step 3 (editMath): shows",
+            "after step 4 (typeMath): shows"
+        ]
+    }
+}

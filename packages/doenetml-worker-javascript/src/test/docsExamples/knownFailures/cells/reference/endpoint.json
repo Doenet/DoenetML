@@ -1,0 +1,14 @@
+{
+    "reference/endpoint.mdx#160f71a404": {
+        "ref": "#2985",
+        "reason": "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <endpoint> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/endpoint.mdx#b074db9e1d": {
+        "ref": "#2985",
+        "reason": "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <endpoint> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/endpoint.mdx#d4f5072f80": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'ep' has no prop 'switchable'"
+    }
+}

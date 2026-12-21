@@ -1,0 +1,6 @@
+{
+    "tutorials/quickStart/quickStart-1.mdx#58a7e7550d": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    }
+}

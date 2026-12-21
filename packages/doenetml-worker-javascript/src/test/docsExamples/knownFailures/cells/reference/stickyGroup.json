@@ -1,0 +1,6 @@
+{
+    "reference/stickyGroup.mdx#11ec70a085": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'angleThreshold' is not supported on <stickyGroup> in this core: nothing reads it, so the tag is made without it"
+    }
+}

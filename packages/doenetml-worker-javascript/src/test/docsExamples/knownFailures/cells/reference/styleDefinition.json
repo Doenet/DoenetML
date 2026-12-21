@@ -1,0 +1,6 @@
+{
+    "reference/styleDefinition.mdx#3b9dfe50b3": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'redCircle' has no prop 'styleDescriptionWithNoun'"
+    }
+}

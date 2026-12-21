@@ -1,0 +1,6 @@
+{
+    "reference/attractToGrid.mdx#20164906e6": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'name' is not supported on <attractToGrid> in this core: nothing reads it, so the tag is made without it"
+    }
+}

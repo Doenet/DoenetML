@@ -1,0 +1,42 @@
+{
+    "reference/award.mdx#07f1e7ea1b": {
+        "ref": "#2991",
+        "reason": "cells-unknown-prop: component 'ans' has no prop 'numResponses'"
+    },
+    "reference/award.mdx#28dfaca525": {
+        "ref": "#3761",
+        "reason": "cells-unknown-prop: component 'aw1' has no prop 'creditAchieved'"
+    },
+    "reference/award.mdx#440b599107": {
+        "ref": "#2990",
+        "reason": "cells-unsupported: unsupported: <award caseInsensitiveMatch>"
+    },
+    "reference/award.mdx#5563d3bef2": {
+        "ref": "#2993",
+        "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/award.mdx#aca00e6c9b": {
+        "ref": "#2995",
+        "reason": "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/award.mdx#cfff0edcf8": {
+        "ref": "#2993",
+        "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/award.mdx#d6386a438e": {
+        "ref": "#3668",
+        "reason": "cells-unsupported: unsupported: a <mathList> inside an <award>"
+    },
+    "reference/award.mdx#d92c804de9": {
+        "ref": "#2993",
+        "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/award.mdx#ead431e993": {
+        "ref": "#3163",
+        "reason": "cells-bad-math: cannot parse math 'f()': unexpected token RParen"
+    },
+    "reference/award.mdx#f5b18be343": {
+        "ref": "#2993",
+        "reason": "cells-unsupported-attribute: attribute 'feedbackCodes' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
+    }
+}

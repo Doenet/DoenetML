@@ -1,0 +1,18 @@
+{
+    "reference/rectangle.mdx#17f6e4125d": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/rectangle.mdx#446f7c8216": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'rigid' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/rectangle.mdx#de7993d3c0": {
+        "ref": "#2985",
+        "reason": "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/rectangle.mdx#ec48778da0": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it"
+    }
+}

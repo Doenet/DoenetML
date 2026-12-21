@@ -1,0 +1,64 @@
+{
+    "reference/vector.mdx#106a55f661": {
+        "ref": "#2989",
+        "reason": "a vector has no xs property: an error box",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unknown-prop at"
+        ]
+    },
+    "reference/vector.mdx#270f864a19": {
+        "ref": "#2989",
+        "reason": "a vector has no xs property: an error box",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unknown-prop at"
+        ]
+    },
+    "reference/vector.mdx#31702c44f9": {
+        "ref": "#2989",
+        "reason": "a vector has no numDimensions property: an error box",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unknown-prop at"
+        ]
+    },
+    "reference/vector.mdx#4955ff319b": {
+        "ref": "#3428",
+        "reason": "displayWithAngleBrackets is refused and a vector has no latex property",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unsupported-attribute at",
+            "after the load: unexpected error cells-unknown-prop at"
+        ]
+    },
+    "reference/vector.mdx#6229994fe1": {
+        "ref": "#3320",
+        "reason": "the vector is missing from <m>v = $v</m>",
+        "fails": ["after the load: shows"]
+    },
+    "reference/vector.mdx#6e2d17fb9d": {
+        "ref": "#3428",
+        "reason": "displayWithAngleBrackets is refused, so the vector shows in parentheses",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unsupported-attribute at"
+        ]
+    },
+    "reference/vector.mdx#7299e4796f": {
+        "ref": "#3320",
+        "reason": "draggable reads as a number, 1 or 0",
+        "fails": [
+            "after the load: $v1.draggable is",
+            "after the load: $v2.draggable is"
+        ]
+    },
+    "reference/vector.mdx#a1435fd05c": {
+        "ref": "#3292, #2985, #2982",
+        "reason": "fixLocation isn't sent to the renderer, and applyStyleToLabel and hide are refused",
+        "fails": [
+            "after the load: renders vectorA: movable is",
+            "unexpected error cells-unsupported-attribute at"
+        ]
+    }
+}

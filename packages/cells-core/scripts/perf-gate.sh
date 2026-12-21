@@ -5,7 +5,7 @@
 #   scripts/perf-gate.sh <merge-base>
 #
 # 1. The exact counts of the working tree against
-#    crates/cells-gate/perf-gate-counts.json: any difference fails.
+#    crates/cells-gate/perf-gate-counts/ (one file per case): any difference fails.
 # 2. The working tree and <merge-base>, each built with this tree's
 #    harness (crates/cells-gate), timed alternately PERF_GATE_ROUNDS times
 #    (default 5) on this machine, and compared; with the fixed budgets of
@@ -58,7 +58,7 @@ if ! gate "$wt" gate-base; then
 fi
 
 status=0
-(cd "$here" && "$change" --check-counts=crates/cells-gate/perf-gate-counts.json --counts="$out/counts.json") || status=1
+(cd "$here" && "$change" --check-counts=crates/cells-gate/perf-gate-counts --counts="$out/counts.json") || status=1
 b=() c=()
 for r in $(seq 1 "$rounds"); do
   echo "timing round $r of $rounds"

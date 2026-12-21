@@ -1,0 +1,10 @@
+{
+    "reference/conditionalContent.mdx#0992e262cb": {
+        "ref": "#3536",
+        "reason": "cells-bad-math: cannot parse math 'letter.selectedIndices': a reference inside math must name one cell"
+    },
+    "reference/conditionalContent.mdx#7f6f16dcb7": {
+        "ref": "#3536",
+        "reason": "cells-unsupported: unsupported: a text value ($shape.selectedValues) inside math"
+    }
+}

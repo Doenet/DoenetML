@@ -1,0 +1,18 @@
+{
+    "reference/controlVectors.mdx#36a4a10a4d": {
+        "ref": "#2995",
+        "reason": "cells-unsupported-attribute: attribute 'preSelect' is not supported on <choice> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/controlVectors.mdx#71a6c21b16": {
+        "ref": "#3163",
+        "reason": "cells-bad-math: cannot parse math '': expected a tuple like (x, y)"
+    },
+    "reference/controlVectors.mdx#7ff9611423": {
+        "ref": "#2999",
+        "reason": "cells-unsupported-attribute: attribute 'name' is not supported on <controlVectors> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/controlVectors.mdx#8f746eb5b8": {
+        "ref": "#2999",
+        "reason": "cells-unsupported-attribute: attribute 'extrapolateBackward' is not supported on <curve> in this core: nothing reads it, so the tag is made without it"
+    }
+}

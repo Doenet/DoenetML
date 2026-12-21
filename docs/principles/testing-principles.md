@@ -347,8 +347,8 @@ converted to the cells core:
   `<setup>`'s included, and reads every property the schema lists for it (`readProperties`); a
   property that throws fails the example, and so does an error reported once they are read. That
   matches what the JavaScript run's `returnAllStateVariables` checks of public properties. A known
-  core bug is listed per core in `knownFailures/js.ts` and
-  `knownFailures/cells.ts`, keyed by file and a hash of the example's source. Annotations that
+  core bug is listed per core in `knownFailures/js/` and
+  `knownFailures/cells/` (one JSON file per docs page), keyed by file and a hash of the example's source. Annotations that
   assert values are still to come (#3250).
 - **`docs/PR_REVIEW_GUIDELINES.md`.** Add a "Principles" section. Proposed text:
   1. Does the change alter behavior covered by a principle id? The PR names the id. A Tier 1

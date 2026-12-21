@@ -1,0 +1,20 @@
+{
+    "reference/group.mdx#5f9749096f": {
+        "ref": "#2982",
+        "reason": "hide isn't supported on <group>: an error box, and the group's objects stay drawn when it is checked",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unsupported-attribute at \"<group name=\\\"group1\\\" hide",
+            "after step 1 (setBoolean): shows",
+            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<group name=\\\"group1\\\" hide"
+        ]
+    },
+    "reference/group.mdx#e6bfd15899": {
+        "ref": "#3845",
+        "reason": "a group of points as a polygon's vertices has no default prop: the polygon is an error box, and the graph draws a number in its place",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-no-default-prop at \"<polygon"
+        ]
+    }
+}

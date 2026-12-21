@@ -1,0 +1,10 @@
+{
+    "reference/hint.mdx#9758f6c704": {
+        "ref": "#2982",
+        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <hint> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/hint.mdx#c1348995cf": {
+        "ref": "#2982",
+        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <hint> in this core: nothing reads it, so the tag is made without it"
+    }
+}

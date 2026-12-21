@@ -1,0 +1,30 @@
+{
+    "reference/triggerSet.mdx#46aa0b040a": {
+        "ref": "#2982",
+        "reason": "cells-unsupported-attribute: attribute 'disabled' is not supported on <triggerSet> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/triggerSet.mdx#522806ed1a": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    },
+    "reference/triggerSet.mdx#8ca10dafb1": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    },
+    "reference/triggerSet.mdx#afff3512d2": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    },
+    "reference/triggerSet.mdx#b168da38c0": {
+        "ref": "#2982",
+        "reason": "cells-unsupported-attribute: attribute 'disabled' is not supported on <triggerSet> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/triggerSet.mdx#ce15d44aab": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    },
+    "reference/triggerSet.mdx#fd2c036658": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    }
+}

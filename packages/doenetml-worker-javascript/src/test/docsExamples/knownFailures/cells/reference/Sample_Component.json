@@ -1,0 +1,6 @@
+{
+    "reference/Sample_Component.mdx#2c95b6280c": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'result' has no prop 'number'"
+    }
+}

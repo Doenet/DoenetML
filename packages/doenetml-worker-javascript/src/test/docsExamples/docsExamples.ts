@@ -67,8 +67,8 @@ import {
  *
  * An example that a core fails because of a bug in the core, not in the
  * example, is listed in that core's known failures (`knownFailures/js.ts`,
- * `knownFailures/cells.ts`), with the issue that tracks it and a one-line
- * reason. A listed example must fail: if it passes, its test fails, so the
+ * `knownFailures/cells.ts`, one JSON file per docs page), with the issue
+ * that tracks it and a one-line reason. A listed example must fail: if it passes, its test fails, so the
  * lists can't go stale. An entry is keyed by the example's file and a short
  * hash of its source (`exampleKey`), not by its line, which moves whenever
  * the page above it is edited: editing the example tests it afresh, and

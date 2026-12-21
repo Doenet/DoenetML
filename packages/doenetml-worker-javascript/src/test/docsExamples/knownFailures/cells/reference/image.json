@@ -1,0 +1,54 @@
+{
+    "reference/image.mdx#2a57edead7": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'imageName' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#3f83c89ee4": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'imageName' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#4ba21d1e51": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#4faf477956": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#52d4d97725": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'draggable' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#71f4aabe3a": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'authorName' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#7c267ce597": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#9c2ed3093f": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#9e9e00c76e": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'imageName' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#a8c0fe9881": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#aeecc67eef": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'authorName' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#e013ea9b32": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'imageName' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/image.mdx#f50c28ebc3": {
+        "ref": "#3002",
+        "reason": "cells-unsupported-attribute: attribute 'authorName' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
+    }
+}
