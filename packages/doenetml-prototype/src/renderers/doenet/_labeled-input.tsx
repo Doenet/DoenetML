@@ -13,39 +13,17 @@ export type InputLabelProps = {
     labelPosition: "start" | "end";
     /** Description used for Aria state. */
     shortDescription?: string;
-    /** The text of a `<label for>` written apart from it, which names it
-     * when it has no label of its own (#2927). */
-    externalLabel?: string;
     /** The credit it shows once its answer is submitted (ADR 0077). */
     creditAchieved?: number;
 };
 
-/** What names a control with these label props, and what describes it,
- * when its own label doesn't (#2927): a `<label for>` written apart from
- * it names it, else its short description; a short description beside a
- * name describes it. Neither is set empty, which would name it nothing. */
-export function accessibleName({
-    label,
-    shortDescription,
-    externalLabel,
-}: Pick<InputLabelProps, "label" | "shortDescription" | "externalLabel">) {
+/** The Aria attributes of a control with these label props: the
+ * description names the control when it has no label. */
+export function ariaProps({ label, shortDescription }: InputLabelProps) {
     const hasLabel = !!label?.trim();
-    const external = externalLabel?.trim() || undefined;
-    const description = shortDescription?.trim() || undefined;
-    const name = hasLabel ? undefined : (external ?? description);
     return {
-        name,
-        description: hasLabel || external ? description : undefined,
-    };
-}
-
-/** The Aria attributes of a control with these label props
- * (`accessibleName`). */
-export function ariaProps(props: InputLabelProps) {
-    const { name, description } = accessibleName(props);
-    return {
-        "aria-label": name,
-        "aria-description": description,
+        "aria-label": hasLabel ? undefined : shortDescription,
+        "aria-description": hasLabel ? shortDescription : undefined,
     };
 }
 
