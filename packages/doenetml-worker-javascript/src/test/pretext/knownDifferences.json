@@ -341,9 +341,6 @@
     "reference/boolean.mdx#0ee91c1ea0": {
         "first": "<p>"
     },
-    "reference/boolean.mdx#45a013ba04": {
-        "first": "<p>"
-    },
     "reference/boolean.mdx#5075d916a1": {
         "first": "<em>"
     },
@@ -354,9 +351,6 @@
         "first": "<p>"
     },
     "reference/boolean.mdx#e4a65d2128": {
-        "first": "<p>"
-    },
-    "reference/booleanInput.mdx#14f05fad20": {
         "first": "<p>"
     },
     "reference/booleanInput.mdx#43e3abfd6d": {
@@ -839,18 +833,6 @@
     "reference/endpoint.mdx#d4f5072f80": {
         "first": "<p>"
     },
-    "reference/equilibriumCurve.mdx#b16e954c08": {
-        "first": "<p>"
-    },
-    "reference/equilibriumLine.mdx#b0f82dcecc": {
-        "first": "<p>"
-    },
-    "reference/equilibriumPoint.mdx#3a556aa60d": {
-        "first": "<p>"
-    },
-    "reference/equilibriumPoint.mdx#f62faad32f": {
-        "first": "<p>"
-    },
     "reference/evaluate.mdx#1b7ce10ab4": {
         "first": "the API's export throws"
     },
@@ -1076,9 +1058,6 @@
     "reference/hint.mdx#c1348995cf": {
         "first": "<text>"
     },
-    "reference/hint.mdx#ca7614635c": {
-        "first": "<p>"
-    },
     "reference/hr.mdx#1afcb19e20": {
         "first": "<text>"
     },
@@ -1253,9 +1232,6 @@
     "reference/lineSegment.mdx#1c0d149906": {
         "first": "<p>"
     },
-    "reference/lineSegment.mdx#20c3ce18cc": {
-        "first": "<p>"
-    },
     "reference/lineSegment.mdx#3cbab03d40": {
         "first": "<text>"
     },
@@ -1270,9 +1246,6 @@
     },
     "reference/lineSegment.mdx#8f90cf92e5": {
         "first": "<text>"
-    },
-    "reference/lineSegment.mdx#a384bac198": {
-        "first": "<p>"
     },
     "reference/lineSegment.mdx#c43746baef": {
         "first": "<p>"
@@ -1354,9 +1327,6 @@
     },
     "reference/math.mdx#600a8b9fce": {
         "first": "<text>"
-    },
-    "reference/math.mdx#66051ada6c": {
-        "first": "<p>"
     },
     "reference/math.mdx#91e908aec8": {
         "first": "<p>"
@@ -1841,9 +1811,6 @@
     "reference/point.mdx#f280ac0c4c": {
         "first": "<p>"
     },
-    "reference/polygon.mdx#1bbfae365c": {
-        "first": "<p>"
-    },
     "reference/polygon.mdx#4930435dee": {
         "first": "<p>"
     },
@@ -1856,22 +1823,13 @@
     "reference/polygon.mdx#abb15b1dbb": {
         "first": "<p>"
     },
-    "reference/polygon.mdx#ba1ba0a003": {
-        "first": "<p>"
-    },
     "reference/polygon.mdx#ef266b7977": {
-        "first": "<p>"
-    },
-    "reference/polyline.mdx#19b4a864c2": {
         "first": "<p>"
     },
     "reference/polyline.mdx#1e65e574bc": {
         "first": "<p>"
     },
     "reference/polyline.mdx#2fc4cff209": {
-        "first": "<p>"
-    },
-    "reference/polyline.mdx#70429bfa70": {
         "first": "<p>"
     },
     "reference/polyline.mdx#db224aa31c": {
@@ -2570,14 +2528,8 @@
     "reference/triangle.mdx#2c91a48ba2": {
         "first": "<text>"
     },
-    "reference/triangle.mdx#4029f972a7": {
-        "first": "<p>"
-    },
     "reference/triangle.mdx#6fe5540a3f": {
         "first": "<text>"
-    },
-    "reference/triangle.mdx#711cb5b3f1": {
-        "first": "<p>"
     },
     "reference/triangle.mdx#747754fce4": {
         "first": "<text>"
@@ -2669,9 +2621,6 @@
     "reference/vector.mdx#6e2d17fb9d": {
         "first": "<vector>"
     },
-    "reference/vector.mdx#7299e4796f": {
-        "first": "<p>"
-    },
     "reference/vector.mdx#98ba1e89ec": {
         "first": "<p>"
     },
@@ -2684,13 +2633,7 @@
     "reference/vector.mdx#d574c6c88c": {
         "first": "<p>"
     },
-    "reference/vector.mdx#e771928fa6": {
-        "first": "<p>"
-    },
     "reference/vector.mdx#f459825c4b": {
-        "first": "<p>"
-    },
-    "reference/vectorField.mdx#09d6b3e6b3": {
         "first": "<p>"
     },
     "reference/vectorField.mdx#f0cfcba2dc": {

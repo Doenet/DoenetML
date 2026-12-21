@@ -287,6 +287,12 @@ fn a_math_value_in_numeric_math_is_its_number() {
 <repeat name="r" for="$nl" valueName="v"><number name="a">$v + 1</number><number name="b">2$v</number></repeat>"#,
     )
     .unwrap();
-    assert_eq!((v(&doc, "r[1].a", "value"), v(&doc, "r[2].a", "value")), (2.0, 3.0));
-    assert_eq!((v(&doc, "r[1].b", "value"), v(&doc, "r[2].b", "value")), (2.0, 4.0));
+    assert_eq!(
+        (v(&doc, "r[1].a", "value"), v(&doc, "r[2].a", "value")),
+        (2.0, 3.0)
+    );
+    assert_eq!(
+        (v(&doc, "r[1].b", "value"), v(&doc, "r[2].b", "value")),
+        (2.0, 4.0)
+    );
 }
