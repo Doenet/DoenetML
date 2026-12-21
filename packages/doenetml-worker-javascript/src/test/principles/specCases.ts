@@ -187,6 +187,34 @@ const CORE_NAMES = new Set(["js", "cells"]);
 const EXPECTED_FAILURE_KEYS = new Set(["ref", "reason", "fails"]);
 const SHOWS_OF_KEYS = new Set(["name", "shows"]);
 
+/** Each `«≠name»` whose `«name»` the case doesn't write before it, in the
+ * order the checks are made: after the load, then after each step; in each,
+ * `shows`, then `showsOf` in order. */
+function differsProblems(expectations: [string, any][]): string[] {
+    const problems: string[] = [];
+    const written = new Set<string>();
+    for (const [where, e] of expectations) {
+        const texts = [
+            e?.shows,
+            ...(Array.isArray(e?.showsOf) ? e.showsOf : []).map(
+                (s: any) => s?.shows,
+            ),
+        ].filter((t): t is string => typeof t === "string");
+        // Whitespace aside, as the runner reads a check (`canonicalShows`).
+        for (const text of texts.map((t) => t.replace(/\s+/g, ""))) {
+            for (const [, differs, name] of text.matchAll(/«(≠?)(\w+)»/gu)) {
+                if (!differs) written.add(name);
+                else if (!written.has(name)) {
+                    problems.push(
+                        `${where}: «≠${name}» names «${name}», which nothing before it binds`,
+                    );
+                }
+            }
+        }
+    }
+    return problems;
+}
+
 /** What is wrong with a case's form, as sentences; none when it is
  * well formed. */
 export function caseProblems(c: any): string[] {
@@ -258,6 +286,7 @@ export function caseProblems(c: any): string[] {
         }
         expectations.push([`step ${i + 1}'s expect`, step?.expect]);
     }
+    problems.push(...differsProblems(expectations));
     for (const [where, e] of expectations) {
         if (typeof e !== "object" || e === null || Array.isArray(e)) {
             problems.push(`${where} is not a mapping`);

@@ -35,7 +35,7 @@ import type {
     HeadlessFlatDast,
 } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
-import { shows, showsMatch, showsOf } from "./shows";
+import { shows, showsMatch, showsOf, UnboundDiffers } from "./shows";
 import {
     aKind,
     describe as describeDrawn,
@@ -484,9 +484,22 @@ async function check(
     bound: Map<string, string>,
 ): Promise<string[]> {
     const failures: string[] = [];
+    // Whether `got` shows `expected`; a `«≠a»` whose `«a»` isn't bound,
+    // since the check that binds it failed, is a failure of its own.
+    function matches(expected: string, got: string, what: string): boolean {
+        try {
+            return showsMatch(expected, got, bound);
+        } catch (e) {
+            if (!(e instanceof UnboundDiffers)) throw e;
+            failures.push(
+                `${when}: ${what} ${JSON.stringify(got)}: «≠${e.name}» can't be checked, since the check that binds «${e.name}» failed`,
+            );
+            return true;
+        }
+    }
     if (expectation.shows !== undefined) {
         const got = shows(await core.getFlatDast());
-        if (!showsMatch(expectation.shows, got, bound)) {
+        if (!matches(expectation.shows, got, "shows")) {
             failures.push(
                 `${when}: shows ${JSON.stringify(got)}, expected ${JSON.stringify(expectation.shows)}`,
             );
@@ -509,7 +522,7 @@ async function check(
                 failures.push(
                     `${when}: showsOf ${s.name}: no element is drawn for it (it is in a <setup>, hidden or inside something hidden, or it draws only its children, as a <group> does), so it shows nothing to check`,
                 );
-            } else if (!showsMatch(s.shows, got, bound)) {
+            } else if (!matches(s.shows, got, `${s.name} shows`)) {
                 failures.push(
                     `${when}: ${s.name} shows ${JSON.stringify(got)}, expected ${JSON.stringify(s.shows)}`,
                 );
