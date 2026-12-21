@@ -463,7 +463,7 @@ pub(crate) mod is_integer {
         value: Boolean,
         props {
             operand: children,
-            value: computed(OpSpec::IsInteger, [operand]) { rendered },
+            value: computed(OpSpec::IsInteger, [operand]) { rendered, boolean },
         }
         children: Value,
         planner: Props,
@@ -481,7 +481,7 @@ pub(crate) mod is_number {
         value: Boolean,
         props {
             operand: children,
-            value: computed(OpSpec::IsFinite, [operand]) { rendered },
+            value: computed(OpSpec::IsFinite, [operand]) { rendered, boolean },
         }
         children: Value,
         planner: Props,

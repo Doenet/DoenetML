@@ -268,7 +268,10 @@ fn census() {
     // `isNumber` and `isNumeric` are props (#2987), each an instruction over
     // its expression or value where it isn't folded: 20 more, all dead. A text's `numCharacters` (VALUES-2.10), which a choice's
     // interface stand-in chooses among the cases' too: 2 more, dead.
-    assert!(golden[0] <= 226 && golden[1] == 397, "{golden:?}");
+    // A section that does not aggregate holds its items' credit all the
+    // same (ANSWERS-1.5): `scoring.doenet`'s one more, live, and its
+    // progress is that credit while every item's progress is its credit.
+    assert!(golden[0] <= 227 && golden[1] == 398, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
