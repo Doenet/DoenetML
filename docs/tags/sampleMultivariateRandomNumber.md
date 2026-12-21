@@ -210,7 +210,7 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3914"
-        reason: "no warning, and NaN for each category (#3075)"
+        reason: "no warning, and NaN for each category (#3074)"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\"/>"'
@@ -261,7 +261,7 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3914"
-        reason: "no warning, NaN for each category (#3075), and no resample action (#3011)"
+        reason: "no warning, NaN for each category (#3074), and no resample action (#3011)"
         fails:
             - "after the load: shows"
             - "after step 1 (click): shows"

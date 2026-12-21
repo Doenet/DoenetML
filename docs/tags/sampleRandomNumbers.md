@@ -180,7 +180,7 @@ expect:
 name: one value stands for every component, and the defaults are such lists
 doenetML: |
     <sampleRandomNumbers name="a" type="normalMixture" means="0 4 8" numSamples="3"/>
-    <sampleRandomNumbers name="b" type="normalMixture" means="0 4 8" standardDeviations="1" numSamples="3"/>
+    <sampleRandomNumbers name="b" type="normalMixture" means="0 4 8" standardDeviations="2" numSamples="3"/>
     <sampleRandomNumbers name="c" type="normalMixture" means="0 4 8" weights="2" numSamples="3"/>
     <sampleRandomNumbers name="d" type="normalMixture" means="0 4 8" standardDeviations="1 1 1" weights="5 5 5" numSamples="3"/>
 expect:
@@ -189,7 +189,7 @@ expect:
         - { ref: $a.mean, value: 4 }
         - { ref: $a.variance, value: 11.666666666666666 }
         - { ref: $b.mean, value: 4 }
-        - { ref: $b.variance, value: 11.666666666666666 }
+        - { ref: $b.variance, value: 14.666666666666664 }
         - { ref: $c.mean, value: 4 }
         - { ref: $c.variance, value: 11.666666666666666 }
         - { ref: $d.mean, value: 4 }
@@ -321,14 +321,15 @@ drawn, a population of no successes or of all successes) every value is that num
 `numTotal` and K `numSuccesses`, which is 0 for a population of one item, and `standardDeviation`
 its square root. The three parameters have no default. One left out, or values that describe no
 population (`numTotal` not a positive whole number, `numSuccesses` or `numDraws` not a whole
-number from 0 to `numTotal`), describe no distribution: a warning at the tag, nothing is sampled
-(DIAGNOSTICS-2.2), and `mean`, `variance` and `standardDeviation` are `NaN`.
+number from 0 to `numTotal`), describe no distribution: a warning at the tag, and nothing is
+sampled (DIAGNOSTICS-2.2). (What `mean`, `variance` and `standardDeviation` report then is a
+question with the maintainer on #3792.)
 
 ```yaml case
 name: a hypergeometric draw lies in its support, and its moments are reported
 doenetML: |
     <p>|<sampleRandomNumbers name="s" type="hypergeometric" numTotal="20" numSuccesses="15" numDraws="16" numSamples="5"/>|</p>
-    <p><boolean><min>$s</min> >= 11 and <max>$s</max> <= 15</boolean></p>
+    <p><boolean><min>$s</min> >= 11 and <max>$s</max> <= 15 and round($s[1]) = $s[1] and round($s[2]) = $s[2] and round($s[3]) = $s[3] and round($s[4]) = $s[4] and round($s[5]) = $s[5]</boolean></p>
 variants: [1, 2, 3]
 expect:
     shows: "|«a»| true"
@@ -362,24 +363,23 @@ expect:
 ```
 
 ```yaml case
-name: hypergeometric parameters that describe no population sample nothing, and report NaN
+name: hypergeometric parameters that describe no population sample nothing
 doenetML: |
-    <p><sampleRandomNumbers name="a" type="hypergeometric" numSamples="3"/></p>
+    <p><sampleRandomNumbers type="hypergeometric" numSamples="3"/></p>
     <p><sampleRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="11" numDraws="4" numSamples="3"/></p>
     <p><sampleRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="4" numDraws="11" numSamples="3"/></p>
     <p><sampleRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="-1" numDraws="4" numSamples="3"/></p>
     <p><sampleRandomNumbers type="hypergeometric" numTotal="10.5" numSuccesses="4" numDraws="4" numSamples="3"/></p>
-    <p><sampleRandomNumbers name="f" type="hypergeometric" numTotal="0" numSuccesses="0" numDraws="0" numSamples="3"/></p>
-    <p><number extend="$a.mean"/> <number extend="$a.variance"/> <number extend="$f.standardDeviation"/></p>
+    <p><sampleRandomNumbers type="hypergeometric" numTotal="0" numSuccesses="0" numDraws="0" numSamples="3"/></p>
 expect:
-    shows: "＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ NaN NaN NaN"
+    shows: "＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿"
     diagnostics:
-        - { level: warning, marks: <sampleRandomNumbers name="a" type="hypergeometric" numSamples="3"/>, code: doenet-w0127 }
+        - { level: warning, marks: <sampleRandomNumbers type="hypergeometric" numSamples="3"/>, code: doenet-w0127 }
         - { level: warning, marks: <sampleRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="11" numDraws="4" numSamples="3"/>, code: doenet-w0127 }
         - { level: warning, marks: <sampleRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="4" numDraws="11" numSamples="3"/>, code: doenet-w0127 }
         - { level: warning, marks: <sampleRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="-1" numDraws="4" numSamples="3"/>, code: doenet-w0127 }
         - { level: warning, marks: <sampleRandomNumbers type="hypergeometric" numTotal="10.5" numSuccesses="4" numDraws="4" numSamples="3"/>, code: doenet-w0127 }
-        - { level: warning, marks: <sampleRandomNumbers name="f" type="hypergeometric" numTotal="0" numSuccesses="0" numDraws="0" numSamples="3"/>, code: doenet-w0127 }
+        - { level: warning, marks: <sampleRandomNumbers type="hypergeometric" numTotal="0" numSuccesses="0" numDraws="0" numSamples="3"/>, code: doenet-w0127 }
 expectedFailures:
     js:
         ref: "#3074"
@@ -401,14 +401,15 @@ each a success with `probability`. Each value is a whole number from 0 to `numTr
 of 0 gives 0. It reports `mean` `numTrials`·p and `variance` `numTrials`·p·(1−p), with p the
 `probability`, and `standardDeviation` its square root. `numTrials` is 1 and `probability` 0.5
 when not written. A `numTrials` that isn't a whole number from 0, or a `probability` outside 0 to
-1, describes no distribution: a warning at the tag, nothing is sampled (DIAGNOSTICS-2.2), and
-`mean`, `variance` and `standardDeviation` are `NaN`.
+1, describes no distribution: a warning at the tag, and nothing is sampled (DIAGNOSTICS-2.2). (What
+`mean`, `variance` and `standardDeviation` report then is a question with the maintainer on
+#3792.)
 
 ```yaml case
 name: a binomial draw lies from 0 to numTrials, and its moments are reported
 doenetML: |
     <p>|<sampleRandomNumbers name="s" type="binomial" numTrials="10" probability="0.3" numSamples="5"/>|</p>
-    <p><boolean><min>$s</min> >= 0 and <max>$s</max> <= 10</boolean></p>
+    <p><boolean><min>$s</min> >= 0 and <max>$s</max> <= 10 and round($s[1]) = $s[1] and round($s[2]) = $s[2] and round($s[3]) = $s[3] and round($s[4]) = $s[4] and round($s[5]) = $s[5]</boolean></p>
 variants: [1, 2, 3]
 expect:
     shows: "|«a»| true"
@@ -429,7 +430,7 @@ expectedFailures:
 name: a binomial with no parameters is one fair trial
 doenetML: |
     <p>|<sampleRandomNumbers name="s" type="binomial" numSamples="5"/>|</p>
-    <p><boolean><min>$s</min> >= 0 and <max>$s</max> <= 1</boolean></p>
+    <p><boolean><min>$s</min> >= 0 and <max>$s</max> <= 1 and round($s[1]) = $s[1] and round($s[2]) = $s[2] and round($s[3]) = $s[3] and round($s[4]) = $s[4] and round($s[5]) = $s[5]</boolean></p>
 variants: [1, 2]
 expect:
     shows: "|«a»| true"
@@ -456,17 +457,16 @@ expect: { shows: "0, 0, 0, 0 6, 6, 6, 6 0, 0, 0, 0" }
 ```
 
 ```yaml case
-name: binomial parameters out of range sample nothing, and report NaN
+name: binomial parameters out of range sample nothing
 doenetML: |
-    <p><sampleRandomNumbers name="a" type="binomial" numTrials="6" probability="1.5" numSamples="3"/></p>
+    <p><sampleRandomNumbers type="binomial" numTrials="6" probability="1.5" numSamples="3"/></p>
     <p><sampleRandomNumbers type="binomial" numTrials="6" probability="-0.5" numSamples="3"/></p>
     <p><sampleRandomNumbers type="binomial" numTrials="6.5" probability="0.5" numSamples="3"/></p>
     <p><sampleRandomNumbers type="binomial" numTrials="-1" probability="0.5" numSamples="3"/></p>
-    <p><number extend="$a.mean"/> <number extend="$a.variance"/> <number extend="$a.standardDeviation"/></p>
 expect:
-    shows: "＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ NaN NaN NaN"
+    shows: "＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿"
     diagnostics:
-        - { level: warning, marks: <sampleRandomNumbers name="a" type="binomial" numTrials="6" probability="1.5" numSamples="3"/>, code: doenet-w0129 }
+        - { level: warning, marks: <sampleRandomNumbers type="binomial" numTrials="6" probability="1.5" numSamples="3"/>, code: doenet-w0129 }
         - { level: warning, marks: <sampleRandomNumbers type="binomial" numTrials="6" probability="-0.5" numSamples="3"/>, code: doenet-w0129 }
         - { level: warning, marks: <sampleRandomNumbers type="binomial" numTrials="6.5" probability="0.5" numSamples="3"/>, code: doenet-w0129 }
         - { level: warning, marks: <sampleRandomNumbers type="binomial" numTrials="-1" probability="0.5" numSamples="3"/>, code: doenet-w0129 }
@@ -489,14 +489,14 @@ expectedFailures:
 `mean`, which is also its `variance`; `standardDeviation` is its square root. A `mean` not written
 is 1 (a gaussian's is 0: each distribution has its own default), and a `mean` written as 0 is 0,
 which gives 0 every time. A `mean` that is negative or not finite describes no distribution: a
-warning at the tag, nothing is sampled (DIAGNOSTICS-2.2), and `mean`, `variance` and
-`standardDeviation` are `NaN`.
+warning at the tag, and nothing is sampled (DIAGNOSTICS-2.2). (What `mean`, `variance` and
+`standardDeviation` report then is a question with the maintainer on #3792.)
 
 ```yaml case
 name: a poisson draw is a whole number from 0, and its mean is also its variance
 doenetML: |
     <p>|<sampleRandomNumbers name="s" type="poisson" mean="4" numSamples="5"/>|</p>
-    <p><boolean><min>$s</min> >= 0</boolean></p>
+    <p><boolean><min>$s</min> >= 0 and round($s[1]) = $s[1] and round($s[2]) = $s[2] and round($s[3]) = $s[3] and round($s[4]) = $s[4] and round($s[5]) = $s[5]</boolean></p>
 variants: [1, 2, 3]
 expect:
     shows: "|«a»| true"
@@ -536,12 +536,11 @@ expect:
 name: a poisson of mean 0 is always 0, and a negative mean describes no distribution
 doenetML: |
     <p><sampleRandomNumbers type="poisson" mean="0" numSamples="4"/></p>
-    <p><sampleRandomNumbers name="n" type="poisson" mean="-1" numSamples="3"/></p>
-    <p><number extend="$n.mean"/> <number extend="$n.variance"/> <number extend="$n.standardDeviation"/></p>
+    <p><sampleRandomNumbers type="poisson" mean="-1" numSamples="3"/></p>
 expect:
-    shows: "0, 0, 0, 0 ＿, ＿, ＿ NaN NaN NaN"
+    shows: "0, 0, 0, 0 ＿, ＿, ＿"
     diagnostics:
-        - { level: warning, marks: <sampleRandomNumbers name="n" type="poisson" mean="-1" numSamples="3"/>, code: doenet-w0131 }
+        - { level: warning, marks: <sampleRandomNumbers type="poisson" mean="-1" numSamples="3"/>, code: doenet-w0131 }
 expectedFailures:
     js:
         ref: "#3074"
@@ -730,7 +729,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3075"
+        ref: "#3074"
         reason: "each value shows NaN"
         fails:
             - "after the load: shows"
@@ -767,7 +766,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3075"
+        ref: "#3074"
         reason: "each value shows NaN"
         fails:
             - "after the load: shows"
@@ -781,14 +780,16 @@ doenetML: |
     <p><sampleRandomNumbers type="binomial" numTrials="6" probability="1.5"/></p>
     <p><sampleRandomNumbers type="binomial" numTrials="-1" probability="0.5"/></p>
     <p><sampleRandomNumbers type="poisson" mean="-1"/></p>
+    <p><sampleRandomNumbers type="poisson" mean="Infinity"/></p>
 expect:
-    shows: "＿ ＿ ＿ ＿ ＿"
+    shows: "＿ ＿ ＿ ＿ ＿ ＿"
     diagnostics:
         - { level: warning, marks: '<sampleRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="11" numDraws="4"/>', code: doenet-w0127 }
         - { level: warning, marks: '<sampleRandomNumbers type="hypergeometric"/>', code: doenet-w0127 }
         - { level: warning, marks: '<sampleRandomNumbers type="binomial" numTrials="6" probability="1.5"/>', code: doenet-w0129 }
         - { level: warning, marks: '<sampleRandomNumbers type="binomial" numTrials="-1" probability="0.5"/>', code: doenet-w0129 }
         - { level: warning, marks: '<sampleRandomNumbers type="poisson" mean="-1"/>', code: doenet-w0131 }
+        - { level: warning, marks: '<sampleRandomNumbers type="poisson" mean="Infinity"/>', code: doenet-w0131 }
 expectedFailures:
     js:
         ref: "#3074"
@@ -796,7 +797,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3075"
+        ref: "#3074"
         reason: "each value shows NaN"
         fails:
             - "after the load: shows"
@@ -834,7 +835,7 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3011"
-        reason: "resample is refused, with a warning, and each value shows NaN (#3075)"
+        reason: "resample is refused, with a warning, and each value shows NaN (#3074)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
@@ -886,7 +887,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3075"
+        ref: "#3074"
         reason: "each value shows NaN"
         fails:
             - "after the load: shows"
@@ -896,12 +897,15 @@ expectedFailures:
 name: the bound is on the draws made, not on the population
 doenetML: |
     <p><sampleRandomNumbers name="s" type="hypergeometric" numTotal="1000000000" numSuccesses="400000000" numDraws="10" numSamples="3"/></p>
-    <p><boolean>round($s[1]) = $s[1] and $s[1] >= 0 and $s[1] <= 10 and round($s[2]) = $s[2] and $s[2] >= 0 and $s[2] <= 10 and round($s[3]) = $s[3] and $s[3] >= 0 and $s[3] <= 10</boolean></p>
+    <p><sampleRandomNumbers name="t" type="hypergeometric" numTotal="1000000000" numSuccesses="400000000" numDraws="999999990" numSamples="3"/></p>
+    <p><boolean>round($s[1]) = $s[1] and $s[1] >= 0 and $s[1] <= 10 and round($s[2]) = $s[2] and $s[2] >= 0 and $s[2] <= 10 and round($s[3]) = $s[3] and $s[3] >= 0 and $s[3] <= 10</boolean>
+    <boolean>round($t[1]) = $t[1] and $t[1] >= 399999990 and $t[1] <= 400000000 and round($t[2]) = $t[2] and $t[2] >= 399999990 and $t[2] <= 400000000 and round($t[3]) = $t[3] and $t[3] >= 399999990 and $t[3] <= 400000000</boolean></p>
 variants: [1, 2]
 expect:
-    shows: "«a» true"
+    shows: "«a» «b» true true"
     references:
         - { ref: $s.mean, value: 4 }
+        - { ref: $t.mean, value: 399999996 }
 expectedFailures:
     cells:
         ref: "#3908"
@@ -935,7 +939,7 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3917"
-        reason: "a count of 1e16 or 1e308 draws nothing with no warning, and each value shows NaN (#3075)"
+        reason: "a count of 1e16 or 1e308 draws nothing with no warning, and each value shows NaN (#3074)"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<sampleRandomNumbers type=\"hypergeometric\" numTotal=\"1e16\"'
@@ -1082,6 +1086,9 @@ every count the range allows, it is an error at load, at the reference; within t
 this variant's count, it is a blank, with an info at the reference (DIAGNOSTICS-2.2).
 
 ```yaml case
+# Question B on #3792 is open: whether a <selectRandomNumbers> whose numToSelect reads a
+# reference has CHOICES-2.10's info that variants may repeat. This case lists none at it; if
+# the answer is yes, it gains that info.
 name: an index past this variant's count is a blank with an info
 doenetML: |
     <variantControl numVariants="2"/>
@@ -1112,6 +1119,9 @@ expectedFailures:
 ```
 
 ```yaml case
+# Question B on #3792 is open: whether a <selectRandomNumbers> whose numToSelect reads a
+# reference has CHOICES-2.10's info that variants may repeat. This case lists none at it; if
+# the answer is yes, it gains that info.
 name: numToSelect from a selection selects as many values as it picks
 doenetML: |
     <variantControl numVariants="2"/>
@@ -1136,6 +1146,9 @@ expectedFailures:
 ```
 
 ```yaml case
+# Question B on #3792 is open: whether a <selectRandomNumbers> whose numToSelect reads a
+# reference has CHOICES-2.10's info that variants may repeat. This case lists none at it; if
+# the answer is yes, it gains that info.
 name: an index past every count numToSelect can take is an error at load
 doenetML: |
     <selectFromSequence name="n" from="1" to="3" hide/>
@@ -1180,5 +1193,5 @@ expectedFailures:
 other actions the same click triggers (the rest of a `<triggerSet>`, an action `triggerWith` it)
 still run.
 
-(No case yet: when the warning is reported differs between the cores and waits on the
-maintainer; see the report. The statement may wait with it.)
+(No case yet: whether the warning is given at load or at the click differs between the cores, a
+question with the maintainer on #3792.)

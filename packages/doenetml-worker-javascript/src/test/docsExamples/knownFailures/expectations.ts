@@ -118,7 +118,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/sampleRandomNumbers.mdx#b26da196e9": {
-            ref: "#3011",
+            ref: "#3908",
             reason: "a reload in a variant other than 1 brings back variant 1's draw of a single sample",
             fails: ["after a save and reload: <document>"],
         },

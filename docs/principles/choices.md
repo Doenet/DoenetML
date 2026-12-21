@@ -115,33 +115,32 @@ steps:
 name: a sampler draws again from what its parameters read now
 doenetML: |
     <mathInput name="ni" prefill="10"/>
-    <mathInput name="e" prefill="3"/>
+    <mathInput name="e" prefill="2"/>
     <p><sampleRandomNumbers name="a" type="normalMixture" means="0 $ni" standardDeviations="0" numSamples="3"/></p>
-    <p><sampleRandomNumbers name="b" type="discreteUniform" from="1" to="5" exclude="$e" numSamples="3"/></p>
-    <p><boolean>($a[1] = 0 or $a[1] = $ni) and ($a[2] = 0 or $a[2] = $ni) and ($a[3] = 0 or $a[3] = $ni)</boolean>
-    <boolean>$b[1] != $e and $b[2] != $e and $b[3] != $e</boolean></p>
+    <p><sampleRandomNumbers name="b" type="discreteUniform" from="1" to="2" exclude="$e" numSamples="3"/></p>
+    <p><boolean>($a[1] = 0 or $a[1] = $ni) and ($a[2] = 0 or $a[2] = $ni) and ($a[3] = 0 or $a[3] = $ni)</boolean></p>
 expect:
-    shows: "[10] [3] «a» «b» true true"
+    shows: "[10] [2] «a» 1, 1, 1 true"
     references:
         - { ref: $a.mean, value: 5 }
-        - { ref: $b.mean, value: 3 }
+        - { ref: $b.mean, value: 1 }
 steps:
     - do: typeMath
       name: ni
       value: "100"
       expect:
-          shows: "[100] [3] «c» «d» true true"
+          shows: "[100] [2] «c» 1, 1, 1 true"
           references:
               - { ref: $a.mean, value: 50 }
               - { ref: $a.variance, value: 2500 }
     - do: typeMath
       name: e
-      value: "5"
+      value: "1"
       expect:
-          shows: "[100] [5] «e» «f» true true"
+          shows: "[100] [1] «e» 2, 2, 2 true"
           references:
-              - { ref: $b.mean, value: 2.5 }
-              - { ref: $b.variance, value: 1.25 }
+              - { ref: $b.mean, value: 2 }
+              - { ref: $b.variance, value: 0 }
 expectedFailures:
     cells:
         ref: "#3011"
