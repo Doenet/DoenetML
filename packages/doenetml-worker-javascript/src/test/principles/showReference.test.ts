@@ -107,12 +107,28 @@ function describeShown(shown: HeadlessReferenceShown): Read {
 }
 
 /**
+ * Whether `doenetML` holds a sampler (`<sampleRandomNumbers>`,
+ * `<samplePrimeNumbers>`, `<sampleMultivariateRandomNumber>`, …) without
+ * `variantDeterminesSeed`. Such a sampler draws differently on each fresh load
+ * in the same variant (CHOICES-1.1, decided on #3792), so two loads of the
+ * document, asked about or not, rightly show different draws. Skipping the
+ * comparison for it is the behavior the principle asks for, not a workaround;
+ * a sampler with `variantDeterminesSeed` draws the same, and is compared.
+ */
+function drawsAfresh(doenetML: string): boolean {
+    return (doenetML.match(/<sample[A-Z][^>]*>/g) ?? []).some(
+        (tag) => !/\bvariantDeterminesSeed\b(?!\s*=\s*"false")/.test(tag),
+    );
+}
+
+/**
  * Run `c`'s steps on four cores of the JavaScript core, after the load and
  * after each step reading each reference check by `showReference` on the
  * case's own document, by the `<setup>` route, and drawn, and give every
  * difference, by `${when}: ${ref} at ${at}`, and the number of checks read.
  * The fourth is the case's document never asked about: the one asked about
- * must show, save and report what it does (`${when}: the document`).
+ * must show, save and report what it does (`${when}: the document`), unless
+ * the document holds a sampler that draws afresh (`drawsAfresh`).
  */
 async function compareRoutes(
     c: RunnableCase,
@@ -153,7 +169,10 @@ async function compareRoutes(
                 await seen(cores.plain),
                 await seen(cores.untouched),
             ];
-            if (JSON.stringify(asked) !== JSON.stringify(untouched)) {
+            if (
+                !drawsAfresh(doenetML) &&
+                JSON.stringify(asked) !== JSON.stringify(untouched)
+            ) {
                 differences.set(
                     `${when}${v}: the document`,
                     `asked about, it is ${JSON.stringify(asked)}; never asked, ${JSON.stringify(untouched)}`,
