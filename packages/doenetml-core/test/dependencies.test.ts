@@ -5,6 +5,13 @@
  * packages and no others. The worker and the hosts are its consumers, never
  * the other way round. i18n is a dependency by decision: a document's words
  * are rendered in its language, which is part of what it shows.
+ *
+ * One more, for now: `@doenet/static-assets`'s `component-properties` table,
+ * the schema's public properties, which `readProperties` and `writable` read.
+ * The cells core's own list of public properties (`components::schema`)
+ * does not match the schema's yet (`tests/schema.rs`, `schema-gaps.txt`,
+ * #2876); once it does, the table comes from the cells core's build, and
+ * this goes.
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -15,6 +22,9 @@ const SOURCE = path.join(PACKAGE, "src");
 
 /** The packages the API may import, by name (a subpath is the package's). */
 const ALLOWED = ["@doenet/cells-core", "@doenet/parser", "@doenet/i18n"];
+
+/** Imports allowed by their whole specifier, until the work above. */
+const ALLOWED_SUBPATHS = ["@doenet/static-assets/component-properties"];
 
 /** Every source file of the package, tests left out. */
 function sourceFiles(dir: string): string[] {
@@ -52,7 +62,7 @@ describe("the core API's dependencies", () => {
         expect(files.length).toBeGreaterThan(10);
     });
 
-    it("imports only the cells core, the parser, i18n and itself", () => {
+    it("imports only the cells core, the parser, i18n, the properties table and itself", () => {
         const outside: string[] = [];
         for (const file of files) {
             for (const spec of specifiers(file)) {
@@ -62,7 +72,10 @@ describe("the core API's dependencies", () => {
                     if (!target.startsWith(SOURCE + path.sep)) {
                         outside.push(`${where}: ${spec}`);
                     }
-                } else if (!ALLOWED.includes(packageOf(spec))) {
+                } else if (
+                    !ALLOWED.includes(packageOf(spec)) &&
+                    !ALLOWED_SUBPATHS.includes(spec)
+                ) {
                     outside.push(`${where}: ${spec}`);
                 }
             }
@@ -75,7 +88,7 @@ describe("the core API's dependencies", () => {
             fs.readFileSync(path.join(PACKAGE, "package.json"), "utf8"),
         );
         expect(Object.keys(manifest.dependencies ?? {}).sort()).toEqual(
-            [...ALLOWED].sort(),
+            [...ALLOWED, ...ALLOWED_SUBPATHS.map(packageOf)].sort(),
         );
     });
 });
