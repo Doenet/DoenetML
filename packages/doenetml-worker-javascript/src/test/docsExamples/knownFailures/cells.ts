@@ -117,7 +117,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/bestFitLine.mdx#859d02ef0a": {
+    "reference/bestFitLine.mdx#44f4c154b5": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'dx' is not supported on <constrainToGrid> in this core: nothing reads it, so the tag is made without it",
     },
@@ -961,7 +961,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (136)
+    // error cells-unknown-prop: component '…' has no prop '…' (137)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -1026,25 +1026,29 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackCodes' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/bestFitLine.mdx#122835f366": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'line1' has no prop 'data'",
+    },
     "reference/bestFitLine.mdx#2fc40efb28": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'latex'",
+    },
+    "reference/bestFitLine.mdx#3f0c990020": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'line1' has no prop 'data'",
     },
     "reference/bestFitLine.mdx#579ff89366": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'equation'",
     },
-    "reference/bestFitLine.mdx#8dda2a8c01": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'line1' has no prop 'data'",
-    },
     "reference/bestFitLine.mdx#c744023328": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'xIntercept'",
     },
-    "reference/bestFitLine.mdx#e0a0e0ef4e": {
+    "reference/bestFitLine.mdx#dd1f638533": {
         ref: "#3163",
-        reason: "cells-unknown-prop: component 'line1' has no prop 'data'",
+        reason: "cells-unknown-prop: component 'line1' has no prop 'numDimensions'",
     },
     "reference/bestFitLine.mdx#f98664fe50": {
         ref: "#3163",
@@ -1688,43 +1692,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/span.mdx#415144ec01": {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <span>",
-    },
-    // error doenet-e0002: <…> is no longer a tag: write <group displayWithCommas> (9)
-    "reference/asList.mdx#4f08f112d7": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/asList.mdx#95a4a5fd5e": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/asList.mdx#a87800646f": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/asList.mdx#e2730382c8": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/bestFitLine.mdx#8b7a4826fd": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/cobwebPolyline.mdx#bbddcc5df5": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/odeSystem.mdx#1b5c85031e": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/odeSystem.mdx#b9160e3dbf": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
-    },
-    "reference/polygon.mdx#4930435dee": {
-        ref: "#2957",
-        reason: "doenet-e0002: <asList> is no longer a tag: write <group displayWithCommas>",
     },
     // error cells-unsupported: unsupported: a <…> inside a <…> (7)
     "reference/boolean.mdx#0ee91c1ea0": {
