@@ -1363,6 +1363,13 @@ pub struct Flags {
     /// Its press presses its children in turn, each a tick of its own that
     /// sees what the one before it did (ACTIONS-2.1): a `<triggerSet>`.
     pub presses_in_turn: bool,
+    /// Its text, written in the DoenetML, warns at an operator with
+    /// nothing on one side (`8/`), which is likely a typo, and holds the
+    /// blank there (#3509, DIAGNOSTICS-2.2): a `<math>`.
+    pub warns_at_dangling_operator: bool,
+    /// Its value can't hold a blank: a `<math>` written as its content
+    /// that holds one warns at it (#3509): a `<number>`.
+    pub warns_at_blank_content: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).

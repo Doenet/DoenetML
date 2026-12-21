@@ -173,3 +173,23 @@ fn sir_drag_type_and_reset() {
     assert_eq!(val(&doc, "plot", "xmax"), 50.0);
     assert_eq!(reference::check(&doc), None);
 }
+
+/// An initial value whose entries are no numbers as written (a blank
+/// entry, a symbol, a text) is a tuple of the numbers they evaluate to,
+/// the missing value for what is none. Before, such an entry was held as
+/// an expression, and the item of iteration 1 of a `<repeat for>` over
+/// `allIteratesWithInitial` read each later iteration's number in that
+/// entry as an expression's handle: a release build indexed past the
+/// engine's expressions (found by the fuzzer).
+#[test]
+fn an_initial_entry_that_is_no_number_is_read_as_a_number() {
+    for init in ["(9990, 10, )", "(9990, 10, x)", "(9990, 10, 2+3)"] {
+        let src = format!(
+            r#"<function name="f" variables="S I R">(S - 0.0001 S I, I + 0.0001 S I - 0.1 I, R + 0.1 I)</function>
+               <math name="initial">{init}</math>
+               <functionIterates name="it" function="$f" initialValue="$initial" numIterates="50"/>
+               <repeat name="r" for="$it.allIteratesWithInitial" valueName="x"><number>$x[3]</number></repeat>"#
+        );
+        load(&src).unwrap_or_else(|e| panic!("{init}: {e}"));
+    }
+}

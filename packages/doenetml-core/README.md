@@ -29,9 +29,9 @@ the binding's generated signatures take their place.
 Migration step 3 is under way. The cells core implements the API in
 `src/cells/`: loading a core (`loadCore`), a document's load, its reads, its
 state and the host's calls. The verbs, credit and property requests come
-next, then time. The document imports the cells bridge, the loader and their
-helpers from `packages/doenetml-worker/src/cells` until the cut-over moves
-them here.
+next, then time. The cells bridge, the loader and their helpers are in
+`src/cells/bridge/`; the cells worker (`packages/doenetml-worker/src/cells`)
+is a consumer of this package.
 
 The package is internal (private, not published). It is published when the
 API is ready, at the cut-over (ADR 0120, Migration).

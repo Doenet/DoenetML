@@ -10,13 +10,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import type { LocaleData } from "@doenet/i18n";
-import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
+import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import {
     NAME,
     NUMBER,
     cellsWords,
     documentLang,
-} from "../../doenetml-worker/src/cells/words";
+} from "../../doenetml-core/src/cells/bridge/words";
 
 vi.hoisted(() => {
     const realm = globalThis as Record<string, unknown>;
@@ -157,11 +157,12 @@ describe("the cells worker's size", () => {
         // reach every locale; the cells worker's single-file build inlined
         // them all, 23 MB. The worker's catalogs come from the host
         // (`LocaleData.resources`), so it takes `@doenet/i18n/worker`.
-        // Its sources: the worker and the document here, and the cells
-        // files of `doenetml-worker` they import.
+        // Its sources: the worker and its session here, and the document
+        // and its bridge in `doenetml-core`.
         const dirs = [
+            path.resolve(__dirname, "../../doenetml-core/src/cells"),
+            path.resolve(__dirname, "../../doenetml-core/src/cells/bridge"),
             path.resolve(__dirname, "../src/cells"),
-            path.resolve(__dirname, "../../doenetml-worker/src/cells"),
         ];
         const offenders = dirs
             .flatMap((dir) =>
