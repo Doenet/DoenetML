@@ -1,9 +1,4 @@
 {
-    "reference/award.mdx#0bd2dbbee8": {
-        "ref": "#3718",
-        "reason": "an award of credit 0 that matches isn't awarded, so the feedback reading it doesn't show",
-        "fails": ["after step 2 (submit): shows"]
-    },
     "reference/award.mdx#440b599107": {
         "ref": "#3640",
         "reason": "caseInsensitiveMatch on an award is refused",
@@ -12,11 +7,6 @@
             "unexpected error cells-unsupported at \"<answer name=\\\"c\\\">",
             "after step 5 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
         ]
-    },
-    "reference/award.mdx#4b45aeacf2": {
-        "ref": "#3718",
-        "reason": "an award of credit 0 that matches isn't awarded, so the feedback reading it doesn't show",
-        "fails": ["after step 2 (submit): shows"]
     },
     "reference/award.mdx#5563d3bef2": {
         "ref": "#2991",
@@ -32,7 +22,6 @@
         "ref": "#3712, #2995",
         "reason": "simplifyOnCompare isn't applied to an award's content, so x^2+x+x+1 earns nothing; preselectChoice is an error",
         "fails": [
-            "after step 8 (submit): $c.creditAchieved is",
             "unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"simpOnComp\\\""
         ]
     },
@@ -42,14 +31,6 @@
         "fails": [
             "after step 6 (submit): $b.creditAchieved is",
             "after step 8 (submit): $b.creditAchieved is"
-        ]
-    },
-    "reference/award.mdx#c05e95d2fd": {
-        "ref": "#3712",
-        "reason": "simplifyOnCompare isn't applied to an award's content, so 1+2x+x^2 and (x+1)^2 earn nothing",
-        "fails": [
-            "after step 8 (submit): $c.creditAchieved is",
-            "after step 12 (submit): $d.creditAchieved is"
         ]
     },
     "reference/award.mdx#d6386a438e": {
@@ -78,14 +59,6 @@
             "unexpected error cells-unknown-prop at \"$aw.numPeriodicSetMatchesRequired\"",
             "unexpected error cells-unknown-prop at \"$aw.caseInsensitiveMatch\"",
             "unexpected error cells-unknown-prop at \"$aw.matchBlanks\""
-        ]
-    },
-    "reference/award.mdx#ead431e993": {
-        "ref": "#3700",
-        "reason": "the award's content f() is refused: cells-bad-math",
-        "fails": [
-            "unexpected error cells-bad-math at \"<answer name=\\\"ans\\\">",
-            "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
         ]
     },
     "reference/award.mdx#f5b18be343": {

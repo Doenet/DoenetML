@@ -553,15 +553,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0" } }
     - { do: typeMath, name: mi, value: "-1", expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0 A negative number?" } }
-expectedFailures:
-    cells:
-        ref: "#3761, #3718"
-        reason: "every award whose condition holds is awarded, and one of credit 0 none"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 12 (submit): shows"
 ```
 
 ```yaml case
@@ -1078,12 +1069,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] Simplify further. 0 true" } }
     - { do: typeMath, name: mi, value: 1/2, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 1 false" } }
-expectedFailures:
-    cells:
-        ref: "#3718"
-        reason: "an award of credit 0 isn't awarded"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case

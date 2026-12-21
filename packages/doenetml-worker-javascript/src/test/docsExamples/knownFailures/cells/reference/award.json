@@ -19,10 +19,6 @@
         "ref": "#2993",
         "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/award.mdx#ead431e993": {
-        "ref": "#3163",
-        "reason": "cells-bad-math: cannot parse math 'f()': unexpected token RParen"
-    },
     "reference/award.mdx#f5b18be343": {
         "ref": "#2993",
         "reason": "cells-unsupported-attribute: attribute 'feedbackCodes' is not supported on <award> in this core: nothing reads it, so the tag is made without it"

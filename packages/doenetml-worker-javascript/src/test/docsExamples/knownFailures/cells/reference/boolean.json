@@ -3,10 +3,6 @@
         "ref": "#3536",
         "reason": "cells-unsupported: unsupported: a <list> inside a <boolean>"
     },
-    "reference/boolean.mdx#5075d916a1": {
-        "ref": "#2990",
-        "reason": "cells-unsupported-attribute: attribute 'caseInsensitiveMatch' is not supported on <boolean> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/boolean.mdx#6c0999307b": {
         "ref": "#3535",
         "reason": "cells-unknown-prop: component 'bool' has no prop 'symbolicEquality'"
