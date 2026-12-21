@@ -582,6 +582,8 @@ function rendersProblems(renders: unknown, where: string): string[] {
                 (field === "width" ||
                     field === "height" ||
                     field === "minWidth") &&
+                // `null`: a tabular drawn with no size written (`./tables.ts`).
+                !(field !== "minWidth" && value === null) &&
                 !(
                     typeof value === "string" &&
                     /^\d+(\.\d+)?(px|%|em)$/.test(value)
