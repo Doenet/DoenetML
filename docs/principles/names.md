@@ -891,6 +891,23 @@ expectedFailures:
             - 'after the load: no error at "$a"'
 ```
 
+
+```yaml case
+name: a sequence's exclude that reads its own entry is an error at the reference
+doenetML: <p><sequence name="a" hide from="1" to="5" exclude="$a[1]"/></p><p>x</p>
+expect:
+    shows: "⟦e0005⟧ x"
+    diagnostics:
+        - { level: error, marks: "$a[1]", code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "ADR 0021, #3075"
+        reason: "the error is marked at the sequence, not at $a[1]"
+        fails:
+            - 'after the load: no error at "$a[1]"'
+            - 'after the load: unexpected error doenet-e0005 at "<sequence name=\"a\" hide'
+```
+
 ---
 
 ## Tier 3

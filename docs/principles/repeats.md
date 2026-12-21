@@ -95,6 +95,32 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-attribute-value at "<repeatForSequence from=\"1\" to=\"2\"'
 ```
 
+```yaml case
+name: names written in an iteration are its own, and a reference to outside keeps its referent
+doenetML: |
+    <p><repeatForSequence name="r" from="3" to="4" valueName="n"><math simplify><number extend="$n" name="b" /> + $b + $a</math></repeatForSequence></p>
+    <math name="a">x</math>
+expect:
+    shows: "x + 6, x + 8 x"
+    references:
+        - { ref: "$r[2].b", value: 4 }
+```
+
+```yaml case
+name: an inner repeat's range may read the outer repeat's value
+doenetML: <p><repeatForSequence from="1" to="3" valueName="b"><repeatForSequence from="1" to="$b" valueName="a"><math>($a, $b)</math></repeatForSequence></repeatForSequence></p>
+expect: { shows: "(1, 1), (1, 2), (2, 2), (1, 3), (2, 3), (3, 3)" }
+```
+
+```yaml case
+name: an iteration referenced elsewhere keeps the value it was written with
+doenetML: |
+    <p><repeatForSequence from="1" to="5" valueName="i" name="r"><number>$i</number></repeatForSequence></p>
+    <p><m name="m1">x_3 = $r[3]</m></p>
+    <p>$m1</p>
+expect: { shows: "1, 2, 3, 4, 5 x_3 = 3 x_3 = 3" }
+```
+
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it
 
 **Rule.** An index after a repeat selects an iteration, and a name after that reaches what is
@@ -143,11 +169,79 @@ doenetML: <repeat name="r" for="1 2" valueName="i"><repeat name="s" for="x y" va
 expect: { shows: "1x, 1y, 2x, 2y 2x 2x" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3794"
         reason: "$r[2][1], an index into the repeat an iteration holds, is cells-uncopyable-type: an error box"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-uncopyable-type at "$r[2][1]"'
+```
+
+```yaml case
+name: an iteration may read a name in a repeat written after it
+doenetML: |
+    <repeatForSequence name="r1" from="1" to="3" valueName="n"><math>($n, $r2[3].n2)</math></repeatForSequence>
+    <repeatForSequence name="r2" from="4" to="6" valueName="n"><number extend="$n" name="n2" /></repeatForSequence>
+expect: { shows: "(1, 6), (2, 6), (3, 6) 4, 5, 6" }
+```
+
+```yaml case
+name: an extend or a reference reaches into nested repeats inside a paragraph, by name or by index
+doenetML: |
+    <p><repeatForSequence from="1" to="3" valueName="i" name="a"><repeatForSequence from="1" to="3" valueName="j" name="b"><number name="c">$i + 3$j</number></repeatForSequence></repeatForSequence></p>
+    <number extend="$a[2].b[3]" />
+    <number extend="$a[2].b[3].c" />
+    <number extend="$a[2][3]" />
+    <number extend="$a[2][3].c" />
+    <number>$a[2][3]</number>
+    <number>$a[2].b[3].c</number>
+    <p>$a[2].b[3] $a[2][3].c</p>
+expect: { shows: "4, 7, 10, 5, 8, 11, 6, 9, 12 11 11 11 11 11 11 11 11" }
+expectedFailures:
+    cells:
+        ref: "#3794"
+        reason: "$a[2][3], an index into the repeat an iteration holds, is cells-not-indexable: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-indexable at "$a[2][3]"'
+            - 'after the load: unexpected error cells-not-indexable at "$a[2][3].c"'
+```
+
+```yaml case
+name: an iteration taken by an index from an input is shown in an m, and follows the input
+doenetML: |
+    <mathInput name="n" prefill="3" />
+    <p><repeatForSequence from="1" to="5" valueName="i" name="r"><number>$i</number></repeatForSequence></p>
+    <p><m>x = $r[$n]</m></p>
+expect: { shows: "[3] 1, 2, 3, 4, 5 x = 3" }
+steps:
+    - do: typeMath
+      name: n
+      value: "5"
+      expect: { shows: "[5] 1, 2, 3, 4, 5 x = 5" }
+expectedFailures:
+    cells:
+        ref: "#3794"
+        reason: "$r[$n] outside a math is cells-unsupported: the m shows x = alone"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "$r[$n]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r[$n]"'
+```
+
+```yaml case
+name: each iteration may read the one before it
+doenetML: |
+    <list name="vals">1 2 3 4 5 6 7 8 9 10 11 12</list>
+    <p><repeatForSequence from="1" to="12" valueName="i" name="cumSums"><number><conditionalContent><case condition="$i=1">$vals[1]</case><else>$cumSums[$i-1] + $vals[$i]</else></conditionalContent></number></repeatForSequence></p>
+expect: { shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78" }
+expectedFailures:
+    cells:
+        ref: "#3796"
+        reason: "a <conditionalContent> inside a number is cells-unsupported: an error box in each iteration"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<number><conditionalContent>'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
@@ -203,7 +297,7 @@ steps:
       expect: { shows: "[2] [], [x]" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3795"
         reason: "an iteration withheld at a reload comes back empty: its input's value is not saved"
         fails:
             - "after step 6 (typeMath): shows"
@@ -224,6 +318,46 @@ steps:
       expect: { shows: "[7] 7: [x] 5: []" }
     - do: reload
       expect: { shows: "[7] 7: [x] 5: []" }
+```
+
+```yaml case
+name: an answer in a withheld iteration comes back submitted, through a reload
+doenetML: |
+    <mathInput name="n" prefill="2" />
+    <repeatForSequence valueName="v" length="$n" name="r"><p>$v + $v = <answer name="ans">2$v</answer></p></repeatForSequence>
+expect: { shows: "[2] 1 + 1 = [answer] 2 + 2 = [answer]" }
+steps:
+    - do: typeMath
+      name: r[2].ans
+      value: "4"
+      expect: { shows: "[2] 1 + 1 = [answer] 2 + 2 = [answer]" }
+    - do: submit
+      name: r[2].ans
+      expect:
+          shows: "[2] 1 + 1 = [answer] 2 + 2 = [answer]"
+          references:
+              - { ref: "$r[2].ans.creditAchieved", value: 1 }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] 1 + 1 = [answer]" }
+    - do: reload
+      expect: { shows: "[1] 1 + 1 = [answer]" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] 1 + 1 = [answer] 2 + 2 = [answer]"
+          references:
+              - { ref: "$r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r[2].ans.submittedResponse", value: 4 }
+expectedFailures:
+    cells:
+        ref: "#3795"
+        reason: "the iteration withheld at the reload comes back never submitted"
+        fails:
+            - "after step 5 (typeMath): $r[2].ans.creditAchieved is"
+            - "after step 5 (typeMath): $r[2].ans.submittedResponse is"
 ```
 
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
