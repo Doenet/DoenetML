@@ -1969,11 +1969,6 @@ expectedFailures:
         reason: "a section that doesn't aggregate reads creditAchieved 0"
         fails:
             - "after step 2 (submit): shows"
-    cells:
-        ref: "#2811"
-        reason: "a section that doesn't aggregate reads creditAchieved 0"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
