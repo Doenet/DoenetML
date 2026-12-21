@@ -444,6 +444,54 @@ describe("showsMatch", () => {
         );
     });
 
+    it("stands «≠a» for any text but the one «a» stands for, and binds nothing", () => {
+        const bound = new Map<string, string>([["a", "595"]]);
+        expect(showsMatch("x «≠a»", "x 596", bound)).toBe(true);
+        expect(showsMatch("x «≠a»", "x 595", bound)).toBe(false);
+        // A text that only starts or ends like «a»'s differs.
+        expect(showsMatch("x «≠a»", "x 5951", bound)).toBe(true);
+        expect(showsMatch("x «≠a»", "x 59", bound)).toBe(true);
+        expect([...bound.keys()]).toEqual(["a"]);
+        // «a» bound earlier in the same text.
+        expect(showsMatch("«b» |«≠b»|", "1, 2 |1, 3|", new Map())).toBe(true);
+        expect(showsMatch("«b» |«≠b»|", "1, 2 |1, 2|", new Map())).toBe(false);
+        // Several, each against its own name.
+        const two = new Map([
+            ["a", "1"],
+            ["b", "2"],
+        ]);
+        expect(showsMatch("«≠a» «≠b»", "2 1", two)).toBe(true);
+        expect(showsMatch("«≠a» «≠b»", "2 2", two)).toBe(false);
+        // Whatever split of the text makes it differ: `«≠a»` is `1` here,
+        // and `«b»` the rest.
+        expect(
+            showsMatch("«≠a», «b»", "1, 2, 3", new Map([["a", "1,2"]])),
+        ).toBe(true);
+        expect(showsMatch("«b», «≠b»", "1, 2, 1, 2", new Map())).toBe(true);
+        expect(showsMatch("«c», «≠c»", "1, 1", new Map())).toBe(false);
+        expect(showsMatch("«≠a»", "1, 2", new Map([["a", "1,2"]]))).toBe(false);
+    });
+
+    it("keeps the comma rules of «a» for «≠a»: its text keeps its commas, and never starts or ends with one", () => {
+        const bound = new Map<string, string>([["a", "1, 2"]]);
+        expect(showsMatch("|«≠a»|", "|1, 3|", bound)).toBe(true);
+        expect(showsMatch("|«≠a»|", "|1, 2|", bound)).toBe(false);
+        // A comma written next to it is checked, not taken into it.
+        expect(showsMatch("|«≠a», |", "|5, |", bound)).toBe(true);
+        expect(showsMatch("|«≠a», |", "|, 5, |", bound)).toBe(false);
+        expect(showsMatch("|«≠a»|", "|5,|", bound)).toBe(false);
+    });
+
+    it("throws for «≠a» when nothing before it binds «a»", () => {
+        expect(() => showsMatch("«≠a»", "1", new Map())).toThrow(
+            "«≠a» names «a», which nothing before it binds",
+        );
+        // «a» written after it doesn't bind it in time.
+        expect(() => showsMatch("«≠a» «a»", "1 2", new Map())).toThrow(
+            "«≠a» names «a», which nothing before it binds",
+        );
+    });
+
     it("matches any graph with [graph], and a graph's listing exactly", () => {
         const bound = new Map<string, string>();
         expect(showsMatch("[graph]", "[graph: point, circle]", bound)).toBe(
