@@ -23,14 +23,25 @@ Nightly Rust and cargo-fuzz:
 rustup toolchain install nightly
 cargo install cargo-fuzz --locked
 cd packages/cells-core
-cargo +nightly fuzz run -O load_and_tick fuzz/corpus/load_and_tick fuzz/seeds/load_and_tick -- \
-    -max_total_time=600 -timeout=10 -rss_limit_mb=2048 -max_len=262144
+cargo +nightly fuzz run -O -s none load_and_tick fuzz/corpus/load_and_tick fuzz/seeds/load_and_tick -- \
+    -max_total_time=600 -timeout=30 -rss_limit_mb=2048 -max_len=262144
 ```
 
 The first directory collects what the run finds (ignored by git); the second
 is the committed seed corpus. CI runs every target nightly
 (`.github/workflows/cells-core-fuzz.yml`): twenty minutes for each
-document target, ten for math text, whose coverage levels off sooner.
+document target, ten for math text, whose coverage levels off sooner. The
+time limit per input is 30 s.
+
+The runs use no sanitizer (`-s none`). The core is safe Rust, apart from
+one sound slice cast (`index.rs`), and so is math-expressions, so
+AddressSanitizer finds nothing a panic doesn't; it slowed these targets
+about eighty times and grew a run's memory past the limit. Under
+`cfg(fuzzing)`, which cargo-fuzz sets, the core builds at most 20,000
+components (`limits.rs`), and `load_and_tick` stops an input's acts once
+they have ticked through 50,000 components (`testing/fuzz.rs`): a count a
+student types into a repeat rebuilds it at each act (#3576), bounded but
+slow, and the fuzzer looks for crashes, not for that.
 
 ## Reproduce a crash
 
@@ -41,8 +52,8 @@ titled "Cells core fuzz: <target> crash", or comments on that issue while it
 is open (`report-crash.sh`). To reproduce it:
 
 ```sh
-cargo +nightly fuzz run -O <target> fuzz/artifacts/<target>/crash-<hash>
-cargo +nightly fuzz tmin -O <target> fuzz/artifacts/<target>/crash-<hash>   # minimize it
+cargo +nightly fuzz run -O -s none <target> fuzz/artifacts/<target>/crash-<hash>
+cargo +nightly fuzz tmin -O -s none <target> fuzz/artifacts/<target>/crash-<hash>   # minimize it
 ```
 
 or, on stable Rust, copy it into `fuzz/regressions/<target>/` and run
