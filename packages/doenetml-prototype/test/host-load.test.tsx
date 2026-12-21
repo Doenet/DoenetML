@@ -15,17 +15,17 @@ import { Provider } from "react-redux";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { setHost } from "../src/host";
 import type { HostSettings } from "../src/host";
-import { store } from "../src/state/store";
-import { workerCache } from "../src/state/redux-slices/core/thunks";
-import { _coreReducerActions } from "../src/state/redux-slices/core";
+import { createDoenetStore } from "../src/state/store";
 import { defaultFlags } from "../src/DoenetML";
 import { dastActions } from "../src/state/redux-slices/dast";
 import { PageViewer } from "../src/viewer/page-viewer";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-core/src/cells/worker";
+
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 beforeAll(async () => {
     await initCellsCore(
@@ -61,16 +61,13 @@ function fakeWorker() {
         documentStructure: vi.fn(async () => null),
         setCoreType: vi.fn(),
     };
-    workerCache.push({ worker: worker as any });
-    store.dispatch(
-        _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
-    );
+    store.instance.worker = worker as any;
     return worker;
 }
 
 describe("the prototype's reloads", () => {
     afterEach(() => {
-        setHost(HOST);
+        store.instance.host = HOST;
     });
 
     it("reloads for a new attempt or locale, but not for a new initialState alone", async () => {
@@ -134,7 +131,7 @@ describe("the prototype's reloads", () => {
 
 describe("the variant a host gets from the cells core", () => {
     afterEach(() => {
-        setHost(HOST);
+        store.instance.host = HOST;
     });
 
     /** Load `source` through the prototype's own path with the real cells
@@ -144,19 +141,16 @@ describe("the variant a host gets from the cells core", () => {
         requestedVariantIndex?: number,
     ) {
         const worker = new CellsCoreWorker();
-        workerCache.push({ worker: worker as any });
-        store.dispatch(
-            _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
-        );
+        store.instance.worker = worker as any;
         const generatedVariantCallback = vi.fn();
         const documentStructureCallback = vi.fn();
         const initializedCallback = vi.fn();
-        setHost({
+        store.instance.host = {
             ...HOST,
             generatedVariantCallback,
             documentStructureCallback,
             initializedCallback,
-        });
+        };
         await store.dispatch(
             dastActions.setSourceAndStartWorker({
                 source,

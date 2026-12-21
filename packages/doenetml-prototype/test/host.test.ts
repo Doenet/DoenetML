@@ -10,16 +10,16 @@
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
 import "../src/index";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
     reportScoreAndState,
     requestSolutionView,
     sendEvent,
-    setHost,
 } from "../src/host";
 import type { HostSettings } from "../src/host";
-import { store } from "../src/state/store";
-import { coreThunks, workerCache } from "../src/state/redux-slices/core/thunks";
+import { createDoenetStore } from "../src/state/store";
+import type { DoenetStore } from "../src/state/store";
+import { coreThunks } from "../src/state/redux-slices/core/thunks";
 import { _coreReducerActions } from "../src/state/redux-slices/core";
 import { defaultFlags } from "../src/DoenetML";
 import { dastActions } from "../src/state/redux-slices/dast";
@@ -43,14 +43,18 @@ function postedMessages() {
 }
 
 describe("the prototype's host API", () => {
-    afterEach(() => {
-        setHost(HOST);
+    // Each test's document has a store of its own, with its host.
+    let store: DoenetStore;
+    beforeEach(() => {
+        store = createDoenetStore({ host: HOST });
     });
 
     it("hands a report to reportScoreAndStateCallback, with the attempt's ids", () => {
         const callback = vi.fn();
-        setHost({ ...HOST, reportScoreAndStateCallback: callback });
-        reportScoreAndState({ score: 0.5, state: { s: 1 } });
+        reportScoreAndState(
+            { ...HOST, reportScoreAndStateCallback: callback },
+            { score: 0.5, state: { s: 1 } },
+        );
         expect(callback).toHaveBeenCalledWith({
             score: 0.5,
             state: { s: 1 },
@@ -60,11 +64,10 @@ describe("the prototype's host API", () => {
     });
 
     it("posts a report, an event and a solution request as SPLICE messages without callbacks", async () => {
-        setHost(HOST);
         const posted = postedMessages();
-        reportScoreAndState({ score: 1, state: "x" });
-        sendEvent({ verb: "submitted" });
-        const allowed = requestSolutionView(7);
+        reportScoreAndState(HOST, { score: 1, state: "x" });
+        sendEvent(HOST, { verb: "submitted" });
+        const allowed = requestSolutionView(HOST, 7);
         const request = posted.messages.find(
             (m) => m.subject === "SPLICE.requestSolutionView",
         );
@@ -140,20 +143,19 @@ describe("the prototype's host API", () => {
             })),
             setCoreType: vi.fn(),
         };
-        workerCache.push({ worker: worker as any });
-        store.dispatch(
-            _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
-        );
+        store.instance.worker = worker as any;
 
         const generatedVariantCallback = vi.fn();
         const documentStructureCallback = vi.fn();
         const initializedCallback = vi.fn();
-        setHost({
+        const reportScoreAndStateCallback = vi.fn();
+        store.instance.host = {
             ...HOST,
             generatedVariantCallback,
             documentStructureCallback,
             initializedCallback,
-        });
+            reportScoreAndStateCallback,
+        };
 
         const attempt = {
             activityId: "act",
@@ -171,9 +173,16 @@ describe("the prototype's host API", () => {
             flags: defaultFlags,
             ...attempt,
         });
-        expect(calls.setStateReporter?.[0]).toBe(reportScoreAndState);
-        expect(calls.setEventSender?.[0]).toBe(sendEvent);
-        expect(calls.setSolutionViewRequester?.[0]).toBe(requestSolutionView);
+        // The worker's reports go to this document's host.
+        (calls.setStateReporter?.[0] as any)({ score: 1, state: "s" });
+        expect(reportScoreAndStateCallback).toHaveBeenCalledWith({
+            score: 1,
+            state: "s",
+            activityId: "act",
+            docId: "doc",
+        });
+        expect(calls.setEventSender?.[0]).toBeTypeOf("function");
+        expect(calls.setSolutionViewRequester?.[0]).toBeTypeOf("function");
         expect(generatedVariantCallback).toHaveBeenCalledWith({
             variantInfo: { index: 2 },
             allPossibleVariants: ["a", "b"],
@@ -202,13 +211,14 @@ describe("the prototype's host API", () => {
             }),
             setCoreType: vi.fn(),
         };
-        workerCache.push({ worker: worker as any });
-        store.dispatch(
-            _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
-        );
+        store.instance.worker = worker as any;
         const setIsInErrorState = vi.fn();
         const initializedCallback = vi.fn();
-        setHost({ ...HOST, setIsInErrorState, initializedCallback });
+        store.instance.host = {
+            ...HOST,
+            setIsInErrorState,
+            initializedCallback,
+        };
         vi.spyOn(console, "warn").mockImplementation(() => {});
 
         await store.dispatch(coreThunks.retrieveDast());
@@ -241,10 +251,7 @@ describe("the prototype's host API", () => {
             documentStructure: vi.fn(async () => null),
             setCoreType: vi.fn(),
         };
-        workerCache.push({ worker: worker as any });
-        store.dispatch(
-            _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
-        );
+        store.instance.worker = worker as any;
         store.dispatch(_coreReducerActions._setInErrorState(false));
         vi.spyOn(console, "warn").mockImplementation(() => {});
         vi.spyOn(console, "error").mockImplementation(() => {});
@@ -264,7 +271,7 @@ describe("the prototype's host API", () => {
         const fail = { setSource: false, returnDast: true };
         failingWorker(fail);
         const setIsInErrorState = vi.fn();
-        setHost({ ...HOST, setIsInErrorState });
+        store.instance.host = { ...HOST, setIsInErrorState };
 
         await load(1);
         expect(setIsInErrorState.mock.calls).toEqual([[true]]);
@@ -284,7 +291,7 @@ describe("the prototype's host API", () => {
     it("tells the host when the worker cannot take the source", async () => {
         failingWorker({ setSource: true, returnDast: false });
         const setIsInErrorState = vi.fn();
-        setHost({ ...HOST, setIsInErrorState });
+        store.instance.host = { ...HOST, setIsInErrorState };
 
         await load(1);
         expect(setIsInErrorState.mock.calls).toEqual([[true]]);

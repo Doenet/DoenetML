@@ -1,12 +1,15 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { EditorViewer } from "../src/index";
-import { store } from "../src/state/store";
-import { getWorker } from "../src/state/redux-slices/core/thunks";
+import { createDoenetStore } from "../src/state/store";
 import "./main.css";
 
 // @ts-ignore
 import doenetMLstring from "./testCode.doenet?raw";
+
+// The editor's store, made here so the state-variables panel can reach the
+// worker of the document on the page.
+const store = createDoenetStore();
 
 const SOURCE_STORAGE_KEY = "doenetml-prototype-source";
 
@@ -45,7 +48,7 @@ function StateVariables() {
     const [unpruned, setUnpruned] = React.useState(false);
 
     async function refresh() {
-        const worker = getWorker(store.getState());
+        const worker = store.instance.worker;
         if (!worker) {
             setDump("No core loaded yet.");
             return;
@@ -115,6 +118,7 @@ function App() {
                     key={resetKey}
                     doenetML={resetKey === 0 ? initialSource : doenetMLstring}
                     onChange={saveSource}
+                    store={store}
                 />
             </div>
             <StateVariables />

@@ -5,12 +5,7 @@ import {
 } from "@doenet/parser";
 import { createLoggingAsyncThunk } from "../../hooks";
 import { _dastReducerActions } from "./slice";
-import {
-    coreThunks,
-    enterErrorState,
-    getWorker,
-    leaveErrorState,
-} from "../core/thunks";
+import { coreThunks, enterErrorState, leaveErrorState } from "../core/thunks";
 import type { Attempt } from "../core/thunks";
 import { DoenetMLFlags } from "../../../DoenetML";
 import { _coreReducerActions } from "../core";
@@ -19,7 +14,7 @@ import { initMathWasm } from "math-expressions";
 export const dastThunks = {
     setSource: createLoggingAsyncThunk(
         "dast/setSource",
-        async (source: string, { dispatch, getState }) => {
+        async (source: string, { dispatch, extra: instance }) => {
             dispatch(_dastReducerActions._setSource(source));
 
             // `@doenet/math` cannot compile its WASM core synchronously on the
@@ -46,7 +41,7 @@ export const dastThunks = {
 
             await dispatch(coreThunks._loadWorker());
 
-            const worker = getWorker(getState());
+            const worker = instance.worker;
             if (worker == null) {
                 throw new Error("No worker loaded");
             }
@@ -57,7 +52,7 @@ export const dastThunks = {
                 await worker.setSource({ source, dast: newDast });
             } catch (e) {
                 console.error("Error when setting source in Core.", e);
-                enterErrorState(dispatch);
+                enterErrorState(dispatch, instance);
             }
         },
     ),
@@ -73,9 +68,9 @@ export const dastThunks = {
                 flags: DoenetMLFlags;
                 attempt?: Attempt;
             },
-            { dispatch, getState },
+            { dispatch, getState, extra: instance },
         ) => {
-            leaveErrorState(dispatch, getState());
+            leaveErrorState(dispatch, getState(), instance);
             await dispatch(dastThunks.setSource(source));
             await dispatch(coreThunks.setFlags({ flags, attempt }));
             await dispatch(coreThunks.retrieveDast());

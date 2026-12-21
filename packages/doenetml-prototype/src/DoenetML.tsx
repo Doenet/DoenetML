@@ -2,7 +2,8 @@ import React from "react";
 import { MathJaxContext } from "better-react-mathjax";
 import { PageViewer } from "./viewer/page-viewer";
 import { Provider } from "react-redux";
-import { store } from "./state/store";
+import type { DoenetStore } from "./state/store";
+import { useDoenetStore } from "./state/use-doenet-store";
 import type {
     DocumentStructure,
     GeneratedVariant,
@@ -92,7 +93,22 @@ export function localeDataFor(
     return { locale: locale || "en", resources: localeResources ?? {} };
 }
 
-export function DoenetML({
+/**
+ * Show a document. Each `DoenetML` has its own store, host settings and
+ * core worker (`createDoenetStore`), so several can share a page; its
+ * worker is ended when it unmounts.
+ */
+export function DoenetML(props: DoenetMLProps) {
+    return <DoenetMLWithStore {...props} />;
+}
+
+/**
+ * `DoenetML`, showing its document from `store` when one is given (as
+ * `EditorViewer` does, to list the diagnostics of the same document), else
+ * from a store of its own.
+ */
+export function DoenetMLWithStore({
+    store: givenStore,
     doenetML,
     flags: specifiedFlags = {},
     activityId = "a",
@@ -109,7 +125,8 @@ export function DoenetML({
     darkMode,
     documentLocale,
     localeResources,
-}: DoenetMLProps) {
+}: DoenetMLProps & { store?: DoenetStore }) {
+    const store = useDoenetStore(givenStore);
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
 
     return (

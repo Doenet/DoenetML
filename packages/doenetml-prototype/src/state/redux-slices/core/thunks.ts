@@ -1,14 +1,18 @@
 import * as Comlink from "comlink";
 import { createLoggingAsyncThunk } from "../../hooks";
-import type { CoreAction, DoenetCoreWorker } from "@doenet/doenetml-worker";
+import type {
+    CoreAction,
+    DoenetCoreWorker,
+    ScoreAndStateReport,
+} from "@doenet/doenetml-worker";
 import type { LocaleData } from "@doenet/i18n";
 import { doenetGlobalConfig } from "../../../global-config";
-import { RootState } from "../../store";
+import type { RootState } from "../../store";
+import type { CoreWorker, DoenetInstance } from "../../instance";
 import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
-    getHost,
     reportScoreAndState,
     requestSolutionView,
     sendEvent,
@@ -28,9 +32,12 @@ export type Attempt = {
 };
 
 /** Mark the core as failed, and tell the host. */
-export function enterErrorState(dispatch: (action: unknown) => unknown) {
+export function enterErrorState(
+    dispatch: (action: unknown) => unknown,
+    instance: DoenetInstance,
+) {
     dispatch(_coreReducerActions._setInErrorState(true));
-    getHost().setIsInErrorState?.(true);
+    instance.host.setIsInErrorState?.(true);
 }
 
 /** Clear a failure as a reload starts, and tell the host, as `DoenetViewer`
@@ -38,17 +45,22 @@ export function enterErrorState(dispatch: (action: unknown) => unknown) {
 export function leaveErrorState(
     dispatch: (action: unknown) => unknown,
     state: RootState,
+    instance: DoenetInstance,
 ) {
     if (!selfSelector(state).inErrorState) return;
     dispatch(_coreReducerActions._setInErrorState(false));
-    getHost().setIsInErrorState?.(false);
+    instance.host.setIsInErrorState?.(false);
 }
 
 /**
  * Create the cells core's worker (`cells-worker.js`), wrapped in Comlink for
- * a nice async API. The prototype viewer runs only the cells core.
+ * a nice async API, and a function that ends its thread. The prototype
+ * viewer runs only the cells core.
  */
-export function createWrappedCoreWorker() {
+export function createWrappedCoreWorker(): {
+    worker: CoreWorker;
+    terminate: () => void;
+} {
     const url = doenetGlobalConfig.doenetCellsWorkerUrl;
     if (!url) {
         throw Error(
@@ -59,38 +71,34 @@ export function createWrappedCoreWorker() {
         type: "classic",
     });
 
-    return Comlink.wrap<DoenetCoreWorker>(worker);
+    return {
+        worker: Comlink.wrap<DoenetCoreWorker>(worker),
+        terminate: () => worker.terminate(),
+    };
 }
-
-export const workerCache: {
-    worker: Comlink.Remote<DoenetCoreWorker>;
-}[] = [];
-// XXX: temporary for debugging
-(window as any).wc = workerCache;
 
 export const coreThunks = {
     /**
-     * Create an instance of the DoenetCore webworker. No initialization is done.
+     * Create the document's instance of the DoenetCore webworker, unless it
+     * has one. No initialization is done.
      */
     _loadWorker: createLoggingAsyncThunk(
         "core/loadWorker",
-        async (_: void, { dispatch, getState }) => {
-            const { workerCacheKey } = selfSelector(getState());
-            if (workerCacheKey != null && workerCache[workerCacheKey]?.worker) {
+        async (_: void, { extra: instance }) => {
+            if (instance.worker) {
                 // There's already a worker loaded
                 return;
             }
-
-            const worker = createWrappedCoreWorker();
-            const key = workerCache.length;
-            workerCache[key] = { worker };
-            dispatch(_coreReducerActions._setWorkerCacheKey(key));
+            const { worker, terminate } = createWrappedCoreWorker();
+            instance.worker = worker;
+            instance.terminate = terminate;
         },
     ),
     /**
      * Initialize the worker with the flags and the attempt, and give it the
      * host's callbacks: its reports of score and state, its events, and its
-     * requests to view a solution go to the host (`../../../host`).
+     * requests to view a solution go to the document's host
+     * (`../../../host`), the latest `PageViewer` was given.
      */
     setFlags: createLoggingAsyncThunk(
         "core/setFlags",
@@ -99,13 +107,13 @@ export const coreThunks = {
                 flags,
                 attempt = {},
             }: { flags: DoenetMLFlags; attempt?: Attempt },
-            { dispatch, getState },
+            { dispatch, extra: instance },
         ) => {
             dispatch(_coreReducerActions._setFlags(flags));
 
             await dispatch(coreThunks._loadWorker());
 
-            const worker = getWorker(getState());
+            const worker = instance.worker;
             if (worker == null) {
                 throw new Error("No worker loaded");
             }
@@ -113,14 +121,22 @@ export const coreThunks = {
             try {
                 await worker.initialize({ flags, ...attempt });
                 await worker.setStateReporter(
-                    Comlink.proxy(reportScoreAndState),
+                    Comlink.proxy((report: ScoreAndStateReport) =>
+                        reportScoreAndState(instance.host, report),
+                    ),
                 );
-                await worker.setEventSender(Comlink.proxy(sendEvent));
+                await worker.setEventSender(
+                    Comlink.proxy((event: unknown) =>
+                        sendEvent(instance.host, event),
+                    ),
+                );
                 await worker.setSolutionViewRequester(
-                    Comlink.proxy(requestSolutionView),
+                    Comlink.proxy((componentIdx: number) =>
+                        requestSolutionView(instance.host, componentIdx),
+                    ),
                 );
             } catch (e) {
-                enterErrorState(dispatch);
+                enterErrorState(dispatch, instance);
                 console.warn("Error while setting flags", e);
             }
         },
@@ -131,7 +147,7 @@ export const coreThunks = {
      */
     retrieveDast: createLoggingAsyncThunk(
         "core/retrieveDast",
-        async (_, { dispatch, getState }) => {
+        async (_, { dispatch, getState, extra: instance }) => {
             let { flags } = selfSelector(getState());
 
             if (!flags) {
@@ -139,7 +155,7 @@ export const coreThunks = {
                 flags = defaultFlags;
             }
 
-            const worker = getWorker(getState());
+            const worker = instance.worker;
             if (worker == null) {
                 throw new Error("No worker loaded");
             }
@@ -148,7 +164,7 @@ export const coreThunks = {
                 const flatDast = await worker.returnDast();
                 dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
             } catch (e) {
-                enterErrorState(dispatch);
+                enterErrorState(dispatch, instance);
                 console.warn("Error while retrieving DAST", e);
                 return;
             }
@@ -161,12 +177,12 @@ export const coreThunks = {
      */
     _reportLoad: createLoggingAsyncThunk(
         "core/reportLoad",
-        async (_: void, { getState }) => {
-            const worker = getWorker(getState());
+        async (_: void, { extra: instance }) => {
+            const worker = instance.worker;
             if (worker == null) {
                 return;
             }
-            const host = getHost();
+            const host = instance.host;
             try {
                 if (host.documentStructureCallback) {
                     const structure = await worker.documentStructure();
@@ -187,8 +203,8 @@ export const coreThunks = {
     ),
     dispatchAction: createLoggingAsyncThunk(
         "core/dispatchAction",
-        async (action: CoreAction, { dispatch, getState }) => {
-            const worker = getWorker(getState());
+        async (action: CoreAction, { dispatch, extra: instance }) => {
+            const worker = instance.worker;
             if (worker == null) {
                 throw new Error("No worker loaded");
             }
@@ -200,20 +216,9 @@ export const coreThunks = {
                     _dastReducerActions.processElementUpdates(updates.payload),
                 );
             } catch (e) {
-                enterErrorState(dispatch);
+                enterErrorState(dispatch, instance);
                 console.warn("Error while dispatching action", e);
             }
         },
     ),
 };
-
-export function getWorker(
-    state: RootState,
-): ReturnType<typeof createWrappedCoreWorker> | undefined {
-    const { workerCacheKey } = selfSelector(state);
-    if (workerCacheKey == null) {
-        return undefined;
-    }
-    const { worker } = workerCache[workerCacheKey] ?? {};
-    return worker;
-}

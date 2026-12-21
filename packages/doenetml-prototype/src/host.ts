@@ -7,8 +7,9 @@
  * `DoenetViewer` posts (to the parent window under `flags.messageParent`,
  * else to this one).
  *
- * The store holds no functions, so the callbacks of the viewer on the page
- * are kept here; there is one, since the store is one.
+ * The store holds no functions, so each document's host settings are kept
+ * beside its store (`DoenetInstance.host`, `state/instance.ts`), and the
+ * functions here are given the host they report to.
  */
 import type {
     DocumentStructure,
@@ -38,20 +39,13 @@ export type HostSettings = {
     initializedCallback?: (data: { activityId: string; docId: string }) => void;
 };
 
-let host: HostSettings = {
+/** A host's settings before `DoenetML` gives its own: its defaults. */
+export const defaultHost: HostSettings = {
     activityId: "a",
     docId: "1",
     attemptNumber: 1,
     messageParent: false,
 };
-
-export function setHost(settings: HostSettings) {
-    host = settings;
-}
-
-export function getHost(): HostSettings {
-    return host;
-}
 
 function messageId() {
     return (
@@ -59,7 +53,7 @@ function messageId() {
     );
 }
 
-function post(message: Record<string, unknown>) {
+function post(host: HostSettings, message: Record<string, unknown>) {
     const target = host.messageParent && window.parent ? window.parent : window;
     // "/": this window's origin, which is what `DoenetViewer`'s posts
     // without a target origin default to.
@@ -68,7 +62,10 @@ function post(message: Record<string, unknown>) {
 
 /** A report of score and state, from the worker: to the host's callback,
  * else as `SPLICE.reportScoreAndState`. */
-export function reportScoreAndState(report: ScoreAndStateReport) {
+export function reportScoreAndState(
+    host: HostSettings,
+    report: ScoreAndStateReport,
+) {
     const { activityId, docId } = host;
     if (host.reportScoreAndStateCallback) {
         host.reportScoreAndStateCallback({
@@ -79,7 +76,7 @@ export function reportScoreAndState(report: ScoreAndStateReport) {
         });
         return;
     }
-    post({
+    post(host, {
         score: report.score,
         state: report.state,
         subject: "SPLICE.reportScoreAndState",
@@ -91,8 +88,8 @@ export function reportScoreAndState(report: ScoreAndStateReport) {
 
 /** An event the document recorded: as `SPLICE.sendEvent`, which is how
  * `DoenetViewer` sends every event. */
-export function sendEvent(event: unknown) {
-    post({
+export function sendEvent(host: HostSettings, event: unknown) {
+    post(host, {
         data: event,
         subject: "SPLICE.sendEvent",
         message_id: messageId(),
@@ -106,6 +103,7 @@ export function sendEvent(event: unknown) {
  * message id.
  */
 export function requestSolutionView(
+    host: HostSettings,
     componentIdx: number,
 ): Promise<{ allowView: boolean }> {
     const id = messageId();
@@ -120,7 +118,7 @@ export function requestSolutionView(
             }
         };
         window.addEventListener("message", listener);
-        post({
+        post(host, {
             subject: "SPLICE.requestSolutionView",
             message_id: id,
             activity_id: host.activityId,
