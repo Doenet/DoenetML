@@ -14,6 +14,7 @@ import {
 } from "../../doenetml-worker/src/cells/loadCellsCore";
 import { DOCUMENT_BUILD_ERROR_NAME } from "../../doenetml-worker/src/documentBuildError";
 import { CellsSession } from "../src/cells/session";
+import { loadCore } from "../src";
 
 /** Panic in the core, in a method that holds it mutably borrowed, as a bug
  * in a tick would: `Core.panic_for_test`, which only the test build has
@@ -240,6 +241,38 @@ describe("cores sharing one instance", () => {
         await restarted();
         const root = await sibling.load();
         expect(root.type).toBe("root");
+    });
+
+    it("reads the new instance in the API's core after the worker's trap, and in the worker after the API's (#3865)", async () => {
+        // The API's core and the worker's sessions hold one instance; a
+        // reset by either is the other's too, or it reads the dropped
+        // instance's memory (a walk up its parents looped).
+        const core = await loadCore();
+        const { session } = await open(`<p>traps</p>`);
+        expect(() => trapIn(session, "boom")).toThrow(/boom/);
+        await restarted();
+
+        const doc = core.createDocument();
+        expect(doc.load({ source: `<p>after the worker's trap</p>` }).ok).toBe(
+            true,
+        );
+        expect(JSON.stringify(doc.getFlatDast())).toContain(
+            "after the worker's trap",
+        );
+        const run = doc as unknown as {
+            _run(f: () => void): unknown;
+            _bridge: { core: object };
+        };
+        run._run(() => trap(run._bridge.core, "boom in the API"));
+        await restarted();
+
+        const next = new CellsSession();
+        const source = `<p>after the API's trap</p>`;
+        next.setSource(normalizeDocumentDast(lezerToDast(source)), source);
+        expect(JSON.stringify(await next.load())).toContain(
+            "after the API's trap",
+        );
+        next.free();
     });
 });
 

@@ -17,6 +17,9 @@ import { CellsBridge } from "./bridge";
 export const CELLS_WASM_FILE_NAME = "cells_wasm_bg.wasm";
 
 let memoryPromise: Promise<WebAssembly.Memory> | null = null;
+/** The current instance's memory, once instantiated: one for every holder
+ * of the instance, so that a reset by one (`resetCellsCore`) reaches all. */
+let currentMemory: WebAssembly.Memory | null = null;
 /** How many times the instance was reset (`resetCellsCore`): a core loaded
  * under an earlier count belongs to a dropped instance. */
 let generation = 0;
@@ -38,6 +41,7 @@ export function initCellsCore(
             const input =
                 wasm ?? (await resolveWasmInput(CELLS_WASM_FILE_NAME));
             const output = await init({ module_or_path: input });
+            currentMemory = output.memory;
             return output.memory;
         })().catch((e) => {
             memoryPromise = null;
@@ -60,7 +64,14 @@ export function resetCellsCore() {
     __wbg_reset_state();
     generation++;
     // `init` answers with the current instance once there is one.
-    memoryPromise = init().then((output) => output.memory);
+    memoryPromise = init().then((output) => (currentMemory = output.memory));
+}
+
+/** The current instance's memory, or null before the first instantiation.
+ * Until a reset's new instance is ready, the old one's: a load then fails,
+ * and the caller loads again. */
+export function cellsCoreMemory(): WebAssembly.Memory | null {
+    return currentMemory;
 }
 
 /**

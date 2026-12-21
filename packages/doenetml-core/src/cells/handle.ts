@@ -6,6 +6,7 @@
  */
 import {
     cellsCoreGeneration,
+    cellsCoreMemory,
     initCellsCore,
     resetCellsCore,
     takeCellsPanicMessage,
@@ -29,18 +30,16 @@ export type CellsCoreHandle = {
 export async function cellsCoreHandle(
     wasm?: BufferSource | WebAssembly.Module,
 ): Promise<CellsCoreHandle> {
-    let memory = await initCellsCore(wasm);
+    const first = await initCellsCore(wasm);
     return {
-        memory: () => memory,
+        // The instance's, not this handle's: the API's core and the
+        // worker's sessions share one instance, and a reset by either
+        // replaces it for both (#3865).
+        memory: () => cellsCoreMemory() ?? first,
         generation: cellsCoreGeneration,
         takePanicMessage: takeCellsPanicMessage,
-        reset() {
-            resetCellsCore();
-            // The new instance's memory, for the documents loaded after.
-            // A load before it is ready fails, and the caller loads again.
-            void initCellsCore().then((m) => {
-                memory = m;
-            });
-        },
+        // A load before the new instance is ready fails, and the caller
+        // loads again.
+        reset: resetCellsCore,
     };
 }
