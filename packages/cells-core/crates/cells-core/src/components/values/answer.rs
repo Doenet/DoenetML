@@ -65,6 +65,17 @@ component! {
         // they show, and the first.
         numFeedbacks: by_planner,
         feedback: by_planner,
+        // Whether it shows correctness and colors its inputs
+        // (answer.show-correctness, answer.color-correctness): its own,
+        // else its container's (INHERITANCE-1.5), and the `colorCorrectness`
+        // written, its own or its container's, which applies only while
+        // correctness is shown.
+        showCorrectness: by_planner { rendered, boolean },
+        colorCorrectness: by_planner { rendered, boolean },
+        colorCorrectnessWritten: by_planner { private, boolean },
+        // Whether one of its inputs has focus: the core follows no focus,
+        // so never.
+        focused: by_planner { boolean },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
@@ -76,13 +87,15 @@ component! {
     // How it shows its correctness and its check-work button, which a
     // renderer reads (the current core's answer attributes).
     presentation {
-        showCorrectness,
-        colorCorrectness,
         colorInputsSeparately,
         submitLabel,
         submitLabelNoCorrectness,
         forceFullCheckWorkButton,
         forceSmallCheckWorkButton
+    }
+    attributes {
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
     }
     actions { submitAnswer: submit }
     machinery: Answer,

@@ -40,6 +40,11 @@ impl SourceReader<'_> {
             && splices_in_math(self.dast, n)
     }
 
+    /// Whether node `n` is a `<when>` element.
+    pub(in crate::compile) fn is_when_node(&self, n: NodeId) -> bool {
+        self.dast.kind(n) == NodeKind::Element && self.dast.str(n) == "when"
+    }
+
     /// Whether `n`, a child of a `<when>`, is an element in a value
     /// position: its content is a condition (ADR 0113).
     pub(in crate::compile) fn is_when_value_element(&self, n: NodeId) -> bool {
@@ -314,7 +319,7 @@ impl SourceReader<'_> {
         e: ElemId,
         el: NodeId,
     ) -> Option<ValueKind> {
-        if self.dast.attr_peek(el, "type").is_some() {
+        if self.written_answer_type(el).is_some() {
             return None;
         }
         let kinds: Vec<ComponentType> = self

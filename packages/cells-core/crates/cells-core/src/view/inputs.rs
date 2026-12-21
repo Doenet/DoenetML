@@ -31,6 +31,10 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("justSubmitted", r.bool(c, "justSubmitted").into()),
         ("numAttemptsLeft", r.num(c, "numAttemptsLeft").into()),
         ("disabled", r.bool(c, "disabled").into()),
+        // Whether it shows correctness and colors its inputs
+        // (answer.show-correctness, answer.color-correctness).
+        ("showCorrectness", r.bool(c, "showCorrectness").into()),
+        ("colorCorrectness", r.bool(c, "colorCorrectness").into()),
         ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
         // Its button then sits with its one input, compact unless the
         // input takes a block of its own.
@@ -209,6 +213,11 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let Some(a) = doc.input_answer(c) else {
         return;
     };
+    // Where the answer doesn't color its inputs, the input shows no credit
+    // (answer.color-correctness).
+    if prop_cell(doc, a, "colorCorrectness").is_some() && !r.bool(a, "colorCorrectness") {
+        return;
+    }
     let own = doc
         .answer_input_credit(a, c)
         .map_or(f64::NAN, |cell| r.cell(cell));

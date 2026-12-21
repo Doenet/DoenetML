@@ -186,10 +186,11 @@ impl Outlining<'_> {
         }) {
             return Ok(());
         }
+        self.settle_answer_ref_kind(t, e, el);
         // Its inputs' kind (ANSWERS-1.3) is the typing stage's once outlining is
         // done; here, an answer with no `type` whose inputs written in it
         // are all `<textInput>`s is a text answer as it will be.
-        let inputs_are_text = d.attr_peek(el, "type").is_none() && {
+        let inputs_are_text = {
             let kinds: Vec<_> = self
                 .rd()
                 .elem_children(t, e)
@@ -279,10 +280,13 @@ impl Outlining<'_> {
             .get(&(t, e))
             .cloned()
             .unwrap_or_default();
+        // Content beside an input written elsewhere with `forAnswer` is
+        // compared with an input of the answer's own, which only a
+        // `<considerAsResponses>` keeps it from adding (ANSWERS-1.3).
         if needs_input
             && d.attr(el, "response").is_none()
             && inputs.is_empty()
-            && for_answer.is_empty()
+            && (for_answer.is_empty() || considered.is_empty())
         {
             self.add_implicit_input(t, e, Role::ImplicitInput);
         }
@@ -472,6 +476,65 @@ impl Outlining<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Record what the references among answer `e`'s content, and its
+    /// awards' content, give when they agree on a text or a boolean, the
+    /// answer giving no `type` and holding no input: its typed content
+    /// decides its type (ANSWERS-1.3), `<answer>$t</answer>` a text answer.
+    fn settle_answer_ref_kind(&mut self, t: TemplateId, e: ElemId, el: NodeId) {
+        if self.rd().written_answer_type(el).is_some() {
+            return;
+        }
+        let kids = self.rd().elem_children(t, e);
+        let row = |k: ElemId| self.outlined(t).elems[k.index()].clone();
+        if kids
+            .iter()
+            .any(|&k| row(k).node != NodeId::NONE && row(k).component_type.response().is_some())
+        {
+            return;
+        }
+        let d = self.dast;
+        let scope = self.outlined(t).elems[e.index()].name_scope;
+        let mut macros: Vec<(NodeId, ElemId)> = d
+            .children(el)
+            .iter()
+            .filter(|&&n| d.kind(n) == NodeKind::Macro)
+            .map(|&n| (n, scope))
+            .collect();
+        for &a in &kids {
+            let a_row = row(a);
+            if a_row.node == NodeId::NONE
+                || !a_row.component_type.plays(Role::Award)
+                || !self.rd().elem_children(t, a).is_empty()
+            {
+                continue;
+            }
+            macros.extend(
+                d.children(a_row.node)
+                    .iter()
+                    .filter(|&&n| d.kind(n) == NodeKind::Macro)
+                    .map(|&n| (n, a_row.name_scope)),
+            );
+        }
+        let mut kind = None;
+        for (m, scope) in macros {
+            let Ok(p) =
+                Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m)
+            else {
+                return;
+            };
+            let Some(k) = self.rd().ref_value_kind(&self.ar, t, p) else {
+                return;
+            };
+            if !matches!(k, ValueKind::Text | ValueKind::Boolean) || kind.is_some_and(|x| x != k) {
+                return;
+            }
+            kind = Some(k);
+        }
+        if let Some(k) = kind {
+            self.settled.answer_ref_kind.insert((t, e), k);
+        }
     }
 
     /// What tells apart the values an answer records (ADR 0098): the

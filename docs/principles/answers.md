@@ -691,13 +691,6 @@ expectedFailures:
 name: typed award content decides, and plain text follows it
 doenetML: <answer><award><text>hello</text></award><award credit="0.5">hi</award></answer>
 expect: { shows: "[answer]" }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: "a <text> award reads the answer as math: cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer><award><text>hello</text></'
 ```
 
 ```yaml case
@@ -719,14 +712,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: error, marks: type="math", code: doenet-e0092 }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: "cells-unsupported at the whole answer, not an error at type"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "type=\"math\""'
-            - 'after the load: unexpected error cells-unsupported at "<answer type=\"math\"><textInput/>hello'
 ```
 
 ```yaml case
@@ -757,14 +742,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <award>x</award>, code: doenet-w0206 }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "cells-unsupported at the whole answer, not a warning at the award"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<award>x</award>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><mathInput/><award>'
 ```
 
 ```yaml case
@@ -774,12 +751,6 @@ expect:
     shows: "[] [answer]"
     diagnostics:
         - { level: warning, marks: <award>x</award>, code: doenet-w0207 }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<award>x</award>"'
 ```
 
 ```yaml case
@@ -818,14 +789,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 0.5" } }
     - { do: typeText, name: a, value: hello, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: "a <text> award in an answer with no input is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><text>hello</'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -853,13 +816,6 @@ steps:
     - do: submit
       name: a5
       expect: { shows: "[hello] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: "a reference to a boolean as an answer's content gets w0203, as if read as a number"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "$b'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action mathInput.'
 ```
 
 ```yaml case
@@ -905,15 +861,6 @@ steps:
           shows: "[answer] 1"
           diagnostics:
               - { level: error, marks: type="math" }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: 'a <textInput> in an answer with type="math" is cells-unsupported, not e0092 at type'
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "type=\"math\"" quoting ["type=\"math\""]'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\" type=\"math\"><'
-            - 'after step 1 (typeText): Error: "ti" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -931,16 +878,6 @@ expectedFailures:
         reason: "a type in another case is applied with no warning"
         fails:
             - 'after the load: no warning at "type=\"Math\""'
-    cells:
-        ref: "#3665"
-        reason: 'a <textInput> in an answer with type="math" is cells-unsupported, not e0092 at type'
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "type=\"Math\"" quoting ["type=\"Math\""]'
-            - 'after the load: no warning at "type=\"Math\""'
-            - 'after the load: no error at "type=\" math\""'
-            - 'after the load: unexpected error cells-unsupported at "<answer type=\"Math\"><textInput/>x</'
-            - 'after the load: unexpected error cells-unsupported at "<answer type=\" math\"><textInput/>'
 ```
 
 ```yaml case
@@ -974,12 +911,6 @@ expectedFailures:
     js:
         ref: "#2647"
         reason: "a type in another case is applied with no warning"
-        fails:
-            - 'no warning at "type=\"Text\""'
-            - 'no warning at "type=\"TEXT\""'
-    cells:
-        ref: "#3665"
-        reason: "a type in another case gets no warning"
         fails:
             - 'no warning at "type=\"Text\""'
             - 'no warning at "type=\"TEXT\""'
@@ -1030,18 +961,6 @@ expectedFailures:
         reason: "an answer with no input written in it reports a type that names no type twice: also an info at the whole answer"
         fails:
             - 'unexpected info doenet-i0051 at "<answer name=\"b\" type=\"bad\">'
-    cells:
-        ref: "#3665"
-        reason: "an answer with a type that names no type is cells-unsupported, not w0078 at type"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "type=\"bogus\""'
-            - 'after the load: no warning at "type=\"bad\""'
-            - 'after the load: no warning at "type=\"banana\""'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\" type=\"bogus\"><'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\" type=\"bad\"><'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\" type=\"banana\"><'
-            - 'after step 1 (typeText): Error: "ti" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -1057,13 +976,6 @@ expectedFailures:
         reason: "a type in another case is applied with no warning"
         fails:
             - 'after the load: no warning at "type=\"Text\""'
-    cells:
-        ref: "#3667"
-        reason: "an answer with several inputs is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "type=\"Text\""'
-            - 'after the load: unexpected error cells-unsupported at "<answer type=\"Text\"><textInput name=\"'
 ```
 
 ```yaml case
@@ -1077,12 +989,6 @@ expect:
     diagnostics:
         - { level: warning, marks: $ti, quotes: [$ti] }
         - { level: warning, marks: $ti, quotes: [$ti] }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: "no w0205 for a reference of another type than the input"
-        fails:
-            - 'after the load: no warning at "$ti" quoting ["$ti"]'
 ```
 
 ```yaml case
@@ -1168,15 +1074,6 @@ steps:
               - { level: warning, marks: <math>2</math> }
               - { level: warning, marks: $t }
               - { level: warning, marks: <number>1</number> }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: "no w0205 for content of another type than the input, and a text reference earns credit in a math answer"
-        fails:
-            - 'no warning at "<math>2</math>"'
-            - 'after the load: no warning at "$t" quoting ["$t"]'
-            - 'no warning at "$t"'
-            - 'after step 6 (submit): shows'
 ```
 
 ```yaml case
@@ -1253,17 +1150,6 @@ steps:
           diagnostics:
               - { level: warning, marks: <award>hello</award> }
               - { level: warning, marks: <answer name="b"><textInput name="tb"/><mathInput/>hello</answer> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "an answer with several inputs is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<award>hello</award>"'
-            - 'after the load: no warning at "<answer name=\"b\"><textInput name=\"tb\"/><mathInput/>hello</answer>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><textInput name=\"ti\'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><textInput name=\"tb\'
-            - 'after step 1 (typeText): Error: "ti" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -1291,7 +1177,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" forAnswer=\"$a\"/'
             - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\" forAnswer=\"$b\"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti3\" forAnswer=\"$c\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\"><award><text>hello</'
 ```
 
 ```yaml case
@@ -1314,7 +1199,6 @@ expectedFailures:
         reason: "a considerAsResponses with no award holding a <when> is cells-unsupported, and no w0207"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "<award>1</award>" quoting ["no input"]'
             - 'after the load: no warning at "<answer name=\"b\"><considerAsResponses>'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><considerAsResponses>'
 ```
@@ -1428,6 +1312,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a5\"><award><group><when>'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a6\"><mathInput name=\"'
             - 'after step 1 (typeMath): Error: "i1" does not resolve: notFound'
+            - 'unexpected error cells-no-default-prop at "<award>$g</award>"'
 ```
 
 ```yaml case
@@ -1472,7 +1357,7 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "<when>$mi1 = $v</when>'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput name=\"mi1\"/><'
+            - 'unexpected warning doenet-w0203 at "$r[1]"'
 ```
 
 ```yaml case
@@ -1533,13 +1418,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3667"
-        reason: "a <when> outside an award, and several inputs, are cells-unsupported"
+        reason: "a <when> outside an award, and several inputs, are cells-unsupported, and no w0205"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "<award>$w</award>"'
-            - 'after the load: unexpected error cells-unsupported at "<when name=\"w\">$n = 1</when>'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\"><mathInput name=\"mi\'
-            - 'after step 1 (setBoolean): Error: the cells bridge has no renderer action mathInput.'
+            - 'no warning at "<award>$w</award>"'
+            - 'unexpected error cells-unsupported at "<when name=\"w\">$n = 1</when>'
+            - 'after step 6 (submit): shows'
 ```
 
 ```yaml case

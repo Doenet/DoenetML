@@ -160,6 +160,12 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("delegateCheckWorkToAncestor", Is(C::Boolean)),
     ("delegateCheckWorkToInput", Is(C::Boolean)),
     ("creditAchievedForCheckWork", Is(C::Number)),
+    // Whether an answer, or the answers in a container, show correctness
+    // and color their inputs (answer.show-correctness,
+    // answer.color-correctness), and the `colorCorrectness` written.
+    ("showCorrectness", Is(C::Boolean)),
+    ("colorCorrectness", Is(C::Boolean)),
+    ("colorCorrectnessWritten", Is(C::Boolean)),
 ];
 
 /// The type of `name` in [`COMMON`].
@@ -692,6 +698,8 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
+                // Whether one of its inputs has focus.
+                ("focused", Is(Boolean)),
                 // A list response, live and as submitted: the places a
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
