@@ -48,8 +48,8 @@ macro_rules! over_iterations {
                     numVertices: by_planner { rendered },
                     // Whether a whole drag, and a vertex's, may move it
                     // (ADR 0070): the source's, where it has them.
-                    draggable: by_planner { rendered },
-                    verticesDraggable: by_planner { rendered },
+                    draggable: by_planner { rendered, boolean },
+                    verticesDraggable: by_planner { rendered, boolean },
                 }
                 children: None,
                 machinery: OverIterations,

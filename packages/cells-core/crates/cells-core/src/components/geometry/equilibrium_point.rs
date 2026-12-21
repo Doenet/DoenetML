@@ -20,8 +20,8 @@ component! {
         y: by_planner { interactive, rendered },
         hide: by_planner { rendered },
         // As a point's (ADR 0080, ADR 0070).
-        constraintUsed: by_planner,
-        draggable: by_planner { rendered },
+        constraintUsed: by_planner { boolean },
+        draggable: by_planner { rendered, boolean },
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
     }

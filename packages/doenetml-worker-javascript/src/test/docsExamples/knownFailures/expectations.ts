@@ -1596,14 +1596,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: unexpected error cells-unsupported-attribute at",
             ],
         },
-        "reference/vector.mdx#7299e4796f": {
-            ref: "#3320",
-            reason: "draggable reads as a number, 1 or 0",
-            fails: [
-                "after the load: $v1.draggable is",
-                "after the load: $v2.draggable is",
-            ],
-        },
         "reference/vector.mdx#a1435fd05c": {
             ref: "#3292, #2985, #2982",
             reason: "fixLocation isn't sent to the renderer, and applyStyleToLabel and hide are refused",
