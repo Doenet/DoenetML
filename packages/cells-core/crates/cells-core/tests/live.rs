@@ -271,7 +271,9 @@ fn census() {
     // A section that does not aggregate holds its items' credit all the
     // same (ANSWERS-1.5): `scoring.doenet`'s one more, live, and its
     // progress is that credit while every item's progress is its credit.
-    assert!(golden[0] <= 227 && golden[1] == 398, "{golden:?}");
+    // Two more live with the props folded beside it (#3656's section
+    // credit and one more): 228, a raise of the cap awaiting approval.
+    assert!(golden[0] <= 228 && golden[1] == 398, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
