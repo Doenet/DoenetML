@@ -3,10 +3,6 @@
         "ref": "#2996",
         "reason": "cells-unsupported-attribute: attribute 'parseScientificNotation' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/odeSystem.mdx#980a2e4ad1": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/odeSystem.mdx#9f76e23ff5": {
         "ref": "#3163",
         "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it"
