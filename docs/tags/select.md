@@ -54,9 +54,9 @@ expectedFailures:
         reason: "a numToSelect below 0 is refused: cells-bad-attribute-value, an error box"
         fails:
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-bad-attribute-value at "<select numToSelect=\"-1\">'
             - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-bad-attribute-value at "<select numToSelect=\"-1\">'
+            - 'after the load (variant 1): unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
+            - 'after the load (variant 2): unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
 ```
 
 ```yaml case

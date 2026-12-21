@@ -7974,8 +7974,6 @@ expectedFailures:
         reason: "the unreadable value boxes the whole answer"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "maxNumAttempts=\"x\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<answer name=\"a\" maxNumAttempts=\"x\">'
 ```
 
 ```yaml case

@@ -775,14 +775,8 @@ expectedFailures:
             - 'after the load: no error at "length=\"-1\""'
             - 'after the load: no error at "step=\"x\""'
             - 'after the load: no error at "from=\"y\""'
-            - 'after the load: no error at "from=\"1\""'
             - 'after the load: no error at "type=\"bogus\""'
             - 'after the load: no error at "to=\"x\""'
-            - 'after the load: no error at "to=\"1\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" from=\"1\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" from=\"a\" to=\"1\"/>"'
-            - 'after the load: no error at "step=\"q\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" step=\"q\"'
 ```
 
 ```yaml case
