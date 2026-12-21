@@ -15,7 +15,7 @@ component! {
     /// `<label>` is the button's text; hidden when something else presses
     /// it.
     tags: ["triggerSet"],
-    flags: [container, presses_in_turn],
+    flags: [container, presses_in_turn, worked],
     triggers { when: triggerWhen }
     props {
         // Read by the core when a tick settles (ADR 0042).

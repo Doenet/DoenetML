@@ -23,6 +23,22 @@ import { doenetGlobalConfig } from "../global-config";
 // Injected by vite
 declare const DOENETML_VERSION: string;
 
+/**
+ * The cells core's WebAssembly, served beside its worker: the editor's
+ * language server resolves names and reports the core's diagnostics on it,
+ * through the core API, as the viewer beside it computes the document on it.
+ * `undefined` in a build with no cells core.
+ */
+export function cellsWasmUrl(): string | undefined {
+    const workerUrl = doenetGlobalConfig.doenetCellsWorkerUrl;
+    if (!workerUrl) return undefined;
+    try {
+        return new URL("cells_wasm_bg.wasm", workerUrl).href;
+    } catch {
+        return undefined;
+    }
+}
+
 export type EditorViewerProps = {
     doenetML: string;
     /** Called whenever the source in the editor changes. */
@@ -158,9 +174,7 @@ export function EditorViewer({
                                 <div className="editor-panel-codemirror">
                                     <CodeMirror
                                         value={sourceInEditor}
-                                        doenetWorkerUrl={
-                                            doenetGlobalConfig.doenetWorkerUrl
-                                        }
+                                        cellsWasmUrl={cellsWasmUrl()}
                                         onChange={(source) => {
                                             if (source !== sourceInEditor) {
                                                 setSourceInEditor(source);

@@ -1,15 +1,7 @@
 {
-    "reference/regularPolygon.mdx#03b175757d": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/regularPolygon.mdx#1654d616a5": {
         "ref": "#3163",
         "reason": "doenet-e0065: cannot extend a <regularPolygon> (extend=\"$largePoly.vertices\") as a <group>: a <regularPolygon> is not a <group>, and this core cannot make one of it yet"
-    },
-    "reference/regularPolygon.mdx#232af684e9": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/regularPolygon.mdx#4127b675ae": {
         "ref": "#3163",
@@ -22,14 +14,6 @@
     "reference/regularPolygon.mdx#71e8232c27": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'heptagon' has no prop 'circumRadius'"
-    },
-    "reference/regularPolygon.mdx#8fed945d8c": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/regularPolygon.mdx#97550df4b6": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/regularPolygon.mdx#9903d825ef": {
         "ref": "#3163",

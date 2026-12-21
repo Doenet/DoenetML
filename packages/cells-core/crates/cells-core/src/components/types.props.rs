@@ -156,6 +156,9 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("createSubmitAllButton", Is(C::Boolean)),
     ("justSubmitted", Is(C::Boolean)),
     ("disabled", Is(C::Boolean)),
+    // Whether it takes no more input: an answer out of submissions, a
+    // circuit's first box (ADR 0122).
+    ("closed", Is(C::Boolean)),
     ("delegateCheckWork", Is(C::Boolean)),
     ("delegateCheckWorkToAncestor", Is(C::Boolean)),
     ("delegateCheckWorkToInput", Is(C::Boolean)),
@@ -659,6 +662,7 @@ impl ComponentType {
                 ("preliminaryIndex", Is(Integer)),
                 ("selectedIndex", Is(Integer)),
                 ("selectedChoice", Is(Integer)),
+                ("submittedChoice", Is(Integer)),
                 ("selectedValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
                 ("selectMultiple", Is(Boolean)),
@@ -666,7 +670,11 @@ impl ComponentType {
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
             ],
-            Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
+            Choice => &[
+                ("selected", Is(Boolean)),
+                ("selectedRank", Is(Integer)),
+                ("submitted", Is(Boolean)),
+            ],
             Angle => &[
                 ("radians", Is(Math)),
                 ("degrees", Is(Math)),

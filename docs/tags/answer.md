@@ -823,14 +823,9 @@ expectedFailures:
         ref: "#3700"
         reason: "the answers are refused: cells-bad-math"
         fails:
-            - "after the load: shows"
             - 'no warning at "<answer name=\"a\">x^</answer>'
             - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
             - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
-            - 'unexpected error cells-bad-math at "<answer name=\"a\">x^</answer>'
-            - 'unexpected error cells-bad-math at "<answer name=\"b\" symbolicEquality>x^</'
-            - 'unexpected error cells-bad-math at "<answer name=\"d\" matchBlanks>x^</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -2012,10 +2007,9 @@ expectedFailures:
         reason: "caseInsensitiveMatch on a math answer or an award is refused, and isn't read on a <when> (#3710)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"b\" caseInsensitiveMatch>x+Y</'
             - 'unexpected error cells-unsupported at "<answer name=\"c\"><award>x+Y</award><award '
             - 'unexpected error cells-unsupported-attribute at "<when caseInsensitiveMatch>$mi = x+Y</when>'
-            - "after step 2 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -2103,12 +2097,9 @@ expectedFailures:
         reason: "the content ()_6^14C is refused, and matchBlanks isn't read on a <when> (#3710)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a\">()_6^14C</answer>'
-            - 'unexpected error cells-bad-math at "<answer name=\"b\" matchBlanks>()_6^14C</'
-            - 'unexpected error cells-bad-math at "<answer name=\"c\" matchBlanks><award>'
-            - 'unexpected error cells-bad-math at "<answer name=\"d\"><award matchBlanks>'
             - 'unexpected error cells-unsupported-attribute at "<when matchBlanks>$mj = ()_6^14C</when>'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - "after step 12 (submit): shows"
+            - "after step 20 (submit): shows"
 ```
 
 ```yaml case
@@ -2733,8 +2724,6 @@ expectedFailures:
         ref: "#3712"
         reason: "simplifyOnCompare isn't applied to an award's content compared with the response: only the response as written earns credit"
         fails:
-            - "after step 12 (submit): shows"
-            - "after step 18 (submit): shows"
             - "after step 24 (submit): shows"
             - "after step 30 (submit): shows"
             - "after step 36 (submit): shows"
@@ -6204,12 +6193,14 @@ expectedFailures:
             - "after step 5 (reload): shows"
     cells:
         ref: "#3015"
-        reason: "an extend or copy of an answer is refused"
+        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<answer extend=\"$a1\" name=\"a2\" />'
-            - 'unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />'
-            - 'after step 1 (typeMath): Error: "a2.mi" does not resolve: notFound'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />"'
+            - 'after step 2 (submit): shows'
+            - 'after step 2 (submit): unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />"'
+            - 'after step 3 (typeMath): Error: "a3.mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -6251,11 +6242,10 @@ expectedFailures:
             - "after step 2 (submit): shows"
     cells:
         ref: "#3015"
-        reason: "an extend or copy of an answer is refused"
+        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<answer name=\"e3\" extend=\"$ans\"><label>'
-            - 'unexpected error cells-banned at "<answer name=\"c\" copy=\"$ans\"><textInput'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "<answer name=\"c\" copy=\"$ans\"><textInput name=\"ti\"/><'
             - 'after step 1 (typeText): Error: "c.ti" does not resolve: notFound'
 ```
 
@@ -6582,12 +6572,6 @@ steps:
     - { do: typeMath, name: mj, value: "3", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0.5: true false false | 0.5: false true false" } }
-expectedFailures:
-    cells:
-        ref: "#3761"
-        reason: "a used award of credit 0.5 shows false"
-        fails:
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -6691,15 +6675,6 @@ steps:
     - { do: typeMath, name: mi2, value: y, expect: {} }
     - { do: typeMath, name: mi3, value: z, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1: true false false false false" }] } }
-expectedFailures:
-    cells:
-        ref: "#3761"
-        reason: "a matchPartial award that partly holds isn't awarded, nor one of credit 0 (#3718)"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 5 (typeMath): p shows"
-            - "after step 6 (submit): p shows"
-            - "after step 9 (submit): p shows"
 ```
 
 ```yaml case
@@ -6738,19 +6713,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1: true false false | 1 0.5 0.2 | 1 1 0.5" } }
     - { do: typeMath, name: mi, value: "0.5", expect: { shows: "[answer] 1: true false false | 1 0.5 0.2 | 1 1 0.5" } }
     - { do: submit, name: a, expect: { shows: "[answer] 0.5: false true false | 0 0.5 0.2 | 0 1 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3761"
-        reason: "an award has no creditAchieved, and a used award of credit 0.5 shows false"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$aw1.creditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$aw2.creditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$aw3.creditAchieved"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ### answer.choice-credit: a choice answer gives the credit of the choice chosen
@@ -7260,9 +7222,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"ans\" disableWrongChoices>'
-            - 'unexpected error cells-unknown-prop at "$cA.disabled"'
-            - 'unexpected error cells-unknown-prop at "$cB.disabled"'
-            - 'unexpected error cells-unknown-prop at "$cC.disabled"'
             - "after step 1 (submit): shows"
             - "after step 3 (submit): shows"
             - "after step 5 (submit): shows"
@@ -7306,8 +7265,6 @@ expectedFailures:
             - "after the load: shows"
             - 'no warning at "credit=\"abc\"'
             - 'unexpected error cells-bad-attribute-value at "<answer name=\"ans\" disableWrongChoices>'
-            - 'unexpected error cells-unknown-prop at "$cA.disabled"'
-            - 'unexpected error cells-unknown-prop at "$cB.disabled"'
             - 'after step 1 (choose): Error: "ans"'
 ```
 
@@ -8003,22 +7960,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1 2 true" } }
     - { do: typeMath, name: a, value: y, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1 2 true" } }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "disableAfterCorrect is cells-unsupported-attribute, and a later submission regrades"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - "after step 4 (submit): shows"
-            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - "after step 6 (submit): shows"
-            - 'after step 6 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
 ```
 
 ### answer.hand-graded: a hand-graded answer records what is submitted, for a person to grade

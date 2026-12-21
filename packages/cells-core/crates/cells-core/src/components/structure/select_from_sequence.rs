@@ -90,6 +90,7 @@ const DRAW_ON: DrawOn = DrawOn {
         attr::coprime,
     ],
     children: false,
+    resample: None,
 };
 
 /// `from`, `step` and `to` as the planner wires them: the attributes

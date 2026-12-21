@@ -35,6 +35,12 @@ pub(super) struct Compare {
     pub(super) error_in_exponents: bool,
     /// A blank matches a blank (`matchBlanks`, ANSWERS-1.9, VALUES-2.5).
     pub(super) match_blanks: bool,
+    /// Texts match without regard to case (`caseInsensitiveMatch`).
+    pub(super) case_insensitive: bool,
+    /// `simplifyOnCompare` is written as a literal level, not a
+    /// reference: only then does a content comparison simplify
+    /// ([`Compare::content_equals`]).
+    pub(super) simplify_literal: bool,
 }
 
 impl Default for Compare {
@@ -49,6 +55,8 @@ impl Default for Compare {
             error_is_absolute: false,
             error_in_exponents: false,
             match_blanks: false,
+            case_insensitive: false,
+            simplify_literal: true,
         }
     }
 }
@@ -86,6 +94,24 @@ impl Compare {
             simplify,
             expand,
             ..self.opts()
+        }
+    }
+
+    /// The equality in the engine of a submitted response with an
+    /// award's or answer's content, each side simplified and expanded as
+    /// `simplifyOnCompare` and `expandOnCompare` say (`boolean.symbolic-
+    /// equality`, `answer.compare-settings`), as a `<when>` simplifies
+    /// both sides of its `=`; else [`Compare::equals`].
+    pub(super) fn content_equals(&self) -> SymKind {
+        match self.post {
+            Post::Simplify | Post::Expand | Post::SimplifyExpand | Post::Level { .. }
+                if self.simplify_literal =>
+            {
+                SymKind::Compare {
+                    opts: self.pair_opts(),
+                }
+            }
+            _ => self.equals(),
         }
     }
 
@@ -418,7 +444,7 @@ impl<'a> Planning<'a> {
         // have different ids (`program::Typed`).
         let eq = wiring.hidden(Source::computed(
             OpSpec::Sym(SymKind::TextEquals {
-                case_insensitive: false,
+                case_insensitive: c.compare.case_insensitive,
                 exact: true,
             }),
             vec![a, b],
@@ -520,10 +546,11 @@ impl<'a> Planning<'a> {
         let syntactic = on("symbolicEquality");
         // How far each side is simplified first: full when bare or `true`,
         // or a level short of it (ADR 0095).
-        let simplify = match els
+        let simplify_attr = els
             .iter()
-            .find_map(|&el| self.rd.dast.attr(el, "simplifyOnCompare"))
-        {
+            .find_map(|&el| self.rd.dast.attr(el, "simplifyOnCompare"));
+        let simplify_literal = simplify_attr.is_none_or(|a| self.rd.attr_text(a).is_some());
+        let simplify = match simplify_attr {
             None => crate::program::Simplify::None,
             Some(a) => {
                 let text = self.rd.attr_text(a).unwrap_or_default();
@@ -565,6 +592,8 @@ impl<'a> Planning<'a> {
             unordered: on("unorderedCompare"),
             exact_positions: on("matchByExactPositions"),
             match_blanks: on("matchBlanks"),
+            case_insensitive: on("caseInsensitiveMatch"),
+            simplify_literal,
             post: match syntactic {
                 false => Post::None,
                 true => Post::of_level(simplify, on("expandOnCompare")),
@@ -800,7 +829,62 @@ impl<'t> CondParser<'t> {
     }
 
     fn or(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
-        self.chain(cp, wiring, "or", '|', OpSpec::Max, Self::and)
+        self.chain(cp, wiring, "or", '|', OpSpec::Max, Self::xor)
+    }
+
+    /// `a xor b` (#3211), between `or` and `and`: true when exactly one
+    /// holds. A boolean reference xor a literal is the reference, or its
+    /// `not` when the literal is true, so it runs backward (#3208); two
+    /// changeable operands don't (their comparison has no inverse).
+    fn xor(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
+        let start = self.pos;
+        let mut lhs = self.and(cp, wiring)?;
+        let mut lhs_span = start..self.pos;
+        while self.is_word("xor") {
+            self.pos += 1;
+            let rstart = self.pos;
+            let rhs = self.and(cp, wiring)?;
+            let rhs_span = rstart..self.pos;
+            let folded = match (self.lone(&lhs_span), self.lone(&rhs_span)) {
+                (Lone::Boolean(p), Lone::Literal(l)) | (Lone::Literal(l), Lone::Boolean(p)) => {
+                    let b = wiring.hidden(Source::reference(p));
+                    Some(if l {
+                        wiring.hidden(Source::computed(OpSpec::Not, vec![b]))
+                    } else {
+                        b
+                    })
+                }
+                _ => None,
+            };
+            lhs = match folded {
+                Some(port) => port,
+                None => {
+                    let a = wiring.hidden(Source::computed(OpSpec::Truthy, vec![lhs]));
+                    let b = wiring.hidden(Source::computed(OpSpec::Truthy, vec![rhs]));
+                    let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
+                    wiring.hidden(Source::computed(OpSpec::Not, vec![same]))
+                }
+            };
+            lhs_span = start..self.pos;
+        }
+        Ok(lhs)
+    }
+
+    /// What the tokens of `span` are alone: one boolean reference, a
+    /// literal `true` or `false`, or anything else.
+    fn lone(&self, span: &std::ops::Range<usize>) -> Lone {
+        match &self.toks[span.clone()] {
+            [Token::Cell(p)]
+                if self
+                    .kind_of(*p)
+                    .is_some_and(|k| k.kind == ValueKind::Boolean) =>
+            {
+                Lone::Boolean(*p)
+            }
+            [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Lone::Literal(true),
+            [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Lone::Literal(false),
+            _ => Lone::Other,
+        }
     }
 
     /// With `matchPartial`, the mean of its operands, how far they hold
@@ -1366,7 +1450,9 @@ fn is_condition_token(t: &Token) -> bool {
     match t {
         Token::Eq => true,
         Token::Op(c) => matches!(c, '<' | '>' | '!' | '&' | '|'),
-        Token::Ident(w) => matches!(w.as_str(), "and" | "or" | "not") || set_relation(w).is_some(),
+        Token::Ident(w) => {
+            matches!(w.as_str(), "and" | "or" | "xor" | "not") || set_relation(w).is_some()
+        }
         _ => false,
     }
 }
@@ -1411,4 +1497,11 @@ fn render_tokens(toks: &[Token]) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// What an operand of `xor` is alone ([`CondParser::lone`]).
+enum Lone {
+    Boolean(RefId),
+    Literal(bool),
+    Other,
 }

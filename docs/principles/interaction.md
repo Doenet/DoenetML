@@ -739,13 +739,6 @@ expectedFailures:
 name: "a disabled input bound to a fixed value only shows it: no warning"
 doenetML: <math name="m" fixed>1</math><mathInput name="mi" disabled>$m</mathInput>
 expect: { shows: "1 [1]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled isn't supported on <mathInput>: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$m</'
 ```
 
 ```yaml case
@@ -2590,16 +2583,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3211, #3208"
-        reason: "xor in an expression isn't read as an operator (#3211): x is false, a warning at $b and one at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0203 at "$b"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$b"'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$x</booleanInput>'
-            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$x</booleanInput>'
 ```
 
 ```yaml case
@@ -2637,13 +2620,6 @@ expectedFailures:
             - 'after the load: no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
             - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
             - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
-    cells:
-        ref: "#3178, #3211"
-        reason: "xor in an expression isn't read as an operator, a warning at $a"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "$a"'
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$a"'
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "$a"'
 ```
 
 ```yaml case
