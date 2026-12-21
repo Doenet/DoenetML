@@ -423,9 +423,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3913"
-        reason: "$s.means of no categories stops the core"
+        reason: "$s.means and $s.variances of no categories show a blank, as a list prop placed by a reference shows only its first entry; and nothing is shown between a and b"
         fails:
-            - "does not load: RuntimeError: unreachable: The cells core stopped"
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -448,10 +448,9 @@ expectedFailures:
             - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\"'
     cells:
         ref: "#3914"
-        reason: "no diagnostic"
+        reason: "no error for the missing numDraws, and no error box"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber name=\"s\"'
             - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\"'
 ```
 
