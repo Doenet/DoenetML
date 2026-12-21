@@ -262,10 +262,10 @@ steps:
       expect: { shows: "[3] [10] |«b»| 3 true" }
     - do: typeMath
       name: m
-      value: "4"
-      expect: { shows: "[3] [4] |«c»| 3 true" }
+      value: "0.01"
+      expect: { shows: "[3] [0.01] |«c»| 3 true" }
     - do: reload
-      expect: { shows: "[3] [4] |«c»| 3 true" }
+      expect: { shows: "[3] [0.01] |«c»| 3 true" }
 expectedFailures:
     cells:
         ref: "#3011"
