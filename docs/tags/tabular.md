@@ -474,6 +474,7 @@ expectedFailures:
 name: a colNum that names no column places nothing, and the next lands one past it
 doenetML: |
     <tabular name="t">
+      <column/>
       <column colNum="0" hAlign="end"/>
       <column hAlign="center"/>
       <column colNum="-2" hAlign="end"/>
@@ -595,6 +596,7 @@ expectedFailures:
 name: a colNum that names no column draws nothing, and two columns at one column are drawn merged
 doenetML: |
     <tabular name="t">
+      <column/>
       <column colNum="0" hAlign="end"/>
       <column hAlign="center"/>
       <column colNum="-2" hAlign="end"/>
