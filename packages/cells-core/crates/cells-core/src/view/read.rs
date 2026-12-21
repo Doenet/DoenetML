@@ -257,13 +257,6 @@ fn copied_row(doc: &Document, c: CompIdx) -> Option<CompIdx> {
     (source != c).then_some(source)
 }
 
-/// Whether `c` is hidden by its `hide`: the nearest of it and its
-/// referents whose `hide` cell is given (not NaN) says, so an extend of a
-/// hidden value is hidden unless it says `hide="false"` (ADR 0071); one
-/// made from its referent's value, of another type, is shown wherever it
-/// is (INHERITANCE-1.5). A collect's copy is hidden when the collect's
-/// `hide` is true; its `hide="false"` doesn't reveal a hidden source
-/// (INHERITANCE-1.5).
 /// `c`'s `hide`, read: None when it has no `hide` cell, NaN when it is
 /// the dead cell no element writes, which the core does not compute and is
 /// not given (ADR 0071's amendment of 2026-12-17).
@@ -272,6 +265,13 @@ fn live_hide(r: &mut Reader<'_>, c: CompIdx) -> Option<f64> {
     Some(if r.doc.is_live(cell) { r.cell(cell) } else { f64::NAN })
 }
 
+/// Whether `c` is hidden by its `hide`: the nearest of it and its
+/// referents whose `hide` cell is given (not NaN) says, so an extend of a
+/// hidden value is hidden unless it says `hide="false"` (ADR 0071); one
+/// made from its referent's value, of another type, is shown wherever it
+/// is (INHERITANCE-1.5). A collect's copy is hidden when the collect's
+/// `hide` is true; its `hide="false"` doesn't reveal a hidden source
+/// (INHERITANCE-1.5).
 pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let doc = r.doc;
     if let Some(p) = doc.parent(c)
