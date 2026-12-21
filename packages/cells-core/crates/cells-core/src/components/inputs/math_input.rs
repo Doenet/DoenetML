@@ -48,8 +48,8 @@ component! {
         immediateBase: by_planner { private, written_by_action },
         // Whether a student entered a value, and whether they typed
         // (ADR 0094).
-        valueChanged: by_planner { interactive },
-        immediateValueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
+        immediateValueChanged: by_planner { interactive, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         // Its value's entries, as a math's (#2996): a tuple's first,
@@ -341,10 +341,7 @@ fn planned(wiring: &mut ElemWiring, value: Wire, expr: Wire) {
         vec![at.immediateBase, at.expr],
     ));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, current, 1.0));
-    let mut entry = |k: f64| {
-        let k = wiring.hidden_wire(Wire::constant(k));
-        Wire::computed(OpSpec::Sym(SymKind::Entry), vec![at.expr, k])
-    };
+    let entry = |k: f64| Wire::from(Source::computed_k(OpSpec::Sym(SymKind::Entry), at.expr, k));
     let (x, y, z) = (entry(1.0), entry(2.0), entry(3.0));
     // A list's items, none when it is blank.
     let count = wiring.hidden(Source::computed(

@@ -36,7 +36,6 @@
 
 # Every public property and attribute of the shared tags: a name no tag has,
 *@addControls                      #2866
-*@additionalFunctionNames          #2866
 *@allowedErrorInNumbers            #2866
 *@allowedErrorIsAbsolute           #2866
 *@alwaysVisible                    #2866
@@ -71,7 +70,6 @@
 *@feedbackText                     #2866
 *@for                              #2866
 *@forObject                        #2866
-*@hideNaN                          #2866
 *@hideOffGraphIndicator            #2866
 *@hideOffGraphIndicators           #2866
 *@imageName                        #2866
@@ -102,17 +100,11 @@
 *@originalUrl                      #2866
 *@periodic                         #2866
 *@position                         #2866
-*@prefillLatex                     #2866
-*@preSelect                        #2866
-*@preselectChoice                  #2866
 *@preserveCase                     #2866
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
-*@removedFunctionNames             #2866
-*@removeStrings                    #2866
 *@renderAsMath                     #2866
 *@renderMode                       #2866
-*@resetFunctionNames               #2866
 *@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
 *@showControls                     #2866
@@ -170,7 +162,6 @@
 *.cells                            #2866
 *.characters                       #2866
 *.choiceMaths                      #2866
-*.choiceTexts                      #2866
 *.chooseReflexAngle                #2866
 *.circumRadius                     #2866
 *.closed                           #2866
@@ -305,7 +296,6 @@
 *.numAwardsCredited                #2866
 *.number                           #2866
 *.numCharacters                    #2866
-*.numChoices                       #2866
 *.numComponents                    #2866
 *.numCurvatureChangePoints         #2866
 *.numDerivatives                   #2866
@@ -1409,8 +1399,6 @@ math.y                             #2866
 mathInput@anchor                   #2866
 mathInput@draggable                #2866
 mathInput@format                   #2866
-mathInput@functionSymbols          #2866
-mathInput@parseScientificNotation  #2866
 mathInput@positionFromAnchor       #2866
 mathInput.avoidScientificNotation  #2866
 mathInput.displayDecimals          #2866
@@ -1426,8 +1414,6 @@ mathInput.prefill                  #2866
 mathInput.rows                     #2866
 mathInput.styleNumber              #2866
 mathInput.text                     #2866
-mathInput.x                        #2866
-mathInput.y                        #2866
 matrix@assumptions                 #2866
 matrix@createIntervals             #2866
 matrix@createVectors               #2866

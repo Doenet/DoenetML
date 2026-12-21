@@ -38,8 +38,8 @@ component! {
         // string id), which `updateImmediateValue` writes.
         immediateEdit: by_planner { private, text, written_by_action },
         immediateBase: by_planner { private, written_by_action },
-        valueChanged: by_planner { interactive },
-        immediateValueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
+        immediateValueChanged: by_planner { interactive, boolean },
         // Where the results panel sits, and which tab opens first, as the
         // current core reads them (lower-cased, the first when invalid).
         resultsLocation: choice(&["bottom", "start", "end"]) { rendered },

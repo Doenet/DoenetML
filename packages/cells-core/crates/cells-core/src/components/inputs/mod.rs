@@ -125,7 +125,7 @@ pub mod boolean_input {
             value: children { attribute: prefill, bind: bindValueTo, interactive, rendered },
             // Whether a student changed it: the bridge writes 1 with a
             // student's write (ADR 0094).
-            valueChanged: by_planner { interactive },
+            valueChanged: by_planner { interactive, boolean },
             // Where its label sits (ADR 0089).
             labelPosition: choice(crate::components::BOOLEAN_INPUT_LABEL_POSITIONS) { rendered },
         }
@@ -209,6 +209,9 @@ pub mod choice {
         }
         attributes {
             credit: Value,
+            // Whether its choice input starts with it chosen (#2995), read
+            // by the input.
+            preSelect: Bool(false),
         }
         params { SELECTED_RANK }
         planner: Plan(plan),

@@ -37,8 +37,8 @@ component! {
         immediateBase: by_planner { private, written_by_action },
         // Whether a student entered a value, and whether they typed
         // (ADR 0094).
-        valueChanged: by_planner { interactive },
-        immediateValueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
+        immediateValueChanged: by_planner { interactive, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
     }

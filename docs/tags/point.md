@@ -1750,14 +1750,9 @@ expectedFailures:
         ref: "#3010"
         reason: "a labelPosition given by a reference stays the default; preselectChoice is an unsupported attribute (#2995)"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
             - "after step 2 (choose): renders P: labelPosition"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
             - "after step 3 (choose): renders P: labelPosition"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
             - "after step 4 (choose): renders P: labelPosition"
-            - 'after step 4 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
 ```
 
 ## Drawing

@@ -193,7 +193,7 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
     if r.num(c, "selectMultiple") == 1.0 {
         let cells = list_cells(r.doc, c).to_vec();
-        if cells.len() != 3 * n {
+        if cells.len() < 3 * n {
             return Vec::new();
         }
         let count = r.num(c, "numSelectedIndices");
@@ -430,7 +430,7 @@ pub(crate) fn shown_items(
     };
     let n = items.len();
     let cells = list_cells(doc, c);
-    if n == 0 || cells.len() != 3 * n {
+    if n == 0 || cells.len() < 3 * n {
         return Some(items);
     }
     let shown: Vec<Option<CompIdx>> = cells
