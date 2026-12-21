@@ -4121,7 +4121,7 @@ steps:
               - { ref: "$c[2].fixed", value: false }
 expectedFailures:
     js:
-        ref: "#2569"
+        ref: "#3882"
         reason: "the collect's fixed overrides the fixed=\"false\" the source writes"
         fails:
             - "after step 1 (setBoolean): $c[2].fixed is"

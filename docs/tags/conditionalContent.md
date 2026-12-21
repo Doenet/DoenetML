@@ -304,7 +304,7 @@ steps:
       expect: { shows: "[x] a: mouse b: mouse b1: mouse mouse c: mouse mouse" }
 expectedFailures:
     cells:
-        ref: "#3015"
+        ref: "#3881"
         reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
         fails:
             - "after the load: shows"
@@ -361,7 +361,7 @@ steps:
       expect: { shows: "[3] Name? [Fred] Name? [Fred] Again: Fred" }
 expectedFailures:
     cells:
-        ref: "#3015"
+        ref: "#3881"
         reason: "an extend of a <conditionalContent> is refused, so its input can't be found"
         fails:
             - "after the load: shows"
@@ -400,7 +400,7 @@ steps:
       expect: { shows: "[true] [answer] [answer] 1 true" }
 expectedFailures:
     cells:
-        ref: "#3015"
+        ref: "#3881"
         reason: "an extend of a <conditionalContent> is refused, so its answer can't be found"
         fails:
             - "after the load: shows"
@@ -439,7 +439,7 @@ steps:
               - { level: error, marks: $cc3.c, code: doenet-e0093 }
 expectedFailures:
     cells:
-        ref: "#3015"
+        ref: "#3881"
         reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
         fails:
             - "after the load: shows"
@@ -489,7 +489,7 @@ expectedFailures:
             - 'after step 1 (typeMath): no error at "$cc2.d"'
             - 'after step 1 (typeMath): unexpected warning doenet-w0191 at "$cc2.d"'
     cells:
-        ref: "#3015"
+        ref: "#3881"
         reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
         fails:
             - "after the load: shows"

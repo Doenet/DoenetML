@@ -601,7 +601,7 @@ steps:
               - { ref: "$g3.c[1]", value: "(5,6)" }
 expectedFailures:
     cells:
-        ref: "#3015"
+        ref: "#3868"
         reason: "an extend of a container holding a collect is refused"
         fails:
             - "after the load: shows"
