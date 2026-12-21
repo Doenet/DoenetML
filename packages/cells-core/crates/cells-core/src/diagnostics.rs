@@ -251,6 +251,10 @@ impl Error {
             UndeclaredModuleAttribute { .. } => "doenet-e0004",
             // extend-module-attribute
             ExtendModuleAttribute { .. } => "doenet-e0060",
+            // extend-choice-input-choices
+            ExtendChoiceInputChoices { .. } => "doenet-e0058",
+            // extend-choice-input-shuffle-order
+            ExtendChoiceInputShuffleOrder { .. } => "doenet-e0059",
             // module-attribute-refers-to-itself
             ModuleAttributeReadsItself { .. } => "doenet-e0055",
             DuplicateName(_) => "cells-duplicate-name",

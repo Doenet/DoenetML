@@ -1903,7 +1903,9 @@ mod tests {
         // read-once declaration (REFERENCES-1.7) renamed `last_child` and
         // `last_child_text` to `kept_child` and `kept_child_text`, and added
         // `supersedes` and `superseded_ref`, which a matrix reads its one
-        // `<math>` through.
+        // `<math>` through. REFERENCES-1.9 added `extend_shown` and
+        // `writes_child`: what a choice input's extend can't write, choices
+        // of its own and `shuffleOrder`.
         const PLAN_CTX_METHODS: usize = 83;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();

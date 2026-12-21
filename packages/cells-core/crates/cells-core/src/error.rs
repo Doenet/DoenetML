@@ -45,6 +45,25 @@ pub enum Error {
         /// The declared attribute the extend writes.
         attr: String,
     },
+    /// An `extend` of a `<choiceInput>` writes choices of its own: it
+    /// shares its selection with its referent, which has no such choice
+    /// (REFERENCES-1.9).
+    #[error(
+        "choices written inside an extend of '{referent}' would be new choices, but an extend shares its selection with '{referent}', which has no such choice; to offer more choices, use copy"
+    )]
+    ExtendChoiceInputChoices {
+        /// The referent, as written.
+        referent: String,
+    },
+    /// An `extend` of a `<choiceInput>` writes `shuffleOrder`: it counts
+    /// its choices in the order its referent shows them (REFERENCES-1.9).
+    #[error(
+        "an extend of '{referent}' shares its selection with it, which counts the choices in the order '{referent}' shows them, so it can't change shuffleOrder; to show the choices in a different order, use copy"
+    )]
+    ExtendChoiceInputShuffleOrder {
+        /// The referent, as written.
+        referent: String,
+    },
     /// A `<module>`, or a copy of one, writes an attribute that is neither
     /// one of its own nor one its `<moduleAttributes>` declares
     /// (DIAGNOSTICS-2.8, ADR 0117).
