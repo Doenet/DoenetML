@@ -701,3 +701,23 @@ fn a_copy_of_a_prop_shows_by_its_owners_settings() {
     // A reference to the prop in text likewise.
     assert_eq!(text("r"), "1234.6; (12.35, 0.1235); 1234.57");
 }
+
+/// An extend of an action is a new button (ACTIONS-2.2): what presses its
+/// referent does not press it, whether it writes nothing of its own or
+/// something; a click on it acts.
+#[test]
+fn an_extend_of_an_action_takes_no_trigger() {
+    for own in ["", " name=\"x\" disabled=\"false\""] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"><label>b</label></booleanInput><number name="n">1</number>
+<updateValue name="uv" triggerWhen="$b" target="$n" newValue="$n+1"><label>u</label></updateValue>
+<updateValue name="uv2" extend="$uv"{own}><label>v</label></updateValue>"#
+        ))
+        .unwrap();
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(v(&doc, "n", "value"), 2.0, "{own}");
+        let uv2 = doc.resolve_path("uv2").unwrap();
+        doc.act(uv2, "trigger", &[]);
+        assert_eq!(v(&doc, "n", "value"), 3.0, "{own}");
+    }
+}

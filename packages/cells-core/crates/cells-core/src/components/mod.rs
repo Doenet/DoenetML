@@ -1850,7 +1850,9 @@ mod tests {
         // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4).
         // `error_not_boxing` reports an attribute in error on an element
         // made without it (DIAGNOSTICS-2.8: `<math simplify="banana">`).
-        const PLAN_CTX_METHODS: usize = 82;
+        // `referent_rounding` reads the digits a number reference's
+        // source shows, which its text keeps (VALUES-2.1).
+        const PLAN_CTX_METHODS: usize = 83;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

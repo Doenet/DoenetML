@@ -102,7 +102,7 @@ fn measure(
 
 /// Plans an angle from its `radians`, its `degrees`, its children (a
 /// measure in radians), or its three `through` points; with fewer points
-/// and no measure it is a right angle, as in the current core.
+/// and no measure nothing gives its measure, which is a blank (VALUES-2.3).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
@@ -159,14 +159,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let [radians] = ElemWiring::vector([at.radians], VecOp::AngleAt { reflex }, args);
         (false, radians, None)
     } else {
-        // The current core puts the missing third point a right angle
-        // from the first ray.
-        let right = if reflex == Reflex::Always {
-            1.5 * PI
-        } else {
-            PI / 2.0
-        };
-        (false, Wire::constant(right), None)
+        // Nothing gives the measure: a blank (VALUES-2.3), where the
+        // current core puts the missing third point a right angle from the
+        // first ray.
+        (
+            false,
+            Source::constant(crate::program::MISSING).into(),
+            None,
+        )
     };
     // The other unit's expression: the engine's conversion, simplified.
     let (own_expr, other_expr) = match expr {

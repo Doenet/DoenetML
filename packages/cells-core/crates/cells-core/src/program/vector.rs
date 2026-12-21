@@ -2102,10 +2102,12 @@ fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
 }
 
 /// The input position of the active branch of a `Choose` over `n`
-/// branches, from its choice cell's value: an integer from 1 to `n`. Any
-/// other value chooses none; an index is never rounded (ADR 0041).
+/// branches, from its choice cell's value rounded (NAMES-1.3: an index is
+/// read live, and rounded, `2.6` the third): from 1 to `n`. Any other
+/// value chooses none.
 fn active_branch(choice: f64, n: u8) -> Option<usize> {
-    (choice >= 1.0 && choice <= n as f64 && choice.fract() == 0.0).then_some(choice as usize)
+    let choice = choice.round();
+    (choice >= 1.0 && choice <= n as f64).then_some(choice as usize)
 }
 
 impl VecOp {
@@ -2676,9 +2678,10 @@ impl VecOp {
                     .count() as f64;
             }
             VecOp::SequenceEntry { n_exclude } => {
-                let k = inp[0];
+                // An index is read rounded (NAMES-1.3).
+                let k = inp[0].round();
                 let ex = &inp[4..4 + n_exclude as usize];
-                out[0] = if k >= 1.0 && k.fract() == 0.0 && k <= MAX_SEQUENCE as f64 {
+                out[0] = if k >= 1.0 && k <= MAX_SEQUENCE as f64 {
                     sequence_values(inp[1], inp[2], inp[3], ex)
                         .nth(k as usize - 1)
                         .unwrap_or(crate::program::MISSING)

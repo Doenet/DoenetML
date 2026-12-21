@@ -3,7 +3,7 @@
 //! starting from x's state.
 
 mod common;
-use common::{move_point, set, v};
+use common::{move_point, set, type_into, v};
 
 use cells_core::DiagnosticKind;
 use cells_core::testing::test_utils::{load, load_with_seed};
@@ -686,4 +686,52 @@ fn a_copy_of_an_extended_container_takes_the_chains_attributes() {
             "{kind}"
         );
     }
+}
+
+/// A copy reached through a path (it sits in a case or an iteration, its
+/// referent outside) takes the referent's math text when it is text
+/// alone, `(1, 2)`, which reads the same from any template; and a copy
+/// with state shown later starts where the reader left the referent
+/// (COPIES-1.2).
+#[test]
+fn a_copy_through_a_path_takes_text_children() {
+    for (kind, expect) in [
+        ("copy", (1.0, 2.0)),
+        ("copyWithState", (7.0, 8.0)),
+        ("extend", (7.0, 8.0)),
+    ] {
+        let mut doc = load(&format!(
+            r#"<graph><point name="P">(1,2)</point></graph>
+<booleanInput name="b"><label>b</label></booleanInput>
+<conditionalContent condition="$b"><graph><point name="Q" {kind}="$P"/></graph></conditionalContent>
+<repeatForSequence name="r" length="1"><graph><point name="R" copy="$P"/></graph></repeatForSequence>"#
+        ))
+        .unwrap();
+        no_errors(&doc);
+        assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), (1.0, 2.0), "{kind}");
+        assert_eq!((v(&doc, "r[1].R", "x"), v(&doc, "r[1].R", "y")), (1.0, 2.0));
+        move_point(&mut doc, "P", 7.0, 8.0);
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), expect, "{kind}");
+    }
+}
+
+/// A copy with state of a math input, shown after the reader typed in
+/// its referent, starts from what was typed (COPIES-1.2): the typed
+/// expression is state a copy seeds, as a number input's value is.
+#[test]
+fn a_copy_with_state_of_a_math_input_takes_what_was_typed() {
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="1"><label>mi</label></mathInput>
+<booleanInput name="b"><label>b</label></booleanInput>
+<conditionalContent condition="$b"><mathInput name="m2" copyWithState="$mi"><label>m2</label></mathInput></conditionalContent>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    type_into(&mut doc, "mi", "5");
+    assert_eq!(v(&doc, "m2", "value"), 1.0);
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(v(&doc, "m2", "value"), 5.0);
+    type_into(&mut doc, "mi", "6");
+    assert_eq!(v(&doc, "m2", "value"), 5.0);
 }

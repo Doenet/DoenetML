@@ -157,6 +157,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
+    // What gives the expression, which a copy then shares, and a copy
+    // with state seeds (ADR 0056).
+    let given = if attrs.prefill.is_some() {
+        GivenId::Attr(attr::prefill, 0)
+    } else {
+        GivenId::Children(0)
+    };
     let text_of = attrs.prefill.unwrap_or(attrs.children);
     let bound = matches!(value, Source::Flow(Flow::Alias(_))) || text_of.references > 0;
     if bound {
@@ -196,7 +203,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     planned(
         &mut wiring,
         evaluated().into(),
-        Source::Leaf(Leaf::given_math(tree)).into(),
+        Wire::given_math(given, tree),
     );
     Ok(wiring)
 }

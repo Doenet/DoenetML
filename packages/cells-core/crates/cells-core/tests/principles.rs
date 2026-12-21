@@ -468,7 +468,8 @@ fn references_2_2_a_text_shows_a_value_of_another_type() {
 /// REFERENCES-2.2, VALUES-1.4: a list's entry of another type than its entries is
 /// converted where the principles allow (a text list shows a number, a
 /// boolean or a math), a type mix where a boolean meets a number or a
-/// number or a text meets a boolean, and refused where a text would be
+/// number or a text meets a boolean (false in a list of booleans, as a
+/// boolean is never blank, VALUES-1.3), and refused where a text would be
 /// read as a number, as `<number>$t</number>` is: never a string id read
 /// as a number, or a number as a string id.
 #[test]
@@ -485,7 +486,7 @@ fn references_2_2_d47_d68_a_list_entry_of_another_type() {
     assert_eq!(text(&doc, "tl"), "3, true, x, 4, hi");
     assert_eq!(text(&doc, "nl"), "＿, ＿, 2");
     assert_eq!(text(&doc, "ml"), "＿, 2");
-    assert_eq!(text(&doc, "bl"), "true, ＿, ＿, ＿, true");
+    assert_eq!(text(&doc, "bl"), "true, false, false, false, true");
     assert_eq!(warned(&doc, "doenet-w0203"), 6);
 }
 

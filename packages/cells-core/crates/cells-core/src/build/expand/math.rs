@@ -3,6 +3,7 @@
 //! and whether a component's `expr` is a math cell at all.
 
 use super::*;
+use crate::compile::ir::expr::{Bracketed, LeafShape, splice_lists};
 
 /// Expand, math: a math's source per instance, numeric (lowered to operators
 /// over slots) or symbolic (an `Instantiate` over its leaves).
@@ -189,16 +190,25 @@ impl<'c> Builder<'c> {
             }
             Tree::Cell { cell: slot, math }
         };
-        t.try_expand_leaves(&mut |plan, _| {
+        // Whether a list in brackets is among the leaves (LISTS-2.9).
+        let mut bracketed = false;
+        let tree: Tree<SlotId> = t.try_expand_leaves(&mut |plan, _| -> Result<Tree<SlotId>> {
             let Some(&shape) = self.compiled.plans.leaf_shapes.get(&plan) else {
                 let (slot, math) = self.leaf_slot(plan, scope)?;
                 return Ok(bound(slot, math));
             };
+            if let LeafShape::List { bracket, .. } = shape {
+                bracketed |= bracket != Bracketed::None;
+            }
             let mut slots = self.math_refs(plan, scope)?;
             slots.truncate(shape.cells_read(slots.len()));
             // A reference that names nothing, or a list of none, is the
-            // missing value: the blank.
+            // missing value: the blank; but in brackets, what they make
+            // of no items.
             if slots.iter().all(|&s| Some(s) == self.missing) {
+                if let Some(tree) = shape.empty() {
+                    return Ok(tree);
+                }
                 let missing = self.missing_slot();
                 return Ok(bound(missing, false));
             }
@@ -216,7 +226,23 @@ impl<'c> Builder<'c> {
                     bound(missing, false)
                 }
             })
-        })
+        })?;
+        if !bracketed {
+            return Ok(tree);
+        }
+        let missing = self.missing_slot();
+        let used = std::cell::Cell::new(false);
+        let tree = splice_lists(tree, &|| {
+            used.set(true);
+            Tree::Cell {
+                cell: missing,
+                math: false,
+            }
+        });
+        if used.get() && !leaves.contains(&missing) {
+            leaves.push(missing);
+        }
+        Ok(tree)
     }
 
     /// The slots a `$ref` inside symbolic math names when it names a value
