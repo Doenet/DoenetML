@@ -27,7 +27,7 @@ component! {
         "rightHandSide" => MathKind::Math => .roles(&[crate::components::Role::RightHandSide])
             .settle(Settle::FromMathText(right_hand_side_settled)),
     }
-    flags: [copyable],
+    flags: [copyable, warns_at_dangling_operator],
     text: Math(expr, value),
     settle: FromMathText(settled_type),
     extend_value: Expr(extended),

@@ -45,6 +45,18 @@ pub enum Error {
         /// The declared attribute the extend writes.
         attr: String,
     },
+    /// An `extend` of a value writes children: the value is made from its
+    /// content, so new content would make a different value, which an
+    /// extend, the same thing again, can't be (REFERENCES-1.9).
+    #[error(
+        "this extend of '{referent}' has content of its own, but an extend is the same <{tag}> again, and one made with other content would be another; remove the content, or use copy to make a new <{tag}> from '{referent}'"
+    )]
+    ExtendChildrenChangeContent {
+        /// The referent, as written.
+        referent: String,
+        /// The extend's tag.
+        tag: String,
+    },
     /// A `<module>`, or a copy of one, writes an attribute that is neither
     /// one of its own nor one its `<moduleAttributes>` declares
     /// (DIAGNOSTICS-2.8, ADR 0117).
