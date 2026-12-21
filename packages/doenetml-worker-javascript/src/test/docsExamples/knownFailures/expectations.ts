@@ -1595,12 +1595,9 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/vector.mdx#a1435fd05c": {
-            ref: "#3292, #2985, #2982",
-            reason: "fixLocation isn't sent to the renderer, and applyStyleToLabel and hide are refused",
-            fails: [
-                "after the load: renders vectorA: movable is",
-                "unexpected error cells-unsupported-attribute at",
-            ],
+            ref: "#2982",
+            reason: "hide is refused",
+            fails: ["unexpected error cells-unsupported-attribute at"],
         },
         "reference/vector.mdx#106a55f661": {
             ref: "#2989",

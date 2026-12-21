@@ -380,7 +380,7 @@ pub mod number {
     component! {
         /// `<number>`.
         tags: ["number"],
-        flags: [copyable],
+        flags: [copyable, warns_at_blank_content],
         roles: [Index, Value],
         value: Number,
         props {

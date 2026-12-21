@@ -7,7 +7,7 @@
  */
 import type { DoenetCore } from "../src";
 import type { CellsDocument } from "../src/cells/document";
-import { actionResponse } from "../src/cells/session";
+import { actionResponse } from "../../doenetml-worker/src/cells/session";
 
 export function loadAsViewer(core: DoenetCore, source: string): any {
     const doc = core.createDocument() as unknown as CellsDocument;

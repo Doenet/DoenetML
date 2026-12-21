@@ -850,12 +850,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<math>/</math>"'
             - 'after the load: no warning at "<math>-</math>"'
-    cells:
-        ref: "#3509"
-        reason: "no warning at a math written that doesn't parse"
-        fails:
-            - 'after the load: no warning at "<math>/</math>"'
-            - 'after the load: no warning at "<math>-</math>"'
 ```
 
 ```yaml case
