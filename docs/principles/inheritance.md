@@ -1007,7 +1007,8 @@ Nothing else about it changes:
 
 **Exceptions.** `hide="false"` inside a hidden container: INHERITANCE-1.5. Through a reference:
 INHERITANCE-2.4. Read inside a value: VALUES-2.2. A list's entries: LISTS-1.5, LISTS-2.7. A
-`hide` that reads a value, and a reader's change to it: ATTRIBUTES-1.2 to ATTRIBUTES-2.4.
+`hide` that reads a value: ATTRIBUTES-1.2, ATTRIBUTES-1.3. A reader's change to `hide`:
+ATTRIBUTES-2.1 to ATTRIBUTES-2.4.
 
 **Why.** An author hides something to keep it off the page, not to change what it is: a hidden
 value still feeds what reads it, and hiding a part of an activity for a while shouldn't cost the
