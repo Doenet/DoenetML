@@ -1,11 +1,10 @@
 import React from "react";
 import { DoenetMLFlags } from "../DoenetML";
-import { useAppDispatch, useAppSelector } from "../state/hooks";
-import { dastActions, errorsSelector } from "../state/redux-slices/dast";
+import { useAppDispatch, useAppStore } from "../state/hooks";
+import { dastActions } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
 import { globalActions } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
-import { setHost } from "../host";
 import type { HostSettings } from "../host";
 
 export function PageViewer({
@@ -20,19 +19,35 @@ export function PageViewer({
     darkMode: string;
     /** The attempt to load; the document reloads when it names another. */
     attempt?: Attempt;
-    /** The host's attempt and callbacks; the latest are used. */
+    /** The host's attempt and callbacks; the latest are used. They are
+     * kept beside this document's store, so another document on the page
+     * has its own. */
     host?: HostSettings;
 }) {
+    const store = useAppStore();
     if (host) {
-        setHost(host);
+        store.instance.host = host;
     }
     const dispatch = useAppDispatch();
-    const errors = useAppSelector(errorsSelector);
-    const isInErrorState = errors.length > 0;
 
+    // The theme: the host's when it names one (the editor passes the one
+    // it resolved from its own `darkMode`), and otherwise the system's,
+    // followed as it changes.
     React.useEffect(() => {
-        dispatch(globalActions.watchForDarkModePreferenceChange());
-    }, []);
+        if (darkMode === "dark" || darkMode === "light") {
+            dispatch(globalActions.setDarkMode(darkMode === "dark"));
+            return;
+        }
+        if (typeof window === "undefined" || !window.matchMedia) {
+            return;
+        }
+        const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+        const listener = () =>
+            dispatch(globalActions.setDarkMode(mediaQuery.matches));
+        mediaQuery.addEventListener("change", listener);
+        listener();
+        return () => mediaQuery.removeEventListener("change", listener);
+    }, [darkMode, dispatch]);
 
     const flagsKey = JSON.stringify(flags);
     // The saved state is read when the attempt loads, so a new one alone
@@ -53,10 +68,9 @@ export function PageViewer({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [source, flagsKey, attemptKey]);
 
-    if (isInErrorState) {
-        return `Error: ${JSON.stringify(errors)}`;
-    }
-
-    // Render the document element
+    // The document is rendered whatever the parser found in its source:
+    // the cells core shows a syntax error as a box where it is, beside the
+    // content around it (its ADR 0096), and a warning (a deprecation, an
+    // attribute's case) goes to the diagnostics, not over the document.
     return <Element id={0} ancestors="" annotation="original" />;
 }

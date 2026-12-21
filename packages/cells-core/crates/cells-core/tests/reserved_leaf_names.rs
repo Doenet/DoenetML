@@ -21,6 +21,10 @@ fn a_word_spelled_as_a_leaf_is_refused_where_it_is_written() {
         "<number name=\"a\">2</number><math name=\"m\">$a + cellN0</math>",
         "<math name=\"m\" format=\"latex\">\\frac{cellM1}{2}</math>",
         "<point name=\"p\">(cellN0, 1)</point>",
+        // After a letter the parser splits off (found by the fuzzer: the
+        // build indexed a reference the math did not have).
+        "<math name=\"m\">lωcellN1</math>",
+        "<math name=\"m\">xcellN0</math>",
     ] {
         let codes = codes(source);
         assert!(codes.contains(&"cells-bad-math"), "{source}: {codes:?}");

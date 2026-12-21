@@ -405,6 +405,8 @@ pub(super) const fn definition(
             collapsible: false,
             derived_items: false,
             warns_when_dropped: false,
+            warns_at_dangling_operator: false,
+            warns_at_blank_content: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -711,6 +713,18 @@ impl ComponentDef {
     }
     pub(super) const fn collapsible(mut self) -> Self {
         self.flags.collapsible = true;
+        self
+    }
+    /// Its written text warns at a dangling operator
+    /// ([`super::Flags::warns_at_dangling_operator`]).
+    pub(super) const fn warns_at_dangling_operator(mut self) -> Self {
+        self.flags.warns_at_dangling_operator = true;
+        self
+    }
+    /// A blank in the math written as its content warns
+    /// ([`super::Flags::warns_at_blank_content`]).
+    pub(super) const fn warns_at_blank_content(mut self) -> Self {
+        self.flags.warns_at_blank_content = true;
         self
     }
     /// A press whose write is dropped warns ([`super::Flags::warns_when_dropped`]).

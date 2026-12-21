@@ -7,10 +7,11 @@
 import {
     cellsCoreGeneration,
     cellsCoreMemory,
+    type CellsWasmInput,
     initCellsCore,
     resetCellsCore,
     takeCellsPanicMessage,
-} from "../../../doenetml-worker/src/cells/loadCellsCore";
+} from "./bridge/loadCellsCore";
 
 /** What a document needs of the instantiated core. */
 export type CellsCoreHandle = {
@@ -28,7 +29,7 @@ export type CellsCoreHandle = {
 /** Instantiate the cells core, once per thread, from `wasm` (its bytes or
  * a compiled module), else fetched from beside the script. */
 export async function cellsCoreHandle(
-    wasm?: BufferSource | WebAssembly.Module,
+    wasm?: CellsWasmInput | (() => Promise<CellsWasmInput>),
 ): Promise<CellsCoreHandle> {
     const first = await initCellsCore(wasm);
     return {

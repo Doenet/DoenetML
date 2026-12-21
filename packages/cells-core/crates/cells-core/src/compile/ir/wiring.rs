@@ -538,7 +538,9 @@ impl ElemWiring {
     /// A hidden port planned as `source`.
     pub(crate) fn hidden(&mut self, source: Source) -> Port {
         self.props.push(Some(source));
-        Port::table(self.props.len() - 1)
+        // Past the most an element holds, the element is refused once
+        // planned (`limits::MAX_PORTS`): no port past it is read.
+        Port::saturating(self.props.len() - 1)
     }
     /// Two hidden ports holding the `k`-th point of attribute `attr`, a
     /// literal coordinate a given leaf of it.

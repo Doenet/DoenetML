@@ -135,35 +135,30 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/samplePrimeNumbers.mdx#c8b95b3e4e": {
             ref: "#3011",
-            reason: "resample is refused, with a warning, and the button isn't drawn",
+            reason: "resample is refused, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/samplePrimeNumbers.mdx#a2f42f388a": {
             ref: "#3011",
-            reason: "resample is refused, with a warning, and the button isn't drawn",
+            reason: "resample is refused, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/samplePrimeNumbers.mdx#0c6de901f0": {
             ref: "#3011",
-            reason: "resample is refused, with a warning, and the button isn't drawn",
+            reason: "resample is refused, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/samplePrimeNumbers.mdx#cc9495e612": {
             ref: "#3011",
-            reason: "resample is refused, with a warning, and the button isn't drawn",
+            reason: "resample is refused, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
-                "after step 1 (click): shows",
                 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
@@ -174,25 +169,22 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/sampleMultivariateRandomNumber.mdx#ddfd36c50d": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
-                "after step 1 (click): shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\\"again\\"',
                 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\\"again\\"',
             ],
         },
         "reference/sampleMultivariateRandomNumber.mdx#51552e9d11": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction actionName=\\"resample\\" target=\\"$committee\\"',
             ],
         },
         "reference/sampleMultivariateRandomNumber.mdx#a4b3ebbbaa": {
             ref: "#3913, #3011",
-            reason: "$draw.means and $draw.variances show only their first entry, and the resample button isn't drawn, with a warning",
+            reason: "$draw.means and $draw.variances show only their first entry, and the resample button does nothing, with a warning",
             fails: [
                 "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction actionName=\\"resample\\" target=\\"$draw\\"',
@@ -205,107 +197,93 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/sampleRandomNumbers.mdx#cb19b54e4c": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
-                "after step 1 (click): shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\\"getNew\\"',
                 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\\"getNew\\"',
             ],
         },
         "reference/sampleRandomNumbers.mdx#d8f00edddb": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#14d4e72031": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#fb99df619b": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#9c8e6e74ee": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#3061483d49": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#73b6e9b178": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#6c284381df": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#f3d49bbe6d": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#63296ee7ed": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#db15f4c815": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#5e50956dac": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/sampleRandomNumbers.mdx#aae156a277": {
             ref: "#3011",
-            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            reason: "no resample action: the button does nothing, with a warning",
             fails: [
-                "after the load: shows",
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
@@ -1591,12 +1569,9 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/vector.mdx#a1435fd05c": {
-            ref: "#3292, #2985, #2982",
-            reason: "fixLocation isn't sent to the renderer, and applyStyleToLabel and hide are refused",
-            fails: [
-                "after the load: renders vectorA: movable is",
-                "unexpected error cells-unsupported-attribute at",
-            ],
+            ref: "#2982",
+            reason: "hide is refused",
+            fails: ["unexpected error cells-unsupported-attribute at"],
         },
         "reference/vector.mdx#106a55f661": {
             ref: "#2989",

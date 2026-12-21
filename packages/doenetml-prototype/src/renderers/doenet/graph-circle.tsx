@@ -17,14 +17,16 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
+import type { StyleProps } from "./jsxgraph/style";
 
 type CircleData = {
-    props: GraphLabelProps & {
-        numericalCenter: [number, number];
-        numericalRadius: number;
-        /** Its inside shaded. */
-        filled?: boolean;
-    };
+    props: GraphLabelProps &
+        StyleProps & {
+            numericalCenter: [number, number];
+            numericalRadius: number;
+            /** Its inside shaded. */
+            filled?: boolean;
+        };
 };
 
 /** A circle. Dragging it moves its center. */
@@ -73,6 +75,12 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node }) => {
             radius.current = r;
             refresh(circle);
         },
+        style: ({ circle }, { filled }) => ({
+            stroke: [circle],
+            fill: [circle],
+            filled: filled === true,
+            drag: [circle],
+        }),
         label: { of: (made) => made.circle, kind: "shape", color: LINE_COLOR },
     });
     return null;
