@@ -6,6 +6,7 @@ import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import { OrbitalBox, OrbitalRow, describeOrbitalBox } from "./orbital-diagram";
 import "./orbital-diagram.css";
+import { useT, type Translator } from "../../i18n";
 
 type OrbitalDiagramInputData = {
     props: InputLabelProps & {
@@ -22,14 +23,20 @@ type OrbitalDiagramInputData = {
 /** The buttons, each the action of its name, on the selected row (else the
  * top one) and the selected box (else the last one), as the current
  * viewer's. */
-const CONTROLS: [action: string, label: string][] = [
-    ["addRow", "Add Row"],
-    ["removeRow", "Remove Row"],
-    ["addBox", "Add Box"],
-    ["removeBox", "Remove Box"],
-    ["addUpArrow", "Add Up Arrow"],
-    ["addDownArrow", "Add Down Arrow"],
-    ["removeArrow", "Remove Arrow"],
+const CONTROLS: [action: string, label: (t: Translator) => string][] = [
+    ["addRow", (t) => t("orbital-add-row", undefined, "Add Row")],
+    ["removeRow", (t) => t("orbital-remove-row", undefined, "Remove Row")],
+    ["addBox", (t) => t("orbital-add-box", undefined, "Add Box")],
+    ["removeBox", (t) => t("orbital-remove-box", undefined, "Remove Box")],
+    ["addUpArrow", (t) => t("orbital-add-up-arrow", undefined, "Add Up Arrow")],
+    [
+        "addDownArrow",
+        (t) => t("orbital-add-down-arrow", undefined, "Add Down Arrow"),
+    ],
+    [
+        "removeArrow",
+        (t) => t("orbital-remove-arrow", undefined, "Remove Arrow"),
+    ],
 ];
 
 /**
@@ -42,6 +49,7 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
     node,
     htmlId,
 }) => {
+    const t = useT();
     const dispatch = useAppDispatch();
     const {
         label,
@@ -94,7 +102,7 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
                         className="orbital-control"
                         onClick={() => act(action)}
                     >
-                        {text}
+                        {text(t)}
                     </button>
                 ))}
             </div>
@@ -144,6 +152,7 @@ function InputRow({
     rename: (text: string) => void;
 }) {
     // What the student types shows at once; the core's label follows.
+    const t = useT();
     const [text, setText] = React.useState(row.orbitalText);
     React.useEffect(() => setText(row.orbitalText), [row.orbitalText]);
     return (
@@ -155,7 +164,11 @@ function InputRow({
                 type="text"
                 size={4}
                 value={text}
-                aria-label={`Label for row ${index}`}
+                aria-label={t(
+                    "orbital-row-label",
+                    { row: index },
+                    `Label for row ${index}`,
+                )}
                 onFocus={select}
                 onChange={(e) => {
                     setText(e.target.value);
@@ -169,7 +182,15 @@ function InputRow({
                     className={`orbital-input-box${
                         selectedBox === b + 1 ? " selected" : ""
                     }`}
-                    aria-label={`Row ${index}, box ${b + 1}: ${describeOrbitalBox(box)}`}
+                    aria-label={t(
+                        "orbital-box-label",
+                        {
+                            row: index,
+                            box: b + 1,
+                            contents: describeOrbitalBox(t, box),
+                        },
+                        `Row ${index}, box ${b + 1}: ${describeOrbitalBox(t, box)}`,
+                    )}
                     aria-pressed={selectedBox === b + 1}
                     onClick={(e) => {
                         e.stopPropagation();

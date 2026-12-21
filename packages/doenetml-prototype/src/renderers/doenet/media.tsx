@@ -2,6 +2,7 @@ import React from "react";
 import { BasicComponent } from "../types";
 import { useClickTarget } from "./_click-target";
 import "./media.css";
+import { useT } from "../../i18n";
 
 /** What an image and a video are laid out by in the flow (ADR 0078). */
 type MediaLayout = {
@@ -107,6 +108,7 @@ export const Video: BasicComponent<VideoData> = ({ node, htmlId }) => {
         width: widthCss(props.width),
         aspectRatio: String(props.aspectRatio || 16 / 9),
     };
+    const t = useT();
     const label = props.shortDescription || undefined;
     let player: React.ReactNode;
     if (props.youtube) {
@@ -115,7 +117,7 @@ export const Video: BasicComponent<VideoData> = ({ node, htmlId }) => {
                 id={htmlId}
                 style={style}
                 src={`https://www.youtube.com/embed/${encodeURIComponent(props.youtube)}`}
-                title={label ?? "Video"}
+                title={label ?? t("video-default-title", undefined, "Video")}
                 allow="fullscreen; picture-in-picture"
             />
         );

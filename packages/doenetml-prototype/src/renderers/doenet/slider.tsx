@@ -6,6 +6,7 @@ import { coreActions } from "../../state/redux-slices/core";
 import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
 import "./slider.css";
 import { suffixedId } from "../utils";
+import { useT } from "../../i18n";
 
 type SliderData = {
     props: {
@@ -71,6 +72,7 @@ function written(v: number) {
   ```
  */
 export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
+    const t = useT();
     const dispatch = useAppDispatch();
     // The value the reader moved to, until every action they sent is
     // answered; null when none is waiting.
@@ -132,7 +134,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     type="button"
                     className="slider-control"
                     id={suffixedId(htmlId, "-prevbutton")}
-                    aria-label="Previous"
+                    aria-label={t("slider-previous", undefined, "Prev")}
                     disabled={shown <= from}
                     onClick={() => change(Math.max(from, shown - step))}
                 >
@@ -183,7 +185,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     type="button"
                     className="slider-control"
                     id={suffixedId(htmlId, "-nextbutton")}
-                    aria-label="Next"
+                    aria-label={t("slider-next", undefined, "Next")}
                     disabled={shown >= to}
                     onClick={() => change(Math.min(to, shown + step))}
                 >

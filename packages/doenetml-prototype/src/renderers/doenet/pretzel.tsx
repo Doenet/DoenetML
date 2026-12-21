@@ -10,8 +10,10 @@ import {
     CheckWorkButton,
     useSubmitWithPending,
     validationState,
+    defaultSubmitLabel,
 } from "./_check-work";
 import "./pretzel.css";
+import { useContentT, useT } from "../../i18n";
 
 /** What a pretzel shows at one place: element ids, or null for a problem
  * written without one. */
@@ -57,6 +59,8 @@ export const Pretzel: BasicComponent<PretzelData> = ({
     ancestors,
     annotation,
 }) => {
+    const t = useT();
+    const tContent = useContentT();
     const onServer = useAppSelector(renderingOnServerSelector);
     const dispatch = useAppDispatch();
     const id = node.data.id;
@@ -101,7 +105,8 @@ export const Pretzel: BasicComponent<PretzelData> = ({
                 {places.map((place, i) => (
                     <div className="pretzel-problem" key={i}>
                         <div className="pretzel-answer">
-                            <b>Answer</b>: {element(place.answer)}
+                            <b>{t("pretzel-answer", undefined, "Answer")}</b>:{" "}
+                            {element(place.answer)}
                         </div>
                         <div className="pretzel-input-statement">
                             <span className="pretzel-input">
@@ -125,9 +130,7 @@ export const Pretzel: BasicComponent<PretzelData> = ({
                         })}
                         creditAchieved={creditAchieved}
                         showCorrectness={showCorrectness}
-                        label={
-                            showCorrectness ? "Check Work" : "Submit Response"
-                        }
+                        label={defaultSubmitLabel(tContent, showCorrectness)}
                         showText={true}
                         disabled={disabled}
                         numAttemptsLeft={numAttemptsLeft}
@@ -156,6 +159,7 @@ export const PretzelResponse: BasicComponent<PretzelResponseData> = ({
     node,
     htmlId,
 }) => {
+    const t = useT();
     const onServer = useAppSelector(renderingOnServerSelector);
     const dispatch = useAppDispatch();
     const id = node.data.id;
@@ -174,7 +178,11 @@ export const PretzelResponse: BasicComponent<PretzelResponseData> = ({
             id={htmlId}
             value={value}
             disabled={disabled}
-            aria-label="Enter number in sequence for this answer or X if it is a distractor"
+            aria-label={t(
+                "pretzel-response-label",
+                undefined,
+                "Enter number in sequence for this answer or X if it is a distractor",
+            )}
             onChange={(e) => {
                 const action: Action = {
                     component: "_pretzelResponse",

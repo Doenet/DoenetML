@@ -26,6 +26,7 @@ import { Action, GraphPropsInText } from "@doenet/doenetml-worker";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { arrayEq } from "../../utils/array";
+import { useT } from "../../i18n";
 
 (window as any).JSG = JSG;
 
@@ -319,15 +320,16 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
 };
 
 function NavButtons({ board }: { board: JSG.Board | null }) {
+    const t = useT();
     if (!board) {
-        return "No Board";
+        return null;
     }
     return (
         <div className="jsxgraph-nav-buttons">
             <Toolbar className="toolbar grouped-buttons">
                 <ToolbarItem
                     className="button"
-                    title="Zoom Out"
+                    title={t("graph-zoom-out", undefined, "Zoom Out")}
                     onClick={() => {
                         board.zoomOut();
                     }}
@@ -336,7 +338,7 @@ function NavButtons({ board }: { board: JSG.Board | null }) {
                 </ToolbarItem>
                 <ToolbarItem
                     className="button"
-                    title="Reset Zoom"
+                    title={t("graph-reset-zoom", undefined, "Reset Zoom")}
                     onClick={() => {
                         board.zoom100();
                     }}
@@ -345,7 +347,7 @@ function NavButtons({ board }: { board: JSG.Board | null }) {
                 </ToolbarItem>
                 <ToolbarItem
                     className="button"
-                    title="Zoom In"
+                    title={t("graph-zoom-in", undefined, "Zoom In")}
                     onClick={() => {
                         board.zoomIn();
                     }}
@@ -356,7 +358,7 @@ function NavButtons({ board }: { board: JSG.Board | null }) {
             <Toolbar className="toolbar pan-buttons">
                 <ToolbarItem
                     className="button west"
-                    title="Pan Left"
+                    title={t("graph-pan-left", undefined, "Pan Left")}
                     onClick={() => {
                         board.clickLeftArrow();
                     }}
@@ -365,7 +367,7 @@ function NavButtons({ board }: { board: JSG.Board | null }) {
                 </ToolbarItem>
                 <ToolbarItem
                     className="button east"
-                    title="Pan Right"
+                    title={t("graph-pan-right", undefined, "Pan Right")}
                     onClick={() => {
                         board.clickRightArrow();
                     }}
@@ -374,7 +376,7 @@ function NavButtons({ board }: { board: JSG.Board | null }) {
                 </ToolbarItem>
                 <ToolbarItem
                     className="button north"
-                    title="Pan Down"
+                    title={t("graph-pan-down", undefined, "Pan Down")}
                     onClick={() => {
                         board.clickDownArrow();
                     }}
@@ -383,7 +385,7 @@ function NavButtons({ board }: { board: JSG.Board | null }) {
                 </ToolbarItem>
                 <ToolbarItem
                     className="button south"
-                    title="Pan Up"
+                    title={t("graph-pan-up", undefined, "Pan Up")}
                     onClick={() => {
                         board.clickUpArrow();
                     }}
@@ -392,7 +394,7 @@ function NavButtons({ board }: { board: JSG.Board | null }) {
                 </ToolbarItem>
                 <ToolbarItem
                     className="button center"
-                    title="Center"
+                    title={t("graph-center", undefined, "Center")}
                     onClick={() => {
                         const [xMin, yMax, xMax, yMin] = board.getBoundingBox();
                         const width = xMax - xMin;

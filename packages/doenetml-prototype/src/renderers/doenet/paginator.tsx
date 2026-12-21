@@ -9,6 +9,7 @@ import { coreActions } from "../../state/redux-slices/core";
 
 import "./_button.css";
 import "./paginator.css";
+import { useContentT } from "../../i18n";
 
 type PaginatorData = {
     props: {
@@ -58,6 +59,10 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
     node,
     htmlId,
 }) => {
+    // The document's words, as the core would write them: the labels are
+    // the author's, in the document's language (`paginator-*` in the
+    // `content` catalogs), so the words around them are too.
+    const t = useContentT();
     const dispatch = useAppDispatch();
     const {
         currentPage,
@@ -90,10 +95,20 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
                 disabled={disabled || !(currentPage > 1)}
                 onClick={() => setPage(currentPage - 1)}
             >
-                {previousLabel ?? "Previous"}
+                {previousLabel ??
+                    t("paginator-previous", undefined, "Previous")}
             </button>{" "}
             <span className="paginator-status">
-                {`${pageLabel ?? "Page"} ${currentPage} of ${numPages}`}
+                {t(
+                    "paginator-page-status",
+                    {
+                        pageLabel:
+                            pageLabel ?? t("paginator-page", undefined, "Page"),
+                        currentPage,
+                        numPages,
+                    },
+                    `${pageLabel ?? "Page"} ${currentPage} of ${numPages}`,
+                )}
             </span>{" "}
             <button
                 type="button"
@@ -102,7 +117,7 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
                 disabled={disabled || !(currentPage < numPages)}
                 onClick={() => setPage(currentPage + 1)}
             >
-                {nextLabel ?? "Next"}
+                {nextLabel ?? t("paginator-next", undefined, "Next")}
             </button>
         </div>
     );

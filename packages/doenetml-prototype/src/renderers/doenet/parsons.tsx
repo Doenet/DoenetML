@@ -16,6 +16,7 @@ import {
     trimEmptyRows,
 } from "./_parsons-arrangement";
 import "./parsons.css";
+import { useT } from "../../i18n";
 
 const INDENT_PX = 32;
 const DRAG_THRESHOLD_PX = 4;
@@ -83,6 +84,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
     htmlId,
     ancestors,
 }) => {
+    const t = useT();
     const onServer = useAppSelector(renderingOnServerSelector);
     const dispatch = useAppDispatch();
     const props = node.data.props;
@@ -217,25 +219,45 @@ export const Parsons: BasicComponent<ParsonsData> = ({
     ) {
         const text = blockText(blockIdx);
         return props.indentationGraded
-            ? `Moved ${text} to solution position ${position + 1}, indent ${indent}`
-            : `Moved ${text} to solution position ${position + 1}`;
+            ? t(
+                  "parsons-moved-to-solution-indent",
+                  { block: text, position: position + 1, indent },
+                  `Moved ${text} to solution position ${position + 1}, indent ${indent}`,
+              )
+            : t(
+                  "parsons-moved-to-solution",
+                  { block: text, position: position + 1 },
+                  `Moved ${text} to solution position ${position + 1}`,
+              );
     }
 
     function movedToSourceMessage(blockIdx: number) {
-        return `Moved ${blockText(blockIdx)} back to the unused blocks`;
+        const block = blockText(blockIdx);
+        return t(
+            "parsons-moved-to-source",
+            { block },
+            `Moved ${block} back to the unused blocks`,
+        );
     }
 
     function removeEmptyRow(row: number) {
         if (disabled) {
             return;
         }
-        commit(trimEmptyRows(removeRow(arrangement, row)), "Empty row removed");
+        commit(
+            trimEmptyRows(removeRow(arrangement, row)),
+            t("parsons-empty-row-removed", undefined, "Empty row removed"),
+        );
     }
 
     function reset() {
         commit(
             { order: [], indents: [] },
-            "All blocks returned to the unused blocks",
+            t(
+                "parsons-reset-done",
+                undefined,
+                "All blocks returned to the unused blocks",
+            ),
         );
     }
 
@@ -456,7 +478,11 @@ export const Parsons: BasicComponent<ParsonsData> = ({
             <li
                 key={`empty-${row}`}
                 className="parsons-blank"
-                title="Empty row (click to remove)"
+                title={t(
+                    "parsons-remove-empty-row",
+                    undefined,
+                    "Empty row (click to remove)",
+                )}
                 onClick={() => removeEmptyRow(row)}
             />
         );
@@ -498,10 +524,18 @@ export const Parsons: BasicComponent<ParsonsData> = ({
                 </p>
             ) : null}
             <p id={instructionsId} className="parsons-sr-only">
-                Drag blocks into the solution, or press Enter or Space to move a
-                block between the lists. Use the arrow keys to reorder.
+                {t(
+                    "parsons-instructions",
+                    undefined,
+                    "Drag blocks into the solution, or press Enter or Space to move a block between the lists. Use the arrow keys to reorder.",
+                )}
                 {props.indentationGraded
-                    ? " Use the Left and Right arrow keys to change indentation."
+                    ? " " +
+                      t(
+                          "parsons-instructions-indent",
+                          undefined,
+                          "Use the Left and Right arrow keys to change indentation.",
+                      )
                     : ""}
             </p>
             <div
@@ -513,7 +547,11 @@ export const Parsons: BasicComponent<ParsonsData> = ({
             >
                 <div className="parsons-column-wrapper">
                     <p className="parsons-heading" id={`${id}-source-heading`}>
-                        Drag from here
+                        {t(
+                            "parsons-source-heading",
+                            undefined,
+                            "Drag from here",
+                        )}
                     </p>
                     <ul
                         ref={sourceColumn}
@@ -532,7 +570,11 @@ export const Parsons: BasicComponent<ParsonsData> = ({
                         className="parsons-heading"
                         id={`${id}-solution-heading`}
                     >
-                        Your solution
+                        {t(
+                            "parsons-solution-heading",
+                            undefined,
+                            "Your solution",
+                        )}
                     </p>
                     <ul
                         ref={solutionColumn}
@@ -560,7 +602,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
                     onClick={reset}
                     disabled={disabled || order.length === 0}
                 >
-                    Reset
+                    {t("parsons-reset", undefined, "Reset")}
                 </button>
             </div>
             <div className="parsons-sr-only" aria-live="polite">

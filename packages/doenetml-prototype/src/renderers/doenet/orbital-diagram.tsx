@@ -1,6 +1,7 @@
 import React from "react";
 import { BasicComponent } from "../types";
 import "./orbital-diagram.css";
+import { useT, type Translator } from "../../i18n";
 
 /**
  * A box's arrows, first to last: each `U` (spin up) or `D` (spin down), up
@@ -20,25 +21,44 @@ type OrbitalDiagramData = {
 };
 
 /** How a screen reader hears a box. */
-export function describeOrbitalBox(box: OrbitalBoxCode): string {
+export function describeOrbitalBox(t: Translator, box: OrbitalBoxCode): string {
     const arrows = [...box].filter((a) => a === "U" || a === "D");
-    if (arrows.length === 0) return "empty";
+    if (arrows.length === 0) return t("orbital-box-empty", undefined, "empty");
     if (arrows.length === 2 && arrows[0] !== arrows[1]) {
-        return "2 electrons, paired";
+        return t("orbital-box-paired", undefined, "2 electrons, paired");
     }
-    return arrows.map((a) => (a === "U" ? "spin up" : "spin down")).join(", ");
+    return arrows
+        .map((a) =>
+            a === "U"
+                ? t("orbital-spin-up", undefined, "spin up")
+                : t("orbital-spin-down", undefined, "spin down"),
+        )
+        .join(", ");
 }
 
-function buildAriaLabel(value: OrbitalRow[]): string {
-    const groups = value.map(
-        ({ orbitalText, boxes }, i) =>
-            `${orbitalText ? `${orbitalText} subshell` : `row ${i + 1}`}: ${
-                boxes.length
-                    ? boxes.map(describeOrbitalBox).join("; ")
-                    : "no boxes"
-            }`,
+function buildAriaLabel(t: Translator, value: OrbitalRow[]): string {
+    const groups = value.map(({ orbitalText, boxes }, i) => {
+        const described = boxes.length
+            ? boxes.map((box) => describeOrbitalBox(t, box)).join("; ")
+            : t("orbital-no-boxes", undefined, "no boxes");
+        return orbitalText
+            ? t(
+                  "orbital-subshell-row",
+                  { subshell: orbitalText, boxes: described },
+                  `${orbitalText} subshell: ${described}`,
+              )
+            : t(
+                  "orbital-numbered-row",
+                  { row: i + 1, boxes: described },
+                  `row ${i + 1}: ${described}`,
+              );
+    });
+    const rows = groups.join(". ");
+    return t(
+        "orbital-diagram-description",
+        { rows },
+        `Orbital diagram: ${rows}`,
     );
-    return `Orbital diagram: ${groups.join(". ")}`;
 }
 
 function Arrow({ dir }: { dir: "up" | "down" }) {
@@ -85,8 +105,9 @@ export const OrbitalDiagram: BasicComponent<OrbitalDiagramData> = ({
     node,
     htmlId,
 }) => {
+    const t = useT();
     const value = node.data.props.value ?? [];
-    const ariaLabel = buildAriaLabel(value);
+    const ariaLabel = buildAriaLabel(t, value);
     return (
         <div
             className="orbital-diagram"

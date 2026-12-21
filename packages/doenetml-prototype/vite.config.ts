@@ -22,7 +22,17 @@ const require = createRequire(import.meta.url);
 // (`packages/doenetml/vite.config.ts` carries the same rule for the published
 // side, where the sibling that ends up carrying the copies is
 // `doenet-standalone.js`; standalone does not consume this package.)
-const EXTERNAL_DEPS = ["react", "react-dom", "math-expressions"];
+//
+// `@doenet/i18n` is external for its own reason: a page must hold one copy
+// of it, or the catalogs its loaders install are not the ones the viewers
+// read (`npm run check:i18n-instances`). Its consumer's bundle resolves the
+// one `@doenet/doenetml` resolves.
+const EXTERNAL_DEPS = [
+    "react",
+    "react-dom",
+    "math-expressions",
+    "@doenet/i18n",
+];
 
 // https://vitejs.dev/config/
 export default defineConfig({

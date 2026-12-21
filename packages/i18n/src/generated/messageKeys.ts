@@ -140,6 +140,36 @@ export type MessageKey =
     | "parsons-reset-done"
     | "parsons-remove-empty-row"
     | "parsons-empty-row-removed"
+    | "graph-zoom-out"
+    | "graph-reset-zoom"
+    | "graph-zoom-in"
+    | "graph-pan-left"
+    | "graph-pan-right"
+    | "graph-pan-down"
+    | "graph-pan-up"
+    | "graph-center"
+    | "matrix-num-rows"
+    | "matrix-num-columns"
+    | "video-default-title"
+    | "code-editor-results-unavailable"
+    | "pretzel-response-label"
+    | "orbital-diagram-description"
+    | "orbital-subshell-row"
+    | "orbital-numbered-row"
+    | "orbital-no-boxes"
+    | "orbital-box-empty"
+    | "orbital-box-paired"
+    | "orbital-spin-up"
+    | "orbital-spin-down"
+    | "orbital-box-label"
+    | "subset-mode"
+    | "subset-all-reals"
+    | "subset-empty-set"
+    | "subset-description"
+    | "subset-from-to"
+    | "subset-point"
+    | "subset-infinity"
+    | "subset-minus-infinity"
     | "color.black"
     | "color.white"
     | "color.gray"
@@ -1001,6 +1031,36 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-reset-done",
     "parsons-remove-empty-row",
     "parsons-empty-row-removed",
+    "graph-zoom-out",
+    "graph-reset-zoom",
+    "graph-zoom-in",
+    "graph-pan-left",
+    "graph-pan-right",
+    "graph-pan-down",
+    "graph-pan-up",
+    "graph-center",
+    "matrix-num-rows",
+    "matrix-num-columns",
+    "video-default-title",
+    "code-editor-results-unavailable",
+    "pretzel-response-label",
+    "orbital-diagram-description",
+    "orbital-subshell-row",
+    "orbital-numbered-row",
+    "orbital-no-boxes",
+    "orbital-box-empty",
+    "orbital-box-paired",
+    "orbital-spin-up",
+    "orbital-spin-down",
+    "orbital-box-label",
+    "subset-mode",
+    "subset-all-reals",
+    "subset-empty-set",
+    "subset-description",
+    "subset-from-to",
+    "subset-point",
+    "subset-infinity",
+    "subset-minus-infinity",
     "color.black",
     "color.white",
     "color.gray",

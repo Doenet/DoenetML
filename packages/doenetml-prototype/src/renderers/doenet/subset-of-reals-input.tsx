@@ -6,6 +6,7 @@ import { coreActions } from "../../state/redux-slices/core";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import "./subset-of-reals-input.css";
+import { useT, type Translator } from "../../i18n";
 
 type PointDisplayed = { value: number; inSubset: boolean };
 type IntervalDisplayed = { left: number; right: number; inSubset: boolean };
@@ -25,10 +26,21 @@ type SubsetOfRealsInputData = {
 
 type Mode = "add" | "toggle" | "move";
 
-const MODES: [Mode, string][] = [
-    ["add", "Add/Remove points"],
-    ["toggle", "Toggle points and intervals"],
-    ["move", "Move points"],
+const MODES: [Mode, (t: Translator) => string][] = [
+    [
+        "add",
+        (t) => t("subset-add-remove-points", undefined, "Add/Remove points"),
+    ],
+    [
+        "toggle",
+        (t) =>
+            t(
+                "subset-toggle-points-intervals",
+                undefined,
+                "Toggle points and intervals",
+            ),
+    ],
+    ["move", (t) => t("subset-move-points", undefined, "Move Points")],
 ];
 
 // The drawing's coordinates: the line runs between the arrowheads at
@@ -68,6 +80,7 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     node,
     htmlId,
 }) => {
+    const t = useT();
     const dispatch = useAppDispatch();
     const onServer = useAppSelector(renderingOnServerSelector);
     const {
@@ -244,7 +257,7 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
         />
     ));
 
-    const description = describe(pointsDisplayed, intervalsDisplayed);
+    const description = describe(t, pointsDisplayed, intervalsDisplayed);
 
     const controls =
         fixed || onServer ? null : (
@@ -252,7 +265,7 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
                 <span
                     className="subset-of-reals-input-modes"
                     role="group"
-                    aria-label="Mode"
+                    aria-label={t("subset-mode", undefined, "Mode")}
                 >
                     {MODES.map(([m, text]) => (
                         <button
@@ -262,17 +275,21 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
                             className={mode === m ? "selected" : undefined}
                             onClick={() => setMode(m)}
                         >
-                            {text}
+                            {text(t)}
                         </button>
                     ))}
                 </span>
                 <span className="subset-of-reals-input-actions">
                     <button type="button" onClick={() => send("clear")}>
-                        Clear
+                        {t("subset-clear", undefined, "Clear")}
                     </button>
                     <button
                         type="button"
-                        aria-label="All real numbers"
+                        aria-label={t(
+                            "subset-all-reals",
+                            undefined,
+                            "All real numbers",
+                        )}
                         onClick={() => send("setToR")}
                     >
                         ℝ
@@ -336,24 +353,33 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
 
 /** The subset in words, for a screen reader: its intervals and points. */
 function describe(
+    t: Translator,
     points: PointDisplayed[],
     intervals: IntervalDisplayed[],
 ): string {
     const number = (x: number) =>
         x === Infinity
-            ? "infinity"
+            ? t("subset-infinity", undefined, "infinity")
             : x === -Infinity
-              ? "minus infinity"
+              ? t("subset-minus-infinity", undefined, "minus infinity")
               : String(x);
     const parts: string[] = [];
     intervals.forEach((iv, i) => {
         if (iv.inSubset) {
-            parts.push(`from ${number(iv.left)} to ${number(iv.right)}`);
+            const from = number(iv.left);
+            const to = number(iv.right);
+            parts.push(
+                t("subset-from-to", { from, to }, `from ${from} to ${to}`),
+            );
         }
         const p = points[i];
-        if (p?.inSubset) parts.push(`the point ${number(p.value)}`);
+        if (p?.inSubset) {
+            const point = number(p.value);
+            parts.push(t("subset-point", { point }, `the point ${point}`));
+        }
     });
+    const joined = parts.join(", ");
     return parts.length === 0
-        ? "The empty set"
-        : `The subset: ${parts.join(", ")}`;
+        ? t("subset-empty-set", undefined, "The empty set")
+        : t("subset-description", { parts: joined }, `The subset: ${joined}`);
 }

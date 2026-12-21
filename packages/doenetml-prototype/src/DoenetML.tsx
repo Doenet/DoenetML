@@ -9,6 +9,21 @@ import type {
 } from "@doenet/doenetml-worker";
 import type { StateReport } from "./host";
 import type { LocaleData } from "@doenet/i18n";
+import { WithVirtualKeyboard } from "./viewer/virtual-keyboard";
+import {
+    DocumentI18nProvider,
+    I18nProvider,
+    resolveHostUiLocale,
+    useLocaleCatalogs,
+    useT,
+    useUiLocale,
+} from "./i18n";
+import { useAppSelector } from "./state/hooks";
+import {
+    DEFAULT_DOENET_VIEWER_URL,
+    HostUrlsProvider,
+} from "./viewer/host-urls";
+import { darkModeSelector } from "./state/redux-slices/global/slice";
 
 export type DoenetMLFlags = {
     showCorrectness: boolean;
@@ -78,6 +93,18 @@ export type DoenetMLProps = {
      * loads none of its own, so a language without its catalog here
      * shows English. */
     localeResources?: Record<string, string> | null;
+    /** The language of the viewer's own words (buttons, messages), as in
+     * `DoenetViewer`; without one, the document's (`documentLocale`). */
+    uiLocale?: string | null;
+    /** Whether to mount the Doenet virtual keyboard's tray for math inputs
+     * (the default), as `DoenetViewer` does. */
+    addVirtualKeyboard?: boolean;
+    /** Whether the embedding page provides the keyboard, posting its keys
+     * to this window as `keyboard` messages (`@doenet/doenetml-iframe`). */
+    externalVirtualKeyboardProvided?: boolean;
+    /** Where a link to another activity (`<ref to="doenet:…">`) goes, as
+     * in `DoenetViewer`: `https://doenet.org/activityViewer` by default. */
+    doenetViewerUrl?: string;
 };
 
 /**
@@ -111,41 +138,88 @@ export function DoenetML({
     darkMode,
     documentLocale,
     localeResources,
+    uiLocale,
+    addVirtualKeyboard = true,
+    externalVirtualKeyboardProvided = false,
+    doenetViewerUrl = DEFAULT_DOENET_VIEWER_URL,
 }: DoenetMLProps) {
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
+    const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
+    const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
+    const hostUrls = React.useMemo(
+        () => ({ doenetViewerUrl }),
+        [doenetViewerUrl],
+    );
 
     return (
         <Provider store={store}>
-            <MathJaxContext>
-                <PageViewer
-                    source={doenetML}
-                    flags={flags}
-                    darkMode={darkMode || "system"}
-                    attempt={{
-                        activityId,
-                        docId,
-                        attemptNumber,
-                        requestedVariantIndex,
-                        initialState,
-                        localeData: localeDataFor(
-                            documentLocale,
-                            localeResources,
-                        ),
-                    }}
-                    host={{
-                        activityId,
-                        docId,
-                        attemptNumber,
-                        userId,
-                        messageParent: flags.messageParent,
-                        reportScoreAndStateCallback,
-                        setIsInErrorState,
-                        generatedVariantCallback,
-                        documentStructureCallback,
-                        initializedCallback,
-                    }}
-                />
-            </MathJaxContext>
+            <I18nProvider locale={hostUiLocale} resources={chromeCatalogs}>
+                <Keyboard
+                    addVirtualKeyboard={addVirtualKeyboard}
+                    externalVirtualKeyboardProvided={
+                        externalVirtualKeyboardProvided
+                    }
+                >
+                    <DocumentI18nProvider
+                        uiLocale={uiLocale}
+                        documentLocale={documentLocale}
+                        localeResources={localeResources}
+                    >
+                        <MathJaxContext>
+                            <HostUrlsProvider value={hostUrls}>
+                                <PageViewer
+                                    source={doenetML}
+                                    flags={flags}
+                                    darkMode={darkMode || "system"}
+                                    attempt={{
+                                        activityId,
+                                        docId,
+                                        attemptNumber,
+                                        requestedVariantIndex,
+                                        initialState,
+                                        localeData: localeDataFor(
+                                            documentLocale,
+                                            localeResources,
+                                        ),
+                                    }}
+                                    host={{
+                                        activityId,
+                                        docId,
+                                        attemptNumber,
+                                        userId,
+                                        messageParent: flags.messageParent,
+                                        reportScoreAndStateCallback,
+                                        setIsInErrorState,
+                                        generatedVariantCallback,
+                                        documentStructureCallback,
+                                        initializedCallback,
+                                    }}
+                                />
+                            </HostUrlsProvider>
+                        </MathJaxContext>
+                    </DocumentI18nProvider>
+                </Keyboard>
+            </I18nProvider>
         </Provider>
+    );
+}
+
+/** The virtual keyboard, in the viewer's theme and UI language. */
+function Keyboard(
+    props: React.PropsWithChildren<{
+        addVirtualKeyboard: boolean;
+        externalVirtualKeyboardProvided: boolean;
+    }>,
+) {
+    const darkMode = useAppSelector(darkModeSelector);
+    const translate = useT();
+    const { dir } = useUiLocale();
+    return (
+        <WithVirtualKeyboard
+            {...props}
+            theme={darkMode ? "dark" : "light"}
+            translate={translate}
+            direction={dir}
+        />
     );
 }

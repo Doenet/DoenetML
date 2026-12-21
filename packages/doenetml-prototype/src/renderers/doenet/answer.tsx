@@ -13,8 +13,10 @@ import {
     CheckWorkButton,
     useSubmitWithPending,
     validationState,
+    defaultSubmitLabel,
 } from "./_check-work";
 import { suffixedId } from "../utils";
+import { useContentT } from "../../i18n";
 
 type AnswerData = {
     props: {
@@ -100,6 +102,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     children,
     htmlId,
 }) => {
+    const tContent = useContentT();
     const onServer = useAppSelector(renderingOnServerSelector);
     const id = node.data.id;
     const {
@@ -160,7 +163,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         : Boolean(forceFullCheckWorkButton);
     const label =
         (showCorrectness ? submitLabel : submitLabelNoCorrectness) ??
-        (showCorrectness ? "Check Work" : "Submit Response");
+        defaultSubmitLabel(tContent, showCorrectness);
 
     return (
         <span className="answer-input" id={htmlId}>

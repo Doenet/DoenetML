@@ -9,6 +9,7 @@ import {
 } from "../../state/redux-slices/global";
 import { doenetGlobalConfig } from "../../global-config";
 import "./code-editor.css";
+import { useT } from "../../i18n";
 
 // The editor is loaded when a document first draws one, so a document
 // without one does not load it.
@@ -49,6 +50,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     node,
     htmlId,
 }) => {
+    const t = useT();
     const dispatch = useAppDispatch();
     const onServer = useAppSelector(renderingOnServerSelector);
     const darkMode = useAppSelector(darkModeSelector);
@@ -138,8 +140,11 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     );
     const results = showResults ? (
         <div className="code-editor-results" role="note">
-            Results of this DoenetML are not available in this viewer: the cells
-            core does not run the DoenetML a code editor holds.
+            {t(
+                "code-editor-results-unavailable",
+                undefined,
+                "Results of this DoenetML are not available in this viewer: the cells core does not run the DoenetML a code editor holds.",
+            )}
         </div>
     ) : null;
     const beside = showResults && resultsLocation !== "bottom";

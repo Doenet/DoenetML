@@ -82,7 +82,9 @@
                 "../parser:build",
                 "../codemirror:build",
                 "../math:build",
-                "../ui-components:build"
+                "../ui-components:build",
+                "../virtual-keyboard:build",
+                "../i18n:build"
             ]
         }
     },

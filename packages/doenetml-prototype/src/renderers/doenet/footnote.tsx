@@ -1,6 +1,7 @@
 import React from "react";
 import { BasicComponent } from "../types";
 import "./footnote.css";
+import { useT } from "../../i18n";
 
 type FootnoteData = {
     props: {
@@ -19,6 +20,7 @@ type FootnoteData = {
 export const Footnote: BasicComponent<FootnoteData> = ({ node, htmlId }) => {
     const { footnoteTag, text } = node.data.props;
     const [open, setOpen] = React.useState(false);
+    const t = useT();
     return (
         <span className="footnote" id={htmlId}>
             <sup>
@@ -26,7 +28,11 @@ export const Footnote: BasicComponent<FootnoteData> = ({ node, htmlId }) => {
                     type="button"
                     className="footnote-marker"
                     aria-expanded={open}
-                    title={open ? "Hide footnote" : "Show footnote"}
+                    title={
+                        open
+                            ? t("footnote-hide", undefined, "Hide footnote")
+                            : t("footnote-show", undefined, "Show footnote")
+                    }
                     onClick={() => setOpen((was) => !was)}
                 >
                     [{footnoteTag || "*"}]
