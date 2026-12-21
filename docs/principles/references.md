@@ -375,6 +375,37 @@ expect:
         - { level: error, marks: $c, code: doenet-e0061 }
 ```
 
+```yaml case
+principle: NAMES-1.2
+name: a bare reference to a group, written before the group and the texts it reads, shows its content again, live
+doenetML: |
+    $g
+    <group name="g"><p name="ap">The animal $phrase.</p><group name="h"><p extend="$ap" name="ap2"/></group><group extend="$h" name="h2"/></group>
+    <text extend="$phrase1" name="phrase"/>
+    <text name="phrase1">is $article $animal</text>
+    <text name="article">$article1</text>
+    <text extend="$article2" name="article1"/>
+    <text name="article2">a</text>
+    <textInput name="animal" prefill="fox"/>
+expect:
+    shows: "The animal is a fox. The animal is a fox. The animal is a fox. The animal is a fox. The animal is a fox. The animal is a fox. is a fox is a fox a a a [fox]"
+steps:
+    - do: typeText
+      name: animal
+      value: beetle
+      expect:
+          shows: "The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. is a beetle is a beetle a a a [beetle]"
+expectedFailures:
+    cells:
+        ref: "#3868"
+        reason: "a bare $g of a group outside a container is refused: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-uncopyable-type at "$g"'
+```
+
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
 
 **Rule.** The two forms are built the same way, so they agree on every property and behave the
@@ -1845,6 +1876,40 @@ steps:
           references:
               - { ref: $P.coords, value: "(-5,6)" }
               - { ref: $g2.P.coords, value: "(-5,6)" }
+```
+
+```yaml case
+name: groups extended inside groups that are extended are reached through each extend's name, and follow their source
+doenetML: |
+    <textInput name="animal" prefill="fox"/>
+    <group name="g1">
+      <p name="ap">The $animal.</p>
+      <group name="g2">
+        <p name="bp">A $animal.</p>
+        <group name="g3"><p extend="$bp" name="bp2"/></group>
+        <group extend="$g3" name="g4"/>
+      </group>
+      <group extend="$g2" name="g5"/>
+    </group>
+    <group extend="$g1" name="g6"/>
+expect:
+    showsOf:
+        - { name: g4.bp2, shows: "A fox." }
+        - { name: g5.g4.bp2, shows: "A fox." }
+        - { name: g6.ap, shows: "The fox." }
+        - { name: g6.g5.bp, shows: "A fox." }
+        - { name: g6.g5.g4.bp2, shows: "A fox." }
+steps:
+    - do: typeText
+      name: animal
+      value: beetle
+      expect:
+          showsOf:
+              - { name: g4.bp2, shows: "A beetle." }
+              - { name: g5.g4.bp2, shows: "A beetle." }
+              - { name: g6.ap, shows: "The beetle." }
+              - { name: g6.g5.bp, shows: "A beetle." }
+              - { name: g6.g5.g4.bp2, shows: "A beetle." }
 ```
 
 ```yaml case
