@@ -640,6 +640,11 @@ impl ComponentType {
             MathInput => &[
                 ("value", Is(Math)),
                 ("immediateValue", Is(Math)),
+                ("x", Is(Math)),
+                ("y", Is(Math)),
+                ("z", Is(Math)),
+                ("vector", Is(Math)),
+                ("numItems", Is(Integer)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
             ],
