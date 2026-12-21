@@ -239,9 +239,10 @@ a number (`width="wide"`), and a negative size. On a component written with
 written, so the component keeps the size of what it is made from. A size that
 comes from a reference (`width="$w px"`, or `width="$m"` of a `<math>{:dn}`
 holding `150%`) is read as its value written there, as its value changes too:
-past `100%` it is `100%`, with a warning, and one DoenetML can't read is read as
-if it weren't written, with an error. Where the value is one the reader can
-change, such as what is typed in an input, these are infos instead.
+past `100%` it is `100%`, and one DoenetML can't read is read as if it weren't
+written. Each is a warning, not an error: an error comes only from what is
+written, never from a value. Where the value is one that can change, such as
+what is typed in an input, each is an info instead.
 </Callout>
 
 ```doenet-example expect-error
@@ -277,7 +278,7 @@ expect:
         - { level: error, marks: width="-50px" }
         - { level: error, marks: width="huge" }
         - { level: warning, marks: width="$m" }
-        - { level: error, marks: width="$s" }
+        - { level: warning, marks: width="$s" }
 steps:
     - do: typeMath
       name: w
@@ -291,7 +292,7 @@ steps:
               - { level: error, marks: width="-50px" }
               - { level: error, marks: width="huge" }
               - { level: warning, marks: width="$m" }
-              - { level: error, marks: width="$s" }
+              - { level: warning, marks: width="$s" }
 ```
 
 ### Sizes that snap to a preset

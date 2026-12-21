@@ -568,8 +568,9 @@ describe("how an input is presented", () => {
             width: "50%",
             height: "200px",
         });
-        // A one-line input is a line tall: it has no height.
-        expect(described(d, 2)).toEqual({
+        // A one-line input is a line tall: it has no height, not even one
+        // not sent (toStrictEqual tells the two apart).
+        expect(described(d, 2)).toStrictEqual({
             kind: "textInput",
             correctness: "none",
             expanded: false,
@@ -604,14 +605,17 @@ describe("how an input is presented", () => {
             ["textInput", { expanded: true }],
             ["mathInput", {}],
         ]);
-        expect(described(d, 1)).toEqual({
+        // toStrictEqual: a size not sent is there, `undefined`, which
+        // `rendersDifferences` reads as "not sent", not as a field the
+        // kind lacks.
+        expect(described(d, 1)).toStrictEqual({
             kind: "textInput",
             correctness: "none",
             expanded: true,
             width: undefined,
             height: undefined,
         });
-        expect(described(d, 2)).toEqual({
+        expect(described(d, 2)).toStrictEqual({
             kind: "mathInput",
             correctness: "none",
             minWidth: undefined,
