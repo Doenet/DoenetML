@@ -306,6 +306,37 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0108 at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"10\" asList='
 ```
 
+```yaml case
+name: asList on an extend of a selection or a sampler is still read, with a deprecation warning
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectFromSequence name="s" from="1" to="3" numToSelect="3" sort/></p>
+    <p><selectFromSequence extend="$s" asList="false"/></p>
+    <p><selectPrimeNumbers name="u" from="2" to="5" numToSelect="3" sort/></p>
+    <p><selectPrimeNumbers extend="$u" asList="false"/></p>
+    <p><samplePrimeNumbers name="t" from="2" to="2" numSamples="3"/></p>
+    <p><samplePrimeNumbers extend="$t" asList="false"/></p>
+expect:
+    shows: "1, 2, 3 1 2 3 2, 3, 5 2 3 5 2, 2, 2 2 2 2"
+    diagnostics:
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+    cells:
+        ref: "#3075"
+        reason: "the deprecation warning is marked at the whole tag, not at the attribute"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: unexpected warning doenet-w0108 at "<selectFromSequence extend='
+            - 'after the load: unexpected warning doenet-w0108 at "<selectPrimeNumbers extend='
+            - 'after the load: unexpected warning doenet-w0108 at "<samplePrimeNumbers extend='
+```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
 

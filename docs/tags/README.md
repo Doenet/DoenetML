@@ -357,6 +357,9 @@ The features of the case format a row may name, as `open: needs a format feature
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
   reads alike.
 - `a step for <matrixInput>`: entering a matrix input's entries.
+- `statistics over draws`: a check of how values drawn at random are distributed, over many
+  variants or many draws, which a case can't make: it checks only that each draw is one the
+  statement allows.
 - `a drag of one vertex of a polygon or an endpoint of a segment`: a drag step that moves one
   vertex of a `<polygon>` or `<polyline>`, or one endpoint of a `<lineSegment>`, which today
   drags only a whole polygon, line or segment.
@@ -367,9 +370,6 @@ The features of the case format a row may name, as `open: needs a format feature
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
-- `statistics over draws`: a check of the distribution of a sampler's draws (their frequencies,
-  or moments computed from many draws), over variants or within one document, rather than of each
-  draw's range or of the moments a sampler reports.
 
 ### The check
 
