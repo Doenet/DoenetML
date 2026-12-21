@@ -446,7 +446,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
 | `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
 | `reload` | | the document is saved, and loaded again from what was saved |
-| `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same |
+| `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same, or, with `«≠name»`, what changes |
 
 A typed value goes to both cores as the LaTeX the editor sends, read with the input's options, so
 function names (`\log`), `\pi` and set braces are typed alike on both; an entry that can't be
@@ -713,7 +713,7 @@ The rendered document as one line of text, in document order:
   between `«` and `»`): it stands for any text, the same text wherever `«a»` appears in the case's
   checks, after the load and after every step. A `load` step doesn't unbind it: a `«name»` bound
   before a `load` keeps its value after it, even when the load is in another variant, so a load
-  can say what stays the same. Each variant the case lists in `variants` binds its own values. So
+  can say what stays the same (and, with `«≠a»` below, what changes). Each variant the case lists in `variants` binds its own values. So
   `«a» |«a»|` holds for `595 |595|` and not for `595 |596|`. The text it stands for keeps its
   commas: `«a» |«a»|` holds for `1, 2 |1, 2|` and not for `1, 2 |12|`. It never starts or ends
   with a comma, so a comma written next to a `«name»` is checked rather than taken into its
@@ -721,6 +721,19 @@ The rendered document as one line of text, in document order:
   holds for `|5, |7` and not for `|, 5, |, 7`. A `«name»` can still stand for several values
   and the commas between them, so `«a», «b»` holds for `1, 2, 3` too: it doesn't say how many
   values there are.
+- A value that must differ from one bound before is written `«≠a»`: it stands for any text but
+  the one `«a»` stands for, under the same rules (it keeps its commas, and never starts or ends
+  with one), and binds nothing. `«a»` must be bound before it in the case: earlier in the same
+  check, or in a check before it. A `«≠a»` with no `«a»` written before it is an error of the
+  case, not a failure; if the check that would bind `«a»` fails, the `«≠a»` is a failure too, since
+  it can't be checked. So after `«a»` binds `0.27, 0.91`, `|«≠a»|` holds for `|0.27, 0.95|` and
+  not for `|0.27, 0.91|`. It says that a draw changed: after a `resample()`, or in another variant
+  (a `load` in another variant keeps `«a»`). It is used only where a chance repeat of the text
+  shown is negligible: several draws compared together, or a draw from a continuous range shown to
+  enough digits (a sampler shows three, so a single draw from 0 to 1 repeats about once in a
+  thousand: compare several). The case says so, in its
+  name or a comment. It is never used on a single draw from a small discrete set, such as one die
+  roll, which repeats by chance. No case pins what a draw is.
 
 So `<p>a <bogus/> b</p><p>c</p>` shows `a ⟦e0002⟧ b c`, and
 `<math>1 + $nothing</math><p>c</p>` shows `1 + ＿ ⟦e0104⟧ c`.
