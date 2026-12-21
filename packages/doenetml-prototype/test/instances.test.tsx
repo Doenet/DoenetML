@@ -24,8 +24,8 @@ import { createDoenetStore } from "../src/state/store";
 import { coreThunks } from "../src/state/redux-slices/core/thunks";
 import type { HostSettings } from "../src/host";
 // The cells worker is read from its source, as the worker's own tests do.
-import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
-import { CellsCoreWorker } from "../../doenetml-core/src/cells/worker";
+import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
+import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
 
 /** A `Worker` running the cells core on this thread. */
 class InProcessWorker {

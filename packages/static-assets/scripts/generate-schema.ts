@@ -62,7 +62,7 @@ await fs.writeFile(
 // Each component type's public properties alone (name, type, whether an
 // array), for the cells worker, which reads them to list what a request may
 // change (`writable`) and to read a property's value
-// (`doenetml-worker/src/cells/properties.ts`), where the whole schema would be
+// (`doenetml-core/src/cells/bridge/properties.ts`), where the whole schema would be
 // ~65 kB brotli of its bundle. Each property is stored once, and each type
 // lists indices into them.
 const componentPropertiesUrl = new URL(

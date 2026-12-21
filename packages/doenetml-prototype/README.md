@@ -1,7 +1,7 @@
 # @doenet/doenetml-prototype
 
 The prototype viewer: renderers driven by flat DAST (elements, element updates
-and named actions), from the cells core (`packages/doenetml-worker/src/cells`),
+and named actions), from the cells core (`packages/doenetml-core/src/cells/bridge`, through the core API),
 the only core it runs. `DoenetViewer` stays the JavaScript core's viewer.
 Its `DoenetML` component is meant to take the place of `DoenetViewer`
 (`packages/doenetml/src/doenetml.tsx`), so it takes `DoenetViewer`'s props

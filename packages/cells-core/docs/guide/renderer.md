@@ -3,7 +3,7 @@
 For someone who draws a document the core has loaded: a renderer, the
 browser binding (`crates/cells-wasm`), or the bridge that puts the core
 behind DoenetML's shared renderer interface
-(`packages/doenetml-worker/src/cells`, ADR 0020). It needs only the
+(`packages/doenetml-core/src/cells/bridge`, ADR 0020). It needs only the
 public API, and the links below stay inside it.
 
 ## Loading
@@ -92,7 +92,7 @@ The wasm binding is `crates/cells-wasm/src/lib.rs`; it exposes zero-copy
 views of the cells and the component table (ADR 0001). The renderers are
 the prototype's (`packages/doenetml-prototype/src/renderers/`), and they
 reach the core only through the bridge in
-`packages/doenetml-worker/src/cells/`, which runs in its own worker (ADR
+`packages/doenetml-core/src/cells/bridge/`, which runs in its own worker (ADR
 0020): a type's contract in the core's view (`crates/cells-core/src/view/`,
 ADR 0120) says which props it reads and what element it sends, and
 `actions.ts` turns a renderer action into a request. A contract reads only outputs: a prop it starts reading is marked
