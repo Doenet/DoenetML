@@ -424,9 +424,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3746"
-        reason: "an answer holding both list inputs stops the core at load"
+        reason: "a list response read in a <p> is built once at load, so it shows a blank, not what was submitted"
         fails:
-            - "does not load: RuntimeError: unreachable: The cells core stopped:"
+            - 'after step 1 (submit): shows'
 ```
 
 ```yaml case
@@ -578,9 +578,10 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3746"
-        reason: "an answer holding a math input and a selectMultiple choice input stops the core at load"
+        reason: "a list response read in a <p> is built once at load, so it shows a blank, not what was submitted"
         fails:
-            - "does not load: RuntimeError: unreachable: The cells core stopped:"
+            - 'after step 4 (typeMath): shows'
+            - 'after step 5 (reload): shows'
 ```
 
 ### ANSWERS-1.3: an answer's type comes from its input
