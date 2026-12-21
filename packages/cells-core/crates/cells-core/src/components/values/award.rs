@@ -26,6 +26,8 @@ component! {
         feedbackText: by_planner,
         numFeedbacks: by_planner,
         feedback: by_planner,
+        // Every feedback it shows, joined by a space.
+        feedbacks: by_planner,
     }
     owner: Answer,
 }

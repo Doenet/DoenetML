@@ -76,6 +76,12 @@ component! {
         // Whether one of its inputs has focus: the core follows no focus,
         // so never.
         focused: by_planner { boolean },
+        // How many responses its last submission recorded: each of its
+        // responses once it was submitted, else none.
+        numSubmittedResponses: by_planner,
+        // What its button says: the `submitLabel` written, else as
+        // correctness is shown (answer.submit-label).
+        submitLabel: by_planner { text },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
@@ -88,14 +94,17 @@ component! {
     // renderer reads (the current core's answer attributes).
     presentation {
         colorInputsSeparately,
-        submitLabel,
         submitLabelNoCorrectness,
+        // A text answer's input taking several lines.
+        expanded,
         forceFullCheckWorkButton,
         forceSmallCheckWorkButton
     }
     attributes {
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
+        // Read by its planner as its `submitLabel` (answer.submit-label).
+        submitLabel: Text,
     }
     actions { submitAnswer: submit }
     machinery: Answer,

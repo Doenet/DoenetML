@@ -264,8 +264,9 @@ fn census() {
     // `immediateValue` is computed too in a document that renders, so a
     // typed edit through the core API is accepted there (ADR 0120): its
     // operators and the cells they read, 26 more live, a raise of the cap
-    // from 200 the user approved.
-    assert!(golden[0] <= 226 && golden[1] == 375, "{golden:?}");
+    // from 200 the user approved. An answer's `numSubmittedResponses`,
+    // its count of responses once it was submitted: 6 more, dead.
+    assert!(golden[0] <= 226 && golden[1] == 381, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

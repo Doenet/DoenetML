@@ -92,6 +92,8 @@ component! {
         showCorrectness: by_planner { boolean },
         colorCorrectness: by_planner { boolean },
         colorCorrectnessWritten: by_planner { private, boolean },
+        // What its check-work button says (answer.submit-label).
+        submitLabel: by_planner { text },
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
@@ -472,6 +474,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         showCorrectness: correctness.show.into(),
         colorCorrectness: correctness.color.into(),
         colorCorrectnessWritten: correctness.color_written.into(),
+        submitLabel: ctx.submit_label().into(),
         sectionWideCheckWork: check.section_wide,
         numSubmissions: check.num_submissions,
         maxNumAttempts: check.max_num_attempts,

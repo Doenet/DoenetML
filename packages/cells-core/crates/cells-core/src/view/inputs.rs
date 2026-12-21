@@ -43,20 +43,10 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             r.bool(c, "delegateCheckWorkToInput").into(),
         ),
         // Its button's labels and size, as written.
-        (
-            "submitLabel",
-            r.doc
-                .attr_text(c, "submitLabel")
-                .unwrap_or_else(|| "Check Work".into())
-                .into(),
-        ),
-        (
-            "submitLabelNoCorrectness",
-            r.doc
-                .attr_text(c, "submitLabelNoCorrectness")
-                .unwrap_or_else(|| "Submit Response".into())
-                .into(),
-        ),
+        // Its button's label (answer.submit-label), whether correctness
+        // is shown or not.
+        ("submitLabel", r.text(c, "submitLabel").into()),
+        ("submitLabelNoCorrectness", r.text(c, "submitLabel").into()),
         (
             "forceFullCheckWorkButton",
             flag(r.doc, c, "forceFullCheckWorkButton").into(),

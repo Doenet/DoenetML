@@ -1846,8 +1846,9 @@ mod tests {
         // reads an attribute's text and references as a list's children
         // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4).
         // `correctness` is whether a container's answers show and color
-        // correctness, its own or its container's (INHERITANCE-1.5).
-        const PLAN_CTX_METHODS: usize = 82;
+        // correctness, its own or its container's (INHERITANCE-1.5), and
+        // `submit_label` what its check-work button says.
+        const PLAN_CTX_METHODS: usize = 83;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

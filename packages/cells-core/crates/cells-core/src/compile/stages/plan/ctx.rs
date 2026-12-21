@@ -1427,6 +1427,12 @@ impl PlanCtx<'_, '_> {
         self.p.correctness(self.t, self.e, own, false, ports)
     }
 
+    /// What the element's check-work button says
+    /// ([`Planning::submit_label`]).
+    pub(crate) fn submit_label(&mut self) -> Source {
+        self.p.submit_label(self.t, self.e, false)
+    }
+
     /// The host's word for catalog message `id` in the document's language
     /// (`HostSettings::words`, #2945); None for the core's English.
     pub(crate) fn host_word(&self, id: &str) -> Option<String> {
@@ -1683,6 +1689,62 @@ impl Planning<'_> {
             color_written,
             color,
         }
+    }
+}
+
+/// Planning, a check-work button's label.
+impl Planning<'_> {
+    /// What the button of element `e` of template `t`, an answer or a
+    /// container with check work, says (answer.submit-label): its
+    /// `submitLabel` as written, else its `submitLabelNoCorrectness`, read
+    /// as `submitLabel` with a warning at it (`doenet-w0108`), else `Check
+    /// Work` where correctness is shown and `Submit Response` where it
+    /// isn't, as the literal `showCorrectness` nearest it (or a hand-graded
+    /// answer's) says.
+    pub(super) fn submit_label(&mut self, t: TemplateId, e: ElemId, hand_graded: bool) -> Source {
+        let d = self.rd.dast;
+        let node = self.rd.own_row(t, e).node;
+        let written = |name: &str| {
+            (node != NodeId::NONE)
+                .then(|| d.attr(node, name))
+                .flatten()
+                .and_then(|a| self.rd.attr_text(a))
+        };
+        let text = if let Some(text) = written("submitLabel") {
+            text
+        } else if let Some(text) = written("submitLabelNoCorrectness") {
+            self.ar.warn_at_attr(
+                node,
+                "submitLabelNoCorrectness",
+                "doenet-w0108",
+                &format!(
+                    "Attribute `submitLabelNoCorrectness` on `<{}>` is deprecated; use `submitLabel` instead.",
+                    d.str(node)
+                ),
+            );
+            text
+        } else {
+            let own = (node != NodeId::NONE)
+                .then(|| d.attr_peek(node, "showCorrectness"))
+                .flatten();
+            let shown = match own {
+                Some(_) => self.rd.attr_flag(node, "showCorrectness"),
+                None if hand_graded => false,
+                None => match self.rd.nearest_attr(t, e, "showCorrectness", true) {
+                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => {
+                        self.rd.attr_flag(giver.row.node, "showCorrectness")
+                    }
+                    _ => true,
+                },
+            };
+            if shown {
+                "Check Work"
+            } else {
+                "Submit Response"
+            }
+            .to_string()
+        };
+        Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &text))))
     }
 }
 

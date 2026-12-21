@@ -166,6 +166,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("showCorrectness", Is(C::Boolean)),
     ("colorCorrectness", Is(C::Boolean)),
     ("colorCorrectnessWritten", Is(C::Boolean)),
+    // What a check-work button says (answer.submit-label).
+    ("submitLabel", Is(C::Text)),
 ];
 
 /// The type of `name` in [`COMMON`].
@@ -700,6 +702,7 @@ impl ComponentType {
                 ("colorInputsSeparately", Is(Boolean)),
                 // Whether one of its inputs has focus.
                 ("focused", Is(Boolean)),
+                ("numSubmittedResponses", Is(Integer)),
                 // A list response, live and as submitted: the places a
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
@@ -720,6 +723,7 @@ impl ComponentType {
                 ("feedback", Is(Text)),
                 ("feedbackText", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
+                ("feedbacks", Is(Text)),
             ],
             UpdateValue => &[
                 // The reference it writes, and a value of its type (ACTIONS-1.3).

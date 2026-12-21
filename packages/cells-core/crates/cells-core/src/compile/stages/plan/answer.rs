@@ -636,6 +636,12 @@ impl<'a> Planning<'a> {
             colorCorrectness: correctness.color,
             colorCorrectnessWritten: correctness.color_written,
             focused: Source::constant(0.0),
+            numSubmittedResponses: Source::computed_k(
+                OpSpec::Mul,
+                ports.responseHasBeenSubmitted,
+                self.response_count(t, e) as f64,
+            ),
+            submitLabel: self.submit_label(t, e, hand),
         })
     }
 
@@ -761,14 +767,38 @@ impl<'a> Planning<'a> {
         let mut texts = Vec::new();
         if let Some(codes) = &codes {
             let defined = self.feedback_definitions(t, a);
-            for code in codes.split(|c: char| c.is_whitespace() || c == ',') {
-                let code = code.trim().to_lowercase();
+            let mut unknown = Vec::new();
+            for written in codes.split(|c: char| c.is_whitespace() || c == ',') {
+                let code = written.trim().to_lowercase();
                 if code.is_empty() {
                     continue;
                 }
-                if let Some((_, text)) = defined.iter().rev().find(|(c, _)| *c == code) {
-                    texts.push(text.clone());
+                match defined.iter().rev().find(|(c, _)| *c == code) {
+                    Some((_, text)) => texts.push(text.clone()),
+                    None => unknown.push(written.trim().to_string()),
                 }
+            }
+            // A code that names no text gives none: a warning at the
+            // attribute (feedback.codes).
+            if !unknown.is_empty()
+                && let Some(&el) = els
+                    .iter()
+                    .find(|&&el| d.attr_peek(el, "feedbackCodes").is_some())
+            {
+                self.ar.warn_at_attr(
+                    el,
+                    "feedbackCodes",
+                    "cells-unknown-feedback-code",
+                    &format!(
+                        "No feedback is defined for the code{} {}: define it with a `<feedbackDefinition>`, or use a built-in code.",
+                        if unknown.len() == 1 { "" } else { "s" },
+                        unknown
+                            .iter()
+                            .map(|c| format!("`{c}`"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                );
             }
         }
         texts.extend(text.clone());
@@ -782,6 +812,7 @@ impl<'a> Planning<'a> {
                 text: text_source,
                 count: Source::constant(0.0),
                 first: Source::Leaf(Leaf::GivenText(Some(empty))),
+                all: Source::Leaf(Leaf::GivenText(Some(empty))),
             };
         };
         let at = award::Props::PORTS;
@@ -791,12 +822,20 @@ impl<'a> Planning<'a> {
         ));
         let pick = wiring.hidden(Source::computed_k(OpSpec::Add, shows, 1.0));
         let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+        // Its first feedback is missing while it shows none.
+        let missing = wiring.hidden(Source::Leaf(Leaf::GivenText(None)));
         let first = self.ar.intern_literal(d, first);
         let first = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(first))));
+        let all = self.ar.intern_literal(d, &texts.join(" "));
+        let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
         AwardFeedback {
             text: text_source,
             count: Source::computed_k(OpSpec::Mul, shows, texts.len() as f64),
-            first: Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, first]),
+            first: Source::computed(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![pick, missing, first],
+            ),
+            all: Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, all]),
         }
     }
 
@@ -976,6 +1015,20 @@ impl<'a> Planning<'a> {
             never.extend(award);
         }
         never
+    }
+
+    /// How many responses answer `e` records at a submission: a response
+    /// each its outlining made, else its own one.
+    fn response_count(&self, t: TemplateId, e: ElemId) -> usize {
+        self.rd
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| {
+                let row = self.rd.owned_row(t, e, k);
+                row.node == NodeId::NONE && row.component_type.plays(Role::Response)
+            })
+            .count()
+            .max(1)
     }
 
     /// Content beside an input written elsewhere with `forAnswer`, which
@@ -1474,6 +1527,7 @@ impl<'a> Planning<'a> {
                 feedbackText: feedback.text,
                 numFeedbacks: feedback.count,
                 feedback: feedback.first,
+                feedbacks: feedback.all,
             });
             self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
             planned.push(a);
@@ -1631,6 +1685,7 @@ impl<'a> Planning<'a> {
                     feedbackText: feedback.text,
                     numFeedbacks: feedback.count,
                     feedback: feedback.first,
+                    feedbacks: feedback.all,
                 });
                 self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
                 planned.push(a);
@@ -1771,6 +1826,7 @@ impl<'a> Planning<'a> {
             feedbackText: feedback.text,
             numFeedbacks: feedback.count,
             feedback: feedback.first,
+            feedbacks: feedback.all,
         });
         self.tables[t.index()].plans[form.e.index()].props = wiring.finish().0;
         Ok(reads)
@@ -2321,6 +2377,8 @@ struct AwardFeedback {
     count: Source,
     /// The first it shows, else the empty text.
     first: Source,
+    /// Every one it shows, joined by a space, else the empty text.
+    all: Source,
 }
 
 /// The current core's feedback definitions, under every document's own

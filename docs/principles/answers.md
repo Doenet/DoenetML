@@ -2851,7 +2851,6 @@ expectedFailures:
         fails:
             - 'after step 2 (submit): shows'
             - 'after step 3 (reload): shows'
-            - 'after step 2 (submit): $a.numSubmittedResponses is'
 ```
 
 ```yaml case
@@ -3285,7 +3284,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a2\"><award'
-            - 'unexpected error cells-unknown-prop at "$a2.numSubmittedResponses'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -3312,8 +3310,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<award name=\"src\" referencesAreResponses=\"'
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award copy=\"$when\"/></'
             - 'unexpected error cells-unsupported at "<answer name=\"b\"><award copy=\"$src\"/></'
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
-            - 'unexpected error cells-unknown-prop at "$b.numSubmittedResponses'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
