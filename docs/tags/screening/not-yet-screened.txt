@@ -228,7 +228,6 @@ tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
 tagSpecific/sectionWordsLocale.test.ts
 tagSpecific/sectioning.test.ts
-tagSpecific/select.test.ts
 tagSpecific/shuffle.test.ts
 tagSpecific/sidebyside.test.ts
 tagSpecific/singlecharactercomponents.test.ts
