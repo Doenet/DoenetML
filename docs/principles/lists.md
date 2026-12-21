@@ -1645,11 +1645,13 @@ doenetML: |
     <setup><text name="animal1">fox</text><text name="verb1">jumps</text><text name="animal2">elephant</text><text name="verb2">trumpets</text></setup>
     <p>a: <select name="a"><option>The $animal1 $verb1.</option><option>The $animal2 $verb2.</option></select></p>
     <p>a1: <group extend="$a" name="a1"/></p>
-    <p>|$a1[1]|$a1[4]|</p>
+    <p>|$a1[1]|$a1[2]|$a1[3]|$a1[4]|</p>
 expect:
-    shows: "a: The «x» «y». a1: The «x» «y». |⟦e0095⟧|⟦e0095⟧|"
+    shows: "a: The «x» «y». a1: The «x» «y». |⟦e0095⟧|⟦e0095⟧|⟦e0095⟧|⟦e0095⟧|"
     diagnostics:
         - { level: error, marks: "$a1[1]" }
+        - { level: error, marks: "$a1[2]" }
+        - { level: error, marks: "$a1[3]" }
         - { level: error, marks: "$a1[4]" }
 expectedFailures:
     js:
@@ -1658,13 +1660,21 @@ expectedFailures:
         fails:
             - "after the load (variant 1): shows"
             - 'after the load (variant 1): no error at "$a1[1]"'
+            - 'after the load (variant 1): no error at "$a1[2]"'
+            - 'after the load (variant 1): no error at "$a1[3]"'
             - 'after the load (variant 1): no error at "$a1[4]"'
             - 'after the load (variant 1): unexpected warning doenet-w0188 at "$a1[1]"'
+            - 'after the load (variant 1): unexpected warning doenet-w0188 at "$a1[2]"'
+            - 'after the load (variant 1): unexpected warning doenet-w0188 at "$a1[3]"'
             - 'after the load (variant 1): unexpected warning doenet-w0188 at "$a1[4]"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): no error at "$a1[1]"'
+            - 'after the load (variant 2): no error at "$a1[2]"'
+            - 'after the load (variant 2): no error at "$a1[3]"'
             - 'after the load (variant 2): no error at "$a1[4]"'
             - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[1]"'
+            - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[2]"'
+            - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[3]"'
             - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[4]"'
     cells:
         ref: "#3893"

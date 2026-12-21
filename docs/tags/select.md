@@ -517,8 +517,10 @@ variants, with no info.
 
 ```yaml case
 principle: PLACEMENT-1.4
+# Variant 3 too: were the setup an option, the select's three options would make three variants,
+# so one of variants 1 to 3 would pick the setup and show false.
 name: a setup among the options adds no option, and its content can be referenced
-variants: [1, 2]
+variants: [1, 2, 3]
 doenetML: |
     <select name="s"><setup><number name="n">5</number></setup><option><math>$n</math></option><option><math>1</math></option></select>
     <p><boolean>$s = 5 or $s = 1</boolean></p>
@@ -532,12 +534,16 @@ expectedFailures:
             - 'after the load (variant 1): unexpected error cells-unsupported at "<select name=\"s\"><setup>'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): unexpected error cells-unsupported at "<select name=\"s\"><setup>'
+            - "after the load (variant 3): shows"
+            - 'after the load (variant 3): unexpected error cells-unsupported at "<select name=\"s\"><setup>'
 ```
 
 ```yaml case
 principle: DIAGNOSTICS-2.1
+# Variants 1 to 4: were the sort and the collect options, the select's four options would make
+# four variants, so one of them would pick each and show false.
 name: a child that is not an option is a warning and does nothing
-variants: [1, 2]
+variants: [1, 2, 3, 4]
 doenetML: |
     <p name="src"><math>9</math></p>
     <select name="t"><sort>3 1 2</sort><option><math>1</math></option><collect from="$src" componentType="math"/><option><math>2</math></option></select>
@@ -556,6 +562,10 @@ expectedFailures:
             - 'after the load (variant 1): no warning at "<collect from=\"$src\" componentType=\"math\"/>"'
             - 'after the load (variant 2): no warning at "<sort>3 1 2</sort>"'
             - 'after the load (variant 2): no warning at "<collect from=\"$src\" componentType=\"math\"/>"'
+            - 'after the load (variant 3): no warning at "<sort>3 1 2</sort>"'
+            - 'after the load (variant 3): no warning at "<collect from=\"$src\" componentType=\"math\"/>"'
+            - 'after the load (variant 4): no warning at "<sort>3 1 2</sort>"'
+            - 'after the load (variant 4): no warning at "<collect from=\"$src\" componentType=\"math\"/>"'
     cells:
         ref: "#3899"
         reason: 'the select is refused: "the children of <select> must be <option> elements"'
@@ -566,6 +576,12 @@ expectedFailures:
             - "after the load (variant 2): shows"
             - "after the load (variant 2): no warning"
             - 'after the load (variant 2): unexpected error cells-unsupported at "<select name=\"t\">'
+            - "after the load (variant 3): shows"
+            - "after the load (variant 3): no warning"
+            - 'after the load (variant 3): unexpected error cells-unsupported at "<select name=\"t\">'
+            - "after the load (variant 4): shows"
+            - "after the load (variant 4): no warning"
+            - 'after the load (variant 4): unexpected error cells-unsupported at "<select name=\"t\">'
 ```
 
 ```yaml case
