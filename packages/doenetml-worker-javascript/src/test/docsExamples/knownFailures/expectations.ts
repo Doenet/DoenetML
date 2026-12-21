@@ -1190,6 +1190,9 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: $mi3.minWidth is",
                 'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi2\\" minWidth',
                 'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi3\\" minWidth',
+                "after the load: renders mi1: minWidth is not sent",
+                "after the load: renders mi2: minWidth is not sent",
+                "after the load: renders mi3: minWidth is not sent",
             ],
         },
         "reference/number.mdx#2d980d1afb": {
@@ -1481,12 +1484,58 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/textInput.mdx#00e043c9cb": {
             ref: "#2995",
-            reason: "expanded is an unsupported attribute: an error box beside the input",
+            reason: "expanded is an unsupported attribute: an error box beside the input, and no size is sent",
             fails: [
                 "after the load: shows",
+                "after the load: renders longText: width is not sent",
+                "after the load: renders longText: height is not sent",
                 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"longText\\" expanded>',
                 "after step 1 (typeText): shows",
                 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\\"longText\\" expanded>',
+            ],
+        },
+        "reference/textInput.mdx#cea2e59abe": {
+            ref: "#2995",
+            reason: "a text input's width is not sent",
+            fails: ["after the load: renders userText: width is not sent"],
+        },
+        "reference/textInput.mdx#a45c55c7de": {
+            ref: "#2995",
+            reason: "expanded is an unsupported attribute: an error box beside the input, and no size is sent",
+            fails: [
+                "after the load: shows",
+                "after the load: renders essay: width is not sent",
+                "after the load: renders essay: height is not sent",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"essay\\" expanded>',
+            ],
+        },
+        "reference/textInput.mdx#dd6e8e6b1f": {
+            ref: "#2995",
+            reason: "width is an unsupported attribute: error boxes beside the inputs, and no width is sent",
+            fails: [
+                "after the load: shows",
+                "after the load: renders wide: width is not sent",
+                "after the load: renders narrow: width is not sent",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"wide\\" width=',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"narrow\\" width=',
+            ],
+        },
+        "reference/textInput.mdx#ae49782d14": {
+            ref: "#2995",
+            reason: "expanded and width are unsupported attributes: error boxes beside the input, and no width is sent",
+            fails: [
+                "after the load: shows",
+                "after the load: renders half: width is not sent",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"half\\" expanded width=',
+            ],
+        },
+        "reference/textInput.mdx#c24e9f5946": {
+            ref: "#2995",
+            reason: "expanded and height are unsupported attributes: error boxes beside the input, and no height is sent",
+            fails: [
+                "after the load: shows",
+                "after the load: renders tall: height is not sent",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"tall\\" height=',
             ],
         },
         "reference/textInput.mdx#55583f136f": {

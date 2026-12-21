@@ -18,6 +18,18 @@
  *   collapsible section) draws its title in a color that shows its progress
  *   (`titleColor`, `titleColorDarkMode`).
  *
+ * The same description of an input says how it is presented: a text
+ * input's box (`expanded`, `width`, and `height` when expanded) and a math
+ * input's `minWidth`, each size as the CSS length its renderer draws
+ * (`300px`, `50%`). The JavaScript core sends a text input's `expanded`,
+ * and its `width` and `height` as sizes (`{ size, isAbsolute }`), which its
+ * renderer draws in pixels or as a percentage (`sizeToCSS`), a `height`
+ * only for an expanded input (a one-line input is a line tall); and a math
+ * input's `minWidth`, a number its renderer draws in pixels, none below 0.
+ * The cells core sends a text input's `expanded` only, which the
+ * prototype's renderer draws as a box of several lines, at its own size.
+ * A size a core doesn't send is `undefined`: "not sent".
+ *
  * The JavaScript core sends each element what its renderer reads
  * (`checkWork.tsx`): `justSubmitted`, `creditAchieved` (a container's
  * check work its `creditAchievedForCheckWork` when it sends one),
@@ -72,7 +84,19 @@ export const INPUT_CORRECTNESS = new Set<string>([
 ]);
 
 export type AnswerDescription = { kind: "answer"; checkWork: CheckWork | null };
-export type InputDescription = { kind: string; correctness: InputCorrectness };
+export type InputDescription = {
+    kind: string;
+    correctness: InputCorrectness;
+    /** A text input's: whether it is a box of several lines. */
+    expanded?: boolean;
+    /** A text input's width, and an expanded one's height, as CSS lengths
+     * (`300px`, `50%`); `undefined` where the core sends none. */
+    width?: string;
+    height?: string;
+    /** A math input's least width, as a CSS length (`50px`); `undefined`
+     * where the core sends none. */
+    minWidth?: string;
+};
 export type ContainerDescription = {
     kind: string;
     checkWork: CheckWork | null;
@@ -92,6 +116,13 @@ export const CORRECTNESS_FIELDS = new Set([
     "correctness",
     "titleColor",
     "titleColorDarkMode",
+]);
+/** The fields of how an input is presented, in an input's description. */
+export const PRESENTATION_FIELDS = new Set([
+    "expanded",
+    "width",
+    "height",
+    "minWidth",
 ]);
 export const CHECK_WORK_FIELDS = new Set([
     "state",
@@ -363,6 +394,46 @@ function inputCorrectness(
     return shownCredit(props.creditAchieved, true);
 }
 
+/** A size as its renderer draws it, a CSS length: the JavaScript core's
+ * `{ size, isAbsolute }` in pixels or as a percentage (`sizeToCSS`);
+ * `undefined` for one not sent. */
+function cssSize(size: unknown): string | undefined {
+    if (typeof size !== "object" || size === null) return undefined;
+    const { size: n, isAbsolute } = size as {
+        size?: unknown;
+        isAbsolute?: unknown;
+    };
+    if (typeof n !== "number") return undefined;
+    return `${n}${isAbsolute === false ? "%" : "px"}`;
+}
+
+/** How the input `element` is presented, the fields its kind has: a text
+ * input's `expanded`, `width` and, when expanded, `height`; a math input's
+ * `minWidth`. A size the core doesn't send is `undefined`. */
+function inputPresentation(
+    element: HeadlessFlatDastElement,
+): Partial<InputDescription> {
+    const props = propsOf(element);
+    if (element.name === "textInput") {
+        const expanded = props.expanded === true;
+        return {
+            expanded,
+            width: cssSize(props.width),
+            // A one-line input is drawn a line tall, whatever its `height`.
+            ...(expanded ? { height: cssSize(props.height) } : {}),
+        };
+    }
+    if (element.name === "mathInput") {
+        return {
+            minWidth:
+                typeof props.minWidth === "number"
+                    ? `${Math.max(props.minWidth, 0)}px`
+                    : undefined,
+        };
+    }
+    return {};
+}
+
 /** What `element`, outside a graph, shows of a submission's correctness;
  * `null` for an element that shows none. */
 export function describeCorrectness(
@@ -380,6 +451,7 @@ export function describeCorrectness(
         return {
             kind: inputKind(element.name),
             correctness: inputCorrectness(flatDast, element),
+            ...inputPresentation(element),
         };
     }
     // A container: one of those above, or any element that sends whether

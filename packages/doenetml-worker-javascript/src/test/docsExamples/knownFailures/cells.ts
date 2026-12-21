@@ -829,15 +829,15 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/textInput.mdx#0e4cda715f": {
+    "reference/textInput.mdx#a45c55c7de": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/textInput.mdx#3dca668ce4": {
+    "reference/textInput.mdx#ae49782d14": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/textInput.mdx#3dd585e346": {
+    "reference/textInput.mdx#c24e9f5946": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
@@ -857,7 +857,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/textInput.mdx#df42a1b0a2": {
+    "reference/textInput.mdx#dd6e8e6b1f": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'width' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },

@@ -611,6 +611,23 @@ describe("Spec-file cases", () => {
             "expect: renders s: verticesMovable is not a list of booleans",
             "expect: renders s: radius is not a number",
         ]);
+        expect(
+            problems({
+                t: { expanded: true, width: "50%", height: "120.5px" },
+                m: { minWidth: "100px" },
+            }),
+        ).eqls([]);
+        expect(
+            problems({
+                t: { expanded: "true", width: 300, height: "3em" },
+                m: { minWidth: "100" },
+            }),
+        ).eqls([
+            "expect: renders t: expanded is not a boolean",
+            'expect: renders t: width is not a CSS length in px or %, such as "300px" or "50%"',
+            'expect: renders t: height is not a CSS length in px or %, such as "300px" or "50%"',
+            'expect: renders m: minWidth is not a CSS length in px or %, such as "300px" or "50%"',
+        ]);
     });
 
     it("reads every file of cases, and every case is well formed and names known ids", () => {

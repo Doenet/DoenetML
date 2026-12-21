@@ -328,7 +328,7 @@ describe("an input's correctness", () => {
                 ]),
                 2,
             );
-        expect(around({}, 1)).toEqual({
+        expect(around({}, 1)).toMatchObject({
             kind: "textInput",
             correctness: "none",
         });
@@ -533,6 +533,140 @@ describe("a container's check work and title", () => {
             ["text", { value: "hi" }],
         ]);
         expect(described(d, 1)).toBe(null);
+    });
+});
+
+describe("how an input is presented", () => {
+    it("on the JavaScript core: a text input's expanded, width and, when expanded, height, and a math input's minWidth, as CSS lengths", () => {
+        const d = dast([
+            ["document", {}, [1, 2, 3, 4]],
+            [
+                "textInput",
+                {
+                    ...jsProps,
+                    expanded: true,
+                    width: { size: 50, isAbsolute: false },
+                    height: { size: 200, isAbsolute: true },
+                },
+            ],
+            [
+                "textInput",
+                {
+                    ...jsProps,
+                    expanded: false,
+                    width: { size: 300, isAbsolute: true },
+                    height: { size: 200, isAbsolute: true },
+                },
+            ],
+            ["mathInput", { ...jsProps, minWidth: 120 }],
+            ["mathInput", { ...jsProps, minWidth: -5 }],
+        ]);
+        expect(described(d, 1)).toEqual({
+            kind: "textInput",
+            correctness: "none",
+            expanded: true,
+            width: "50%",
+            height: "200px",
+        });
+        // A one-line input is a line tall: it has no height.
+        expect(described(d, 2)).toEqual({
+            kind: "textInput",
+            correctness: "none",
+            expanded: false,
+            width: "300px",
+        });
+        expect(described(d, 3)).toMatchObject({ minWidth: "120px" });
+        expect(described(d, 4)).toMatchObject({ minWidth: "0px" });
+    });
+
+    it("on the cells core: a text input's expanded as sent, and a size it doesn't send is not sent", () => {
+        const d = dast([
+            ["document", {}, [1, 2]],
+            ["textInput", { expanded: true }],
+            ["mathInput", {}],
+        ]);
+        expect(described(d, 1)).toEqual({
+            kind: "textInput",
+            correctness: "none",
+            expanded: true,
+            width: undefined,
+            height: undefined,
+        });
+        expect(described(d, 2)).toEqual({
+            kind: "mathInput",
+            correctness: "none",
+            minWidth: undefined,
+        });
+    });
+
+    it("passes on the values drawn, and fails on another value, on a size not sent, and on a height of a one-line input", () => {
+        const js = {
+            kind: "textInput",
+            correctness: "none" as const,
+            expanded: true,
+            width: "50%",
+            height: "200px",
+        };
+        expect(
+            rendersDifferences(
+                { expanded: true, width: "50%", height: "200px" },
+                js,
+            ),
+        ).toEqual([]);
+        expect(
+            rendersDifferences({ width: "300px", height: "120px" }, js),
+        ).toEqual([
+            'width is "50%", expected "300px"',
+            'height is "200px", expected "120px"',
+        ]);
+        // A core that ignores the attributes sends no size.
+        expect(
+            rendersDifferences(
+                { expanded: true, width: "50%", height: "200px" },
+                {
+                    kind: "textInput",
+                    correctness: "none",
+                    expanded: true,
+                    width: undefined,
+                    height: undefined,
+                },
+            ),
+        ).toEqual([
+            'width is not sent, expected "50%"',
+            'height is not sent, expected "200px"',
+        ]);
+        expect(
+            rendersDifferences(
+                { expanded: true, height: "200px" },
+                {
+                    kind: "textInput",
+                    correctness: "none",
+                    expanded: false,
+                    width: "100px",
+                },
+            ),
+        ).toEqual([
+            "expanded is false, expected true",
+            "it isn't expanded: a one-line input is drawn a line tall, with no height",
+        ]);
+        expect(
+            rendersDifferences(
+                { minWidth: "100px" },
+                { kind: "mathInput", correctness: "none", minWidth: "50px" },
+            ),
+        ).toEqual(['minWidth is "50px", expected "100px"']);
+        expect(
+            rendersDifferences(
+                { minWidth: "100px" },
+                { kind: "mathInput", correctness: "none", minWidth: undefined },
+            ),
+        ).toEqual(['minWidth is not sent, expected "100px"']);
+        expect(
+            rendersDifferences(
+                { width: "100px" },
+                { kind: "mathInput", correctness: "none", minWidth: "50px" },
+            ),
+        ).toEqual(["it is drawn as a mathInput, which has no width"]);
     });
 });
 
