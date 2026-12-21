@@ -760,7 +760,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (choose): unexpected error cells-no-default-prop at "<conditionalContent>',
                 "after step 2 (submit): shows",
                 'after step 2 (submit): unexpected error cells-no-default-prop at "<conditionalContent>',
-                "after step 3 (choose): shows",
                 'after step 3 (choose): unexpected error cells-no-default-prop at "<conditionalContent>',
                 "after step 4 (submit): shows",
                 'after step 4 (submit): unexpected error cells-no-default-prop at "<conditionalContent>',

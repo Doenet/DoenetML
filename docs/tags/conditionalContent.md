@@ -124,7 +124,7 @@ doenetML: |
     </conditionalContent></p>
     <p><conditionalContent>
         <case copy="$positiveCase" />
-        <case condition="$n < 0"><text>negative</text></case>
+        <case condition="$n < 0 or $n > 0"><text>nonzero</text></case>
         <else><text>neither</text></else>
     </conditionalContent></p>
 expect: { shows: "[] non-positive neither" }
@@ -136,7 +136,7 @@ steps:
     - do: typeMath
       name: n
       value: "-1"
-      expect: { shows: "[-1] non-positive negative" }
+      expect: { shows: "[-1] non-positive nonzero" }
     - do: typeMath
       name: n
       value: "0"
