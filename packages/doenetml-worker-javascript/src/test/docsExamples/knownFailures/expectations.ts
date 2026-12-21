@@ -678,11 +678,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100",
             fails: ["after step 3 (typeMath): shows"],
         },
-        "reference/boolean.mdx#45a013ba04": {
-            ref: "#3544",
-            reason: "the value property shows as 0 or 1",
-            fails: ["after the load: shows", "after step 1 (typeMath): shows"],
-        },
         "reference/boolean.mdx#5075d916a1": {
             ref: "#3535",
             reason: "caseInsensitiveMatch is not read: an error, and TTKLP doesn't match",
@@ -773,14 +768,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
                 "after step 3 (setBoolean): shows",
                 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
-            ],
-        },
-        "reference/booleanInput.mdx#14f05fad20": {
-            ref: "#3611",
-            reason: "a boolean input's value property is 1 or 0, and shows as 1 or 0",
-            fails: [
-                "after the load: shows",
-                "after step 1 (setBoolean): shows",
             ],
         },
         "reference/booleanInput.mdx#ca83a4bd1b": {
@@ -1593,14 +1580,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 "after the load: shows",
                 "after the load: unexpected error cells-unsupported-attribute at",
-            ],
-        },
-        "reference/vector.mdx#7299e4796f": {
-            ref: "#3320",
-            reason: "draggable reads as a number, 1 or 0",
-            fails: [
-                "after the load: $v1.draggable is",
-                "after the load: $v2.draggable is",
             ],
         },
         "reference/vector.mdx#a1435fd05c": {

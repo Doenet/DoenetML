@@ -1637,15 +1637,6 @@ steps:
       name: mi3
       value: a
       expect: { shows: "[a] [a] true true true" }
-expectedFailures:
-    cells:
-        ref: "#3599"
-        reason: "valueChanged and immediateValueChanged are 0, and never change"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1678,10 +1669,7 @@ expectedFailures:
         ref: "#3599"
         reason: "valueChanged and immediateValueChanged are 0, and never change"
         fails:
-            - "after the load: shows"
             - "after step 1 (editMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (click): shows"
 ```
 
 ```yaml case
@@ -1698,14 +1686,6 @@ steps:
       name: mi
       value: 1+x
       expect: { shows: "[1+x] true 1 + x" }
-expectedFailures:
-    cells:
-        ref: "#3599"
-        reason: "valueChanged is 0, and never changes; the box shows the value in text notation (#3630)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

@@ -2007,12 +2007,6 @@ number; neither simplifies it first. `x - x` is not a number; `2 + 3` is.
 name: isNumber reads the expression as written
 doenetML: <isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>
 expect: { shows: false true false true }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an <isNumber>'s value shows as 0 and 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

@@ -1034,12 +1034,6 @@ expect: { shows: "y 4 c x + 1 3 a" }
 name: a hidden boolean isn't drawn, and its value is still read
 doenetML: <boolean name="b" hide>true</boolean><boolean hide="false">false</boolean><p>$b.value</p>
 expect: { shows: "false true" }
-expectedFailures:
-    cells:
-        ref: "#3544"
-        reason: "a boolean's value property shows as 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

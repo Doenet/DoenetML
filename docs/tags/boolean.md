@@ -773,14 +773,6 @@ expect:
     references:
         - { ref: $b.value, value: true }
         - { ref: $f.value, value: false }
-expectedFailures:
-    cells:
-        ref: "#3544"
-        reason: "the value property is the number 1 or 0, and shows as 1 or 0"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $b.value is [1]"
-            - "after the load: $f.value is [0]"
 ```
 
 ```yaml case

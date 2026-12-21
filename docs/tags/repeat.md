@@ -503,12 +503,6 @@ doenetML: <repeat name="r" for="1 2" valueName="v" hide fixed><math>$v</math></r
 expect:
     shows: "[true] [true]"
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a repeat's hide reads as a number: $r.hide shows 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
