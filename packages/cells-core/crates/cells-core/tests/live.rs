@@ -265,8 +265,11 @@ fn census() {
     // typed edit through the core API is accepted there (ADR 0120): its
     // operators and the cells they read, 26 more live, a raise of the cap
     // from 200 the user approved. An answer's `numSubmittedResponses`,
-    // its count of responses once it was submitted: 6 more, dead.
-    assert!(golden[0] <= 226 && golden[1] == 381, "{golden:?}");
+    // its count of responses once it was submitted: 6 more, dead. An
+    // answer's credit is 0 until it is submitted (ANSWERS-1.9, #3009):
+    // its credit times whether it was, 6 more, live, with the cells they
+    // read, a raise of the live cap to 238.
+    assert!(golden[0] <= 238 && golden[1] == 387, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

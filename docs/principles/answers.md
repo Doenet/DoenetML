@@ -3069,12 +3069,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 1" }
-expectedFailures:
-    cells:
-        ref: "#3009"
-        reason: "credit is derived, not recorded: 1 before any submission"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3098,13 +3092,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] [answer] 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3009"
-        reason: "credit is derived, not recorded: 1 for the matchBlanks answer before it is submitted"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (submit): shows"
 ```
 
 ```yaml case

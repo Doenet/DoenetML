@@ -600,6 +600,12 @@ impl<'a> Planning<'a> {
             Source::computed(OpSpec::Mul, vec![credit, entered])
         };
         let responded = Source::own(responded_port);
+        // No credit before the first submission (ANSWERS-1.9, #3009): a
+        // credit is a record of a submission.
+        let credit = {
+            let credit = wiring.hidden(credit);
+            Source::computed(OpSpec::Mul, vec![credit, ever])
+        };
         let (num_feedbacks, feedback) = self.answer_feedback(t, e, wiring);
         let own = self
             .parsed
