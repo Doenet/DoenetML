@@ -18,6 +18,7 @@ import { savedStateMismatch } from "@doenet/utils/saved-state";
 import { defaultFlags } from "../../../utils/src/flags/flags";
 import type { DiagnosticRecord as UtilsDiagnosticRecord } from "@doenet/utils";
 import { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
+import { parseView } from "../../../doenetml-worker/src/cells/viewJson";
 import { cellsDiagnosticRecords } from "../../../doenetml-worker/src/cells/diagnostics";
 import {
     loadCellsDocumentNow,
@@ -702,7 +703,8 @@ export class CellsDocument implements DoenetDocument {
                     return;
                 case "request":
                 case "points": {
-                    if (CellsBridge.strict) bridge._checkInteractive(effect.pairs);
+                    if (CellsBridge.strict)
+                        bridge._checkInteractive(effect.pairs);
                     const cells = Uint32Array.from(effect.pairs, (p) => p[0]);
                     const values = Float64Array.from(effect.pairs, (p) => p[1]);
                     changed =
@@ -1217,7 +1219,7 @@ export class CellsDocument implements DoenetDocument {
         if (!this._render) throw new NotRenderedError();
         const json = bridge.core.view_flat_dast_json();
         if (!json) throw Error("The core's view is not enabled.");
-        return JSON.parse(json) as FlatDastRoot;
+        return parseView(json) as FlatDastRoot;
     }
 
     /** `e` with the props a request may change, which the core's view
@@ -1518,7 +1520,7 @@ export class CellsDocument implements DoenetDocument {
         if (this._wholeDiff) return this._wholeElementsDiff(bridge);
         const json = bridge.core.view_take_diff_json();
         const diff: FlatDastDiff = json
-            ? (JSON.parse(json) as FlatDastDiff)
+            ? (parseView(json) as FlatDastDiff)
             : { elements: {} };
         if (diff.root) {
             const root = JSON.stringify(diff.root);

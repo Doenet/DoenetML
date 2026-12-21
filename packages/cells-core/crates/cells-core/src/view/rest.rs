@@ -13,6 +13,7 @@ use super::elements::{Contract, Props};
 use super::graph::{curve_props, run};
 use super::inputs::{input_credit, math_input_props, parsons_blocks, presentation, shown_items};
 use super::read::{Reader, children_of_type, flag, is_tag, list_cells, prop_cell};
+use super::values::num;
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
@@ -183,16 +184,17 @@ fn number_line(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 
     // The line as the core holds it, for a viewer's edits
     // (`numberLineEdit` in `@doenet/doenetml-core`), as the bridge sends it.
+    // An interval's infinite end is sent tagged (`num`), as JSON has none.
     let line = json!({
         "points": subset_points
             .iter()
             .map(|&(value, in_subset)| json!({ "value": value, "inSubset": in_subset }))
             .collect::<Vec<_>>(),
-        "intervals": intervals.iter().map(|&(lo, hi)| json!([lo, hi])).collect::<Vec<_>>(),
+        "intervals": intervals.iter().map(|&(lo, hi)| json!([num(lo), num(hi)])).collect::<Vec<_>>(),
         "additionalPoints": additional,
-        "dx": r.num(c, "dx"),
-        "xMin": r.num(c, "xMin"),
-        "xMax": r.num(c, "xMax"),
+        "dx": num(r.num(c, "dx")),
+        "xMin": num(r.num(c, "xMin")),
+        "xMax": num(r.num(c, "xMax")),
     });
 
     let mut points = Vec::new();
@@ -211,13 +213,13 @@ fn number_line(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             if a != last_end {
                 points.push(json!({ "value": a, "inSubset": in_subset }));
                 shown_intervals
-                    .push(json!({ "left": last_end, "right": a, "inSubset": in_subset }));
+                    .push(json!({ "left": num(last_end), "right": num(a), "inSubset": in_subset }));
                 last_end = a;
             }
             add_ind += 1;
         }
         points.push(json!({ "value": value, "inSubset": in_point }));
-        shown_intervals.push(json!({ "left": last_end, "right": value, "inSubset": in_subset }));
+        shown_intervals.push(json!({ "left": num(last_end), "right": num(value), "inSubset": in_subset }));
         last_end = value;
         if in_subset {
             interval_ind += 1;

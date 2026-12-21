@@ -14,6 +14,7 @@
  * its values as `readProperties` reads them, and the diagnostics it causes.
  */
 import type { Core, FlatDastRoot } from "@doenet/cells-core/pkg/cells_wasm.js";
+import { parseView } from "./viewJson";
 import type {
     DiagnosticRecord,
     HeadlessReferenceShown,
@@ -173,7 +174,7 @@ export function showReference(
  * as the core's view describes a reference site: its ids are its own, so
  * the document's are not changed. */
 function describe(bridge: CellsBridge, c: number, at: number): FlatDastRoot {
-    return JSON.parse(
+    return parseView(
         bridge.core.view_site_json(
             c,
             inGraph(bridge, at),

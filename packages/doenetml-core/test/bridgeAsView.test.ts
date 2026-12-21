@@ -3007,17 +3007,19 @@ describe("sequences of letters and math, a literal repeat, a point list of an en
 });
 
 describe("summary statistics", () => {
-    it("sends the statistics it shows, by name, in the core's order", async () => {
+    it("sends the statistics it shows, by name", async () => {
         const bridge = await load(
             `<summaryStatistics statisticsToDisplay="median mean count">2 4 9</summaryStatistics>`,
         );
         const [table] = byName(bridge.flatDast(), "summaryStatistics");
         const { summaryStatistics } = (table.data as any).props;
-        expect(Object.entries(summaryStatistics)).toEqual([
-            ["mean", "5"],
-            ["count", "3"],
-            ["median", "4"],
-        ]);
+        // Its renderer draws them in the core's order, whatever order the
+        // object holds them in.
+        expect(summaryStatistics).toEqual({
+            mean: "5",
+            count: "3",
+            median: "4",
+        });
     });
 });
 
@@ -3637,6 +3639,8 @@ describe("values, chemistry, markup and math operators", () => {
 <p><electronConfiguration>1s^2 2s^2 2p^4</electronConfiguration> $o.electronConfiguration</p>
 <p>$o.orbitalDiagram</p>
 <orbitalDiagram labels="a">(ud, u d, uuu, x) u</orbitalDiagram>`);
+        // An orbital diagram's rows hold their keys as the view's JSON
+        // writes them, sorted; its renderer reads them by name.
         expect(shown(bridge.flatDast())).toEqual([
             "<math>\\text{O}",
             [
@@ -3659,9 +3663,9 @@ describe("values, chemistry, markup and math operators", () => {
             ],
             [
                 "<p>",
-                '<orbitalDiagram>[{"orbitalText":"1s","boxes":["UD"]},{"orbitalText":"2s","boxes":["UD"]},{"orbitalText":"2p","boxes":["UD","U","U"]}]',
+                '<orbitalDiagram>[{"boxes":["UD"],"orbitalText":"1s"},{"boxes":["UD"],"orbitalText":"2s"},{"boxes":["UD","U","U"],"orbitalText":"2p"}]',
             ],
-            '<orbitalDiagram>[{"orbitalText":"a","boxes":["UD","UD","UUU",""]},{"orbitalText":"","boxes":["U"]}]',
+            '<orbitalDiagram>[{"boxes":["UD","UD","UUU",""],"orbitalText":"a"},{"boxes":["U"],"orbitalText":""}]',
         ]);
     });
 
