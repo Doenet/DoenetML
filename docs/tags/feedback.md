@@ -520,17 +520,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] That's a bad answer." } }
     - { do: typeMath, name: ans, value: y, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer]" } }
-expectedFailures:
-    cells:
-        ref: "#3761"
-        reason: "an award has no creditAchieved"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$award1.creditAchieved"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -564,15 +553,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0" } }
     - { do: typeMath, name: mi, value: "-1", expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0 A negative number?" } }
-expectedFailures:
-    cells:
-        ref: "#3761, #3718"
-        reason: "every award whose condition holds is awarded, and one of credit 0 none"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 12 (submit): shows"
 ```
 
 ```yaml case
@@ -645,26 +625,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0.5 close" } }
     - { do: typeMath, name: mi1, value: "2", expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0.25 close closeStartingClose" } }
-expectedFailures:
-    cells:
-        ref: "#3761"
-        reason: "an award has no creditAchieved"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$(medium.creditAchieved)"'
-            - 'unexpected error cells-unknown-prop at "$(small.creditAchieved)"'
-            - "after step 1 (submit): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (submit): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (submit): shows"
-            - "after step 7 (submit): shows"
-            - "after step 9 (submit): shows"
-            - "after step 11 (submit): shows"
-            - "after step 13 (submit): shows"
-            - "after step 15 (typeMath): shows"
-            - "after step 16 (submit): shows"
-            - "after step 18 (submit): shows"
 ```
 
 ### feedback.choice-condition: a condition reading a choice changes when the choice is submitted

@@ -111,9 +111,10 @@ parity adapter kept one beside the core), no `maxNumAttempts`, and scored
   (`doenet-w0070` on an answer, `doenet-w0081` on a nested container):
   the current core raises them where the container's suppression holds,
   at the attribute's position; the cells core's warnings name elements.
-- A disabled answer's inputs still take a student's change (the current
+- ~~A disabled answer's inputs still take a student's change (the current
   core disables them too): `answer.test.ts`'s "maximum number of
-  attempts".
+  attempts".~~ Done by ADR 0122: an answer's own `disabled` is now
+  `closed`, and its `disabled` and its inputs' are set while it is.
 - An answer in an inactive case is submitted by `submitAllAnswers` too
   (the current core's descendants are its active ones).
 - `documentWideCheckWork`: the parser renames it; its deprecation warning

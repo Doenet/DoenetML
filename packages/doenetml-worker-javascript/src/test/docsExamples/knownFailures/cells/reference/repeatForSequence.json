@@ -6,9 +6,5 @@
     "reference/repeatForSequence.mdx#786699b151": {
         "ref": "#3015",
         "reason": "cells-uncopyable-type: cannot copy a <repeatForSequence>"
-    },
-    "reference/repeatForSequence.mdx#f913f9bc27": {
-        "ref": "#2921",
-        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it"
     }
 }

@@ -27,7 +27,7 @@
         &.as-toggle-button {
             label {
                 @apply inline-flex items-center cursor-pointer select-none;
-                @apply px-3 py-1 rounded border-2 text-sm font-medium;
+                @apply px-3 py-1 rounded border-2 border-solid text-sm font-medium;
                 border-color: var(--border);
                 background-color: var(--bg-button);
                 color: var(--color);
@@ -69,7 +69,7 @@
         }
 
         input[type="checkbox"] {
-            @apply relative h-5 w-5 cursor-pointer appearance-none rounded border-2;
+            @apply relative h-5 w-5 cursor-pointer appearance-none rounded border-2 border-solid;
             top: 0.3rem; /* Align with text */
             border-color: var(--border);
             background-color: var(--bg);

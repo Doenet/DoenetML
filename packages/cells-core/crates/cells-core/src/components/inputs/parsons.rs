@@ -53,7 +53,7 @@ component! {
     /// accepts, and `partialCredit` (1 exactly when correct) how close it
     /// is. `$p` is the problem itself, read through its props (D46).
     tags: ["parsons"],
-    flags: [container],
+    flags: [container, worked],
     sequence: [initialOrder, solutionOrder, solutionIndents],
     props {
         numBlocks: by_planner,
@@ -68,7 +68,6 @@ component! {
         solutionTooLong: by_planner { boolean },
         correct: by_planner { boolean },
         partialCredit: by_planner,
-        disabled: by_planner { boolean, rendered, read_by_action },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094), and so does `updateArrangement`.
         valueChanged: by_planner { interactive },
@@ -82,7 +81,6 @@ component! {
         shuffle: Flag(true),
         layout: Choice(LAYOUTS),
         maxIndent: Value,
-        disabled: Flag(false),
     }
     actions { updateArrangement: arrange }
     params { VALUE_CHANGED }
@@ -455,7 +453,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .into(),
         correct: Source::computed_k(OpSpec::Eq, credit, 1.0).into(),
         partialCredit: Wire::own(credit),
-        disabled: Wire::scalar(attrs.disabled, GivenId::Attr(attr::disabled, 0)),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
     });
     Ok(wiring)
@@ -526,7 +523,7 @@ fn diagnose(ctx: &mut PlanCtx<'_, '_>, blocks: &[BlockInfo], horizontal: bool, i
 /// for one not placed.
 fn arrange(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
-    if view.value(at.disabled) == 1.0 || !args.len().is_multiple_of(2) {
+    if view.disabled() || !args.len().is_multiple_of(2) {
         return Vec::new();
     }
     let blocks = blocks_of(view);

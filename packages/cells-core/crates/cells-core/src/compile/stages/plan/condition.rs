@@ -35,6 +35,12 @@ pub(super) struct Compare {
     pub(super) error_in_exponents: bool,
     /// A blank matches a blank (`matchBlanks`, ANSWERS-1.9, VALUES-2.5).
     pub(super) match_blanks: bool,
+    /// Texts match without regard to case (`caseInsensitiveMatch`).
+    pub(super) case_insensitive: bool,
+    /// `simplifyOnCompare` is written as a literal level, not a
+    /// reference: only then does a content comparison simplify
+    /// ([`Compare::content_equals`]).
+    pub(super) simplify_literal: bool,
 }
 
 impl Default for Compare {
@@ -49,6 +55,8 @@ impl Default for Compare {
             error_is_absolute: false,
             error_in_exponents: false,
             match_blanks: false,
+            case_insensitive: false,
+            simplify_literal: true,
         }
     }
 }
@@ -86,6 +94,24 @@ impl Compare {
             simplify,
             expand,
             ..self.opts()
+        }
+    }
+
+    /// The equality in the engine of a submitted response with an
+    /// award's or answer's content, each side simplified and expanded as
+    /// `simplifyOnCompare` and `expandOnCompare` say (`boolean.symbolic-
+    /// equality`, `answer.compare-settings`), as a `<when>` simplifies
+    /// both sides of its `=`; else [`Compare::equals`].
+    pub(super) fn content_equals(&self) -> SymKind {
+        match self.post {
+            Post::Simplify | Post::Expand | Post::SimplifyExpand | Post::Level { .. }
+                if self.simplify_literal =>
+            {
+                SymKind::Compare {
+                    opts: self.pair_opts(),
+                }
+            }
+            _ => self.equals(),
         }
     }
 
@@ -418,7 +444,7 @@ impl<'a> Planning<'a> {
         // have different ids (`program::Typed`).
         let eq = wiring.hidden(Source::computed(
             OpSpec::Sym(SymKind::TextEquals {
-                case_insensitive: false,
+                case_insensitive: c.compare.case_insensitive,
                 exact: true,
             }),
             vec![a, b],
@@ -520,10 +546,11 @@ impl<'a> Planning<'a> {
         let syntactic = on("symbolicEquality");
         // How far each side is simplified first: full when bare or `true`,
         // or a level short of it (ADR 0095).
-        let simplify = match els
+        let simplify_attr = els
             .iter()
-            .find_map(|&el| self.rd.dast.attr(el, "simplifyOnCompare"))
-        {
+            .find_map(|&el| self.rd.dast.attr(el, "simplifyOnCompare"));
+        let simplify_literal = simplify_attr.is_none_or(|a| self.rd.attr_text(a).is_some());
+        let simplify = match simplify_attr {
             None => crate::program::Simplify::None,
             Some(a) => {
                 let text = self.rd.attr_text(a).unwrap_or_default();
@@ -565,6 +592,8 @@ impl<'a> Planning<'a> {
             unordered: on("unorderedCompare"),
             exact_positions: on("matchByExactPositions"),
             match_blanks: on("matchBlanks"),
+            case_insensitive: on("caseInsensitiveMatch"),
+            simplify_literal,
             post: match syntactic {
                 false => Post::None,
                 true => Post::of_level(simplify, on("expandOnCompare")),

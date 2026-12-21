@@ -3,10 +3,6 @@
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'"
     },
-    "reference/answer.mdx#1bcfb88825": {
-        "ref": "#3640",
-        "reason": "cells-unsupported: unsupported: <answer caseInsensitiveMatch>"
-    },
     "reference/answer.mdx#2379656f86": {
         "ref": "#2991",
         "reason": "cells-unknown-prop: component 'ans1' has no prop 'numSubmittedResponses'"
@@ -18,10 +14,6 @@
     "reference/answer.mdx#2ef530d298": {
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/answer.mdx#352d29a931": {
-        "ref": "#2991",
-        "reason": "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/answer.mdx#44b9083d12": {
         "ref": "#2991",
@@ -67,16 +59,8 @@
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/answer.mdx#d40db3d543": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'disabled' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/answer.mdx#e85e7d8e35": {
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/answer.mdx#f0172c7bca": {
-        "ref": "#3163",
-        "reason": "cells-bad-math: cannot parse math 'f()': unexpected token RParen"
     }
 }

@@ -1765,21 +1765,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 1" }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "disableAfterCorrect is cells-unsupported-attribute, and a later submission regrades"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - "after step 4 (submit): shows"
-            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
 ```
 
 ```yaml case
@@ -2270,12 +2255,6 @@ steps:
   - do: submit
     name: d
     expect: { shows: "[answer] [answer] [answer] [answer] 0 false true|1 true false|0 false true|1 true false" }
-expectedFailures:
-    cells:
-        ref: "#3718"
-        reason: "an award with credit=\"0\" that the response matches isn't awarded"
-        fails:
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -2410,14 +2389,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3700"
-        reason: "empty brackets written in an answer's content are an error, and the answer isn't made"
+        reason: "a blank in a prefill is a warning (#3557)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a\" matchBlanks>'
-            - 'unexpected error cells-bad-math at "<answer name=\"b\" matchBlanks>'
-            - 'unexpected error cells-bad-math at "<answer name=\"c\" matchBlanks symbolicEquality>'
-            - 'unexpected error cells-bad-math at "<answer name=\"d\" matchBlanks symbolicEquality>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'unexpected warning cells-bad-math at "<mathInput prefill='
 ```
 
 ```yaml case
@@ -2464,10 +2438,7 @@ expectedFailures:
         ref: "#3700"
         reason: "empty brackets written in an answer's content are an error; a blank in a prefill is a warning (#3557)"
         fails:
-            - "after the load: shows"
             - 'unexpected warning cells-bad-math at "<mathInput prefill='
-            - 'unexpected error cells-bad-math at "<answer name=\"e\" matchBlanks>'
-            - "after step 5 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### ANSWERS-1.7: an answer's `<label>` labels its one written input

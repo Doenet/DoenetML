@@ -2,9 +2,5 @@
     "reference/paginator.mdx#a95e8baac5": {
         "ref": "#2969",
         "reason": "doenet-e0002: unsupported tag <paginator>"
-    },
-    "reference/paginator.mdx#efad351523": {
-        "ref": "#3163",
-        "reason": "cells-boxed-referent: '$steps' names a component with an error of its own, so this cannot be planned from it"
     }
 }
