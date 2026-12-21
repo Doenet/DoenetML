@@ -11,6 +11,9 @@
         border: none;
         border-radius: var(--mainBorderRadius, 5px);
         margin: 0 4px 4px 0;
+        /* Centered on the line, as the input it sits beside (#3956): both
+           keep a 4px bottom margin, so their centers meet. */
+        vertical-align: middle;
         color: white;
         cursor: default;
     }

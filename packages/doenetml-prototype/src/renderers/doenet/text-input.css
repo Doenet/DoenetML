@@ -1,18 +1,41 @@
 .doenet-document {
     .text-input {
         label {
-            @apply max-w-full gap-1 inline-flex items-baseline;
+            /* The label 2px from its field, which keeps its own 4px
+               margin, as `DoenetViewer`'s. */
+            @apply max-w-full gap-0.5 inline-flex items-baseline;
+            /* Centered on the line, as the check-work button beside it. */
+            vertical-align: middle;
             &.input-label-end {
                 flex-direction: row-reverse;
             }
         }
+        /* No label: nothing to space from. */
+        .input-label:empty {
+            display: none;
+        }
         input,
         textarea {
             @apply border-black border-2 px-1 py-0.5 w-32;
+            /* Apart from the text around it, as `DoenetViewer`'s. */
+            margin: 0 4px 4px 4px;
         }
         textarea {
             width: unset;
             resize: both;
+        }
+    }
+
+    /* A math input in a sentence, as `DoenetViewer`'s `.mathInputWrapper`:
+       4px from the text on each side, its label 2px from it, centered on
+       the line, as the check-work button beside it. */
+    .math-input {
+        .input-label:not(:empty) {
+            margin-inline-end: 2px;
+        }
+        .mq-editable-field {
+            margin: 0 4px 4px 4px;
+            vertical-align: middle;
         }
     }
 }

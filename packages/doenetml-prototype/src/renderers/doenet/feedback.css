@@ -1,0 +1,36 @@
+/* A feedback, as `DoenetViewer`'s `feedback.css`: a title bar above a
+   bordered body. */
+.doenet-document {
+    .feedback > .feedback-heading {
+        display: block;
+        margin: 12px 4px 0 4px;
+        padding: 6px;
+        border: 2px solid var(--canvasText);
+        border-top-left-radius: 5px;
+        border-top-right-radius: 5px;
+        background-color: var(--mainGray);
+
+        & > svg {
+            display: inline-block;
+            vertical-align: -0.125em;
+        }
+        &:focus {
+            outline: 2px solid var(--canvasText);
+            outline-offset: 2px;
+        }
+    }
+
+    .feedback > .feedback-body {
+        background-color: var(--canvas);
+        margin: 0 4px 12px 4px;
+        padding: 1em;
+        border: 2px solid var(--canvasText);
+        border-top: 0;
+        border-bottom-left-radius: 5px;
+        border-bottom-right-radius: 5px;
+    }
+}
+
+html.dark .doenet-document .feedback > .feedback-heading {
+    background-color: #3a3a3a;
+}
