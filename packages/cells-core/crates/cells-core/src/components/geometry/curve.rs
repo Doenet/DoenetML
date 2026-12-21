@@ -94,7 +94,7 @@ component! {
         ],
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
+    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
     // A point constrained to a function's graph rides it, as it rides the
     // function's (ADR 0049); constrained to a parametric curve or a
     // spline, it is refused (ADR 0087).

@@ -397,6 +397,43 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// What is drawn in a graph sends its style and what holds it in place
+/// (#3292): a vector, a line, a circle and a polygon as a point does.
+#[test]
+fn a_graph_object_sends_its_style_and_what_holds_it() {
+    let doc = load(
+        r#"<graph>
+<vector name="v" fixed lineWidth="4">(1,2)</vector>
+<line name="l" fixLocation through="(0,0) (1,1)"><label>L</label></line>
+<circle name="c" fixed />
+<polygon name="pg" vertices="(0,0) (1,0) (0,1)" lineStyle="dotted" />
+<point name="P" fixed>(1,1)</point>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("v", "fixed"), Some(true.into()));
+    assert_eq!(prop("v", "movable"), Some(false.into()));
+    assert_eq!(prop("v", "selectedStyle").unwrap()["lineWidth"], 4.0);
+    assert_eq!(prop("l", "fixLocation"), Some(true.into()));
+    assert_eq!(prop("l", "fixed"), None, "only what holds it is sent");
+    assert_eq!(prop("l", "movable"), Some(false.into()));
+    assert!(
+        prop("l", "labelTextStyle").is_some(),
+        "a labeled line's text"
+    );
+    assert_eq!(prop("c", "movable"), Some(false.into()));
+    assert!(prop("c", "selectedStyle").unwrap()["lineColor"].is_string());
+    assert_eq!(prop("pg", "movable"), Some(true.into()));
+    assert_eq!(
+        prop("pg", "selectedStyle").unwrap()["lineStyle"],
+        "dotted",
+        "its own override over its style"
+    );
+    assert_eq!(prop("P", "movable"), Some(false.into()));
+}
+
 /// A list of problems shows its items alone, as the current core renders
 /// one: no text and nothing but its divisions, cascades, pages,
 /// introduction and conclusion. With `asList="false"` it shows everything.

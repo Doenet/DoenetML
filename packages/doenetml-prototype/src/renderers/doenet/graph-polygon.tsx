@@ -17,19 +17,21 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
+import { isHeld, type StyleProps } from "./jsxgraph/style";
 
 type PolygonData = {
-    props: GraphLabelProps & {
-        numericalVertices: [number, number][];
-        /** Whether a drag may move the whole shape (ADR 0070); true when
-         * a core does not say. */
-        draggable?: boolean;
-        /** Whether a drag may move one vertex; true when a core does not
-         * say. */
-        verticesDraggable?: boolean;
-        /** Its inside shaded. */
-        filled?: boolean;
-    };
+    props: GraphLabelProps &
+        StyleProps & {
+            numericalVertices: [number, number][];
+            /** Whether a drag may move the whole shape (ADR 0070); true when
+             * a core does not say. */
+            draggable?: boolean;
+            /** Whether a drag may move one vertex; true when a core does not
+             * say. */
+            verticesDraggable?: boolean;
+            /** Its inside shaded. */
+            filled?: boolean;
+        };
 };
 
 /**
@@ -122,22 +124,24 @@ function Shape({
             }
             return { objects, polygon, vertices };
         },
-        update: (
-            { polygon, vertices },
-            { numericalVertices, draggable, verticesDraggable, filled },
-        ) => {
+        update: ({ polygon, vertices }, props) => {
+            const { numericalVertices, verticesDraggable, filled } = props;
+            // Held in place (`fixed`, `fixLocation`), neither the shape nor
+            // a vertex is dragged.
+            const held = isHeld(props);
+            const draggable = props.draggable !== false && !held;
             if (closed) setFilled(polygon, filled === true, 0.1);
             if (vertices.length !== numericalVertices.length) {
                 return; // about to be made anew
             }
             // A vertex that may not be dragged on its own has no handle:
             // fixing it would stop the whole shape's drag as well.
-            setFixed(polygon, draggable === false);
+            setFixed(polygon, !draggable);
             for (const border of (polygon as any).borders as JSG.Segment[]) {
-                setFixed(border, draggable === false);
+                setFixed(border, !draggable);
             }
             for (const v of vertices) {
-                setVisible(v, verticesDraggable !== false);
+                setVisible(v, verticesDraggable !== false && !held);
             }
             vertices.forEach((v, i) => setCoords(v, ...numericalVertices[i]));
             // JSXGraph's typings leave out a polygon's borders.
@@ -145,6 +149,15 @@ function Shape({
                 refresh(border);
             }
             refresh(polygon);
+        },
+        style: ({ polygon, vertices }, { filled }) => {
+            const borders = (polygon as any).borders as JSG.Segment[];
+            return {
+                stroke: closed ? borders : borders.slice(0, -1),
+                fill: closed ? [polygon] : [],
+                filled: filled === true,
+                handles: vertices,
+            };
         },
         label: { of: (made) => made.polygon, kind: "shape", color: LINE_COLOR },
     });

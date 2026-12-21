@@ -256,8 +256,8 @@ with the `DOENET_HEADLESS_RESOLVER_WASM` environment variable. Another core
 plugs in by passing its factory as the `coreFactory` option of `createHeadlessCore`,
 `gradeState` or `check`; making it the default is a change to one file,
 `src/defaultCore.ts`. The cells core through the core API has one that
-grades, `createCellsApiHeadlessCoreFactory` in `@doenet/doenetml-core`
-(`src/headless.ts`), which the principle cases run on: `check`,
+grades, `createCellsApiHeadlessCoreFactory` in `@doenet/doenetml-worker`
+(`src/cells/headless.ts`, a consumer of the core API), which the principle cases run on: `check`,
 `gradeState`, `setValue` and `submit` run on it (`test/cellsApi.test.ts`).
 Its answers' stable keys are their names where a name reaches one answer
 and nothing else; a key through a repeat or a named container is not formed

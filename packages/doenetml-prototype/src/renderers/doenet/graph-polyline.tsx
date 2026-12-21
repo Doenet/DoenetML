@@ -17,26 +17,28 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
+import type { StyleProps } from "./jsxgraph/style";
 import { OpenPolygonInGraph } from "./graph-polygon";
 
 type PolylineData = {
-    props: GraphLabelProps & {
-        numericalVertices: [number, number][];
-        /** The points a curve is drawn through, each a handle a drag
-         * moves (`moveThroughPoint`). */
-        numericalThroughPoints?: [number, number][];
-        /** Each through point's Bézier control points (ADR 0091), toward
-         * the previous point and toward the next. */
-        numericalControlPoints?: [[number, number], [number, number]][];
-        /** Each through point's control direction: which of its controls
-         * show, and move, `none`, `both`, `previous`, `next` or
-         * `symmetric`. */
-        vectorControlDirections?: string[];
-        /** Drawn dashed (an unstable equilibrium curve). */
-        dashed?: boolean;
-        /** Whether a click switches `dashed` (`switchCurve`). */
-        switchable?: boolean;
-    };
+    props: GraphLabelProps &
+        StyleProps & {
+            numericalVertices: [number, number][];
+            /** The points a curve is drawn through, each a handle a drag
+             * moves (`moveThroughPoint`). */
+            numericalThroughPoints?: [number, number][];
+            /** Each through point's Bézier control points (ADR 0091), toward
+             * the previous point and toward the next. */
+            numericalControlPoints?: [[number, number], [number, number]][];
+            /** Each through point's control direction: which of its controls
+             * show, and move, `none`, `both`, `previous`, `next` or
+             * `symmetric`. */
+            vectorControlDirections?: string[];
+            /** Drawn dashed (an unstable equilibrium curve). */
+            dashed?: boolean;
+            /** Whether a click switches `dashed` (`switchCurve`). */
+            switchable?: boolean;
+        };
 };
 
 /**
@@ -201,6 +203,12 @@ function Curve({
                 });
             });
         },
+        style: ({ curve, handles, controls }, { dashed }) => ({
+            stroke: [curve],
+            dashed: dashed === true,
+            handles,
+            parts: [...handles, ...controls.flat().map(({ handle }) => handle)],
+        }),
         label: { of: (made) => made.curve, kind: "shape", color: LINE_COLOR },
     });
     return null;
