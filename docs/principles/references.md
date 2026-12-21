@@ -1745,12 +1745,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ```yaml case

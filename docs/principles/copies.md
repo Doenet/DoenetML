@@ -335,9 +335,7 @@ expectedFailures:
         reason: "a copy of a repeat is cells-banned, and a section copy holding a sequence uncopyable: typing into sec3's answer throws"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-banned at "<repeat copy=\"$sec1.r\"'
             - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
-            - 'unexpected error cells-not-indexable at "$sec2.r[1].ans.creditAchieved"'
             - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
             - "after step 2 (submit): shows"
             - 'after step 3 (typeMath): Error: "sec3.r[1].ans" does not resolve'
@@ -365,19 +363,6 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] [answer], [answer] [answer], [answer]" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a <repeatForSequence> is refused (cells-banned): an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
-            - "after step 2 (submit): $r2[1].ans.creditAchieved is"
-            - 'after step 2 (submit): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
 ```
 
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
@@ -1322,9 +1307,6 @@ expectedFailures:
         reason: "a copy of a <repeatForSequence> is refused (`cells-banned`), as if it were an extend"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\" name=\"r1\"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$rN\"'
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r1\"'
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
@@ -1413,7 +1395,6 @@ expectedFailures:
         reason: "a copy of a repeat is cells-banned: an error box, and the reference to it a blank"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\" for=\"q p\" name=\"r2\" />"'
 ```
 
 ```yaml case

@@ -217,8 +217,6 @@ expectedFailures:
         reason: "bare $d, the extends of a repeat and the extend of a <p> holding one are refused: error boxes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$d"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$nc"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$d\"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$nc\"'
             - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\"/>"'
@@ -1674,7 +1672,6 @@ expectedFailures:
         reason: "a group holding one collection has no numItems and no index, and a reference to a repeat, a collect or a conditionalContent in it is refused"
         fails:
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
             - 'after the load: unexpected error cells-uncopyable-type at "$c"'
             - 'after the load: unexpected error cells-banned at "$cc"'
             - 'after the load: unexpected error cells-unknown-prop at "$gr.numItems"'
