@@ -111,10 +111,9 @@ export const INPUTS = new Set([
     "slider",
 ]);
 
-/** The sectioning elements, each drawn as a division: the cells core
- * sends each as a `division`, the JavaScript core under its own name but a
- * `<section>`'s (`flatDastFromJS.ts`). Each is described as a
- * `division`. */
+/** The sectioning elements, each drawn by the section's renderer: the
+ * cells core sends each as a `division`, the JavaScript core under its own
+ * name but a `<section>`'s. Each is described as a `division`. */
 const SECTIONING = new Set([
     "division",
     "aside",
@@ -130,6 +129,12 @@ const SECTIONING = new Set([
     "question",
     "activity",
     "paragraphs",
+    "definition",
+    "part",
+    "task",
+    "objectives",
+    "problems",
+    "exercises",
 ]);
 
 /** The elements that hold a check-work button for what is inside them,

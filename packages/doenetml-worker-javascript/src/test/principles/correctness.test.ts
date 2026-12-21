@@ -392,7 +392,15 @@ describe("a container's check work and title", () => {
     });
 
     it("describes each sectioning element as a division, under its own name on the JavaScript core", () => {
-        for (const name of ["problem", "subsection", "exercise", "division"]) {
+        for (const name of [
+            "problem",
+            "subsection",
+            "exercise",
+            "definition",
+            "part",
+            "problems",
+            "division",
+        ]) {
             expect(
                 described(
                     dast([
