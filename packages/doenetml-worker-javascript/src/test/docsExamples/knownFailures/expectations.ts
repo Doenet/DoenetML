@@ -97,6 +97,15 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load (variant 2): unexpected info doenet-i0031 at "<selectPrimeNumbers',
             ],
         },
+        "reference/selectFromSequence.mdx#9887f8e6b6": {
+            ref: "#3792",
+            reason: "an info that some variants may repeat, at sort (whether sort stops the count is pending on #3792)",
+            fails: [
+                'after the load (variant 1): unexpected info doenet-i0031 at "<selectFromSequence',
+                'after the load (variant 2): unexpected info doenet-i0031 at "<selectFromSequence',
+                'after the load (variant 3): unexpected info doenet-i0031 at "<selectFromSequence',
+            ],
+        },
         "reference/selectPrimeNumbers.mdx#80d6adef52": {
             ref: "#3888",
             reason: "an info that some variants may repeat, at a constant exclude with from",
@@ -152,15 +161,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 'after the load (variant 1): no info at "<selectPrimeNumbers',
                 'after the load (variant 2): no info at "<selectPrimeNumbers',
-            ],
-        },
-        "reference/selectFromSequence.mdx#9887f8e6b6": {
-            ref: "#3222",
-            reason: "no info that some variants may repeat",
-            fails: [
-                'after the load (variant 1): no info at "<selectFromSequence',
-                'after the load (variant 2): no info at "<selectFromSequence',
-                'after the load (variant 3): no info at "<selectFromSequence',
             ],
         },
         "reference/selectFromSequence.mdx#62c731677a": {

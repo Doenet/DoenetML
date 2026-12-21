@@ -108,7 +108,8 @@ expect: { shows: "2 10, 20, 30 2 3.1 20 2 4" }
 **Statement.** A `<selectFromSequence>` draws `numToSelect` values. They are all different, unless
 `withReplacement` is written, when a value may be drawn again. A `numToSelect` of 0 draws nothing,
 with no diagnostic. Asking for more different values than its sequence has is an error at load
-(CHOICES-2.5). When `numToSelect` is computed (from another selection, or a repeat's index), an
+(CHOICES-2.5), and so is asking for any value from a sequence that has none (every value
+excluded), even with `withReplacement`. When `numToSelect` is computed (from another selection, or a repeat's index), an
 index past the picks is decided by the range of counts the load proves (CHOICES-2.5): past every
 count the range allows, it is an error at load, at the reference; within the range but past this
 variant's or iteration's count, it is a blank, with an info at the reference (DIAGNOSTICS-2.2).
@@ -166,6 +167,22 @@ expectedFailures:
             - 'after the load: no info at "$s[2]"'
             - 'after the load: no error at "$s[3]"'
             - 'after the load: unexpected error cells-banned at "<selectFromSequence name=\"s\"'
+```
+
+```yaml case
+principle: CHOICES-2.5
+name: a sequence with no values is an error at load, even with withReplacement, but not for a numToSelect of 0
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p>a<selectFromSequence from="1" to="3" exclude="1 2 3"/>b</p>
+    <p>c<selectFromSequence from="1" to="3" exclude="1 2 3" numToSelect="2" withReplacement/>d</p>
+    <p>e<selectFromSequence from="1" to="3" exclude="1 2 3" numToSelect="0"/>f</p>
+variants: [1, 2]
+expect:
+    shows: "a⟦⟧b c⟦⟧d ef"
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence from="1" to="3" exclude="1 2 3"/>' }
+        - { level: error, marks: '<selectFromSequence from="1" to="3" exclude="1 2 3" numToSelect="2" withReplacement/>' }
 ```
 
 ```yaml case
@@ -261,11 +278,12 @@ expect:
 
 ### selectFromSequence.coprime: `coprime` draws numbers with no common factor
 
-**Statement.** With `coprime`, the numbers drawn have no common factor greater than 1: the
-greatest common divisor of them all is 1, though two of them may share a factor (22, 24, 26, 27).
-1 has no factor, so 1 and 1 are coprime. It selects only positive whole numbers: a sequence with
-any other value, one whose values all share a factor, and a single value other than 1 drawn with
-replacement are errors at load (CHOICES-2.4, CHOICES-2.5). `coprime` does nothing when the
+**Statement.** With `coprime`, two or more numbers drawn have no common factor greater than 1:
+the greatest common divisor of them all is 1, though two of them may share a factor (22, 24, 26,
+27). 1 has no factor, so 1 and 1 are coprime. It selects only positive whole numbers: a sequence
+with any other value is an error at load, however many are drawn; and when two or more are drawn,
+so are one whose values all share a factor and a single value other than 1 drawn with replacement
+(CHOICES-2.4, CHOICES-2.5). `coprime` does nothing when the
 selection isn't of numbers, or when `excludeCombinations` is written, which decides alone: then it
 is a warning at `coprime` (DIAGNOSTICS-2.8).
 
@@ -289,12 +307,14 @@ doenetML: |
     <p>a<selectFromSequence from="2.5" to="5.5" numToSelect="2" coprime/>b</p>
     <p>c<selectFromSequence from="2" step="4" length="4" numToSelect="2" coprime/>d</p>
     <p>e<selectFromSequence from="2" to="2" numToSelect="2" withReplacement coprime/>f</p>
+    <p>g<selectFromSequence from="0" to="3" coprime/>h</p>
 expect:
-    shows: "a⟦e0041⟧b c⟦e0042⟧d e⟦e0043⟧f"
+    shows: "a⟦e0041⟧b c⟦e0042⟧d e⟦e0043⟧f g⟦e0041⟧h"
     diagnostics:
         - { level: error, marks: '<selectFromSequence from="2.5" to="5.5" numToSelect="2" coprime/>', code: doenet-e0041 }
         - { level: error, marks: '<selectFromSequence from="2" step="4" length="4" numToSelect="2" coprime/>', code: doenet-e0042 }
         - { level: error, marks: '<selectFromSequence from="2" to="2" numToSelect="2" withReplacement coprime/>', code: doenet-e0043 }
+        - { level: error, marks: '<selectFromSequence from="0" to="3" coprime/>', code: doenet-e0041 }
 ```
 
 ```yaml case
@@ -341,6 +361,7 @@ expectedFailures:
 in decreasing order, and `sort="unsorted"`, the default, leaves them in the order drawn. `sort`
 written with no value, or `true`, is `increasing`, and `false` is `unsorted`, in any case
 (ATTRIBUTES-1.1). Letters are ordered as their sequence counts them, so `z` comes before `aa`.
+A value drawn more than once, with `withReplacement`, appears that many times, side by side.
 
 ```yaml case
 name: sort puts the picks in increasing or decreasing order
@@ -355,6 +376,16 @@ doenetML: |
 variants: [1, 2]
 expect:
     shows: "1, 2, 3, 4, 5 5, 4, 3, 2, 1 1, 2, 3, 4, 5 1, 2, 3, 4, 5 y, z, aa, ab ab, aa, z, y"
+```
+
+```yaml case
+name: drawn with withReplacement, sorted values that are equal sit side by side
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectFromSequence name="s" from="1" to="3" numToSelect="6" withReplacement sort/> <boolean>$s[1] &lt;= $s[2] and $s[2] &lt;= $s[3] and $s[3] &lt;= $s[4] and $s[4] &lt;= $s[5] and $s[5] &lt;= $s[6]</boolean></p>
+    <p><selectFromSequence name="t" from="1" to="3" numToSelect="6" withReplacement sort="decreasing"/> <boolean>$t[1] >= $t[2] and $t[2] >= $t[3] and $t[3] >= $t[4] and $t[4] >= $t[5] and $t[5] >= $t[6]</boolean></p>
+variants: [1, 2, 3, 4]
+expect: { shows: "«s» true «t» true" }
 ```
 
 ```yaml case

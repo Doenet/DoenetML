@@ -33,7 +33,7 @@ differ.
 **Statement.** A `<selectPrimeNumbers>` selects from the prime numbers p with `from` ≤ p ≤ `to`.
 `from` is 2 and `to` is 100 unless written, and neither need be prime: `from="9" to="39"` selects
 from 11, 13, …, 37. `exclude` leaves values out; an excluded number that isn't a prime of the range
-leaves nothing out. A range with fewer primes than are asked for, none at all included, is an
+leaves nothing out. A range with fewer primes than are asked for, including a range with none, is an
 error at load, at the selection, in every variant (CHOICES-2.5), and the document shows an error
 box in its place. A `numToSelect` of 0 selects nothing, with no error.
 
@@ -61,6 +61,13 @@ expectedFailures:
             - 'after the load (variant 1): unexpected info doenet-i0034 at "<selectPrimeNumbers name=\"a\"'
             - 'after the load (variant 2): unexpected info doenet-i0034 at "<selectPrimeNumbers name=\"a\"'
             - 'after the load (variant 3): unexpected info doenet-i0034 at "<selectPrimeNumbers name=\"a\"'
+```
+
+```yaml case
+name: a prime at either end of the range may be selected
+doenetML: <p><selectPrimeNumbers from="7" to="7"/> <selectPrimeNumbers from="96" to="98"/> <selectPrimeNumbers from="1" to="2"/></p>
+variants: [1, 2]
+expect: { shows: "7 97 2" }
 ```
 
 ```yaml case
@@ -189,18 +196,18 @@ primes on every load.
 name: a sampler follows its parameters as an input changes them
 doenetML: |
     <mathInput name="n" prefill="2"/><mathInput name="m" prefill="10"/>
-    <p><samplePrimeNumbers name="s" to="$m" numSamples="$n"/></p>
-    <p>$s.numItems <boolean>$s[1] elementof {2,3,5,7} and $s[2] elementof {2,3,5,7} and $s[1] &lt;= $m and $s[2] &lt;= $m</boolean></p>
+    <p><samplePrimeNumbers name="s" from="$m" to="$m+3" numSamples="$n"/></p>
+    <p>$s.numItems <boolean>$s[1] >= $m and $s[1] &lt;= $m+3 and $s[2] >= $m and $s[2] &lt;= $m+3</boolean></p>
 expect: { shows: "[2] [10] «a» 2 true" }
 steps:
     - do: typeMath
       name: m
-      value: "3"
-      expect: { shows: "[2] [3] «b» 2 true" }
+      value: "20"
+      expect: { shows: "[2] [20] 23, 23 2 true" }
     - do: typeMath
       name: n
       value: "4"
-      expect: { shows: "[4] [3] «c» 4 true" }
+      expect: { shows: "[4] [20] 23, 23, 23, 23 4 true" }
 expectedFailures:
     cells:
         ref: "#3011"

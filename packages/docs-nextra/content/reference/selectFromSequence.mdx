@@ -188,8 +188,6 @@ editor to see different variants of the document.
 variants: [1, 2, 3]
 expect:
     shows: "«a», «b», «c», «d», «e» The first selection is s[1] = «a» The second selection is s[2] = «b» The third selection is s[3] = «c» The fourth selection is s[4] = «d» The fifth selection is s[5] = «e»"
-    diagnostics:
-        - { level: info, marks: "<selectFromSequence \n  name=\"s\" \n  sort=\"increasing\" \n  from=\"0\" \n  to=\"50\" \n  numToSelect=\"5\"\n/>" }
 ```
 
 
