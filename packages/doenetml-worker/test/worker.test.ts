@@ -16,12 +16,12 @@ import { data_format_version } from "@doenet/utils";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
+import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import type {
     CellsScoreAndState,
     CellsStateReport,
-} from "../../doenetml-worker/src/cells/stateReport";
-import type { CellsEvent } from "../../doenetml-worker/src/cells/events";
+} from "../../doenetml-core/src/cells/bridge/stateReport";
+import type { CellsEvent } from "../../doenetml-core/src/cells/bridge/events";
 import type { ViewerReply } from "../src/cells/worker";
 import { createJavascriptHeadlessCore } from "@doenet/doenetml-worker-javascript/headless";
 
