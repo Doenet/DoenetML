@@ -634,7 +634,8 @@ impl Document {
     /// The components a tick presses, in document order: those whose
     /// condition was false `before` it and holds now (one not there before
     /// it, a new iteration's, was not false), and those waiting on an
-    /// event in `fired`.
+    /// event in `fired`. One in a case not shown doesn't act (ACTIONS-1.1),
+    /// and a click on a fixed component presses nothing (INHERITANCE-1.1).
     fn follow_ups(&self, before: &HashMap<Key, bool>, fired: &HashSet<(Key, Event)>) -> Vec<Key> {
         let now = self.conditions();
         let mut out: Vec<CompIdx> = self
@@ -655,11 +656,13 @@ impl Document {
                 let kind = self.component_type(c).def().attributes[attr as usize].kind;
                 if let AttrKind::After(event) = kind
                     && fired.contains(&(self.key(named), event))
+                    && !(event == Event::Click && self.is_fixed(named))
                 {
                     out.push(c);
                 }
             }
         }
+        out.retain(|&c| self.shown(c));
         out.sort_unstable();
         out.dedup();
         out.into_iter().map(|c| self.key(c)).collect()
@@ -824,12 +827,25 @@ fn fold(out: &mut TickOutcome, tick: TickOutcome) {
 
 /// Click targets (ADR 0092): what a renderer shows as clickable.
 impl Document {
+    /// Whether `comp`'s `fixed` is set now (ADR 0087): a click on it
+    /// presses nothing (INHERITANCE-1.1).
+    fn is_fixed(&self, comp: CompIdx) -> bool {
+        self.component_type(comp)
+            .hold_prop(0)
+            .and_then(|pi| self.comp_cells(comp).get(pi))
+            .is_some_and(|&cell| self.cells[cell.index()] == 1.0)
+    }
+
     /// Whether a click on `comp` presses something: a component the
     /// document presses (ADR 0042) waits on a click of it, through an
     /// attribute it does not ignore (`triggerWhenObjectsClicked`, unless it
     /// has a `triggerWhen` or sits in a `<triggerSet>`), as the current
-    /// core's `clickTarget` says.
+    /// core's `clickTarget` says; a fixed component is no click target
+    /// (INHERITANCE-1.1).
     pub fn click_target(&self, comp: CompIdx) -> bool {
+        if self.is_fixed(comp) {
+            return false;
+        }
         let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
         self.components.links.iter().any(|&(c, attr, named)| {
             named == comp

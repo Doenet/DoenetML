@@ -720,4 +720,38 @@ fn an_extend_of_an_action_takes_no_trigger() {
         doc.act(uv2, "trigger", &[]);
         assert_eq!(v(&doc, "n", "value"), 3.0, "{own}");
     }
+/// An action in a case not shown doesn't act, though what it is chained to
+/// does (ACTIONS-1.1); and a click on a fixed component presses nothing
+/// (INHERITANCE-1.1). The flag is read as a renderer reads it, which keeps
+/// it live.
+#[test]
+fn an_action_not_shown_or_on_a_fixed_click_does_nothing() {
+    let mut doc = load(
+        r#"<booleanInput name="show" prefill="true"><label>s</label></booleanInput><number name="n">1</number>
+<updateValue name="a" target="$n" newValue="$n+1"><label>a</label></updateValue>
+<conditionalContent><case condition="$show"><updateValue triggerWith="$a" target="$n" newValue="$n+10"><label>b</label></updateValue></case></conditionalContent>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "trigger", &[]);
+    assert_eq!(v(&doc, "n", "value"), 12.0);
+    set(&mut doc, "show", "value", 0.0);
+    doc.act(a, "trigger", &[]);
+    assert_eq!(v(&doc, "n", "value"), 13.0);
+
+    let mut doc = load(
+        r#"<graph><point name="P" fixed>(1,2)</point><point name="Q">(3,4)</point></graph>
+<number name="n">0</number><updateValue triggerWhenObjectsClicked="$P" target="$n" newValue="$n+1"><label>u</label></updateValue>
+<number name="m">0</number><updateValue triggerWhenObjectsClicked="$Q" target="$m" newValue="$m+1"><label>w</label></updateValue>
+<p>$P.fixed</p>"#,
+    )
+    .unwrap();
+    let (p, q) = (
+        doc.resolve_path("P").unwrap(),
+        doc.resolve_path("Q").unwrap(),
+    );
+    assert!(!doc.click_target(p) && doc.click_target(q));
+    doc.act(p, "pointClicked", &[]);
+    doc.act(q, "pointClicked", &[]);
+    assert_eq!((v(&doc, "n", "value"), v(&doc, "m", "value")), (0.0, 1.0));
 }

@@ -799,8 +799,12 @@ impl ComponentType {
     /// and so is a prop declared to hold one (ADR 0077).
     pub fn shows_as(self, sel: PropSel) -> Option<Role> {
         match sel {
+            // A boolean flag, or a prop the type declares a boolean (a
+            // `<boolean>`'s `value`, #3544).
             PropSel::At(PropAt::Position(i))
-                if self.prop_defs().get(i).is_some_and(|d| d.boolean) =>
+                if self.prop_defs().get(i).is_some_and(|d| {
+                    d.boolean || self.prop_type(d.name).is_some_and(PropType::is_boolean)
+                }) =>
             {
                 Some(Role::BooleanValue)
             }

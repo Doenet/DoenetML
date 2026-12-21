@@ -535,7 +535,6 @@ expectedFailures:
         ref: "#3649"
         reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too; valueChanged is 0 and never set (#3612)"
         fails:
-            - "after step 1 (setBoolean): $b.valueChanged is"
             - "after step 2 (setBoolean): shows"
             - "after step 2 (setBoolean): $b.valueChanged is"
             - "after step 4 (setBoolean): shows"
@@ -766,12 +765,6 @@ steps:
       name: i
       value: "y"
       expect: { shows: "y x [y]" }
-expectedFailures:
-    cells:
-        ref: "#3486"
-        reason: "two maths written the same share the value written to one"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
@@ -982,21 +975,8 @@ expectedFailures:
         ref: "#3612"
         reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
         fails:
-            - "after the load: $a.valueChanged is"
-            - "after the load: $a.immediateValueChanged is"
-            - "after the load: $b.valueChanged is"
-            - "after the load: $c.valueChanged is"
-            - "after step 1 (editText): $a.valueChanged is"
-            - "after step 1 (editText): $a.immediateValueChanged is"
-            - "after step 1 (editText): $b.immediateValueChanged is"
-            - "after step 2 (typeText): $a.valueChanged is"
-            - "after step 2 (typeText): $b.valueChanged is"
             - "after step 3 (setBoolean): $c.valueChanged is"
-            - "after step 4 (reload): $a.valueChanged is"
-            - "after step 4 (reload): $b.valueChanged is"
             - "after step 4 (reload): $c.valueChanged is"
-            - "after step 5 (load): $a.valueChanged is"
-            - "after step 5 (load): $c.valueChanged is"
 ```
 
 ```yaml case
@@ -1057,11 +1037,6 @@ expectedFailures:
         ref: "#3612"
         reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets its valueChanged"
         fails:
-            - "after step 1 (typeText): $a.valueChanged is"
-            - "after step 2 (setBoolean): $c.valueChanged is"
-            - "after step 3 (setBoolean): $g.valueChanged is"
-            - "after step 4 (typeText): $a.valueChanged is"
-            - "after step 5 (typeText): $a.valueChanged is"
             - "after step 6 (setBoolean): $c.valueChanged is"
             - "after step 7 (setBoolean): $c.valueChanged is"
 ```
@@ -1092,18 +1067,6 @@ steps:
           references:
               - { ref: $m.valueChanged, value: true }
               - { ref: $k.valueChanged, value: false }
-expectedFailures:
-    cells:
-        ref: "#3599"
-        reason: "a math input's valueChanged is 0, and never becomes true"
-        fails:
-            - "after the load: $m.valueChanged is"
-            - "after the load: $k.valueChanged is"
-            - "after step 1 (typeMath): $m.valueChanged is"
-            - "after step 2 (typeMath): $m.valueChanged is"
-            - "after step 2 (typeMath): $k.valueChanged is"
-            - "after step 3 (reload): $m.valueChanged is"
-            - "after step 3 (reload): $k.valueChanged is"
 ```
 
 ```yaml case
@@ -1171,18 +1134,7 @@ expectedFailures:
         ref: "#3612"
         reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
         fails:
-            - "after step 1 (editText): $c.immediateValueChanged is"
-            - "after step 1 (editText): $a.immediateValueChanged is"
-            - "after step 2 (typeText): $c.valueChanged is"
-            - "after step 2 (typeText): $a.valueChanged is"
-            - "after step 2 (typeText): $a.immediateValueChanged is"
             - "after step 3 (setBoolean): $y.valueChanged is"
-            - "after step 3 (setBoolean): $x.valueChanged is"
-            - "after step 4 (click): $t.valueChanged is"
-            - "after step 4 (click): $t.immediateValueChanged is"
-            - "after step 5 (typeText): $q.valueChanged is"
-            - "after step 5 (typeText): $p.valueChanged is"
-            - "after step 5 (typeText): $p.immediateValueChanged is"
 ```
 
 ```yaml case
@@ -1331,11 +1283,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3610"
-        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
+        reason: "<mathInput list> bound by its content writes each entry, and keeps the list's count: typing a third entry snaps back"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1351,14 +1302,6 @@ steps:
       name: mi
       value: 7,8,9
       expect: { shows: "5 6 5, 6 [5, 6]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -1376,14 +1319,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -1555,12 +1490,6 @@ steps:
       name: mi
       value: y,z
       expect: { shows: "y [y]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "typing two entries makes the math a list of two"
-        fails:
-            - "after step 2 (typeMath): shows"
 ```
 
 ### INTERACTION-1.6: a change never changes an object's dimension

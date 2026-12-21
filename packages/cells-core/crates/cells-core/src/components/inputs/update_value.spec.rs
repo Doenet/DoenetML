@@ -16,6 +16,14 @@ spec! {
         expect { "n.value" = 3 }
     }
 
+    case "with no type, a text target takes its new value as text (ACTIONS-1.3)" {
+        doenet r#"<text name="t">a</text><updateValue name="uv" target="$t" newValue="hi there"><label>u</label></updateValue>
+                  <textInput name="ti" prefill="a"><label>i</label></textInput><updateValue name="uw" target="$ti" newValue="x+1"><label>w</label></updateValue>"#;
+        act("uv", "trigger")
+        act("uw", "trigger")
+        expect { "t.value" = "hi there", "ti.value" = "x+1" }
+    }
+
     case "its new value may be math, or a condition" {
         doenet r#"<number name="n">1</number><boolean name="b"/>
                   <updateValue name="a" target="$n" newValue="2$n + 1"><label>a</label></updateValue>

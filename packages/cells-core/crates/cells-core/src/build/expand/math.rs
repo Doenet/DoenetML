@@ -283,6 +283,11 @@ impl<'c> Builder<'c> {
         if self.value_type(slot) == ValueType::Text {
             return Ok(self.op_slot(OpSpec::Sym(SymKind::TextAsNumber), &[slot], scope));
         }
+        // A math cell (an entry of an untyped list, #3818) is the number
+        // its expression evaluates to, not its handle.
+        if self.value_type(slot) == ValueType::Math {
+            return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[slot], scope));
+        }
         Ok(slot)
     }
 

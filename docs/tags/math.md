@@ -1098,10 +1098,7 @@ expectedFailures:
         ref: "#3475"
         reason: "unordered is a number, 1, 0 or NaN"
         fails:
-            - "after the load: $u.unordered is"
             - "after the load: $o.unordered is"
-            - "after the load: $o2.unordered is"
-            - "after the load: $u2.unordered is"
 ```
 
 ```yaml case

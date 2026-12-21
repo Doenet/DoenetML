@@ -734,4 +734,17 @@ fn a_copy_with_state_of_a_math_input_takes_what_was_typed() {
     assert_eq!(v(&doc, "m2", "value"), 5.0);
     type_into(&mut doc, "mi", "6");
     assert_eq!(v(&doc, "m2", "value"), 5.0);
+/// A list input bound by its content to one math sees a list of one
+/// entry (INTERACTION-1.7): typing two entries snaps back.
+#[test]
+fn a_list_input_bound_by_its_content_to_one_math_sees_one_entry() {
+    let mut doc = load(
+        r#"<math name="m">x</math><mathInput name="mi" list><label>l</label>$m</mathInput>
+<p>$m</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "mi", "y");
+    let y = doc.value("m", "expr").unwrap();
+    type_into(&mut doc, "mi", "y,z");
+    assert_eq!(doc.value("m", "expr").unwrap(), y);
 }

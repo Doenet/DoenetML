@@ -113,12 +113,6 @@ doenetML: |
     <p><repeat valueName="v" for="$tl"><text>Hello $v!</text></repeat></p>
     <p><repeat valueName="v" for="$bl"><boolean>not $v</boolean></repeat></p>
 expect: { shows: "2x, 2y 2, 3 Hello dog!, Hello cat! false, true" }
-expectedFailures:
-    cells:
-        ref: "#3818"
-        reason: "a number made from a value of an untyped list is off: $v + 1 over 1 2 shows 3, 4"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -509,12 +503,6 @@ doenetML: <repeat name="r" for="1 2" valueName="v" hide fixed><math>$v</math></r
 expect:
     shows: "[true] [true]"
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a repeat's hide reads as a number: $r.hide shows 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

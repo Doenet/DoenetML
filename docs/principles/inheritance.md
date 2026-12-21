@@ -150,13 +150,6 @@ steps:
     - do: click
       name: free
       expect: { shows: "[graph] 0 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the click on the fixed point triggers the updateValue: 1"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case
@@ -1010,12 +1003,6 @@ expect: { shows: "y 4 c x + 1 3 a" }
 name: a hidden boolean isn't drawn, and its value is still read
 doenetML: <boolean name="b" hide>true</boolean><boolean hide="false">false</boolean><p>$b.value</p>
 expect: { shows: "false true" }
-expectedFailures:
-    cells:
-        ref: "#3544"
-        reason: "a boolean's value property shows as 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

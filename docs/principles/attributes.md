@@ -588,12 +588,6 @@ steps:
       name: bi
       value: true
       expect: { shows: "1 1 [true] false" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the change lands on the source"
-        fails:
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case

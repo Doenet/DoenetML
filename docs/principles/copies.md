@@ -103,13 +103,6 @@ steps:
       expect: { shows: "5 x [5x] ＿" }
     - do: reload
       expect: { shows: "5 x [5x] ＿" }
-expectedFailures:
-    cells:
-        ref: "#3486"
-        reason: "the copy is another math with the same text, so it shares the value written to the source"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
