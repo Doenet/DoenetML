@@ -379,8 +379,9 @@ expectedFailures:
 
 **Statement.** With `maxNumber`, a collect gathers at most that many components, the first in
 document order; with no `maxNumber`, there is no limit. A `maxNumber` larger than what there is
-gathers them all, and a `maxNumber` of 0 gathers none. `maxNumber` may come from a value that can change, such as an input: the collect
-follows it, and follows the count of what it gathers from, keeping the first that many.
+gathers them all, and a `maxNumber` of 0 gathers none. `maxNumber` may come from a value that can
+change, such as an input: the collect follows it, and follows the count of what it gathers from,
+keeping the first that many.
 
 ```yaml case
 name: maxNumber keeps the first, and with none there is no limit
@@ -621,9 +622,9 @@ expectedFailures:
 ### collect.no-component-type: a collect with no `componentType` is an error at it
 
 **Statement.** A `<collect>` with no `componentType` can't do what it is for: it is DoenetML that
-can't be honored as written, so it is an error at the collect, which says to write the tag to
-collect, and it gathers nothing, with an error box in its place (DIAGNOSTICS-2.1,
-DIAGNOSTICS-1.2).
+can't be honored as written, so it is an error at the collect, whose message names `componentType`
+as what to write (DIAGNOSTICS-2.3), and it gathers nothing, with an error box in its place
+(DIAGNOSTICS-2.1, DIAGNOSTICS-1.2).
 
 ```yaml case
 name: no componentType is an error at the collect, with an error box in its place
@@ -633,14 +634,14 @@ doenetML: |
 expect:
     shows: "[graph: point] |⟦⟧|"
     diagnostics:
-        - { level: error, marks: <collect from="$g"/>, code: doenet-w0252 }
+        - { level: error, marks: <collect from="$g"/>, quotes: [componentType], code: doenet-w0252 }
 expectedFailures:
     js:
         ref: "#3872"
         reason: "a warning at the collect, with no error box"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<collect from=\"$g\"/>"'
+            - 'after the load: no error at "<collect from=\"$g\"/>" quoting ["componentType"]'
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
 ```
 

@@ -1415,6 +1415,47 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a property after a conditional or a one-pick select whose branches hold several components is an error at the reference
+doenetML: |
+    <booleanInput name="b" />
+    <conditionalContent name="cc">
+        <case condition="$b"><text>dog</text> <math>x</math></case>
+        <else><text>mouse</text> <math>z</math></else>
+    </conditionalContent>
+    <select name="s"><option><text>cat</text> <math>y</math></option></select>
+    <p name="q">$cc.value|$s.value|</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|" }]
+    diagnostics:
+        - { level: error, marks: $cc.value }
+        - { level: error, marks: $s.value }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|" }]
+          diagnostics:
+              - { level: error, marks: $cc.value }
+              - { level: error, marks: $s.value }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a property after a wrapper of several is warning w0191 and a blank"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$cc.value"'
+            - 'after the load: no error at "$s.value"'
+            - 'after the load: unexpected warning doenet-w0191 at "$cc.value"'
+            - 'after the load: unexpected warning doenet-w0191 at "$s.value"'
+            - "after step 1 (setBoolean): q shows"
+            - 'after step 1 (setBoolean): no error at "$cc.value"'
+            - 'after step 1 (setBoolean): no error at "$s.value"'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0191 at "$cc.value"'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0191 at "$s.value"'
+```
+
+```yaml case
 name: a group holding one collection has its numItems and settings; another property names nothing
 doenetML: |
     <repeat name="r" for="1 2" valueName="v"><point name="P">($v,0)</point></repeat>
