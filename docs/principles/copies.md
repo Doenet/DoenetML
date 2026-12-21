@@ -28,11 +28,11 @@ For the author, one sentence each:
 **Rule.** `<T copy="$x" …/>` behaves as if x's DoenetML were written again at that spot, with what
 is written on the copy applied (COPIES-1.9 to COPIES-1.11). It carries none of the reader's state
 and none of x's random choices: it starts as written content does. Its random components draw
-their own values, fixed for a given variant and kept through a reload, so two copies of one source
-differ. A copy of a choosing tag chooses again, by what is written on it, and a copy of a
-`<conditionalContent>` or a repeat decides its own case or iterations. A `<group>` made by `copy`
-of a `<conditionalContent>` copies the case (or else) shown when it is made, so it doesn't follow
-the condition afterward.
+their own values as written ones do (CHOICES-1.1: a selection is fixed for a given variant), kept
+through a reload, so two copies of one source differ. A copy of a choosing tag chooses again, by
+what is written on it, and a copy of a `<conditionalContent>` or a repeat decides its own case or
+iterations. A `<group>` made by `copy` of a `<conditionalContent>` copies the case (or else)
+shown when it is made, so it doesn't follow the condition afterward.
 
 Once made, a copy is on its own: a later change to x doesn't reach it, and a change to the copy
 doesn't reach x. References inside it stay live (COPIES-1.4, COPIES-1.6). A copy keeps what it was
@@ -749,7 +749,7 @@ expectedFailures:
 **Rule.** The random choices of a `<select>`, `<selectFromSequence>`, `<shuffle>`, sampler or
 `<pretzel>` are part of the state a `copyWithState` carries, at any depth in the copied content: it
 shows the same values as its source, through a reload too. A child written inside it is new
-content: it draws its own value, fixed for a given variant.
+content: it draws its own value, as written content does (CHOICES-1.1).
 
 A `copyWithState` always keeps its source's choices, so anything written on it that would change
 one is an error at load that says to use `copy`:

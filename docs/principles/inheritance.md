@@ -3297,6 +3297,25 @@ doenetML: |
 expect: { shows: "8.5|8.5|8.5204|8.5|9|9|8.520385|1.54 * 10^(-17)|1.54 * 10^(-17)|0|8.00|8.00|8" }
 ```
 
+```yaml case
+name: a number holding a sampler's or a selectRandomNumbers' value keeps its display settings
+doenetML: |
+    <setup>
+        <selectRandomNumbers name="a" type="discreteUniform" from="12.3456" to="12.3456" displayDigits="3"/>
+        <selectRandomNumbers name="b" type="discreteUniform" from="12" to="12" displayDigits="3" padZeros/>
+        <sampleRandomNumbers name="c" type="discreteUniform" from="12.3456" to="12.3456" displayDecimals="3"/>
+    </setup>
+    <p><number>$a</number> <number>$b</number> <number>$c</number></p>
+expect: { shows: "12.3 12.0 12.346" }
+expectedFailures:
+    cells:
+        ref: "#3920"
+        reason: "the number takes the default display settings: 12.35 12 12.35"
+        fails:
+            - "after the load: shows"
+```
+
+
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 
 **Rule.** An object's label is the first of these that exists:

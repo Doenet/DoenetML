@@ -254,6 +254,59 @@ expectedFailures:
 ```
 
 ```yaml case
+name: asList false on a selectRandomNumbers and on a sampler is read, with a deprecation warning
+doenetML: |
+    <p>|<selectRandomNumbers name="s" from="175" to="205" numToSelect="3"/>|</p>
+    <p>|<selectRandomNumbers extend="$s" asList="false"/>|</p>
+    <p>|<sampleRandomNumbers name="t" from="175" to="205" numSamples="3"/>|</p>
+    <p>|<sampleRandomNumbers extend="$t" asList="false"/>|</p>
+expect:
+    shows: "|«a», «b», «c»| |«a» «b» «c»| |«d», «e», «f»| |«d» «e» «f»|"
+    diagnostics:
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+    cells:
+        ref: "#2957"
+        reason: "the deprecation warning marks the whole tag, not the attribute"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: unexpected warning doenet-w0108 at "<selectRandomNumbers extend=\"$s\"'
+            - 'after the load: unexpected warning doenet-w0108 at "<sampleRandomNumbers extend=\"$t\"'
+```
+
+```yaml case
+name: a sampler's displayWithCommas="false", written asList before, shows its numbers with spaces
+doenetML: |
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="10"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="10" displayWithCommas="false"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="10" asList="false"/></p>
+expect:
+    shows: "5, 3, 2 5 3 2 5 3 2"
+    diagnostics:
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is an attribute the tag doesn't have, and asList is read with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+    cells:
+        ref: "#2957"
+        reason: "the deprecation warning marks the whole tag, not the attribute"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: unexpected warning doenet-w0108 at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"10\" asList='
+```
+
+```yaml case
 name: asList on an extend of a selection or a sampler is still read, with a deprecation warning
 doenetML: |
     <variantControl uniqueVariants="false"/>
@@ -1015,7 +1068,7 @@ doenetML: <tally name="t">1 3 1</tally><p>$t.categories</p>
 expect: { shows: "2, 1 1, 3" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3913"
         reason: "`$t.categories` shows only the first category"
         fails:
             - "after the load: shows"
@@ -4323,6 +4376,12 @@ expectedFailures:
     reason: "the collect's avoidScientificNotation isn't given to its entries"
     fails:
       - "after the load: shows"
+```
+
+```yaml case
+name: a sampler's display settings act on the numbers it draws
+doenetML: <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="10" displayDecimals="2" padZeros/></p>
+expect: { shows: "5.00, 3.00, 2.00" }
 ```
 
 
