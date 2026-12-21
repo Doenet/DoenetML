@@ -611,6 +611,24 @@ describe("Spec-file cases", () => {
             "expect: renders s: verticesMovable is not a list of booleans",
             "expect: renders s: radius is not a number",
         ]);
+        expect(
+            problems({
+                t: { expanded: true, width: "50%", height: "120.5px" },
+                u: { width: "10em" },
+                m: { minWidth: "100px" },
+            }),
+        ).eqls([]);
+        expect(
+            problems({
+                t: { expanded: "true", width: 300, height: "3cm" },
+                m: { minWidth: "100" },
+            }),
+        ).eqls([
+            "expect: renders t: expanded is not a boolean",
+            'expect: renders t: width is not a CSS length in px, % or em, such as "300px", "50%" or "10em"',
+            'expect: renders t: height is not a CSS length in px, % or em, such as "300px", "50%" or "10em"',
+            'expect: renders m: minWidth is not a CSS length in px, % or em, such as "300px", "50%" or "10em"',
+        ]);
     });
 
     it("checks the form of a graph's and a legend's renders", () => {

@@ -643,6 +643,22 @@ function rendersProblems(renders: unknown, where: string): string[] {
                 problems.push(
                     `${where}: renders ${name}: correctness is not one of ${[...INPUT_CORRECTNESS].join(", ")}`,
                 );
+            } else if (field === "expanded" && typeof value !== "boolean") {
+                problems.push(
+                    `${where}: renders ${name}: expanded is not a boolean`,
+                );
+            } else if (
+                (field === "width" ||
+                    field === "height" ||
+                    field === "minWidth") &&
+                !(
+                    typeof value === "string" &&
+                    /^\d+(\.\d+)?(px|%|em)$/.test(value)
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: ${field} is not a CSS length in px, % or em, such as "300px", "50%" or "10em"`,
+                );
             } else if (
                 field === "radius" &&
                 !(typeof value === "number" || value === null)

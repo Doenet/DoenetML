@@ -520,10 +520,10 @@ An `expect` has any of:
   sent with, which the cores don't send alike: check its value, or what it `renders`, instead.
 
 - `renders`: what components render, by name: what a graph draws, the graph itself, and,
-  outside a graph, how an answer, an input or a container shows a submission's correctness
-  (below). Each name, a path from
-  the root as a step's name is, maps to the fields of its description that the case checks. **Only the
-  fields written are compared**; the others aren't checked, so a case names what it is about:
+  outside a graph, how an answer, an input or a container shows a submission's correctness, and
+  how an input is presented (below). Each name, a path from the root as a step's name is, maps to
+  the fields of its description that the case checks. **Only the fields written are compared**;
+  the others aren't checked, so a case names what it is about:
 
   ```yaml
   renders:
@@ -688,6 +688,13 @@ An `expect` has any of:
       `correct`, `incorrect`, `partial`, or `none` (not just submitted, correctness not shown, or
       `colorCorrectness` off). Which inputs draw it as a color is the renderer's: on the JavaScript
       core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph isn't described.
+
+      The same description says how an input is presented, each size as the CSS length its
+      renderer draws it at (`300px`, `50%`, `10em`): a `<textInput>`'s `expanded`, whether it is a box of
+      several lines; its `width`; and, when it is expanded, its `height` (a one-line input is a
+      line tall: a check of its `height` fails saying so). A `<mathInput>`'s `minWidth`, the least
+      width of its box. A size a core doesn't send fails the check as not sent
+      (`width is not sent, expected "300px"`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
       `titleColorDarkMode`, the bar's color in the light and dark themes, which shows the progress
       of a container that tracks it (`var(--mainGray)` until it is complete, then

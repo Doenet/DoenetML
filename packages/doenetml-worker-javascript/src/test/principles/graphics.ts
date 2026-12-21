@@ -24,6 +24,8 @@
 import {
     CHECK_WORK_FIELDS,
     CORRECTNESS_FIELDS,
+    cssSize,
+    PRESENTATION_FIELDS,
     type CheckWork,
     type CorrectnessDescription,
 } from "./correctness";
@@ -451,6 +453,7 @@ export const LEGEND_STYLE_FIELDS = new Set(
  * drawn, which says which of them it has. */
 export const RENDERS_FIELDS = new Set([
     ...CORRECTNESS_FIELDS,
+    ...PRESENTATION_FIELDS,
     ...POINT_FIELDS,
     ...VECTOR_FIELDS,
     ...LINE_FIELDS,
@@ -804,20 +807,6 @@ export function describePolyline(
         verticesMovable: verticesMovable(props, vertices.length),
         style: lineLikeStyle(props, label, {}),
     };
-}
-
-/** A size as both cores send it, `{ isAbsolute, size }`, as a CSS length
- * (`425px`, `50%`); `undefined` when it isn't one. PR #3994 adds an
- * identical `cssSize` to `correctness.ts`: fold the two together when it
- * merges. */
-export function cssSize(size: unknown): string | undefined {
-    if (typeof size !== "object" || size === null) return undefined;
-    const { size: n, isAbsolute } = size as {
-        size?: unknown;
-        isAbsolute?: unknown;
-    };
-    if (typeof n !== "number") return undefined;
-    return `${n}${isAbsolute ? "px" : "%"}`;
 }
 
 /** A boolean as sent, `undefined` when a core doesn't send one. */
@@ -1218,9 +1207,11 @@ export function rendersDifferences(
                     ? `it is drawn as a graph inside a graph, which is described by its kind alone: no ${field} to check`
                     : showsCorrectness && /^titleColor/.test(field)
                       ? `its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no ${field}`
-                      : DESCRIBED[got.kind] || showsCorrectness
-                        ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
-                        : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
+                      : field === "height" && gotFields.expanded === false
+                        ? `it isn't expanded: a one-line input is drawn a line tall, with no height`
+                        : DESCRIBED[got.kind] || showsCorrectness
+                          ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
+                          : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
             );
             continue;
         }

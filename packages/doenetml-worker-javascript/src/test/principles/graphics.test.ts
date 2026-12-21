@@ -7,7 +7,6 @@ import { describe, expect, it } from "vitest";
 import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 import {
     describe as describeDrawn,
-    cssSize,
     describeCircle,
     describeGraph,
     describeLegend,
@@ -22,6 +21,7 @@ import {
     kindOf,
     rendersDifferences,
 } from "./graphics";
+import { cssSize } from "./correctness";
 
 const style1 = {
     markerColor: "#1f5dff",
