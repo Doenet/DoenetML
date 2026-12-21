@@ -48,7 +48,7 @@ mod walk;
 pub(crate) use cycles::{CycleFindings, check_cycles};
 pub(crate) use define::define;
 pub(crate) use eval::{Constants, check_choices, check_sizes};
-pub(crate) use refuse::refuse_warnings;
+pub(crate) use refuse::{refuse_warnings, written_maths};
 pub(crate) use signature::sign;
 
 crate::index::index_type! {

@@ -102,12 +102,53 @@ fn point_label_position(r: &mut Reader<'_>, c: CompIdx) -> String {
 }
 
 /// The style of `c` (`selectedStyle`, ADR 0084), every key, as the core
-/// resolves it; read as the bridge reads it, without recording.
-fn style_of(doc: &Document, c: CompIdx) -> Map<String, Value> {
-    match serde_json::from_str(&doc.selected_style(c).0) {
+/// resolves it, with the cells its style number reads recorded.
+fn style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
+    let (json, reads) = r.doc.selected_style(c);
+    for cell in reads {
+        r.cell(cell);
+    }
+    match serde_json::from_str(&json) {
         Ok(Value::Object(m)) => m,
         _ => Map::new(),
     }
+}
+
+/// The text colors of `c`'s label (its last `<label>` child's style, else
+/// its own), as a renderer colors the label's text.
+fn label_text_style(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
+    let labels = children_of_type(r.doc, c, "label");
+    let style = style_of(r, labels.last().copied().unwrap_or(c));
+    ["textColor", "textColorDarkMode"]
+        .into_iter()
+        .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))
+        .collect()
+}
+
+/// Whether the hold flag `name` (`fixed`, `fixLocation`) holds `c`,
+/// recorded. A copy's flag is its own, planned from its referent's where
+/// it writes none (`compile/stages/plan/fix.rs`).
+fn holds(r: &mut Reader<'_>, c: CompIdx, name: &str) -> bool {
+    prop_cell(r.doc, c, name).is_some_and(|cell| {
+        let v = r.cell(cell);
+        v != 0.0 && !v.is_nan()
+    })
+}
+
+/// What keeps a reader from dragging `c` (INHERITANCE-1.1, 1.2, 1.3, ADR
+/// 0087): `fixed` and `fixLocation` when they hold it, and `movable`,
+/// whether a drag may move it at all, as the core decides it.
+fn hold_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    for name in ["fixed", "fixLocation"] {
+        if holds(r, c, name) {
+            out.insert(name.into(), true.into());
+        }
+    }
+    if prop_cell(r.doc, c, "draggable").is_some() {
+        r.num(c, "draggable");
+    }
+    let held = out.contains_key("fixed") || out.contains_key("fixLocation");
+    out.insert("movable".into(), (!held && r.doc.movable(c)).into());
 }
 
 pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -127,23 +168,19 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if prop_cell(doc, c, "draggable").is_some() && r.num(c, "draggable") == 0.0 {
         out.insert("draggable".into(), false.into());
     }
-    if !doc.movable(c) {
+    let mut held = Props::new();
+    hold_props(r, c, &mut held);
+    if held.get("movable") == Some(&Value::Bool(false)) {
         out.insert("movable".into(), false.into());
     }
-    out.insert("selectedStyle".into(), Value::Object(style_of(doc, c)));
+    let style = style_of(r, c);
+    out.insert("selectedStyle".into(), Value::Object(style));
     if flag(doc, c, "applyStyleToLabel") {
         out.insert("applyStyleToLabel".into(), true.into());
     }
     let text = label(r, c);
     if !text.is_empty() {
-        let labels = children_of_type(doc, c, "label");
-        let style = style_of(doc, labels.last().copied().unwrap_or(c));
-        let mut text_style = Map::new();
-        for key in ["textColor", "textColorDarkMode"] {
-            if let Some(v) = style.get(key) {
-                text_style.insert(key.into(), v.clone());
-            }
-        }
+        let text_style = label_text_style(r, c);
         out.insert("labelHasLatex".into(), label_has_latex(&text).into());
         out.insert("labelForGraph".into(), text.into());
         out.insert("labelTextStyle".into(), Value::Object(text_style));
@@ -728,15 +765,17 @@ pub(crate) const GRAPH_LABELED: &[&str] = &[
     "regionBetweenCurveXAxis",
 ];
 
-/// What a graphical object sends of its label in a graph, as the bridge's
-/// `graphLabelProps`: its text, whether it holds LaTeX, where it sits (its
-/// rendered `labelPosition`, where it has one), and whether it takes its
-/// color.
+/// What a graphical object sends of its label and its look in a graph, as
+/// the bridge's `graphLabelProps`: its label's text, whether it holds
+/// LaTeX, where it sits (its rendered `labelPosition`, where it has one),
+/// whether it takes the object's color, and its text's colors; the
+/// object's style (`selectedStyle`, #3292); and what keeps a reader from
+/// dragging it (`hold_props`).
 pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let text = label(r, c);
     let mut out = props([
         ("labelHasLatex", label_has_latex(&text).into()),
-        ("labelForGraph", text.into()),
+        ("labelForGraph", text.clone().into()),
     ]);
     if prop_cell(r.doc, c, "labelPosition").is_some() && !r.missing(c, "labelPosition") {
         out.insert("labelPosition".into(), r.text(c, "labelPosition").into());
@@ -744,6 +783,14 @@ pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if flag(r.doc, c, "applyStyleToLabel") {
         out.insert("applyStyleToLabel".into(), true.into());
     }
+    if !text.is_empty() {
+        out.insert(
+            "labelTextStyle".into(),
+            Value::Object(label_text_style(r, c)),
+        );
+    }
+    out.insert("selectedStyle".into(), Value::Object(style_of(r, c)));
+    hold_props(r, c, &mut out);
     out
 }
 

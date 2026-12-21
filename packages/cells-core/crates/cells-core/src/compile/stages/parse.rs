@@ -78,6 +78,30 @@ impl Parsing<'_> {
     /// `$ref`s planned where the math sits.
     fn parse_maths(&mut self, math_texts: Vec<((TemplateId, ElemId), Result<MathText>)>) -> Parsed {
         let mut parsed = Parsed::default();
+        // The maths whose text holds a blank (#3509), for the `<number>`
+        // they are the content of.
+        let mut blank: HashMap<(TemplateId, ElemId), String> = HashMap::new();
+        for ((t, e), mt) in &math_texts {
+            if let Ok(mt) = mt
+                && self
+                    .rd
+                    .elem(*t, *e)
+                    .component_type
+                    .def()
+                    .flags
+                    .warns_at_dangling_operator
+                && mt
+                    .read
+                    .as_ref()
+                    .is_none_or(|r| r.opts.as_ref().is_none_or(|o| !o.latex))
+                && expr::holds_blank(mt.tokens())
+            {
+                blank.insert((*t, *e), mt.src().text(self.rd.dast));
+            }
+        }
+        if !blank.is_empty() {
+            self.warn_numbers_of_blanks(&blank);
+        }
         for ((t, e), mt) in math_texts {
             if self.tables[t.index()].is_box(e) {
                 continue;
@@ -94,6 +118,22 @@ impl Parsing<'_> {
                 Some(_) => self.rd.module_attr_scope(self.ar, t, e),
                 None => name_scope,
             };
+            // An operator written with nothing on one side (`8/`) is likely
+            // a typo (#3509): the text, quoted in the warning.
+            let dangles = match &mt {
+                Ok(mt)
+                    if node != NodeId::NONE
+                        && component_type.def().flags.warns_at_dangling_operator
+                        && mt
+                            .read
+                            .as_ref()
+                            .is_none_or(|r| r.opts.as_ref().is_none_or(|o| !o.latex))
+                        && expr::dangling_operator(mt.tokens()) =>
+                {
+                    Some(mt.src().text(self.rd.dast))
+                }
+                _ => None,
+            };
             let math = mt.and_then(|mt| self.rd.parse_math(self.ar, t, scope, component_type, &mt));
             // The author's math that doesn't parse is a warning, and the
             // math is the blank (VALUES-1.2, DIAGNOSTICS-2.2).
@@ -109,11 +149,54 @@ impl Parsing<'_> {
                         .insert(blank, SymText::Spelled(String::new()));
                     Ok(ParsedMath::Expr(blank))
                 }
+                // An operator written with nothing on one side is a warning,
+                // and the math holds its blank (#3509, DIAGNOSTICS-2.2).
+                // Empty brackets are a blank on purpose.
+                Ok(parsed) if let Some(text) = &dangles => {
+                    self.ar
+                        .warn(node, expr::MISSING_OPERAND, &expr::missing_operand(text));
+                    Ok(parsed)
+                }
                 other => other,
             };
             parsed.maths.insert((t, e), math);
         }
         parsed
+    }
+
+    /// A blank in a `<math>` written as a `<number>`'s content warns at
+    /// the number, whose value can't hold one (#3509): each number whose
+    /// one child is a math of `blank`.
+    fn warn_numbers_of_blanks(&mut self, blank: &HashMap<(TemplateId, ElemId), String>) {
+        let d = self.rd.dast;
+        for ti in 0..self.tables.len() {
+            let t = TemplateId::from_index(ti);
+            let elems = &self.rd.outlined(t).elems;
+            for (ei, el) in elems.iter().enumerate() {
+                if !el.component_type.def().flags.warns_at_blank_content
+                    || el.node == NodeId::NONE
+                    || self.tables[ti].is_box(ElemId::from_index(ei))
+                {
+                    continue;
+                }
+                let mut written = el.children.iter().filter(|c| match c {
+                    Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+                    _ => true,
+                });
+                if let (Some(Child::Elem(k)), None) = (written.next(), written.next())
+                    && let Some(text) = blank.get(&(t, *k))
+                {
+                    self.ar.warn(
+                        el.node,
+                        expr::NUMBER_OF_BLANK,
+                        &format!(
+                            "a number can't hold a blank, and '{}' written in it holds one; write what is missing",
+                            text.trim()
+                        ),
+                    );
+                }
+            }
+        }
     }
 
     /// Parse every element's record: each attribute its type declares and

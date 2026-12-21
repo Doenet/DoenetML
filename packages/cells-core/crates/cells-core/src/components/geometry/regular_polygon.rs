@@ -55,7 +55,7 @@ component! {
         apothem: inradius,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
+    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
     attributes {
         vertices: Points,
         center: Point,
