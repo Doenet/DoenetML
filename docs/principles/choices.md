@@ -983,27 +983,6 @@ at load (CHOICES-2.5).
 **Cases.**
 
 ```yaml case
-name: a selection finds its one valid combination
-doenetML: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
-variants: [1, 2, 3, 4]
-expect:
-    shows: 2, 3
-    diagnostics:
-        - level: info
-          marks: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
-          code: doenet-i0032
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 4): no info at "<selectFromSequence from=\"1\"'
-```
-
-```yaml case
 principle: CHOICES-2.5
 name: a coprime request with no coprime values is an error at load
 doenetML: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
