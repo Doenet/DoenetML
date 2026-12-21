@@ -188,7 +188,6 @@ tagSpecific/listTypeDiagnostics.test.ts
 tagSpecific/listTypeNames.test.ts
 tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/listcomponents.test.ts
-tagSpecific/listcomponentsamplers.test.ts
 tagSpecific/listcomponentvaluelistgraphs.test.ts
 tagSpecific/listcomponentvaluelists.test.ts
 tagSpecific/listentrytargets.test.ts
@@ -228,12 +227,9 @@ tagSpecific/ref.test.ts
 tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
 tagSpecific/samplemultivariaterandomnumber.test.ts
-tagSpecific/sampleprimenumbers.test.ts
 tagSpecific/sectionWordsLocale.test.ts
 tagSpecific/sectioning.test.ts
 tagSpecific/select.test.ts
-tagSpecific/selectfromsequence.test.ts
-tagSpecific/selectprimenumbers.test.ts
 tagSpecific/selectsamplerandomnumbers.test.ts
 tagSpecific/shuffle.test.ts
 tagSpecific/sidebyside.test.ts

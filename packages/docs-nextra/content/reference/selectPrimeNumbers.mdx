@@ -24,6 +24,11 @@ component that selects prime numbers at random from a specified range. Selection
 <selectPrimeNumbers/>
 ```
 
+```yaml expect
+expect: { shows: "«a» «b» «c»" }
+variants: [1, 2]
+```
+
 
 
 The default `<selectPrimeNumbers/>{:dn}` has a sequence range from $2$ to $97$.
@@ -47,6 +52,11 @@ editor to see different variants of the document.
 <me>x_1 = $x[1]</me>
 <me>x_2 = $x[2]</me>
 <me>x_3 = $x[3]</me>  
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c» x_1=«a» x_2=«b» x_3=«c»" }
+variants: [1, 2]
 ```
 
 
@@ -136,6 +146,12 @@ editor to see different variants of the document.
 <p>The fifth selection is <c>s[5]</c> = $s[5]</p>
 ```
 
+```yaml expect
+expect:
+    shows: "«a», «b», «c», «d», «e» The first selection is s[1] = «a» The second selection is s[2] = «b» The third selection is s[3] = «c» The fourth selection is s[4] = «d» The fifth selection is s[5] = «e»"
+variants: [1, 2]
+```
+
 
 
 The `sort` attribute determines how selected results are sorted. It accepts three values:
@@ -164,6 +180,11 @@ editor to see different variants of the document.
 <p>The third selection is <c>s[3]</c> = $s[3]</p>
 ```
 
+```yaml expect
+expect: { shows: "«a», «b», «c», «d» The third selection is s[3] = «c»" }
+variants: [1, 2]
+```
+
 
 
 The `from` and `to` attributes specify the endpoints of the selection interval. These endpoints are not required to be prime numbers.
@@ -187,6 +208,11 @@ editor to see different variants of the document.
 />
 
 <p>The third selection is <c>s[3]</c> = $s[3]</p>
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c», «d», «e» The third selection is s[3] = «c»" }
+variants: [1, 2]
 ```
 
 
@@ -216,6 +242,11 @@ editor to see different variants of the document.
 <p>The third selection is <c>s[3]</c> = $s[3]</p>
 ```
 
+```yaml expect
+expect: { shows: "«a», «b», «c», «d», «e», «f», «g», «h», «i», «j» The third selection is s[3] = «c»" }
+variants: [1, 2]
+```
+
 If selection with replacement is the desired behavior, use the `withReplacement` attribute.
 
 Select a new page variant from the pulldown menu at the top of the 
@@ -237,6 +268,15 @@ editor to see different variants of the document.
 />
 
 <p>The second selection is <c>s[2]</c> = $s[2]</p>  
+```
+
+```yaml expect
+expect:
+    shows: "«a», «b» The second selection is s[2] = «b»"
+    diagnostics:
+        - level: info
+          marks: "<selectPrimeNumbers \n  name=\"s\" \n  numToSelect=\"2\"  \n  from=\"3\" \n  to=\"7\"\n  excludeCombinations=\"(3 7) (7 3)\" \n/>"
+variants: [1, 2]
 ```
 
 

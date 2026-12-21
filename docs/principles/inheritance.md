@@ -2677,6 +2677,35 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a reference to a hidden selection is hidden, unless it writes hide false, and follows a hide that changes
+doenetML: |
+    <booleanInput name="h"/>
+    <p><selectFromSequence name="c" from="5" to="5" hide="$h"/> <selectFromSequence name="d" from="6" to="6" hide/></p>
+    <p>$c $d <number extend="$d" hide="false"/></p>
+expect: { shows: "[false] 5 5 6" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true] 6" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] 5 5 6" }
+expectedFailures:
+    cells:
+        ref: "#3861"
+        reason: "a number made by extend from a one-pick selection is refused (e0065): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
+```
+
+```yaml case
 principle: [INHERITANCE-1.5, INHERITANCE-1.7]
 name: disabled written on a group's extend; disabled="false" on an extend of that, or on a copy of it, decides
 doenetML: |
@@ -2727,6 +2756,38 @@ expectedFailures:
             - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
             - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
             - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+```
+
+```yaml case
+name: a prime selection's hide may follow a value, and a reference to it is hidden with it
+doenetML: |
+    <booleanInput name="h"/>
+    <p><selectPrimeNumbers name="c" from="5" to="5" hide="$h"/> <selectPrimeNumbers name="d" from="7" to="7" hide/></p>
+    <p>$c $d</p>
+expect: { shows: "[false] 5 5" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true]" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] 5 5" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on <selectPrimeNumbers>: an error box after each"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits

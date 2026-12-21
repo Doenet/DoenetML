@@ -112,6 +112,17 @@ steps:
 ```
 
 ```yaml case
+name: extends of a selection, of an extend and of a paragraph holding it show the same picks
+doenetML: |
+    <p name="p1"><selectFromSequence name="a" from="1" to="100"/> <selectFromSequence name="b" type="letters" from="a" to="z" numToSelect="2"/></p>
+    <p><selectFromSequence extend="$a" name="a2"/> <selectFromSequence extend="$a2"/> $b</p>
+    <p extend="$p1" name="p2"/>
+    <p extend="$p2"/>
+variants: [1, 2]
+expect: { shows: "«a» «b» «a» «a» «b» «a» «b» «a» «b»" }
+```
+
+```yaml case
 name: a resampled sampler draws again, and a reload brings back the new draws (five draws from a continuous range, so a repeat by chance is negligible)
 doenetML: |
     <p name="p"><sampleRandomNumbers name="r" numSamples="5" from="0" to="1"/></p>
@@ -335,6 +346,59 @@ expectedFailures:
             - 'after the load: no error at "to=\"$r\""'
 ```
 
+```yaml case
+name: a selection's numToSelect may read another selection
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <selectFromSequence name="n" from="1" to="3"/>
+    <p><selectFromSequence name="s" from="1" to="10" numToSelect="$n"/></p>
+    <p><boolean>$s.numItems = $n</boolean></p>
+variants: [1, 2, 3]
+expect: { shows: "«n» «s» true" }
+expectedFailures:
+    cells:
+        ref: "#3012"
+        reason: "a numToSelect read from another selection is refused (cells-banned): an error box"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
+            - "after the load (variant 3): shows"
+            - 'after the load (variant 3): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
+```
+
+```yaml case
+name: each parameter of a selection that reads an input is an error, at that parameter
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <mathInput name="n" prefill="2"/><mathInput name="m" prefill="3"/>
+    <p>a<selectFromSequence withReplacement length="$m" numToSelect="$n"/>b</p>
+    <p>c<selectPrimeNumbers to="$m" numToSelect="$n"/>d</p>
+expect:
+    shows: "[2] [3] a⟦e0070⟧b c⟦e0070⟧d"
+    diagnostics:
+        - { level: error, marks: length="$m", code: doenet-e0070 }
+        - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
+        - { level: error, marks: to="$m", code: doenet-e0070 }
+        - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
+expectedFailures:
+    js:
+        ref: "#3919"
+        reason: "an error at length and at to, none at numToSelect"
+        fails:
+            - 'after the load: no error at "numToSelect=\"$n\""'
+    cells:
+        ref: "#3896"
+        reason: "one error per selection, at the whole tag"
+        fails:
+            - 'after the load: no error at "length=\"$m\""'
+            - 'after the load: no error at "numToSelect=\"$n\""'
+            - 'after the load: no error at "to=\"$m\""'
+            - 'after the load: unexpected error cells-banned at "<selectFromSequence withReplacement length='
+            - 'after the load: unexpected error cells-banned at "<selectPrimeNumbers to='
+```
+
 ### CHOICES-2.2: whether a selection exists may depend on the reader
 
 **Rule.** A selection in a case whose condition reads an input, or in an iteration of a
@@ -419,7 +483,7 @@ at load (CHOICES-2.5).
 | Written | Result |
 |---|---|
 | `<selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>` | shows `2, 3`, in every variant; an info at the tag that variants may repeat (CHOICES-2.10) |
-| `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows an error box; an error at the tag, in every variant, and an info there that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows an error box; an error at the tag, in every variant, and no info that variants may repeat: the error says enough (CHOICES-2.10) |
 
 **Related.** CHOICES-1.2, CHOICES-2.5.
 
@@ -459,16 +523,28 @@ expect:
         - level: error
           marks: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
           code: doenet-e0042
-        - level: info
-          marks: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
-          code: doenet-i0026
 expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
+    js:
+        ref: "#3888"
+        reason: "an info that variants may repeat, on a selection in error"
         fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"2\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"2\"'
+            - 'after the load (variant 1): unexpected info doenet-i0026'
+            - 'after the load (variant 2): unexpected info doenet-i0026'
+```
+
+```yaml case
+principle: CHOICES-2.5
+name: prime numbers whose combinations leave none are an error at load
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p>a<selectPrimeNumbers numToSelect="3" to="5" excludeCombinations="(2 _ _) (_ 2 _) (_ _ 2)"/>b</p>
+variants: [1, 2]
+expect:
+    shows: "a⟦e0051⟧b"
+    diagnostics:
+        - level: error
+          marks: <selectPrimeNumbers numToSelect="3" to="5" excludeCombinations="(2 _ _) (_ 2 _) (_ _ 2)"/>
+          code: doenet-e0051
 ```
 
 ### CHOICES-2.5: that a selection can be made is proven at load, over every value its parameters can take
@@ -671,6 +747,48 @@ expectedFailures:
         reason: "no info that some variants may repeat"
         fails:
             - 'after the load: no info at "<selectFromSequence from=\"1\"'
+```
+
+```yaml case
+principle: CHOICES-2.10
+name: an exclude may read a literal number, and the selection has an info that variants may repeat
+doenetML: <number name="e">2</number><p><selectFromSequence name="s" from="1" to="3" exclude="$e"/> <boolean>$s = 1 or $s = 3</boolean></p>
+variants: [1, 2, 3]
+expect:
+    shows: "2 «s» true"
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence name="s" from="1" to="3" exclude="$e"/>
+          code: doenet-i0034
+expectedFailures:
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 3): no info at "<selectFromSequence name=\"s\"'
+```
+
+```yaml case
+principle: CHOICES-2.7
+name: a numToSelect may read a chain of numbers and maths written after the selection
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectPrimeNumbers numToSelect="$n" withReplacement name="s" from="1020" to="1050" exclude="1031 1049"/></p>
+    <setup><number extend="$n3" name="n2"/><math extend="$num1" name="n"/><math name="num1">$n2+$num2+2</math><math name="num2">$n3+$num3</math><number extend="$num3" name="n3"/><number name="num3">1</number></setup>
+    <p>$s.numItems</p>
+variants: [1, 2]
+expect: { shows: "«s» 5" }
+expectedFailures:
+    cells:
+        ref: "#3012"
+        reason: "a numToSelect read from a math is refused (cells-banned): an error box"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-banned at "<selectPrimeNumbers'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-banned at "<selectPrimeNumbers'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
@@ -2601,14 +2719,23 @@ expect:
 **Rule.** With unique variants (the default), each variant is a different combination of the
 document's selections, and the document has as many variants as it has combinations. Variants
 named in `variantNames` without `numVariants` take that many combinations, as unique variants do.
-A selection whose options or parameters read another selection is counted with it, so that each
-variant is still a different combination. Where the combinations can't be counted, variants aren't
-claimed to be unique, and naming variants then needs `numVariants`.
+Ideally a selection whose options or parameters read another selection is counted with it, so
+that each variant is still a different combination. Where the combinations can't be counted,
+variants aren't claimed to be unique, and naming variants then needs `numVariants`.
 
-A selection whose parameter stops the count (a reference in `to`, `from`, `numToSelect` or
-`exclude`, `excludeCombinations`, `selectWeight`, `selectForVariants`) has an info at that
-selection, in plain words: some variants may repeat, quoting the parameter, with a link to the
-page on unique variants (DIAGNOSTICS-2.1).
+Today the count stops at these parameters: a reference in `to`, `from`, `numToSelect` or
+`exclude`, even one that reads another selection; `excludeCombinations`, `selectWeight`,
+`selectForVariants` and `coprime`, except a `coprime` that does nothing because every count the load
+proves possible is 1. On a `<selectRandomNumbers>`, a reference in `numToSelect`
+stops the count only for a discrete `type` (`discreteUniform`, `binomial`, `poisson`,
+`hypergeometric`), whose values may repeat: a continuous `type` has no info. A selection whose parameter stops the count has an info at that selection, in plain words: some variants may repeat, quoting the parameter, with a link to the
+page on unique variants (DIAGNOSTICS-2.1). Each such selection has its own info. `sort` doesn't stop
+the count: sorted picks are combinations, which can be counted. A selection in error has no such
+info: its error says enough.
+
+Ideally nothing stops the count. The list says only where counting the combinations isn't built
+yet: a stopped count, and its info, are not behavior to aim for, and no core should stop counting
+to match the list. Counting more is always an improvement.
 
 **Examples.**
 | Written | Result |
@@ -2619,7 +2746,9 @@ page on unique variants (DIAGNOSTICS-2.1).
 
 **Status.** Known violations: #2653 (variants named without `numVariants` are an error; a select
 whose options depend on another selection claims more variants than it has), #3222 (the info's
-wording and link).
+wording and link), #3888 (one info in a document, at its first such selection only; an info for
+`sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
+`<selectRandomNumbers>` of a discrete `type`).
 
 **Cases.**
 
@@ -2651,6 +2780,46 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
             - 'after the load (variant 3): no info at "<select><option selectForVariants=\"'
             - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+```
+
+```yaml case
+name: sort doesn't stop the count, so a sorted selection has no info
+doenetML: <selectFromSequence name="s" from="1" to="20" numToSelect="3" sort/>
+variants: [1, 2]
+expect: { shows: "«a»" }
+expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "an info at the sorted selection that variants may repeat"
+        fails:
+            - 'after the load (variant 1): unexpected info doenet-i0031 at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 2): unexpected info doenet-i0031 at "<selectFromSequence name=\"s\"'
+```
+
+```yaml case
+name: coprime stops the count, and each selection with it has its own info
+doenetML: <selectFromSequence name="s" from="2" to="20" numToSelect="2" coprime/><selectFromSequence name="t" from="30" to="60" numToSelect="2" coprime/>
+variants: [1, 2]
+expect:
+    shows: "«a» «b»"
+    diagnostics:
+        - { level: info, marks: '<selectFromSequence name="s" from="2" to="20" numToSelect="2" coprime/>' }
+        - { level: info, marks: '<selectFromSequence name="t" from="30" to="60" numToSelect="2" coprime/>' }
+expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "one info in the document, at its first such selection only"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
 ```
 
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them

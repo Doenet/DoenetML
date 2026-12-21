@@ -24,6 +24,11 @@ component that samples random prime numbers from a specified range of values.
 <p>Prime selected = $sample</p>
 ```
 
+```yaml expect
+expect: { shows: "«a» Prime selected = «a»" }
+variants: [1, 2]
+```
+
 
 
 Without any attributes specified, the default sampling range is $[2, 97]$. In this example, there are two ways to view different samples: selecting another variant, or refreshing the page.
@@ -38,11 +43,19 @@ Without any attributes specified, the default sampling range is $[2, 97]$. In th
 ```doenet-editor-horiz
 <p><samplePrimeNumbers name="randomNumber"/></p>
 
-<callAction 
+<callAction name="b"
   actionName="resample" 
   target="$randomNumber">
     <label>Get a New Prime</label>
 </callAction>
+```
+
+```yaml expect
+expect: { shows: "«a» Get a New Prime" }
+steps:
+    - do: click
+      name: b
+      expect: { shows: "«b» Get a New Prime" }
 ```
 
 
@@ -69,6 +82,10 @@ button can be used to resample the value.
 <p>The second prime selected 
   <c>randomNumbers[2]</c> = $randomNumbers[2]
 </p>
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c», «d» Get New Primes The second prime selected randomNumbers[2] = «b»" }
 ```
 
 
@@ -106,6 +123,10 @@ when it picks several.
 </p>
 ```
 
+```yaml expect
+expect: { shows: "«a», «b», «c», «d», «e» Get New Primes The second prime selected x[2] = «b»" }
+```
+
 
 
 The `<samplePrimeNumbers/>{:dn}` component is used with the `from` and the `to` attributes 
@@ -137,6 +158,10 @@ be primes.
 <p>The second prime selected 
   <c>x[2]</c> = $x[2]
 </p>
+```
+
+```yaml expect
+expect: { shows: "«a», «b», «c», «d», «e», «f», «g», «h», «i», «j» New Primes The second prime selected x[2] = «b»" }
 ```
 
 
