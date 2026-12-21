@@ -23,6 +23,11 @@ component that generates a sequence of numbers, math expressions, or letters.
 <p>The third value in the sequence is <c>s[3]</c> = $s[3]</p>
 ```
 
+```yaml expect
+expect:
+    shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10 The third value in the sequence is s[3] = 3"
+```
+
 
 
 The default `<sequence>{:dn}` lists values from $1$ to $10$ with `step` size $1$.
@@ -45,6 +50,11 @@ The default `<sequence>{:dn}` lists values from $1$ to $10$ with `step` size $1$
 
 ```
 
+```yaml expect
+expect:
+    shows: "-8, -6, -4, -2, 0, 2, 4, 6, 8 [graph: point, point, point, point, point, point, point, point, point]"
+```
+
 
 
 A `<sequence>{:dn}` can be used to define the iteration for a `<repeat>{:dn}`.
@@ -64,9 +74,27 @@ Another way to accomplish this would be to use the `<repeatForSequence>{:dn}` co
 
 ```
 
+```yaml expect
+expect:
+    shows: "100"
+```
 
 
-In the sample code below, the sum of all values in a sequence is obtained by nesting the `<sequence/>{:dn}` in a [`<sum>{:dn}`](sum.mdx) component. This technique works for multiple sequence as well.
+
+In the sample code above, the sum of all values in a sequence is obtained by nesting the `<sequence/>{:dn}` in a [`<sum>{:dn}`](sum.mdx) component. This technique works for several sequences as well:
+
+
+```doenet-editor-horiz
+<sum>
+  <sequence from="1" to="3"/>
+  <sequence from="10" to="30" step="10"/>
+</sum>
+```
+
+```yaml expect
+expect:
+    shows: "66"
+```
 
 
 
@@ -79,6 +107,11 @@ In the sample code below, the sum of all values in a sequence is obtained by nes
 <sequence name="s" from="12" to="17"/>
 
 <p>The third value in the sequence is <c>s[3]</c> = $s[3]</p>   
+```
+
+```yaml expect
+expect:
+    shows: "12, 13, 14, 15, 16, 17 The third value in the sequence is s[3] = 14"
 ```
 
 
@@ -98,6 +131,11 @@ Use the `from` and `to` attributes to specify the endpoints of the `<sequence>{:
 <p>The third value in the sequence is <c>s[3]</c> = $s[3]</p> 
 ```
 
+```yaml expect
+expect:
+    shows: "12, 15, 18, 21, 24, 27 The third value in the sequence is s[3] = 18"
+```
+
 
 
 Use the `step` attribute to specify the stepping increment for the `<sequence>{:dn}`
@@ -113,6 +151,11 @@ Use the `step` attribute to specify the stepping increment for the `<sequence>{:
 <sequence name="s" from="12" length="6" step="3"/>
 
 <p>The third value in the sequence is <c>s[3]</c> = $s[3]</p> 
+```
+
+```yaml expect
+expect:
+    shows: "12, 15, 18, 21, 24, 27 The third value in the sequence is s[3] = 18"
 ```
 
 
@@ -138,6 +181,11 @@ Use the `length` attribute to specify the number of terms in the `<sequence>{:dn
 <p>The third value in the sequence is <c>s[3]</c> = $s[3]</p> 
 ```
 
+```yaml expect
+expect:
+    shows: "12, 15, 21, 24, 27 The third value in the sequence is s[3] = 21"
+```
+
 
 
 The `exclude` attribute excludes terms from the `<sequence>{:dn}`.
@@ -161,7 +209,12 @@ The `exclude` attribute excludes terms from the `<sequence>{:dn}`.
 <p>The third value in the sequence is <c>alpha[3]</c> = $alpha[3]</p> 
 ```
 
+```yaml expect
+expect:
+    shows: "c, e, g, i, k, m, o, q, s The third value in the sequence is alpha[3] = g"
+```
 
 
-The `type` attribute takes as an input either `number` or `letters`, and defaults to `number`.
+
+The `type` attribute takes as an input `number`, `letters` or `math`, and defaults to `number`.
 

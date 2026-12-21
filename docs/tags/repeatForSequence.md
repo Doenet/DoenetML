@@ -1,0 +1,245 @@
+# `<repeatForSequence>`
+
+What a `<repeatForSequence>` does: it writes its content once for each value of a sequence, which
+its own attributes describe. This is a tag spec ([README](README.md)): each statement has an id
+from what it says, `repeatForSequence.sequence`, and under it the cases that check it, run on the
+JavaScript core and the cells core.
+
+A `<repeatForSequence>` is a repeat whose items are the values of a sequence: its `from`, `to`,
+`step`, `length`, `exclude` and `type` say what those values are as they say it on a `<sequence>`,
+so the values are stated by the [`<sequence>` spec](sequence.md) and named here, not restated.
+What every repeat does is stated by the principles, and checked there, with
+`<repeatForSequence>`s among their cases; a statement here names the principle:
+
+- the content is written once per value, in order; `valueName` is the value and `indexName` its
+  place; any other reference inside keeps the meaning it has where it is written (REPEATS-1.1);
+- `$r[k]` is iteration k, `$r[k].x` the `x` written in it, and repeats nest, one index per level
+  (REPEATS-1.2);
+- when it has fewer values its extra iterations are withheld with the reader's work in them, and
+  come back with it, through a reload (REPEATS-1.3);
+- its iterations show separated by commas, or by spaces with `displayWithCommas="false"`; in a
+  math, in brackets, they are its items (LISTS-1.1, LISTS-2.1, LISTS-2.9);
+- a `copy` of it is its DoenetML written again, with iterations of its own, children written
+  inside the copy added to each iteration, and attributes written on the copy, such as `to`,
+  deciding its values (COPIES-1.1, COPIES-1.10, COPIES-1.12); a `copyWithState` starts from the
+  reader's work in it (COPIES-1.2); an `extend` of it, or of what holds it, shows the same
+  iterations, following its values as they change (REFERENCES-2.1);
+- what a selection inside an iteration picks depends on the iteration's place (CHOICES-2.3).
+
+## The values
+
+### repeatForSequence.sequence: its content is written once for each value of the sequence its attributes describe
+
+**Statement.** A `<repeatForSequence>` writes its content once for each value of the sequence its
+`from`, `to`, `step`, `length`, `exclude` and `type` describe, as those attributes describe a
+`<sequence>`'s values (`sequence.parameters`, `sequence.letters`, `sequence.math`,
+`sequence.exclude`). With none of them written, it goes over 1 to 10. In the k-th iteration, its
+`valueName` is the k-th value and its `indexName` is k (REPEATS-1.1), so with a `step` or an
+`exclude` the value and the index differ.
+
+```yaml case
+name: with no attributes it goes over 1 to 10
+doenetML: <p><repeatForSequence valueName="v"><number>$v</number></repeatForSequence></p>
+expect: { shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10" }
+expectedFailures:
+    cells:
+        ref: "#3793"
+        reason: "with no from or to, the repeat shows nothing"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: from and to, with the value and its place
+doenetML: '<p><repeatForSequence from="3" to="7" step="2" valueName="v" indexName="i"><text>$i: $v</text></repeatForSequence></p><p><repeatForSequence from="6" to="9" valueName="n"><math simplify>$n^2</math></repeatForSequence></p>'
+expect: { shows: "1: 3, 2: 5, 3: 7 36, 49, 64, 81" }
+```
+
+```yaml case
+name: from, to and length give the step
+doenetML: <p><repeatForSequence from="2" to="5" length="2" valueName="v"><number>$v</number></repeatForSequence></p>
+expect: { shows: "2, 5" }
+expectedFailures:
+    cells:
+        ref: "#3793"
+        reason: "to is ignored when a length is written: 2, 3"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a step and an exclude
+doenetML: <p><repeatForSequence type="number" from="2" to="8" step="2" exclude="4" valueName="n" indexName="i"><text>$i:$n</text></repeatForSequence></p>
+expect: { shows: "1:2, 2:6, 3:8" }
+expectedFailures:
+    cells:
+        ref: "#3003"
+        reason: "exclude on a <repeatForSequence> is refused (cells-unsupported-attribute), and every value is iterated"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<repeatForSequence type=\"number\"'
+```
+
+```yaml case
+name: a sequence of letters
+doenetML: <p><repeatForSequence type="letters" from="f" to="l" step="3" valueName="l" name="r"><text name="t">We have $l.</text></repeatForSequence></p>
+expect:
+    shows: "We have f., We have i., We have l."
+    references:
+        - { ref: "$r[2].t", value: "We have i." }
+```
+
+```yaml case
+name: a sequence of maths
+doenetML: <p><repeatForSequence type="math" from="x" step="h" length="3" valueName="x"><math simplify>$x - h</math></repeatForSequence></p>
+expect: { shows: "-h + x, x, h + x" }
+```
+
+### repeatForSequence.follows: its iterations follow the values as what its attributes read changes
+
+**Statement.** An attribute may read a value that changes, such as an input. As it changes, the
+iterations follow the sequence's values: when there are more values, iterations are added at the
+end; when there are fewer, the last are withheld (REPEATS-1.3); when the values change otherwise,
+each iteration shows its new value. While the sequence has no values, because its count is 0 or a
+parameter is invalid for what it reads now (`sequence.invalid`, an info at the attribute), the
+repeat shows nothing, and it shows its iterations again once there are values.
+
+```yaml case
+name: the iterations follow a length read from an input
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <p><repeatForSequence from="2" length="$n" valueName="v"><math simplify>$v^2</math></repeatForSequence></p>
+expect: { shows: "[0]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] 4, 9" }
+    - do: typeMath
+      name: n
+      value: "4"
+      expect: { shows: "[4] 4, 9, 16, 25" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] 4" }
+```
+
+```yaml case
+name: the values follow an exclude read from an input, and a blank one excludes nothing
+doenetML: |
+    <mathInput name="ex" prefill="2" />
+    <p><repeatForSequence from="1" to="3" exclude="$ex" valueName="v" indexName="i"><text>$i:$v</text></repeatForSequence></p>
+expect: { shows: "[2] 1:1, 2:3" }
+steps:
+    - do: typeMath
+      name: ex
+      value: "3"
+      expect: { shows: "[3] 1:1, 2:2" }
+    - do: typeMath
+      name: ex
+      value: ""
+      expect: { shows: "[] 1:1, 2:2, 3:3" }
+expectedFailures:
+    cells:
+        ref: "#3003"
+        reason: "exclude on a <repeatForSequence> is refused (cells-unsupported-attribute), and every value is iterated"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<repeatForSequence from=\"1\" to=\"3\" exclude='
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<repeatForSequence from=\"1\" to=\"3\" exclude='
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<repeatForSequence from=\"1\" to=\"3\" exclude='
+```
+
+```yaml case
+name: a letters from that stops being letters shows nothing, and the iterations come back
+doenetML: |
+    <textInput name="tIn" prefill="a"/>
+    <p><repeatForSequence type="letters" from="$tIn" length="3" valueName="v"><text>$v</text></repeatForSequence></p>
+expect: { shows: "[a] a, b, c" }
+steps:
+    - do: typeText
+      name: tIn
+      value: "1"
+      expect:
+          shows: "[1]"
+          diagnostics:
+              - { level: info, marks: from="$tIn" }
+    - do: typeText
+      name: tIn
+      value: "x"
+      expect: { shows: "[x] x, y, z" }
+expectedFailures:
+    js:
+        ref: "#3797"
+        reason: "the info is at the whole tag, not at the attribute, and stays once the from is letters again"
+        fails:
+            - 'after step 1 (typeText): no info at "from=\"$tIn\""'
+            - 'after step 1 (typeText): unexpected info doenet-i0015 at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
+            - 'after step 2 (typeText): unexpected info doenet-i0015 at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
+    cells:
+        ref: "#3793"
+        reason: "a letters sequence whose from follows a value is refused: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): no info at "from=\"$tIn\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
+```
+
+```yaml case
+name: a letters from whose case alone changes is followed, the exclude without regard to case
+doenetML: |
+    <textInput name="start" prefill="a"/>
+    <p><repeatForSequence type="letters" from="$start" length="3" exclude="b" valueName="v"><text>$v</text></repeatForSequence></p>
+expect: { shows: "[a] a, c" }
+steps:
+    - do: typeText
+      name: start
+      value: A
+      expect: { shows: "[A] A, C" }
+expectedFailures:
+    cells:
+        ref: "#3793"
+        reason: "a letters sequence whose from follows a value is refused: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$start\"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$start\"'
+```
+
+## Hiding
+
+### repeatForSequence.hide: `hide` hides every iteration
+
+**Statement.** A `<repeatForSequence>` with `hide` shows none of its iterations. When `hide` reads
+a value that changes, the iterations are shown again once it is false: as many as the sequence has
+values then, with their values then.
+
+```yaml case
+name: hide hides every iteration, and they show again as they are now
+doenetML: |
+    <booleanInput name="h" />
+    <mathInput name="n" prefill="2" />
+    <p>r: <repeatForSequence hide="$h" length="$n" valueName="a">hi$a</repeatForSequence></p>
+expect: { shows: "[false] [2] r: hi1, hi2" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true] [2] r:" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[true] [3] r:" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] [3] r: hi1, hi2, hi3" }
+```

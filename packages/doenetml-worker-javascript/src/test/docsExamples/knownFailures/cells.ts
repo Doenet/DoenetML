@@ -762,7 +762,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/repeatForSequence.mdx#f913f9bc27": {
-        ref: "#3163",
+        ref: "#2921",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/row_matrix.mdx#69aaaee26f": {
@@ -2009,8 +2009,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it",
     },
-    "reference/repeatForSequence.mdx#a25c3fdab4": {
-        ref: "#3163",
+    "reference/repeatForSequence.mdx#2171f68d25": {
+        ref: "#3794",
         reason: "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it",
     },
     // error cells-unsupported: unsupported: <award caseInsensitiveMatch> (2)

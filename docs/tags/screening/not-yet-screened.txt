@@ -229,7 +229,6 @@ tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
 tagSpecific/repeat.test.ts
 tagSpecific/repeatForOneType.test.ts
-tagSpecific/repeatForSequence.test.ts
 tagSpecific/repeatIterationValues.test.ts
 tagSpecific/repeatPointLists.test.ts
 tagSpecific/repeatTemplateLists.test.ts
@@ -242,7 +241,6 @@ tagSpecific/select.test.ts
 tagSpecific/selectfromsequence.test.ts
 tagSpecific/selectprimenumbers.test.ts
 tagSpecific/selectsamplerandomnumbers.test.ts
-tagSpecific/sequence.test.ts
 tagSpecific/shuffle.test.ts
 tagSpecific/sidebyside.test.ts
 tagSpecific/singlecharactercomponents.test.ts
