@@ -984,7 +984,7 @@ steps:
 ```
 
 ```yaml case
-name: an else holding an action aimed at the condition's input is made again when shown again
+name: an else holding an action aimed at the condition's input shows again when its case is left
 doenetML: |
     <booleanInput name="bi" />
     <p><conditionalContent>
@@ -1004,7 +1004,7 @@ steps:
 ```
 
 ```yaml case
-name: a case reading a list entry by an index is made again when shown again
+name: a case reading a list entry by an index shows the entry again when shown again
 doenetML: |
     <number name="i">1</number>
     <list name="p" type="point">(3,4) (5,6)</list>

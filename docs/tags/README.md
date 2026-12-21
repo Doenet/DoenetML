@@ -353,8 +353,6 @@ The features of the case format a row may name, as `open: needs a format feature
   what it renders.
 - `the style of a value outside a graph`: the text color a value drawn outside a graph takes
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
-- `shows in any order`: a `shows` that holds for the document's items in any order, as a
-  `<shuffle>` draws them, without binding each item to a `«name»`.
 
 ### The check
 

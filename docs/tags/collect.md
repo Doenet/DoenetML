@@ -288,10 +288,11 @@ expectedFailures:
 ### collect.list-entries: a list among what a collect gathers gives each of its entries
 
 **Statement.** When what a `<collect>` gathers includes a list of its `componentType` (a
-`<list>`, a `<sequence>`, a list operator such as `<cumulativeSum>`), each entry of that list is
-one item of the collect, in order: shown with commas between them like the other items
-(LISTS-1.1), and counted one by one for `maxNumber`, `numItems` and an index (LISTS-1.2). An
-attribute written on the collect, such as `styleNumber`, changes nothing it counts.
+`<list>`, a `<sequence>` with the values `sequence.parameters` gives, a list operator such as
+`<cumulativeSum>`), each entry of that list is one item of the collect, in order: shown with
+commas between them like the other items (LISTS-1.1), and counted one by one for `maxNumber`,
+`numItems` and an index (LISTS-1.2). An attribute written on the collect, such as `styleNumber`,
+changes nothing it counts.
 
 ```yaml case
 name: "a collect gathers the entries of lists among what it collects"

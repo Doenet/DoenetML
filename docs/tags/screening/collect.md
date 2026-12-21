@@ -103,8 +103,8 @@ LISTS-1.2). Many tests are tagged `internal` because they read what the viewer d
 renderer state (`rendererInstructionBuilder.rendererState`), the class that holds a collect's
 entries, or whether a collect stays a composite (LISTS-2.2); what they read there is public (the
 values shown, the coordinates, labels and draggability drawn), so they are sorted by it. What a
-case can't read yet is: the text color and display mode of a value drawn outside a graph (a
-feature the coordinator is asked to add, `the style of a value outside a graph`), what a text or
+case can't read yet is: the text color and display mode of a value drawn outside a graph
+(`the style of a value outside a graph`), what a text or
 math drawn in a graph renders (`a renders field`), and an unnamed entry drawn in a graph
 (`a path to an unnamed list entry`).
 
