@@ -771,10 +771,10 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "$l[$i]"'
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
         fails:
-            - 'after step 1 (typeMath): no info at "$l[$i]"'
+            - "unexpected info doenet-i0054"
 ```
 
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false

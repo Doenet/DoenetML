@@ -232,9 +232,12 @@ spec! {
         }
     }
 
-    case "a simplify the current core does not name is refused" {
-        doenet r#"<math simplify="some">x+x</math>"#;
-        diagnostics["cells-unsupported"]
+    // DIAGNOSTICS-2.8: an error at the attribute, and the math made as if
+    // it were not written.
+    case "a simplify keyword the math does not take is an error, and the math is made without it" {
+        doenet r#"<math name="m" simplify="some">x+x</math>"#;
+        diagnostics["cells-bad-keyword"]
+        expect { "m.expr" = "x + x" }
     }
 
     // ADR 0104: `math.test.ts`, "display small numbers as zero by default".

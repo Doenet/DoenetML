@@ -1803,14 +1803,13 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/repeatForSequence.mdx#2171f68d25": {
-            ref: "#3794, #3798, #3075",
-            reason: "$inputs[$n] is refused outside a math, and no info for the blank to or the indices past the end",
+            ref: "#3794, #3798, #3075, #3949 (decided 2026-12-21; ADR 0013)",
+            reason: "$inputs[$n] is refused outside a math, and no info for the blank to; the info at the indices past the end is decided at compile and kept",
             fails: [
                 "after the load: shows",
                 'after the load: no info at "to=\\"$n\\""',
-                'after the load: no info at "$inputs[1]"',
-                'after the load: no info at "$inputs[2]"',
                 'after the load: no info at "$inputs[$n]"',
+                "unexpected info doenet-i0054",
                 'after the load: unexpected error cells-unsupported at "$inputs[$n]"',
                 "after step 1 (typeMath): shows",
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$inputs[$n]"',

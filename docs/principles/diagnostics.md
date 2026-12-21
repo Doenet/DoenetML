@@ -1017,11 +1017,6 @@ expectedFailures:
         reason: "no info: an index past an end that can change is silent"
         fails:
             - 'after the load: no info at "$r[3]"'
-    cells:
-        ref: "#3075"
-        reason: "no info: an index past an end that can change is silent"
-        fails:
-            - 'after the load: no info at "$r[3]"'
 ```
 
 ```yaml case
@@ -1225,13 +1220,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "simplify=\"banana\""'
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"banana\">x+x</math>"'
-    cells:
-        ref: "#3075"
-        reason: "the math is boxed, not made without the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "simplify=\"banana\""'
-            - 'after the load: unexpected error cells-unsupported at "<math simplify=\"banana\">x+x</math>"'
 ```
 
 ---

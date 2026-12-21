@@ -307,8 +307,7 @@ expectedFailures:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index from an input is decided at compile and stays; the case expects none, or expects it to go"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$r[$n].t'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$r[$n].t'
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -399,16 +398,16 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<group extend=\"$r[2].m\"/>"'
     cells:
         ref: "#3811"
-        reason: "<group extend=\"$r[2]\"/> is cells-uncopyable-type (an error box), and no info while the iteration is withheld"
+        reason: "<group extend=\"$r[2]\"/> is cells-uncopyable-type (an error box), and no info while the iteration is withheld; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<group extend=\"$r[2]\"/>"'
-            - 'after step 1 (typeMath): no info at "<group extend=\"$r[2].m\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
