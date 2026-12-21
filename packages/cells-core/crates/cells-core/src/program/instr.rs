@@ -637,13 +637,13 @@ pub enum SymKind {
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
-    /// A fact of the math input 0 (#2987), a handle, else a number when
-    /// input 1 isn't NaN: see [`MathFact`].
     /// How many characters the text of input 0 (a string id) holds as a
     /// reader sees it, trimmed and each run of spaces and line breaks one
     /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
     /// text. Reads the strings and makes none.
     TextLength,
+    /// A fact of the math input 0 (#2987), a handle, else a number when
+    /// input 1 isn't NaN: see [`MathFact`].
     MathFact(MathFact),
 }
 

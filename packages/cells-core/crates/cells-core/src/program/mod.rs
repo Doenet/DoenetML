@@ -1343,6 +1343,8 @@ fn run_text(
             out[0] = match texts.as_deref_mut() {
                 Some(t) => t.intern(&shown),
                 None => f64::NAN,
+            };
+        }
         SymKind::TextLength => {
             out[0] = if is_missing(v(0)) {
                 f64::NAN
