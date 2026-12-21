@@ -732,12 +732,6 @@ expectedFailures:
         reason: "componentType takes a reference, matched as the document runs"
         fails:
             - 'after the load: no error at "componentType=\"$t\""'
-    cells:
-        ref: "#3625"
-        reason: "the error is at the whole tag, not the attribute"
-        fails:
-            - 'after the load: no error at "componentType=\"$t\""'
-            - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"$t\"'
 ```
 
 ```yaml case

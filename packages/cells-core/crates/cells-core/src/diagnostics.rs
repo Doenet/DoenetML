@@ -50,6 +50,10 @@ pub struct Diagnostic {
     /// document as a whole (a cycle).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
+    /// The attribute of the element at `node` the diagnostic is about,
+    /// by name (`type`): a viewer marks that attribute, not the whole tag.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attr: Option<String>,
     /// The values that fill the coded message's blanks, for a caller that
     /// renders the code in another language.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -222,7 +226,9 @@ impl Error {
     /// one: a viewer marks the attribute (DIAGNOSTICS-2.3).
     pub fn attribute(&self) -> Option<&str> {
         match self {
-            Error::AttributeWrittenAsReference { attr } => Some(attr),
+            Error::AttributeWrittenAsReference { attr }
+            | Error::AtAttr { attr, .. }
+            | Error::BadValue { attr, .. } => Some(attr),
             _ => None,
         }
     }
@@ -233,7 +239,16 @@ impl Error {
             Error::AttributeWrittenAsReference { attr } => {
                 BTreeMap::from([("attribute", attr.clone())])
             }
+            Error::AtAttr { error, .. } => error.args(),
             _ => BTreeMap::new(),
+        }
+    }
+
+    /// `self`, about attribute `attr` ([`Error::AtAttr`]).
+    pub fn at_attr(self, attr: &str) -> Error {
+        Error::AtAttr {
+            attr: attr.to_string(),
+            error: Box::new(self),
         }
     }
 
@@ -242,6 +257,7 @@ impl Error {
     pub fn code(&self) -> &'static str {
         use Error::*;
         match self {
+            AtAttr { error, .. } => error.code(),
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
             // component-type-invalid

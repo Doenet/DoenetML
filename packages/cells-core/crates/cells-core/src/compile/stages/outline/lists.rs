@@ -71,16 +71,20 @@ impl Outlining<'_> {
                     if s.ty.over_iterations().is_some() {
                         self.over_iterations.push((t, e));
                     }
+                    // Both are about the `type` written, which they mark.
                     if let Some(written) = s.unknown_type {
-                        let error = Error::ListTypeUnknown(written);
+                        let error = Error::ListTypeUnknown(written).at_attr("type");
                         self.ar.warnings.push(Diagnostic::error(Some(node), &error));
                     }
                     if let Some(t) = s.case_warning {
-                        self.ar.warn(
-                            node,
-                            "doenet-w0197",
-                            &format!("a type is a tag name, `{t}`: applied as `type=\"{t}\"`"),
-                        );
+                        self.ar.warnings.push(Diagnostic {
+                            attribute: Some("type".into()),
+                            ..Diagnostic::warning(
+                                "doenet-w0197",
+                                Some(node),
+                                format!("a type is a tag name, `{t}`: applied as `type=\"{t}\"`"),
+                            )
+                        });
                     }
                 }
                 Err(error) => {
