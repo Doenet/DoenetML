@@ -533,7 +533,19 @@ impl<'a> Planning<'a> {
                 _ => break None,
             }
         };
-        let Some(row) = parent else {
+        // A part of an award standing free (a `<when>`) is no tag that
+        // does nothing: in an answer, or where a composite puts it, it is
+        // the answer's condition (ANSWERS-1.3), which this core doesn't
+        // read yet, so it stays refused.
+        let award_part = component_type
+            .def()
+            .owner
+            .is_some_and(|owner| owner.plays(Role::Award))
+            && !self
+                .rd
+                .enclosing_row(t, e)
+                .is_some_and(|(_, _, row)| row.component_type.plays(Role::Award));
+        let Some(row) = parent.filter(|_| !award_part) else {
             return Err(Error::Unsupported(component_type.free_owned_refusal()));
         };
         // What a container that never renders (a `<setup>`) holds is there
