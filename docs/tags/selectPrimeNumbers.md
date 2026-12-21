@@ -23,8 +23,9 @@ the principles':
   count, with an info at the selection.
 
 Each case checks that a draw is one it may be with a `<boolean>` written in the document, in
-several variants: no case pins which value a variant draws, and none asserts that two draws
-differ.
+several variants: no case pins which value a variant draws. A case that checks that a sampler drew
+again compares five draws from a range of over a thousand primes with `«≠a»`, so that a repeat by
+chance is negligible.
 
 ## Selecting
 
@@ -310,21 +311,25 @@ steps:
 
 ```yaml case
 name: without variantDeterminesSeed, a new load in the same variant draws again, and a reload keeps the draws (five primes up to 10000, so a repeat by chance is negligible)
-doenetML: <p><samplePrimeNumbers numSamples="5" to="10000"/></p>
+doenetML: <p name="p"><samplePrimeNumbers numSamples="5" to="10000"/></p>
 variants: [1, 2]
 expect: { shows: "«a»" }
 steps:
     - do: load
-      expect: { shows: "«≠a»" }
+      expect:
+          shows: "«≠a»"
+          showsOf:
+              - { name: p, shows: "«b»" }
     - do: reload
       expect: { shows: "«b»" }
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "a sampler draws from the variant: a new load in the same variant draws the same"
+        reason: "a sampler draws from the variant: a new load in the same variant draws the same, and a reload in variant 2 brings back variant 1's draws"
         fails:
             - "after step 1 (load) (variant 1): shows"
             - "after step 1 (load) (variant 2): shows"
+            - "after step 2 (reload) (variant 2): shows"
 ```
 
 ```yaml case
@@ -366,7 +371,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a change to what its range reads draws again (five primes from about 9000, so a repeat by chance is negligible)
+name: a change to what its range reads draws again (five primes from over a thousand, so a repeat by chance is negligible)
 doenetML: |
     <mathInput name="m" prefill="1000"/>
     <p name="p"><samplePrimeNumbers name="s" from="$m" to="$m+9000" numSamples="5"/></p>
