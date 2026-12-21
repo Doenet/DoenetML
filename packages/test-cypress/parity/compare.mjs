@@ -1,0 +1,287 @@
+/**
+ * Compares one document's two renders: the normalized DOM (a sequence diff
+ * of element signatures and text, depth ignored), the computed styles of the
+ * elements the DOM diff matched, and the screenshots, pixel by pixel. Every
+ * difference is attributed to a component type (`comp`), the renderer that
+ * drew the element (`(page)` for chrome outside any component).
+ */
+import { PNG } from "pngjs";
+import { diffArrays } from "diff";
+
+/** A pixel differs when a channel differs by more than this (of 255). */
+export const PIXEL_CHANNEL_THRESHOLD = 40;
+/** A document shows no visible difference when at most this share of the
+ * union of the two screenshots' areas differs. */
+export const PIXEL_TOLERANCE = 0.001;
+
+/** Properties a child inherits: a difference in one is reported on the
+ * element it starts at, not again on each descendant. */
+const INHERITED = new Set([
+    "font-family",
+    "font-size",
+    "font-weight",
+    "font-style",
+    "line-height",
+    "color",
+    "text-align",
+    "white-space",
+    "list-style-type",
+]);
+
+const NUMERIC = /^-?\d+(\.\d+)?px$/;
+
+function lineOf(n) {
+    return n.text ? `${n.sig} "${n.text}"` : n.sig;
+}
+
+/** Styles that differ between two matched elements: `{prop: [old, new]}`. */
+/** A border of width 0 draws nothing, whatever its style and color. */
+function normalizeStyle(st) {
+    if (st["border-top-width"] === "0px") {
+        return { ...st, "border-top-style": "none", "border-top-color": "" };
+    }
+    return st;
+}
+
+function styleDiff(a, b) {
+    if (!a || !b) return null;
+    a = normalizeStyle(a);
+    b = normalizeStyle(b);
+    const out = {};
+    for (const p of Object.keys(a)) {
+        const x = a[p];
+        const y = b[p];
+        if (x === y) continue;
+        if (NUMERIC.test(x) && NUMERIC.test(y)) {
+            if (Math.abs(parseFloat(x) - parseFloat(y)) < 0.6) continue;
+        }
+        out[p] = [x, y];
+    }
+    return Object.keys(out).length ? out : null;
+}
+
+/**
+ * The pixel diff of two PNG buffers: `{ ratio, diffPng, mask, width,
+ * height }`, where `mask` marks differing pixels of the union canvas, in
+ * A's coordinates. `ox`, `oy` shift B: A's pixel (x, y) is compared with
+ * B's (x + ox, y + oy).
+ */
+export function pixelDiff(bufA, bufB, ox = 0, oy = 0) {
+    const a = PNG.sync.read(bufA);
+    const b = PNG.sync.read(bufB);
+    const width = Math.max(a.width, b.width - ox);
+    const height = Math.max(a.height, b.height - oy);
+    const out = new PNG({ width, height });
+    const mask = new Uint8Array(width * height);
+    let count = 0;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const i = (y * width + x) * 4;
+            const bx = x + ox;
+            const by = y + oy;
+            const inA = x < a.width && y < a.height;
+            const inB = bx >= 0 && by >= 0 && bx < b.width && by < b.height;
+            const ia = (y * a.width + x) * 4;
+            const ib = (by * b.width + bx) * 4;
+            let differs;
+            if (inA && inB) {
+                differs =
+                    Math.abs(a.data[ia] - b.data[ib]) >
+                        PIXEL_CHANNEL_THRESHOLD ||
+                    Math.abs(a.data[ia + 1] - b.data[ib + 1]) >
+                        PIXEL_CHANNEL_THRESHOLD ||
+                    Math.abs(a.data[ia + 2] - b.data[ib + 2]) >
+                        PIXEL_CHANNEL_THRESHOLD;
+            } else {
+                // outside one image: differs unless the other is white there
+                const d = inA ? a.data : b.data;
+                const k = inA ? ia : ib;
+                differs = d[k] < 245 || d[k + 1] < 245 || d[k + 2] < 245;
+            }
+            // the diff image: the old render faded, differing pixels red
+            const base = inA ? a.data : inB ? b.data : null;
+            const k = inA ? ia : ib;
+            const g = base ? 255 - (255 - base[k]) * 0.25 : 255;
+            if (differs) {
+                mask[y * width + x] = 1;
+                count++;
+                out.data[i] = 230;
+                out.data[i + 1] = 0;
+                out.data[i + 2] = 0;
+            } else {
+                out.data[i] = out.data[i + 1] = out.data[i + 2] = g;
+            }
+            out.data[i + 3] = 255;
+        }
+    }
+    return {
+        ratio: count / (width * height),
+        count,
+        width,
+        height,
+        mask,
+        diffPng: () => PNG.sync.write(out),
+    };
+}
+
+/**
+ * Attribute differing pixels to the smallest element box (of either render)
+ * containing them, sampling every 3rd pixel. Returns `{comp: share}` of the
+ * sampled differing pixels.
+ */
+function attributePixels(px, nodesA, nodesB, ox, oy) {
+    const boxes = [];
+    for (const [nodes, dx, dy] of [
+        [nodesA, 0, 0],
+        [nodesB, ox, oy],
+    ]) {
+        for (const n of nodes) {
+            if (!n.rect || n.rect[2] <= 0 || n.rect[3] <= 0) continue;
+            const r = [n.rect[0] - dx, n.rect[1] - dy, n.rect[2], n.rect[3]];
+            boxes.push({ r, area: r[2] * r[3], comp: n.comp });
+        }
+    }
+    boxes.sort((x, y) => x.area - y.area);
+    const counts = {};
+    let total = 0;
+    for (let y = 0; y < px.height; y += 3) {
+        for (let x = 0; x < px.width; x += 3) {
+            if (!px.mask[y * px.width + x]) continue;
+            total++;
+            const box = boxes.find(
+                (b) =>
+                    x >= b.r[0] &&
+                    x < b.r[0] + b.r[2] &&
+                    y >= b.r[1] &&
+                    y < b.r[1] + b.r[3],
+            );
+            const comp = box ? box.comp : "(page)";
+            counts[comp] = (counts[comp] ?? 0) + 1;
+        }
+    }
+    for (const k of Object.keys(counts)) counts[k] /= total || 1;
+    return counts;
+}
+
+/** Compare two renders (`js`, `prototype`) of one document. */
+export function compareRenders(js, proto) {
+    const A = js.nodes;
+    const B = proto.nodes;
+    const parts = diffArrays(A.map(lineOf), B.map(lineOf));
+    const dom = []; // {side, comp, line}
+    const styles = []; // {comp, sig, prop, old, new}
+    // old index → new index of the elements the diff matched, and their
+    // style differences, so an inherited difference is counted once, on the
+    // element it comes from
+    const matched = new Map();
+    const diffs = new Map();
+    // what differs between the two document roots: an inherited difference
+    // equal to one of these comes from the page, not from the renderer it
+    // shows up in (the roots themselves rarely match: `div` vs `article`)
+    const rootA = A.find((n) => n.comp === "document");
+    const rootB = B.find((n) => n.comp === "document");
+    const pageDiff =
+        (rootA && rootB && styleDiff(rootA.style, rootB.style)) || {};
+    for (const [prop, [o, v]] of Object.entries(pageDiff)) {
+        styles.push({
+            comp: "(page)",
+            sig: "document root",
+            prop,
+            old: o,
+            new: v,
+        });
+    }
+    let ia = 0;
+    let ib = 0;
+    for (const part of parts) {
+        const n = part.count ?? part.value.length;
+        if (part.added) {
+            for (let k = 0; k < n; k++, ib++) {
+                dom.push({
+                    side: "new",
+                    comp: B[ib].comp,
+                    line: lineOf(B[ib]),
+                });
+            }
+        } else if (part.removed) {
+            for (let k = 0; k < n; k++, ia++) {
+                dom.push({
+                    side: "old",
+                    comp: A[ia].comp,
+                    line: lineOf(A[ia]),
+                });
+            }
+        } else {
+            for (let k = 0; k < n; k++, ia++, ib++) {
+                matched.set(ia, ib);
+                const sd = styleDiff(A[ia].style, B[ib].style);
+                if (!sd) continue;
+                diffs.set(ia, sd);
+                const pa = A[ia].p;
+                const parentDiff =
+                    pa >= 0 && matched.get(pa) === B[ib].p
+                        ? diffs.get(pa)
+                        : undefined;
+                for (const [prop, [o, v]] of Object.entries(sd)) {
+                    const same = (d) =>
+                        d?.[prop]?.[0] === o && d?.[prop]?.[1] === v;
+                    if (
+                        INHERITED.has(prop) &&
+                        (same(parentDiff) || same(pageDiff))
+                    ) {
+                        continue;
+                    }
+                    styles.push({
+                        comp: A[ia].comp,
+                        sig: A[ia].sig,
+                        prop,
+                        old: o,
+                        new: v,
+                    });
+                }
+            }
+        }
+    }
+    const px = pixelDiff(js.png, proto.png);
+    // The same, with the prototype's document root moved onto the JS
+    // viewer's: what differs once the page frame (the viewer's padding and
+    // margins) is set aside, which is what is attributed to renderers.
+    const ox = rootA && rootB ? rootB.rect[0] - rootA.rect[0] : 0;
+    const oy = rootA && rootB ? rootB.rect[1] - rootA.rect[1] : 0;
+    const aligned = ox || oy ? pixelDiff(js.png, proto.png, ox, oy) : px;
+    const pixelComps =
+        aligned.ratio > PIXEL_TOLERANCE
+            ? attributePixels(aligned, A, B, ox, oy)
+            : {};
+    // the visible words, order aside (a graph's labels come in any order)
+    const words = (nodes) =>
+        nodes
+            .map((n) => n.text)
+            .filter(Boolean)
+            .join(" ")
+            .split(/\s+/)
+            .filter(Boolean)
+            .sort()
+            .join(" ");
+    const textA = words(A);
+    const textB = words(B);
+    return {
+        dom,
+        styles,
+        pixel: {
+            ratio: px.ratio,
+            aligned: aligned.ratio,
+            offset: [ox, oy],
+            size: [
+                [js.png.readUInt32BE(16), js.png.readUInt32BE(20)],
+                [proto.png.readUInt32BE(16), proto.png.readUInt32BE(20)],
+            ],
+            comps: pixelComps,
+        },
+        visible: px.ratio > PIXEL_TOLERANCE,
+        visibleAligned: aligned.ratio > PIXEL_TOLERANCE,
+        textSame: textA === textB,
+        page: { js: js.page, prototype: proto.page },
+        diffPng: aligned.ratio > PIXEL_TOLERANCE ? aligned.diffPng : null,
+    };
+}

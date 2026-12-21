@@ -41,7 +41,7 @@ a text child makes a text answer, and is an award's content: cells 80 · essenti
 caseInsensitiveMatch compares a text lower-cased: cells 33 · essential 8 · constant 13 · instrs 11 · components 3
 a when may compare a text input with text: cells 37 · essential 9 · constant 14 · instrs 13 · components 6
 with no type, an answer's type follows its input: cells 75 · essential 21 · constant 22 · instrs 30 · components 11
-a boolean answer compares a checkbox: cells 124 · essential 40 · constant 37 · instrs 45 · components 22
+a boolean answer compares a checkbox: cells 123 · essential 40 · constant 36 · instrs 45 · components 22
 a referenced weight reaches every form: cells 87 · essential 21 · constant 29 · instrs 35 · components 11
 a text answer's response is read as a text: cells 40 · essential 8 · constant 17 · instrs 14 · components 6
 a type that names no type is a warning, and the content decides (ANSWERS-1.3): cells 33 · essential 8 · constant 12 · instrs 12 · components 3

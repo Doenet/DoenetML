@@ -1,6 +1,6 @@
 literal content is its value, which an input bound to it writes: cells 12 · essential 4 · constant 8 · instrs 0 · components 9
 a number is not true or false: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
-conditions over numbers: cells 44 · essential 5 · constant 27 · instrs 12 · components 15
+conditions over numbers: cells 43 · essential 5 · constant 27 · instrs 11 · components 15
 functions the lowering does not know are evaluated by the engine: cells 14 · essential 1 · constant 8 · instrs 5 · components 5
 a condition over a function compares its value, symbolically as written: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
 a condition comparing calls over a math input: cells 24 · essential 5 · constant 9 · instrs 10 · components 5
@@ -15,4 +15,4 @@ set relations (ANSWERS-1.6): cells 36 · essential 5 · constant 24 · instrs 7 
 isblank (VALUES-2.5): cells 28 · essential 5 · constant 14 · instrs 9 · components 10
 isblank of a text (VALUES-2.5): cells 27 · essential 5 · constant 14 · instrs 8 · components 9
 a text element alone is a type mix: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
-hide as a condition: cells 12 · essential 2 · constant 8 · instrs 2 · components 4
+hide as a condition: cells 11 · essential 2 · constant 8 · instrs 1 · components 4
