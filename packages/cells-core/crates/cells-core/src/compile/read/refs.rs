@@ -510,10 +510,67 @@ impl<'a> SourceReader<'a> {
                 if bad {
                     ar.error_at(m, &Error::BadIndex(self.dast.macro_written(m)));
                 }
+                self.info_index_from_input(ar, t, r, m);
                 Ok(r)
             }
             other => other,
         }
+    }
+
+    /// A permanent info at reference `m`, planned as `r` from template
+    /// `t`, when an index of it is read from an input: some values the
+    /// reader enters name nothing, and the reference is a blank then. It
+    /// is decided from the source at compile, from the start and for
+    /// good (#3949, DIAGNOSTICS-2.2, ADR 0013).
+    pub(in crate::compile) fn info_index_from_input(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        r: RefId,
+        m: NodeId,
+    ) {
+        let plan = &ar.refs[r.index()];
+        let indices = plan
+            .entries
+            .iter()
+            .map(|e| &e.index)
+            .chain(plan.steps.iter().filter_map(|s| match s {
+                Step::Iter(ip) | Step::Item(_, ip) => Some(ip),
+                _ => None,
+            }));
+        let from_input = indices
+            .flat_map(|ip| ip.terms.iter())
+            .filter_map(|term| match term {
+                IndexTerm::Cell(c) => Some(*c),
+                _ => None,
+            })
+            .find(|&c| {
+                let index = &ar.refs[c.index()];
+                let Some(&Step::Elem(x)) = index.steps.last() else {
+                    return false;
+                };
+                let rt = self.template_up(t, index.hops);
+                self.elem(rt, x).component_type.is_input()
+            });
+        let Some(c) = from_input else { return };
+        let written = self.dast.macro_written(m);
+        // An extend's reference is marked at its element, which it makes.
+        let d = self.dast;
+        let at = NodeId::below(d.len())
+            .find(|&n| {
+                d.kind(n) == NodeKind::Element
+                    && d.attr_peek(n, "extend")
+                        .is_some_and(|a| d.attr_children(a).contains(&m))
+            })
+            .unwrap_or(m);
+        let index = ar.ref_display(self.dast, c);
+        ar.warn(
+            at,
+            "doenet-i0054",
+            &format!(
+                "'${written}' names nothing for some values of '${index}', which a reader enters: it shows a blank then"
+            ),
+        );
     }
 
     /// `plan_ref`, failing on a reference that names nothing. Once the

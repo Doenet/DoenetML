@@ -302,6 +302,13 @@ steps:
       name: n
       value: "3"
       expect: { shows: "a!, b!, c! [3] c!" }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects none, or expects it to go"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "$r[$n].t'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$r[$n].t'
 ```
 
 ```yaml case

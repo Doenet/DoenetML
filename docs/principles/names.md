@@ -392,10 +392,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "an index that isn't an integer names nothing"
+        reason: "an index that isn't an integer names nothing; and the info at an index from an input, decided at compile and kept (#3949)"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
+            - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case

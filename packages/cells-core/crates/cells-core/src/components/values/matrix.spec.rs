@@ -66,6 +66,8 @@ spec! {
                   <mathInput name="i" prefill="1"/><mathInput name="j" prefill="2"/>
                   <math name="e">$A[$i][$j]</math>
                   <mathInput name="w" bindValueTo="$A[2][1]"/>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect { "e.expr" = "b" }
         request { "w.expr" = "z" }
         expect { "A.expr" = "[[a, b], [z, d]]" }

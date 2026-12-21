@@ -109,10 +109,10 @@ steps:
       expect: { shows: "1, 2, 3 [2] 2" }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after the load: no info at "$l[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ### DIAGNOSTICS-1.2: every error shows as an error box
@@ -482,11 +482,10 @@ steps:
               - { level: info, marks: "$l[$i]", code: doenet-w0104 }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after the load: no info at "$l[$i]"'
-            - 'after step 2 (typeMath): no info at "$l[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case
@@ -849,11 +848,10 @@ steps:
               - { level: info, marks: "$l[$i]", code: doenet-w0104 }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after step 1 (typeMath): no info at "$l[$i]"'
-            - 'after step 2 (reload): no info at "$l[$i]"'
+            - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case

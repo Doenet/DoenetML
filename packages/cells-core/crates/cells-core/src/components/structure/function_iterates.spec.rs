@@ -99,6 +99,8 @@ spec! {
                   <math name="first">$fi.allIteratesWithInitial[1]</math>
                   <sum name="s">$fi.iterates</sum>
                   <product name="p">$fi.iterates</product>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect {
             "third.value" = 8, "kth.value" = 4, "second.value" = 4, "first.value" = 1,
             "s.value" = 14, "p.value" = 64,
