@@ -138,7 +138,7 @@ steps:
               - { name: q, shows: "«b»" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-sampler-same-draws-each-load"
+        ref: "#3931"
         reason: "a sampler without variantDeterminesSeed draws from the variant: a fresh load draws the same"
         fails:
             - "after step 1 (load): p shows"

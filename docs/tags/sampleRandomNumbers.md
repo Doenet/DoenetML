@@ -1330,7 +1330,7 @@ expect:
           marks: <selectRandomNumbers name="d" type="discreteUniform" from="1" to="100" numToSelect="$n"/>
 expectedFailures:
     js:
-        ref: "#NEW-js-select-random-numbers-unique-variants-info"
+        ref: "#3932"
         reason: "no unique-variants info at a selectRandomNumbers whose parameter reads a reference"
         fails:
             - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"d\" type=\"discreteUniform\" from=\"1\" to=\"100\" numToSelect=\"$n\"/>"'
