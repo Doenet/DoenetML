@@ -149,7 +149,7 @@ December 2026 (ADR 0020). The code that draws one component type is a
 _Avoid_: renderer for a single component type's view (say component renderer)
 
 **Bridge** — The code between the core and the renderer
-(`packages/doenetml-worker/src/cells/`). It turns the component table, and
+(`packages/doenetml-core/src/cells/bridge/`). It turns the component table, and
 the cells each tick changed, into the components' props as the renderer
 reads them. It turns each renderer action into requests or an action. Its
 element ids follow the components' stable identity, so a rebuild reaches
