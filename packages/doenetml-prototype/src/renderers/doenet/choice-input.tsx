@@ -11,7 +11,7 @@ import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
-import { processLabelWithMath } from "./_labeled-input";
+import { accessibleName, processLabelWithMath } from "./_labeled-input";
 import { useInputCreditClass } from "./_input-credit";
 import { suffixedId } from "../utils";
 import "./choice-input.css";
@@ -19,6 +19,8 @@ import "./choice-input.css";
 type ChoiceInputData = {
     props: {
         shortDescription: string;
+        /** The text of a `<label for>` written apart from it (#2927). */
+        externalLabel?: string;
         label: string;
         labelHasLatex: boolean;
         /**
@@ -188,6 +190,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 creditClass={creditClass}
                 label={displayLabel}
                 shortDescription={props.shortDescription}
+                externalLabel={props.externalLabel}
                 onSelect={sendSelected}
             />
         );
@@ -198,8 +201,16 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             className={`choice-input${creditClass ? ` ${creditClass}` : ""}`}
             id={htmlId}
             role={inputType === "radio" ? "radiogroup" : "group"}
-            aria-label={displayLabel ? undefined : props.shortDescription}
-            aria-describedby={displayLabel ? props.shortDescription : undefined}
+            aria-label={
+                displayLabel
+                    ? undefined
+                    : accessibleName({ ...props, label: "" }).name
+            }
+            aria-description={
+                displayLabel
+                    ? props.shortDescription?.trim() || undefined
+                    : accessibleName({ ...props, label: "" }).description
+            }
         >
             {displayLabel && (
                 <div className="choice-input-label">{displayLabel}</div>
@@ -265,6 +276,7 @@ function InlineChoiceInput({
     creditClass,
     label,
     shortDescription,
+    externalLabel,
     onSelect,
 }: {
     htmlId?: string;
@@ -276,14 +288,21 @@ function InlineChoiceInput({
     creditClass?: string;
     label: React.ReactNode;
     shortDescription: string;
+    externalLabel?: string;
     onSelect: (selectedIndices: number[]) => void;
 }) {
     const inputId = suffixedId(htmlId, "_input");
     const labelId = suffixedId(htmlId, "_label");
     const suffix = creditClass ? CREDIT_SUFFIX[creditClass] : undefined;
-    const description = suffix
-        ? (shortDescription ? shortDescription + " " : "") + suffix
-        : shortDescription;
+    // Its name without a label of its own: a `<label for>` written apart
+    // from it, else its short description (#2927), with the credit shown.
+    const named = accessibleName({
+        label: "",
+        shortDescription,
+        externalLabel,
+    });
+    const base = named.name ?? "";
+    const description = suffix ? (base ? base + " " : "") + suffix : base;
     // A selected choice now hidden has no option, so drops out.
     const value = selectedIndices
         .map((index) => options.find((option) => option.value === index))
@@ -326,8 +345,10 @@ function InlineChoiceInput({
                     isOptionDisabled={(option) => option.isDisabled}
                     menuPlacement="auto"
                     aria-labelledby={label ? labelId : undefined}
-                    aria-label={label ? undefined : description}
-                    aria-description={label ? description : undefined}
+                    aria-label={label ? undefined : description || undefined}
+                    aria-description={
+                        label ? description || undefined : named.description
+                    }
                     onChange={(selected) => {
                         const chosen = Array.isArray(selected)
                             ? (selected as MultiValue<Option>)

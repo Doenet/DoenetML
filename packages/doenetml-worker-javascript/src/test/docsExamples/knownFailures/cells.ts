@@ -9,10 +9,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <group> in this core: nothing reads it, so the tag is made without it",
     },
-    "guides/accessible-activities.mdx#33214472db": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
     "guides/accessible-interactive-graphs.mdx#ae7fb47451": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'addControls' is not supported on <graph> in this core: nothing reads it, so the tag is made without it",
@@ -92,10 +88,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/answer.mdx#e85e7d8e35": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer.mdx#90e0e391b4": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/aside.mdx#6885738138": {
         ref: "#3163",
@@ -333,10 +325,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2998",
         reason: "cells-unsupported-attribute: attribute 'derivVariables' is not supported on <derivative> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/eigenDecomposition.mdx#0404b53d78": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/endpoint.mdx#160f71a404": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <endpoint> in this core: nothing reads it, so the tag is made without it",
@@ -489,10 +477,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/label.mdx#c8861d7f95": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/legend.mdx#73b5954000": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
@@ -616,22 +600,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/ol.mdx#c5977a886f": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'level' is not supported on <ol> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/orbitalDiagram.mdx#69472d0782": {
-        ref: "#2974",
-        reason: "doenet-e0002: unsupported tag <orbitalDiagram>",
-    },
-    "reference/orbitalDiagramInput.mdx#02204269f7": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagramInput.mdx#28fff6ed71": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagramInput.mdx#2a0abdbb07": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
     },
     "reference/orbitalDiagramInput.mdx#4a74f6b89e": {
         ref: "#2973",

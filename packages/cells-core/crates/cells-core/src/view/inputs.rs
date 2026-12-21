@@ -248,6 +248,38 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         "shortDescription".into(),
         input_short_description(r.doc, c).into(),
     );
+    // A `<label for>` written apart from it names it (#2927): drawn where
+    // it is written, its text is the input's accessible name.
+    let mut scratch = r.scratch();
+    let external = external_label(&mut scratch, c);
+    if !external.is_empty() {
+        out.insert("externalLabel".into(), external.into());
+    }
+}
+
+/// The text of a `<label for>` that names `c`, or the answer that made it
+/// (ADR 0077), written apart from it; empty when none does.
+fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
+    let mut targets = vec![c];
+    if doc.components.dast_node[c.index()] == NodeId::NONE
+        && let Some(parent) = doc.parent(c)
+        && is_tag(doc, parent, "answer")
+    {
+        targets.push(parent);
+    }
+    for i in 0..doc.components.len() {
+        let k = CompIdx::new(i as u32);
+        if is_tag(doc, k, "label")
+            && doc
+                .components
+                .link_target(k)
+                .is_some_and(|t| targets.contains(&t))
+        {
+            return label_value(r, k);
+        }
+    }
+    String::new()
 }
 
 /// A component's label: its last `<label>` child's text (none when that
@@ -379,6 +411,11 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
 /// An input's short description: its own, or the answer's for the input
 /// an answer makes.
 fn input_short_description(doc: &Document, c: CompIdx) -> String {
+    // A `<shortDescription>` child, the last one, as the answer's below
+    // (#2927), else its attribute.
+    if let Some(&k) = children_of_type(doc, c, "shortDescription").last() {
+        return doc.rendered_text(k);
+    }
     if let Some(own) = doc.attr_text(c, "shortDescription") {
         return own;
     }
