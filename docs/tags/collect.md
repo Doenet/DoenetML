@@ -256,21 +256,29 @@ steps:
     value: "0"
     expect:
       shows: "[0] 10 10 10|1|＿"
+      diagnostics:
+        - { level: info, marks: "$c[3]" }
   - do: typeMath
     name: n
     value: "3"
     expect:
       shows: "[3] 10 1, 2, 3 100 10, 1, 2, 3, 100 116|5|2"
 expectedFailures:
+  js:
+    ref: "#1499"
+    reason: "no info: an index past an end that can change is silent"
+    fails:
+      - 'after step 2 (typeMath): no info at "$c[3]"'
   cells:
-    ref: "#3848"
-    reason: "the collect gathers the number in a case not shown, and <sum>$c</sum> has no value"
+    ref: "#3848, #3847, #3075"
+    reason: "the collect gathers the number in a case not shown, <sum>$c</sum> has no value, and the index past the end gives no info"
     fails:
       - "after the load: shows"
       - 'after the load: unexpected error cells-no-default-prop at "<sum>$c</sum>"'
       - "after step 1 (typeMath): shows"
       - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
       - "after step 2 (typeMath): shows"
+      - 'after step 2 (typeMath): no info at "$c[3]"'
       - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
       - "after step 3 (typeMath): shows"
       - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
@@ -370,7 +378,7 @@ expectedFailures:
 
 **Statement.** With `maxNumber`, a collect gathers at most that many components, the first in
 document order; with no `maxNumber`, there is no limit. A `maxNumber` larger than what there is
-gathers them all. `maxNumber` may come from a value that can change, such as an input: the collect
+gathers them all, and a `maxNumber` of 0 gathers none. `maxNumber` may come from a value that can change, such as an input: the collect
 follows it, and follows the count of what it gathers from, keeping the first that many.
 
 ```yaml case
@@ -412,6 +420,10 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[4] [2] [graph: point, point] (1, 0), (2, 0) (1, 0), (2, 0)" }
+    - do: typeMath
+      name: m
+      value: "0"
+      expect: { shows: "[0] [2] [graph: point, point]" }
 expectedFailures:
     cells:
         ref: "#3832"
@@ -432,6 +444,9 @@ expectedFailures:
             - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
             - 'after step 4 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
+            - "after step 5 (typeMath): shows"
+            - 'after step 5 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
+            - 'after step 5 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
 ```
 
 ```yaml case
@@ -536,7 +551,7 @@ steps:
               - { level: info, marks: <collect from="$c.g" componentType="point"/>, code: doenet-w0072 }
 expectedFailures:
     cells:
-        ref: "#3075"
+        ref: "#3838"
         reason: "a name in a case with no <else> is an error at the <conditionalContent>, so nothing is collected"
         fails:
             - "after the load: shows"

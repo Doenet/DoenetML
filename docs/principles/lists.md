@@ -1453,8 +1453,8 @@ repeat's `for`, REPEATS-2.1) are found the same way:
 
 They have one type, decided at load from what is written. Items of more than one type are an
 error at load, at the tag, and it shows an error box. An index into a selection of several whose
-options differ in type (`$sel[1]`) has no one type, so it is an error at the reference, decided at
-load, by the every-option, one-type rule (CHOICES-1.5). The types are:
+options differ in type (`$sel[1]`) has no one type, so among these items it is an error at the
+reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). The types are:
 
 - **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and a reference to an
   input, `$mi`) has its value's type. **Integer, number and math are one type**, the widest
