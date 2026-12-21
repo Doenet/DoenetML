@@ -18,6 +18,15 @@
     --lightOrange: #efab34;
     --mainOrange: #a36600;
     --mainPurple: #4a03d9;
+    --revealButtonSurface: #e3e3e3;
+    --graphHandle: #404040;
+    --linkText: #1a5a99;
+    --panelBorder: #949494;
+    --errorText: var(--mainRed);
+    --indicatorHoverBlue: var(--lightBlue);
+    --buttonHoverBlue: var(--lightBlue);
+    --doenetTagColor: #3e844a;
+    --sectionHeadingSurface: var(--mainGray);
 
     /* DoenetML Colors */
     --dn-text-color-raw: 15 23 42;
@@ -52,10 +61,34 @@
     }
 }
 
-html.dark .doenet-document {
+/* The dark theme: `DoenetViewer`'s `[data-theme="dark"]` colors
+   (packages/doenetml/src/DoenetML.css), with the prototype's own text and
+   background. */
+.doenet-document[data-theme="dark"] {
     --dn-bg-color-raw: 17 24 39;
     --dn-text-color-raw: 243 244 246;
     --dn-primary-color-accent-raw: 3 105 161;
+
+    --lightBlue: #1e3a5f;
+    --solidLightBlue: #1a5a99;
+    --mainGray: #a9a9a9;
+    --mainBorder: 2px solid white;
+    --lightRed: #7f1d1d;
+    --revealButtonSurface: #3a3a3a;
+    --graphHandle: #b0b0b0;
+    --lightGreen: #1a5e20;
+    --whiteBlankLink: #a9abe5;
+    --linkText: #8ab4f8;
+    --panelBorder: #6b6b6b;
+    --mainYellow: #efab34;
+    --lightOrange: #7a3e00;
+    --mainPurple: #7c3aed;
+    --errorText: #ff6b6b;
+    --indicatorHoverBlue: #5b8cb5;
+    --buttonHoverBlue: hsl(209, 54%, 82%);
+    --doenetTagColor: #5cb870;
+    --sectionHeadingSurface: #3a3a3a;
+    color-scheme: dark;
 }
 
 @layer components {
@@ -63,4 +96,9 @@ html.dark .doenet-document {
         @apply outline-dotted outline-2 z-50;
         outline-color: var(--dn-primary-accent);
     }
+}
+
+/* Links take `DoenetViewer`'s link color, which is light in the dark theme. */
+.doenet-document a {
+    color: var(--linkText);
 }
