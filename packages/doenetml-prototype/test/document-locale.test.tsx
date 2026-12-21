@@ -20,8 +20,8 @@ import { workerCache } from "../src/state/redux-slices/core/thunks";
 import { Element } from "../src/renderers";
 import { defaultFlags, localeDataFor } from "../src/DoenetML";
 // The cells worker is read from its source, as the worker's own tests do.
-import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
-import { CellsCoreWorker } from "../../doenetml-core/src/cells/worker";
+import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
+import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
 
 const packages = resolve(__dirname, "../..");
 const SPANISH = readFileSync(

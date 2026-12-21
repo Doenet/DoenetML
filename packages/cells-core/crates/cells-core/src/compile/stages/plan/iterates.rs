@@ -117,7 +117,21 @@ impl<'a> Planning<'a> {
             let props = &mut self.tables[t.index()].plans[e.index()].props;
             let mut firsts = firsts.into_iter();
             for port in entry_ports {
-                props[port.index()] = firsts.next().unwrap_or_else(|| Source::constant(f64::NAN));
+                // An entry is a number (its type), which the iterates are
+                // too: one that may hold an expression (a blank entry, a
+                // coordinate of a math, `x + 1`) is the number it
+                // evaluates to, read through a hidden port. Held as the
+                // expression, the item of iteration 1 would read a later
+                // iteration's number as an expression's handle.
+                props[port.index()] = match firsts.next() {
+                    Some(source @ Source::Leaf(Leaf::Const(_) | Leaf::Given(_))) => source,
+                    Some(source) => {
+                        let held = Port::table(props.len());
+                        props.push(source);
+                        Source::value_of(held, held)
+                    }
+                    None => Source::constant(f64::NAN),
+                };
             }
             props[ports.numDimensions.index()] = Source::constant(n as f64);
         }

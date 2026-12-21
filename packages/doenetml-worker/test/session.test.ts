@@ -11,10 +11,10 @@ import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import {
     initCellsCore,
     takeCellsPanicMessage,
-} from "../../doenetml-worker/src/cells/loadCellsCore";
-import { DOCUMENT_BUILD_ERROR_NAME } from "../../doenetml-worker/src/documentBuildError";
+} from "../../doenetml-core/src/cells/bridge/loadCellsCore";
+import { DOCUMENT_BUILD_ERROR_NAME } from "../src/documentBuildError";
 import { CellsSession } from "../src/cells/session";
-import { loadCore } from "../src";
+import { loadCore } from "../../doenetml-core/src";
 
 /** Panic in the core, in a method that holds it mutably borrowed, as a bug
  * in a tick would: `Core.panic_for_test`, which only the test build has
