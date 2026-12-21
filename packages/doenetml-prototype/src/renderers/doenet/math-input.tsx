@@ -80,13 +80,29 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         if (!field || field.latex() === shown.current) {
             return;
         }
+        const entered = field.latex();
         const action: Action = {
             component: "mathInput",
             componentIdx: node.data.id,
             actionName: "updateValue",
-            args: { text: latexToText(field.latex()) },
+            args: { text: latexToText(entered) },
         };
-        dispatch(coreActions.dispatchAction(action));
+        // An entry the core refuses (a math input bound to a slider, given
+        // what the slider can't take, #3972) leaves the core's value as it
+        // was, so nothing redraws the field: once the core has answered,
+        // the field still holding the entry shows the core's value again.
+        Promise.resolve(dispatch(coreActions.dispatchAction(action))).then(() =>
+            setTimeout(() => {
+                const now = mathField.current;
+                if (
+                    now &&
+                    now.latex() === entered &&
+                    entered !== shown.current
+                ) {
+                    now.latex(shown.current);
+                }
+            }, 0),
+        );
     }, [dispatch, node.data.id]);
 
     if (text === undefined) {

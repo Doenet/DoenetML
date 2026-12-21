@@ -208,6 +208,13 @@ describe("an inline choice input", () => {
             ),
         ].map((v) => v.textContent);
         expect(values).toEqual(["c", "a"]);
+        // Each remove button is named by its choice's text (#3972).
+        const removes = [
+            ...select("ci").querySelectorAll(
+                ".choice-input-select__multi-value__remove",
+            ),
+        ].map((b) => b.getAttribute("aria-label"));
+        expect(removes).toEqual(["Remove c", "Remove a"]);
     });
 
     test("tells its answer's credit once submitted, by its border and its name", async () => {

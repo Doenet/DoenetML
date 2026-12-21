@@ -1,5 +1,10 @@
 import React from "react";
-import Select, { type MultiValue, type SingleValue } from "react-select";
+import Select, {
+    components,
+    type MultiValue,
+    type MultiValueRemoveProps,
+    type SingleValue,
+} from "react-select";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
@@ -52,6 +57,21 @@ type Option = {
     content: React.ReactNode;
     isDisabled: boolean;
 };
+
+/** A chosen option's remove button, named by the choice's text (#3972):
+ * react-select names it from what it draws, here the choice's content, an
+ * element, which reads "Remove [object Object]". */
+function MultiValueRemove(props: MultiValueRemoveProps<Option, boolean>) {
+    return (
+        <components.MultiValueRemove
+            {...props}
+            innerProps={{
+                ...props.innerProps,
+                "aria-label": `Remove ${props.data.label}`,
+            }}
+        />
+    );
+}
 
 /** What a screen reader adds to an inline choice input's name for the
  * credit it shows, as `DoenetViewer`'s. */
@@ -281,6 +301,7 @@ function InlineChoiceInput({
                     value={value}
                     getOptionLabel={(option) => option.label}
                     formatOptionLabel={(option) => option.content}
+                    components={{ MultiValueRemove }}
                     placeholder={placeHolder}
                     isDisabled={disabled}
                     isOptionDisabled={(option) => option.isDisabled}
