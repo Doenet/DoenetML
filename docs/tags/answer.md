@@ -4819,7 +4819,8 @@ what one of them names being a response (answer.references-are-responses); and a
 answer's inputs are responses, and a reference that isn't one is no field of the record
 (ANSWERS-1.2). Designating changes no credit: the awards compare what they compare.
 `isResponse` designates only a component written in an award: on one written elsewhere, which an
-award references, it designates nothing, and is a warning at the attribute (DIAGNOSTICS-2.1). On a
+award references, it designates nothing, and is a warning at the attribute (DIAGNOSTICS-2.1): it is ignored, so what it is
+written on, and what that holds, reads `isResponse` as `false`, as with no `isResponse` (DIAGNOSTICS-2.8). On a
 repeat written in an award, it designates each iteration.
 
 ```yaml case
@@ -5068,14 +5069,17 @@ expectedFailures:
 
 ```yaml case
 name: isResponse on a repeat outside every award designates nothing, a warning at it
-doenetML: <repeatForSequence isResponse valueName="v" length="2" name="r"><p name="p">hi $v</p></repeatForSequence>
+doenetML: |
+    <repeatForSequence isResponse valueName="v" length="2" name="r"><p name="p">hi $v</p></repeatForSequence>
+    <repeatForSequence valueName="v" length="2" name="r2"><p name="p">bye $v</p></repeatForSequence>
 expect:
-    shows: "hi 1 hi 2"
+    shows: "hi 1 hi 2 bye 1 bye 2"
     diagnostics:
         - { level: warning, marks: isResponse }
     references:
         - { ref: "$r[1].p.isResponse", value: false }
         - { ref: "$r[2].p.isResponse", value: false }
+        - { ref: "$r2[1].p.isResponse", value: false }
 expectedFailures:
     js:
         ref: "#3748"
@@ -5091,6 +5095,7 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $r[1].p.isResponse is"
             - "after the load: $r[2].p.isResponse is"
+            - "after the load: $r2[1].p.isResponse is"
             - 'after the load: no warning at "isResponse'
             - 'after the load: unexpected error cells-unsupported-attribute at "<repeatForSequence isResponse'
 ```

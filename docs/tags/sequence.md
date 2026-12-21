@@ -348,7 +348,7 @@ principle: DIAGNOSTICS-2.8
 name: counting down, a length no whole letters step can honor is an error at length too
 doenetML: <p>u<sequence type="letters" from="b" to="a" length="3"/>v</p>
 expect:
-    shows: "ub, a⟦⟧v"
+    shows: "u⟦⟧v"
     diagnostics:
         - { level: error, marks: length="3" }
 expectedFailures:
@@ -360,9 +360,8 @@ expectedFailures:
             - 'after the load: no error at "length=\"3\""'
     cells:
         ref: "#3862"
-        reason: "a sequence of letters reaching below a is unsupported: an error box"
+        reason: "a sequence of letters reaching below a or between letters is unsupported: an error box at the tag"
         fails:
-            - "after the load: shows"
             - 'after the load: no error at "length=\"3\""'
             - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"b\" to=\"a\"'
 ```
