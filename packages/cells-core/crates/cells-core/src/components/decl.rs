@@ -497,6 +497,15 @@ pub enum Role {
     Item,
     /// A point of a list given by an attribute (`<pointList from>`).
     ListPoint,
+    /// What a `$ref` child naming a list prop of numbers, maths, texts or
+    /// booleans shows as (`$s.values`): a value list of its entries.
+    NumberValues,
+    /// As [`Role::NumberValues`], of maths.
+    MathValues,
+    /// As [`Role::NumberValues`], of texts.
+    TextValues,
+    /// As [`Role::NumberValues`], of booleans.
+    BooleanValues,
     /// One built branch of a reactive choice.
     Case,
     /// An answer's record of one input's submitted value.
@@ -573,6 +582,10 @@ impl Role {
         Role::Index,
         Role::Item,
         Role::ListPoint,
+        Role::NumberValues,
+        Role::MathValues,
+        Role::TextValues,
+        Role::BooleanValues,
         Role::Case,
         Role::Response,
         Role::ImplicitInput,

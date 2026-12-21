@@ -127,13 +127,6 @@ expect:
         - { ref: "$s.variances[1]", value: 0.6666666666666666 }
         - { ref: "$s.variances[2]", value: 0.56 }
         - { ref: "$s.variances[3]", value: 0.4266666666666667 }
-expectedFailures:
-    cells:
-        ref: "#3913"
-        reason: "$s.means and $s.variances show only their first entry"
-        fails:
-            - "after the load: m shows"
-            - "after the load: v shows"
 ```
 
 ```yaml case
@@ -142,12 +135,6 @@ doenetML: |
     <p><sampleMultivariateRandomNumber name="z" type="hypergeometric" numInCategories="0 0" numDraws="0"/>|$z.means|$z.variances</p>
     <p><sampleMultivariateRandomNumber name="o" type="hypergeometric" numInCategories="1 0" numDraws="1"/>|$o.means|$o.variances</p>
 expect: { shows: "0, 0|0, 0|0, 0 1, 0|1, 0|0, 0" }
-expectedFailures:
-    cells:
-        ref: "#3913"
-        reason: "$z.means and the others show only their first entry"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Parameters
@@ -425,7 +412,7 @@ expectedFailures:
         ref: "#3913"
         reason: "$s.means of no categories stops the core"
         fails:
-            - "does not load: RuntimeError: unreachable: The cells core stopped"
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
 ```
 
 ```yaml case
