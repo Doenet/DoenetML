@@ -901,9 +901,9 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
 - **Past `maxNumber`**, the write is refused rather than kept in part. It is reported when
   clicked: a warning when the DoenetML decides it, an info when a value does (DIAGNOSTICS-2.2).
 - **One entry is one target:** `target="$l[2]"` sets entry 2. A target is named as any reference
-  is: a name after a repeat or another collection names nothing, with a warning suggesting an
-  index (LISTS-2.3), so `target="$r.n"` changes nothing and `target="$r[1].n"` sets the `n` of
-  iteration 1.
+  is: a name after a repeat or another collection names nothing, an error at load that suggests an
+  index, with an error box after the action's tag (LISTS-2.3, DIAGNOSTICS-2.7), so `target="$r.n"`
+  changes nothing and `target="$r[1].n"` sets the `n` of iteration 1.
 
 **Examples.**
 | Written | Result |
@@ -915,7 +915,7 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
 | `<number name="a">1</number><list name="l">$a <list name="l2"/></list><updateValue name="uv" target="$l2" newValue="$l2 4"/>` | click `uv`: `l` shows `1, 4`; again: `1, 4, 4` |
 | `<list name="l">1 2 3</list><updateValue name="uv" target="$l[2]" newValue="7"/>` | click `uv`: `1, 7, 3` |
 | `<list name="l">1 2</list><list name="l3">$l</list><updateValue name="uv" target="$l3" newValue="7 8 9"/>` | click `uv`: both show `7, 8, 9` |
-| `<repeatForSequence name="r" from="1" to="2"><number name="n">1</number></repeatForSequence><updateValue name="uv" target="$r.n" newValue="3"/><updateValue name="uv2" target="$r[1].n" newValue="3"/>` | a warning at `$r.n` (today `w0200`); click `uv`: still `1, 1`; click `uv2`: `3, 1` |
+| `<repeatForSequence name="r" from="1" to="2"><number name="n">1</number></repeatForSequence><updateValue name="uv" target="$r.n" newValue="3"/><updateValue name="uv2" target="$r[1].n" newValue="3"/>` | an error at `$r.n`, a box after `uv`; click `uv`: still `1, 1`; click `uv2`: `3, 1` |
 | `<list name="l" maxNumber="3">1 2 3</list><updateValue name="uv" target="$l" newValue="$l 4"/>` | click `uv`: still `1, 2, 3`, an info at the `<updateValue>` |
 | `<sort name="s">3 1 2</sort><updateValue name="uv" target="$s" newValue="5 6 7"/>` | a warning at the `<updateValue>`; click `uv`: still `1, 2, 3` |
 
@@ -926,7 +926,8 @@ ACTIONS-1.5.
 **Related.** ACTIONS-1.2, ACTIONS-1.3, ACTIONS-1.5, LISTS-1.2, LISTS-1.6, LISTS-2.3, LISTS-2.5,
 SAVING-2.1.
 
-**Status.** Known violations: #3178 (a `<sort>` target warns only when clicked).
+**Status.** Known violations: #3178 (a `<sort>` target warns only when clicked), #2674 (a name after a
+collection in a target is a warning, `w0200`, with no error box).
 
 **Cases.**
 
@@ -1052,12 +1053,12 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a name after a repeat names nothing as a target; an index reaches one iteration
+name: a name after a repeat names nothing as a target, an error; an index reaches one iteration
 doenetML: <repeatForSequence name="r" from="1" to="2"><number name="n">1</number></repeatForSequence><updateValue name="uv" target="$r.n" newValue="3"/><updateValue name="uv2" target="$r[1].n" newValue="3"/>
 expect:
-    shows: 1, 1
+    shows: 1, 1 ⟦⟧
     diagnostics:
-        - level: warning
+        - level: error
           marks: $r.n
           quotes: [$r.n]
           code: doenet-w0200
@@ -1065,35 +1066,45 @@ steps:
     - do: click
       name: uv
       expect:
-          shows: 1, 1
+          shows: 1, 1 ⟦⟧
           diagnostics:
-              - level: warning
+              - level: error
                 marks: $r.n
                 quotes: [$r.n]
                 code: doenet-w0200
     - do: click
       name: uv2
       expect:
-          shows: 3, 1
+          shows: 3, 1 ⟦⟧
           diagnostics:
-              - level: warning
+              - level: error
                 marks: $r.n
                 quotes: [$r.n]
                 code: doenet-w0200
 expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$r.n is an error (cells-unknown-prop), a box, and the click adds a warning (w0223)"
+    js:
+        ref: "#2674"
+        reason: "a name after a repeat is warning w0200, with no error box"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$r.n"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.n"'
+            - 'after the load: no error at "$r.n"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.n"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): no warning at "$r.n"'
+            - 'after step 1 (click): no error at "$r.n"'
+            - 'after step 1 (click): unexpected warning doenet-w0200 at "$r.n"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): no error at "$r.n"'
+            - 'after step 2 (click): unexpected warning doenet-w0200 at "$r.n"'
+    cells:
+        ref: "#3045, #3854"
+        reason: "the error (cells-unknown-prop) doesn't quote $r.n, and a click of uv adds a warning (w0223)"
+        fails:
+            - 'after the load: no error at "$r.n" quoting'
+            - 'after the load: unexpected error cells-unknown-prop at "$r.n"'
+            - 'after step 1 (click): no error at "$r.n" quoting'
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.n"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): no warning at "$r.n"'
+            - 'after step 2 (click): no error at "$r.n" quoting'
             - 'after step 2 (click): unexpected error cells-unknown-prop at "$r.n"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```

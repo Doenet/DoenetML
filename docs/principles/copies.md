@@ -37,7 +37,8 @@ the condition afterward.
 Once made, a copy is on its own: a later change to x doesn't reach it, and a change to the copy
 doesn't reach x. References inside it stay live (COPIES-1.4, COPIES-1.6). A copy keeps what it was
 made from through a reload: `copy="$cc.p"` is made from the case shown when it was made, also after
-a reload (SAVING-2.1).
+a reload (SAVING-2.1). A copy that an update makes (a case becoming shown) is made from its source as
+that update leaves it, whatever order the DoenetML is written in.
 
 **Examples.**
 | Written | Result |
@@ -65,7 +66,9 @@ hand choose independently.
 SAVING-2.1, INHERITANCE-1.7.
 
 **Status.** Known violations: #2580 (an `<award copy>` whose source isn't known at load, or written
-in an `<answer copy>`, still gets the input an answer adds).
+in an `<answer copy>`, still gets the input an answer adds), #NEW-js-copy-made-in-update (a copy
+made as its source's case changes, written before the source, is made from the case shown before
+the change).
 
 **Cases.**
 
@@ -187,6 +190,55 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
             - 'after the load: unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after step 1 (typeMath): Error: "cp.a" does not resolve'
+```
+
+```yaml case
+name: a copy made as its source's case changes is made from the case shown after the change, also when written first
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc2">
+        <case condition="$b"><p copy="$cc.p" name="cp" /><p copy="$e.p" name="ep" /></case>
+        <else><p copy="$cc.p" name="cp" /><p copy="$e.p" name="ep" /></else>
+    </conditionalContent>
+    <conditionalContent name="cc">
+        <case condition="$b"><p name="p">m: <mathInput name="a" prefill="1" /></p></case>
+        <else><p name="p">t: <textInput name="a" prefill="hi" /></p></else>
+    </conditionalContent>
+    <conditionalContent extend="$cc" name="e" />
+expect: { shows: "[true] m: [1] m: [1] m: [1] m: [1]" }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] t: [hi] t: [hi] t: [hi] t: [hi]" }
+    - do: reload
+      expect: { shows: "[false] t: [hi] t: [hi] t: [hi] t: [hi]" }
+expectedFailures:
+    js:
+        ref: "#NEW-js-copy-made-in-update"
+        reason: "the copies in cc2, written first, are made from the case cc showed before the change, and kept through a reload"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (reload): shows"
+    cells:
+        ref: "#3840, #3881"
+        reason: "a <p> named in every branch is refused, an error at the <conditionalContent>; an extend of a <conditionalContent> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - 'after the load: unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.p"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$e.p"'
+            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - 'after step 2 (reload): unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after step 2 (reload): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
+            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$e.p"'
 ```
 
 ```yaml case

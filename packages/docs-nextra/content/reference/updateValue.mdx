@@ -123,7 +123,7 @@ The same rule decides whether the points of a `<list type="point">{:dn}` or the 
 
 A property after a list is the list's own, not each entry's: `target="$points.x"` for a `<list type="point">{:dn}` named `points` names nothing, with a message suggesting an index, such as `$points[1].x`.
 
-The `target` names the component to change. A `<group>{:dn}` holding one component stands for it, so `target="$g"` changes that component, as does `target="$r[1]"` when each iteration of a repeat named `r` holds one component. A name after a repeat, or after a select that picks several, names nothing, with a warning when the document loads: give the index of the item, as `target="$r[1].x"` changes `x` in the first iteration.
+The `target` names the component to change. A `<group>{:dn}` holding one component stands for it, so `target="$g"` changes that component, as does `target="$r[1]"` when each iteration of a repeat named `r` holds one component. A name after a repeat, or after a select that picks several, names nothing: it is an error when the document loads, with an error box after the `<updateValue>{:dn}`, which changes nothing. Give the index of the item instead, as `target="$r[1].x"` changes `x` in the first iteration.
 
 A `<group>{:dn}` of several components, a `<repeat>{:dn}` or a `<repeatForSequence>{:dn}` has no one value, so an `<updateValue>{:dn}` whose `target` is one of them changes nothing; name the component inside it instead, as `$g.a` for a component named `a` in a group named `g`, or `$r[1].x` for a component named `x` in the first iteration of a repeat named `r`. The editor warns about a group of several components, a `<repeat>{:dn}` or a `<repeatForSequence>{:dn}` when the document loads.
 

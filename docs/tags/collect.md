@@ -379,7 +379,8 @@ expectedFailures:
 
 **Statement.** With `maxNumber`, a collect gathers at most that many components, the first in
 document order; with no `maxNumber`, there is no limit. A `maxNumber` larger than what there is
-gathers them all, and a `maxNumber` of 0 gathers none. `maxNumber` may come from a value that can
+gathers them all, and a `maxNumber` of 0 gathers none (written as `0`, a warning:
+`collect.gathers-nothing`). `maxNumber` may come from a value that can
 change, such as an input: the collect follows it, and follows the count of what it gathers from,
 keeping the first that many.
 
@@ -643,6 +644,75 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<collect from=\"$g\"/>" quoting ["componentType"]'
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
+```
+
+### collect.gathers-nothing: a collect the DoenetML shows can gather nothing is a warning
+
+**Statement.** A collect that, by the DoenetML alone, can gather nothing does nothing, so it is a
+warning (DIAGNOSTICS-2.1), and it shows nothing: a `maxNumber` written as `0`, a warning at the
+attribute; or a source whose content, as written, holds no component of the `componentType` and
+nothing that could make one (no repeat, selection, conditional, reference, copy or collect inside
+it), a warning at the collect (DIAGNOSTICS-2.4). Where what it gathers depends on values, as when
+a repeat inside the source makes its iterations from an input, nothing is said, also while it
+gathers nothing.
+
+```yaml case
+name: a maxNumber written as 0 is a warning at it
+doenetML: |
+    <graph name="g"><point>(1,2)</point></graph>
+    <p>|<collect from="$g" componentType="point" maxNumber="0"/>|</p>
+expect:
+    shows: "[graph: point] ||"
+    diagnostics:
+        - { level: warning, marks: maxNumber="0" }
+expectedFailures:
+    js:
+        ref: "#NEW-js-collect-gathers-nothing"
+        reason: "no warning for a collect that can gather nothing"
+        fails:
+            - 'after the load: no warning at "maxNumber=\"0\""'
+    cells:
+        ref: "#NEW-cells-collect-gathers-nothing"
+        reason: "no warning for a collect that can gather nothing"
+        fails:
+            - 'after the load: no warning at "maxNumber=\"0\""'
+```
+
+```yaml case
+name: a source of maths only, collected for points, is a warning at the collect
+doenetML: |
+    <p name="q"><math>1</math> <math>2</math></p>
+    <p>|<collect from="$q" componentType="point"/>|</p>
+expect:
+    shows: "1 2 ||"
+    diagnostics:
+        - { level: warning, marks: <collect from="$q" componentType="point"/> }
+expectedFailures:
+    js:
+        ref: "#NEW-js-collect-gathers-nothing"
+        reason: "no warning for a collect that can gather nothing"
+        fails:
+            - 'after the load: no warning at "<collect from=\"$q\" componentType=\"point\"/>"'
+    cells:
+        ref: "#NEW-cells-collect-gathers-nothing"
+        reason: "no warning for a collect that can gather nothing"
+        fails:
+            - 'after the load: no warning at "<collect from=\"$q\" componentType=\"point\"/>"'
+```
+
+```yaml case
+name: a source with a repeat that makes no points now is no diagnostic, and is collected once it does
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <graph name="g"><repeatForSequence length="$n" valueName="x"><point>($x, 0)</point></repeatForSequence></graph>
+    <p>|<collect from="$g" componentType="point"/>|</p>
+expect:
+    shows: "[0] [graph:] ||"
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] [graph: point, point] |(1, 0), (2, 0)|" }
 ```
 
 ### collect.unknown-type: a `componentType` that names no tag is an error at it

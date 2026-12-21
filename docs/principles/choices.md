@@ -1334,21 +1334,72 @@ expect:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.7
+name: a name the else lacks, written on a tag, is an error at the reference, with an error box in the tag's place
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+        <case condition="$n < 0"><text name="a">dog</text> <text name="c">optional</text></case>
+        <else><text name="a">mouse</text></else>
+    </conditionalContent></p>
+    <p>c1: <text extend="$cc.c" /> a1: <text extend="$cc.a" /></p>
+expect:
+    shows: "[] mouse c1: ⟦e0093⟧ a1: mouse"
+    diagnostics:
+        - { level: error, marks: $cc.c, code: doenet-e0093 }
+steps:
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect:
+          shows: "[-1] dog optional c1: ⟦e0093⟧ a1: dog"
+          diagnostics:
+              - { level: error, marks: $cc.c, code: doenet-e0093 }
+expectedFailures:
+    js:
+        ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc.c"'
+            - 'after the load: unexpected error doenet-e0093 at "<text extend=\"$cc.c\"'
+            - 'after step 1 (typeMath): no error at "$cc.c"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0093 at "<text extend=\"$cc.c\"'
+    cells:
+        ref: "#3838"
+        reason: "a name some branch lacks is an error at the <conditionalContent>, which shows an error box, and every tag made from its names is boxed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$cc.c"'
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.c\"'
+            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.a\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "$cc.c"'
+            - 'after step 1 (typeMath): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<text extend=\"$cc.c\"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<text extend=\"$cc.a\"'
+```
+
+```yaml case
 name: a name of different types in the cases is an error, bare and on a tag
 doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent><p>$x</p><math extend="$x"/>
 expect:
     shows: "[false] a ⟦e0094⟧ ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0094 }
-        - { level: error, marks: <math extend="$x"/>, code: doenet-e0094 }
+        - { level: error, marks: $x, code: doenet-e0094 }
 expectedFailures:
+    js:
+        ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$x"'
+            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$x\"'
     cells:
         ref: "#3163"
-        reason: "names inside a choice are private there: both are an unknown reference, the tag's marked at $x"
+        reason: "names inside a choice are private there: both are an unknown reference, with a blank box"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<math extend=\"$x\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -1739,15 +1790,20 @@ expect:
   shows: "true 1 ⟦e0094⟧ ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-    - { level: error, marks: <list extend="$cc.x"/>, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
+  js:
+    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
   cells:
     ref: "#3840"
     reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
     fails:
       - "after the load: shows"
       - 'after the load: no error at "$cc.x"'
-      - 'after the load: no error at "<list extend=\"$cc.x\"/>"'
       - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
@@ -1759,15 +1815,20 @@ expect:
   shows: "true «a» ⟦e0094⟧ ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-    - { level: error, marks: <list extend="$cc.x"/>, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
+  js:
+    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
   cells:
     ref: "#3840"
     reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
     fails:
       - "after the load: shows"
       - 'after the load: no error at "$cc.x"'
-      - 'after the load: no error at "<list extend=\"$cc.x\"/>"'
       - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
@@ -1779,15 +1840,20 @@ expect:
   shows: "true a, b ⟦e0094⟧ ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-    - { level: error, marks: <list extend="$cc.x"/>, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
+  js:
+    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
   cells:
     ref: "#3840"
     reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
     fails:
       - "after the load: shows"
       - 'after the load: no error at "$cc.x"'
-      - 'after the load: no error at "<list extend=\"$cc.x\"/>"'
       - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
@@ -1910,8 +1976,14 @@ expect:
   shows: "true 1 ⟦e0094⟧ ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-    - { level: error, marks: <text extend="$cc.x"/>, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
+  js:
+    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<text extend=\"$cc.x\"'
   cells:
     ref: "#3840"
     reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
@@ -1919,6 +1991,7 @@ expectedFailures:
       - "after the load: shows"
       - 'after the load: no error at "$cc.x"'
       - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -1970,8 +2043,14 @@ expect:
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
     - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
-    - { level: error, marks: <math extend="$cc.x"/>, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
+  js:
+    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$cc.x\"'
   cells:
     ref: "#3840"
     reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
@@ -1980,6 +2059,7 @@ expectedFailures:
       - 'after the load: no error at "$cc.x"'
       - 'after the load: no error at "$cc.x[1]"'
       - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -1991,8 +2071,14 @@ expect:
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
     - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
-    - { level: error, marks: <list extend="$cc.x"/>, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
+  js:
+    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
   cells:
     ref: "#3840"
     reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
@@ -2000,7 +2086,6 @@ expectedFailures:
       - "after the load: shows"
       - 'after the load: no error at "$cc.x"'
       - 'after the load: no error at "$cc.x[1]"'
-      - 'after the load: no error at "<list extend=\"$cc.x\"/>"'
       - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
 ```
 
@@ -2068,15 +2153,20 @@ expect:
   shows: "true (1, 1), (2, 1) ⟦e0094⟧ ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-    - { level: error, marks: <list extend="$cc.x"/>, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
+  js:
+    ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
   cells:
     ref: "#3840"
     reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
     fails:
       - "after the load: shows"
       - 'after the load: no error at "$cc.x"'
-      - 'after the load: no error at "<list extend=\"$cc.x\"/>"'
       - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
@@ -2264,7 +2354,7 @@ doenetML: |
 expect:
     shows: "[] a: The elephant trumpets. a1: The elephant trumpets. b1: ⟦e0095⟧"
     diagnostics:
-        - { level: error, marks: '<text extend="$cc[1]" />', code: doenet-e0095 }
+        - { level: error, marks: "$cc[1]", code: doenet-e0095 }
 steps:
     - do: typeMath
       name: n
@@ -2272,20 +2362,24 @@ steps:
       expect:
           shows: "[1] a: The fox jumps. a1: The fox jumps. b1: ⟦e0095⟧"
           diagnostics:
-              - { level: error, marks: '<text extend="$cc[1]" />', code: doenet-e0095 }
+              - { level: error, marks: "$cc[1]", code: doenet-e0095 }
 expectedFailures:
+    js:
+        ref: "#NEW-js-error-on-tag-from-reference-marked-at-tag"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc[1]"'
+            - 'after the load: unexpected error doenet-e0095 at "<text extend=\"$cc[1]\"'
+            - 'after step 1 (typeMath): no error at "$cc[1]"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0095 at "<text extend=\"$cc[1]\"'
     cells:
         ref: "#3015"
-        reason: "a bare reference to a <conditionalContent> is refused; the index's error is at the reference"
+        reason: "a bare reference to a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<text extend=\"$cc[1]\" />"'
             - 'after the load: unexpected error cells-banned at "$cc"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no error at "<text extend=\"$cc[1]\" />"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc"'
-            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$cc[1]"'
 ```
 
 ```yaml case
