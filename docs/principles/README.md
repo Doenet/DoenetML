@@ -617,22 +617,27 @@ An `expect` has any of:
       work submits it). Its fields: `state`, what it says (`unsubmitted` before a submission is
       checked, or once what was submitted is changed; then `correct`, `incorrect`, `partial`, or
       `submitted` where correctness isn't shown, as a hand-graded answer's); `percent`, the credit
-      shown as a percent, rounded, only when `partial`; `label`, what it says before a submission
-      (`Check Work`, `Submit Response`); and `disabled`, whether it takes no click (disabled, or no
+      shown as a percent, rounded, only when `partial` (not whether it reads "Correct" or, under
+      `creditByAttempt`, "Credit"); `label`, its text before a submission (`Check Work`, `Submit
+      Response`), or its accessible name where it is drawn small, as an icon; and `disabled`, whether it takes no click (disabled, or no
       attempts left, when it still shows the last result). An answer's button is the one drawn for
       it, beside its one input or on its own.
-    - An input's, `kind` its element's name (`mathInput`, `textInput`, `choiceInput`, …):
-      `correctness`, how it shows the submission of the answer it belongs to (inside it, or naming
-      it in `forAnswer`): `correct`, `incorrect`, `partial`, or `none` (not just submitted,
-      correctness not shown, or `colorCorrectness` off). It is what the core tells the renderer;
-      which inputs draw it as a color is the renderer's.
+    - An input's, `kind` the tag written (`mathInput`, with `list` too; `textInput`,
+      `choiceInput`, …): `correctness`, the correctness of the submission of the answer it belongs
+      to (inside it, or naming it in `forAnswer`) that the core tells its renderer to show:
+      `correct`, `incorrect`, `partial`, or `none` (not just submitted, correctness not shown, or
+      `colorCorrectness` off). Which inputs draw it as a color is the renderer's: on the JavaScript
+      core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, and a `<booleanInput>`
+      and a `<matrixInput>` don't. An input drawn in a graph isn't described.
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
       `titleColorDarkMode`, the bar's color in the light and dark themes, which shows the progress
       of a container that tracks it (`var(--mainGray)` until it is complete, then
       `var(--lightGreen)`, by default). A title not drawn in a bar has none, and a check of one fails
       saying so.
 
-  A name drawn outside a graph that shows no correctness (a `<text>`) fails the check.
+  A name drawn outside a graph that is none of these (a `<text>`, and today a `<matching>`, a
+  `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
+  yet, and fails the check saying so.
 
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:

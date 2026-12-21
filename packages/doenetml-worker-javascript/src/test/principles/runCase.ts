@@ -543,7 +543,7 @@ async function check(
             if (described === null) {
                 failures.push(
                     outside
-                        ? `${when}: renders ${name}: it is drawn as ${aKind(outside.name)} outside a graph, which shows no submission's correctness`
+                        ? `${when}: renders ${name}: it is drawn as ${aKind(outside.name)} outside a graph, which has no description yet`
                         : `${when}: renders ${name}: it is not drawn (it is hidden, or inside something hidden)`,
                 );
                 continue;

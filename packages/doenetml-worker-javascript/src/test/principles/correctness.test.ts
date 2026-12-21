@@ -148,6 +148,49 @@ describe("an answer's check-work button, on the JavaScript core", () => {
     });
 });
 
+describe("a list input and a container known by what it sends, on the JavaScript core", () => {
+    it("describes a list math input as a mathInput, and finds the answer's button on it", () => {
+        const d = dast([
+            ["document", {}, [1]],
+            ["answer", { ...jsProps }, [2]],
+            [
+                "_mathListInput",
+                {
+                    ...jsProps,
+                    showCheckWork: true,
+                    justSubmitted: true,
+                    creditAchieved: 1,
+                },
+            ],
+        ]);
+        expect(described(d, 1)).toMatchObject({
+            checkWork: { state: "correct" },
+        });
+        expect(described(d, 2)).toEqual({
+            kind: "mathInput",
+            correctness: "correct",
+        });
+    });
+
+    it("describes any element that sends createSubmitAllButton as a container", () => {
+        const d = dast([
+            ["document", {}, [1]],
+            [
+                "statement",
+                {
+                    ...jsProps,
+                    showCheckWork: true,
+                    createSubmitAllButton: true,
+                },
+            ],
+        ]);
+        expect(described(d, 1)).toMatchObject({
+            kind: "statement",
+            checkWork: { state: "unsubmitted" },
+        });
+    });
+});
+
 describe("an answer's check-work button, on the cells core", () => {
     const button = (props: Record<string, unknown>) =>
         described(

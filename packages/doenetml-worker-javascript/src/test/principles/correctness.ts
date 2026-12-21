@@ -108,8 +108,16 @@ export const INPUTS = new Set([
     "choiceInput",
     "matrixInput",
     "fractionInput",
-    "slider",
+    // The JavaScript core's `<mathInput>` with `list`, and the list input
+    // an answer makes for itself (`<answer><mathList>…`): described as a
+    // `mathInput`, the tag written.
+    "_mathListInput",
 ]);
+
+/** The kind an input is described as: the tag an author writes. */
+function inputKind(name: string): string {
+    return name === "_mathListInput" ? "mathInput" : name;
+}
 
 /** The sectioning elements, each drawn by the section's renderer: the
  * cells core sends each as a `division`, the JavaScript core under its own
@@ -365,11 +373,15 @@ export function describeCorrectness(
     }
     if (INPUTS.has(element.name)) {
         return {
-            kind: element.name,
+            kind: inputKind(element.name),
             correctness: inputCorrectness(flatDast, element),
         };
     }
-    if (CONTAINERS.has(element.name)) {
+    // A container: one of those above, or any element that sends whether
+    // it draws a button for the answers in it (`createSubmitAllButton`), as
+    // a `<statement>`, an `<introduction>` and a `<conclusion>` do on the
+    // JavaScript core.
+    if (CONTAINERS.has(element.name) || "createSubmitAllButton" in props) {
         let checkWork: CheckWork | null = null;
         if (isCells(props)) {
             if (props.createSubmitAllButton === true) {
