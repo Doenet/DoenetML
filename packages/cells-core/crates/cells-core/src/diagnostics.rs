@@ -50,10 +50,6 @@ pub struct Diagnostic {
     /// document as a whole (a cycle).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
-    /// The attribute of the element at `node` the diagnostic is about,
-    /// by name (`type`): a viewer marks that attribute, not the whole tag.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub attr: Option<String>,
     /// The values that fill the coded message's blanks, for a caller that
     /// renders the code in another language.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]

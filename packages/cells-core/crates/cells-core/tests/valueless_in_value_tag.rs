@@ -3,37 +3,51 @@
 //! `<collect>`, a `<section>`, a `<graph>`) loaded with a panic in the
 //! seal's type check: the text's value aliased what has no value. A group
 //! of one, and a conditional whose cases each hold one, stand in as that
-//! component (ADR 0076 §5), in a text and bound to a `<textInput>`; any
-//! other is `cells-no-default-prop`, as the same reference among text, or
-//! in a `<math>`, a `<number>` or a `<boolean>`, already was.
+//! component (ADR 0076 §5), in a text and bound to a `<textInput>`. Any
+//! other is a blank in a text, with `doenet-w0203` (REFERENCES-2.2), and an
+//! input bound to it is refused, as the same reference in a `<math>`, a
+//! `<number>` or a `<boolean>` already was.
 
 use cells_core::testing::test_utils::load;
 
-/// Each source loads, with `cells-no-default-prop` among its diagnostics.
-fn refused(sources: &[&str]) {
+/// Each source loads, with one of `codes` among its diagnostics.
+fn loads_with(sources: &[&str], codes: &[&str]) {
     for src in sources {
         let doc = load(src).unwrap_or_else(|e| panic!("{src}: {e}"));
-        let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
-        assert!(codes.contains(&"cells-no-default-prop"), "{src}: {codes:?}");
+        let got: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert!(got.iter().any(|c| codes.contains(c)), "{src}: {got:?}");
     }
+}
+
+/// Each source loads, with `cells-no-default-prop` among its diagnostics.
+fn refused(sources: &[&str]) {
+    loads_with(sources, &["cells-no-default-prop"]);
 }
 
 /// The shapes that panicked and stand in as nothing: a text of one
 /// reference to each, and an input bound to one.
 #[test]
 fn a_text_of_a_valueless_component_loads_with_an_error() {
-    refused(&[
-        r#"<group name="g">x</group><p><text>$g</text></p>"#,
-        r#"<group name="g"><text>a</text><text>b</text></group><p><text>$g</text></p>"#,
-        r#"<group name="g"><text>a</text><text>b</text></group><textInput bindValueTo="$g"/>"#,
-        r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><textInput bindValueTo="$g"/>"#,
-        r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><p><text>$g</text></p>"#,
-        r#"<conditionalContent name="g" condition="true"><text>a</text></conditionalContent><p><text>$g</text></p>"#,
-        r#"<line name="g" through="(0,0) (1,1)"/><p><text>$g</text></p>"#,
-        r#"<p name="q"><math>1</math></p><collect name="g" from="$q" componentType="math"/><p><text>$g</text></p>"#,
-        r#"<section name="g"><text>x</text></section><p><text>$g</text></p>"#,
-        r#"<graph name="g"/><p><text>$g</text></p>"#,
-    ]);
+    loads_with(
+        &[
+            r#"<group name="g">x</group><p><text>$g</text></p>"#,
+            r#"<group name="g"><text>a</text><text>b</text></group><p><text>$g</text></p>"#,
+            r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><p><text>$g</text></p>"#,
+            r#"<conditionalContent name="g" condition="true"><text>a</text></conditionalContent><p><text>$g</text></p>"#,
+            r#"<line name="g" through="(0,0) (1,1)"/><p><text>$g</text></p>"#,
+            r#"<p name="q"><math>1</math></p><collect name="g" from="$q" componentType="math"/><p><text>$g</text></p>"#,
+            r#"<section name="g"><text>x</text></section><p><text>$g</text></p>"#,
+            r#"<graph name="g"/><p><text>$g</text></p>"#,
+        ],
+        &["doenet-w0203"],
+    );
+    loads_with(
+        &[
+            r#"<group name="g"><text>a</text><text>b</text></group><textInput bindValueTo="$g"/>"#,
+            r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><textInput bindValueTo="$g"/>"#,
+        ],
+        &["cells-no-default-prop", "cells-value-does-not-fit"],
+    );
 }
 
 /// The shapes near them, which already loaded with the error.

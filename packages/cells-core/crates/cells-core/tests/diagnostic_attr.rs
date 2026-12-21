@@ -1,4 +1,4 @@
-//! A diagnostic about one attribute names it (`Diagnostic::attr`), so a
+//! A diagnostic about one attribute names it (`Diagnostic::attribute`), so a
 //! viewer marks the attribute, not the whole tag (DIAGNOSTICS-1.1).
 
 use cells_core::testing::test_utils::load;
@@ -25,13 +25,13 @@ fn a_literal_attribute_written_with_a_reference_marks_it() {
         marked(
             r#"<text name="p">x</text><sort sortByProp="$p"><point>(2,1)</point><point>(1,2)</point></sort>"#
         ),
-        at("cells-banned", "sortByProp")
+        at("doenet-e0090", "sortByProp")
     );
     assert_eq!(
         marked(
             r#"<boolean name="b">true</boolean><choiceInput selectMultiple="$b"><choice>a</choice><choice>b</choice></choiceInput>"#
         ),
-        at("cells-banned", "selectMultiple")
+        at("doenet-e0090", "selectMultiple")
     );
     assert_eq!(
         marked(
