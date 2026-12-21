@@ -1683,12 +1683,6 @@ steps:
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
     - { do: typeMath, name: resp, value: "(4x+8)(x+2)", expect: {} }
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#3717"
-        reason: "isnumber() in a condition is false for a number, so 4(x+2)^2 takes the wrong case"
-        fails:
-            - "after step 10 (submit): $check.creditAchieved is"
 ```
 
 ### answer.compare-settings: a comparison setting is written on the answer, an award or a `<when>`, and passes down

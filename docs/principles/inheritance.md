@@ -1113,7 +1113,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$t.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$n.text"'
 ```
 

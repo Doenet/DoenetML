@@ -506,12 +506,6 @@ expectedFailures:
 name: a .latex property is read as LaTeX
 doenetML: <math name="mm">y/3</math><math>$mm.latex</math>
 expect: { shows: "\\frac{y}{3} \\frac{y}{3}" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a latex property inside a math is read as text, not LaTeX: the math is ＿"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
