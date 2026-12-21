@@ -1090,13 +1090,6 @@ value).
 name: a copy of a property holds the property's value
 doenetML: <graph><point name="P">(1,2)</point></graph><p><math copy="$P.x"/></p>
 expect: { shows: "[graph] 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: a copy of $P.x as a <math>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P.x\"/>"'
 ```
 
 ```yaml case

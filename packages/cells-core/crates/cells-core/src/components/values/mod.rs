@@ -109,6 +109,9 @@ macro_rules! value_list {
                     // Shown neither drawn nor in its parent's text; planned
                     // as a display setting is (ADR 0071).
                     hide: display,
+                    // 1 when it is written `unordered`; not given (NaN)
+                    // otherwise, as a math's is: its own property (LISTS-2.3).
+                    unordered: display { boolean },
                 }
                 list {
                     names: [$names, values],

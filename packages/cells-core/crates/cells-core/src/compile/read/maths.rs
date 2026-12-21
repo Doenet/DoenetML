@@ -546,6 +546,18 @@ impl SourceReader<'_> {
             return Ok(id);
         }
         let latex = opts.as_ref().is_some_and(|o| o.latex);
+        for &p in &plans {
+            if self.reads_latex(ar, t, p, latex) {
+                ar.latex_texts.insert(p);
+            }
+        }
+        // A LaTeX math that is one reference is the value it names, a
+        // text read as LaTeX unless it says otherwise (VALUES-2.7).
+        if latex && let [Token::Cell(_)] = toks.as_slice() {
+            let id = self.parse_tokens(ar, &toks, mt.src())?;
+            ar.sym_text.insert(id, SymText::Spelled(spelled(&toks)));
+            return Ok(id);
+        }
         let constant = plans.is_empty();
         let text = SymText::Nodes {
             nodes: mt.nodes.clone(),
@@ -613,6 +625,39 @@ impl SourceReader<'_> {
         Ok(id)
     }
 
+    /// Whether the text reference `p` names, read inside math read as
+    /// LaTeX when `reader_latex`, is read as LaTeX (VALUES-2.7): a `.latex`
+    /// property is; a type that reads `isLatex` (a `<text>`) with it
+    /// written is as it says; any other text takes the reader's notation.
+    fn reads_latex(&self, ar: &Arenas, t: TemplateId, p: RefId, reader_latex: bool) -> bool {
+        let plan = &ar.refs[p.index()];
+        if let Some(rp) = plan.prop
+            && let PropSel::At(PropAt::Position(i)) = rp.sel
+            && rp
+                .of
+                .prop_defs()
+                .get(i)
+                .is_some_and(|def| def.name == "latex")
+        {
+            return true;
+        }
+        if let Some((ct, e)) = self.static_target(ar, t, p)
+            && self.outlined(ct).elems[e.index()]
+                .component_type
+                .def()
+                .attributes
+                .iter()
+                .any(|k| k.name == "isLatex")
+            && let Some(a) = self
+                .dast
+                .attr_peek(self.outlined(ct).elems[e.index()].node, "isLatex")
+        {
+            let written = self.attr_text(a).unwrap_or_default();
+            return !written.trim().eq_ignore_ascii_case("false");
+        }
+        reader_latex
+    }
+
     /// A `<math>`'s text parsed as the type outlining settled for it: one
     /// expression, or a tuple's entries.
     pub(in crate::compile) fn parse_math(
@@ -633,6 +678,15 @@ impl SourceReader<'_> {
         }
         let (toks, _) = self.resolve_math(ar, t, scope, mt)?;
         let parts = expr::tuple_entries(&toks).expect("a tuple's entries, resolved");
+        // An entry that is a whole list is its items, as many as it holds
+        // (LISTS-1.7, `($l, 7)`): one expression, not a cell per entry.
+        let spliced = parts.iter().any(|part| {
+            matches!(part.as_slice(), [Token::Cell(p)]
+                if self.ref_value_kind(ar, t, *p) == Some(ValueKind::List))
+        });
+        if spliced {
+            return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
+        }
         let mut entries = Vec::with_capacity(parts.len());
         for part in &parts {
             let id = self.parse_tokens(ar, part, mt.src())?;

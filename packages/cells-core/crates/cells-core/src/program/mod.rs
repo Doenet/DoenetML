@@ -895,6 +895,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
+        | SymKind::TextAsLatex
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
@@ -1214,12 +1215,16 @@ fn run_text(
                 engine.number_of_text(text)
             };
         }
-        SymKind::TextAsMath => {
+        SymKind::TextAsMath | SymKind::TextAsLatex => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                engine.math_of_text(text).to_value()
+                match kind {
+                    SymKind::TextAsLatex => engine.math_of_latex(text),
+                    _ => engine.math_of_text(text),
+                }
+                .to_value()
             };
         }
         SymKind::LetterNumber => {
