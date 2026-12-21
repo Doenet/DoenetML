@@ -573,7 +573,6 @@ attractToGrid.yOffset              #2866
 award@matchPartial                 #2866
 award@parseScientificNotation      #2866
 award@splitSymbols                 #2866
-award.creditAchieved               #2866
 award.styleNumber                  #2866
 bestFitLine@applyStyleToLabel      #2866
 bestFitLine@parallelTo             #2866
