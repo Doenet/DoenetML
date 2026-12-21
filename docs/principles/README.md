@@ -598,7 +598,7 @@ An `expect` has any of:
   radius isn't more than 0, a polygon with fewer than two vertices, a line in three dimensions):
   a case about such a shape checks its values, not what it `renders`.
 
-  A component not drawn in a graph (hidden, or outside one) fails the check, and so does a style a
+  A component not drawn (hidden, or inside something hidden) fails the check, and so does a style a
   core doesn't send (`style.markerColor is not sent, expected "#D4042D"`), and a field its kind
   doesn't have (`coords` of a vector): a mismatch names the field that differs. What else a core
   doesn't send is read as its renderer draws it without it: no label (`label: ""`), the default

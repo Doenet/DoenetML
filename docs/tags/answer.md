@@ -8600,6 +8600,30 @@ expectedFailures:
             - "after step 7 (submit): renders ans3: checkWork.state"
 ```
 
+```yaml case
+name: an answer's input is colored from its submission until its response changes
+doenetML: <answer name="ans"><mathInput name="mi"/>x</answer>
+expect:
+    renders:
+        ans: { checkWork: { state: unsubmitted } }
+        mi: { correctness: none }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: correct } }
+              mi: { correctness: correct }
+    - do: typeMath
+      name: mi
+      value: y
+      expect:
+          renders:
+              ans: { checkWork: { state: unsubmitted } }
+              mi: { correctness: none }
+```
+
 ### answer.submit-label: the check-work button says "Check Work", or "Submit Response" where correctness isn't shown
 
 **Statement.** An answer's check-work button, and a container's, says `Check Work` where
