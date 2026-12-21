@@ -89,8 +89,89 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence name=\\"randomPoints\\"',
             ],
         },
+        "reference/selectPrimeNumbers.mdx#6b33a8456d": {
+            ref: "#3888",
+            reason: "an info that some variants may repeat, at sort, which does not stop the count",
+            fails: [
+                'after the load (variant 1): unexpected info doenet-i0031 at "<selectPrimeNumbers',
+                'after the load (variant 2): unexpected info doenet-i0031 at "<selectPrimeNumbers',
+            ],
+        },
+        "reference/selectFromSequence.mdx#9887f8e6b6": {
+            ref: "#3888",
+            reason: "an info that some variants may repeat, at sort, which does not stop the count",
+            fails: [
+                'after the load (variant 1): unexpected info doenet-i0031 at "<selectFromSequence',
+                'after the load (variant 2): unexpected info doenet-i0031 at "<selectFromSequence',
+                'after the load (variant 3): unexpected info doenet-i0031 at "<selectFromSequence',
+            ],
+        },
+        "reference/selectPrimeNumbers.mdx#80d6adef52": {
+            ref: "#3888",
+            reason: "an info that some variants may repeat, at a constant exclude with from",
+            fails: [
+                'after the load (variant 1): unexpected info doenet-i0034 at "<selectPrimeNumbers',
+                'after the load (variant 2): unexpected info doenet-i0034 at "<selectPrimeNumbers',
+            ],
+        },
     },
     cells: {
+        "reference/samplePrimeNumbers.mdx#c1d4803a7e": {
+            ref: "#3011",
+            reason: "a reload in a variant other than 1 brings back variant 1's draws",
+            fails: ["after a save and reload (variant 2):"],
+        },
+        "reference/samplePrimeNumbers.mdx#cc9495e612": {
+            ref: "#3011",
+            reason: "resample is refused, with a warning, and the button isn't drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+                "after step 1 (click): shows",
+                'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/samplePrimeNumbers.mdx#0c6de901f0": {
+            ref: "#3011",
+            reason: "resample is refused, with a warning, and the button isn't drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/samplePrimeNumbers.mdx#a2f42f388a": {
+            ref: "#3011",
+            reason: "resample is refused, with a warning, and the button isn't drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/samplePrimeNumbers.mdx#c8b95b3e4e": {
+            ref: "#3011",
+            reason: "resample is refused, with a warning, and the button isn't drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/selectPrimeNumbers.mdx#182b46d61b": {
+            ref: "#3222",
+            reason: "no info that some variants may repeat",
+            fails: [
+                'after the load (variant 1): no info at "<selectPrimeNumbers',
+                'after the load (variant 2): no info at "<selectPrimeNumbers',
+            ],
+        },
+        "reference/selectFromSequence.mdx#62c731677a": {
+            ref: "#3222",
+            reason: "no info that some variants may repeat",
+            fails: [
+                'after the load (variant 1): no info at "<selectFromSequence',
+                'after the load (variant 2): no info at "<selectFromSequence',
+                'after the load (variant 3): no info at "<selectFromSequence',
+            ],
+        },
         "reference/collect.mdx#5190814fcb": {
             ref: "#3015",
             reason: "a reference to a collect is refused",

@@ -513,17 +513,21 @@ doenetML: |
 expect: { shows: "1, 3, 4, 6, 7, 10 4, 6 2, 8 7 1, 3, 5, 9, 10 2 6 1, 5, 6, 8, 9, 10" }
 ```
 
-### sequence.written-entry: a value written into an entry is kept until a parameter changes
+### sequence.written-entry: a value written into an entry is kept until a parameter changes, unless the change only adds or removes entries at the end
 
 **Statement.** In a sequence that isn't fixed (`fixed="false"`, INHERITANCE-2.3), a value written
 into an entry, by an input bound to it or a drag, replaces that entry and is kept, through a reload
-too, while the parameters stay as they are. When a parameter changes, every entry is the
-sequence's again, and the written value is gone, as REPEATS-1.3 accepts losing work when every
-iteration is rebuilt. `fixed` may read a value, such as an input: while it is true, a write is refused,
+too, while the parameters stay as they are. A change that only adds or removes entries at the end
+(`length` or `to` alone, while `from` and `step` stay as they are) keeps the values written into
+the entries that remain, as REPEATS-1.3 keeps the work in iterations that remain; an entry removed
+and brought back is the sequence's own value again. Any other parameter change, such as `from` or
+`step`, which move every value, makes every entry the sequence's again, and the written values are
+gone; so does a change of `length` or `to` that moves the values, as in a sequence written with
+`from`, `to` and `length`, whose step follows all three. `fixed` may read a value, such as an input: while it is true, a write is refused,
 and once it is false again, writes are taken. An input bound past the last entry writes nothing.
 
 ```yaml case
-name: a written entry is kept through a reload, and gone when a parameter changes
+name: a written entry is kept through a reload, and gone when from changes
 doenetML: |
     <mathInput name="from" prefill="1"/>
     <p><sequence name="s" from="$from" to="5" fixed="false"/></p>
@@ -547,6 +551,109 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (reload): shows"
+```
+
+```yaml case
+name: a change of length or to alone keeps the written entries that remain, and an entry brought back is the sequence's
+doenetML: |
+    <mathInput name="n" prefill="2"/><mathInput name="from" prefill="1"/>
+    <p><sequence name="s" from="$from" length="$n" fixed="false"/></p>
+    <mathInput name="a" bindValueTo="$s[1]"/><mathInput name="c" bindValueTo="$s[3]"/>
+    <mathInput name="t" prefill="3"/>
+    <p><sequence name="u" from="1" to="$t" fixed="false"/></p>
+    <mathInput name="b" bindValueTo="$u[2]"/>
+expect: { shows: "[2] [1] 1, 2 [1] [] [3] 1, 2, 3 [2]" }
+steps:
+    - do: typeMath
+      name: a
+      value: "7"
+      expect: { shows: "[2] [1] 7, 2 [7] [] [3] 1, 2, 3 [2]" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] [1] 7, 2, 3 [7] [3] [3] 1, 2, 3 [2]" }
+    - do: typeMath
+      name: c
+      value: "10"
+      expect: { shows: "[3] [1] 7, 2, 10 [7] [10] [3] 1, 2, 3 [2]" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] [1] 7, 2 [7] [] [3] 1, 2, 3 [2]" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] [1] 7, 2, 3 [7] [3] [3] 1, 2, 3 [2]" }
+    - do: reload
+      expect: { shows: "[3] [1] 7, 2, 3 [7] [3] [3] 1, 2, 3 [2]" }
+    - do: typeMath
+      name: b
+      value: "9"
+      expect: { shows: "[3] [1] 7, 2, 3 [7] [3] [3] 1, 9, 3 [9]" }
+    - do: typeMath
+      name: t
+      value: "5"
+      expect: { shows: "[3] [1] 7, 2, 3 [7] [3] [5] 1, 9, 3, 4, 5 [9]" }
+    - do: typeMath
+      name: t
+      value: "1"
+      expect: { shows: "[3] [1] 7, 2, 3 [7] [3] [1] 1 []" }
+    - do: typeMath
+      name: t
+      value: "3"
+      expect: { shows: "[3] [1] 7, 2, 3 [7] [3] [3] 1, 2, 3 [2]" }
+    - do: typeMath
+      name: from
+      value: "5"
+      expect: { shows: "[3] [5] 5, 6, 7 [5] [7] [3] 1, 2, 3 [2]" }
+expectedFailures:
+    cells:
+        ref: "#3799"
+        reason: 'fixed="false" is ignored: no entry takes a write'
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (reload): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (typeMath): shows"
+            - "after step 10 (typeMath): shows"
+```
+
+```yaml case
+name: with from, to and length written, a change of length or to moves every value, and the written entry is gone
+doenetML: |
+    <mathInput name="n" prefill="4"/><mathInput name="t" prefill="10"/>
+    <p><sequence name="s" from="1" to="$t" length="$n" fixed="false"/></p>
+    <mathInput name="a" bindValueTo="$s[2]"/>
+expect: { shows: "[4] [10] 1, 4, 7, 10 [4]" }
+steps:
+    - do: typeMath
+      name: a
+      value: "9"
+      expect: { shows: "[4] [10] 1, 9, 7, 10 [9]" }
+    - do: typeMath
+      name: n
+      value: "10"
+      expect: { shows: "[10] [10] 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 [2]" }
+    - do: typeMath
+      name: a
+      value: "0"
+      expect: { shows: "[10] [10] 1, 0, 3, 4, 5, 6, 7, 8, 9, 10 [0]" }
+    - do: typeMath
+      name: t
+      value: "19"
+      expect: { shows: "[10] [19] 1, 3, 5, 7, 9, 11, 13, 15, 17, 19 [3]" }
+expectedFailures:
+    cells:
+        ref: "#3799"
+        reason: 'fixed="false" is ignored: the entry takes no write'
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case

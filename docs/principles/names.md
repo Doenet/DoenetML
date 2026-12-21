@@ -986,6 +986,18 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<sequence name=\"a\" hide'
 ```
 
+```yaml case
+name: a selection's parameters that read its own picks are an error at each reference
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p>a<selectFromSequence name="s" numToSelect="2" exclude="$s[2]" to="$s[1]"/>b</p><p>c</p>
+expect:
+    shows: "a⟦⟧b c"
+    diagnostics:
+        - { level: error, marks: "$s[2]", code: doenet-e0005 }
+        - { level: error, marks: "$s[1]", code: doenet-e0005 }
+```
+
 ---
 
 ## Tier 3
