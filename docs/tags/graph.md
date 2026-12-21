@@ -122,6 +122,109 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-attribute-value at "<graph name=\"g\" xMin=\"abc\"/>"'
 ```
 
+### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
+
+**Statement.** Bounds that cross, an `xMin` that isn't less than `xMax` (or a `yMin` that isn't
+less than `yMax`), are kept as written, and the graph is drawn with them, with a warning at the
+graph (DIAGNOSTICS-2.1). When they come from a value that can change, it is an info instead, while
+they cross (DIAGNOSTICS-2.2). A bound not written keeps its default even when a bound written
+crosses it: `xMin="20"` alone leaves `xMax` at 10.
+
+```yaml case
+name: bounds written crossed or equal are kept, with a warning at the graph
+doenetML: |
+    <graph name="g1" xMin="5" xMax="-5"/>
+    <graph name="g2" yMin="3" yMax="3"/>
+expect:
+    shows: "[graph] [graph]"
+    renders:
+        g1: { xMin: 5, xMax: -5, yMin: -10, yMax: 10 }
+        g2: { xMin: -10, xMax: 10, yMin: 3, yMax: 3 }
+    references:
+        - { ref: $g1.xMin, value: 5 }
+        - { ref: $g1.xMax, value: -5 }
+        - { ref: $g2.yMax, value: 3 }
+    diagnostics:
+        - { level: warning, marks: '<graph name="g1" xMin="5" xMax="-5"/>' }
+        - { level: warning, marks: '<graph name="g2" yMin="3" yMax="3"/>' }
+expectedFailures:
+    js:
+        ref: "#4079"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: no warning at "<graph name=\"g2\" yMin=\"3\" yMax=\"3\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: no warning at "<graph name=\"g2\" yMin=\"3\" yMax=\"3\"/>"'
+```
+
+```yaml case
+# Pinning: as decided on #3250, writing only xMin past xMax's default leaves xMax at its default
+# (both cores agree); the warning for the crossed bounds is what graph.crossed-bounds states.
+name: an xMin written past xMax's default doesn't move xMax
+doenetML: <graph name="g" xMin="20"/>
+expect:
+    renders:
+        g: { xMin: 20, xMax: 10 }
+    references:
+        - { ref: $g.xMin, value: 20 }
+        - { ref: $g.xMax, value: 10 }
+    diagnostics:
+        - { level: warning, marks: '<graph name="g" xMin="20"/>' }
+expectedFailures:
+    js:
+        ref: "#4079"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<graph name=\"g\" xMin=\"20\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<graph name=\"g\" xMin=\"20\"/>"'
+```
+
+```yaml case
+name: bounds from an input that cross are an info while they cross
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <graph name="g" xMin="$n"/>
+expect:
+    renders:
+        g: { xMin: 0, xMax: 10 }
+steps:
+    - do: typeMath
+      name: n
+      value: "20"
+      expect:
+          renders:
+              g: { xMin: 20, xMax: 10 }
+          diagnostics:
+              - { level: info, marks: '<graph name="g" xMin="$n"/>' }
+    - do: typeMath
+      name: n
+      value: "-3"
+      expect:
+          renders:
+              g: { xMin: -3, xMax: 10 }
+expectedFailures:
+    js:
+        ref: "#4079"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+```
+
 ## Navigation
 
 ### graph.navigate: a reader pans and zooms a graph, which changes its bounds, kept on reload
@@ -277,8 +380,9 @@ steps:
 refused, and it is drawn with no navigation bar. `fixAxes` holds only the bounds: the objects in
 the graph can still be dragged. A `fixed` graph refuses every change (INHERITANCE-1.1), so it has
 `fixAxes` too, and the objects in it are fixed as well (INHERITANCE-1.5). `fixAxes` is a property
-of the graph (PROPERTIES-2.1), true for a fixed graph. An extend or a copy of a graph with
-`fixAxes` has it too (REFERENCES-1.5, INHERITANCE-1.7).
+of the graph (PROPERTIES-2.1), true for a fixed graph: `fixAxes="false"` on a fixed graph is
+ignored, with a warning at it (DIAGNOSTICS-2.8). An extend or a copy of a graph with `fixAxes` has
+it too (REFERENCES-1.5, INHERITANCE-1.7).
 
 ```yaml case
 name: a graph with fixAxes refuses a pan, and a graph without it pans
@@ -454,6 +558,380 @@ expectedFailures:
             - "after step 1 (navigate): renders g3: yMax"
 ```
 
+```yaml case
+name: fixAxes="false" on a fixed graph is ignored, with a warning
+principle: DIAGNOSTICS-2.8
+doenetML: <graph name="g" fixed fixAxes="false"/><graph name="free"/>
+expect:
+    renders:
+        g: { navigable: false, navigationBar: false }
+    references:
+        - { ref: $g.fixAxes, value: true }
+    diagnostics:
+        - { level: warning, marks: 'fixAxes="false"' }
+steps:
+    - do: navigate
+      name: g
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+    - do: navigate
+      name: free
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              free: { xMin: 0, xMax: 4, yMin: 0, yMax: 4 }
+expectedFailures:
+    js:
+        ref: "#4080"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "fixAxes=\"false\""'
+    cells:
+        ref: "#4080, #3320"
+        reason: "no warning, and $g.fixAxes is 1"
+        fails:
+            - "after the load: $g.fixAxes is"
+            - 'after the load: no warning at "fixAxes=\"false\""'
+```
+
+## Changes through an input
+
+### graph.bound-input: a reader's change to a bound, a scale, a display setting or an axis label is kept; the layout isn't changed
+
+**Statement.** Through an input bound to it (`bindValueTo`), a reader can change a graph's bounds,
+its `xScale` and `yScale` (the range keeps its center), its on/off display settings
+(`displayXAxis`, `displayYAxis`, `displayXAxisTicks`, `displayYAxisTicks`,
+`displayXAxisTickLabels`, `displayYAxisTickLabels`, `showBorder`, `showNavigation` and `fixAxes`)
+and its axis labels (`xLabel`, `yLabel`). The change replaces what is written as plain text, or
+not written, the graph is drawn with it, and it is kept on reload (ATTRIBUTES-2.1,
+PROPERTIES-1.2). A value the setting can't take (a bound that isn't a number, a scale that isn't
+positive) is refused, and the input snaps back (INTERACTION-1.1). The graph's layout, its `size`,
+`width` and `aspectRatio`, isn't changed by a reader: a change to it through a bound input is
+refused (ATTRIBUTES-2.1's exception, as decided on #3250).
+
+```yaml case
+name: a bound and a scale changed through inputs, kept on reload
+doenetML: |
+    <graph name="g" xMin="2" xMax="8"/>
+    <mathInput name="mi" bindValueTo="$g.yMin"/>
+    <mathInput name="ms" bindValueTo="$g.xScale"/>
+expect:
+    renders:
+        g: { xMin: 2, xMax: 8, yMin: -10, yMax: 10 }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-4"
+      expect:
+          renders:
+              g: { yMin: -4, yMax: 10 }
+          references:
+              - { ref: $g.yMin, value: -4 }
+              - { ref: $g.yScale, value: 14 }
+    - do: typeMath
+      name: ms
+      value: "10"
+      expect:
+          renders:
+              g: { xMin: 0, xMax: 10 }
+          references:
+              - { ref: $g.xScale, value: 10 }
+    - do: reload
+      expect:
+          renders:
+              g: { xMin: 0, xMax: 10, yMin: -4, yMax: 10 }
+```
+
+```yaml case
+name: a bound that isn't a number and a scale that isn't positive are refused
+principle: INTERACTION-1.1
+doenetML: |
+    <graph name="g" xMin="-4"/>
+    <mathInput name="mi" bindValueTo="$g.xMin"/>
+    <mathInput name="ms" bindValueTo="$g.yScale"/>
+    <mathInput name="free" bindValueTo="$g.yMax"/>
+    <p name="p">$g.xMin $g.yScale</p>
+expect:
+    showsOf:
+        - { name: p, shows: "-4 20" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect:
+          showsOf:
+              - { name: mi, shows: "[-4]" }
+              - { name: p, shows: "-4 20" }
+          renders:
+              g: { xMin: -4 }
+    - do: typeMath
+      name: ms
+      value: "-2"
+      expect:
+          showsOf:
+              - { name: ms, shows: "[20]" }
+              - { name: p, shows: "-4 20" }
+          renders:
+              g: { yMin: -10, yMax: 10 }
+    - do: typeMath
+      name: free
+      value: "5"
+      expect:
+          showsOf:
+              - { name: p, shows: "-4 15" }
+          renders:
+              g: { yMin: -10, yMax: 5 }
+expectedFailures:
+    js:
+        ref: "#4075"
+        reason: "x typed into the input bound to xMin makes it NaN"
+        fails:
+            - "after step 1 (typeMath): mi shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): renders g: xMin"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+```
+
+```yaml case
+name: the display settings changed through inputs, kept on reload
+doenetML: |
+    <graph name="g"/><graph name="free"/>
+    <booleanInput name="bx" bindValueTo="$g.displayXAxis"/>
+    <booleanInput name="by" bindValueTo="$g.displayYAxis"/>
+    <booleanInput name="blx" bindValueTo="$g.displayXAxisTickLabels"/>
+    <booleanInput name="bly" bindValueTo="$g.displayYAxisTickLabels"/>
+    <booleanInput name="btx" bindValueTo="$g.displayXAxisTicks"/>
+    <booleanInput name="bty" bindValueTo="$g.displayYAxisTicks"/>
+    <booleanInput name="bb" bindValueTo="$g.showBorder"/>
+    <booleanInput name="bn" bindValueTo="$g.showNavigation"/>
+    <booleanInput name="bf" bindValueTo="$free.fixAxes"/>
+expect:
+    renders:
+        g: { xAxis: true, yAxis: true, xTicks: true, yTicks: true, xTickLabels: true, yTickLabels: true, border: true, navigationBar: true }
+        free: { navigable: true }
+steps:
+    - do: setBoolean
+      name: bx
+      value: false
+      expect:
+          renders:
+              g: { xAxis: false, yAxis: true }
+    - do: setBoolean
+      name: by
+      value: false
+      expect:
+          renders:
+              g: { yAxis: false }
+    - do: setBoolean
+      name: blx
+      value: false
+      expect:
+          renders:
+              g: { xTickLabels: false, xTicks: true }
+    - do: setBoolean
+      name: bly
+      value: false
+      expect:
+          renders:
+              g: { yTickLabels: false, yTicks: true }
+    - do: setBoolean
+      name: btx
+      value: false
+      expect:
+          renders:
+              g: { xTicks: false }
+    - do: setBoolean
+      name: bty
+      value: false
+      expect:
+          renders:
+              g: { yTicks: false }
+    - do: setBoolean
+      name: bb
+      value: false
+      expect:
+          renders:
+              g: { border: false }
+    - do: setBoolean
+      name: bn
+      value: false
+      expect:
+          renders:
+              g: { navigationBar: false, navigable: true }
+    - do: setBoolean
+      name: bf
+      value: true
+      expect:
+          renders:
+              free: { navigable: false, navigationBar: false }
+          references:
+              - { ref: $free.fixAxes, value: true }
+    - do: navigate
+      name: free
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              free: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+    - do: reload
+      expect:
+          renders:
+              g: { xAxis: false, yAxis: false, xTicks: false, yTicks: false, xTickLabels: false, yTickLabels: false, border: false, navigationBar: false }
+              free: { navigable: false }
+          references:
+              - { ref: $g.displayXAxis, value: false }
+              - { ref: $g.showBorder, value: false }
+expectedFailures:
+    js:
+        ref: "#4075"
+        reason: "the tick labels and fixAxes refuse the change"
+        fails:
+            - "after step 3 (setBoolean): renders g: xTickLabels"
+            - "after step 4 (setBoolean): renders g: yTickLabels"
+            - "after step 9 (setBoolean): renders free: navigable"
+            - "after step 9 (setBoolean): renders free: navigationBar"
+            - "after step 9 (setBoolean): $free.fixAxes is"
+            - "after step 10 (navigate): renders free: xMin"
+            - "after step 10 (navigate): renders free: xMax"
+            - "after step 10 (navigate): renders free: yMin"
+            - "after step 10 (navigate): renders free: yMax"
+            - "after step 11 (reload): renders free: navigable"
+    cells:
+        ref: "#4076, #3320"
+        reason: "every on/off setting refuses the change; $g.displayXAxis is 1"
+        fails:
+            - "after step 1 (setBoolean): renders g: xAxis"
+            - "after step 2 (setBoolean): renders g: yAxis"
+            - "after step 3 (setBoolean): renders g: xTickLabels"
+            - "after step 4 (setBoolean): renders g: yTickLabels"
+            - "after step 5 (setBoolean): renders g: xTicks"
+            - "after step 6 (setBoolean): renders g: yTicks"
+            - "after step 7 (setBoolean): renders g: border"
+            - "after step 8 (setBoolean): renders g: navigationBar"
+            - "after step 9 (setBoolean): renders free: navigable"
+            - "after step 9 (setBoolean): renders free: navigationBar"
+            - "after step 9 (setBoolean): $free.fixAxes is"
+            - "after step 10 (navigate): renders free: xMin"
+            - "after step 10 (navigate): renders free: xMax"
+            - "after step 10 (navigate): renders free: yMin"
+            - "after step 10 (navigate): renders free: yMax"
+            - "after step 11 (reload): renders g: xAxis"
+            - "after step 11 (reload): renders g: yAxis"
+            - "after step 11 (reload): renders g: xTicks"
+            - "after step 11 (reload): renders g: yTicks"
+            - "after step 11 (reload): renders g: xTickLabels"
+            - "after step 11 (reload): renders g: yTickLabels"
+            - "after step 11 (reload): renders g: border"
+            - "after step 11 (reload): renders g: navigationBar"
+            - "after step 11 (reload): renders free: navigable"
+            - "after step 11 (reload): $g.displayXAxis is"
+            - "after step 11 (reload): $g.showBorder is"
+```
+
+```yaml case
+name: the axis labels changed through inputs, kept on reload
+doenetML: |
+    <graph name="g"><xLabel>x</xLabel></graph>
+    <textInput name="tx" bindValueTo="$g.xLabel"/>
+    <textInput name="ty" bindValueTo="$g.yLabel"/>
+expect:
+    renders:
+        g: { xLabel: x, yLabel: "" }
+steps:
+    - do: typeText
+      name: tx
+      value: time
+      expect:
+          renders:
+              g: { xLabel: time }
+          references:
+              - { ref: $g.xLabel, value: time }
+    - do: typeText
+      name: ty
+      value: height
+      expect:
+          renders:
+              g: { yLabel: height }
+          references:
+              - { ref: $g.yLabel, value: height }
+    - do: reload
+      expect:
+          renders:
+              g: { xLabel: time, yLabel: height }
+expectedFailures:
+    cells:
+        ref: "#3000"
+        reason: "a graph has no axis labels: none is drawn, and $g.xLabel and $g.yLabel are unknown properties"
+        fails:
+            - "after the load: renders g: xLabel"
+            - 'after the load: unexpected error cells-unknown-prop at "$g.xLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g.yLabel"'
+            - "after step 1 (typeText): renders g: xLabel"
+            - "after step 1 (typeText): $g.xLabel is"
+            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$g.xLabel"'
+            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$g.yLabel"'
+            - "after step 2 (typeText): renders g: yLabel"
+            - "after step 2 (typeText): $g.yLabel is"
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$g.xLabel"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$g.yLabel"'
+            - "after step 3 (reload): renders g: xLabel"
+            - "after step 3 (reload): renders g: yLabel"
+            - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.xLabel"'
+            - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.yLabel"'
+```
+
+```yaml case
+name: the size and the aspect ratio aren't changed through an input
+doenetML: |
+    <graph name="g" xMin="-4"/>
+    <textInput name="ts" bindValueTo="$g.size"/>
+    <mathInput name="ma" bindValueTo="$g.aspectRatio"/>
+    <mathInput name="free" bindValueTo="$g.xMin"/>
+expect:
+    renders:
+        g: { width: 425px, aspectRatio: 1 }
+steps:
+    - do: typeText
+      name: ts
+      value: large
+      expect:
+          showsOf:
+              - { name: ts, shows: "[medium]" }
+          renders:
+              g: { width: 425px }
+          references:
+              - { ref: $g.size, value: medium }
+    - do: typeMath
+      name: ma
+      value: "2"
+      expect:
+          showsOf:
+              - { name: ma, shows: "[1]" }
+          renders:
+              g: { aspectRatio: 1 }
+          references:
+              - { ref: $g.aspectRatio, value: 1 }
+    - do: typeMath
+      name: free
+      value: "-8"
+      expect:
+          renders:
+              g: { xMin: -8 }
+    - do: reload
+      expect:
+          renders:
+              g: { xMin: -8, width: 425px, aspectRatio: 1 }
+expectedFailures:
+    cells:
+        ref: "#4076"
+        reason: "$g.size takes the change, though the graph isn't redrawn"
+        fails:
+            - "after step 1 (typeText): ts shows"
+            - "after step 1 (typeText): $g.size is"
+```
+
 ## What is drawn around the objects
 
 ### graph.display: axes, ticks, tick labels, a border and a navigation bar are drawn unless turned off
@@ -556,7 +1034,15 @@ expectedFailures:
 (ATTRIBUTES-1.1). Two numbers, `grid="1 2"`, draw grid lines that far apart across and up; a
 number may be any math (`pi/2`), and the two may be separated by a comma, as any list of two
 (LISTS-1.6). It may come from a reference, a text that is one of the keywords or two numbers, and
-follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7).
+follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7). A value that is
+none of these (`foo`, one number, a spacing that isn't positive) is an error at the attribute, and
+the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a
+value that can change, it is an info while the value can't be used (DIAGNOSTICS-2.2).
+
+A graph has no property `grid`: `$g.grid` is an error (PROPERTIES-2.1's exception). The two kinds
+of grid are different things: a named grid (`medium`, `dense`) rescales with the graph as it is
+zoomed, while a numeric grid has fixed units, so one property can't describe both (as decided on
+#3250).
 
 ```yaml case
 name: no grid unless written
@@ -657,6 +1143,102 @@ expectedFailures:
             - "after the load: renders g2: grid"
 ```
 
+```yaml case
+name: a grid value it can't use is an error at the attribute, and no grid is drawn
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g1" grid="foo"/>
+    <graph name="g2" grid="1"/>
+    <graph name="g3" grid="0 1"/>
+expect:
+    shows: "[graph] ⟦⟧ [graph] ⟦⟧ [graph] ⟦⟧"
+    renders:
+        g1: { grid: none }
+        g2: { grid: none }
+        g3: { grid: none }
+    diagnostics:
+        - { level: error, marks: 'grid="foo"' }
+        - { level: error, marks: 'grid="1"' }
+        - { level: error, marks: 'grid="0 1"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a warning at the whole graph, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "grid=\"foo\""'
+            - 'after the load: no error at "grid=\"1\""'
+            - 'after the load: no error at "grid=\"0 1\""'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"foo\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"1\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g3\" grid=\"0 1\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "a warning at the whole graph, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "grid=\"foo\""'
+            - 'after the load: no error at "grid=\"1\""'
+            - 'after the load: no error at "grid=\"0 1\""'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"foo\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"1\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g3\" grid=\"0 1\"/>"'
+```
+
+```yaml case
+name: a grid from an input it can't use is an info while it can't, and no grid is drawn
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <textInput name="t" prefill="dense"/>
+    <graph name="g" grid="$t"/>
+expect:
+    renders:
+        g: { grid: dense }
+steps:
+    - do: typeText
+      name: t
+      value: bogus
+      expect:
+          renders:
+              g: { grid: none }
+          diagnostics:
+              - { level: info, marks: 'grid="$t"' }
+    - do: typeText
+      name: t
+      value: medium
+      expect:
+          renders:
+              g: { grid: medium }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the info is at the whole graph"
+        fails:
+            - 'after step 1 (typeText): no info at "grid=\"$t\""'
+            - 'after step 1 (typeText): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$t\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeText): no info at "grid=\"$t\""'
+```
+
+```yaml case
+name: a graph has no property grid
+doenetML: <graph name="g" grid="dense"/><p>$g.grid</p>
+expect:
+    shows: "[graph] ⟦⟧"
+    diagnostics:
+        - { level: error, marks: "$g.grid" }
+expectedFailures:
+    cells:
+        ref: "#4078"
+        reason: "$g.grid is the grid's text, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$g.grid"'
+```
+
 ## Size
 
 ### graph.size: a graph is drawn at one of five widths, `medium` unless written, and at its aspect ratio
@@ -665,8 +1247,13 @@ expectedFailures:
 default), `large` or `full`, 70, 255, 425, 595 or 850 pixels wide; the keyword is read without case
 (ATTRIBUTES-1.1). A `width` written instead is drawn at the size nearest it, a percentage of the
 width available as a percentage of `full`. Its height is its width over its `aspectRatio`, 1
-unless written, a number or a fraction (`2/1`). `size` and `aspectRatio` are properties of the
-graph (PROPERTIES-2.1), `size` the keyword it is drawn at.
+unless written, a number or a fraction (`2/1`). `size` and `width` may come from a reference, and
+follow it (ATTRIBUTES-1.2). With `size` written, a `width` is ignored, with a warning at it
+(DIAGNOSTICS-2.8). A value it can't read (`size="bogus"`, `aspectRatio="x"`) is an error at the
+attribute, and the graph is drawn as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8).
+`size` and `aspectRatio` are properties of the graph (PROPERTIES-2.1), `size` the keyword it is
+drawn at; `width` is the width it is drawn at, in its normal form (`255px`), as an input's width
+is (as decided on #2995 and #3250).
 
 ```yaml case
 name: medium and square by default
@@ -735,14 +1322,160 @@ expect:
         - { ref: $g2.aspectRatio, value: 0.5 }
 ```
 
+```yaml case
+name: a width and a size from a reference follow it
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <mathInput name="w" prefill="80"/>
+    <textInput name="s" prefill="small"/>
+    <graph name="g1" width="$w"/>
+    <graph name="g2" size="$s"/>
+expect:
+    renders:
+        g1: { width: 70px }
+        g2: { width: 255px }
+    references:
+        - { ref: $g1.size, value: tiny }
+        - { ref: $g2.size, value: small }
+steps:
+    - do: typeMath
+      name: w
+      value: "600"
+      expect:
+          renders:
+              g1: { width: 595px }
+          references:
+              - { ref: $g1.size, value: large }
+    - do: typeText
+      name: s
+      value: full
+      expect:
+          renders:
+              g2: { width: 850px }
+          references:
+              - { ref: $g2.size, value: full }
+expectedFailures:
+    cells:
+        ref: "#4077"
+        reason: "a reference in width or size is an error, and the graph isn't drawn"
+        fails:
+            - "after the load: renders g1: it is not drawn"
+            - "after the load: renders g2: it is not drawn"
+            - "after the load: $g1.size is"
+            - "after the load: $g2.size is"
+            - 'after the load: unexpected error doenet-e0090 at "width=\"$w\""'
+            - 'after the load: unexpected error doenet-e0090 at "size=\"$s\""'
+            - "after step 1 (typeMath): renders g1: it is not drawn"
+            - "after step 1 (typeMath): $g1.size is"
+            - 'after step 1 (typeMath): unexpected error doenet-e0090 at "width=\"$w\""'
+            - 'after step 1 (typeMath): unexpected error doenet-e0090 at "size=\"$s\""'
+            - "after step 2 (typeText): renders g2: it is not drawn"
+            - "after step 2 (typeText): $g2.size is"
+            - 'after step 2 (typeText): unexpected error doenet-e0090 at "width=\"$w\""'
+            - 'after step 2 (typeText): unexpected error doenet-e0090 at "size=\"$s\""'
+```
+
+```yaml case
+name: width is the width the graph is drawn at, in its normal form
+doenetML: |
+    <graph name="g1"/>
+    <graph name="g2" width="300px"/>
+    <graph name="g3" size="large"/>
+expect:
+    references:
+        - { ref: $g1.width, value: 425px }
+        - { ref: $g2.width, value: 255px }
+        - { ref: $g3.width, value: 595px }
+expectedFailures:
+    js:
+        ref: "#4006"
+        reason: "a size property shows nothing"
+        fails:
+            - "after the load: $g1.width is"
+            - "after the load: $g2.width is"
+            - "after the load: $g3.width is"
+    cells:
+        ref: "#4078"
+        reason: "$g.width is a number of pixels"
+        fails:
+            - "after the load: $g1.width is"
+            - "after the load: $g2.width is"
+            - "after the load: $g3.width is"
+```
+
+```yaml case
+name: a width written with a size is ignored, with a warning
+principle: DIAGNOSTICS-2.8
+doenetML: <graph name="g" size="small" width="500px"/>
+expect:
+    renders:
+        g: { width: 255px }
+    references:
+        - { ref: $g.size, value: small }
+    diagnostics:
+        - { level: warning, marks: 'width="500px"' }
+expectedFailures:
+    js:
+        ref: "#4080"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "width=\"500px\""'
+    cells:
+        ref: "#4080"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "width=\"500px\""'
+```
+
+```yaml case
+name: a size or an aspect ratio it can't read is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g1" size="bogus"/>
+    <graph name="g2" aspectRatio="x"/>
+expect:
+    shows: "[graph] ⟦⟧ [graph] ⟦⟧"
+    renders:
+        g1: { width: 425px }
+        g2: { aspectRatio: 1 }
+    references:
+        - { ref: $g1.size, value: medium }
+        - { ref: $g2.aspectRatio, value: 1 }
+    diagnostics:
+        - { level: error, marks: 'size="bogus"' }
+        - { level: error, marks: 'aspectRatio="x"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the whole graph for size, nothing for aspectRatio, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "size=\"bogus\""'
+            - 'after the load: no error at "aspectRatio=\"x\""'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g1\" size=\"bogus\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "a warning at the whole graph for size; aspectRatio is NaN, silently; no error box"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders g2: aspectRatio"
+            - "after the load: $g2.aspectRatio is"
+            - 'after the load: no error at "size=\"bogus\""'
+            - 'after the load: no error at "aspectRatio=\"x\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g1\" size=\"bogus\"/>"'
+```
+
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up
 
 **Statement.** With `identicalAxisScales`, a unit across is drawn as long as a unit up: the
 graph's aspect ratio is its `xScale` over its `yScale`. When `aspectRatio` is written too, the
 bounds not written follow from it: with `xMin` and `xMax` written, the y range is centered where
 it would be and as tall as the ratio says; with none written, x runs from −10 to 10. When a reader
-navigates, the aspect ratio follows the new bounds unless `aspectRatio` is written. It is a
-property of the graph (PROPERTIES-2.1).
+navigates, the aspect ratio follows the new bounds unless `aspectRatio` is written. With
+`aspectRatio` and all four bounds written, and the ratio not what the bounds give, the range too
+short for the ratio is lengthened past its `xMax` (or `yMax`), keeping its `xMin` (or `yMin`): that
+max is ignored, with a warning at it (DIAGNOSTICS-2.8). It is a property of the graph
+(PROPERTIES-2.1).
 
 ```yaml case
 name: the aspect ratio follows the bounds
@@ -766,6 +1499,37 @@ expect:
     renders:
         g1: { xMin: -10, xMax: 10, yMin: -5, yMax: 5, aspectRatio: 2 }
         g2: { xMin: -5, xMax: 5, yMin: -2.5, yMax: 2.5, aspectRatio: 2 }
+```
+
+```yaml case
+name: with all four bounds written, the range too short for the ratio is lengthened, with a warning at its max
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g1" identicalAxisScales aspectRatio="2" xMin="0" xMax="10" yMin="0" yMax="10"/>
+    <graph name="g2" identicalAxisScales aspectRatio="1/2" xMin="0" xMax="8" yMin="0" yMax="8"/>
+expect:
+    renders:
+        g1: { xMin: 0, xMax: 20, yMin: 0, yMax: 10, aspectRatio: 2 }
+        g2: { xMin: 0, xMax: 8, yMin: 0, yMax: 16, aspectRatio: 0.5 }
+    references:
+        - { ref: $g1.xMax, value: 20 }
+        - { ref: $g2.yMax, value: 16 }
+    diagnostics:
+        - { level: warning, marks: 'xMax="10"' }
+        - { level: warning, marks: 'yMax="8"' }
+expectedFailures:
+    js:
+        ref: "#4080"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "xMax=\"10\""'
+            - 'after the load: no warning at "yMax=\"8\""'
+    cells:
+        ref: "#4080"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "xMax=\"10\""'
+            - 'after the load: no warning at "yMax=\"8\""'
 ```
 
 ```yaml case
@@ -840,7 +1604,9 @@ expect:
 **Statement.** The x-axis's label (an `<xLabel>`) is drawn at the axis's `right` end unless
 `xLabelPosition` is `left`; the y-axis's (a `<yLabel>`) at its `top` unless `yLabelPosition` is
 `bottom`, and to the `left` of the axis unless `yLabelAlignment` is `right`. Each keyword is read
-without case (ATTRIBUTES-1.1), and each is a property of the graph (PROPERTIES-2.1).
+without case (ATTRIBUTES-1.1), and each is a property of the graph (PROPERTIES-2.1). Another value
+(`xLabelPosition="top"`) is an error at the attribute, and the label is placed as if it weren't
+written (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: the defaults
@@ -873,6 +1639,40 @@ expectedFailures:
             - "after the load: renders g: xLabelPosition"
             - "after the load: renders g: yLabelPosition"
             - "after the load: renders g: yLabelAlignment"
+```
+
+```yaml case
+name: a placement it can't read is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g" xLabelPosition="top" yLabelAlignment="center">
+        <xLabel>x</xLabel><yLabel>y</yLabel>
+    </graph>
+expect:
+    shows: "[graph] ⟦⟧"
+    references:
+        - { ref: $g.xLabelPosition, value: right }
+        - { ref: $g.yLabelAlignment, value: left }
+    diagnostics:
+        - { level: error, marks: 'xLabelPosition="top"' }
+        - { level: error, marks: 'yLabelAlignment="center"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the whole graph, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "xLabelPosition=\"top\""'
+            - 'after the load: no error at "yLabelAlignment=\"center\""'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" xLabelPosition=\"top\" yLabelAlignment=\"center\">'
+    cells:
+        ref: "#3072"
+        reason: "a warning at the whole graph, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "xLabelPosition=\"top\""'
+            - 'after the load: no error at "yLabelAlignment=\"center\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" xLabelPosition=\"top\" yLabelAlignment=\"center\">'
 ```
 
 ## What a graph holds
@@ -961,4 +1761,26 @@ doenetML: |
     <ol><li><graph><point>(1,2)</point></graph></li></ol>
 expect:
     shows: "[graph: point] t[graph: point] [graph: point] [graph: point]"
+```
+
+### graph.in-paragraph: a graph in a `<p>` is drawn, with a warning
+
+**Statement.** A graph is a block of its own, and a `<p>` doesn't take one: a graph written in a
+`<p>` is drawn where it is written, with a warning (DIAGNOSTICS-2.1), as a table in a `<p>` is.
+
+```yaml case
+# Pinning: the warning is as decided on #3250; that the graph is still drawn where it is written is
+# what both cores do (no principle says), marked so that a change shows.
+name: a graph in a paragraph, with a warning
+doenetML: <p name="p">a <graph><point>(1,2)</point></graph> b</p>
+expect:
+    shows: "a [graph: point] b"
+    diagnostics:
+        - { level: warning, marks: '<p name="p">a <graph><point>(1,2)</point></graph> b</p>' }
+expectedFailures:
+    cells:
+        ref: "#4061"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
 ```

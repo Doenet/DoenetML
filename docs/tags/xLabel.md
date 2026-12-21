@@ -189,3 +189,100 @@ expectedFailures:
             - 'after the load: no error at "xLabel=\"x\""'
             - 'after the load: unexpected error cells-unsupported-attribute at "<graph name=\"g\" xLabel=\"x\"/>"'
 ```
+
+### xLabel.hidden: a hidden `<xLabel>` isn't drawn, and the graph's `xLabel` still reads it
+
+**Statement.** A hidden `<xLabel>` isn't drawn: the graph draws no label on its x-axis. Nothing
+else about it changes (INHERITANCE-1.12): the graph's `xLabel` is still its text, and when it is
+shown again it is drawn.
+
+```yaml case
+name: a hidden xLabel isn't drawn, and $g.xLabel is still its text
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <graph name="g"><xLabel hide="$b">time</xLabel></graph>
+expect:
+    renders:
+        g: { xLabel: "" }
+    references:
+        - { ref: $g.xLabel, value: time }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          renders:
+              g: { xLabel: time }
+          references:
+              - { ref: $g.xLabel, value: time }
+expectedFailures:
+    js:
+        ref: "#4082"
+        reason: "the hidden label is drawn"
+        fails:
+            - "after the load: renders g: xLabel"
+    cells:
+        ref: "#2982, #3000"
+        reason: "hide is refused on an xLabel, with an error box, and a graph has no axis labels"
+        fails:
+            - "after the load: $g.xLabel is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<xLabel hide=\"$b\">time</xLabel>"'
+            - "after step 1 (setBoolean): renders g: xLabel"
+            - "after step 1 (setBoolean): $g.xLabel is"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<xLabel hide=\"$b\">time</xLabel>"'
+```
+
+## Outside a graph
+
+### xLabel.outside-graph: an `<xLabel>` outside a graph isn't drawn, with a warning; a reference to it is its text
+
+**Statement.** An `<xLabel>` is a child of a graph (or of a `<chart>`). Written anywhere else, it
+isn't drawn, with a warning at it: a parent that doesn't take a child warns of it
+(DIAGNOSTICS-2.1). A reference to an `<xLabel>` (`$xl`), wherever it is written, is its text, as a
+reference to a `<label>` is.
+
+```yaml case
+name: an xLabel outside a graph isn't drawn, with a warning, and a reference to it is its text
+doenetML: |
+    <xLabel name="xl">time</xLabel>
+    <p name="p">$xl</p>
+expect:
+    shows: "time"
+    showsOf:
+        - { name: p, shows: "time" }
+    diagnostics:
+        - { level: warning, marks: '<xLabel name="xl">time</xLabel>' }
+expectedFailures:
+    js:
+        ref: "#4083"
+        reason: "the xLabel is drawn, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<xLabel name=\"xl\">time</xLabel>"'
+    cells:
+        ref: "#4061, #3000"
+        reason: "no warning, and the reference shows nothing"
+        fails:
+            - "after the load: shows"
+            - "after the load: p shows"
+            - 'after the load: no warning at "<xLabel name=\"xl\">time</xLabel>"'
+```
+
+```yaml case
+name: a reference to an xLabel in a graph is its text
+doenetML: |
+    <graph name="g"><xLabel name="xl">time</xLabel></graph>
+    <p name="p">$xl</p>
+expect:
+    showsOf:
+        - { name: p, shows: "time" }
+    renders:
+        g: { xLabel: time }
+expectedFailures:
+    cells:
+        ref: "#3000"
+        reason: "a graph has no axis labels: none is drawn, and the reference shows nothing"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: xLabel"
+```

@@ -173,6 +173,139 @@ steps:
                       - { label: the line }
 ```
 
+### legend.hidden-objects: a hidden object keeps its label, and its entry isn't drawn
+
+**Statement.** Hiding an object changes only whether it is drawn (INHERITANCE-1.12), so the labels
+pair with the objects as written, a hidden one included: a label that takes a hidden object's
+style keeps it, and its entry isn't drawn; the labels after it pair as they would if nothing were
+hidden. When the object is shown again, its entry is drawn again.
+
+```yaml case
+name: a hidden line keeps its label, whose entry isn't drawn
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <graph>
+        <line through="(0,0) (1,1)" hide="$b"/>
+        <line styleNumber="2" through="(0,1) (1,2)"/>
+        <legend name="lg"><label>first</label><label>second</label></legend>
+    </graph>
+expect:
+    shows: "[true] [graph: line, legend]"
+    renders:
+        lg:
+            entries:
+                - { swatch: line, label: second, style: { lineColor: "#D4042D" } }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          shows: "[false] [graph: line, line, legend]"
+          renders:
+              lg:
+                  entries:
+                      - { swatch: line, label: first, style: { lineColor: "#1f5dff" } }
+                      - { swatch: line, label: second, style: { lineColor: "#D4042D" } }
+expectedFailures:
+    js:
+        ref: "#4082"
+        reason: "the hidden line's entry is drawn"
+        fails:
+            - "after the load: renders lg: entries has"
+    cells:
+        ref: "#2982, #4068"
+        reason: "hide is refused on a line, with an error box, and the entries have no style"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders lg: entries has"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<line through=\"(0,0) (1,1)\" hide=\"$b\"/>"'
+            - "after step 1 (setBoolean): shows"
+            - "after step 1 (setBoolean): renders lg: entry 1: style.lineColor"
+            - "after step 1 (setBoolean): renders lg: entry 2: style.lineColor"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<line through=\"(0,0) (1,1)\" hide=\"$b\"/>"'
+```
+
+### legend.unpaired-labels: a label with no style left to take isn't drawn, with a warning at it
+
+**Statement.** A label for which the graph has no style left to take (more labels than styles, or
+a graph with no objects) isn't drawn, with a warning at the label (DIAGNOSTICS-2.1). When the
+objects come from a value that can change (a repeat over an input), so that the label may pair
+later, it is an info instead (DIAGNOSTICS-2.2), and the label is drawn once it pairs.
+
+```yaml case
+name: labels past the objects aren't drawn, with a warning at each
+doenetML: |
+    <graph>
+        <line through="(0,0) (1,1)"/>
+        <legend name="lg"><label>a</label><label>b</label><label>c</label></legend>
+    </graph>
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: line, label: a }
+    diagnostics:
+        - { level: warning, marks: "<label>b</label>" }
+        - { level: warning, marks: "<label>c</label>" }
+expectedFailures:
+    js:
+        ref: "#4081"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<label>b</label>"'
+            - 'after the load: no warning at "<label>c</label>"'
+    cells:
+        ref: "#4081, #4068"
+        reason: "every label is drawn, with no warning"
+        fails:
+            - "after the load: renders lg: entries has"
+            - 'after the load: no warning at "<label>b</label>"'
+            - 'after the load: no warning at "<label>c</label>"'
+```
+
+```yaml case
+name: a label with no object to pair with yet is an info, and is drawn once it pairs
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <graph>
+        <repeatForSequence length="$n" valueName="v">
+            <line through="(0,$v) (1,$v)" styleNumber="$v"/>
+        </repeatForSequence>
+        <legend name="lg"><label>a</label><label>b</label></legend>
+    </graph>
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: line, label: a }
+    diagnostics:
+        - { level: info, marks: "<label>b</label>" }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          renders:
+              lg:
+                  entries:
+                      - { swatch: line, label: a }
+                      - { swatch: line, label: b, style: { lineColor: "#D4042D" } }
+expectedFailures:
+    js:
+        ref: "#4081"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<label>b</label>"'
+    cells:
+        ref: "#4081, #4068"
+        reason: "every label is drawn, with no info, and the entries have no style"
+        fails:
+            - "after the load: renders lg: entries has"
+            - 'after the load: no info at "<label>b</label>"'
+            - "after step 1 (typeMath): renders lg: entry 2: style.lineColor"
+```
+
 ### legend.closed-swatches: with `displayClosedSwatches`, a closed shape is drawn as a filled rectangle swatch
 
 **Statement.** With `displayClosedSwatches`, closed shapes (a circle, a polygon) are paired apart
@@ -321,6 +454,39 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
 ```
 
+```yaml case
+name: a corner it can't read is an error at the attribute, and the legend is drawn upper right
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph>
+        <line through="(0,0) (1,1)"/>
+        <legend name="lg" position="middle"><label>a</label></legend>
+    </graph>
+expect:
+    shows: "[graph: line, legend] ⟦⟧"
+    renders:
+        lg: { position: upperright }
+    references:
+        - { ref: $lg.position, value: upperright }
+    diagnostics:
+        - { level: error, marks: 'position="middle"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the whole legend, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "position=\"middle\""'
+            - 'after the load: unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"middle\"><label>a</label></legend>"'
+    cells:
+        ref: "#3989"
+        reason: "position is refused, with an error box at the whole legend"
+        fails:
+            - "after the load: $lg.position is"
+            - 'after the load: no error at "position=\"middle\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"middle\"><label>a</label></legend>"'
+```
+
 ## What a legend holds
 
 ### legend.children: a legend holds labels; anything else in it isn't drawn, with a warning
@@ -349,4 +515,26 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<legend name=\"lg\">text'
+```
+
+### legend.outside-graph: a legend outside a graph isn't drawn, with a warning
+
+**Statement.** A legend is a child of a graph. Written anywhere else, it isn't drawn, with a
+warning at the legend: a parent that doesn't take a child warns of it (DIAGNOSTICS-2.1).
+
+```yaml case
+name: a legend outside a graph isn't drawn, with a warning
+doenetML: |
+    <p>a</p>
+    <legend><label>b</label></legend>
+expect:
+    shows: "a"
+    diagnostics:
+        - { level: warning, marks: "<legend><label>b</label></legend>" }
+expectedFailures:
+    cells:
+        ref: "#4061"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<legend><label>b</label></legend>"'
 ```

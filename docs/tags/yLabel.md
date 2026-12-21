@@ -109,3 +109,38 @@ expectedFailures:
             - "after the load: renders g: yLabel is"
             - "after the load: renders g: yLabelHasLatex"
 ```
+
+## Outside a graph
+
+### yLabel.outside-graph: a `<yLabel>` outside a graph isn't drawn, with a warning; a reference to it is its text
+
+**Statement.** As an `<xLabel>` (xLabel.outside-graph), a `<yLabel>` is a child of a graph (or of a
+`<chart>`): written anywhere else, it isn't drawn, with a warning at it (DIAGNOSTICS-2.1), and a
+reference to it is its text.
+
+```yaml case
+name: a yLabel outside a graph isn't drawn, with a warning, and a reference to it is its text
+doenetML: |
+    <p name="p">$yl</p>
+    <yLabel name="yl">height</yLabel>
+expect:
+    shows: "height"
+    showsOf:
+        - { name: p, shows: "height" }
+    diagnostics:
+        - { level: warning, marks: '<yLabel name="yl">height</yLabel>' }
+expectedFailures:
+    js:
+        ref: "#4083"
+        reason: "the yLabel is drawn, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<yLabel name=\"yl\">height</yLabel>"'
+    cells:
+        ref: "#4061, #3000"
+        reason: "no warning, and the reference shows nothing"
+        fails:
+            - "after the load: shows"
+            - "after the load: p shows"
+            - 'after the load: no warning at "<yLabel name=\"yl\">height</yLabel>"'
+```
