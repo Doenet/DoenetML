@@ -1,0 +1,15 @@
+{
+    "extends": "../../../../tsconfig.build.json",
+    // Not a composite project: the cells worker (its session and the
+    // cells-worker.js entry) is a consumer of the core API, whose source it
+    // imports from `packages/doenetml-core`, as that package's own project
+    // does. Vite builds it (`vite.cells.config.ts`); this only checks it.
+    "compilerOptions": {
+        "composite": false,
+        "incremental": false,
+        "noEmit": true,
+        "types": ["vite/client"]
+    },
+    "include": ["./**/*.ts", "../elementDataProps.ts"],
+    "exclude": ["./**/*.test.ts"]
+}

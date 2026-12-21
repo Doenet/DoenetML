@@ -12,7 +12,7 @@ import { encodeDast } from "@doenet/cells-core/cdast-encode";
 import { initCellsCore, loadCellsDocument } from "./loadCellsCore";
 import { CellsBridge } from "./bridge";
 
-const CELLS_CORE = path.resolve(__dirname, "../../../cells-core");
+const CELLS_CORE = path.resolve(__dirname, "../../../../cells-core");
 let memory: WebAssembly.Memory;
 
 beforeAll(async () => {

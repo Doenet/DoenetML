@@ -16,8 +16,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { loadCore, type DoenetCore } from "../../../doenetml-core/src";
-import { CellsSession } from "../../../doenetml-core/src/cells/session";
-import { cellsCoreMemory } from "../../../doenetml-worker/src/cells/loadCellsCore";
+import { CellsSession } from "../../../doenetml-worker/src/cells/session";
+import { cellsCoreMemory } from "../../../doenetml-core/src/cells/bridge/loadCellsCore";
 
 /** A document or action the cells core can't take: a gap, not a failure. */
 export class CellsCoreGap extends Error {}
