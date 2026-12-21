@@ -357,6 +357,49 @@ expectedFailures:
             - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
 ```
 
+```yaml case
+name: a numDraws from an input that describes no population is an info, not an error, and samples nothing, through a reload too
+doenetML: |
+    <mathInput name="n" prefill="4"/>
+    <p><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="$n"/></p>
+    <p>|$s.means[1]|$s.variances[2]|</p>
+expect: { shows: "[4] «a», «b», «c» |2|0.56|" }
+steps:
+    - do: typeMath
+      name: n
+      value: "11"
+      expect:
+          shows: "[11] ＿, ＿, ＿ |＿|＿|"
+          diagnostics:
+              - level: info
+                marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="$n"/>
+    - do: reload
+      expect:
+          shows: "[11] ＿, ＿, ＿ |＿|＿|"
+          diagnostics:
+              - level: info
+                marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="$n"/>
+expectedFailures:
+    js:
+        ref: "#3074"
+        reason: "NaN for each category and moment"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (reload): shows"
+    cells:
+        ref: "#3011"
+        reason: "a sampler's parameter that reads an input is refused as an error at load"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-choice-not-constant at "<sampleMultivariateRandomNumber name=\"s\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "<sampleMultivariateRandomNumber name=\"s\"'
+            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleMultivariateRandomNumber name=\"s\"'
+            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): no info at "<sampleMultivariateRandomNumber name=\"s\"'
+            - 'after step 2 (reload): unexpected error cells-choice-not-constant at "<sampleMultivariateRandomNumber name=\"s\"'
+```
+
 ### sampleMultivariateRandomNumber.no-categories: without `numInCategories`, there is nothing to sample, with a warning
 
 **Statement.** `numInCategories` is a list, empty when it isn't written, and its length decides how
