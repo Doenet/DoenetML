@@ -13,6 +13,12 @@ import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, LabeledInput, ariaProps } from "./_labeled-input";
 import { suffixedId } from "../utils";
+import {
+    applyKeys,
+    useSuppressSystemKeyboard,
+    useVirtualKeyboard,
+    useVirtualKeyboardFocus,
+} from "../../viewer/virtual-keyboard";
 
 type MathInputData = {
     props: {
@@ -59,12 +65,20 @@ export function latexToText(latex: string): string {
  *
  * MathQuill edits LaTeX, but the cells core parses only text until a math
  * input takes LaTeX (#3359), so the field sends text (`latexToText`).
+ *
+ * The Doenet virtual keyboard types into the field while it has focus, as in
+ * `DoenetViewer` (`../../viewer/virtual-keyboard`): moving focus into the
+ * tray keeps the edit open, and on a touch device the device's own keyboard
+ * stays down unless the reader closed the tray.
  */
 export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const dispatch = useAppDispatch();
     const { text, latex, ...labelProps } = node.data.props;
     const fromCore = latex ?? text ?? "";
     const mathField = React.useRef<MathField | null>(null);
+    const textarea = React.useRef<HTMLTextAreaElement | null>(null);
+    const keyboard = useVirtualKeyboard();
+    const suppressSystemKeyboard = useSuppressSystemKeyboard();
     // Read when Enter is pressed: MathQuill keeps the handlers it was
     // made with.
     const submit = React.useContext(AnswerSubmitContext);
@@ -105,6 +119,50 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         );
     }, [dispatch, node.data.id]);
 
+    const pressEnter = React.useCallback(() => {
+        commit();
+        // Enter submits the answer it sits in.
+        submitRef.current?.();
+    }, [commit]);
+    const pressEnterRef = React.useRef(pressEnter);
+    pressEnterRef.current = pressEnter;
+
+    // The keyboard's keys, typed into the field while it holds them.
+    React.useEffect(
+        () =>
+            keyboard.subscribe((keys) => {
+                const field = mathField.current;
+                if (field) {
+                    applyKeys(
+                        keyboard,
+                        field,
+                        keys,
+                        () => pressEnterRef.current(),
+                        textarea.current,
+                    );
+                }
+            }),
+        [keyboard],
+    );
+
+    // `inputmode="none"` keeps the device's keyboard down while focus, the
+    // caret and a physical keyboard still work (#1692).
+    React.useEffect(() => {
+        if (textarea.current) {
+            textarea.current.inputMode = suppressSystemKeyboard
+                ? "none"
+                : "text";
+        }
+    }, [suppressSystemKeyboard]);
+    const suppressRef = React.useRef(suppressSystemKeyboard);
+    suppressRef.current = suppressSystemKeyboard;
+
+    const getElement = React.useCallback(
+        () => mathField.current?.el() ?? null,
+        [],
+    );
+    const focusHandlers = useVirtualKeyboardFocus(getElement, commit);
+
     if (text === undefined) {
         return null;
     }
@@ -122,31 +180,29 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                     autoCommands: AUTO_COMMANDS,
                     autoOperatorNames: AUTO_OPERATOR_NAMES,
                     handlers: {
-                        enter: () => {
-                            commit();
-                            // Enter submits the answer it sits in.
-                            submitRef.current?.();
-                        },
+                        enter: () => pressEnterRef.current(),
                     },
                     substituteTextarea: () => {
-                        const textarea = document.createElement("textarea");
+                        const field = document.createElement("textarea");
+                        textarea.current = field;
+                        field.inputMode = suppressRef.current ? "none" : "text";
                         // Its field, as `DoenetViewer` names it.
                         const id = suffixedId(htmlId, "_input");
-                        if (id) textarea.id = id;
+                        if (id) field.id = id;
                         // MathQuill sets these on the textarea it would make
                         // itself; phone keyboards would otherwise capitalize
                         // and autocorrect mathematics.
-                        textarea.setAttribute("autocapitalize", "off");
-                        textarea.setAttribute("autocomplete", "off");
-                        textarea.setAttribute("autocorrect", "off");
-                        textarea.spellcheck = false;
+                        field.setAttribute("autocapitalize", "off");
+                        field.setAttribute("autocomplete", "off");
+                        field.setAttribute("autocorrect", "off");
+                        field.spellcheck = false;
                         if (aria["aria-label"]) {
-                            textarea.setAttribute(
+                            field.setAttribute(
                                 "aria-label",
                                 aria["aria-label"],
                             );
                         }
-                        return textarea;
+                        return field;
                     },
                 }}
                 aria-description={aria["aria-description"]}
@@ -157,7 +213,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                 mathquillDidMount={(field: MathField) => {
                     mathField.current = field;
                 }}
-                onBlur={commit}
+                onFocus={focusHandlers.onFocus}
+                onBlur={focusHandlers.onBlur}
             />
         </LabeledInput>
     );
