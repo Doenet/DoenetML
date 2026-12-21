@@ -3816,9 +3816,10 @@ expectedFailures:
 expression takes the settings of the component it is in. A container's display settings pass down
 to every math and number inside it, at every level (INHERITANCE-1.5). A `<math>`'s
 `splitSymbols`, `functionSymbols` and `parseScientificNotation`, which say how it reads its text,
-pass down the same way to a `<math>` written inside it; its `format` doesn't. A setting written on a
-component wins, and a reference keeps the setting its source writes ahead of the container the
-reference sits in.
+pass down the same way to a `<math>` written inside it; its `format` doesn't. Its `splitSymbols` and
+`functionSymbols` also apply to a text read in it, and to a text read in a `<math>` they pass down
+to (VALUES-2.7). A setting written on a component wins, and a reference keeps the setting its
+source writes ahead of the container the reference sits in.
 
 **Examples.**
 | Written | Result |
@@ -3833,10 +3834,11 @@ reference sits in.
 **Exceptions.** What a property keeps: PROPERTIES-1.1. A component whose whole content is one value
 takes that value's settings: VALUES-2.1.
 
-**Related.** VALUES-2.1, PROPERTIES-1.1, INHERITANCE-1.5, INHERITANCE-2.4.
+**Related.** VALUES-2.1, VALUES-2.7, PROPERTIES-1.1, INHERITANCE-1.5, INHERITANCE-2.4.
 
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
-`<section>` they are attributes the tag doesn't have).
+`<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
+`functionSymbols` don't apply to a text it reads).
 
 **Cases.**
 

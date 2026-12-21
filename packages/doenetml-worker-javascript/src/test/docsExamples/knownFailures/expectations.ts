@@ -24,6 +24,57 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
     Record<string, NamedFailure>
 > = {
     js: {
+        "concepts/essentialConcepts.mdx#7c79006931": {
+            ref: "#4007",
+            reason: "pt is converted with a rounded factor: 450pt is 599.9999999998499px",
+            fails: ["after the load: renders d: width"],
+        },
+        "concepts/essentialConcepts.mdx#20338cbf15": {
+            ref: "#1788",
+            reason: "em is read as a multiple of 100%, so 20em and 6em are past 100% and capped there, with warnings",
+            fails: [
+                "after the load: renders essay: width",
+                "after the load: renders essay: height",
+                'after the load: unexpected warning doenet-w0220 at "width=\\"20em\\""',
+                'after the load: unexpected warning doenet-w0220 at "height=\\"6em\\""',
+            ],
+        },
+        "concepts/essentialConcepts.mdx#7c5aae89a4": {
+            ref: "#3072, #4043",
+            reason: "a size written that can't be read is a warning, not an error (#3072); one from a reference gets no diagnostic: no warning from a value that can't change, past 100% or unreadable, and no info from an input's value it can't read (#4043)",
+            fails: [
+                'no error at "width=\\"300 furlongs\\""',
+                'no error at "width=\\"wide\\""',
+                'no error at "width=\\"-50px\\""',
+                'no error at "width=\\"huge\\""',
+                'no warning at "width=\\"$m\\""',
+                'no warning at "width=\\"$s\\""',
+                'no info at "width=\\"$w px\\""',
+                'unexpected warning doenet-w0218 at "width=\\"300 furlongs\\""',
+                'unexpected warning doenet-w0218 at "width=\\"wide\\""',
+                'unexpected warning doenet-w0218 at "width=\\"-50px\\""',
+                'unexpected warning doenet-w0218 at "width=\\"huge\\""',
+            ],
+        },
+        "reference/mathInput.mdx#e81cce0330": {
+            ref: "#4005",
+            reason: "minWidth is an integer, not a size: its value is a number, not 50px",
+            fails: [
+                "after the load: $mi1.minWidth is",
+                "after the load: $mi2.minWidth is",
+                "after the load: $mi3.minWidth is",
+            ],
+        },
+        "reference/mathInput.mdx#4efac63c51": {
+            ref: "#4005",
+            reason: "minWidth is an integer, not a size: it shows as 50, not 50px",
+            fails: ["after the load: shows"],
+        },
+        "reference/textInput.mdx#08213df71f": {
+            ref: "#4006",
+            reason: "a size property is a <componentSize>, which shows nothing and has no text value",
+            fails: ["after the load: $ti.width is"],
+        },
         "reference/selectPrimeNumbers.mdx#80d6adef52": {
             ref: "#3888",
             reason: "an info that some variants may repeat, at a constant exclude with from",
@@ -123,6 +174,71 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
+        "concepts/essentialConcepts.mdx#7c79006931": {
+            ref: "#2995",
+            reason: "width is an unsupported attribute: error boxes beside the inputs, and no width is sent",
+            fails: [
+                "after the load: shows",
+                "after the load: renders a: width is not sent",
+                "after the load: renders b: width is not sent",
+                "after the load: renders c: width is not sent",
+                "after the load: renders d: width is not sent",
+                "after the load: renders e: width is not sent",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"a\\" width=',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"b\\" width=',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"c\\" width=',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"d\\" width=',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"e\\" width=',
+            ],
+        },
+        "concepts/essentialConcepts.mdx#ee51b5b618": {
+            ref: "#2995",
+            reason: "expanded and width are unsupported attributes: error boxes beside the input, no width is sent, and an error, not a warning, at the tag",
+            fails: [
+                "after the load: shows",
+                "after the load: renders wide: width is not sent",
+                'after the load: no warning at "width=\\"150%\\""',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"wide\\" expanded width=',
+            ],
+        },
+        "concepts/essentialConcepts.mdx#20338cbf15": {
+            ref: "#2995",
+            reason: "expanded, width and height are unsupported attributes: error boxes beside the input, and no size is sent",
+            fails: [
+                "after the load: shows",
+                "after the load: renders essay: width is not sent",
+                "after the load: renders essay: height is not sent",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"essay\\" expanded width=',
+            ],
+        },
+        "concepts/essentialConcepts.mdx#7c5aae89a4": {
+            ref: "#2995",
+            reason: "expanded and width are unsupported attributes: no width is sent, and an error at the tag, not a diagnostic at the attribute",
+            fails: [
+                "renders far: width is not sent",
+                "renders word: width is not sent",
+                "renders neg: width is not sent",
+                "renders cp: width is not sent",
+                "renders q: width is not sent",
+                "renders t: width is not sent",
+                "renders r: width is not sent",
+                'no error at "width=\\"300 furlongs\\""',
+                'no error at "width=\\"wide\\""',
+                'no error at "width=\\"-50px\\""',
+                'no error at "width=\\"huge\\""',
+                'no warning at "width=\\"$m\\""',
+                'no warning at "width=\\"$s\\""',
+                'no info at "width=\\"$w px\\""',
+                'unexpected error cells-unsupported-attribute at "<textInput name=\\"far\\"',
+                'unexpected error cells-unsupported-attribute at "<textInput name=\\"word\\"',
+                'unexpected error cells-unsupported-attribute at "<textInput name=\\"neg\\"',
+                'unexpected error cells-unsupported-attribute at "<textInput name=\\"src\\"',
+                'unexpected error cells-unsupported-attribute at "<textInput name=\\"cp\\"',
+                'unexpected error cells-unsupported-attribute at "<textInput name=\\"q\\"',
+                'unexpected error cells-unsupported-attribute at "<textInput name=\\"t\\"',
+                'unexpected error cells-unsupported-attribute at "<textInput name=\\"r\\"',
+            ],
+        },
         "reference/selectFromSequence.mdx#62c731677a": {
             ref: "#3222",
             reason: "no info that some variants may repeat",
@@ -1175,6 +1291,9 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: $mi3.minWidth is",
                 'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi2\\" minWidth',
                 'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi3\\" minWidth',
+                "after the load: renders mi1: minWidth is not sent",
+                "after the load: renders mi2: minWidth is not sent",
+                "after the load: renders mi3: minWidth is not sent",
             ],
         },
         "reference/number.mdx#2d980d1afb": {
@@ -1466,12 +1585,64 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/textInput.mdx#00e043c9cb": {
             ref: "#2995",
-            reason: "expanded is an unsupported attribute: an error box beside the input",
+            reason: "expanded is an unsupported attribute: an error box beside the input, and no size is sent",
             fails: [
                 "after the load: shows",
+                "after the load: renders longText: width is not sent",
+                "after the load: renders longText: height is not sent",
                 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"longText\\" expanded>',
                 "after step 1 (typeText): shows",
                 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\\"longText\\" expanded>',
+            ],
+        },
+        "reference/textInput.mdx#cea2e59abe": {
+            ref: "#2995",
+            reason: "a text input's width is not sent",
+            fails: ["after the load: renders userText: width is not sent"],
+        },
+        "reference/textInput.mdx#a45c55c7de": {
+            ref: "#2995",
+            reason: "expanded is an unsupported attribute: an error box beside the input, and no size is sent",
+            fails: [
+                "after the load: shows",
+                "after the load: renders essay: width is not sent",
+                "after the load: renders essay: height is not sent",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"essay\\" expanded>',
+            ],
+        },
+        "reference/textInput.mdx#8cf4932ce3": {
+            ref: "#2995",
+            reason: "width is an unsupported attribute: error boxes beside the inputs, and no width is sent",
+            fails: [
+                "after the load: shows",
+                "after the load: renders wide: width is not sent",
+                "after the load: renders narrow: width is not sent",
+                "after the load: renders bare: width is not sent",
+                "after the load: renders inches: width is not sent",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"wide\\" width=',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"narrow\\" width=',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"bare\\" width=',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"inches\\" width=',
+            ],
+        },
+        "reference/textInput.mdx#ae49782d14": {
+            ref: "#2995",
+            reason: "expanded and width are unsupported attributes: error boxes beside the input, and no width is sent",
+            fails: [
+                "after the load: shows",
+                "after the load: renders half: width is not sent",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"half\\" expanded width=',
+            ],
+        },
+        "reference/textInput.mdx#c13fa36a1f": {
+            ref: "#2995",
+            reason: "expanded and height are unsupported attributes: error boxes beside the inputs, and no height is sent",
+            fails: [
+                "after the load: shows",
+                "after the load: renders tall: height is not sent",
+                "after the load: renders tallInches: height is not sent",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"tall\\" height=',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"tallInches\\" height=',
             ],
         },
         "reference/textInput.mdx#55583f136f": {
@@ -1528,6 +1699,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 "after the load: $ti.prefill is",
                 "after the load: $ti.expanded is",
+                "after the load: $ti.width is",
                 "after the load: $ti.labelIsName is",
                 "after the load: $ti.draggable is",
                 'after the load: unexpected error cells-unsupported-attribute at "<textInput',
