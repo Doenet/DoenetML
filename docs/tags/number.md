@@ -178,8 +178,8 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no warning at "<number><math>2+()</math></number>"'
     cells:
-        ref: "#3509"
-        reason: "the info stays after the value changes: the cells core fixes its diagnostics at load (ADR 0013)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile and stays after the value changes; the case expects it to go"
         fails:
             - 'after step 1 (typeMath): unexpected info cells-number-of-blank at "<number><math name=\"m\">2+()</math></number>'
 ```

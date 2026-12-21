@@ -421,8 +421,8 @@ expectedFailures:
             - 'after the load: no warning at "<math>1+</math>"'
             - 'after step 1 (typeMath): no warning at "<math>1+</math>"'
     cells:
-        ref: "#3509"
-        reason: "the info stays after the value changes: the cells core fixes its diagnostics at load (ADR 0013)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile and stays after the value changes; the case expects it to go"
         fails:
             - 'after step 1 (typeMath): unexpected info cells-missing-operand at "<math name=\"m\">2+</math>'
 ```
