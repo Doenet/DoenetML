@@ -67,8 +67,9 @@ impl Document {
     /// that writes `styleNumber` (a literal, or a cell when its type has
     /// one), else its parent's, and so on up; with none written, its own
     /// default: 1 for a graphical object, and for what is inside one (a
-    /// label takes its object's style), else 0, the page's text. Also the
-    /// cells read.
+    /// label takes its object's style), else 0, the page's text. A 0 on a
+    /// graphical object or around it is passed over, as style 0 draws no
+    /// graphics. Also the cells read.
     pub fn style_number(&self, c: CompIdx) -> (f64, Vec<CellIdx>) {
         let mut reads = Vec::new();
         let mut graphical = false;
@@ -78,6 +79,12 @@ impl Document {
             let mut k = Some(p);
             while let Some(r) = k {
                 if let Some(v) = self.own_style_number(r, &mut reads) {
+                    // Style 0 draws no graphics: a 0 written on what draws
+                    // in a style's colors, or around it, is read as if it
+                    // weren't written (INHERITANCE-1.5).
+                    if v == 0.0 && graphical {
+                        break;
+                    }
                     return (v, reads);
                 }
                 k = self.components.referent(r);

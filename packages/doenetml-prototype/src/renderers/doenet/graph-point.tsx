@@ -15,9 +15,11 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look, POINT_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
+import type { StyleProps } from "./jsxgraph/style";
 
 type PointData = {
     props: GraphLabelProps &
+        StyleProps &
         PointPropsInGraph & {
             /** Drawn hollow (an open endpoint, an unstable equilibrium). */
             open?: boolean;
@@ -83,7 +85,9 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
         update: (made, props) => {
             const { point } = made;
             setFixed(point, props.draggable === false);
-            const open = props.open === true;
+            // A point a core sends a style for is drawn open or filled by
+            // its style (`style` below).
+            const open = props.open === true && !props.selectedStyle;
             if (open !== made.open) {
                 point.setAttribute(open ? look.hollow() : made.filled);
                 made.open = open;
@@ -103,6 +107,10 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
             }
             made.wasOffGraph = !finite(x, y);
         },
+        style: ({ point }, props) =>
+            props.selectedStyle
+                ? { marker: point, open: props.open, drag: [point] }
+                : { drag: [point] },
         label: { of: (made) => made.point, kind: "point", color: POINT_COLOR },
     });
     return null;

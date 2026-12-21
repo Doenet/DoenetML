@@ -17,16 +17,18 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
+import type { StyleProps } from "./jsxgraph/style";
 
 type LineData = {
-    props: GraphLabelProps & {
-        /** Two points the line passes through. */
-        numericalPoints: [[number, number], [number, number]];
-        /** Drawn dashed (an unstable equilibrium line). */
-        dashed?: boolean;
-        /** Whether a click switches `dashed` (`switchLine`). */
-        switchable?: boolean;
-    };
+    props: GraphLabelProps &
+        StyleProps & {
+            /** Two points the line passes through. */
+            numericalPoints: [[number, number], [number, number]];
+            /** Drawn dashed (an unstable equilibrium line). */
+            dashed?: boolean;
+            /** Whether a click switches `dashed` (`switchLine`). */
+            switchable?: boolean;
+        };
 };
 
 /** A line. Dragging it moves both of its points; clicking a `switchable`
@@ -90,6 +92,11 @@ export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
             setCoords(line.point2, x2, y2);
             refresh(line);
         },
+        style: ({ line }, { dashed }) => ({
+            stroke: [line],
+            dashed: dashed === true,
+            drag: [line],
+        }),
         label: { of: (made) => made.line, kind: "line", color: LINE_COLOR },
     });
     return null;
