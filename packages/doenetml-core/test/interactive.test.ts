@@ -64,6 +64,16 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     hint: { toggle: [{ open: true }], revealHint: [{}], closeHint: [{}] },
     answer: { submitAnswer: [{}] },
     triggerSet: { triggerActions: [{}] },
+    video: {
+        recordVideoReady: [{ duration: 60 }],
+        recordVideoStarted: [{ beginTime: 0, duration: 60, rate: 1 }],
+        recordVideoWatched: [{ beginTime: 0, endTime: 10, duration: 60 }],
+        recordVideoPaused: [{ endTime: 10, duration: 60 }],
+        recordVideoSkipped: [{ beginTime: 10, endTime: 30, duration: 60 }],
+        recordVideoCompleted: [{ duration: 60 }],
+        recordVideoSourceChanged: [{}],
+        setTime: [{ time: 5 }],
+    },
     solution: { revealSolution: [{}], closeSolution: [{}] },
     // A click or a focus (ADR 0092).
     text: { textClicked: [{}], textFocused: [{}] },
@@ -297,6 +307,7 @@ const DOC = `
 <proof><p>reason</p></proof>
 <boolean name="k"/>
 <triggerSet name="t"><label>Go</label><updateValue target="$k" newValue="true"/></triggerSet>
+<video name="vid" youtube="tJ4ypc5L6uU"/>
 <answer name="a">2x</answer>
 <callAction name="ca" target="$a" actionName="submitAnswer"><label>Check</label></callAction>
 <number name="clicks">0</number><number name="clicks1">$clicks + 1</number>
