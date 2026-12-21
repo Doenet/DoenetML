@@ -458,13 +458,6 @@ doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p n
 expect:
     shows: false false a [false]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`disabled` on a `<booleanInput>` is unsupported, an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -473,14 +466,6 @@ doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p n
 expect:
     shows: false false a [false]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`disabled` on a `<p>` is unsupported, an error, so the inherited disabled is not seen and the binding is a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<p disabled><booleanInput name=\"bi\"'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>'
 ```
 
 ```yaml case

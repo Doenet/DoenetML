@@ -11,7 +11,7 @@
 use super::Planning;
 use super::rows::Giver;
 use crate::compile::*;
-use crate::components::HOLD_PROPS;
+use crate::components::{DISABLED, HOLD_PROPS};
 
 /// An attribute that holds an element: whether an element without it takes
 /// the nearest container's (an element's own setting always wins), and
@@ -48,6 +48,15 @@ pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
         holds: ComponentType::located,
         prop: Some(1),
     },
+    // What a reader works (an input, a button, an answer) refuses the
+    // reader's input (ADR 0122): a value read by the document's entry
+    // points, which holds no cell, so a change from elsewhere still lands.
+    HoldAttr {
+        name: "disabled",
+        inherited: true,
+        holds: no_type,
+        prop: Some(DISABLED),
+    },
     // A graph's bounds: a pan or a zoom is refused.
     HoldAttr {
         name: "fixAxes",
@@ -59,6 +68,10 @@ pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
 
 fn every_type(_: ComponentType) -> bool {
     true
+}
+
+fn no_type(_: ComponentType) -> bool {
+    false
 }
 
 fn is_graph(component_type: ComponentType) -> bool {
@@ -95,7 +108,23 @@ impl<'a> Planning<'a> {
                 let Some(pi) = component_type.hold_prop(k).filter(|&pi| pi < n_props) else {
                     continue;
                 };
+                // `disabled` is an attribute only of what a reader works
+                // and of what holds it (INHERITANCE-1.4): elsewhere it is
+                // not read, so the unread check refuses it (ADR 0021),
+                // and the flag is off.
+                // A type with a `disabled` of its own plans it itself.
+                if k == DISABLED
+                    && (!component_type.takes_disabled() || !component_type.disabled_is_flag())
+                {
+                    self.tables[t.index()].plans[e.index()].props[pi] = Source::constant(0.0);
+                    continue;
+                }
                 let flag = self.plan_hold_flag(t, e, k, pi)?;
+                let flag = if k == DISABLED {
+                    self.disabled_closed(t, e, component_type, flag)?
+                } else {
+                    flag
+                };
                 let held = match &flag {
                     _ if !holds => None,
                     f if is_constant(f, 0.0) => None,
@@ -287,7 +316,13 @@ impl<'a> Planning<'a> {
                 hops: 0,
             });
         }
-        let around = self.rd.nearest_attr(t, e, name, true).map(literal);
+        // A copy takes its referent's own `disabled`, not what the
+        // referent's containers give it (INHERITANCE-2.4).
+        let around = if k == DISABLED {
+            None
+        } else {
+            self.rd.nearest_attr(t, e, name, true).map(literal)
+        };
         let of_referent = match row.extend {
             Some(p) if depth < 32 && !names_a_flag(&self.ar.refs[p.index()]) => {
                 let plan = &self.ar.refs[p.index()];
@@ -308,6 +343,8 @@ impl<'a> Planning<'a> {
             (Some(Some(0.0)), Some(r)) => r,
             (Some(Some(c)), Some(_)) => Some(c),
             (Some(None), Some(_)) => None,
+            // A referent that writes no `disabled` gives none.
+            (None, None) if k == DISABLED => Some(0.0),
             (None, None) if self.flags_named[k] => None,
             (None, None) => Some(0.0),
         }
@@ -396,6 +433,106 @@ impl<'a> Planning<'a> {
     }
 }
 
+/// Planning, `disabled` (ADR 0122): what closes an answer to submissions
+/// disables it, and the inputs in it.
+impl Planning<'_> {
+    /// Element `e`'s `disabled`, given `flag`, what its attribute, its
+    /// containers and its referent make it: set too while a type that
+    /// declares `closed` (an answer out of submissions, a circuit's first
+    /// box) is closed, and for an input inside an answer, while that
+    /// answer is disabled (INHERITANCE-1.10).
+    fn disabled_closed(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        component_type: ComponentType,
+        flag: Source,
+    ) -> Result<Source> {
+        let closed = component_type
+            .prop_index("closed")
+            .map(|pi| Source::own(Port::table(pi)));
+        // What a reader enters into: not a button, an answer, or a
+        // container of what it works (a Parsons problem).
+        let enters = component_type.reader_works()
+            && !component_type.is_button()
+            && !component_type.takes_submissions()
+            && !component_type.container();
+        let in_answer = if enters {
+            self.answer_disabled(t, e)?
+        } else {
+            None
+        };
+        let also = match (closed, in_answer) {
+            (Some(c), Some(a)) => {
+                let c = self.flag_arg(t, e, component_type, c);
+                let a = self.flag_arg(t, e, component_type, a);
+                Source::Flow(Flow::op(OpSpec::Max, vec![c, a]))
+            }
+            (Some(x), None) | (None, Some(x)) => x,
+            (None, None) => return Ok(flag),
+        };
+        if is_constant(&flag, 1.0) {
+            return Ok(flag);
+        }
+        if is_constant(&flag, 0.0) {
+            return Ok(also);
+        }
+        let also = self.flag_arg(t, e, component_type, also);
+        let flag = self.flag_arg(t, e, component_type, flag);
+        Ok(Source::Flow(Flow::op(OpSpec::Max, vec![flag, also])))
+    }
+
+    /// `source` as an operator's argument: itself when it is a constant or
+    /// an alias, else a hidden port of element `e` holding it.
+    fn flag_arg(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        component_type: ComponentType,
+        source: Source,
+    ) -> Arg {
+        if let Some(a) = as_arg(&source) {
+            return a;
+        }
+        let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+        let mut wiring = ElemWiring::resume(component_type, ports);
+        let port = wiring.hidden(source);
+        self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+        Arg::Own(port)
+    }
+
+    /// The `disabled` of the nearest answer around element `e`, as a
+    /// reference planned where the answer sits; none outside an answer.
+    fn answer_disabled(&mut self, t: TemplateId, e: ElemId) -> Result<Option<Source>> {
+        let (mut at, mut ae) = (t, e);
+        let mut hops = 0;
+        let row = loop {
+            let Some((nt, ne, row)) = self.rd.enclosing_row(at, ae) else {
+                return Ok(None);
+            };
+            hops += u32::from(nt != at);
+            (at, ae) = (nt, ne);
+            if row.component_type.takes_submissions() {
+                break row;
+            }
+        };
+        let p = self.ar.push_ref(RefPlan {
+            hops: 0,
+            steps: vec![Step::Elem(ae)],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("<answer>.disabled".into()),
+            node: row.node,
+        });
+        let Ok(Some(named)) = self.rd.prop_named(&self.ar, at, p, "disabled") else {
+            return Err(Error::Internal("<answer>'s 'disabled'".into()));
+        };
+        self.ar.ref_mut(p).prop = Some(named);
+        self.ar.refs[p.index()].hops += hops;
+        Ok(Some(Source::reference(p)))
+    }
+}
+
 /// Whether reference `plan` names a flag that holds an element itself
 /// (`$P.fixed`): no copy of its holder.
 fn names_a_flag(plan: &RefPlan) -> bool {
@@ -415,11 +552,22 @@ fn as_arg(source: &Source) -> Option<Arg> {
 }
 
 /// The table ports flag `k` of [`HOLD_PROPS`] does not hold on a
-/// `component_type`: `fixed` spares itself, as the current core's
+/// `component_type`: `fixed` spares a button's all but its anchor, and
+/// any other type's itself, as the current core's
 /// `ignoreFixed` does, so what fixed it can release it; `fixLocation`
 /// spares the type's 0/1 props, its settings beside its location
 /// (`draggable`, `hide`, the flags themselves).
 fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
+    // A button has no value for `fixed` to hold: it still acts, writing
+    // through its target (INHERITANCE-1.4). In a graph, `fixed` holds
+    // where it is drawn.
+    if k == 0 && component_type.is_button() {
+        let anchor = component_type.anchor_props().unwrap_or([usize::MAX; 2]);
+        return (0..component_type.prop_defs().len())
+            .filter(|pi| !anchor.contains(pi))
+            .map(|pi| pi as u16)
+            .collect();
+    }
     if k == 0 {
         return component_type
             .hold_prop(0)
@@ -474,7 +622,8 @@ mod tests {
     /// an own-only one on a type it does not hold is refused.
     #[test]
     fn every_hold_attribute_holds_as_its_row_says() {
-        for row in HOLD_ATTRS {
+        // `disabled` holds nothing: below.
+        for row in HOLD_ATTRS.iter().filter(|r| r.prop != Some(DISABLED)) {
             let tag = ComponentType::ALL
                 .iter()
                 .filter(|&&t| (row.holds)(t) && !t.def().flags.internal)
@@ -537,5 +686,56 @@ mod tests {
                 assert_eq!(clean, row.inherited, "{} on <{}>", row.name, other.tag());
             }
         }
+    }
+
+    /// `disabled` (ADR 0122) is an attribute of an input, a button, an
+    /// answer and a container, which gives it to what is inside, and of
+    /// nothing else; it holds nothing.
+    #[test]
+    fn disabled_is_an_attribute_of_what_a_reader_works() {
+        // Element `x`'s `disabled`, and whether the document loads clean.
+        let disabled = |doc: Vec<Element>| {
+            let dast = crate::testing::dast::build(doc.into_iter().map(Into::into));
+            let compiled = crate::testing::compile(&dast).unwrap();
+            let clean = compiled
+                .diagnostics
+                .iter()
+                .all(|d| d.kind == crate::DiagnosticKind::Accessibility);
+            let x = plan(&compiled, "x").expect("x is planned");
+            assert!(x.hold.is_off(), "disabled holds nothing");
+            let ty = ComponentType::from_tag("mathInput").unwrap();
+            let on = x
+                .props
+                .get(ty.hold_prop(DISABLED).unwrap())
+                .is_some_and(|f| is_constant(f, 1.0));
+            (on, clean)
+        };
+        let x = || el("mathInput").name("x");
+        assert_eq!(disabled(vec![x().attr("disabled", "true")]), (true, true));
+        assert_eq!(disabled(vec![x()]), (false, true));
+        assert_eq!(
+            disabled(vec![el("div").attr("disabled", "true").child(x())]),
+            (true, true),
+            "a container's"
+        );
+        assert_eq!(
+            disabled(vec![
+                el("div")
+                    .attr("disabled", "true")
+                    .child(x().attr("disabled", "false"))
+            ]),
+            (false, true),
+            "own false in a container's true"
+        );
+        let point = el("graph").child(el("point").name("p").attr("disabled", "true"));
+        let dast = crate::testing::dast::build([point.into()]);
+        let compiled = crate::testing::compile(&dast).unwrap();
+        assert!(
+            compiled
+                .diagnostics
+                .iter()
+                .any(|d| d.kind != crate::DiagnosticKind::Accessibility),
+            "a point has no disabled"
+        );
     }
 }

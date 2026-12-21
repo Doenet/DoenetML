@@ -1,12 +1,4 @@
 {
-    "reference/updateValue.mdx#26876ad457": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'disabled' is not supported on <updateValue> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/updateValue.mdx#82bfcbc907": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'disabled' is not supported on <updateValue> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/updateValue.mdx#92ccc1fb8c": {
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'p' has no prop 'styleNumber'"

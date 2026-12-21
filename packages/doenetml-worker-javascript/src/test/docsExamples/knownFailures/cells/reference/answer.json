@@ -19,10 +19,6 @@
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/answer.mdx#352d29a931": {
-        "ref": "#2991",
-        "reason": "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/answer.mdx#44b9083d12": {
         "ref": "#2991",
         "reason": "cells-unknown-prop: component 'ans1' has no prop 'numResponses'"
@@ -66,10 +62,6 @@
     "reference/answer.mdx#ce58fce52c": {
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/answer.mdx#d40db3d543": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'disabled' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/answer.mdx#e85e7d8e35": {
         "ref": "#2991",

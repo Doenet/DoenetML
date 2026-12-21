@@ -19,7 +19,7 @@ component! {
     /// and `submitted` are then their first entries. Every other answer's
     /// are empty.
     tags: ["answer"],
-    flags: [copyable, symbolic],
+    flags: [copyable, symbolic, worked],
     list_item: Answer,
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(response, submitted, responseIndices, submittedIndices),
@@ -45,7 +45,10 @@ component! {
         justSubmitted: by_planner { written_by_action, rendered, read_by_action, boolean },
         maxNumAttempts: attr(f64::INFINITY),
         numAttemptsLeft: by_planner { rendered, read_by_action },
-        disabled: computed(OpSpec::Lt, [numAttemptsLeft, (1.0)]) { rendered, boolean },
+        // Whether it has no submission left; with `disableAfterCorrect`,
+        // or once a submission was correct. Its `disabled` holds this too
+        // (ADR 0122).
+        closed: by_planner { boolean },
         delegateCheckWorkToAncestor: by_planner { rendered, boolean },
         delegateCheckWorkToInput: by_planner { rendered, boolean },
         delegateCheckWork: computed(OpSpec::Max, [delegateCheckWorkToAncestor, delegateCheckWorkToInput]) { rendered, boolean },

@@ -19,7 +19,7 @@ component! {
     /// else `expr`; `updateValue` enters it, as a text input's does
     /// (SAVING-2.4).
     tags: ["mathInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: Math,
     roles: [ImplicitInput],
     response: Math(expr),

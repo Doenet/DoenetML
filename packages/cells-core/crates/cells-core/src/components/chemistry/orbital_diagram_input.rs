@@ -34,7 +34,7 @@ component! {
     /// names a row, by its actions, each on the selected row (or the top
     /// one) and the selected box (or the last one), as the current core's.
     tags: ["orbitalDiagramInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: OrbitalDiagram,
     text: Text(value),
     needs: Label,
