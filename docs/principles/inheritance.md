@@ -2090,42 +2090,48 @@ steps:
 ```
 
 ```yaml case
-name: fixed on a tabular or a cell fixes the inputs inside
+name: fixed on a tabular, a row or a cell fixes the inputs inside
 principle: INHERITANCE-1.1
 doenetML: |
     <tabular fixed><row><cell><mathInput name="mi" prefill="1"/></cell></row></tabular>
+    <tabular><row fixed><cell><mathInput name="mj" prefill="2"/></cell></row></tabular>
     <tabular><row><cell fixed><mathInput name="mk" prefill="3"/></cell></row></tabular>
     <mathInput name="free" prefill="4"/>
-expect: { shows: "[1] [3] [4]" }
+expect: { shows: "[1] [2] [3] [4]" }
 steps:
-    - { do: typeMath, name: mi, value: "5", expect: { shows: "[1] [3] [4]" } }
-    - { do: typeMath, name: mk, value: "5", expect: { shows: "[1] [3] [4]" } }
-    - { do: typeMath, name: free, value: "5", expect: { shows: "[1] [3] [5]" } }
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: mj, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: mk, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: free, value: "5", expect: { shows: "[1] [2] [3] [5]" } }
 ```
 
 ```yaml case
-name: disabled on a tabular or a row disables the inputs inside
+name: disabled on a tabular, a row or a cell disables the inputs inside
 principle: INHERITANCE-1.4
 doenetML: |
     <tabular disabled><row><cell><mathInput name="mi" prefill="1"/></cell></row></tabular>
     <tabular><row disabled><cell><mathInput name="mj" prefill="2"/></cell></row></tabular>
+    <tabular><row><cell disabled><mathInput name="mk" prefill="3"/></cell></row></tabular>
     <mathInput name="free" prefill="4"/>
-expect: { shows: "[1] [2] [4]" }
+expect: { shows: "[1] [2] [3] [4]" }
 steps:
-    - { do: typeMath, name: mi, value: "5", expect: { shows: "[1] [2] [4]" } }
-    - { do: typeMath, name: mj, value: "5", expect: { shows: "[1] [2] [4]" } }
-    - { do: typeMath, name: free, value: "5", expect: { shows: "[1] [2] [5]" } }
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: mj, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: mk, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: free, value: "5", expect: { shows: "[1] [2] [3] [5]" } }
 expectedFailures:
     cells:
         ref: "#2982"
-        reason: "disabled on a tabular or a row is cells-unsupported-attribute, and the inputs take what is typed"
+        reason: "disabled on a tabular, a row or a cell is cells-unsupported-attribute, and the inputs take what is typed"
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
             - 'unexpected error cells-unsupported-attribute at "<tabular disabled>'
             - 'unexpected error cells-unsupported-attribute at "<row disabled>'
+            - 'unexpected error cells-unsupported-attribute at "<cell disabled>'
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's

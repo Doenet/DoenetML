@@ -1322,25 +1322,36 @@ expectedFailures:
 ```yaml case
 name: of two titles in a table, the last is used
 doenetML: <table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>
-expect: { shows: B 1 B }
+expect:
+    shows: B 1 B
+    renders:
+        t: { heading: "Table 1: B", title: B }
 expectedFailures:
     js:
         ref: "#3245"
-        reason: "draws A, then the second title B, before its tabular; `$t.title` is A"
+        reason: "draws A in its heading, then the second title B, before its tabular; `$t.title` is A"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: heading is"
+            - "after the load: renders t: title is"
 ```
 
 ```yaml case
 name: a title written inside a table's extend replaces the source's
 doenetML: <table name="t"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table><table name="t2" extend="$t"><title>New</title></table><p>$t.title $t2.title</p>
-expect: { shows: Old 1 New 1 Old New }
+expect:
+    shows: Old 1 New 1 Old New
+    renders:
+        t: { heading: "Table 1: Old", title: Old }
+        t2: { heading: "Table 2: New", title: New }
 expectedFailures:
     js:
         ref: "#3245"
-        reason: "the extend draws the source's title Old, then New after its tabular, and `$t2.title` is Old"
+        reason: "the extend draws the source's title Old in its heading, then New after its tabular, and `$t2.title` is Old"
         fails:
             - "after the load: shows"
+            - "after the load: renders t2: heading is"
+            - "after the load: renders t2: title is"
 ```
 
 ```yaml case

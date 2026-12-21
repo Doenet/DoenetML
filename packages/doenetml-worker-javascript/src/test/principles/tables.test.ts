@@ -174,6 +174,16 @@ describe("describeTabular", () => {
             [1001, 1],
             [1002, 1],
         ]);
+        // The columns drawn reach the end of the last cell's span.
+        const last = flat([
+            element(0, "tabular", [1]),
+            element(1, "row", [2, 3]),
+            element(2, "cell", ["A"]),
+            element(3, "cell", ["B"], { colspan: 3 }),
+        ]);
+        expect(describeTabular(last, last.elements[0] as any).numColumns).toBe(
+            4,
+        );
     });
 
     it("lists what is drawn between rows or between cells in its place, and leaves out what is hidden and spaces", () => {

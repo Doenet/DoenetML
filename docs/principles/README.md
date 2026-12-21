@@ -643,9 +643,9 @@ An `expect` has any of:
     - A `<tabular>`'s, `kind: tabular`: `width` and `height`, as CSS draws them (`100%`, `300px`;
       `null` when unset); `topBorder`, the line drawn over it; `numColumns`, how many columns are
       drawn (the furthest a row reaches, or the number of columns the core sends, whichever is
-      larger); `columns`, one entry per column drawn with settings, each with `width` and
-      `topBorder` (`none` when it draws none; a column's alignment and end border are drawn on its
-      cells); and `rows`, in the order drawn. A row has `vAlign` (`top`, `middle`, `bottom`; the
+      larger); `columns`, one entry per column, each with `width` and `topBorder` (`none` when it
+      draws none; a column's alignment and end border are drawn on its cells), and no entry when no
+      `<column>` is written; and `rows`, in the order drawn, leaving out a hidden row or cell. A row has `vAlign` (`top`, `middle`, `bottom`; the
       cells core's `center` is drawn as `middle`), `startBorder` and `cells`. A cell has `text`,
       what it draws as `shows` reads it (an empty cell draws the text its core sends for it, as the
       JavaScript core's renderer does with a `prefill`); `col`, the column it starts in, counted

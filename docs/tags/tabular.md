@@ -1259,7 +1259,7 @@ expectedFailures:
 name: a row's start border from the row, else the tabular, and the tabular's own borders
 doenetML: |
     <tabular name="t" topBorder="Minor" startBorder="major" bottomBorder="medium" endBorder="minor">
-      <row name="r1" startBorder="minor"><cell>A</cell></row>
+      <row name="r1" startBorder="Minor"><cell>A</cell></row>
       <row name="r2"><cell>B</cell></row>
     </tabular>
     <tabular name="u"><row name="r3"><cell>C</cell></row></tabular>
@@ -1331,6 +1331,38 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a border weight a cell can't take is an error at it, and the cell takes its edge from the tabular
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <tabular name="t" endBorder="minor"><row><cell name="c" endBorder="dashed">A</cell></row></tabular>
+expect:
+    shows: "A ⟦⟧"
+    renders:
+        t: { rows: [{ cells: [{ endBorder: minor }] }] }
+    references:
+        - { ref: $c.endBorder, value: minor }
+    diagnostics:
+        - { level: error, marks: endBorder="dashed" }
+expectedFailures:
+    js:
+        ref: "#3072, #2825"
+        reason: "no diagnostic, and the cell reads the value as none, not as not written; no box"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders t: rows[1].cells[1].endBorder is"
+            - "after the load: $c.endBorder is"
+            - 'after the load: no error at "endBorder=\"dashed\""'
+    cells:
+        ref: "#4031, #4023"
+        reason: "no diagnostic, and a cell has no endBorder property"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders t: rows[1].cells[1].endBorder is"
+            - "after the load: $c.endBorder is"
+            - 'after the load: no error at "endBorder=\"dashed\""'
+```
+
+```yaml case
 name: each cell is drawn with the bottom border it takes from itself, its row or the tabular
 doenetML: |
     <tabular name="t" bottomBorder="medium">
@@ -1376,7 +1408,7 @@ name: each row is drawn with its start border, the table with its top border, an
 doenetML: |
     <tabular name="t" topBorder="Minor" startBorder="major">
       <column/><column topBorder="major"/>
-      <row startBorder="minor"><cell>A</cell><cell>B</cell></row>
+      <row startBorder="Minor"><cell>A</cell><cell>B</cell></row>
       <row><cell>C</cell><cell>D</cell></row>
     </tabular>
     <tabular name="u"><row><cell>E</cell></row></tabular>
@@ -1530,8 +1562,8 @@ expectedFailures:
 
 ## Open items
 
-- **Size properties.** A size property (`$t.width`) shows nothing on the JavaScript core (#4006);
-  `tabular.size` is checked through what is drawn.
+- **Size properties.** A size property (`$t.width`) shows nothing on the JavaScript core (#4006),
+  and is no property on the cells core (#4023); `tabular.size` is checked through what is drawn.
 - **`addChildren` and `deleteChildren`**, the actions that add rows to a tabular and remove them:
   no statement yet.
 - The meta properties every tag has (`hidden`, `disabled`, `fixed`, `fixLocation`, `styleNumber`,
