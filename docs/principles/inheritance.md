@@ -1095,12 +1095,15 @@ expectedFailures:
 name: other hidden graphical objects aren't drawn, and their values are still read
 doenetML: |
     <graph><circle name="c" hide center="(1,2)"/><vector name="v" hide head="(3,4)"/><lineSegment hide/><polygon hide vertices="(0,0) (1,0) (0,1)"/>
-    <circle name="c2" hide="false"/><vector hide="false"/><lineSegment hide="false"/><polygon hide="false" vertices="(0,0) (2,0) (0,2)"/><point/></graph>
+    <circle name="c2" hide="false"/><vector name="v2" hide="false"/><lineSegment name="s2" hide="false"/><polygon name="pg2" hide="false" vertices="(0,0) (2,0) (0,2)"/><point/></graph>
     <p>$c.center $v.head</p>
 expect:
     shows: "[graph: circle, vector, lineSegment, polygon, point] (1, 2) (3, 4)"
     renders:
         c2: { kind: circle }
+        v2: { kind: vector }
+        s2: { kind: lineSegment }
+        pg2: { kind: polygon }
 expectedFailures:
     cells:
         ref: "#2982"
@@ -1112,9 +1115,9 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment hide/>"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<polygon hide'
             - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c2\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<vector hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon hide=\"false\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<vector name=\"v2\" hide=\"false\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"s2\" hide=\"false\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon name=\"pg2\" hide=\"false\"'
 ```
 
 ```yaml case
