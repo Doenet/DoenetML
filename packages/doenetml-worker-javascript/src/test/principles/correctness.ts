@@ -1,0 +1,374 @@
+/**
+ * How a submission's correctness is shown, as the cases check it (`renders`
+ * in `docs/principles/README.md`, "Cases"): one description per component
+ * outside a graph that shows it, the same for every core, made from the
+ * props a core sends in its flat DAST (`HeadlessCore.getFlatDast`), as
+ * `./graphics.ts` describes what a graph draws.
+ *
+ * - An answer, and a container with check work, draw a check-work button
+ *   (`checkWork`): what it says (`state`: `unsubmitted`, `correct`,
+ *   `incorrect`, `partial` with its `percent`, or `submitted` where
+ *   correctness isn't shown), its `label` and whether it is `disabled`.
+ *   `null` when the component draws none: an answer in a container whose
+ *   check work submits it.
+ * - An input shows the correctness of what was submitted (`correctness`:
+ *   `correct`, `incorrect`, `partial`, or `none`) as the core tells its
+ *   renderer, whether or not that renderer draws a color for it.
+ * - A container whose title is drawn in a colored bar (a boxed or
+ *   collapsible section) draws its title in a color that shows its progress
+ *   (`titleColor`, `titleColorDarkMode`).
+ *
+ * The JavaScript core sends each element what its renderer reads
+ * (`checkWork.tsx`): `justSubmitted`, `creditAchieved` (a container's
+ * check work its `creditAchievedForCheckWork` when it sends one),
+ * `numAttemptsLeft`, `showCorrectness`, `colorCorrectness`, `submitLabel`,
+ * `disabled`, and `showCheckWork` on the element that draws an answer's
+ * button: the answer, or the one input it sits beside. The cells core
+ * sends what the prototype's renderers read (`answer.tsx`,
+ * `_check-work.tsx`, `_input-credit.tsx`): an answer's or container's
+ * `justSubmitted`, `numSubmissions`, `creditAchieved`, `numAttemptsLeft`,
+ * `submitLabel`, `submitLabelNoCorrectness`, `disabled`, and
+ * `showCorrectness` only when it is `false`; an input's `creditAchieved`,
+ * which it shows while the answer around it was just submitted. What a
+ * core doesn't send is read as its renderer draws it without it.
+ */
+import type {
+    HeadlessFlatDast,
+    HeadlessFlatDastContent,
+    HeadlessFlatDastElement,
+    HeadlessFlatDastError,
+} from "@doenet/utils";
+
+/** What a check-work button says. */
+export type CheckWorkState =
+    "unsubmitted" | "correct" | "incorrect" | "partial" | "submitted";
+
+export const CHECK_WORK_STATES = new Set<string>([
+    "unsubmitted",
+    "correct",
+    "incorrect",
+    "partial",
+    "submitted",
+]);
+
+export type CheckWork = {
+    state: CheckWorkState;
+    /** The credit shown as a percent, rounded, only when `partial`. */
+    percent?: number;
+    /** What the button says before a submission is checked. */
+    label: string;
+    /** Whether it takes no click: disabled, or no attempts left. */
+    disabled: boolean;
+};
+
+/** The correctness an input shows. */
+export type InputCorrectness = "correct" | "incorrect" | "partial" | "none";
+
+export const INPUT_CORRECTNESS = new Set<string>([
+    "correct",
+    "incorrect",
+    "partial",
+    "none",
+]);
+
+export type AnswerDescription = { kind: "answer"; checkWork: CheckWork | null };
+export type InputDescription = { kind: string; correctness: InputCorrectness };
+export type ContainerDescription = {
+    kind: string;
+    checkWork: CheckWork | null;
+    /** Its title's color, light and dark, when it is drawn in a colored
+     * bar. */
+    titleColor?: string;
+    titleColorDarkMode?: string;
+};
+
+export type CorrectnessDescription =
+    AnswerDescription | InputDescription | ContainerDescription;
+
+/** The fields a `renders` check may name for these, and in a `checkWork`. */
+export const CORRECTNESS_FIELDS = new Set([
+    "kind",
+    "checkWork",
+    "correctness",
+    "titleColor",
+    "titleColorDarkMode",
+]);
+export const CHECK_WORK_FIELDS = new Set([
+    "state",
+    "percent",
+    "label",
+    "disabled",
+]);
+
+/** The inputs that show the correctness of their answer's submission. */
+export const INPUTS = new Set([
+    "mathInput",
+    "textInput",
+    "booleanInput",
+    "choiceInput",
+    "matrixInput",
+    "fractionInput",
+    "slider",
+]);
+
+/** The elements that hold a check-work button for what is inside them,
+ * with section-wide check work. */
+const CONTAINERS = new Set([
+    "division",
+    "document",
+    "p",
+    "ol",
+    "ul",
+    "li",
+    "div",
+    "span",
+]);
+
+type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
+
+function propsOf(element: Element): Record<string, any> {
+    return (element.data?.props as Record<string, any> | undefined) ?? {};
+}
+
+function noAttemptsLeft(numAttemptsLeft: unknown): boolean {
+    return typeof numAttemptsLeft === "number" && numAttemptsLeft < 1;
+}
+
+/** Whether a core is the cells core, by what it sends: the cells core sends
+ * an answer's and a container's `numSubmissions`, and no
+ * `showCheckWork`. */
+function isCells(props: Record<string, any>): boolean {
+    return !("showCheckWork" in props);
+}
+
+/** The state of a check-work button that was or wasn't just submitted
+ * (`validated`), for the credit `credit`, shown or not
+ * (`showCorrectness`): as `checkWork.tsx` and `_check-work.tsx` draw it. */
+function buttonState(
+    validated: boolean,
+    credit: number,
+    showCorrectness: boolean,
+): Pick<CheckWork, "state" | "percent"> {
+    if (!validated) return { state: "unsubmitted" };
+    if (!showCorrectness) return { state: "submitted" };
+    if (credit >= 1) return { state: "correct" };
+    if (credit <= 0) return { state: "incorrect" };
+    return { state: "partial", percent: Math.round(credit * 100) };
+}
+
+/** A credit as a core sends it; one that isn't a number is 0, as the
+ * prototype's button reads it. */
+function creditOf(sent: unknown): number {
+    return typeof sent === "number" && Number.isFinite(sent) ? sent : 0;
+}
+
+/** The button the JavaScript core's element draws from `props`
+ * (`createCheckWorkComponent`). */
+function jsButton(props: Record<string, any>): CheckWork {
+    const validated =
+        props.justSubmitted === true || noAttemptsLeft(props.numAttemptsLeft);
+    return {
+        ...buttonState(
+            validated,
+            creditOf(props.creditAchievedForCheckWork ?? props.creditAchieved),
+            props.showCorrectness !== false,
+        ),
+        label: String(props.submitLabel ?? ""),
+        disabled:
+            Boolean(props.disabled) || noAttemptsLeft(props.numAttemptsLeft),
+    };
+}
+
+/** The button the cells core's answer or container draws from `props`:
+ * submitted when it has a submission and was just submitted. A container's
+ * button isn't disabled (`SubmitAllButton` passes no `disabled`). */
+function cellsButton(
+    props: Record<string, any>,
+    { container }: { container: boolean },
+): CheckWork {
+    const submitted = container
+        ? props.justSubmitted === true && (props.numSubmissions ?? 0) > 0
+        : props.numSubmissions > 0 && props.justSubmitted !== false;
+    const showCorrectness = props.showCorrectness !== false;
+    return {
+        ...buttonState(
+            submitted || noAttemptsLeft(props.numAttemptsLeft),
+            creditOf(props.creditAchieved),
+            showCorrectness,
+        ),
+        label: String(
+            (showCorrectness
+                ? props.submitLabel
+                : props.submitLabelNoCorrectness) ??
+                (showCorrectness ? "Check Work" : "Submit Response"),
+        ),
+        disabled: container
+            ? false
+            : Boolean(props.disabled) || noAttemptsLeft(props.numAttemptsLeft),
+    };
+}
+
+/** The elements inside `element`, at any depth, in document order. */
+function descendants(
+    flatDast: HeadlessFlatDast,
+    element: Element,
+): HeadlessFlatDastElement[] {
+    const found: HeadlessFlatDastElement[] = [];
+    function visit(children: HeadlessFlatDastContent[]) {
+        for (const child of children) {
+            if (typeof child === "string") continue;
+            const el = flatDast.elements[child.id] as Element | undefined;
+            if (!el || el.type !== "element") continue;
+            found.push(el);
+            visit(el.children ?? []);
+        }
+    }
+    visit(element.children ?? []);
+    return found;
+}
+
+/** What an answer's check-work button shows: on the JavaScript core, the
+ * one the answer draws, or the one input inside it that draws it
+ * (`showCheckWork`); on the cells core, the answer's, unless a container's
+ * check work submits it (`delegateCheckWork` without
+ * `delegateCheckWorkToInput`). */
+function answerCheckWork(
+    flatDast: HeadlessFlatDast,
+    answer: HeadlessFlatDastElement,
+): CheckWork | null {
+    const props = propsOf(answer);
+    if (isCells(props)) {
+        if (props.delegateCheckWork && !props.delegateCheckWorkToInput) {
+            return null;
+        }
+        return cellsButton(props, { container: false });
+    }
+    if (props.showCheckWork === true) return jsButton(props);
+    for (const el of descendants(flatDast, answer)) {
+        if (INPUTS.has(el.name) && propsOf(el).showCheckWork === true) {
+            return jsButton(propsOf(el));
+        }
+    }
+    return null;
+}
+
+/** The answer around `input`, if any: on the cells core, the one whose
+ * submission its renderer shows (`AnswerJustSubmittedContext`). */
+function answerAround(
+    flatDast: HeadlessFlatDast,
+    input: HeadlessFlatDastElement,
+): HeadlessFlatDastElement | null {
+    for (const el of Object.values(
+        flatDast.elements as unknown as Record<string, Element>,
+    )) {
+        if (el?.type !== "element" || el.name !== "answer") continue;
+        if (descendants(flatDast, el).some((d) => d === input)) return el;
+    }
+    return null;
+}
+
+/** The correctness an input shows. The JavaScript core: when its
+ * `colorCorrectness` holds and what it shows was just submitted, or no
+ * attempts are left, its `creditAchieved` (1 correct, 0 incorrect, else
+ * partial). The cells core: its `creditAchieved`, while the answer around
+ * it was just submitted; none outside an answer. */
+function inputCorrectness(
+    flatDast: HeadlessFlatDast,
+    input: HeadlessFlatDastElement,
+): InputCorrectness {
+    const props = propsOf(input);
+    const byCredit = (credit: number): InputCorrectness =>
+        credit >= 1 ? "correct" : credit > 0 ? "partial" : "incorrect";
+    if ("colorCorrectness" in props || "justSubmitted" in props) {
+        const shown =
+            props.colorCorrectness === true &&
+            (props.justSubmitted === true ||
+                noAttemptsLeft(props.numAttemptsLeft));
+        return shown
+            ? byCredit(
+                  creditOf(
+                      props.creditAchievedForCheckWork ?? props.creditAchieved,
+                  ),
+              )
+            : "none";
+    }
+    const answer = answerAround(flatDast, input);
+    if (!answer) return "none";
+    const a = propsOf(answer);
+    const submitted = a.numSubmissions > 0 && a.justSubmitted !== false;
+    if (
+        !submitted ||
+        typeof props.creditAchieved !== "number" ||
+        Number.isNaN(props.creditAchieved)
+    ) {
+        return "none";
+    }
+    return byCredit(props.creditAchieved);
+}
+
+/** What `element`, outside a graph, shows of a submission's correctness;
+ * `null` for an element that shows none. */
+export function describeCorrectness(
+    flatDast: HeadlessFlatDast,
+    element: HeadlessFlatDastElement,
+): CorrectnessDescription | null {
+    const props = propsOf(element);
+    if (element.name === "answer") {
+        return {
+            kind: "answer",
+            checkWork: answerCheckWork(flatDast, element),
+        };
+    }
+    if (INPUTS.has(element.name)) {
+        return {
+            kind: element.name,
+            correctness: inputCorrectness(flatDast, element),
+        };
+    }
+    if (CONTAINERS.has(element.name)) {
+        let checkWork: CheckWork | null = null;
+        if (isCells(props)) {
+            if (props.createSubmitAllButton === true) {
+                checkWork = cellsButton(props, { container: true });
+            }
+        } else if (props.showCheckWork === true) {
+            checkWork = jsButton(props);
+        }
+        const description: ContainerDescription = {
+            kind: element.name,
+            checkWork,
+        };
+        // A title is drawn in its color only in a bar: boxed or
+        // collapsible (`section.tsx`).
+        if (props.boxed === true || props.collapsible === true) {
+            description.titleColor = props.titleColor;
+            description.titleColorDarkMode = props.titleColorDarkMode;
+        }
+        return description;
+    }
+    return null;
+}
+
+/** The element drawn for the component `componentIdx`, outside or inside a
+ * graph, found from the root through what isn't hidden; `null` if none
+ * is. */
+export function elementDrawn(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+): HeadlessFlatDastElement | null {
+    function search(
+        children: HeadlessFlatDastContent[],
+    ): HeadlessFlatDastElement | null {
+        for (const child of children) {
+            if (typeof child === "string") continue;
+            const element = flatDast.elements[child.id] as Element | undefined;
+            if (!element || element.type !== "element") continue;
+            if (propsOf(element).hidden === true) continue;
+            if (element.data?.id === componentIdx) return element;
+            const inside = search(element.children ?? []);
+            if (inside) return inside;
+        }
+        return null;
+    }
+    return search(flatDast.children);
+}

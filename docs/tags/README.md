@@ -154,6 +154,20 @@ expect:
 
 `shows` lists a graph's kinds, `[graph: point, circle]`; `[graph]` matches any graph.
 
+Outside a graph, `renders` checks how a component shows a submission's correctness
+(`src/test/principles/correctness.ts`): an `<answer>`'s `checkWork`, and a container's with
+section-wide check work, with its `titleColor` and `titleColorDarkMode` when it is boxed or
+collapsible; an input's `correctness` (`correct`, `incorrect`, `partial` or `none`). `checkWork` is
+`null` where the component draws no button of its own, else its `state` (`unsubmitted`, `correct`,
+`incorrect`, `partial` with its `percent`, or `submitted` where correctness isn't shown), `label`
+and `disabled`:
+
+```yaml
+renders:
+    a: { checkWork: { state: partial, percent: 50 } }
+    mi: { correctness: partial }
+```
+
 ### Reference checks
 
 An `expect`, after the load or after a step, may list `references`: a reference's exact value,
@@ -213,7 +227,8 @@ source.
 - A point's `value` is its coordinates (`coords`), a vector's its displacement, and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
-- What is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
+- Outside a graph, `renders` checks only how a submission's correctness is shown. In a graph,
+  what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
   and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
   angle, a label, the graph itself) has no description yet, and an off-graph indicator isn't
@@ -330,9 +345,6 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a step that focuses an input`: a focus and a blur of an input, which its `focused` reports.
 - `the "submitted" event`: the event a host receives when an answer, a pretzel or a container's
   check work is submitted, with its credit and attempts.
-- `a correctness display`: how an input, or a container's check-work button, shows a submission's
-  correctness (its color, and whether it was just submitted), which a renderer reads and no property
-  holds.
 - `accessibility diagnostics`: the `doenet-a…` diagnostics, which a case leaves out on both cores.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
 - `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags

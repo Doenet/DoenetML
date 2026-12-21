@@ -41,11 +41,13 @@ import {
 import type { PrincipleId } from "./registry";
 import {
     BOOLEAN_LIST_FIELDS,
+    CHECK_WORK_FIELDS,
     COORDINATE_FIELDS,
     POINT_LIST_FIELDS,
     RENDERS_FIELDS,
     RENDERS_STYLE_FIELDS,
 } from "./graphics";
+import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 
 type Level = "error" | "warning" | "info";
@@ -436,6 +438,33 @@ function isMapping(x: unknown): x is Record<string, unknown> {
     return typeof x === "object" && x !== null && !Array.isArray(x);
 }
 
+/** What is wrong with a `renders` check's `checkWork`, each the end of a
+ * sentence: it is `null` (no button) or a mapping of its fields. */
+function checkWorkProblems(value: unknown): string[] {
+    if (value === null) return [];
+    if (!isMapping(value)) return [" is not a mapping or null"];
+    const problems: string[] = [];
+    for (const [key, v] of Object.entries(value)) {
+        if (!CHECK_WORK_FIELDS.has(key)) {
+            problems.push(`: unknown field "${key}"`);
+        } else if (
+            key === "state" &&
+            !(typeof v === "string" && CHECK_WORK_STATES.has(v))
+        ) {
+            problems.push(
+                `.state is not one of ${[...CHECK_WORK_STATES].join(", ")}`,
+            );
+        } else if (key === "percent" && typeof v !== "number") {
+            problems.push(".percent is not a number");
+        } else if (key === "label" && typeof v !== "string") {
+            problems.push(".label is not a text");
+        } else if (key === "disabled" && typeof v !== "boolean") {
+            problems.push(".disabled is not a boolean");
+        }
+    }
+    return problems;
+}
+
 /** What is wrong with a `renders` check's form, as sentences. */
 function rendersProblems(renders: unknown, where: string): string[] {
     if (!isMapping(renders)) {
@@ -489,6 +518,19 @@ function rendersProblems(renders: unknown, where: string): string[] {
             ) {
                 problems.push(
                     `${where}: renders ${name}: ${field} is not a list of points, each a list of numbers`,
+                );
+            } else if (field === "checkWork") {
+                problems.push(
+                    ...checkWorkProblems(value).map(
+                        (p) => `${where}: renders ${name}: checkWork${p}`,
+                    ),
+                );
+            } else if (
+                field === "correctness" &&
+                !(typeof value === "string" && INPUT_CORRECTNESS.has(value))
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: correctness is not one of ${[...INPUT_CORRECTNESS].join(", ")}`,
                 );
             } else if (
                 field === "radius" &&

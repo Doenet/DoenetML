@@ -12,8 +12,9 @@
  * the same function for both cores), the diagnostics (`getDiagnostics`,
  * each marked by its source position), what one drawn component shows
  * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
- * one component drawn in a graph renders (`renders`: its element's props,
- * described the same way for every core by `./graphics.ts`), and what a
+ * one component renders (`renders`: its element's props, described the
+ * same way for every core, by `./graphics.ts` in a graph and by
+ * `./correctness.ts` outside one), and what a
  * reference is, written where the document doesn't have it: each reference
  * check is declared to the core at the load (`references`) and read with
  * `showReference`, its value compared by `./values.ts`. A reload saves the state
@@ -36,6 +37,7 @@ import type {
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { shows, showsMatch, showsOf } from "./shows";
 import {
+    aKind,
     describe as describeDrawn,
     elementInGraph,
     rendersDifferences,
@@ -46,6 +48,7 @@ import {
     type ReferenceSite,
 } from "./referenceChecks";
 import { describeMade, describeValue, valueMatches } from "./values";
+import { describeCorrectness, elementDrawn } from "./correctness";
 import type {
     Case,
     DragPart,
@@ -513,8 +516,9 @@ async function check(
             }
         }
     }
-    // What one component drawn in a graph renders: the fields of its
-    // description (`./graphics.ts`) the case names.
+    // What one component renders: drawn in a graph, the fields of its
+    // description (`./graphics.ts`) the case names; outside one, of how it
+    // shows a submission's correctness (`./correctness.ts`).
     if (expectation.renders !== undefined) {
         const flatDast = await core.getFlatDast();
         for (const [name, want] of Object.entries(expectation.renders)) {
@@ -526,20 +530,25 @@ async function check(
                 );
                 continue;
             }
-            const element = elementInGraph(
-                flatDast,
-                resolved.component.componentIdx,
-            );
-            if (element === null) {
+            const idx = resolved.component.componentIdx;
+            const element = elementInGraph(flatDast, idx);
+            // Outside a graph, how it shows a submission's correctness.
+            const outside =
+                element === null ? elementDrawn(flatDast, idx) : null;
+            const described = element
+                ? describeDrawn(element)
+                : outside
+                  ? describeCorrectness(flatDast, outside)
+                  : null;
+            if (described === null) {
                 failures.push(
-                    `${when}: renders ${name}: it is not drawn in a graph (it is hidden, or not in a graph)`,
+                    outside
+                        ? `${when}: renders ${name}: it is drawn as ${aKind(outside.name)} outside a graph, which shows no submission's correctness`
+                        : `${when}: renders ${name}: it is not drawn (it is hidden, or inside something hidden)`,
                 );
                 continue;
             }
-            for (const difference of rendersDifferences(
-                want,
-                describeDrawn(element),
-            )) {
+            for (const difference of rendersDifferences(want, described)) {
                 failures.push(`${when}: renders ${name}: ${difference}`);
             }
         }

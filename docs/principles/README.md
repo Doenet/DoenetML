@@ -513,8 +513,9 @@ An `expect` has any of:
   a `<group>` does) fails the check. A component inside a graph is read from what its element is
   sent with, which the cores don't send alike: check its value, or what it `renders`, instead.
 
-- `renders`: what components drawn in a graph render, by name: each name, a path from the root
-  as a step's name is, maps to the fields of its description that the case checks. **Only the
+- `renders`: what components render, by name: what a graph draws, and, outside a graph, how an
+  answer, an input or a container shows a submission's correctness (below). Each name, a path from
+  the root as a step's name is, maps to the fields of its description that the case checks. **Only the
   fields written are compared**; the others aren't checked, so a case names what it is about:
 
   ```yaml
@@ -607,6 +608,31 @@ An `expect` has any of:
   `verticesDraggable`, and, for an object the cells core sends no `draggable` for (a line, a ray, a
   circle), movable, as its renderer drags it. Every other kind (a `curve`, an `angle`) has no
   description yet: `renders` can check only its `kind`.
+
+  Outside a graph, `renders` describes how a submission's correctness is shown, as the renderers
+  draw it from what each core sends (`correctness.ts`, beside `graphics.ts`):
+    - An `<answer>`'s, `kind: answer`, and a container's with section-wide check work (`kind` its
+      element's name: a `<section>` is a `division`; a `p`, a `document`): `checkWork`, the
+      check-work button it draws, or `null` when it draws none (an answer whose container's check
+      work submits it). Its fields: `state`, what it says (`unsubmitted` before a submission is
+      checked, or once what was submitted is changed; then `correct`, `incorrect`, `partial`, or
+      `submitted` where correctness isn't shown, as a hand-graded answer's); `percent`, the credit
+      shown as a percent, rounded, only when `partial`; `label`, what it says before a submission
+      (`Check Work`, `Submit Response`); and `disabled`, whether it takes no click (disabled, or no
+      attempts left, when it still shows the last result). An answer's button is the one drawn for
+      it, beside its one input or on its own.
+    - An input's, `kind` its element's name (`mathInput`, `textInput`, `choiceInput`, …):
+      `correctness`, how it shows the submission of the answer it belongs to (inside it, or naming
+      it in `forAnswer`): `correct`, `incorrect`, `partial`, or `none` (not just submitted,
+      correctness not shown, or `colorCorrectness` off). It is what the core tells the renderer;
+      which inputs draw it as a color is the renderer's.
+    - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
+      `titleColorDarkMode`, the bar's color in the light and dark themes, which shows the progress
+      of a container that tracks it (`var(--mainGray)` until it is complete, then
+      `var(--lightGreen)`, by default). A title not drawn in a bar has none, and a check of one fails
+      saying so.
+
+  A name drawn outside a graph that shows no correctness (a `<text>`) fails the check.
 
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:
