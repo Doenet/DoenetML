@@ -4819,7 +4819,9 @@ what one of them names being a response (answer.references-are-responses); and a
 answer's inputs are responses, and a reference that isn't one is no field of the record
 (ANSWERS-1.2). Designating changes no credit: the awards compare what they compare.
 `isResponse` designates only a component written in an award: on one written elsewhere, which an
-award references, it designates nothing, and is a warning at the attribute (DIAGNOSTICS-2.1).
+award references, it designates nothing, and is a warning at the attribute (DIAGNOSTICS-2.1): it is ignored, so what it is
+written on, and what that holds, reads `isResponse` as `false`, as with no `isResponse` (DIAGNOSTICS-2.8). On a
+repeat written in an award, it designates each iteration.
 
 ```yaml case
 name: components marked isResponse are the responses, and the other references are not
@@ -5040,6 +5042,62 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<text isResponse>$ti</text>'
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 1 (submit): shows"
+```
+
+```yaml case
+name: isResponse on a repeat in an award designates each iteration
+doenetML: |
+    <mathInput name="mi"/>
+    <answer name="a"><award><when>(<repeatForSequence length="2" valueName="v" isResponse><math>$mi + $v</math></repeatForSequence>) = (4, 5)</when></award></answer>
+    <p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect: { shows: "[] [answer] 0 0" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[3] [answer] 2 1" }
+expectedFailures:
+    cells:
+        ref: "#3715"
+        reason: "a repeat inside a <when> is refused, so the answer is an error box (isResponse: #2982; numSubmittedResponses: #2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award><when>(<repeatForSequence'
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
+            - "after step 2 (submit): Error:"
+```
+
+```yaml case
+name: isResponse on a repeat outside every award designates nothing, a warning at it
+doenetML: |
+    <repeatForSequence isResponse valueName="v" length="2" name="r"><p name="p">hi $v</p></repeatForSequence>
+    <repeatForSequence valueName="v" length="2" name="r2"><p name="p">bye $v</p></repeatForSequence>
+expect:
+    shows: "hi 1 hi 2 bye 1 bye 2"
+    diagnostics:
+        - { level: warning, marks: isResponse }
+    references:
+        - { ref: "$r[1].p.isResponse", value: false }
+        - { ref: "$r[2].p.isResponse", value: false }
+        - { ref: "$r2[1].p.isResponse", value: false }
+expectedFailures:
+    js:
+        ref: "#3748"
+        reason: "no warning at isResponse, and each iteration's content reads isResponse as true"
+        fails:
+            - "after the load: $r[1].p.isResponse is"
+            - "after the load: $r[2].p.isResponse is"
+            - 'after the load: no warning at "isResponse'
+    cells:
+        ref: "#3748, #2982"
+        reason: "isResponse is refused with an error, not a warning, and a <p> has no isResponse property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $r[1].p.isResponse is"
+            - "after the load: $r[2].p.isResponse is"
+            - "after the load: $r2[1].p.isResponse is"
+            - 'after the load: no warning at "isResponse'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<repeatForSequence isResponse'
 ```
 
 ```yaml case
@@ -7278,8 +7336,10 @@ expectedFailures:
 awards that read it, not by the answer's credit: the credit of the award used that reads it, over the
 largest credit an award reading it could give (an award's credit taken at most 1, a `matchPartial`
 award's fraction satisfied). An input no award reads is colored by the answer's credit. Without it,
-every input is colored by the answer's credit. It changes no credit. How an input is colored is not a
-property, so no case reads it yet (`a correctness display`); the cases check the answer's credit.
+every input is colored by the answer's credit. An input shows full credit as correct, none as
+incorrect, and any other as partial, where and while the answer colors its inputs
+(answer.color-correctness); one written elsewhere with `forAnswer` naming the answer is colored as
+one written in it. It changes no credit, nor what the answer's check-work button shows.
 
 ```yaml case
 name: colorInputsSeparately changes no credit
@@ -7311,6 +7371,274 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" forAnswer=\"$ans\">'
             - "after step 4 (submit): shows"
             - "after step 6 (submit): shows"
+```
+
+```yaml case
+name: each input is colored by the credit of the awards that read it
+doenetML: |
+    <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+      <mathInput name="mi1"/>
+      <mathInput name="mi2"/>
+      <award credit="0.5"><when>$mi1 = x</when></award>
+      <award credit="0.5"><when>$mi2 = y</when></award>
+      <award credit="0"><when>$mi1 = z</when></award>
+    </answer>
+expect:
+    renders:
+        ans: { checkWork: { state: unsubmitted } }
+        mi1: { correctness: none }
+        mi2: { correctness: none }
+steps:
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: correct } }
+              mi1: { correctness: correct }
+              mi2: { correctness: correct }
+    - { do: typeMath, name: mi2, value: w, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: partial, percent: 50 } }
+              mi1: { correctness: correct }
+              mi2: { correctness: incorrect }
+    - { do: typeMath, name: mi1, value: a, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: incorrect } }
+              mi1: { correctness: incorrect }
+              mi2: { correctness: incorrect }
+    - { do: typeMath, name: mi1, value: z, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: partial, percent: 50 } }
+              mi1: { correctness: incorrect }
+              mi2: { correctness: correct }
+```
+
+```yaml case
+name: an award's credit above 1 colors as full credit, and a matchPartial award by the fraction satisfied
+doenetML: |
+    <answer name="a" colorInputsSeparately>
+      <mathInput name="mi"/>
+      <award credit="2" referencesAreResponses="$mi"><when>$mi = x</when></award>
+      <award credit="0.5" referencesAreResponses="$mi"><when>$mi = y</when></award>
+    </answer>
+    <answer name="b" colorInputsSeparately>
+      <mathInput name="mj1"/>
+      <mathInput name="mj2"/>
+      <award credit="2" matchPartial><when>$mj1 = x and $mj2 = y</when></award>
+    </answer>
+expect: {}
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - do: submit
+      name: a
+      expect: { renders: { a: { checkWork: { state: correct } }, mi: { correctness: correct } } }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - do: submit
+      name: a
+      expect: { renders: { a: { checkWork: { state: partial, percent: 50 } }, mi: { correctness: partial } } }
+    - { do: typeMath, name: mi, value: z, expect: {} }
+    - do: submit
+      name: a
+      expect: { renders: { a: { checkWork: { state: incorrect } }, mi: { correctness: incorrect } } }
+    - { do: typeMath, name: mj1, value: x, expect: {} }
+    - { do: typeMath, name: mj2, value: z, expect: {} }
+    - do: submit
+      name: b
+      expect:
+          renders:
+              b: { checkWork: { state: partial, percent: 50 } }
+              mj1: { correctness: partial }
+              mj2: { correctness: partial }
+```
+
+```yaml case
+name: an award whose credit isn't a number doesn't keep a later award from coloring its input
+doenetML: |
+    <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+      <mathInput name="mi1"/>
+      <mathInput name="mi2"/>
+      <award credit="abc"><when>$mi1 = x</when></award>
+      <award credit="0.5"><when>$mi1 = y</when></award>
+      <award credit="0.5"><when>$mi2 = z</when></award>
+    </answer>
+expect:
+    diagnostics:
+        - { level: warning, marks: credit="abc" }
+steps:
+    - { do: typeMath, name: mi1, value: y, expect: {} }
+    - { do: typeMath, name: mi2, value: w, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: partial, percent: 50 } }
+              mi1: { correctness: correct }
+              mi2: { correctness: incorrect }
+expectedFailures:
+    js:
+        ref: "#3733"
+        reason: "no warning at a credit that isn't a number"
+        fails:
+            - 'after the load: no warning at "credit=\"abc\"'
+    cells:
+        ref: "#3734"
+        reason: "the answer with credit=\"abc\" is refused, so there is no input to type in"
+        fails:
+            - 'after the load: no warning at "credit=\"abc\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<answer name=\"ans\"'
+            - 'after step 1 (typeMath): Error: "mi1" does not resolve'
+```
+
+```yaml case
+name: an input no award reads is colored by the answer's credit
+doenetML: |
+    <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+      <mathInput name="mi1"/>
+      <mathInput name="mi2"/>
+      <mathInput name="mi3"/>
+      <award credit="0.5"><when>$mi1 = x</when></award>
+      <award credit="0.5"><when>$mi2 = y</when></award>
+    </answer>
+expect: {}
+steps:
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: typeMath, name: mi3, value: q, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: correct } }
+              mi1: { correctness: correct }
+              mi2: { correctness: correct }
+              mi3: { correctness: correct }
+    - { do: typeMath, name: mi2, value: w, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: partial, percent: 50 } }
+              mi1: { correctness: correct }
+              mi2: { correctness: incorrect }
+              mi3: { correctness: partial }
+```
+
+```yaml case
+name: an input two awards read is colored by the one used over the largest
+doenetML: |
+    <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+      <mathInput name="mi1"/>
+      <mathInput name="mi2"/>
+      <award credit="0.4"><when>$mi1 = x</when></award>
+      <award credit="0.2"><when>$mi1 = x^2</when></award>
+      <award credit="0.6"><when>$mi2 = y</when></award>
+    </answer>
+expect: {}
+steps:
+    - { do: typeMath, name: mi1, value: x^2, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: partial, percent: 80 } }
+              mi1: { correctness: partial }
+              mi2: { correctness: correct }
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: w, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: partial, percent: 40 } }
+              mi1: { correctness: correct }
+              mi2: { correctness: incorrect }
+```
+
+```yaml case
+name: an input an award reads inside a math in its when is one it reads
+doenetML: |
+    <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+      <mathInput name="mi1"/>
+      <mathInput name="mi2"/>
+      <award credit="0.5"><when><math>$mi1</math>=x</when></award>
+      <award credit="0.5"><when><math>$mi2</math>=y</when></award>
+    </answer>
+expect: {}
+steps:
+    - { do: typeMath, name: mi1, value: z, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: partial, percent: 50 } }
+              mi1: { correctness: incorrect }
+              mi2: { correctness: correct }
+```
+
+```yaml case
+name: a choice input is colored by the award that reads it
+doenetML: |
+    <choiceInput name="ci" forAnswer="$ans"><choice>A</choice><choice>B</choice></choiceInput>
+    <mathInput name="mi" forAnswer="$ans"/>
+    <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+      <award credit="0.5"><when>$ci = B</when></award>
+      <award credit="0.5"><when>$mi = x</when></award>
+    </answer>
+expect: {}
+steps:
+    - { do: choose, name: ci, text: B, expect: {} }
+    - { do: typeMath, name: mi, value: z, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: partial, percent: 50 } }
+              ci: { correctness: correct }
+              mi: { correctness: incorrect }
+expectedFailures:
+    cells:
+        ref: "#2995, #3879"
+        reason: "forAnswer on a choice input is cells-unsupported-attribute, and an input outside its answer is never colored"
+        fails:
+            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" forAnswer=\"$ans\">'
+            - "after step 3 (submit): renders ci: correctness"
+            - "after step 3 (submit): renders mi: correctness"
+```
+
+```yaml case
+name: without colorInputsSeparately every input is colored by the answer's credit
+doenetML: |
+    <answer name="ans" numAwardsCredited="2">
+      <mathInput name="mi1"/>
+      <mathInput name="mi2"/>
+      <award credit="0.5"><when>$mi1 = x</when></award>
+      <award credit="0.5"><when>$mi2 = y</when></award>
+    </answer>
+expect: {}
+steps:
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: z, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: partial, percent: 50 } }
+              mi1: { correctness: partial }
+              mi2: { correctness: partial }
 ```
 
 ### answer.resubmit: a check-work button submits what is entered, even when it is the last submission
@@ -7398,8 +7726,9 @@ container's check work, which submits every answer in it; and the answer's label
 button. A host's flag is written as the case's `flags`, and a `submit` step that names a container
 clicks the container's check-work button (the principles' README, "Cases" and "Steps").
 
-What each of these presents to a reader, the color of an input or of a check-work button, and the
-`"submitted"` event a host receives, is not a property, and no case reads it yet.
+What a check-work button and an input show of a submission's correctness, and the color of a
+container's title, are read with `renders` (the principles' README, "Cases"). The `"submitted"`
+event a host receives is not a property, and no case reads it yet (`the "submitted" event`).
 
 ### answer.max-attempts: `maxNumAttempts` counts the submissions an answer takes
 
@@ -7722,7 +8051,12 @@ written on it; its check-work button says what one that doesn't show correctness
 (answer.submit-label). Its progress doesn't wait for the grade: it is complete once a response that
 isn't blank is submitted, so a `<cascade>` moves on past it (ANSWERS-1.5). Submitting an input left
 untouched doesn't complete it, but for a boolean input, where an unchecked box is itself a
-response.
+response. A container that tracks progress (one with `aggregateScores`, or a step of a `<cascade>`)
+and is drawn boxed or collapsible shows it in its title's color, by default gray (`var(--mainGray)`)
+until everything in it is complete, then green (`var(--lightGreen)`); an author can set the colors.
+A hand-graded answer counts there once its response is submitted, so the title turns green when the
+other answers are correct and the hand-graded one is submitted, though its credit stays 0. With
+`completedColorRequiresCredit`, the title waits for the credit instead.
 
 ```yaml case
 name: a hand-graded answer records what is submitted and earns nothing
@@ -7827,6 +8161,36 @@ expectedFailures:
             - "after the load: $b.showCorrectness is"
             - "after the load: $c.showCorrectness is"
             - "after the load: $a.submitLabel is"
+```
+
+```yaml case
+name: a boxed section's title turns green once its hand-graded answer is submitted and the rest is correct
+doenetML: |
+    <section name="s" boxed aggregateScores><title>Part</title>
+        <answer name="a">x</answer>
+        <answer name="h" handGraded type="text"/>
+    </section>
+expect: { renders: { s: { titleColor: "var(--mainGray)" } } }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - do: submit
+      name: a
+      expect: { renders: { s: { titleColor: "var(--mainGray)" } } }
+    - { do: typeText, name: h, value: My reasoning, expect: {} }
+    - do: submit
+      name: h
+      expect:
+          renders: { s: { titleColor: "var(--lightGreen)" } }
+          references:
+              - { ref: $h.creditAchieved, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#3880"
+        reason: "no title color is sent"
+        fails:
+            - "after the load: renders s: titleColor"
+            - "after step 2 (submit): renders s: titleColor"
+            - "after step 4 (submit): renders s: titleColor"
 ```
 
 ### answer.show-correctness: whether an answer shows its correctness passes down from its containers
@@ -7960,7 +8324,12 @@ a container nearer to it, writes its own (INHERITANCE-1.5); with none written, i
 correctness isn't shown (answer.show-correctness), it is `false`, whatever is written.
 `$a.colorCorrectness` and `$a.showCorrectness` are the values that apply; the core's own records
 of what was written aren't properties, so a reference to one names nothing, an error
-(DIAGNOSTICS-2.1).
+(DIAGNOSTICS-2.1). Where it holds, each input of the answer shows the credit of the last submission,
+correct, incorrect or partial, from the submission until a response changes (answer.just-submitted);
+where it doesn't, no input is colored, and the answer's check-work button still shows the credit.
+Where correctness isn't shown, the button shows only that a response was submitted. An input
+written elsewhere with `forAnswer` naming the answer (answer.for-answer) is colored as one written in
+it.
 
 ```yaml case
 name: a div's and a span's colorCorrectness pass to the answers in them
@@ -8069,6 +8438,190 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$a.colorCorrectness"'
             - 'after the load: unexpected error cells-unknown-prop at "$a.showCorrectness"'
             - 'after the load: unexpected error cells-unknown-prop at "$a.colorCorrectnessPreliminary"'
+```
+
+```yaml case
+name: an answer colors its input only where its colorCorrectness holds
+doenetML: |
+    <answer name="a1"><mathInput name="m1"/>x</answer>
+    <div colorCorrectness="false">
+        <answer name="a2"><mathInput name="m2"/>x</answer><answer name="a3" colorCorrectness="true"><mathInput name="m3"/>x</answer>
+        <span colorCorrectness="true"><answer name="a4"><mathInput name="m4"/>x</answer><answer name="a5" colorCorrectness="false"><mathInput name="m5"/>x</answer></span>
+    </div>
+expect: {}
+steps:
+    - { do: typeMath, name: m1, value: x, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: typeMath, name: m2, value: x, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: typeMath, name: m3, value: x, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: typeMath, name: m4, value: x, expect: {} }
+    - { do: submit, name: a4, expect: {} }
+    - { do: typeMath, name: m5, value: x, expect: {} }
+    - do: submit
+      name: a5
+      expect:
+          renders:
+              m1: { correctness: correct }
+              m2: { correctness: none }
+              m3: { correctness: correct }
+              m4: { correctness: correct }
+              m5: { correctness: none }
+              a2: { checkWork: { state: correct } }
+              a5: { checkWork: { state: correct } }
+expectedFailures:
+    cells:
+        ref: "#3677"
+        reason: "an answer's colorCorrectness=\"false\" isn't sent, so its input is colored"
+        fails:
+            - "after step 10 (submit): renders m2: correctness"
+            - "after step 10 (submit): renders m5: correctness"
+```
+
+```yaml case
+name: the document's colorCorrectness decides whether its answers color their inputs
+doenetML: |
+    <document colorCorrectness="false">
+        <answer name="a1"><mathInput name="m1"/>x</answer><answer name="a2" colorCorrectness="true"><mathInput name="m2"/>x</answer>
+        <section colorCorrectness="true"><answer name="a3"><mathInput name="m3"/>x</answer><answer name="a4" colorCorrectness="false"><mathInput name="m4"/>x</answer></section>
+    </document>
+expect: {}
+steps:
+    - { do: typeMath, name: m1, value: x, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: typeMath, name: m2, value: x, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: typeMath, name: m3, value: x, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: typeMath, name: m4, value: x, expect: {} }
+    - do: submit
+      name: a4
+      expect:
+          renders:
+              m1: { correctness: none }
+              m2: { correctness: correct }
+              m3: { correctness: correct }
+              m4: { correctness: none }
+expectedFailures:
+    cells:
+        ref: "#3677"
+        reason: "an answer's colorCorrectness=\"false\" isn't sent, so its input is colored"
+        fails:
+            - "after step 8 (submit): renders m1: correctness"
+            - "after step 8 (submit): renders m4: correctness"
+```
+
+```yaml case
+name: where correctness isn't shown, no input is colored and the button says it was submitted
+doenetML: |
+    <answer name="a1" showCorrectness="false"><mathInput name="m1"/>x</answer>
+    <answer name="a2" showCorrectness="false" colorCorrectness="true"><mathInput name="m2"/>x</answer>
+    <section showCorrectness="false"><answer name="a3"><mathInput name="m3"/>x</answer><answer name="a4" colorCorrectness="true"><mathInput name="m4"/>x</answer></section>
+expect: {}
+steps:
+    - { do: typeMath, name: m1, value: x, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: typeMath, name: m2, value: x, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: typeMath, name: m3, value: x, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: typeMath, name: m4, value: x, expect: {} }
+    - do: submit
+      name: a4
+      expect:
+          renders:
+              m1: { correctness: none }
+              m2: { correctness: none }
+              m3: { correctness: none }
+              m4: { correctness: none }
+              a1: { checkWork: { state: submitted } }
+              a4: { checkWork: { state: submitted } }
+expectedFailures:
+    cells:
+        ref: "#3677"
+        reason: "an answer's showCorrectness=\"false\" isn't sent, so its button says Correct and its input is colored"
+        fails:
+            - "after step 8 (submit): renders m1: correctness"
+            - "after step 8 (submit): renders m2: correctness"
+            - "after step 8 (submit): renders m3: correctness"
+            - "after step 8 (submit): renders m4: correctness"
+            - "after step 8 (submit): renders a1: checkWork.state"
+            - "after step 8 (submit): renders a4: checkWork.state"
+```
+
+```yaml case
+name: an input written elsewhere with forAnswer is colored as one written in the answer
+doenetML: |
+    <mathInput name="mi1" forAnswer="$ans1"/>
+    <answer name="ans1"><award><when>$mi1=x</when></award></answer>
+    <mathInput name="mi2" forAnswer="$ans2"/>
+    <answer name="ans2" colorCorrectness="false"><award><when>$mi2=x</when></award></answer>
+    <mathInput name="mi3" forAnswer="$ans3"/>
+    <answer name="ans3" showCorrectness="false"><award><when>$mi3=x</when></award></answer>
+expect:
+    renders:
+        mi1: { correctness: none }
+        mi2: { correctness: none }
+        mi3: { correctness: none }
+steps:
+    - do: submit
+      name: ans1
+      expect:
+          renders:
+              ans1: { checkWork: { state: incorrect } }
+              mi1: { correctness: incorrect }
+              mi2: { correctness: none }
+    - do: typeMath
+      name: mi1
+      value: x
+      expect: { renders: { mi1: { correctness: none } } }
+    - do: submit
+      name: ans1
+      expect: { renders: { ans1: { checkWork: { state: correct } }, mi1: { correctness: correct } } }
+    - { do: typeMath, name: mi2, value: x, expect: {} }
+    - { do: submit, name: ans2, expect: {} }
+    - { do: typeMath, name: mi3, value: x, expect: {} }
+    - do: submit
+      name: ans3
+      expect:
+          renders:
+              ans2: { checkWork: { state: correct } }
+              mi2: { correctness: none }
+              ans3: { checkWork: { state: submitted } }
+              mi3: { correctness: none }
+expectedFailures:
+    cells:
+        ref: "#3879, #3677"
+        reason: "an input outside its answer is never colored, and an answer's showCorrectness=\"false\" isn't sent, so its button says Correct"
+        fails:
+            - "after step 1 (submit): renders mi1: correctness"
+            - "after step 3 (submit): renders mi1: correctness"
+            - "after step 7 (submit): renders ans3: checkWork.state"
+```
+
+```yaml case
+name: an answer's input is colored from its submission until its response changes
+doenetML: <answer name="ans"><mathInput name="mi"/>x</answer>
+expect:
+    renders:
+        ans: { checkWork: { state: unsubmitted } }
+        mi: { correctness: none }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders:
+              ans: { checkWork: { state: correct } }
+              mi: { correctness: correct }
+    - do: typeMath
+      name: mi
+      value: y
+      expect:
+          renders:
+              ans: { checkWork: { state: unsubmitted } }
+              mi: { correctness: none }
 ```
 
 ### answer.submit-label: the check-work button says "Check Work", or "Submit Response" where correctness isn't shown
@@ -8292,6 +8845,14 @@ does (answer.max-attempts). The host's `maxNumAttempts` flag caps the button as 
 (answer.host-attempts); a container without check work keeps its own limit, and each answer in it
 is capped on its own. On the `<document>`, `documentWideCheckWork` is an older spelling of
 `sectionWideCheckWork`: it means the same, with a warning at it that it is deprecated.
+
+The container's button shows its credit as an answer's button shows the answer's (correct, incorrect,
+or partial with its percent), and the answers in it draw no button of their own. Each input of the
+answers in it is colored by the container's credit and submission, not its own answer's, where its
+answer colors its inputs (answer.color-correctness): an input whose answer is correct shows partial
+credit when another answer in the container is wrong, and once any response in the container
+changes, no input is colored. With `colorAnswersSeparately` on the container, each input is colored
+by its own answer's credit.
 
 ```yaml case
 name: a paragraph's check work submits the answers in it, and only those
@@ -8613,12 +9174,130 @@ steps:
               - { level: warning, marks: documentWideCheckWork, code: doenet-w0108 }
 ```
 
+```yaml case
+name: a section's check work colors each input by the section's credit
+doenetML: |
+    <section name="sec" sectionWideCheckWork>
+        <answer name="ans1"><mathInput name="mi1"/>x</answer>
+        <answer name="ans2"><mathInput name="mi2"/>a</answer>
+    </section>
+expect:
+    renders:
+        sec: { checkWork: { state: unsubmitted } }
+        ans1: { checkWork: null }
+        ans2: { checkWork: null }
+        mi1: { correctness: none }
+        mi2: { correctness: none }
+steps:
+    - do: submit
+      name: sec
+      expect:
+          renders:
+              sec: { checkWork: { state: incorrect } }
+              mi1: { correctness: incorrect }
+              mi2: { correctness: incorrect }
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - do: submit
+      name: sec
+      expect:
+          renders:
+              sec: { checkWork: { state: partial, percent: 50 } }
+              ans1: { checkWork: null }
+              ans2: { checkWork: null }
+              mi1: { correctness: partial }
+              mi2: { correctness: partial }
+          references:
+              - { ref: $ans1.creditAchieved, value: 1 }
+              - { ref: $ans2.creditAchieved, value: 0 }
+    - do: typeMath
+      name: mi2
+      value: b
+      expect:
+          renders:
+              sec: { checkWork: { state: unsubmitted } }
+              mi1: { correctness: none }
+              mi2: { correctness: none }
+expectedFailures:
+    cells:
+        ref: "#3877"
+        reason: "each input is colored by its own answer's credit and submission, not the section's"
+        fails:
+            - "after step 3 (submit): renders mi1: correctness"
+            - "after step 3 (submit): renders mi2: correctness"
+            - "after step 4 (typeMath): renders mi1: correctness"
+```
+
+```yaml case
+name: with colorAnswersSeparately, a section's check work colors each input by its own answer's credit
+doenetML: |
+    <section name="sec" sectionWideCheckWork colorAnswersSeparately>
+        <answer name="ans1"><mathInput name="mi1"/>x</answer>
+        <answer name="ans2"><mathInput name="mi2"/>a</answer>
+    </section>
+expect: {}
+steps:
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - do: submit
+      name: sec
+      expect:
+          renders:
+              sec: { checkWork: { state: partial, percent: 50 } }
+              mi1: { correctness: correct }
+              mi2: { correctness: incorrect }
+```
+
+```yaml case
+name: the document's check work colors each input by the document's credit, or by its answer's
+doenetML: |
+    <document name="doc" sectionWideCheckWork>
+        <answer name="ans1"><mathInput name="mi1"/>x</answer>
+        <answer name="ans2"><mathInput name="mi2"/>a</answer>
+    </document>
+expect: {}
+steps:
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - do: submit
+      name: doc
+      expect:
+          renders:
+              doc: { checkWork: { state: partial, percent: 50 } }
+              mi1: { correctness: partial }
+              mi2: { correctness: partial }
+    - do: load
+      doenetML: |
+          <document name="doc" sectionWideCheckWork colorAnswersSeparately>
+              <answer name="ans1"><mathInput name="mi1"/>x</answer>
+              <answer name="ans2"><mathInput name="mi2"/>a</answer>
+          </document>
+      expect: {}
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - do: submit
+      name: doc
+      expect:
+          renders:
+              doc: { checkWork: { state: partial, percent: 50 } }
+              mi1: { correctness: correct }
+              mi2: { correctness: incorrect }
+expectedFailures:
+    cells:
+        ref: "#3877"
+        reason: "each input is colored by its own answer's credit, not the document's"
+        fails:
+            - "after step 2 (submit): renders mi1: correctness"
+            - "after step 2 (submit): renders mi2: correctness"
+```
+
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it
 
 **Statement.** An answer counts as one part of the score of the container around it that
 aggregates, or of the document, weighted by its `weight`, 1 by default (ANSWERS-1.5): with weight
 2 it counts twice as much as an answer of weight 1. An answer of weight 0 counts for nothing: a
 container whose answers all weigh 0 has nothing to score, and full credit, whatever is submitted.
+A container's check work (answer.check-work) shows its weighted credit, so an answer of weight 0
+beside answers of positive weight counts for nothing there either: the button shows correct once
+every answer of positive weight is correct. Only when every answer in the container weighs 0 does
+its check work show the answers as if each counted the same, in its button and in its inputs'
+colors, so that it doesn't show correct for wrong answers; the container's own credit is still 1.
 
 ```yaml case
 name: an answer of weight 2 counts twice as much
@@ -8647,7 +9326,11 @@ expect: { shows: "1: [answer], 2: [answer] 0" }
 steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
     - { do: typeMath, name: a2, value: "999", expect: {} }
-    - { do: submit, name: p, expect: { shows: "1: [answer], 2: [answer] 1" } }
+    - do: submit
+      name: p
+      expect:
+          shows: "1: [answer], 2: [answer] 1"
+          renders: { p: { checkWork: { state: correct } } }
 ```
 
 ```yaml case
@@ -8662,4 +9345,76 @@ steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
     - { do: typeMath, name: a2, value: "999", expect: {} }
     - { do: submit, name: d, expect: { shows: "1: [answer], 2: [answer] 1 1" } }
+```
+
+```yaml case
+name: check work reports the answers as if they counted equally when every one weighs 0
+doenetML: |
+    <p name="p" sectionWideCheckWork>1: <answer name="a1" weight="0"><mathInput name="m1"/>1</answer>, 2: <answer name="a2" weight="0"><mathInput name="m2"/>2</answer></p>
+    <p>$p.creditAchieved</p>
+expect: { shows: "1: [answer], 2: [answer] 1" }
+steps:
+    - { do: typeMath, name: m1, value: "3", expect: {} }
+    - { do: typeMath, name: m2, value: "4", expect: {} }
+    - do: submit
+      name: p
+      expect:
+          shows: "1: [answer], 2: [answer] 1"
+          renders:
+              p: { checkWork: { state: incorrect } }
+              m1: { correctness: incorrect }
+              m2: { correctness: incorrect }
+    - { do: typeMath, name: m1, value: "1", expect: {} }
+    - do: submit
+      name: p
+      expect:
+          shows: "1: [answer], 2: [answer] 1"
+          renders:
+              p: { checkWork: { state: partial, percent: 50 } }
+              m1: { correctness: partial }
+              m2: { correctness: partial }
+    - { do: typeMath, name: m2, value: "2", expect: {} }
+    - do: submit
+      name: p
+      expect:
+          shows: "1: [answer], 2: [answer] 1"
+          renders:
+              p: { checkWork: { state: correct } }
+              m1: { correctness: correct }
+              m2: { correctness: correct }
+expectedFailures:
+    cells:
+        ref: "#3878"
+        reason: "the button shows Correct whatever is submitted, and each input is colored by its own answer's credit (#3877)"
+        fails:
+            - "after step 3 (submit): renders p: checkWork.state"
+            - "after step 5 (submit): renders p: checkWork.state"
+            - "after step 5 (submit): renders p: checkWork.percent"
+            - "after step 5 (submit): renders m1: correctness"
+            - "after step 5 (submit): renders m2: correctness"
+```
+
+```yaml case
+name: a document's check work reports a problem's answers that all weigh 0 as if they counted equally
+doenetML: |
+    <document name="d" sectionWideCheckWork>
+        <problem name="prob">1: <answer name="a1" weight="0">1</answer>, 2: <answer name="a2" weight="0">2</answer></problem>
+    </document>
+expect: { renders: { d: { checkWork: { state: unsubmitted } } } }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a2, value: "999", expect: {} }
+    - do: submit
+      name: d
+      expect:
+          renders: { d: { checkWork: { state: partial, percent: 50 } } }
+          references:
+              - { ref: $d.creditAchieved, value: 1 }
+expectedFailures:
+    cells:
+        ref: "#3878"
+        reason: "the button shows Correct whatever is submitted"
+        fails:
+            - "after step 3 (submit): renders d: checkWork.state"
+            - "after step 3 (submit): renders d: checkWork.percent"
 ```

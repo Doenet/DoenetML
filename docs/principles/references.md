@@ -375,6 +375,37 @@ expect:
         - { level: error, marks: $c, code: doenet-e0061 }
 ```
 
+```yaml case
+principle: NAMES-1.2
+name: a bare reference to a group, written before the group and the texts it reads, shows its content again, live
+doenetML: |
+    $g
+    <group name="g"><p name="ap">The animal $phrase.</p><group name="h"><p extend="$ap" name="ap2"/></group><group extend="$h" name="h2"/></group>
+    <text extend="$phrase1" name="phrase"/>
+    <text name="phrase1">is $article $animal</text>
+    <text name="article">$article1</text>
+    <text extend="$article2" name="article1"/>
+    <text name="article2">a</text>
+    <textInput name="animal" prefill="fox"/>
+expect:
+    shows: "The animal is a fox. The animal is a fox. The animal is a fox. The animal is a fox. The animal is a fox. The animal is a fox. is a fox is a fox a a a [fox]"
+steps:
+    - do: typeText
+      name: animal
+      value: beetle
+      expect:
+          shows: "The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. is a beetle is a beetle a a a [beetle]"
+expectedFailures:
+    cells:
+        ref: "#3868"
+        reason: "a bare $g of a group outside a container is refused: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-uncopyable-type at "$g"'
+```
+
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
 
 **Rule.** The two forms are built the same way, so they agree on every property and behave the
@@ -403,6 +434,39 @@ expect: { shows: x x + 1 x + 1 }
 name: the two forms show the source's display settings alike
 doenetML: <number name="n" displayDigits="2">3.14159</number><p>$n <number extend="$n"/></p>
 expect: { shows: 3.1 3.1 3.1 }
+```
+
+```yaml case
+name: an extend of a repeat, and of a paragraph holding it, follow its values
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <p name="p1"><repeatForSequence name="r" from="1" length="$n" valueName="v"><math simplify>$v^2</math></repeatForSequence></p>
+    <p><repeatForSequence extend="$r" /></p>
+    <p extend="$p1" />
+expect: { shows: "[0]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] 1, 4, 9 1, 4, 9 1, 4, 9" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a <repeatForSequence>, or of a paragraph holding one, is refused: error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
 ```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
@@ -1067,6 +1131,27 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: displayWithCommas written on an extend of a repeat replaces the source's
+doenetML: |
+    <p><repeatForSequence name="r" to="3" valueName="v"><number>$v</number></repeatForSequence></p>
+    <p><repeatForSequence extend="$r" displayWithCommas="false" /></p>
+expect: { shows: "1, 2, 3 123" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: an error, and the items keep their commas"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+    cells:
+        ref: "#3015"
+        reason: "an extend of a <repeatForSequence> is refused (cells-banned): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\"'
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
@@ -1567,6 +1652,147 @@ expectedFailures:
             - 'after the load: no error at "type=\"math\""'
 ```
 
+```yaml case
+principle: REFERENCES-1.10
+name: an extend of a repeat shows its iterations, reached through its own name
+doenetML: |
+    <repeat name="r" for="-10 5" valueName="n"><graph><repeat name="s" for="1 2" valueName="l"><point name="P">($l+$n, 0)</point></repeat></graph></repeat>
+    <repeat extend="$r" name="rc"/>
+expect:
+    shows: "[graph: point, point] [graph: point, point] [graph: point, point] [graph: point, point]"
+    references:
+        - { ref: "$rc[2].s[2].P", value: "(7,0)" }
+        - { ref: "$rc[1].s[1].P", value: "(-9,0)" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a repeat is cells-banned: an error box, and nothing is reached through it"
+        fails:
+            - "after the load: shows"
+            - "after the load: $rc[2].s[2].P is"
+            - "after the load: $rc[1].s[1].P is"
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r\" name=\"rc\"/>"'
+```
+
+```yaml case
+principle: REFERENCES-1.3
+name: an extend of a repeat and a reference to it follow it from no items
+doenetML: |
+    <setup><sequence name="s" from="$from" to="$to" length="$count"/></setup>
+    <p name="p1"><repeat name="r" for="$s" valueName="n"><math simplify>$n^2</math></repeat></p>
+    <mathInput name="from" prefill="1"/><mathInput name="to" prefill="2"/><mathInput name="count" prefill="0"/>
+    <p><repeat extend="$r" name="r2" /></p>
+    <p>$r2</p>
+    <p extend="$p1" />
+expect: { shows: "[1] [2] [0]" }
+steps:
+    - { do: typeMath, name: count, value: "1", expect: { shows: "1 [1] [2] [1] 1 1 1" } }
+    - { do: typeMath, name: count, value: "0", expect: { shows: "[1] [2] [0]" } }
+    - { do: typeMath, name: count, value: "2", expect: { shows: "1, 4 [1] [2] [2] 1, 4 1, 4 1, 4" } }
+    - { do: typeMath, name: to, value: "5", expect: { shows: "1, 25 [1] [5] [2] 1, 25 1, 25 1, 25" } }
+    - { do: typeMath, name: count, value: "3", expect: { shows: "1, 9, 25 [1] [5] [3] 1, 9, 25 1, 9, 25 1, 9, 25" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a repeat is cells-banned, and the extend of a <p> holding one uncopyable: error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+            - "after step 5 (typeMath): shows"
+            - 'after step 5 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+```
+
+```yaml case
+name: extends of two repeats that read each other follow them from no items
+doenetML: |
+    <setup><sequence name="s" from="1" to="2" length="$count"/></setup>
+    <graph><repeat name="r1" for="$s" valueName="n"><point name="P">(-$n, $n($r2[1].P.x))</point></repeat><repeat name="r2" for="$s" valueName="n"><point name="P">($n, $n($r1[1].P.x))</point></repeat></graph>
+    <mathInput name="count" prefill="0"/>
+    <graph><repeat name="c1" extend="$r1" /><repeat name="c2" extend="$r2" /></graph>
+expect: { shows: "[graph:] [0] [graph:]" }
+steps:
+    - do: typeMath
+      name: count
+      value: "2"
+      expect:
+          shows: "[graph: point, point, point, point] [2] [graph: point, point, point, point]"
+          references:
+              - { ref: "$r1[2].P", value: "(-2,2)" }
+              - { ref: "$r2[2].P", value: "(2,-2)" }
+              - { ref: "$c1[2].P", value: "(-2,2)" }
+              - { ref: "$c2[1].P", value: "(1,-1)" }
+    - { do: typeMath, name: count, value: "0", expect: { shows: "[graph:] [0] [graph:]" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a repeat is cells-banned: error boxes, and nothing is reached through them"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeat name=\"c1\" extend=\"$r1\" />"'
+            - 'after the load: unexpected error cells-banned at "<repeat name=\"c2\" extend=\"$r2\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"c1\" extend=\"$r1\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"c2\" extend=\"$r2\" />"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"c1\" extend=\"$r1\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"c2\" extend=\"$r2\" />"'
+            - "after step 1 (typeMath): $c1[2].P is"
+            - "after step 1 (typeMath): $c2[1].P is"
+```
+
+```yaml case
+principle: [COPIES-1.6, REFERENCES-2.4]
+name: an extend, a copy and a bare reference of a repeat follow the input its attributes read
+doenetML: |
+    <mathInput name="to" prefill="3"/>
+    <p><repeatForSequence from="1" to="$to" valueName="v" indexName="i" name="r"><number>$i$v</number></repeatForSequence></p>
+    <p><repeatForSequence extend="$r"/></p>
+    <p><repeatForSequence copy="$r"/></p>
+    <p>$r</p>
+expect: { shows: "[3] 1, 4, 9 1, 4, 9 1, 4, 9 1, 4, 9" }
+steps:
+    - do: typeMath
+      name: to
+      value: "4"
+      expect: { shows: "[4] 1, 4, 9, 16 1, 4, 9, 16 1, 4, 9, 16 1, 4, 9, 16" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend and a copy of a repeatForSequence are cells-banned, and $r is cells-uncopyable-type: three error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+```
+
+```yaml case
+name: children written inside an extend of a repeat are an error
+doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat extend="$r"><math>9</math></repeat></p>
+expect:
+    shows: "1, 2 ⟦e0057⟧"
+    diagnostics:
+        - { level: error, marks: <repeat extend="$r"><math>9</math></repeat>, code: doenet-e0057 }
+```
+
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
 **Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to
@@ -1650,6 +1876,62 @@ steps:
           references:
               - { ref: $P.coords, value: "(-5,6)" }
               - { ref: $g2.P.coords, value: "(-5,6)" }
+```
+
+```yaml case
+name: groups extended inside groups that are extended are reached through each extend's name, and follow their source
+doenetML: |
+    <textInput name="animal" prefill="fox"/>
+    <group name="g1">
+      <p name="ap">The $animal.</p>
+      <group name="g2">
+        <p name="bp">A $animal.</p>
+        <group name="g3"><p extend="$bp" name="bp2"/></group>
+        <group extend="$g3" name="g4"/>
+      </group>
+      <group extend="$g2" name="g5"/>
+    </group>
+    <group extend="$g1" name="g6"/>
+expect:
+    showsOf:
+        - { name: g4.bp2, shows: "A fox." }
+        - { name: g5.g4.bp2, shows: "A fox." }
+        - { name: g6.ap, shows: "The fox." }
+        - { name: g6.g5.bp, shows: "A fox." }
+        - { name: g6.g5.g4.bp2, shows: "A fox." }
+steps:
+    - do: typeText
+      name: animal
+      value: beetle
+      expect:
+          showsOf:
+              - { name: g4.bp2, shows: "A beetle." }
+              - { name: g5.g4.bp2, shows: "A beetle." }
+              - { name: g6.ap, shows: "The beetle." }
+              - { name: g6.g5.bp, shows: "A beetle." }
+              - { name: g6.g5.g4.bp2, shows: "A beetle." }
+```
+
+```yaml case
+name: an extend of a container holding a repeat shares its iterations' state
+doenetML: <p name="p"><repeatForSequence name="r" from="1" to="3"><math>x</math></repeatForSequence></p><p name="q" extend="$p" /><mathInput name="mi" bindValueTo="$q.r[3]" />
+expect: { shows: "x, x, x x, x, x [x]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "30"
+      expect: { shows: "x, x, 30 x, x, 30 [30]" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type, and $q.r[3] cells-unknown-prop: error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "<p name=\"q\" extend=\"$p\" />"'
+            - 'after the load: unexpected error cells-unknown-prop at "$q.r[3]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"q\"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$q.r[3]"'
 ```
 
 ---
@@ -2137,6 +2419,44 @@ steps:
     - do: click
       name: Q
       expect: { shows: "[graph] 1" }
+```
+
+```yaml case
+name: an extend of a container with a repeat of answers shares their state, its count too, through a reload
+doenetML: |
+    <div name="d1"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">2$v</answer></repeatForSequence></div>
+    <div name="d2" extend="$d1" />
+expect: { shows: "[1] [answer] [1] [answer]" }
+steps:
+    - do: typeMath
+      name: d1.r[1].ans
+      value: "2"
+      expect: { shows: "[1] [answer] [1] [answer]" }
+    - do: submit
+      name: d1.r[1].ans
+      expect: { references: [{ ref: "$d2.r[1].ans.creditAchieved", value: 1 }] }
+    - do: typeMath
+      name: d2.n
+      value: "2"
+      expect: { shows: "[2] [answer], [answer] [2] [answer], [answer]" }
+    - do: reload
+      expect:
+          shows: "[2] [answer], [answer] [2] [answer], [answer]"
+          references:
+              - { ref: "$d1.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$d2.r[1].ans.creditAchieved", value: 1 }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a container holding a <repeatForSequence> is refused (cells-uncopyable-type), so d2.n names nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
+            - "after step 2 (submit): $d2.r[1].ans.creditAchieved is"
+            - 'after step 2 (submit): unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
+            - 'after step 3 (typeMath): Error: "d2.n" does not resolve'
 ```
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value

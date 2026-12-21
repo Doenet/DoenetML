@@ -1,0 +1,636 @@
+/**
+ * The descriptions of how a submission's correctness is shown
+ * (`./correctness.ts`), on flat DAST written by hand in the form each core
+ * sends it, as the probe of both cores recorded it. The cases run them on
+ * both cores' own flat DAST.
+ */
+import { describe, expect, it } from "vitest";
+import type { HeadlessFlatDast } from "@doenet/utils";
+import { describeCorrectness, elementDrawn } from "./correctness";
+import { rendersDifferences } from "./graphics";
+
+/** A flat DAST of `elements`, each `[name, props, children ids]`, the
+ * first at the root; ids are places in the list. */
+function dast(
+    elements: [string, Record<string, unknown>, number[]?][],
+): HeadlessFlatDast {
+    return {
+        type: "root",
+        children: [{ id: 0, annotation: "original" }],
+        elements: elements.map(([name, props, children], id) => ({
+            type: "element",
+            name,
+            attributes: {},
+            children: (children ?? []).map((c) => ({
+                id: c,
+                annotation: "original",
+            })),
+            data: { id, props },
+        })),
+    } as unknown as HeadlessFlatDast;
+}
+
+/** The description of element `id` of `d`. */
+function described(d: HeadlessFlatDast, id: number) {
+    return describeCorrectness(d, (d.elements as any)[id]);
+}
+
+/** The JavaScript core's props for an answer or input, as sent. */
+const jsProps = {
+    showCheckWork: false,
+    justSubmitted: false,
+    creditAchieved: 0,
+    showCorrectness: true,
+    colorCorrectness: true,
+    numAttemptsLeft: null,
+    submitLabel: "Check Work",
+    disabled: false,
+};
+
+/** The cells core's props for an answer, as sent. */
+const cellsAnswer = {
+    justSubmitted: false,
+    creditAchieved: 0,
+    numAttemptsLeft: null,
+    submitLabel: "Check Work",
+    submitLabelNoCorrectness: "Submit Response",
+    numSubmissions: 0,
+    delegateCheckWork: true,
+    delegateCheckWorkToInput: true,
+    disabled: false,
+};
+
+describe("an answer's check-work button, on the JavaScript core", () => {
+    it("is drawn by the one input beside it, or by the answer itself", () => {
+        const byInput = dast([
+            ["document", {}, [1]],
+            ["answer", { ...jsProps }, [2]],
+            ["mathInput", { ...jsProps, showCheckWork: true }],
+        ]);
+        expect(described(byInput, 1)).toEqual({
+            kind: "answer",
+            checkWork: {
+                state: "unsubmitted",
+                label: "Check Work",
+                disabled: false,
+            },
+        });
+        const byAnswer = dast([
+            ["document", {}, [1]],
+            [
+                "answer",
+                {
+                    ...jsProps,
+                    showCheckWork: true,
+                    submitLabel: "Go",
+                },
+                [2],
+            ],
+            ["mathInput", { ...jsProps }],
+        ]);
+        expect(described(byAnswer, 1)).toMatchObject({
+            checkWork: { label: "Go" },
+        });
+        // In a container whose check work submits it: no button.
+        const none = dast([
+            ["document", {}, [1]],
+            ["answer", { ...jsProps }, [2]],
+            ["mathInput", { ...jsProps }],
+        ]);
+        expect(described(none, 1)).toEqual({
+            kind: "answer",
+            checkWork: null,
+        });
+    });
+
+    it("says correct, incorrect, or partial with its percent once just submitted, and submitted where correctness isn't shown", () => {
+        const button = (props: Record<string, unknown>) =>
+            described(
+                dast([
+                    ["document", {}, [1]],
+                    ["answer", { ...jsProps, showCheckWork: true, ...props }],
+                ]),
+                1,
+            );
+        expect(button({ creditAchieved: 1 })).toMatchObject({
+            checkWork: { state: "unsubmitted" },
+        });
+        expect(
+            button({ justSubmitted: true, creditAchieved: 1 }),
+        ).toMatchObject({ checkWork: { state: "correct" } });
+        expect(
+            button({ justSubmitted: true, creditAchieved: 0 }),
+        ).toMatchObject({ checkWork: { state: "incorrect" } });
+        expect(
+            button({ justSubmitted: true, creditAchieved: 0.666 }),
+        ).toMatchObject({ checkWork: { state: "partial", percent: 67 } });
+        expect(
+            button({
+                justSubmitted: true,
+                creditAchieved: 1,
+                showCorrectness: false,
+            }),
+        ).toMatchObject({ checkWork: { state: "submitted" } });
+        // The JavaScript renderer shows exactly 1 as correct and exactly 0
+        // as incorrect; any other credit is a percent.
+        expect(
+            button({ justSubmitted: true, creditAchieved: 2 }),
+        ).toMatchObject({ checkWork: { state: "partial", percent: 200 } });
+        // No attempts left: it shows the last result, disabled.
+        expect(button({ numAttemptsLeft: 0, creditAchieved: 0 })).toMatchObject(
+            {
+                checkWork: { state: "incorrect", disabled: true },
+            },
+        );
+        expect(button({ disabled: true })).toMatchObject({
+            checkWork: { state: "unsubmitted", disabled: true },
+        });
+    });
+});
+
+describe("a list input and a container known by what it sends, on the JavaScript core", () => {
+    it("describes a list math input as a mathInput, and finds the answer's button on it", () => {
+        const d = dast([
+            ["document", {}, [1]],
+            ["answer", { ...jsProps }, [2]],
+            [
+                "_mathListInput",
+                {
+                    ...jsProps,
+                    showCheckWork: true,
+                    justSubmitted: true,
+                    creditAchieved: 1,
+                },
+            ],
+        ]);
+        expect(described(d, 1)).toMatchObject({
+            checkWork: { state: "correct" },
+        });
+        expect(described(d, 2)).toEqual({
+            kind: "mathInput",
+            correctness: "correct",
+        });
+    });
+
+    it("describes a statement the cells core sends with no props as a container drawing no button", () => {
+        const d = dast([
+            ["document", {}, [1]],
+            ["statement", {}],
+        ]);
+        expect(described(d, 1)).toEqual({
+            kind: "statement",
+            checkWork: null,
+        });
+    });
+
+    it("describes any element that sends createSubmitAllButton as a container", () => {
+        const d = dast([
+            ["document", {}, [1]],
+            [
+                "statement",
+                {
+                    ...jsProps,
+                    showCheckWork: true,
+                    createSubmitAllButton: true,
+                },
+            ],
+        ]);
+        expect(described(d, 1)).toMatchObject({
+            kind: "statement",
+            checkWork: { state: "unsubmitted" },
+        });
+    });
+});
+
+describe("an answer's check-work button, on the cells core", () => {
+    const button = (props: Record<string, unknown>) =>
+        described(
+            dast([
+                ["document", {}, [1]],
+                ["answer", { ...cellsAnswer, ...props }, [2]],
+                ["mathInput", { creditAchieved: 0 }],
+            ]),
+            1,
+        );
+
+    it("is submitted once it has a submission and was just submitted", () => {
+        expect(button({ justSubmitted: true })).toMatchObject({
+            checkWork: { state: "unsubmitted" },
+        });
+        expect(
+            button({ justSubmitted: true, numSubmissions: 1 }),
+        ).toMatchObject({ checkWork: { state: "incorrect" } });
+        expect(
+            button({
+                justSubmitted: true,
+                numSubmissions: 1,
+                creditAchieved: 0.5,
+            }),
+        ).toMatchObject({ checkWork: { state: "partial", percent: 50 } });
+        expect(
+            button({
+                justSubmitted: false,
+                numSubmissions: 1,
+                creditAchieved: 1,
+            }),
+        ).toMatchObject({ checkWork: { state: "unsubmitted" } });
+    });
+
+    it("says submitted, with the other label, when the core sends showCorrectness false; a credit it doesn't send is 0", () => {
+        expect(
+            button({
+                justSubmitted: true,
+                numSubmissions: 1,
+                showCorrectness: false,
+                creditAchieved: undefined,
+            }),
+        ).toEqual({
+            kind: "answer",
+            checkWork: {
+                state: "submitted",
+                label: "Submit Response",
+                disabled: false,
+            },
+        });
+        expect(
+            button({
+                justSubmitted: true,
+                numSubmissions: 1,
+                creditAchieved: undefined,
+            }),
+        ).toMatchObject({ checkWork: { state: "incorrect" } });
+    });
+
+    it("draws none in a container whose check work submits it, and is disabled with no attempts left", () => {
+        expect(button({ delegateCheckWorkToInput: false })).toEqual({
+            kind: "answer",
+            checkWork: null,
+        });
+        expect(
+            button({
+                delegateCheckWork: false,
+                delegateCheckWorkToInput: false,
+            }),
+        ).toMatchObject({ checkWork: { state: "unsubmitted" } });
+        expect(button({ numAttemptsLeft: 0, numSubmissions: 1 })).toMatchObject(
+            {
+                checkWork: { state: "incorrect", disabled: true },
+            },
+        );
+    });
+});
+
+describe("an input's correctness", () => {
+    it("on the JavaScript core: by its own credit, when it colors and was just submitted", () => {
+        const input = (props: Record<string, unknown>) =>
+            described(
+                dast([
+                    ["document", {}, [1]],
+                    ["mathInput", { ...jsProps, ...props }],
+                ]),
+                1,
+            );
+        expect(input({ creditAchieved: 1 })).toEqual({
+            kind: "mathInput",
+            correctness: "none",
+        });
+        expect(input({ justSubmitted: true, creditAchieved: 1 })).toMatchObject(
+            { correctness: "correct" },
+        );
+        expect(
+            input({ justSubmitted: true, creditAchieved: 0.5 }),
+        ).toMatchObject({ correctness: "partial" });
+        expect(input({ justSubmitted: true, creditAchieved: 0 })).toMatchObject(
+            { correctness: "incorrect" },
+        );
+        expect(input({ justSubmitted: true, creditAchieved: 2 })).toMatchObject(
+            { correctness: "partial" },
+        );
+        expect(
+            input({
+                justSubmitted: true,
+                creditAchieved: 1,
+                colorCorrectness: false,
+            }),
+        ).toMatchObject({ correctness: "none" });
+        expect(input({ numAttemptsLeft: 0, creditAchieved: 0 })).toMatchObject({
+            correctness: "incorrect",
+        });
+    });
+
+    it("on the cells core: by its credit, while the answer around it was just submitted; none outside an answer", () => {
+        const around = (answer: Record<string, unknown>, credit: unknown) =>
+            described(
+                dast([
+                    ["document", {}, [1]],
+                    ["answer", { ...cellsAnswer, ...answer }, [2]],
+                    ["textInput", { creditAchieved: credit }],
+                ]),
+                2,
+            );
+        expect(around({}, 1)).toEqual({
+            kind: "textInput",
+            correctness: "none",
+        });
+        expect(
+            around({ justSubmitted: true, numSubmissions: 1 }, 1),
+        ).toMatchObject({ correctness: "correct" });
+        expect(
+            around({ justSubmitted: true, numSubmissions: 1 }, 0.5),
+        ).toMatchObject({ correctness: "partial" });
+        expect(
+            around({ justSubmitted: true, numSubmissions: 1 }, 0),
+        ).toMatchObject({ correctness: "incorrect" });
+        // The prototype's renderer: 1 or more is correct.
+        expect(
+            around({ justSubmitted: true, numSubmissions: 1 }, 2),
+        ).toMatchObject({ correctness: "correct" });
+        // Credit held back (the host's showCorrectness flag).
+        expect(
+            around({ justSubmitted: true, numSubmissions: 1 }, undefined),
+        ).toMatchObject({ correctness: "none" });
+        // An input outside the answer, which names it in forAnswer.
+        const outside = dast([
+            ["document", {}, [1, 2]],
+            ["mathInput", { creditAchieved: 1 }],
+            [
+                "answer",
+                { ...cellsAnswer, justSubmitted: true, numSubmissions: 1 },
+            ],
+        ]);
+        expect(described(outside, 1)).toMatchObject({ correctness: "none" });
+    });
+});
+
+describe("a container's check work and title", () => {
+    it("on the JavaScript core: its creditAchievedForCheckWork when it sends one", () => {
+        const p = (props: Record<string, unknown>) =>
+            described(
+                dast([
+                    ["document", {}, [1]],
+                    [
+                        "p",
+                        {
+                            ...jsProps,
+                            showCheckWork: true,
+                            createSubmitAllButton: true,
+                            ...props,
+                        },
+                    ],
+                ]),
+                1,
+            );
+        expect(
+            p({
+                justSubmitted: true,
+                creditAchieved: 1,
+                creditAchievedForCheckWork: 0.5,
+            }),
+        ).toMatchObject({
+            kind: "p",
+            checkWork: { state: "partial", percent: 50 },
+        });
+        expect(
+            p({
+                justSubmitted: true,
+                creditAchieved: 0.5,
+                creditAchievedForCheckWork: null,
+            }),
+        ).toMatchObject({ checkWork: { state: "partial", percent: 50 } });
+        expect(p({ showCheckWork: false })).toMatchObject({
+            checkWork: null,
+        });
+    });
+
+    it("on the cells core: a button where it sends createSubmitAllButton, submitted once just submitted with a submission", () => {
+        const section = (props: Record<string, unknown>) =>
+            described(
+                dast([
+                    ["document", {}, [1]],
+                    [
+                        "division",
+                        {
+                            justSubmitted: false,
+                            creditAchieved: 0,
+                            numAttemptsLeft: null,
+                            submitLabel: "Check Work",
+                            submitLabelNoCorrectness: "Submit Response",
+                            numSubmissions: 0,
+                            createSubmitAllButton: true,
+                            boxed: false,
+                            collapsible: false,
+                            ...props,
+                        },
+                    ],
+                ]),
+                1,
+            );
+        expect(section({})).toEqual({
+            kind: "division",
+            checkWork: {
+                state: "unsubmitted",
+                label: "Check Work",
+                disabled: false,
+            },
+        });
+        expect(
+            section({
+                justSubmitted: true,
+                numSubmissions: 1,
+                creditAchieved: 1,
+            }),
+        ).toMatchObject({ checkWork: { state: "correct" } });
+        expect(section({ createSubmitAllButton: undefined })).toMatchObject({
+            checkWork: null,
+        });
+    });
+
+    it("describes each sectioning element as a division, under its own name on the JavaScript core", () => {
+        for (const name of [
+            "problem",
+            "subsection",
+            "exercise",
+            "definition",
+            "part",
+            "problems",
+            "division",
+        ]) {
+            expect(
+                described(
+                    dast([
+                        ["document", {}, [1]],
+                        [
+                            name,
+                            {
+                                ...jsProps,
+                                showCheckWork: true,
+                                createSubmitAllButton: true,
+                            },
+                        ],
+                    ]),
+                    1,
+                ),
+            ).toMatchObject({
+                kind: "division",
+                checkWork: { state: "unsubmitted" },
+            });
+        }
+    });
+
+    it("on the cells core: a container's button is disabled with no attempts left", () => {
+        expect(
+            described(
+                dast([
+                    ["document", {}, [1]],
+                    [
+                        "division",
+                        {
+                            justSubmitted: true,
+                            numSubmissions: 1,
+                            creditAchieved: 0,
+                            numAttemptsLeft: 0,
+                            createSubmitAllButton: true,
+                        },
+                    ],
+                ]),
+                1,
+            ),
+        ).toMatchObject({
+            checkWork: { state: "incorrect", disabled: true },
+        });
+    });
+
+    it("has a title color only when boxed or collapsible", () => {
+        const section = (props: Record<string, unknown>) =>
+            described(
+                dast([
+                    ["document", {}, [1]],
+                    [
+                        "division",
+                        {
+                            ...jsProps,
+                            titleColor: "var(--lightGreen)",
+                            titleColorDarkMode: "#1a5e20",
+                            ...props,
+                        },
+                    ],
+                ]),
+                1,
+            );
+        expect(section({ boxed: true })).toMatchObject({
+            titleColor: "var(--lightGreen)",
+            titleColorDarkMode: "#1a5e20",
+        });
+        expect(section({ collapsible: true })).toMatchObject({
+            titleColor: "var(--lightGreen)",
+        });
+        expect(section({ boxed: false })).not.toHaveProperty("titleColor");
+    });
+
+    it("describes none of what shows no correctness", () => {
+        const d = dast([
+            ["document", {}, [1]],
+            ["text", { value: "hi" }],
+        ]);
+        expect(described(d, 1)).toBe(null);
+    });
+});
+
+describe("elementDrawn", () => {
+    it("finds an element anywhere, but not inside something hidden", () => {
+        const d = dast([
+            ["document", {}, [1, 3]],
+            ["division", {}, [2]],
+            ["answer", {}],
+            ["division", { hidden: true }, [4]],
+            ["answer", {}],
+        ]);
+        expect(elementDrawn(d, 2)?.name).toBe("answer");
+        expect(elementDrawn(d, 4)).toBe(null);
+        expect(elementDrawn(d, 9)).toBe(null);
+    });
+});
+
+describe("rendersDifferences of a correctness description", () => {
+    const answer = {
+        kind: "answer",
+        checkWork: {
+            state: "partial" as const,
+            percent: 50,
+            label: "Check Work",
+            disabled: false,
+        },
+    };
+
+    it("compares the fields of checkWork named, and says when there is no button or one was expected none", () => {
+        expect(
+            rendersDifferences({ checkWork: { state: "partial" } }, answer),
+        ).toEqual([]);
+        expect(
+            rendersDifferences(
+                { checkWork: { state: "correct", percent: 40 } },
+                answer,
+            ),
+        ).toEqual([
+            'checkWork.state is "partial", expected "correct"',
+            "checkWork.percent is 50, expected 40",
+        ]);
+        expect(rendersDifferences({ checkWork: null }, answer)).toEqual([
+            "it draws a check-work button (partial), expected none",
+        ]);
+        expect(
+            rendersDifferences(
+                { checkWork: { state: "unsubmitted" } },
+                { kind: "answer", checkWork: null },
+            ),
+        ).toEqual(["it draws no check-work button"]);
+        expect(
+            rendersDifferences(
+                { checkWork: { percent: 100 } },
+                {
+                    kind: "answer",
+                    checkWork: {
+                        state: "correct",
+                        label: "Check Work",
+                        disabled: false,
+                    },
+                },
+            ),
+        ).toEqual([
+            "checkWork.percent: it shows no percent (correct), expected 100",
+        ]);
+    });
+
+    it("compares an input's correctness, a title's color without case, and says when a title isn't in a bar", () => {
+        expect(
+            rendersDifferences(
+                { correctness: "correct" },
+                { kind: "mathInput", correctness: "none" },
+            ),
+        ).toEqual(['correctness is "none", expected "correct"']);
+        expect(
+            rendersDifferences(
+                { titleColor: "#1A5E20" },
+                {
+                    kind: "division",
+                    checkWork: null,
+                    titleColor: "#1a5e20",
+                },
+            ),
+        ).toEqual([]);
+        expect(
+            rendersDifferences(
+                { titleColor: "var(--lightGreen)" },
+                { kind: "division", checkWork: null },
+            ),
+        ).toEqual([
+            "its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no titleColor",
+        ]);
+        expect(
+            rendersDifferences(
+                { checkWork: null },
+                { kind: "mathInput", correctness: "none" },
+            ),
+        ).toEqual(["it is drawn as a mathInput, which has no checkWork"]);
+    });
+});

@@ -40,10 +40,14 @@ import {
 } from "./docHeadings";
 import type { PrincipleId } from "./registry";
 import {
+    BOOLEAN_LIST_FIELDS,
+    CHECK_WORK_FIELDS,
     COORDINATE_FIELDS,
+    POINT_LIST_FIELDS,
     RENDERS_FIELDS,
     RENDERS_STYLE_FIELDS,
 } from "./graphics";
+import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 
 type Level = "error" | "warning" | "info";
@@ -183,6 +187,34 @@ const CORE_NAMES = new Set(["js", "cells"]);
 const EXPECTED_FAILURE_KEYS = new Set(["ref", "reason", "fails"]);
 const SHOWS_OF_KEYS = new Set(["name", "shows"]);
 
+/** Each `«≠name»` whose `«name»` the case doesn't write before it, in the
+ * order the checks are made: after the load, then after each step; in each,
+ * `shows`, then `showsOf` in order. */
+function differsProblems(expectations: [string, any][]): string[] {
+    const problems: string[] = [];
+    const written = new Set<string>();
+    for (const [where, e] of expectations) {
+        const texts = [
+            e?.shows,
+            ...(Array.isArray(e?.showsOf) ? e.showsOf : []).map(
+                (s: any) => s?.shows,
+            ),
+        ].filter((t): t is string => typeof t === "string");
+        // Whitespace aside, as the runner reads a check (`canonicalShows`).
+        for (const text of texts.map((t) => t.replace(/\s+/g, ""))) {
+            for (const [, differs, name] of text.matchAll(/«(≠?)(\w+)»/gu)) {
+                if (!differs) written.add(name);
+                else if (!written.has(name)) {
+                    problems.push(
+                        `${where}: «≠${name}» names «${name}», which nothing before it binds`,
+                    );
+                }
+            }
+        }
+    }
+    return problems;
+}
+
 /** What is wrong with a case's form, as sentences; none when it is
  * well formed. */
 export function caseProblems(c: any): string[] {
@@ -254,6 +286,7 @@ export function caseProblems(c: any): string[] {
         }
         expectations.push([`step ${i + 1}'s expect`, step?.expect]);
     }
+    problems.push(...differsProblems(expectations));
     for (const [where, e] of expectations) {
         if (typeof e !== "object" || e === null || Array.isArray(e)) {
             problems.push(`${where} is not a mapping`);
@@ -434,6 +467,33 @@ function isMapping(x: unknown): x is Record<string, unknown> {
     return typeof x === "object" && x !== null && !Array.isArray(x);
 }
 
+/** What is wrong with a `renders` check's `checkWork`, each the end of a
+ * sentence: it is `null` (no button) or a mapping of its fields. */
+function checkWorkProblems(value: unknown): string[] {
+    if (value === null) return [];
+    if (!isMapping(value)) return [" is not a mapping or null"];
+    const problems: string[] = [];
+    for (const [key, v] of Object.entries(value)) {
+        if (!CHECK_WORK_FIELDS.has(key)) {
+            problems.push(`: unknown field "${key}"`);
+        } else if (
+            key === "state" &&
+            !(typeof v === "string" && CHECK_WORK_STATES.has(v))
+        ) {
+            problems.push(
+                `.state is not one of ${[...CHECK_WORK_STATES].join(", ")}`,
+            );
+        } else if (key === "percent" && typeof v !== "number") {
+            problems.push(".percent is not a number");
+        } else if (key === "label" && typeof v !== "string") {
+            problems.push(".label is not a text");
+        } else if (key === "disabled" && typeof v !== "boolean") {
+            problems.push(".disabled is not a boolean");
+        }
+    }
+    return problems;
+}
+
 /** What is wrong with a `renders` check's form, as sentences. */
 function rendersProblems(renders: unknown, where: string): string[] {
     if (!isMapping(renders)) {
@@ -473,6 +533,50 @@ function rendersProblems(renders: unknown, where: string): string[] {
             ) {
                 problems.push(
                     `${where}: renders ${name}: ${field} is not a list of numbers`,
+                );
+            } else if (
+                POINT_LIST_FIELDS.has(field) &&
+                !(
+                    Array.isArray(value) &&
+                    value.every(
+                        (p) =>
+                            Array.isArray(p) &&
+                            p.every((c) => typeof c === "number" || c === null),
+                    )
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: ${field} is not a list of points, each a list of numbers`,
+                );
+            } else if (field === "checkWork") {
+                problems.push(
+                    ...checkWorkProblems(value).map(
+                        (p) => `${where}: renders ${name}: checkWork${p}`,
+                    ),
+                );
+            } else if (
+                field === "correctness" &&
+                !(typeof value === "string" && INPUT_CORRECTNESS.has(value))
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: correctness is not one of ${[...INPUT_CORRECTNESS].join(", ")}`,
+                );
+            } else if (
+                field === "radius" &&
+                !(typeof value === "number" || value === null)
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: radius is not a number`,
+                );
+            } else if (
+                BOOLEAN_LIST_FIELDS.has(field) &&
+                !(
+                    Array.isArray(value) &&
+                    value.every((b) => typeof b === "boolean")
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: ${field} is not a list of booleans`,
                 );
             }
         }

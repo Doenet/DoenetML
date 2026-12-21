@@ -12,8 +12,9 @@
  * the same function for both cores), the diagnostics (`getDiagnostics`,
  * each marked by its source position), what one drawn component shows
  * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
- * one component drawn in a graph renders (`renders`: its element's props,
- * described the same way for every core by `./graphics.ts`), and what a
+ * one component renders (`renders`: its element's props, described the
+ * same way for every core, by `./graphics.ts` in a graph and by
+ * `./correctness.ts` outside one), and what a
  * reference is, written where the document doesn't have it: each reference
  * check is declared to the core at the load (`references`) and read with
  * `showReference`, its value compared by `./values.ts`. A reload saves the state
@@ -34,8 +35,9 @@ import type {
     HeadlessFlatDast,
 } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
-import { shows, showsMatch, showsOf } from "./shows";
+import { shows, showsMatch, showsOf, UnboundDiffers } from "./shows";
 import {
+    aKind,
     describe as describeDrawn,
     elementInGraph,
     rendersDifferences,
@@ -46,6 +48,7 @@ import {
     type ReferenceSite,
 } from "./referenceChecks";
 import { describeMade, describeValue, valueMatches } from "./values";
+import { describeCorrectness, elementDrawn } from "./correctness";
 import type {
     Case,
     DragPart,
@@ -481,9 +484,22 @@ async function check(
     bound: Map<string, string>,
 ): Promise<string[]> {
     const failures: string[] = [];
+    // Whether `got` shows `expected`; a `«≠a»` whose `«a»` isn't bound,
+    // since the check that binds it failed, is a failure of its own.
+    function matches(expected: string, got: string, what: string): boolean {
+        try {
+            return showsMatch(expected, got, bound);
+        } catch (e) {
+            if (!(e instanceof UnboundDiffers)) throw e;
+            failures.push(
+                `${when}: ${what} ${JSON.stringify(got)}: «≠${e.name}» can't be checked, since the check that binds «${e.name}» failed`,
+            );
+            return true;
+        }
+    }
     if (expectation.shows !== undefined) {
         const got = shows(await core.getFlatDast());
-        if (!showsMatch(expectation.shows, got, bound)) {
+        if (!matches(expectation.shows, got, "shows")) {
             failures.push(
                 `${when}: shows ${JSON.stringify(got)}, expected ${JSON.stringify(expectation.shows)}`,
             );
@@ -506,15 +522,16 @@ async function check(
                 failures.push(
                     `${when}: showsOf ${s.name}: no element is drawn for it (it is in a <setup>, hidden or inside something hidden, or it draws only its children, as a <group> does), so it shows nothing to check`,
                 );
-            } else if (!showsMatch(s.shows, got, bound)) {
+            } else if (!matches(s.shows, got, `${s.name} shows`)) {
                 failures.push(
                     `${when}: ${s.name} shows ${JSON.stringify(got)}, expected ${JSON.stringify(s.shows)}`,
                 );
             }
         }
     }
-    // What one component drawn in a graph renders: the fields of its
-    // description (`./graphics.ts`) the case names.
+    // What one component renders: drawn in a graph, the fields of its
+    // description (`./graphics.ts`) the case names; outside one, of how it
+    // shows a submission's correctness (`./correctness.ts`).
     if (expectation.renders !== undefined) {
         const flatDast = await core.getFlatDast();
         for (const [name, want] of Object.entries(expectation.renders)) {
@@ -526,20 +543,25 @@ async function check(
                 );
                 continue;
             }
-            const element = elementInGraph(
-                flatDast,
-                resolved.component.componentIdx,
-            );
-            if (element === null) {
+            const idx = resolved.component.componentIdx;
+            const element = elementInGraph(flatDast, idx);
+            // Outside a graph, how it shows a submission's correctness.
+            const outside =
+                element === null ? elementDrawn(flatDast, idx) : null;
+            const described = element
+                ? describeDrawn(element)
+                : outside
+                  ? describeCorrectness(flatDast, outside)
+                  : null;
+            if (described === null) {
                 failures.push(
-                    `${when}: renders ${name}: it is not drawn in a graph (it is hidden, or not in a graph)`,
+                    outside
+                        ? `${when}: renders ${name}: it is drawn as ${aKind(outside.name)} outside a graph, which has no description yet`
+                        : `${when}: renders ${name}: it is not drawn (it is hidden, or inside something hidden)`,
                 );
                 continue;
             }
-            for (const difference of rendersDifferences(
-                want,
-                describeDrawn(element),
-            )) {
+            for (const difference of rendersDifferences(want, described)) {
                 failures.push(`${when}: renders ${name}: ${difference}`);
             }
         }

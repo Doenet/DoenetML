@@ -20,6 +20,11 @@ console_error_panic_hook = "0.1"
 # purpose (ADR 0114, proposed in #3117), so only the test build
 # (`pkg-test/`, built by `scripts/build-wasm.mjs`) turns it on.
 test-trap = []
+# The heap's live bytes (`live_heap_bytes`) and a deliberate leak
+# (`leak_for_test`), for the long-session memory check's leak check
+# (`scripts/wasm-memory.mjs`): the default allocator, counted. Only the
+# test build (`pkg-test/`) turns it on.
+alloc-count = []
 
 [dev-dependencies]
 # The binding's own test parses DoenetML through the core's test helpers.

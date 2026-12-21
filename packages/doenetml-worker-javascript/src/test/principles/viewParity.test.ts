@@ -63,6 +63,36 @@ const COMPARED_AT_LEAST = 2856;
  */
 const ALLOWED: Map<string, NamedFailure> = new Map([
     [
+        "principles/choices.md: a selectRandomNumbers in an iteration keeps its values when the iteration is removed and made again",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused repeat's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /5",
+                "after step 2 (typeMath), its diff: /5",
+                "after step 3 (typeMath), its diff: /5",
+                "after step 4 (typeMath), its diff: /5",
+                "after step 5 (typeMath), its diff: /5",
+                "after step 6 (typeMath), its diff: /5",
+            ],
+        },
+    ],
+    [
+        "principles/choices.md: a sampler in an iteration that reads nothing keeps its draw when the iteration is removed and made again",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused repeat's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /5",
+                "after step 2 (typeMath), its diff: /5",
+                "after step 3 (typeMath), its diff: /5",
+                "after step 4 (typeMath), its diff: /5",
+                "after step 5 (typeMath), its diff: /5",
+                "after step 6 (typeMath), its diff: /5",
+            ],
+        },
+    ],
+    [
         "tags/answer.md: a list of points from a repeat, however many, each point a part",
         {
             ref: "#3739",
@@ -80,6 +110,136 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
                 "after step 4 (typeMath), its diff: /11",
                 "after step 7 (typeMath), its diff: /11",
                 "after step 10 (typeMath), its diff: /11",
+            ],
+        },
+    ],
+    [
+        "principles/lists.md: numItems follows the number of items as it changes",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: ["after step 1 (typeMath), its diff: /13"],
+        },
+    ],
+    [
+        "principles/placement.md: an extend of a group, and an extend of that, show its repeat's items as their number changes, from none",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: ["after step 3 (typeMath), its diff: /8"],
+        },
+    ],
+    [
+        "tags/collect.md: a collect follows a repeat's count, and a repeat over it, and a collect of that",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /13",
+                "after step 3 (typeMath), its diff: /13",
+            ],
+        },
+    ],
+    [
+        "principles/references.md: an extend of a repeat and a reference to it follow it from no items",
+        {
+            ref: "#3739",
+            reason: "the bridge sends a refused tag's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 3 (typeMath), its diff: /9",
+                "after step 5 (typeMath), its diff: /9",
+            ],
+        },
+    ],
+    [
+        "tags/collect.md: a maxNumber from an input is followed as it and the count change",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 2 (typeMath), its diff: /9",
+                "after step 4 (typeMath), its diff: /9",
+            ],
+        },
+    ],
+    [
+        "principles/references.md: extends of two repeats that read each other follow them from no items",
+        {
+            ref: "#3739",
+            reason: "the bridge sends a refused tag's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /8",
+                "after step 2 (typeMath), its diff: /8",
+            ],
+        },
+    ],
+    [
+        "principles/references.md: an extend, a copy and a bare reference of a repeat follow the input its attributes read",
+        {
+            ref: "#3739",
+            reason: "the bridge sends a refused tag's error element again in a step's diff; the view doesn't",
+            fails: ["after step 1 (typeMath), its diff: /8"],
+        },
+    ],
+    [
+        "principles/repeats.md: an extend of an iteration is blank while it is withheld, and follows it back",
+        {
+            ref: "#3739",
+            reason: "the bridge sends a refused tag's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /10",
+                "after step 2 (typeMath), its diff: /10",
+            ],
+        },
+    ],
+    [
+        "tags/repeat.md: the iterations follow a for whose lists change length",
+        {
+            ref: "#3739",
+            reason: "the bridge sends a refused tag's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /9",
+                "after step 2 (typeMath), its diff: /9",
+                "after step 3 (typeMath), its diff: /9",
+            ],
+        },
+    ],
+    [
+        "tags/collect.md: a collect follows what it collects as it changes",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /17",
+                "after step 2 (typeMath), its diff: /17",
+                "after step 3 (typeMath), its diff: /17",
+            ],
+        },
+    ],
+    [
+        "tags/repeat.md: a group holding a repeat gives its iterations as items, as they change",
+        {
+            ref: "#3739",
+            reason: "the bridge sends a refused tag's error element again in a step's diff; the view doesn't",
+            fails: ["after step 1 (typeMath), its diff: /7"],
+        },
+    ],
+    [
+        "principles/copies.md: a copy of a repeat of answers has answers of its own, and reads the same values",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused copy's error element again in a step's diff; the view doesn't",
+            fails: ["after step 3 (typeMath), its diff: /5"],
+        },
+    ],
+    [
+        "principles/references.md: an extend of a repeat, and of a paragraph holding it, follow its values",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused extend's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /5",
+                "after step 2 (typeMath), its diff: /5",
             ],
         },
     ],

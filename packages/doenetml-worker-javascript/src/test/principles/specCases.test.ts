@@ -507,6 +507,43 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("refuses a «≠a» whose «a» nothing before it writes", () => {
+        const problems = (c: Record<string, unknown>) =>
+            caseProblems({ name: "x", doenetML: "", ...c });
+        expect(
+            problems({
+                expect: { shows: "«a»" },
+                steps: [
+                    {
+                        do: "load",
+                        variant: 2,
+                        expect: { showsOf: [{ name: "p", shows: "«≠a»" }] },
+                    },
+                ],
+            }),
+        ).eqls([]);
+        expect(problems({ expect: { shows: "«a» |«≠a»|" } })).eqls([]);
+        // Whitespace aside, as the runner reads it.
+        expect(problems({ expect: { shows: "«a » |«≠ a»|" } })).eqls([]);
+        expect(problems({ expect: { shows: "«≠ a»" } })).eqls([
+            "expect: «≠a» names «a», which nothing before it binds",
+        ]);
+        expect(
+            problems({
+                expect: { shows: "«≠a»" },
+                steps: [{ do: "load", expect: { shows: "«a»" } }],
+            }),
+        ).eqls(["expect: «≠a» names «a», which nothing before it binds"]);
+        expect(
+            problems({
+                expect: { shows: "«b»" },
+                steps: [{ do: "load", expect: { shows: "«≠a» «a»" } }],
+            }),
+        ).eqls([
+            "step 1's expect: «≠a» names «a», which nothing before it binds",
+        ]);
+    });
+
     it("checks the form of renders", () => {
         const problems = (renders: unknown) =>
             caseProblems({ name: "x", doenetML: "", expect: { renders } });
@@ -542,6 +579,37 @@ describe("Spec-file cases", () => {
         ]);
         expect(problems({ P: { style: "red" } })).eqls([
             "expect: renders P: style is not a mapping",
+        ]);
+        expect(
+            problems({
+                s: {
+                    endpoints: [
+                        [1, 2],
+                        [3, null],
+                    ],
+                    center: [0, 0],
+                    radius: 2,
+                    verticesMovable: [true, false],
+                    style: { fillColor: "red", lineStyle: "dashed" },
+                },
+            }),
+        ).eqls([]);
+        expect(
+            problems({
+                s: {
+                    endpoints: [1, 2],
+                    vertices: [[1, "a"]],
+                    center: [[0, 0]],
+                    verticesMovable: true,
+                    radius: "3",
+                },
+            }),
+        ).eqls([
+            "expect: renders s: endpoints is not a list of points, each a list of numbers",
+            "expect: renders s: vertices is not a list of points, each a list of numbers",
+            "expect: renders s: center is not a list of numbers",
+            "expect: renders s: verticesMovable is not a list of booleans",
+            "expect: renders s: radius is not a number",
         ]);
     });
 

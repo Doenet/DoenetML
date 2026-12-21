@@ -209,6 +209,42 @@ expectedFailures:
             - 'after the load: renders v: tailMovable is'
 ```
 
+```yaml case
+name: a fixed ray and a fixed circle are drawn as not movable, and the circle can't be dragged
+doenetML: |
+    <graph>
+      <ray name="r" fixed endpoint="(1,2)" through="(3,5)"/>
+      <circle name="c" fixed center="(1,2)" radius="3"/>
+      <circle name="free" center="(0,0)" radius="1"/>
+    </graph>
+expect:
+    shows: "[graph: ray, circle, circle]"
+    renders:
+        r: { endpoint: [1, 2], through: [3, 5], movable: false }
+        c: { center: [1, 2], radius: 3, movable: false }
+        free: { center: [0, 0], radius: 1, movable: true }
+steps:
+    - do: drag
+      name: c
+      to: [5, 5]
+      expect:
+          renders:
+              c: { center: [1, 2], radius: 3 }
+    - do: drag
+      name: free
+      to: [4, 4]
+      expect:
+          renders:
+              free: { center: [4, 4], radius: 1 }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "fixed isn't sent for a ray or a circle, so they are drawn movable; the drag is refused"
+        fails:
+            - "after the load: renders r: movable is true, expected false"
+            - "after the load: renders c: movable is true, expected false"
+```
+
 ### INHERITANCE-1.2: `fixLocation`: it can't move, by a drag or by any other change
 
 **Rule.** `fixLocation` is `fixed` for an object's location only (INHERITANCE-2.1): no drag and no
@@ -312,6 +348,101 @@ steps:
       name: mi
       value: "8"
       expect: { shows: "[8] [8] 8" }
+```
+
+```yaml case
+name: a graph with fixLocation holds an iteration's point against a drag and a bound input
+doenetML: |
+    <list name="ns">1 2 3</list>
+    <graph fixLocation><repeatForSequence name="r" from="1" to="3" indexName="i"><point name="P">($ns[$i], 1)</point></repeatForSequence></graph>
+    <mathInput name="mi" bindValueTo="$r[2]" />
+    <graph><point name="free">(0, 0)</point></graph>
+expect:
+    shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+    renders:
+        r[1].P: { coords: [1, 1], movable: false }
+steps:
+    - do: drag
+      name: r[1].P
+      to: [-1, -2]
+      expect:
+          shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+          renders:
+              r[1].P: { coords: [1, 1] }
+    - do: typeMath
+      name: mi
+      value: "(9,9)"
+      expect:
+          shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+    - do: drag
+      name: free
+      to: [5, 6]
+      expect:
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+          renders:
+              free: { coords: [5, 6] }
+expectedFailures:
+    js:
+        ref: "#3809, #3178"
+        reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it; no warning at the binding"
+        fails:
+            - "after the load: renders r[1].P: it does not resolve"
+            - 'after step 1 (drag): Error: "r[1].P" does not resolve'
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+    cells:
+        ref: "#3818, #3178"
+        reason: "$ns[$i] of an untyped list reads entry i-1: the first point is at (0, 1); no warning at the binding"
+        fails:
+            - "after the load: renders r[1].P: coords"
+            - "after step 1 (drag): renders r[1].P: coords"
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+            - 'after step 1 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+            - 'after step 3 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+```
+
+```yaml case
+name: a line with fixLocation can't be dragged; it and a polyline with fixLocation are drawn with no part movable
+doenetML: |
+    <graph>
+      <line name="l" fixLocation through="(1,2) (3,5)"/>
+      <polyline name="pl" fixLocation vertices="(0,0) (3,0) (1,2)"/>
+      <line name="free" through="(0,0) (1,1)"/>
+    </graph>
+expect:
+    shows: "[graph: line, polyline, line]"
+    renders:
+        l: { points: [[1, 2], [3, 5]], movable: false }
+        pl: { vertices: [[0, 0], [3, 0], [1, 2]], movable: false, verticesMovable: [false, false, false] }
+        free: { movable: true }
+steps:
+    - do: drag
+      name: l
+      to: [[2, 2], [4, 5]]
+      expect:
+          renders:
+              l: { points: [[1, 2], [3, 5]] }
+    - do: drag
+      name: free
+      to: [[1, 0], [2, 1]]
+      expect:
+          renders:
+              free: { points: [[1, 0], [2, 1]] }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "fixLocation isn't sent for a line or a polyline, so they are drawn movable; the drag is refused"
+        fails:
+            - "after the load: renders l: movable is true, expected false"
+            - "after the load: renders pl: movable is true, expected false"
+            - "after the load: renders pl: verticesMovable is [true,true,true], expected [false,false,false]"
 ```
 
 ### INHERITANCE-2.1: what counts as a component's location
@@ -472,6 +603,37 @@ expectedFailures:
             - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
             - "after step 2 (drag): shows"
             - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
+```
+
+```yaml case
+name: draggable="false" on a line segment and a polygon holds the whole and, by default, its endpoints and vertices
+doenetML: |
+    <graph>
+      <lineSegment name="s" draggable="false" endpoints="(1,2) (3,5)"/>
+      <polygon name="p" draggable="false" vertices="(0,0) (3,0) (1,2)"/>
+      <polygon name="q" draggable="false" verticesDraggable="true" vertices="(0,0) (3,0) (1,2)"/>
+      <lineSegment name="free" endpoints="(0,0) (1,1)"/>
+    </graph>
+expect:
+    shows: "[graph: lineSegment, polygon, polygon, lineSegment]"
+    renders:
+        s: { endpoints: [[1, 2], [3, 5]], movable: false, endpointsMovable: false }
+        p: { vertices: [[0, 0], [3, 0], [1, 2]], movable: false, verticesMovable: [false, false, false] }
+        q: { movable: false, verticesMovable: [true, true, true] }
+        free: { movable: true, endpointsMovable: true }
+steps:
+    - do: drag
+      name: s
+      to: [[2, 2], [4, 5]]
+      expect:
+          renders:
+              s: { endpoints: [[1, 2], [3, 5]] }
+    - do: drag
+      name: free
+      to: [[1, 0], [2, 1]]
+      expect:
+          renders:
+              free: { endpoints: [[1, 0], [2, 1]] }
 ```
 
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable
@@ -1618,6 +1780,47 @@ expectedFailures:
             - "after step 2 (typeMath): $b.textStyleDescription is"
 ```
 
+```yaml case
+principle: REFERENCES-1.9
+name: fixed written on a group's extend fixes what it shows; the source still moves it
+doenetML: |
+    <graph><group name="g"><point name="A">(1,2)</point></group></graph>
+    <graph><group extend="$g" fixed name="g2"/></graph>
+expect:
+    shows: "[graph: point] [graph: point]"
+    renders:
+        A: { coords: [1, 2], movable: true }
+        g2.A: { coords: [1, 2], movable: false }
+steps:
+    - do: drag
+      name: g2.A
+      to: [5, 6]
+      expect:
+          renders:
+              A: { coords: [1, 2] }
+              g2.A: { coords: [1, 2] }
+    - do: drag
+      name: A
+      to: [3, 4]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g2.A: { coords: [3, 4] }
+```
+
+```yaml case
+name: hide on a repeat hides every iteration, which still follow the for
+doenetML: |
+    <booleanInput name="h"/><mathInput name="n" prefill="2"/>
+    <setup><sequence name="s" length="$n"/></setup>
+    <p>r: <repeat hide="$h" for="$s" valueName="a">hi$a</repeat></p>
+expect: { shows: "[false] [2] r: hi1, hi2" }
+steps:
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [2] r:" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [3] r:" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [3] r: hi1, hi2, hi3" } }
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -1702,6 +1905,52 @@ expect:
             style: { markerColor: "#D4042D", labelColor: "#D4042D", labelColorDarkMode: "#F1466A" }
 ```
 
+```yaml case
+name: a line, a circle and a polygon are drawn in their style; a fill only when filled
+doenetML: |
+    <setup><styleDefinition styleNumber="3" fillColor="green" fillColorDarkMode="lightgreen"/></setup>
+    <graph>
+      <line name="l" styleNumber="2" through="(1,2) (3,5)"><label>L</label></line>
+      <circle name="c" styleNumber="3" filled center="(1,2)" radius="3"/>
+      <polygon name="p" vertices="(0,0) (3,0) (1,2)"/>
+    </graph>
+expect:
+    renders:
+        l:
+            style:
+                lineColor: "#D4042D"
+                lineColorDarkMode: "#F1466A"
+                lineWidth: 2
+                lineStyle: solid
+                lineOpacity: 0.7
+                labelColor: "#D4042D"
+                labelColorDarkMode: "#FF7A7A"
+        c:
+            filled: true
+            style: { lineColor: "#a6510c", fillColor: green, fillColorDarkMode: lightgreen, fillOpacity: 0.3 }
+        p:
+            filled: false
+            style: { lineColor: "#1f5dff", lineWidth: 4 }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "no style is sent for a line, a circle or a polygon"
+        fails:
+            - "after the load: renders l: style.lineColor is not sent"
+            - "after the load: renders l: style.lineColorDarkMode is not sent"
+            - "after the load: renders l: style.lineWidth is not sent"
+            - "after the load: renders l: style.lineStyle is not sent"
+            - "after the load: renders l: style.lineOpacity is not sent"
+            - "after the load: renders l: style.labelColor is not sent"
+            - "after the load: renders l: style.labelColorDarkMode is not sent"
+            - "after the load: renders c: style.lineColor is not sent"
+            - "after the load: renders c: style.fillColor is not sent"
+            - "after the load: renders c: style.fillColorDarkMode is not sent"
+            - "after the load: renders c: style.fillOpacity is not sent"
+            - "after the load: renders p: style.lineColor is not sent"
+            - "after the load: renders p: style.lineWidth is not sent"
+```
+
 ### INHERITANCE-2.3: generated values are fixed by default
 
 **Rule.** Values a tag generates, rather than an author writing them, are fixed unless
@@ -1751,10 +2000,74 @@ steps:
       expect: { shows: "3, 2 [graph] (3,4)" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3799"
         reason: 'fixed="false" on the sequence is ignored: the drag leaves the entry, (1, 4)'
         fails:
             - "after step 1 (drag): shows"
+```
+
+```yaml case
+principle: INTERACTION-1.1
+name: an input bound to a sequence's entry snaps back, and follows the entry as the parameters change
+doenetML: |
+    <mathInput name="from" prefill="1"/><mathInput name="step" prefill="2"/>
+    <p><sequence name="s" from="$from" step="$step" to="7"/></p>
+    <mathInput name="a" bindValueTo="$s[1]"/><mathInput name="b" bindValueTo="$s[4]"/>
+expect:
+    shows: "[1] [2] 1, 3, 5, 7 [1] [7]"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+        - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+steps:
+    - do: typeMath
+      name: a
+      value: "21"
+      expect:
+          shows: "[1] [2] 1, 3, 5, 7 [1] [7]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: from
+      value: "2"
+      expect:
+          shows: "[2] [2] 2, 4, 6 [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+    - do: typeMath
+      name: step
+      value: "1"
+      expect:
+          shows: "[2] [1] 2, 3, 4, 5, 6, 7 [2] [5]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
 ```
 
 ```yaml case
@@ -1775,6 +2088,67 @@ expectedFailures:
             - "after step 1 (drag): shows"
             - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+```
+
+```yaml case
+principle: ACTIONS-1.2
+name: a repeatForSequence's value is fixed against an input and an updateValue
+doenetML: |
+    <mathInput name="free"/>
+    <repeatForSequence from="5" to="6" valueName="v" name="r"><mathInput name="mv" bindValueTo="$v"/></repeatForSequence>
+    <updateValue name="uv" target="$r[2].v" newValue="100"/>
+expect:
+    shows: "[] [5], [6]"
+    diagnostics:
+        - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+        - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
+steps:
+    - do: typeMath
+      name: r[1].mv
+      value: "9"
+      expect:
+          shows: "[] [5], [6]"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
+    - do: click
+      name: uv
+      expect:
+          shows: "[] [5], [6]"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
+    - do: typeMath
+      name: free
+      value: "9"
+      expect:
+          shows: "[9] [5], [6]"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the updateValue or at the binding: the click and the typing silently change nothing"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\"'
+            - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uv\"'
+            - 'after step 3 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 2 (click): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "the warning at the updateValue comes only once it is clicked, and there is none at the binding"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\"'
+            - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 2 (click): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
 ---
@@ -2005,6 +2379,90 @@ steps:
               GP: { coords: [1, 2] }
 ```
 
+```yaml case
+name: fixed="false" on an extend of a fixed group's extend can't unfix what it shows
+doenetML: |
+    <graph><group name="g"><point name="A">(1,2)</point></group></graph>
+    <graph><group extend="$g" fixed name="g2"/></graph>
+    <graph><group extend="$g2" fixed="false" name="g3"/></graph>
+expect:
+    renders:
+        g3.A: { coords: [1, 2], movable: false }
+    references:
+        - { ref: $g3.A.fixed, value: true }
+steps:
+    - do: drag
+      name: g3.A
+      to: [7, 8]
+      expect:
+          renders:
+              A: { coords: [1, 2] }
+              g3.A: { coords: [1, 2] }
+    - do: drag
+      name: A
+      to: [3, 4]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g3.A: { coords: [3, 4] }
+expectedFailures:
+    js:
+        ref: "#3204"
+        reason: "the point in g3 reports fixed false, is drawn movable, and a drag of it moves the source"
+        fails:
+            - "after the load: renders g3.A: movable"
+            - "after the load: $g3.A.fixed is"
+            - "after step 1 (drag): renders A: coords"
+            - "after step 1 (drag): renders g3.A: coords"
+    cells:
+        ref: "#3204"
+        reason: "the point in g3 reports fixed false and is drawn movable; the drag is refused"
+        fails:
+            - "after the load: renders g3.A: movable"
+            - "after the load: $g3.A.fixed is"
+```
+
+```yaml case
+name: a reference to a repeat's index stays fixed, even written fixed false
+doenetML: |
+    <repeatForSequence name="r" length="2" indexName="i"><number extend="$i" name="ind" fixed="false" /><mathInput name="mi">$ind</mathInput></repeatForSequence>
+    <mathInput name="free"/>
+expect:
+    shows: "1 [1], 2 [2] []"
+    diagnostics:
+        - { level: warning, marks: <mathInput name="mi">$ind</mathInput> }
+steps:
+    - do: typeMath
+      name: r[2].mi
+      value: "7"
+      expect:
+          shows: "1 [1], 2 [2] []"
+          diagnostics:
+              - { level: warning, marks: <mathInput name="mi">$ind</mathInput> }
+    - do: typeMath
+      name: free
+      value: "7"
+      expect:
+          shows: "1 [1], 2 [2] [7]"
+          diagnostics:
+              - { level: warning, marks: <mathInput name="mi">$ind</mathInput> }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+```
+
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
 
 **Rule.** This follows from INHERITANCE-1.5. A reference takes its source's *own* `hide`,
@@ -2085,6 +2543,39 @@ expectedFailures:
 name: a reference to a hidden list is hidden
 doenetML: <list name="l" hide>1 2</list><p>$l</p><p>b</p>
 expect: { shows: b }
+```
+
+```yaml case
+name: a text made from a conditional is hidden with it, as the conditional's hide changes
+doenetML: |
+    <booleanInput name="h" />
+    <mathInput name="n" />
+    <p>a: <conditionalContent hide="$h" name="cc">
+        <case condition="$n < 0"><text>dog</text></case>
+        <else><text>mouse</text></else>
+    </conditionalContent></p>
+    <p>a1: <text extend="$cc" /></p>
+expect: { shows: "[false] [] a: mouse a1: mouse" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true] [] a: a1:" }
+    - do: typeMath
+      name: n
+      value: "-3"
+      expect: { shows: "[true] [-3] a: a1:" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] [-3] a: dog a1: dog" }
+expectedFailures:
+    cells:
+        ref: "#3871"
+        reason: "a tag made from a hidden conditional doesn't take its hide, and shows what the case shows"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2183,6 +2674,120 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled><mathInput'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<section disabled><mathInput'
+```
+
+```yaml case
+name: a reference to a hidden selection is hidden, unless it writes hide false, and follows a hide that changes
+doenetML: |
+    <booleanInput name="h"/>
+    <p><selectFromSequence name="c" from="5" to="5" hide="$h"/> <selectFromSequence name="d" from="6" to="6" hide/></p>
+    <p>$c $d <number extend="$d" hide="false"/></p>
+expect: { shows: "[false] 5 5 6" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true] 6" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] 5 5 6" }
+expectedFailures:
+    cells:
+        ref: "#3861"
+        reason: "a number made by extend from a one-pick selection is refused (e0065): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
+```
+
+```yaml case
+principle: [INHERITANCE-1.5, INHERITANCE-1.7]
+name: disabled written on a group's extend; disabled="false" on an extend of that, or on a copy of it, decides
+doenetML: |
+    <group name="g"><textInput name="ti" prefill="hello"/><text extend="$ti.value"/></group>
+    <group extend="$g" disabled name="g2"/>
+    <group extend="$g2" disabled="false" name="g3"/>
+    <group copy="$g2" disabled="false" name="g4"/>
+expect: { shows: "[hello] hello [hello] hello [hello] hello [hello] hello" }
+steps:
+    - do: typeText
+      name: g2.ti
+      value: nope
+      expect: { shows: "[hello] hello [hello] hello [hello] hello [hello] hello" }
+    - do: typeText
+      name: g.ti
+      value: bye
+      expect: { shows: "[bye] bye [bye] bye [bye] bye [hello] hello" }
+    - do: typeText
+      name: g3.ti
+      value: this
+      expect: { shows: "[this] this [this] this [this] this [hello] hello" }
+    - do: typeText
+      name: g4.ti
+      value: that
+      expect: { shows: "[this] this [this] this [this] this [that] that" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <group>: errors, and typing into g2.ti goes through"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 3 (typeText): shows"
+            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 4 (typeText): shows"
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+```
+
+```yaml case
+name: a prime selection's hide may follow a value, and a reference to it is hidden with it
+doenetML: |
+    <booleanInput name="h"/>
+    <p><selectPrimeNumbers name="c" from="5" to="5" hide="$h"/> <selectPrimeNumbers name="d" from="7" to="7" hide/></p>
+    <p>$c $d</p>
+expect: { shows: "[false] 5 5" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true]" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] 5 5" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on <selectPrimeNumbers>: an error box after each"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
@@ -2348,6 +2953,229 @@ expectedFailures:
             - "after the load: $XF.fixLocation is"
 ```
 
+
+```yaml case
+principle: COPIES-2.1
+name: a copy of a fixed group's extend is fixed, and unlinked; with fixed="false" written on it, it drags on its own
+doenetML: |
+    <graph><group name="g"><point name="A">(1,2)</point></group></graph>
+    <graph><group extend="$g" fixed name="g2"/></graph>
+    <graph><group copy="$g2" name="g3"/></graph>
+    <graph><group copy="$g2" fixed="false" name="g4"/></graph>
+expect:
+    renders:
+        g3.A: { coords: [1, 2], movable: false }
+        g4.A: { coords: [1, 2], movable: true }
+steps:
+    - do: drag
+      name: A
+      to: [3, 4]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g2.A: { coords: [3, 4] }
+              g3.A: { coords: [1, 2] }
+              g4.A: { coords: [1, 2] }
+    - do: drag
+      name: g3.A
+      to: [5, 6]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g3.A: { coords: [1, 2] }
+    - do: drag
+      name: g4.A
+      to: [9, 0]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g2.A: { coords: [3, 4] }
+              g3.A: { coords: [1, 2] }
+              g4.A: { coords: [9, 0] }
+expectedFailures:
+    cells:
+        ref: "#3843"
+        reason: "the copy of g2 reports fixed, but the point it shows isn't fixed: drawn movable, and it drags"
+        fails:
+            - "after the load: renders g3.A: movable"
+            - "after step 2 (drag): renders g3.A: coords"
+            - "after step 3 (drag): renders g3.A: coords"
+```
+
+```yaml case
+principle: LISTS-1.4
+name: "a copy of a component made from an entry takes what is written on the entry's source"
+doenetML: |
+  <booleanInput name="b" />
+  <graph name="g">
+    <point name="A" fixed="$b">(1,2)</point>
+    <point name="F" fixLocation>(5,6)</point>
+    <vector name="v" headDraggable="false">(1,2)</vector>
+    <point name="K" fixed>(9,9)</point>
+  </graph>
+  <collect name="c" componentType="point" from="$g" />
+  <collect name="cv" componentType="vector" from="$g" />
+  <graph>
+    <point name="E" extend="$c[1]" />
+    <point name="U" copy="$E" />
+    <point name="EF" extend="$c[2]" />
+    <point name="UF" copy="$EF" />
+    <vector name="EV" extend="$cv[1]" />
+    <vector name="UV" copy="$EV" />
+  </graph>
+  <graph>
+    <point name="EK" extend="$c[3]" />
+    <point name="UK" copy="$EK" />
+  </graph>
+  <graph fixed><point name="UG" copy="$E" /></graph>
+  <graph fixed="false" fixLocation="false">
+    <point name="UH" copy="$E" />
+    <point name="UHF" copy="$EF" />
+    <point name="UHA" copy="$A" />
+  </graph>
+expect:
+  renders:
+    U: { movable: true }
+    UF: { movable: false }
+    UG: { movable: true }
+    UHF: { movable: false }
+    UK: { movable: false }
+    UV: { movable: true, headMovable: false, tailMovable: true }
+  references:
+    - { ref: $U.fixed, value: false }
+    - { ref: $UF.fixLocation, value: true }
+    - { ref: $UG.fixed, value: false }
+    - { ref: $UH.fixed, value: false }
+    - { ref: $UHA.fixed, value: false }
+    - { ref: $UHF.fixLocation, value: true }
+    - { ref: $UK.fixed, value: true }
+steps:
+  - do: setBoolean
+    name: b
+    value: true
+    expect:
+      renders:
+        U: { movable: false }
+        UG: { movable: false }
+      references:
+        - { ref: $U.fixed, value: true }
+        - { ref: $UG.fixed, value: true }
+        - { ref: $UH.fixed, value: true }
+        - { ref: $UHA.fixed, value: true }
+  - do: setBoolean
+    name: b
+    value: false
+    expect: {}
+  - do: drag
+    name: U
+    to: [7, 7]
+    expect:
+      references:
+        - { ref: $U, value: "(7,7)" }
+        - { ref: $A, value: "(1,2)" }
+  - do: drag
+    name: UF
+    to: [0, 0]
+    expect:
+      references:
+        - { ref: $UF, value: "(5,6)" }
+  - do: drag
+    name: UHF
+    to: [0, 0]
+    expect:
+      references:
+        - { ref: $UHF, value: "(5,6)" }
+  - do: drag
+    name: UK
+    to: [3, 3]
+    expect:
+      references:
+        - { ref: $UK, value: "(9,9)" }
+        - { ref: $K, value: "(9,9)" }
+expectedFailures:
+  cells:
+    ref: "#3844"
+    reason: "a copy takes its container's fixed, not the fixed, fixLocation and headDraggable written on its source"
+    fails:
+      - "after the load: renders UF: movable"
+      - "after the load: renders UG: movable"
+      - "after the load: renders UHF: movable"
+      - "after the load: renders UK: movable"
+      - "after the load: renders UV: headMovable"
+      - "after the load: $UF.fixLocation is"
+      - "after the load: $UG.fixed is"
+      - "after the load: $UHF.fixLocation is"
+      - "after the load: $UK.fixed is"
+      - "after step 1 (setBoolean): renders U: movable"
+      - "after step 1 (setBoolean): $U.fixed is"
+      - "after step 1 (setBoolean): $UH.fixed is"
+      - "after step 4 (drag): $UF is"
+      - "after step 5 (drag): $UHF is"
+      - "after step 6 (drag): $UK is"
+```
+
+```yaml case
+principle: LISTS-1.4
+name: "a copy of an entry of a list of points, or of one reached through another list, takes what is written on the entry's source"
+doenetML: |
+  <booleanInput name="b" />
+  <graph>
+    <list type="point" name="pl"><point fixed="$b">(1,2)</point><point fixLocation>(3,4)</point></list>
+    <list extend="$pl" name="j" />
+    <list type="point" name="o">$pl</list>
+    <list type="point" name="o2">$pl[1] $pl[2]</list>
+    <point copy="$pl[1]" name="plC1" /><point extend="$pl[1]" name="plE1" /><point copy="$pl[2]" name="plC2" />
+    <point copy="$j[1]" name="jC1" /><point extend="$j[1]" name="jE1" /><point copy="$j[2]" name="jC2" />
+    <point copy="$o[1]" name="oC1" /><point extend="$o[1]" name="oE1" /><point copy="$o[2]" name="oC2" />
+    <point copy="$o2[1]" name="o2C1" /><point extend="$o2[1]" name="o2E1" /><point copy="$o2[2]" name="o2C2" />
+  </graph>
+expect:
+  references:
+    - { ref: $plC1.fixed, value: false }
+    - { ref: $plE1.fixed, value: false }
+    - { ref: $plC2.fixLocation, value: true }
+    - { ref: $jC1.fixed, value: false }
+    - { ref: $jE1.fixed, value: false }
+    - { ref: $jC2.fixLocation, value: true }
+    - { ref: $oC1.fixed, value: false }
+    - { ref: $oE1.fixed, value: false }
+    - { ref: $oC2.fixLocation, value: true }
+    - { ref: $o2C1.fixed, value: false }
+    - { ref: $o2E1.fixed, value: false }
+    - { ref: $o2C2.fixLocation, value: true }
+steps:
+  - do: setBoolean
+    name: b
+    value: true
+    expect:
+      references:
+        - { ref: $plC1.fixed, value: true }
+        - { ref: $plE1.fixed, value: true }
+        - { ref: $jC1.fixed, value: true }
+        - { ref: $jE1.fixed, value: true }
+        - { ref: $oC1.fixed, value: true }
+        - { ref: $oE1.fixed, value: true }
+        - { ref: $o2C1.fixed, value: true }
+        - { ref: $o2E1.fixed, value: true }
+expectedFailures:
+  cells:
+    ref: "#3844"
+    reason: "a copy or extend of an entry doesn't follow the fixed or fixLocation written on the entry's source"
+    fails:
+      - "after the load: $plC2.fixLocation is"
+      - "after the load: $jC2.fixLocation is"
+      - "after the load: $oC2.fixLocation is"
+      - "after the load: $o2C2.fixLocation is"
+      - "after step 1 (setBoolean): $plC1.fixed is"
+      - "after step 1 (setBoolean): $plE1.fixed is"
+      - "after step 1 (setBoolean): $jC1.fixed is"
+      - "after step 1 (setBoolean): $jE1.fixed is"
+      - "after step 1 (setBoolean): $oC1.fixed is"
+      - "after step 1 (setBoolean): $oE1.fixed is"
+      - "after step 1 (setBoolean): $o2C1.fixed is"
+      - "after step 1 (setBoolean): $o2E1.fixed is"
+```
+
 ---
 
 ## Formatting and labels
@@ -2468,6 +3296,25 @@ doenetML: |
     <p><number name="a" displayDigits="2">8.5203845251</number>|<number extend="$a.value"/>|<number extend="$a.value" displayDigits="5"/>|<number copy="$a.value"/>|<number name="b" displayDecimals="0">8.5203845251</number>|<number extend="$b.value"/>|<number copy="$b.value" displayDecimals="6"/>|<number name="c" displaySmallAsZero="false">0.000000000000000015382487</number>|<number extend="$c.value"/>|<number copy="$c.value" displaySmallAsZero/>|<number name="d" padZeros>8</number>|<number extend="$d.value"/>|<number copy="$d.value" padZeros="false"/></p>
 expect: { shows: "8.5|8.5|8.5204|8.5|9|9|8.520385|1.54 * 10^(-17)|1.54 * 10^(-17)|0|8.00|8.00|8" }
 ```
+
+```yaml case
+name: a number holding a sampler's or a selectRandomNumbers' value keeps its display settings
+doenetML: |
+    <setup>
+        <selectRandomNumbers name="a" type="discreteUniform" from="12.3456" to="12.3456" displayDigits="3"/>
+        <selectRandomNumbers name="b" type="discreteUniform" from="12" to="12" displayDigits="3" padZeros/>
+        <sampleRandomNumbers name="c" type="discreteUniform" from="12.3456" to="12.3456" displayDecimals="3"/>
+    </setup>
+    <p><number>$a</number> <number>$b</number> <number>$c</number></p>
+expect: { shows: "12.3 12.0 12.346" }
+expectedFailures:
+    cells:
+        ref: "#3920"
+        reason: "the number takes the default display settings: 12.35 12 12.35"
+        fails:
+            - "after the load: shows"
+```
+
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 

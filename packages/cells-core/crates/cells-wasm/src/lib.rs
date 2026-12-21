@@ -17,6 +17,8 @@ use cells_core::dast::{NodeId, StrId};
 use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request};
 use wasm_bindgen::prelude::*;
 
+#[cfg(feature = "alloc-count")]
+mod alloc_count;
 mod analysis;
 mod host;
 mod panic;
@@ -1357,6 +1359,38 @@ impl Core {
         self.last_view_diff
             .take()
             .and_then(|d| serde_json::to_string(&d).ok())
+    }
+
+    /// What a reference site shows (`showReference`): the flat DAST of
+    /// component `idx` alone, drawn as it would be in a graph when
+    /// `in_graph`, under `flags` (the API's `Flags` JSON), in `words` (JSON,
+    /// by tag), as the API's `FlatDastRoot` JSON; its ids are its own.
+    pub fn view_site_json(
+        &self,
+        idx: u32,
+        in_graph: bool,
+        flags: Option<String>,
+        words: Option<String>,
+    ) -> Result<String, JsError> {
+        if (idx as usize) >= self.doc.n_components() {
+            return Err(JsError::new("no such component"));
+        }
+        let flags: cells_core::api::Flags = match flags {
+            Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
+            None => cells_core::api::Flags::default(),
+        };
+        let words: std::collections::HashMap<String, String> = match words {
+            Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
+            None => Default::default(),
+        };
+        let root = cells_core::view::View::site(
+            &self.doc,
+            (&flags).into(),
+            words,
+            CompIdx::new(idx),
+            in_graph,
+        );
+        serde_json::to_string(&root).map_err(|e| JsError::new(&e.to_string()))
     }
 
     /// The tags of the types the view describes as the bridge does, as a

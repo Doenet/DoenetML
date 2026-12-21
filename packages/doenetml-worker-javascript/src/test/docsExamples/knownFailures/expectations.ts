@@ -24,10 +24,55 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
     Record<string, NamedFailure>
 > = {
     js: {
+        "reference/selectPrimeNumbers.mdx#80d6adef52": {
+            ref: "#3888",
+            reason: "an info that some variants may repeat, at a constant exclude with from",
+            fails: [
+                'after the load (variant 1): unexpected info doenet-i0034 at "<selectPrimeNumbers',
+                'after the load (variant 2): unexpected info doenet-i0034 at "<selectPrimeNumbers',
+            ],
+        },
+        "reference/selectFromSequence.mdx#9887f8e6b6": {
+            ref: "#3888",
+            reason: "an info that some variants may repeat, at sort, which does not stop the count",
+            fails: [
+                'after the load (variant 1): unexpected info doenet-i0031 at "<selectFromSequence',
+                'after the load (variant 2): unexpected info doenet-i0031 at "<selectFromSequence',
+                'after the load (variant 3): unexpected info doenet-i0031 at "<selectFromSequence',
+            ],
+        },
+        "reference/selectPrimeNumbers.mdx#6b33a8456d": {
+            ref: "#3888",
+            reason: "an info that some variants may repeat, at sort, which does not stop the count",
+            fails: [
+                'after the load (variant 1): unexpected info doenet-i0031 at "<selectPrimeNumbers',
+                'after the load (variant 2): unexpected info doenet-i0031 at "<selectPrimeNumbers',
+            ],
+        },
         "reference/boolean.mdx#a123486f81": {
             ref: "#374",
             reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100",
             fails: ["after step 3 (typeMath): shows"],
+        },
+        "reference/collect.mdx#f97b8f1e44": {
+            ref: "#3797",
+            reason: "the info for the empty count is at the whole repeatForSequence, and stays once a count is typed",
+            fails: [
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: unexpected info doenet-i0014 at "<repeatForSequence name=\\"wordRepeat\\"',
+                'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence name=\\"wordRepeat\\"',
+                'after step 2 (typeText): unexpected info doenet-i0014 at "<repeatForSequence name=\\"wordRepeat\\"',
+                'after step 3 (typeText): unexpected info doenet-i0014 at "<repeatForSequence name=\\"wordRepeat\\"',
+            ],
+        },
+        "reference/collect.mdx#3bea1b015a": {
+            ref: "#3797",
+            reason: "the info for the empty count is at the whole repeatForSequence, and stays once a count is typed",
+            fails: [
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: unexpected info doenet-i0014 at "<repeatForSequence from=\\"1\\"',
+                'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence from=\\"1\\"',
+            ],
         },
         "reference/integer.mdx#4ba5ea0a23": {
             ref: "#3210",
@@ -49,8 +94,302 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "a number computed from the empty input is NaN, not a blank",
             fails: ["after the load: shows"],
         },
+        "reference/repeatForSequence.mdx#2171f68d25": {
+            ref: "#3797",
+            reason: "the info that to is blank marks the whole tag, not the attribute, and stays once it is a number",
+            fails: [
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: unexpected info doenet-i0014 at "<repeatForSequence \\n  name=\\"inputs\\"',
+                'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence \\n  name=\\"inputs\\"',
+                'after step 2 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence \\n  name=\\"inputs\\"',
+                'after step 3 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence \\n  name=\\"inputs\\"',
+            ],
+        },
+        "reference/repeatForSequence.mdx#786699b151": {
+            ref: "#3797",
+            reason: "the info that to is blank marks the whole tag, not the attribute, and stays once it is a number",
+            fails: [
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: unexpected info doenet-i0014 at "<repeatForSequence name=\\"randomPoints\\"',
+                'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence name=\\"randomPoints\\"',
+            ],
+        },
     },
     cells: {
+        "reference/selectFromSequence.mdx#62c731677a": {
+            ref: "#3222",
+            reason: "no info that some variants may repeat",
+            fails: [
+                'after the load (variant 1): no info at "<selectFromSequence',
+                'after the load (variant 2): no info at "<selectFromSequence',
+                'after the load (variant 3): no info at "<selectFromSequence',
+            ],
+        },
+        "reference/selectPrimeNumbers.mdx#182b46d61b": {
+            ref: "#3222",
+            reason: "no info that some variants may repeat",
+            fails: [
+                'after the load (variant 1): no info at "<selectPrimeNumbers',
+                'after the load (variant 2): no info at "<selectPrimeNumbers',
+            ],
+        },
+        "reference/samplePrimeNumbers.mdx#c8b95b3e4e": {
+            ref: "#3011",
+            reason: "resample is refused, with a warning, and the button isn't drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/samplePrimeNumbers.mdx#a2f42f388a": {
+            ref: "#3011",
+            reason: "resample is refused, with a warning, and the button isn't drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/samplePrimeNumbers.mdx#0c6de901f0": {
+            ref: "#3011",
+            reason: "resample is refused, with a warning, and the button isn't drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/samplePrimeNumbers.mdx#cc9495e612": {
+            ref: "#3011",
+            reason: "resample is refused, with a warning, and the button isn't drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+                "after step 1 (click): shows",
+                'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/samplePrimeNumbers.mdx#c1d4803a7e": {
+            ref: "#3011",
+            reason: "a reload in a variant other than 1 brings back variant 1's draws",
+            fails: ["after a save and reload (variant 2):"],
+        },
+        "reference/sampleMultivariateRandomNumber.mdx#ddfd36c50d": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                "after step 1 (click): shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction name=\\"again\\"',
+                'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\\"again\\"',
+            ],
+        },
+        "reference/sampleMultivariateRandomNumber.mdx#51552e9d11": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction actionName=\\"resample\\" target=\\"$committee\\"',
+            ],
+        },
+        "reference/sampleMultivariateRandomNumber.mdx#a4b3ebbbaa": {
+            ref: "#3913, #3011",
+            reason: "$draw.means and $draw.variances show only their first entry, and the resample button isn't drawn, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction actionName=\\"resample\\" target=\\"$draw\\"',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#b26da196e9": {
+            ref: "#3908",
+            reason: "a reload in a variant other than 1 brings back variant 1's draw of a single sample",
+            fails: ["after a save and reload: <document>"],
+        },
+        "reference/sampleRandomNumbers.mdx#cb19b54e4c": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                "after step 1 (click): shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction name=\\"getNew\\"',
+                'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\\"getNew\\"',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#d8f00edddb": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#14d4e72031": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#fb99df619b": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#9c8e6e74ee": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#3061483d49": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#73b6e9b178": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#6c284381df": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#f3d49bbe6d": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#63296ee7ed": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#db15f4c815": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#5e50956dac": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#aae156a277": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#e0890ef1a1": {
+            ref: "#3011",
+            reason: "no resample action: the button does nothing, with a warning",
+            fails: [
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/collect.mdx#5190814fcb": {
+            ref: "#3015",
+            reason: "a reference to a collect is refused",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-uncopyable-type at "$collectPoints"',
+            ],
+        },
+        "reference/collect.mdx#f97b8f1e44": {
+            ref: "#3847, #3797",
+            reason: "a repeat over a collect is refused, and the empty count gives no info",
+            fails: [
+                "after the load: shows",
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: unexpected error cells-unsupported at "<repeat for=\\"$collectWords\\"',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\\"$collectWords\\"',
+                "after step 2 (typeText): shows",
+                'after step 2 (typeText): unexpected error cells-unsupported at "<repeat for=\\"$collectWords\\"',
+                "after step 3 (typeText): shows",
+                'after step 3 (typeText): unexpected error cells-unsupported at "<repeat for=\\"$collectWords\\"',
+            ],
+        },
+        "reference/collect.mdx#f6d58b6179": {
+            ref: "#3847",
+            reason: "a collect can't be a polygon's vertices, and the callAction's anchor and addChildren are unsupported",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<callAction',
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+                'after the load: unexpected error cells-no-default-prop at "<polygon',
+                "after step 1 (click): shows",
+                'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction',
+                'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction',
+                'after step 1 (click): unexpected error cells-no-default-prop at "<polygon',
+                "after step 2 (click): shows",
+                'after step 2 (click): unexpected error cells-unsupported-attribute at "<callAction',
+                'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction',
+                'after step 2 (click): unexpected error cells-no-default-prop at "<polygon',
+            ],
+        },
+        "reference/collect.mdx#40f693b6eb": {
+            ref: "#3015",
+            reason: "a reference to a collect is refused",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-uncopyable-type at "$quadraticFunctions"',
+            ],
+        },
+        "reference/collect.mdx#072c6f0eb2": {
+            ref: "#3847",
+            reason: "a repeat over a collect is refused",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported at "<repeat for=\\"$collectRadii\\"',
+                'after the load: unexpected error cells-unknown-prop at "$c.radius"',
+            ],
+        },
+        "reference/collect.mdx#3bea1b015a": {
+            ref: "#3003, #3797",
+            reason: "a collect has no numItems, and the empty count gives no info",
+            fails: [
+                'after the load: no info at "to=\\"$n\\""',
+                "after step 1 (typeMath): $collectPoints.numItems is",
+            ],
+        },
+        "reference/collect.mdx#56ed0a1f95": {
+            ref: "#3003",
+            reason: "a collect has no numItems",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$c.numItems"',
+            ],
+        },
         "reference/answer.mdx#809bd81c43": {
             ref: "#3760",
             reason: "displayDigitsForCreditAchieved is cells-unsupported-attribute: the credit shows 0.333",
@@ -570,6 +909,105 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "selectedValues shows only the first chosen, and a blank with none",
             fails: ["after the load: shows", "after step 1 (choose): shows"],
         },
+        "reference/case.mdx#b7c3ecbf9d": {
+            ref: "#3536",
+            reason: "a list in a comparison is an error, so no case is shown",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-bad-math at "<conditionalContent>',
+                "after step 1 (choose): shows",
+                'after step 1 (choose): unexpected error cells-bad-math at "<conditionalContent>',
+                "after step 2 (choose): shows",
+                'after step 2 (choose): unexpected error cells-bad-math at "<conditionalContent>',
+            ],
+        },
+        "reference/case.mdx#70798624da": {
+            ref: "#3842",
+            reason: "an answer holding only an input is refused, so nothing can be typed",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported at "<answer name=\\"intAns\\"',
+                "after step 1 (typeMath): Error:",
+            ],
+        },
+        "reference/case.mdx#893482e8e4": {
+            ref: "#3835",
+            reason: "a case's name is an unknown reference, so its conditionSatisfied is an error",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error doenet-w0104 at "$case1.conditionSatisfied"',
+                'after the load: unexpected error doenet-w0104 at "$case2.conditionSatisfied"',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error doenet-w0104 at "$case1.conditionSatisfied"',
+                'after step 1 (typeMath): unexpected error doenet-w0104 at "$case2.conditionSatisfied"',
+                "after step 2 (typeMath): shows",
+                'after step 2 (typeMath): unexpected error doenet-w0104 at "$case1.conditionSatisfied"',
+                'after step 2 (typeMath): unexpected error doenet-w0104 at "$case2.conditionSatisfied"',
+            ],
+        },
+        "reference/conditionalContent.mdx#0992e262cb": {
+            ref: "#3536",
+            reason: "a list in a comparison is an error, so no case is shown",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-bad-math at "<conditionalContent>',
+                "after step 1 (choose): shows",
+                'after step 1 (choose): unexpected error cells-bad-math at "<conditionalContent>',
+                "after step 2 (choose): shows",
+                'after step 2 (choose): unexpected error cells-bad-math at "<conditionalContent>',
+            ],
+        },
+        "reference/conditionalContent.mdx#7f6f16dcb7": {
+            ref: "#3536",
+            reason: "a list of texts in a comparison is refused, so no shape is drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported at "<conditionalContent \\n      condition=\\"$shape.selectedValues = circle\\"',
+                'after the load: unexpected error cells-unsupported at "<conditionalContent \\n      condition=\\"$shape.selectedValues = square\\"',
+                'after the load: unexpected error cells-unsupported at "<conditionalContent \\n      condition=\\"$shape.selectedValues = pentagon\\"',
+                "after step 1 (choose): shows",
+                'after step 1 (choose): unexpected error cells-unsupported at "<conditionalContent \\n      condition=\\"$shape.selectedValues = circle\\"',
+                'after step 1 (choose): unexpected error cells-unsupported at "<conditionalContent \\n      condition=\\"$shape.selectedValues = square\\"',
+                'after step 1 (choose): unexpected error cells-unsupported at "<conditionalContent \\n      condition=\\"$shape.selectedValues = pentagon\\"',
+                "after step 2 (choose): shows",
+                'after step 2 (choose): unexpected error cells-unsupported at "<conditionalContent \\n      condition=\\"$shape.selectedValues = circle\\"',
+                'after step 2 (choose): unexpected error cells-unsupported at "<conditionalContent \\n      condition=\\"$shape.selectedValues = square\\"',
+                'after step 2 (choose): unexpected error cells-unsupported at "<conditionalContent \\n      condition=\\"$shape.selectedValues = pentagon\\"',
+            ],
+        },
+        "reference/else.mdx#9a263d06be": {
+            ref: "#3755",
+            reason: "a bare $choice has no value, so the conditional is an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-no-default-prop at "<conditionalContent>',
+                "after step 1 (choose): shows",
+                'after step 1 (choose): unexpected error cells-no-default-prop at "<conditionalContent>',
+                "after step 2 (submit): shows",
+                'after step 2 (submit): unexpected error cells-no-default-prop at "<conditionalContent>',
+                'after step 3 (choose): unexpected error cells-no-default-prop at "<conditionalContent>',
+                "after step 4 (submit): shows",
+                'after step 4 (submit): unexpected error cells-no-default-prop at "<conditionalContent>',
+            ],
+        },
+        "reference/group.mdx#e6bfd15899": {
+            ref: "#3845",
+            reason: "a group of points as a polygon's vertices has no default prop: the polygon is an error box, and the graph draws a number in its place",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-no-default-prop at "<polygon',
+            ],
+        },
+        "reference/group.mdx#5f9749096f": {
+            ref: "#2982",
+            reason: "hide isn't supported on <group>: an error box, and the group's objects stay drawn when it is checked",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<group name=\\"group1\\" hide',
+                "after step 1 (setBoolean): shows",
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<group name=\\"group1\\" hide',
+            ],
+        },
         "reference/math.mdx#ff8fb21b36": {
             ref: "#3490",
             reason: "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",
@@ -933,6 +1371,70 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 2 (drag): shows",
             ],
         },
+        "reference/repeat.mdx#3321cdf2dc": {
+            ref: "#3616",
+            reason: "filled is an unsupported attribute on <rectangle>: an error box after the graph",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<rectangle',
+            ],
+        },
+        "reference/repeat.mdx#fa4317cee1": {
+            ref: "#3794",
+            reason: "$inputs[$n], an index from an input into a repeat read whole in a <p>, is refused: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported at "$inputs[$n]"',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-unsupported at "$inputs[$n]"',
+            ],
+        },
+        "reference/repeat.mdx#0675558406": {
+            ref: "#3015",
+            reason: "a copy of an iteration holding a <p> is refused: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-uncopyable-type at "$nameR[2].toyR[1].numR[3]"',
+            ],
+        },
+        "reference/repeat.mdx#465306cf8e": {
+            ref: "#3015",
+            reason: "a copy of an iteration holding a <p> is refused: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-uncopyable-type at "$nameR[2]"',
+            ],
+        },
+        "reference/repeat.mdx#e3cc8ee8b1": {
+            ref: "#3015, #3794",
+            reason: "a bare $randomPoints is refused, and so is $randomPoints[$n] in a <p>: error boxes",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-uncopyable-type at "$randomPoints"',
+                'after the load: unexpected error cells-unsupported at "$randomPoints[$n]"',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$randomPoints"',
+                'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
+            ],
+        },
+        "reference/repeat.mdx#eb17d9d0a8": {
+            ref: "#3608",
+            reason: "a point whose y is $v^2 is an info at load, though nothing drags it",
+            fails: [
+                'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\\"P\\">($v, $v^2)</point>"',
+            ],
+        },
+        "reference/repeat.mdx#78943a734d": {
+            ref: "#3825, #3608",
+            reason: "a repeat whose for is another repeat is refused, and $d.P and $d.L name nothing: an error box; and an info at the point",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\\"P\\">($k, $k^2)</point>"',
+                'after the load: unexpected error cells-unsupported at "<repeat for=\\"$data\\" valueName=\\"d\\">',
+                'after the load: unexpected error cells-unknown-prop at "$d.P"',
+                'after the load: unexpected error cells-unknown-prop at "$d.L"',
+            ],
+        },
         "reference/textInput.mdx#00e043c9cb": {
             ref: "#2995",
             reason: "expanded is an unsupported attribute: an error box beside the input",
@@ -1247,6 +1749,53 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "unexpected error cells-unknown-prop at",
                 "after step 2 (submit): shows",
                 "after step 4 (submit): shows",
+            ],
+        },
+        "reference/repeatForSequence.mdx#3a1c4b9290": {
+            ref: "#3608",
+            reason: "a point whose coordinates can't run backward is an info at load",
+            fails: [
+                'after the load: unexpected info cells-request-meets-no-inverse at "<point>(5 cos($v), 5 sin($v))</point>"',
+            ],
+        },
+        "reference/repeatForSequence.mdx#2171f68d25": {
+            ref: "#3794, #3798, #3075",
+            reason: "$inputs[$n] is refused outside a math, and no info for the blank to or the indices past the end",
+            fails: [
+                "after the load: shows",
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: no info at "$inputs[1]"',
+                'after the load: no info at "$inputs[2]"',
+                'after the load: no info at "$inputs[$n]"',
+                'after the load: unexpected error cells-unsupported at "$inputs[$n]"',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-unsupported at "$inputs[$n]"',
+                "after step 2 (typeMath): shows",
+                'after step 2 (typeMath): unexpected error cells-unsupported at "$inputs[$n]"',
+                "after step 3 (typeMath): shows",
+                'after step 3 (typeMath): unexpected error cells-unsupported at "$inputs[$n]"',
+            ],
+        },
+        "reference/repeatForSequence.mdx#f913f9bc27": {
+            ref: "#2921",
+            reason: "filled on a regular polygon is an unsupported attribute: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<regularPolygon numSides=\\"5\\"',
+            ],
+        },
+        "reference/repeatForSequence.mdx#786699b151": {
+            ref: "#3015, #3794, #3798, #3075",
+            reason: "$randomPoints and $randomPoints[$n] are refused, and no info for the blank to or the index",
+            fails: [
+                "after the load: shows",
+                'after the load: no info at "to=\\"$n\\""',
+                'after the load: no info at "$randomPoints[$n]"',
+                'after the load: unexpected error cells-uncopyable-type at "$randomPoints"',
+                'after the load: unexpected error cells-unsupported at "$randomPoints[$n]"',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$randomPoints"',
+                'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
             ],
         },
     },

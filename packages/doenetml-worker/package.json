@@ -39,6 +39,7 @@
             "command": "vite build && vite build --config vite.esm.config.ts && vite build --config vite.cells.config.ts",
             "files": [
                 "src/**/*.ts",
+                "../doenetml-core/src/**/*.ts",
                 "src/**/*.js",
                 "tsconfig.json",
                 "vite.config.ts",

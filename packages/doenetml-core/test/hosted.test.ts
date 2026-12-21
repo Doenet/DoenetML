@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import { initCellsCore } from "./loadCellsCore";
+import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
 
 vi.hoisted(() => {
     // `worker.ts` exposes an instance over Comlink as it loads, which in a
@@ -19,16 +19,13 @@ vi.hoisted(() => {
     realm.addEventListener ??= () => {};
 });
 
-const { CellsCoreWorker } = await import("./worker");
+const { CellsCoreWorker } = await import("../src/cells/worker");
 type CellsCoreWorker = InstanceType<typeof CellsCoreWorker>;
 
 beforeAll(async () => {
     await initCellsCore(
         fs.readFileSync(
-            path.resolve(
-                __dirname,
-                "../../../cells-core/pkg/cells_wasm_bg.wasm",
-            ),
+            path.resolve(__dirname, "../../cells-core/pkg/cells_wasm_bg.wasm"),
         ),
     );
 });

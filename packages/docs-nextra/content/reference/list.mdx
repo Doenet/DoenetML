@@ -85,10 +85,9 @@ When the type of an item can't be read when the document loads, the list is a
 list of maths too, with a warning. The item may be a reference, such as a
 name in a `<repeat>{:dn}` inside another (`$r[1].inner[1].a`): the warning
 names the reference and sits at it, or, for
-`<list extend="$r[1].inner[1].a"/>{:dn}`, at the `<list>{:dn}` tag. Or it may
-be a component whose items the load can't read, such as a
-`<collect>{:dn}` with no `componentType`: the warning then names "the items
-of" that component. If the items are values, write `type` to say which. There
+`<list extend="$r[1].inner[1].a"/>{:dn}`, at the `<list>{:dn}` tag. If the
+items are values, write `type` to say which. (A `<collect>{:dn}` with no
+`componentType` is an error of its own.) There
 is no such warning for a reference to an entry of the list itself
 (`<list name="l">3 $l[1]</list>{:dn}`), or of another list being typed that
 reads this one: those lists take their types from their other items. Nor

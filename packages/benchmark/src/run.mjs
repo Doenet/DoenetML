@@ -74,9 +74,6 @@ function measure(core, fixture) {
             env: {
                 ...process.env,
                 DOENET_TEST_CORE: core,
-                // The cells core loads pruned, as a browser loads it (ADR
-                // 0019): the cells adapter loads every prop otherwise.
-                ...(core === "cells" ? { CELLS_PRUNE: "1" } : {}),
             },
             stdio: ["ignore", "pipe", "pipe"],
         });

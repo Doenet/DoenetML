@@ -247,6 +247,76 @@ steps:
       expect: { shows: "[true] [5]" }
 ```
 
+```yaml case
+principle: REFERENCES-1.5
+name: an extend of a group not rendered withholds its children too, and they come back as they were
+doenetML: |
+    <booleanInput name="r" prefill="true"/>
+    <group name="g" rendered="$r"><mathInput name="mi"/></group>
+    <group extend="$g" name="e"/>
+    <p>end</p>
+expect: { shows: "[true] [] [] end" }
+steps:
+    - { do: typeMath, name: e.mi, value: "5", expect: { shows: "[true] [5] [5] end" } }
+    - { do: setBoolean, name: r, value: false, expect: { shows: "[false] end" } }
+    - { do: setBoolean, name: r, value: true, expect: { shows: "[true] [5] [5] end" } }
+expectedFailures:
+    cells:
+        ref: "#3868"
+        reason: "a group with rendered is made as a conditionalContent, and its extend is refused (e0065)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$g\" name=\"e\"/>"'
+            - "after step 1 (typeMath): Error"
+```
+
+```yaml case
+principle: REFERENCES-1.9
+name: an extend of a group, and an extend of that, show its repeat's items as their number changes, from none
+doenetML: |
+    <setup><sequence name="s" from="1" to="2" length="$n"/></setup>
+    <mathInput name="n" prefill="0"/>
+    <p>|<group name="g1"><repeat for="$s" valueName="x"><math simplify>$x^2</math></repeat></group>|</p>
+    <p>|<group extend="$g1" name="g2"/>|</p>
+    <p>|<group extend="$g2"/>|</p>
+expect: { shows: "[0] || || ||" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |1| |1| |1|" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0] || || ||" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |1, 4| |1, 4| |1, 4|" } }
+expectedFailures:
+    cells:
+        ref: "#3868"
+        reason: "an extend of a group holding a repeat is refused (cells-uncopyable-type), and the extend of that extend is boxed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
+            - 'after the load: unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
+```
+
+```yaml case
+principle: NAMES-1.2
+name: a group adds no wall around names, so two groups can each read what the other holds
+doenetML: |
+    <mathInput name="var1" prefill="x"/><mathInput name="var2" prefill="y"/>
+    <p name="p1"><group name="g1"><math simplify><math name="x">$var1</math> + $y</math></group>, <group name="g2"><math simplify><math name="y">$var2</math> + $x</math></group></p>
+    <p>$g1, $g2</p>
+    <p extend="$p1"/>
+expect: { shows: "[x] [y] x + y, x + y x + y, x + y x + y, x + y" }
+steps:
+    - { do: typeMath, name: var1, value: u, expect: { shows: "[u] [y] u + y, u + y u + y, u + y u + y, u + y" } }
+    - { do: typeMath, name: var2, value: v, expect: { shows: "[u] [v] u + v, u + v u + v, u + v u + v, u + v" } }
+```
+
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
 
 **Rule.** A `<module>` is a group whose `<moduleAttributes>` declare its parameters: each

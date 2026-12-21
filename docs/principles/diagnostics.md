@@ -246,6 +246,7 @@ warning is what decides.
 | `<section><constrainToGrid/></section><p>a</p>` | shows `a`; warning `w0107` at the `<section>`: a `<constrainToGrid>` does nothing there |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
+| `<graph name="g"><point>(1,2)</point></graph><p>\|<collect from="$g"/>\|</p>` | error at the `<collect>`: with no `componentType` it can't do what it is for; an error box in its place (`collect.no-component-type`) |
 
 **Exceptions.**
 - Where an error is reported and how it shows: DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5.
@@ -255,7 +256,8 @@ warning is what decides.
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8.
 
-**Status.** Holds.
+**Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with
+no `componentType` is a warning, `w0252`, with no error box).
 
 **Cases.**
 
@@ -420,7 +422,7 @@ display or rounding attribute, `hide` or `fixed` written with a changing value
 |---|---|
 | `<list name="l">1 2 3</list><number name="i">0</number><p>$l[$i]</p>` | shows `＿`; **warning** `w0104` at `$l[$i]` |
 | `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | shows `＿`; **info** `w0104` at `$l[$i]` |
-| `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>` | samples nothing, so shows `＿` (one `＿` for each of `numSamples`); **warning** `w0126` at the tag |
+| `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>` | samples nothing, so shows `＿` (one `＿` for each of `numSamples`) and an error box; **error** at `standardDeviation="-1"`: the draw can't be honored as written (DIAGNOSTICS-2.1) |
 | `<mathInput name="s"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>` | shows `＿`; **info** `w0126` at the tag |
 | `<math name="m">8/</math><updateValue target="$m" newValue="3"/>` | shows `\frac{8}{＿}`; **info** at the `<math>` (math.display-blanks: a warning when nothing writes to it); click the button: `3`, no diagnostic |
 
@@ -488,25 +490,27 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a sampler the DoenetML makes invalid is a warning, and its sample is a blank
+name: a sampler the DoenetML makes invalid is an error at the attribute, and its sample is a blank
 doenetML: <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
 expect:
-    shows: ＿
+    shows: ＿ ⟦⟧
     diagnostics:
-        - level: warning
-          marks: <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
-          code: doenet-w0126
+        - { level: error, marks: standardDeviation="-1" }
 expectedFailures:
     js:
-        ref: "#3074"
-        reason: "shows `NaN`"
+        ref: "#3938, #3074"
+        reason: "a warning at the tag, not an error at the attribute, and the sample shows NaN"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "standardDeviation=\"-1\""'
+            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
     cells:
-        ref: "#3075"
-        reason: "shows `NaN`"
+        ref: "#3938, #3074"
+        reason: "a warning at the tag, not an error at the attribute, and the sample shows NaN"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "standardDeviation=\"-1\""'
+            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
 ```
 
 ```yaml case
@@ -638,8 +642,9 @@ one, shows the blank or the error box again but reports nothing more.
 
 **Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
 
-**Status.** Open: #2857 (whether a tag made with a blank for a reference in error also reports what
-the blank does to it).
+**Status.** Known violations: #3886 (the JavaScript core marks an error in a reference written in
+`extend="$cc.x"` at the tag, not at the reference). Open: #2857 (whether a tag made with a blank for
+a reference in error also reports what the blank does to it).
 
 **Cases.**
 
@@ -1170,11 +1175,41 @@ expect:
         - { level: warning, marks: mean="3", code: doenet-w0217 }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §3"
-        reason: "refused as an error, where the principle says a warning"
+        ref: "#3926"
+        reason: "refused as an error at the tag, where the principle says a warning at the attribute"
         fails:
             - 'after the load: no warning at "mean=\"3\""'
             - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers type=\"uniform\"'
+```
+
+```yaml case
+name: a mixture's parameter on a gaussian, and a gaussian's on a mixture, do nothing, with a warning
+doenetML: |
+    <sampleRandomNumbers name="g" type="gaussian" mean="3" standardDeviations="2" numSamples="2"/>
+    <sampleRandomNumbers name="m" type="normalMixture" means="0 10" standardDeviation="7" numSamples="2"/>
+expect:
+    shows: "«a» «b»"
+    references:
+        - { ref: $g.mean, value: 3 }
+        - { ref: $g.variance, value: 1 }
+        - { ref: $m.mean, value: 5 }
+        - { ref: $m.variance, value: 26 }
+    diagnostics:
+        - { level: warning, marks: standardDeviations="2", code: doenet-w0217 }
+        - { level: warning, marks: standardDeviation="7", code: doenet-w0217 }
+expectedFailures:
+    cells:
+        ref: "#3926"
+        reason: "refused as an error at the tag, where the principle says a warning at the attribute"
+        fails:
+            - "after the load: $g.mean is"
+            - "after the load: $g.variance is"
+            - "after the load: $m.mean is"
+            - "after the load: $m.variance is"
+            - 'after the load: no warning at "standardDeviations=\"2\""'
+            - 'after the load: no warning at "standardDeviation=\"7\""'
+            - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers name=\"g\"'
+            - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers name=\"m\"'
 ```
 
 ```yaml case

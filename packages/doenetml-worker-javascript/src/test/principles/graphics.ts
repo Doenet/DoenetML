@@ -14,9 +14,17 @@
  * `movable`). A style a core doesn't send is `undefined` in the
  * description, so a check of a style field fails, saying it isn't sent.
  *
- * A point and a vector have descriptions so far. Every other element drawn
- * in a graph is described by its kind alone (`kindOf`).
+ * A point, a vector, a line, a line segment, a ray, a circle, a polygon
+ * (with a triangle, a rectangle and a regular polygon, each its own kind)
+ * and a polyline have descriptions so far. Every other element drawn in a
+ * graph is described by its kind alone (`kindOf`).
  */
+import {
+    CHECK_WORK_FIELDS,
+    CORRECTNESS_FIELDS,
+    type CheckWork,
+    type CorrectnessDescription,
+} from "./correctness";
 import type {
     HeadlessFlatDast,
     HeadlessFlatDastContent,
@@ -94,11 +102,103 @@ export type VectorDescription = {
     style: VectorStyle;
 };
 
+/** The style of a line-like object as a reader sees it, in the light theme
+ * and the dark one: its stroke, its fill when it is filled, and its label's
+ * text. */
+export type LineLikeStyle = {
+    lineColor?: string;
+    lineColorDarkMode?: string;
+    lineWidth?: number;
+    /** How the stroke is drawn: `solid`, `dashed` or `dotted` (the
+     * renderer's `styleToDash`; any other line style is drawn solid). */
+    lineStyle?: string;
+    lineOpacity?: number;
+    /** Its fill, only when it is filled (a circle's or a polygon's). */
+    fillColor?: string;
+    fillColorDarkMode?: string;
+    fillOpacity?: number;
+    /** The color of its label's text, when it has a label: the line's
+     * color with `applyStyleToLabel`, else its label's style's text
+     * color. */
+    labelColor?: string;
+    labelColorDarkMode?: string;
+};
+
+/** What every line-like description has: its label, whether a reader can
+ * drag it whole, and its style. */
+type LineLikeCommon = {
+    /** Its label as typeset, math in `\(…\)`; `""` when it has none. */
+    label: string;
+    labelHasLatex: boolean;
+    /** Whether a reader can drag it whole. */
+    movable: boolean;
+    style: LineLikeStyle;
+};
+
+export type LineDescription = LineLikeCommon & {
+    kind: "line";
+    /** The two points it is drawn through, as the core sends them. */
+    points: (number | null)[][];
+    /** Where the label sits along it, `center` by default. */
+    labelPosition: string;
+};
+
+export type LineSegmentDescription = LineLikeCommon & {
+    kind: "lineSegment";
+    endpoints: (number | null)[][];
+    labelPosition: string;
+    /** Whether a reader can drag an endpoint alone (both or neither). */
+    endpointsMovable: boolean;
+};
+
+export type RayDescription = LineLikeCommon & {
+    kind: "ray";
+    endpoint: (number | null)[];
+    /** A point it passes through, beyond its endpoint. */
+    through: (number | null)[];
+    labelPosition: string;
+};
+
+export type CircleDescription = LineLikeCommon & {
+    kind: "circle";
+    center: (number | null)[];
+    /** Its radius. The JavaScript renderer draws the circle only when its
+     * center is two numbers and its radius is more than 0; it is
+     * described all the same. */
+    radius: number | null;
+    filled: boolean;
+};
+
+/** A polygon's description, and a triangle's, a rectangle's and a regular
+ * polygon's (each its own kind, drawn by the polygon's renderer). */
+export type PolygonDescription = LineLikeCommon & {
+    kind: string;
+    vertices: (number | null)[][];
+    filled: boolean;
+    /** Whether a reader can drag each vertex alone, one entry per vertex:
+     * whether it is drawn with a handle a reader drags. */
+    verticesMovable: boolean[];
+};
+
+export type PolylineDescription = LineLikeCommon & {
+    kind: "polyline";
+    vertices: (number | null)[][];
+    verticesMovable: boolean[];
+};
+
 /** A component drawn in a graph that has no description yet: its kind. */
 export type KindOnly = { kind: string };
 
 export type GraphicalDescription =
-    PointDescription | VectorDescription | KindOnly;
+    | PointDescription
+    | VectorDescription
+    | LineDescription
+    | LineSegmentDescription
+    | RayDescription
+    | CircleDescription
+    | PolygonDescription
+    | PolylineDescription
+    | KindOnly;
 
 /** The fields a `renders` check may name for a point, and in its
  * `style`. */
@@ -146,16 +246,96 @@ export const VECTOR_STYLE_FIELDS = new Set([
     "labelColorDarkMode",
 ]);
 
+/** The fields of every line-like description, and of its style. */
+const LINE_LIKE_FIELDS = ["kind", "label", "labelHasLatex", "movable", "style"];
+const LINE_STYLE_FIELDS = [
+    "lineColor",
+    "lineColorDarkMode",
+    "lineWidth",
+    "lineStyle",
+    "lineOpacity",
+    "labelColor",
+    "labelColorDarkMode",
+];
+const FILL_STYLE_FIELDS = ["fillColor", "fillColorDarkMode", "fillOpacity"];
+
+/** The fields a `renders` check may name for a line, a line segment, a
+ * ray, a circle, a polygon and a polyline. */
+export const LINE_FIELDS = new Set([
+    ...LINE_LIKE_FIELDS,
+    "points",
+    "labelPosition",
+]);
+export const LINE_SEGMENT_FIELDS = new Set([
+    ...LINE_LIKE_FIELDS,
+    "endpoints",
+    "labelPosition",
+    "endpointsMovable",
+]);
+export const RAY_FIELDS = new Set([
+    ...LINE_LIKE_FIELDS,
+    "endpoint",
+    "through",
+    "labelPosition",
+]);
+export const CIRCLE_FIELDS = new Set([
+    ...LINE_LIKE_FIELDS,
+    "center",
+    "radius",
+    "filled",
+]);
+export const POLYGON_FIELDS = new Set([
+    ...LINE_LIKE_FIELDS,
+    "vertices",
+    "filled",
+    "verticesMovable",
+]);
+export const POLYLINE_FIELDS = new Set([
+    ...LINE_LIKE_FIELDS,
+    "vertices",
+    "verticesMovable",
+]);
+/** The fields of a line's, a line segment's, a ray's and a polyline's
+ * style; and of a circle's and a polygon's, which have a fill. */
+export const LINE_LIKE_STYLE_FIELDS = new Set(LINE_STYLE_FIELDS);
+export const FILLED_STYLE_FIELDS = new Set([
+    ...LINE_STYLE_FIELDS,
+    ...FILL_STYLE_FIELDS,
+]);
+
 /** The fields a `renders` check may name, of any description, and in a
  * `style`: what a check names is compared with the description of what is
  * drawn, which says which of them it has. */
-export const RENDERS_FIELDS = new Set([...POINT_FIELDS, ...VECTOR_FIELDS]);
+export const RENDERS_FIELDS = new Set([
+    ...CORRECTNESS_FIELDS,
+    ...POINT_FIELDS,
+    ...VECTOR_FIELDS,
+    ...LINE_FIELDS,
+    ...LINE_SEGMENT_FIELDS,
+    ...RAY_FIELDS,
+    ...CIRCLE_FIELDS,
+    ...POLYGON_FIELDS,
+    ...POLYLINE_FIELDS,
+]);
 export const RENDERS_STYLE_FIELDS = new Set([
     ...POINT_STYLE_FIELDS,
     ...VECTOR_STYLE_FIELDS,
+    ...FILLED_STYLE_FIELDS,
 ]);
-/** The fields that are lists of coordinates. */
-export const COORDINATE_FIELDS = new Set(["coords", "tail", "head"]);
+export { CHECK_WORK_FIELDS };
+/** The fields that are the coordinates of one point, a list of numbers. */
+export const COORDINATE_FIELDS = new Set([
+    "coords",
+    "tail",
+    "head",
+    "endpoint",
+    "through",
+    "center",
+]);
+/** The fields that are lists of points, each a list of numbers. */
+export const POINT_LIST_FIELDS = new Set(["points", "endpoints", "vertices"]);
+/** The fields that are lists of booleans, one per vertex. */
+export const BOOLEAN_LIST_FIELDS = new Set(["verticesMovable"]);
 
 type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
 
@@ -271,31 +451,7 @@ export function describeVector(props: Record<string, any>): VectorDescription {
         : [];
     const { label, labelHasLatex } = labelOf(props);
     const held = props.fixed === true || props.fixLocation === true;
-    const selected = props.selectedStyle as Record<string, any> | undefined;
-    const style: VectorStyle = {};
-    if (selected) {
-        style.lineColor = selected.lineColor;
-        style.lineColorDarkMode = selected.lineColorDarkMode;
-        style.lineWidth = selected.lineWidth;
-        // As `styleToDash` draws it: dashed, dotted, or else solid.
-        style.lineStyle =
-            selected.lineStyle === "dashed" || selected.lineStyle === "dotted"
-                ? selected.lineStyle
-                : selected.lineStyle === undefined
-                  ? undefined
-                  : "solid";
-        style.lineOpacity = selected.lineOpacity;
-        if (label !== "") {
-            const textStyle = props.applyStyleToLabel
-                ? {
-                      textColor: selected.lineColor,
-                      textColorDarkMode: selected.lineColorDarkMode,
-                  }
-                : (props.labelTextStyle as Record<string, any> | undefined);
-            style.labelColor = textStyle?.textColor;
-            style.labelColorDarkMode = textStyle?.textColorDarkMode;
-        }
-    }
+    const style: VectorStyle = lineLikeStyle(props, label, {});
     return {
         kind: "vector",
         tail: endpoint(tail),
@@ -307,6 +463,201 @@ export function describeVector(props: Record<string, any>): VectorDescription {
         headMovable: props.headDraggable === true && !held,
         tailMovable: props.tailDraggable === true && !held,
         style,
+    };
+}
+
+/** A line-like object's style as its renderer draws it: its stroke, as
+ * `styleToDash` draws it (dashed, dotted, or else solid), its fill only
+ * when `filled` holds, and its label's text color when it has a label.
+ * `{}` from a core that sends no `selectedStyle`. */
+function lineLikeStyle(
+    props: Record<string, any>,
+    label: string,
+    { filled = false }: { filled?: boolean },
+): LineLikeStyle {
+    const selected = props.selectedStyle as Record<string, any> | undefined;
+    const style: LineLikeStyle = {};
+    if (!selected) return style;
+    style.lineColor = selected.lineColor;
+    style.lineColorDarkMode = selected.lineColorDarkMode;
+    style.lineWidth = selected.lineWidth;
+    style.lineStyle =
+        selected.lineStyle === "dashed" || selected.lineStyle === "dotted"
+            ? selected.lineStyle
+            : selected.lineStyle === undefined
+              ? undefined
+              : "solid";
+    style.lineOpacity = selected.lineOpacity;
+    if (filled) {
+        style.fillColor = selected.fillColor;
+        style.fillColorDarkMode = selected.fillColorDarkMode;
+        style.fillOpacity = selected.fillOpacity;
+    }
+    if (label !== "") {
+        const textStyle = props.applyStyleToLabel
+            ? {
+                  textColor: selected.lineColor,
+                  textColorDarkMode: selected.lineColorDarkMode,
+              }
+            : (props.labelTextStyle as Record<string, any> | undefined);
+        style.labelColor = textStyle?.textColor;
+        style.labelColorDarkMode = textStyle?.textColorDarkMode;
+    }
+    return style;
+}
+
+/** Whether `fixed` or `fixLocation` holds an object in place; a core that
+ * sends neither is read as holding neither, as its renderer reads it. */
+function held(props: Record<string, any>): boolean {
+    return props.fixed === true || props.fixLocation === true;
+}
+
+/** Whether a reader can drag a line-like object whole: what the core
+ * computed (`movable`), else not when `draggable` is `false` or it is held.
+ * A core that sends no `draggable` is read as the prototype's renderer
+ * reads it, draggable (it drags a line, a ray and a circle always). */
+function movableWhole(props: Record<string, any>): boolean {
+    if (typeof props.movable === "boolean") return props.movable;
+    return props.draggable !== false && !held(props);
+}
+
+/** A list of points as a core sends it (`numericalVertices`), each a list
+ * of numbers, `null` for a coordinate that is not a number. */
+function pointList(sent: unknown): (number | null)[][] {
+    return Array.isArray(sent) ? sent.map((p) => endpoint(p)) : [];
+}
+
+/** A number as a core sends it, `null` when it is not a finite number. */
+function numberOrNull(sent: unknown): number | null {
+    return typeof sent === "number" && Number.isFinite(sent) ? sent : null;
+}
+
+/** Which vertices a reader can drag alone, as the renderers draw their
+ * handles: none when `verticesDraggable` is `false` or the object is held;
+ * else those in `vertexIndicesDraggable`, where a core sends it (the
+ * JavaScript core's regular polygon offers one), every vertex where it
+ * doesn't. */
+function verticesMovable(props: Record<string, any>, count: number): boolean[] {
+    const any = props.verticesDraggable !== false && !held(props);
+    const indices = Array.isArray(props.vertexIndicesDraggable)
+        ? new Set(props.vertexIndicesDraggable as number[])
+        : undefined;
+    return Array.from(
+        { length: count },
+        (_, i) => any && (indices === undefined || indices.has(i)),
+    );
+}
+
+/** What a line's element draws (`line.tsx`): a line through its two
+ * points, stroked in its style, its label along
+ * it, dragged whole; it has no handles. */
+export function describeLine(props: Record<string, any>): LineDescription {
+    const { label, labelHasLatex } = labelOf(props);
+    return {
+        kind: "line",
+        points: pointList(props.numericalPoints),
+        label,
+        labelHasLatex,
+        labelPosition: String(props.labelPosition ?? "center").toLowerCase(),
+        movable: movableWhole(props),
+        style: lineLikeStyle(props, label, {}),
+    };
+}
+
+/** What a line segment's element draws (`lineSegment.tsx`): a segment
+ * between its endpoints, its label along it, dragged whole, and a handle at
+ * each end a reader drags alone, unless `endpointsDraggable` is `false` or
+ * it is held. */
+export function describeLineSegment(
+    props: Record<string, any>,
+): LineSegmentDescription {
+    const { label, labelHasLatex } = labelOf(props);
+    return {
+        kind: "lineSegment",
+        endpoints: pointList(props.numericalEndpoints),
+        label,
+        labelHasLatex,
+        labelPosition: String(props.labelPosition ?? "center").toLowerCase(),
+        movable: movableWhole(props),
+        endpointsMovable: props.endpointsDraggable !== false && !held(props),
+        style: lineLikeStyle(props, label, {}),
+    };
+}
+
+/** What a ray's element draws (`ray.tsx`): a ray from its endpoint through
+ * its through point, its label along it, dragged whole; no handles. */
+export function describeRay(props: Record<string, any>): RayDescription {
+    const { label, labelHasLatex } = labelOf(props);
+    return {
+        kind: "ray",
+        endpoint: endpoint(props.numericalEndpoint),
+        through: endpoint(props.numericalThroughpoint),
+        label,
+        labelHasLatex,
+        labelPosition: String(props.labelPosition ?? "center").toLowerCase(),
+        movable: movableWhole(props),
+        style: lineLikeStyle(props, label, {}),
+    };
+}
+
+/** What a circle's element draws (`circle.tsx`): a circle about its center
+ * with its radius, filled when `filled` holds, its label beside it (its
+ * renderer reads no `labelPosition`), dragged whole; no handles. */
+export function describeCircle(props: Record<string, any>): CircleDescription {
+    const { label, labelHasLatex } = labelOf(props);
+    const filled = props.filled === true;
+    return {
+        kind: "circle",
+        center: endpoint(props.numericalCenter),
+        radius: numberOrNull(props.numericalRadius),
+        filled,
+        label,
+        labelHasLatex,
+        movable: movableWhole(props),
+        style: lineLikeStyle(props, label, { filled }),
+    };
+}
+
+/** What a polygon's element draws (`polygon.tsx`), and a triangle's, a
+ * rectangle's and a regular polygon's: a closed shape through its
+ * vertices, filled when `filled` holds, its label beside it (no
+ * `labelPosition`), dragged whole, and a handle at each vertex a reader
+ * drags alone (`verticesMovable`). */
+export function describePolygon(
+    kind: string,
+    props: Record<string, any>,
+): PolygonDescription {
+    const { label, labelHasLatex } = labelOf(props);
+    const filled = props.filled === true;
+    const vertices = pointList(props.numericalVertices);
+    return {
+        kind,
+        vertices,
+        filled,
+        label,
+        labelHasLatex,
+        movable: movableWhole(props),
+        verticesMovable: verticesMovable(props, vertices.length),
+        style: lineLikeStyle(props, label, { filled }),
+    };
+}
+
+/** What a polyline's element draws (`polyline.tsx`): an open path through
+ * its vertices, its label beside it (no `labelPosition`), dragged whole,
+ * and a handle at each vertex a reader drags alone. */
+export function describePolyline(
+    props: Record<string, any>,
+): PolylineDescription {
+    const { label, labelHasLatex } = labelOf(props);
+    const vertices = pointList(props.numericalVertices);
+    return {
+        kind: "polyline",
+        vertices,
+        label,
+        labelHasLatex,
+        movable: movableWhole(props),
+        verticesMovable: verticesMovable(props, vertices.length),
+        style: lineLikeStyle(props, label, {}),
     };
 }
 
@@ -322,8 +673,23 @@ const KIND_OF_ELEMENT: Record<string, string> = {
 /** The kind of what `element` draws, the same on every core: its element's
  * name, but for one a core names otherwise (`KIND_OF_ELEMENT`). */
 export function kindOf(element: HeadlessFlatDastElement): string {
+    // The cells core sends a `<curve>` and a `<function>` as a `polyline`
+    // of points along it, with no `draggable`, which its renderer draws as
+    // a curve; a `<polyline>` it sends with `draggable`. The JavaScript
+    // core sends both as a `curve`.
+    if (element.name === "polyline" && !("draggable" in propsOf(element))) {
+        return "curve";
+    }
     return KIND_OF_ELEMENT[element.name] ?? element.name;
 }
+
+/** The kinds drawn by the polygon's renderer, each its own kind. */
+const POLYGON_KINDS = new Set([
+    "polygon",
+    "triangle",
+    "rectangle",
+    "regularPolygon",
+]);
 
 /** What the element `element` draws in a graph. */
 export function describe(
@@ -332,6 +698,12 @@ export function describe(
     const kind = kindOf(element);
     if (kind === "point") return describePoint(propsOf(element));
     if (kind === "vector") return describeVector(propsOf(element));
+    if (kind === "line") return describeLine(propsOf(element));
+    if (kind === "lineSegment") return describeLineSegment(propsOf(element));
+    if (kind === "ray") return describeRay(propsOf(element));
+    if (kind === "circle") return describeCircle(propsOf(element));
+    if (POLYGON_KINDS.has(kind)) return describePolygon(kind, propsOf(element));
+    if (kind === "polyline") return describePolyline(propsOf(element));
     return { kind };
 }
 
@@ -399,7 +771,44 @@ export function elementInGraph(
 const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
     point: { style: POINT_STYLE_FIELDS },
     vector: { style: VECTOR_STYLE_FIELDS },
+    line: { style: LINE_LIKE_STYLE_FIELDS },
+    lineSegment: { style: LINE_LIKE_STYLE_FIELDS },
+    ray: { style: LINE_LIKE_STYLE_FIELDS },
+    polyline: { style: LINE_LIKE_STYLE_FIELDS },
+    circle: { style: FILLED_STYLE_FIELDS },
+    polygon: { style: FILLED_STYLE_FIELDS },
+    triangle: { style: FILLED_STYLE_FIELDS },
+    rectangle: { style: FILLED_STYLE_FIELDS },
+    regularPolygon: { style: FILLED_STYLE_FIELDS },
 };
+
+/** How a check-work button differs from `want`: `null` for none drawn, or
+ * the fields of its description named. */
+function checkWorkDifferences(want: unknown, got: CheckWork | null): string[] {
+    if (want === null) {
+        return got === null
+            ? []
+            : [`it draws a check-work button (${got.state}), expected none`];
+    }
+    if (got === null) return ["it draws no check-work button"];
+    const differences: string[] = [];
+    for (const [key, v] of Object.entries(want as Record<string, unknown>)) {
+        const g = (got as Record<string, unknown>)[key];
+        if (!sameValue(key, v, g)) {
+            differences.push(
+                key === "percent" && g === undefined
+                    ? `checkWork.percent: it shows no percent (${got.state}), expected ${written(v)}`
+                    : `checkWork.${key} is ${written(g)}, expected ${written(v)}`,
+            );
+        }
+    }
+    return differences;
+}
+
+/** A kind with its article: `a circle`, `an angle`. */
+export function aKind(kind: string): string {
+    return `${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind}`;
+}
 
 /** How a value of a description is written in a message. */
 function written(value: unknown): string {
@@ -435,24 +844,37 @@ function sameValue(field: string, want: unknown, got: unknown): boolean {
  */
 export function rendersDifferences(
     want: Record<string, unknown>,
-    got: GraphicalDescription,
+    got: GraphicalDescription | CorrectnessDescription,
 ): string[] {
     const differences: string[] = [];
     const gotFields = got as Record<string, unknown>;
+    // A description of how correctness is shown (`./correctness.ts`).
+    const showsCorrectness = "checkWork" in got || "correctness" in got;
     for (const [field, value] of Object.entries(want)) {
         if (field === "kind") {
             if (value !== got.kind) {
                 differences.push(
-                    `it is drawn as a ${got.kind}, expected a ${String(value)}`,
+                    `it is drawn as ${aKind(got.kind)}, expected ${aKind(String(value))}`,
                 );
             }
             continue;
         }
         if (!(field in gotFields)) {
             differences.push(
-                DESCRIBED[got.kind]
-                    ? `it is drawn as a ${got.kind}, which has no ${field}`
-                    : `it is drawn as a ${got.kind}, which has no description yet: no ${field} to check`,
+                showsCorrectness && /^titleColor/.test(field)
+                    ? `its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no ${field}`
+                    : DESCRIBED[got.kind] || showsCorrectness
+                      ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
+                      : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
+            );
+            continue;
+        }
+        if (field === "checkWork") {
+            differences.push(
+                ...checkWorkDifferences(
+                    value,
+                    gotFields.checkWork as CheckWork | null,
+                ),
             );
             continue;
         }
@@ -466,7 +888,16 @@ export function rendersDifferences(
             for (const [key, v] of Object.entries(value)) {
                 if (!DESCRIBED[got.kind]?.style.has(key)) {
                     differences.push(
-                        `it is drawn as a ${got.kind}, whose style has no ${key}`,
+                        `it is drawn as ${aKind(got.kind)}, whose style has no ${key}`,
+                    );
+                    continue;
+                }
+                if (
+                    FILL_STYLE_FIELDS.includes(key) &&
+                    gotFields.filled === false
+                ) {
+                    differences.push(
+                        `it is not filled: no style.${key}, expected ${written(v)}`,
                     );
                     continue;
                 }

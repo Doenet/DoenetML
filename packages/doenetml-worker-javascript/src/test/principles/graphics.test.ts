@@ -7,7 +7,13 @@ import { describe, expect, it } from "vitest";
 import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 import {
     describe as describeDrawn,
+    describeCircle,
+    describeLine,
+    describeLineSegment,
     describePoint,
+    describePolygon,
+    describePolyline,
+    describeRay,
     describeVector,
     elementInGraph,
     kindOf,
@@ -254,6 +260,479 @@ describe("describeVector", () => {
     });
 });
 
+const style2 = {
+    lineColor: "#D4042D",
+    lineColorDarkMode: "#F1466A",
+    lineWidth: 2,
+    lineStyle: "solid",
+    lineOpacity: 0.7,
+    fillColor: "#00A000",
+    fillColorDarkMode: "#80E080",
+    fillOpacity: 0.3,
+    markerColor: "#D4042D",
+    textColor: "#D4042D",
+};
+
+/** The style a line-like description gives `style2`, without a fill. */
+const line2 = {
+    lineColor: "#D4042D",
+    lineColorDarkMode: "#F1466A",
+    lineWidth: 2,
+    lineStyle: "solid",
+    lineOpacity: 0.7,
+};
+
+describe("describeLine", () => {
+    it("describes a line from the JavaScript core's props", () => {
+        expect(
+            describeLine({
+                draggable: false,
+                fixed: false,
+                fixLocation: false,
+                labelPosition: "upperleft",
+                labelForGraph: "L",
+                labelHasLatex: false,
+                applyStyleToLabel: false,
+                numericalPoints: [
+                    [1, 2],
+                    [3, 5],
+                ],
+                selectedStyle: style2,
+                labelTextStyle: {
+                    textColor: "#D4042D",
+                    textColorDarkMode: "#FF7A7A",
+                },
+            }),
+        ).toEqual({
+            kind: "line",
+            points: [
+                [1, 2],
+                [3, 5],
+            ],
+            label: "L",
+            labelHasLatex: false,
+            labelPosition: "upperleft",
+            movable: false,
+            style: {
+                ...line2,
+                labelColor: "#D4042D",
+                labelColorDarkMode: "#FF7A7A",
+            },
+        });
+    });
+
+    it("holds a line still with fixed or fixLocation, and draws a dotted line style dotted", () => {
+        const base = {
+            draggable: true,
+            numericalPoints: [
+                [1, 2],
+                [3, 5],
+            ],
+        };
+        expect(describeLine(base).movable).toBe(true);
+        expect(describeLine({ ...base, fixed: true }).movable).toBe(false);
+        expect(describeLine({ ...base, fixLocation: true }).movable).toBe(
+            false,
+        );
+        expect(
+            describeLine({
+                ...base,
+                selectedStyle: { ...style2, lineStyle: "dotted" },
+            }).style.lineStyle,
+        ).toBe("dotted");
+    });
+
+    it("describes a line from the cells core's props: draggable, as its renderer draws it, and no style", () => {
+        expect(
+            describeLine({
+                labelForGraph: "",
+                labelHasLatex: false,
+                labelPosition: "center",
+                numericalPoints: [
+                    [-0.8, -0.6],
+                    [-0.6, -0.2],
+                ],
+            }),
+        ).toEqual({
+            kind: "line",
+            points: [
+                [-0.8, -0.6],
+                [-0.6, -0.2],
+            ],
+            label: "",
+            labelHasLatex: false,
+            labelPosition: "center",
+            movable: true,
+            style: {},
+        });
+        // A point that is not a number.
+        expect(
+            describeLine({
+                numericalPoints: [
+                    [NaN, 1],
+                    [2, 3],
+                ],
+            }).points,
+        ).toEqual([
+            [null, 1],
+            [2, 3],
+        ]);
+    });
+});
+
+describe("describeLineSegment", () => {
+    it("describes a line segment from the cells core's props: no style", () => {
+        const sent = {
+            draggable: true,
+            endpointsDraggable: true,
+            labelForGraph: "\\(s\\)",
+            labelHasLatex: true,
+            labelPosition: "center",
+            numericalEndpoints: [
+                [1, 2],
+                [3, 5],
+            ],
+        };
+        expect(describeLineSegment(sent)).toEqual({
+            kind: "lineSegment",
+            endpoints: [
+                [1, 2],
+                [3, 5],
+            ],
+            label: "\\(s\\)",
+            labelHasLatex: true,
+            labelPosition: "center",
+            movable: true,
+            endpointsMovable: true,
+            style: {},
+        });
+    });
+
+    it("holds its ends with endpointsDraggable false, and the whole and its ends with fixed or fixLocation", () => {
+        const base = {
+            draggable: true,
+            endpointsDraggable: true,
+            numericalEndpoints: [
+                [1, 2],
+                [3, 5],
+            ],
+        };
+        expect(
+            describeLineSegment({ ...base, endpointsDraggable: false }),
+        ).toMatchObject({ movable: true, endpointsMovable: false });
+        expect(
+            describeLineSegment({ ...base, draggable: false }),
+        ).toMatchObject({ movable: false, endpointsMovable: true });
+        for (const hold of [{ fixed: true }, { fixLocation: true }]) {
+            expect(describeLineSegment({ ...base, ...hold })).toMatchObject({
+                movable: false,
+                endpointsMovable: false,
+            });
+        }
+    });
+
+    it("draws the label in the line's color with applyStyleToLabel; it has no fill", () => {
+        const style = describeLineSegment({
+            labelForGraph: "s",
+            applyStyleToLabel: true,
+            selectedStyle: style2,
+            numericalEndpoints: [],
+        }).style;
+        expect(style).toEqual({
+            ...line2,
+            labelColor: "#D4042D",
+            labelColorDarkMode: "#F1466A",
+        });
+    });
+});
+
+describe("describeRay", () => {
+    it("describes a ray from the cells core's props: draggable, as its renderer draws it, and no style", () => {
+        expect(
+            describeRay({
+                labelForGraph: "",
+                labelHasLatex: false,
+                labelPosition: "center",
+                numericalEndpoint: [1, 2],
+                numericalThroughpoint: [2, 3],
+            }),
+        ).toEqual({
+            kind: "ray",
+            endpoint: [1, 2],
+            through: [2, 3],
+            label: "",
+            labelHasLatex: false,
+            labelPosition: "center",
+            movable: true,
+            style: {},
+        });
+    });
+
+    it("holds a ray still with fixed, and reads no dashed", () => {
+        const base = {
+            draggable: true,
+            numericalEndpoint: [1, 2],
+            numericalThroughpoint: [3, 5],
+            selectedStyle: style2,
+            dashed: true,
+        };
+        expect(describeRay(base).movable).toBe(true);
+        expect(describeRay({ ...base, fixed: true }).movable).toBe(false);
+        expect(describeRay(base).style.lineStyle).toBe("solid");
+    });
+});
+
+describe("describeCircle", () => {
+    it("describes a filled circle from the JavaScript core's props, with its fill", () => {
+        expect(
+            describeCircle({
+                draggable: true,
+                fixed: false,
+                fixLocation: false,
+                labelPosition: "upperright",
+                filled: true,
+                applyStyleToLabel: true,
+                labelForGraph: "C",
+                labelHasLatex: false,
+                numericalCenter: [1, 2],
+                numericalRadius: 3,
+                selectedStyle: style2,
+            }),
+        ).toEqual({
+            kind: "circle",
+            center: [1, 2],
+            radius: 3,
+            filled: true,
+            label: "C",
+            labelHasLatex: false,
+            movable: true,
+            style: {
+                ...line2,
+                fillColor: "#00A000",
+                fillColorDarkMode: "#80E080",
+                fillOpacity: 0.3,
+                labelColor: "#D4042D",
+                labelColorDarkMode: "#F1466A",
+            },
+        });
+    });
+
+    it("has no fill when not filled, and is held by fixed or draggable false", () => {
+        const base = {
+            draggable: true,
+            numericalCenter: [1, 2],
+            numericalRadius: 3,
+            selectedStyle: style2,
+        };
+        expect(describeCircle(base)).toMatchObject({
+            filled: false,
+            movable: true,
+            style: line2,
+        });
+        expect(describeCircle(base).style).not.toHaveProperty("fillColor");
+        expect(describeCircle({ ...base, fixed: true }).movable).toBe(false);
+        expect(describeCircle({ ...base, draggable: false }).movable).toBe(
+            false,
+        );
+    });
+
+    it("describes a circle from the cells core's props: draggable, no style, a radius that isn't a number is null", () => {
+        expect(
+            describeCircle({
+                labelForGraph: "",
+                labelHasLatex: false,
+                numericalCenter: [3.1, 1.9],
+                numericalRadius: 2.102379604162864,
+            }),
+        ).toEqual({
+            kind: "circle",
+            center: [3.1, 1.9],
+            radius: 2.102379604162864,
+            filled: false,
+            label: "",
+            labelHasLatex: false,
+            movable: true,
+            style: {},
+        });
+        expect(
+            describeCircle({ numericalCenter: [0, 0], numericalRadius: NaN })
+                .radius,
+        ).toBe(null);
+    });
+});
+
+describe("describePolygon", () => {
+    const vertices = [
+        [0, 0],
+        [3, 0],
+        [1, 2],
+    ];
+
+    it("describes a filled polygon from the JavaScript core's props", () => {
+        expect(
+            describePolygon("polygon", {
+                draggable: true,
+                fixed: false,
+                fixLocation: false,
+                filled: true,
+                labelForGraph: "P",
+                labelHasLatex: false,
+                verticesDraggable: false,
+                vertexIndicesDraggable: [],
+                numVertices: 3,
+                numericalVertices: vertices,
+                selectedStyle: style2,
+                labelTextStyle: {
+                    textColor: "#2963FF",
+                    textColorDarkMode: "#92B4FF",
+                },
+            }),
+        ).toEqual({
+            kind: "polygon",
+            vertices,
+            filled: true,
+            label: "P",
+            labelHasLatex: false,
+            movable: true,
+            verticesMovable: [false, false, false],
+            style: {
+                ...line2,
+                fillColor: "#00A000",
+                fillColorDarkMode: "#80E080",
+                fillOpacity: 0.3,
+                labelColor: "#2963FF",
+                labelColorDarkMode: "#92B4FF",
+            },
+        });
+    });
+
+    it("offers a handle at the vertices a core sends in vertexIndicesDraggable, at every vertex where it sends none", () => {
+        const square = [
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+            [0, -1],
+        ];
+        // The JavaScript core's regular polygon.
+        expect(
+            describePolygon("regularPolygon", {
+                draggable: true,
+                verticesDraggable: true,
+                vertexIndicesDraggable: [0],
+                numericalVertices: square,
+            }).verticesMovable,
+        ).toEqual([true, false, false, false]);
+        // The cells core's.
+        expect(
+            describePolygon("regularPolygon", {
+                draggable: true,
+                verticesDraggable: true,
+                numericalVertices: square,
+            }).verticesMovable,
+        ).toEqual([true, true, true, true]);
+    });
+
+    it("holds the whole with draggable false, the vertices with verticesDraggable false, and both with fixed or fixLocation", () => {
+        const base = {
+            draggable: true,
+            verticesDraggable: true,
+            numericalVertices: vertices,
+        };
+        expect(
+            describePolygon("polygon", { ...base, draggable: false }),
+        ).toMatchObject({
+            movable: false,
+            verticesMovable: [true, true, true],
+        });
+        expect(
+            describePolygon("polygon", { ...base, verticesDraggable: false }),
+        ).toMatchObject({
+            movable: true,
+            verticesMovable: [false, false, false],
+        });
+        for (const hold of [{ fixed: true }, { fixLocation: true }]) {
+            expect(
+                describePolygon("polygon", { ...base, ...hold }),
+            ).toMatchObject({
+                movable: false,
+                verticesMovable: [false, false, false],
+            });
+        }
+    });
+
+    it("describes a polygon from the cells core's props: no fill when filled isn't sent, no style", () => {
+        expect(
+            describePolygon("triangle", {
+                draggable: true,
+                labelForGraph: "",
+                labelHasLatex: false,
+                numericalVertices: vertices,
+                verticesDraggable: true,
+            }),
+        ).toEqual({
+            kind: "triangle",
+            vertices,
+            filled: false,
+            label: "",
+            labelHasLatex: false,
+            movable: true,
+            verticesMovable: [true, true, true],
+            style: {},
+        });
+    });
+});
+
+describe("describePolyline", () => {
+    it("describes a polyline from the JavaScript core's props: no fill, a vertex handle by vertexIndicesDraggable", () => {
+        expect(
+            describePolyline({
+                draggable: true,
+                fixed: false,
+                fixLocation: false,
+                filled: true,
+                labelForGraph: "",
+                labelHasLatex: false,
+                verticesDraggable: true,
+                vertexIndicesDraggable: [0, 2],
+                numericalVertices: [
+                    [0, 0],
+                    [3, 0],
+                    [1, 2],
+                ],
+                selectedStyle: style2,
+            }),
+        ).toEqual({
+            kind: "polyline",
+            vertices: [
+                [0, 0],
+                [3, 0],
+                [1, 2],
+            ],
+            label: "",
+            labelHasLatex: false,
+            movable: true,
+            verticesMovable: [true, false, true],
+            style: line2,
+        });
+    });
+
+    it("holds a polyline with fixLocation, which the cells core doesn't send", () => {
+        const sent = {
+            draggable: true,
+            verticesDraggable: true,
+            numericalVertices: [[0, 0]],
+        };
+        expect(describePolyline(sent)).toMatchObject({
+            movable: true,
+            verticesMovable: [true],
+        });
+        expect(describePolyline({ ...sent, fixLocation: true })).toMatchObject({
+            movable: false,
+            verticesMovable: [false],
+        });
+    });
+});
+
 describe("kindOf", () => {
     function element(name: string): HeadlessFlatDastElement {
         return {
@@ -278,9 +757,108 @@ describe("kindOf", () => {
         }
     });
 
+    it("is a curve for the cells core's polyline sent without draggable, which its renderer draws as a curve", () => {
+        const sampled: HeadlessFlatDastElement = {
+            type: "element",
+            name: "polyline",
+            attributes: {},
+            children: [],
+            data: {
+                id: 1,
+                props: {
+                    labelForGraph: "",
+                    numericalVertices: [
+                        [-10, 100],
+                        [10, 100],
+                    ],
+                },
+            },
+        };
+        expect(kindOf(sampled)).toBe("curve");
+        expect(describeDrawn(sampled)).toEqual({ kind: "curve" });
+        // A `<polyline>`, which both cores send with `draggable`.
+        const polyline = {
+            ...sampled,
+            data: {
+                id: 1,
+                props: { ...sampled.data!.props, draggable: true },
+            },
+        };
+        expect(kindOf(polyline)).toBe("polyline");
+        expect(describeDrawn(polyline)).toMatchObject({ kind: "polyline" });
+    });
+
     it("is the element's name for anything else", () => {
         expect(kindOf(element("circle"))).toBe("circle");
+        expect(kindOf(element("triangle"))).toBe("triangle");
         expect(describeDrawn(element("curve"))).toEqual({ kind: "curve" });
+        expect(describeDrawn(element("angle"))).toEqual({ kind: "angle" });
+    });
+
+    it("describes each kind drawn by the polygon's renderer as a polygon, keeping its kind", () => {
+        for (const name of [
+            "polygon",
+            "triangle",
+            "rectangle",
+            "regularPolygon",
+        ]) {
+            const el: HeadlessFlatDastElement = {
+                ...element(name),
+                data: {
+                    id: 1,
+                    props: {
+                        numericalVertices: [
+                            [0, 0],
+                            [1, 0],
+                            [0, 1],
+                        ],
+                    },
+                },
+            };
+            expect(describeDrawn(el)).toMatchObject({
+                kind: name,
+                vertices: [
+                    [0, 0],
+                    [1, 0],
+                    [0, 1],
+                ],
+            });
+        }
+    });
+
+    it("describes a line, a line segment, a ray, a circle and a polyline by their own descriptions", () => {
+        const props: Record<string, Record<string, unknown>> = {
+            line: {
+                numericalPoints: [
+                    [1, 2],
+                    [3, 5],
+                ],
+            },
+            lineSegment: {
+                numericalEndpoints: [
+                    [1, 2],
+                    [3, 5],
+                ],
+            },
+            ray: { numericalEndpoint: [1, 2], numericalThroughpoint: [3, 5] },
+            circle: { numericalCenter: [1, 2], numericalRadius: 3 },
+            polyline: { draggable: true, numericalVertices: [[0, 0]] },
+        };
+        const field: Record<string, string> = {
+            line: "points",
+            lineSegment: "endpoints",
+            ray: "endpoint",
+            circle: "center",
+            polyline: "vertices",
+        };
+        for (const [name, p] of Object.entries(props)) {
+            const drawn = describeDrawn({
+                ...element(name),
+                data: { id: 1, props: p },
+            });
+            expect(drawn.kind).toBe(name);
+            expect(drawn).toHaveProperty(field[name]);
+        }
     });
 });
 
@@ -383,11 +961,67 @@ describe("rendersDifferences", () => {
         expect(
             rendersDifferences(
                 { kind: "point", coords: [0, 0] },
-                { kind: "circle" },
+                { kind: "angle" },
             ),
         ).toEqual([
-            "it is drawn as a circle, expected a point",
-            "it is drawn as a circle, which has no description yet: no coords to check",
+            "it is drawn as an angle, expected a point",
+            "it is drawn as an angle, which has no description yet: no coords to check",
+        ]);
+    });
+
+    it("compares lists of points, a radius and a list of booleans; says a fill isn't drawn when it isn't filled", () => {
+        const circle = describeCircle({
+            numericalCenter: [1, 2],
+            numericalRadius: 3,
+            selectedStyle: style2,
+        });
+        expect(
+            rendersDifferences(
+                { center: [1, 2], radius: 3, style: { fillColor: "#D4042D" } },
+                circle,
+            ),
+        ).toEqual(['it is not filled: no style.fillColor, expected "#D4042D"']);
+        expect(rendersDifferences({ radius: 2 }, circle)).toEqual([
+            "radius is 3, expected 2",
+        ]);
+        expect(rendersDifferences({ labelPosition: "center" }, circle)).toEqual(
+            ["it is drawn as a circle, which has no labelPosition"],
+        );
+        const polygon = describePolygon("polygon", {
+            numericalVertices: [
+                [0, 0],
+                [3, 0],
+                [1, 2],
+            ],
+            vertexIndicesDraggable: [0],
+        });
+        expect(
+            rendersDifferences(
+                {
+                    vertices: [
+                        [0, 0],
+                        [3, 0],
+                        [1, 2],
+                    ],
+                    verticesMovable: [true, false, false],
+                },
+                polygon,
+            ),
+        ).toEqual([]);
+        expect(
+            rendersDifferences(
+                {
+                    vertices: [
+                        [0, 0],
+                        [3, 0],
+                    ],
+                    verticesMovable: [true, true, true],
+                },
+                polygon,
+            ),
+        ).toEqual([
+            "vertices is [[0,0],[3,0],[1,2]], expected [[0,0],[3,0]]",
+            "verticesMovable is [true,false,false], expected [true,true,true]",
         ]);
     });
 });

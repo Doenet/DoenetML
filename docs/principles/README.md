@@ -446,7 +446,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
 | `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
 | `reload` | | the document is saved, and loaded again from what was saved |
-| `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same |
+| `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same, or, with `«≠name»`, what changes |
 
 A typed value goes to both cores as the LaTeX the editor sends, read with the input's options, so
 function names (`\log`), `\pi` and set braces are typed alike on both; an entry that can't be
@@ -513,8 +513,9 @@ An `expect` has any of:
   a `<group>` does) fails the check. A component inside a graph is read from what its element is
   sent with, which the cores don't send alike: check its value, or what it `renders`, instead.
 
-- `renders`: what components drawn in a graph render, by name: each name, a path from the root
-  as a step's name is, maps to the fields of its description that the case checks. **Only the
+- `renders`: what components render, by name: what a graph draws, and, outside a graph, how an
+  answer, an input or a container shows a submission's correctness (below). Each name, a path from
+  the root as a step's name is, maps to the fields of its description that the case checks. **Only the
   fields written are compared**; the others aren't checked, so a case names what it is about:
 
   ```yaml
@@ -562,13 +563,80 @@ An `expect` has any of:
       when it has a label, `labelColor` and `labelColorDarkMode`, the label's text color (the
       line's color with `applyStyleToLabel`).
 
-  A component not drawn in a graph (hidden, or outside one) fails the check, and so does a style a
+  A line, a line segment, a ray, a circle, a polygon and a polyline each have `kind`, `label`,
+  `labelHasLatex` and `movable` (whether a reader can drag it whole: not when `draggable="false"`,
+  `fixLocation` or `fixed` holds it), and a `style`: its line's, as a vector's (`lineColor`,
+  `lineColorDarkMode`, `lineWidth`, `lineStyle`, `lineOpacity`, and `labelColor` and
+  `labelColorDarkMode` when it has a label), and, for a circle or a polygon that is filled, its
+  fill's (`fillColor`, `fillColorDarkMode`, `fillOpacity`; a fill named for one that isn't filled
+  fails the check, saying so). Then each its own fields:
+    - A `<line>`'s, `kind: line`: `points`, the two points it is drawn through, as the core
+      sends them (a list of points, each a list of numbers); `labelPosition` along it, `center` by
+      default. A line written as an equation is drawn through points a core picks: check its
+      `equation`, not its `points`.
+    - A `<lineSegment>`'s, `kind: lineSegment`: `endpoints`; `labelPosition`, as a line's;
+      `endpointsMovable`, whether a reader can drag an end alone: not when
+      `endpointsDraggable="false"`, `fixLocation` or `fixed` holds it.
+    - A `<ray>`'s, `kind: ray`: `endpoint`, and `through`, a point it passes through beyond its
+      endpoint (its endpoint plus its `direction`, when it is written so); `labelPosition`, as a
+      line's.
+    - A `<circle>`'s, `kind: circle`: `center`, `radius` (a number, `null` for one that isn't), and
+      `filled`. It has no `labelPosition`: its renderer reads none.
+    - A `<polygon>`'s, and a `<triangle>`'s, a `<rectangle>`'s and a `<regularPolygon>`'s (each
+      its own `kind`, drawn by the polygon's renderer): `vertices`, `filled`, and
+      `verticesMovable`, one entry per vertex, whether a reader can drag that vertex alone (it is
+      drawn with a handle): none when `verticesDraggable="false"`, `fixLocation` or `fixed` holds
+      it. Which vertices of a regular polygon offer a handle is an open question
+      (#3804): the JavaScript core sends one (`vertexIndicesDraggable`), the cells core sends none, so every vertex has one there, and no case checks
+      it. No `labelPosition`.
+    - A `<polyline>`'s, `kind: polyline`: `vertices` and `verticesMovable`, as a polygon's. No
+      fill and no `labelPosition`.
+
+  A circle's and a polygon's `filled` is a field of its own, not of its `style` as a point's
+  `filled` is: it says whether the shape is filled, which is written on it, not how a marker is
+  drawn. A shape is described even where the JavaScript renderer draws nothing (a circle whose
+  radius isn't more than 0, a polygon with fewer than two vertices, a line in three dimensions):
+  a case about such a shape checks its values, not what it `renders`.
+
+  A component not drawn (hidden, or inside something hidden) fails the check, and so does a style a
   core doesn't send (`style.markerColor is not sent, expected "#D4042D"`), and a field its kind
   doesn't have (`coords` of a vector): a mismatch names the field that differs. What else a core
   doesn't send is read as its renderer draws it without it: no label (`label: ""`), the default
-  `labelPosition` (a point's `upperright`, a vector's `center`), and `movable`, `headMovable` and
-  `tailMovable` from `draggable`, `headDraggable` and `tailDraggable`. Every other kind (a
-  `circle`, a `line`) has no description yet: `renders` can check only its `kind`.
+  `labelPosition` (a point's `upperright`, a vector's, a line's, a line segment's and a ray's
+  `center`), `movable`, `headMovable` and `tailMovable` from `draggable`, `headDraggable` and
+  `tailDraggable`, `endpointsMovable` and `verticesMovable` from `endpointsDraggable` and
+  `verticesDraggable`, and, for an object the cells core sends no `draggable` for (a line, a ray, a
+  circle), movable, as its renderer drags it. Every other kind (a `curve`, an `angle`) has no
+  description yet: `renders` can check only its `kind`.
+
+  Outside a graph, `renders` describes how a submission's correctness is shown, as the renderers
+  draw it from what each core sends (`correctness.ts`, beside `graphics.ts`):
+    - An `<answer>`'s, `kind: answer`, and a container's with section-wide check work (`kind` its
+      element's name, a sectioning tag's `division` (a `<section>`, a `<problem>`, a `<subsection>`, …); a `p`, a `document`): `checkWork`, the
+      check-work button it draws, or `null` when it draws none (an answer whose container's check
+      work submits it). Its fields: `state`, what it says (`unsubmitted` before a submission is
+      checked, or once what was submitted is changed; then `correct`, `incorrect`, `partial`, or
+      `submitted` where correctness isn't shown, as a hand-graded answer's); `percent`, the credit
+      shown as a percent, rounded, only when `partial` (not whether it reads "Correct" or, under
+      `creditByAttempt`, "Credit"); `label`, its text before a submission (`Check Work`, `Submit
+      Response`), or its accessible name where it is drawn small, as an icon; and `disabled`, whether it takes no click (disabled, or no
+      attempts left, when it still shows the last result). An answer's button is the one drawn for
+      it, beside its one input or on its own.
+    - An input's, `kind` the tag written (`mathInput`, with `list` too; `textInput`,
+      `choiceInput`, …): `correctness`, the correctness of the submission of the answer it belongs
+      to (inside it, or naming it in `forAnswer`) that the core tells its renderer to show:
+      `correct`, `incorrect`, `partial`, or `none` (not just submitted, correctness not shown, or
+      `colorCorrectness` off). Which inputs draw it as a color is the renderer's: on the JavaScript
+      core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph isn't described.
+    - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
+      `titleColorDarkMode`, the bar's color in the light and dark themes, which shows the progress
+      of a container that tracks it (`var(--mainGray)` until it is complete, then
+      `var(--lightGreen)`, by default). A title not drawn in a bar has none, and a check of one fails
+      saying so.
+
+  A name drawn outside a graph that is none of these (a `<text>`, and today a `<matching>`, a
+  `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
+  yet, and fails the check saying so.
 
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:
@@ -620,9 +688,12 @@ The rendered document as one line of text, in document order:
   part), and `[graph:]` when it draws nothing. What is hidden is left out; a list the JavaScript
   core sends as one element lists its items. A kind is the name of the element a core draws,
   but for what the point's renderer draws: a `<point>`, an `<endpoint>` and an
-  `<equilibriumPoint>` are each a `point` on both cores. A `<function>` is a `curve` on the
-  JavaScript core and a `polyline` on the cells core, so a case lists only kinds both cores agree
-  on. **`[graph]` written in a case
+  `<equilibriumPoint>` are each a `point` on both cores. A `<curve>` and a `<function>` are each
+  a `curve`: the JavaScript core sends a `curve`, and the cells core a `polyline` of points along
+  it with no `draggable`, which its renderer draws as a curve (a `<polyline>` it sends with
+  `draggable`). A `<triangle>`, a `<rectangle>` and a `<regularPolygon>` keep their own kinds. An
+  `<equilibriumLine>` is an `equilibriumLine` on the JavaScript core and a `line` on the cells
+  core, so a case lists only kinds both cores agree on. **`[graph]` written in a case
   matches any graph**, whatever it draws: a case that doesn't check a graph's contents writes
   `[graph]`.
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.
@@ -642,7 +713,7 @@ The rendered document as one line of text, in document order:
   between `«` and `»`): it stands for any text, the same text wherever `«a»` appears in the case's
   checks, after the load and after every step. A `load` step doesn't unbind it: a `«name»` bound
   before a `load` keeps its value after it, even when the load is in another variant, so a load
-  can say what stays the same. Each variant the case lists in `variants` binds its own values. So
+  can say what stays the same (and, with `«≠a»` below, what changes). Each variant the case lists in `variants` binds its own values. So
   `«a» |«a»|` holds for `595 |595|` and not for `595 |596|`. The text it stands for keeps its
   commas: `«a» |«a»|` holds for `1, 2 |1, 2|` and not for `1, 2 |12|`. It never starts or ends
   with a comma, so a comma written next to a `«name»` is checked rather than taken into its
@@ -650,6 +721,19 @@ The rendered document as one line of text, in document order:
   holds for `|5, |7` and not for `|, 5, |, 7`. A `«name»` can still stand for several values
   and the commas between them, so `«a», «b»` holds for `1, 2, 3` too: it doesn't say how many
   values there are.
+- A value that must differ from one bound before is written `«≠a»`: it stands for any text but
+  the one `«a»` stands for, under the same rules (it keeps its commas, and never starts or ends
+  with one), and binds nothing. `«a»` must be bound before it in the case: earlier in the same
+  check, or in a check before it. A `«≠a»` with no `«a»` written before it is an error of the
+  case, not a failure; if the check that would bind `«a»` fails, the `«≠a»` is a failure too, since
+  it can't be checked. So after `«a»` binds `0.27, 0.91`, `|«≠a»|` holds for `|0.27, 0.95|` and
+  not for `|0.27, 0.91|`. It says that a draw changed: after a `resample()`, or in another variant
+  (a `load` in another variant keeps `«a»`). It is used only where a chance repeat of the text
+  shown is negligible: several draws compared together, or a draw from a continuous range shown to
+  enough digits (a sampler shows three, so a single draw from 0 to 1 repeats about once in a
+  thousand: compare several). The case says so, in its
+  name or a comment. It is never used on a single draw from a small discrete set, such as one die
+  roll, which repeats by chance. No case pins what a draw is.
 
 So `<p>a <bogus/> b</p><p>c</p>` shows `a ⟦e0002⟧ b c`, and
 `<math>1 + $nothing</math><p>c</p>` shows `1 + ＿ ⟦e0104⟧ c`.

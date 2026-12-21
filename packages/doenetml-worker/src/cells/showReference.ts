@@ -14,7 +14,6 @@
  * its values as `readProperties` reads them, and the diagnostics it causes.
  */
 import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import { lezerToDast } from "@doenet/parser";
 import type {
     DiagnosticRecord,
     HeadlessFlatDast,
@@ -30,8 +29,13 @@ import { NONE } from "./table";
 
 /** The macro node a reference is written as, or why it is not one
  * reference with literal indices. */
-export function referenceMacro(ref: string): any {
-    const root = lezerToDast(ref) as any;
+/** DoenetML text as a DAST (`lezerToDast`): given by the caller, so a
+ * consumer that declares no reference (the cells worker) carries no
+ * parser. */
+export type ParseText = (text: string) => unknown;
+
+export function referenceMacro(ref: string, parse: ParseText): any {
+    const root = parse(ref) as any;
     const nodes = (root.children ?? []).filter(
         (n: any) => !(n.type === "text" && n.value.trim() === ""),
     );
@@ -80,6 +84,7 @@ export type ReferenceSites = {
  * literal indices is left out: asking about it rejects, saying why. */
 export function referenceSites(
     references: HeadlessReferenceSite[] | undefined,
+    parse: ParseText,
 ): ReferenceSites {
     const sites: [unknown, unknown | null][] = [];
     const byKey = new Map<string, { index: number; macro: any }>();
@@ -89,9 +94,9 @@ export function referenceSites(
         let macro: any;
         let place: any = null;
         try {
-            macro = referenceMacro(ref);
+            macro = referenceMacro(ref, parse);
             const p = placeOf(at);
-            if (p !== undefined) place = referenceMacro(`$${p}`);
+            if (p !== undefined) place = referenceMacro(`$${p}`, parse);
         } catch {
             continue;
         }
@@ -114,9 +119,10 @@ export function showReference(
     ref: string,
     at: string | undefined,
     resolve: (path: string) => number | undefined,
+    parse: ParseText,
 ): HeadlessReferenceShown {
     // The reference is checked first: a malformed one is never declared.
-    referenceMacro(ref);
+    referenceMacro(ref, parse);
     const place = placeOf(at);
     let atComponent = bridge.table.root();
     if (place !== undefined) {
@@ -158,34 +164,31 @@ export function showReference(
     };
 }
 
-/** The flat DAST of component `c` alone, drawn where it stands in `at`:
- * on a scratch bridge over the same core, whose ids are its own, so the
- * document's bridge is not changed. */
+/** The flat DAST of component `c` alone, drawn where it stands in `at`,
+ * as the core's view describes a reference site: its ids are its own, so
+ * the document's are not changed. */
 function describe(
     bridge: CellsBridge,
     c: number,
     at: number,
 ): HeadlessFlatDast {
-    const scratch = new CellsBridge(bridge.core, bridge.table.memory);
-    // A site's cells are no output of the document's (ADR 0019): it is
-    // drawn nowhere in it, so the check that a renderer reads only
-    // outputs does not apply to drawing it here.
-    scratch._checkOutput = () => {};
-    scratch.display = bridge.display;
-    scratch.words = bridge.words;
-    scratch._assignIds(c, `site:${c}`);
-    scratch._sent.clear();
-    scratch._computeTree(c, inGraph(bridge, at));
-    const elements: HeadlessFlatDast["elements"] = [];
-    for (const [id, element] of scratch._sent) {
-        elements[id] = element as unknown as HeadlessFlatDast["elements"][0];
-    }
-    const id = scratch._idByComponent.get(c);
-    return {
-        type: "root",
-        children: id === undefined ? [] : [{ id }],
-        elements,
+    const root = JSON.parse(
+        bridge.core.view_site_json(
+            c,
+            inGraph(bridge, at),
+            JSON.stringify(bridge.display),
+            JSON.stringify(bridge.words),
+        ),
+    ) as {
+        children: HeadlessFlatDast["children"];
+        elements: Record<number, any>;
     };
+    const elements: HeadlessFlatDast["elements"] = [];
+    for (const [id, e] of Object.entries(root.elements)) {
+        elements[Number(id)] =
+            e.type === "element" ? { attributes: {}, ...e } : e;
+    }
+    return { type: "root", children: root.children, elements };
 }
 
 /** Whether component `at`, or one it is in, is a graph: what is drawn in

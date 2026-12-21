@@ -99,6 +99,18 @@ doenetML: <p><math></math>|<math> </math>|<math/></p>
 expect: { shows: "＿|＿|＿" }
 ```
 
+```yaml case
+name: a number written inside is an operand, not evaluated
+doenetML: <p><math>sin(<number>4</number>)</math>|<math>2<number>4</number></math></p>
+expect: { shows: '\sin(4)|2 4' }
+expectedFailures:
+    cells:
+        ref: "#3820"
+        reason: "a math holding a <number> is evaluated: -0.757 and 8"
+        fails:
+            - "after the load: shows"
+```
+
 ### math.notation: text notation
 
 **Statement.** In text notation (`format="text"`, the default): `+`, `-`, `*` and `/`; `^` for a
