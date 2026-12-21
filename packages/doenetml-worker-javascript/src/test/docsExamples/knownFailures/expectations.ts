@@ -90,8 +90,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/selectPrimeNumbers.mdx#6b33a8456d": {
-            ref: "#3888",
-            reason: "an info that some variants may repeat, at sort",
+            ref: "#3888, #3792",
+            reason: "an info that some variants may repeat, at sort (whether sort stops the count is pending on #3792)",
             fails: [
                 'after the load (variant 1): unexpected info doenet-i0031 at "<selectPrimeNumbers',
                 'after the load (variant 2): unexpected info doenet-i0031 at "<selectPrimeNumbers',

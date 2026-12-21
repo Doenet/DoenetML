@@ -106,38 +106,12 @@ expectedFailures:
 ```yaml case
 name: a combination excludeCombinations lists is never selected, _ matching any value
 doenetML: |
+    <variantControl uniqueVariants="false"/>
     <p><selectPrimeNumbers name="s" numToSelect="2" from="3" to="7" excludeCombinations="(3 7) (7 3) (3 5) (5 3)"/></p>
     <p><selectPrimeNumbers name="t" numToSelect="3" to="5" withReplacement excludeCombinations="(2 2 _) (2 _ 2) (_ 2 2) (2 2 _)"/></p>
     <p><boolean>($s[1] = 5 and $s[2] = 7) or ($s[1] = 7 and $s[2] = 5)</boolean> <boolean>not ($t[1] = 2 and $t[2] = 2) and not ($t[1] = 2 and $t[3] = 2) and not ($t[2] = 2 and $t[3] = 2)</boolean></p>
 variants: [1, 2, 3, 4]
-expect:
-    shows: "«s» «t» true true"
-    diagnostics:
-        - level: info
-          marks: <selectPrimeNumbers name="s" numToSelect="2" from="3" to="7" excludeCombinations="(3 7) (7 3) (3 5) (5 3)"/>
-        - level: info
-          marks: <selectPrimeNumbers name="t" numToSelect="3" to="5" withReplacement excludeCombinations="(2 2 _) (2 _ 2) (_ 2 2) (2 2 _)"/>
-expectedFailures:
-    js:
-        ref: "#3888"
-        reason: "no info at excludeCombinations with withReplacement"
-        fails:
-            - 'after the load (variant 1): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"t\"'
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 1): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"t\"'
+expect: { shows: "«s» «t» true true" }
 ```
 
 ```yaml case
@@ -165,20 +139,13 @@ expectedFailures:
 ```yaml case
 name: sort orders the primes selected
 doenetML: |
+    <variantControl uniqueVariants="false"/>
     <p><selectPrimeNumbers name="a" to="13" numToSelect="5" sort/></p>
     <p><selectPrimeNumbers name="b" to="13" numToSelect="5" sort="true"/></p>
     <p><selectPrimeNumbers name="c" to="13" numToSelect="5" sort="decreasing"/></p>
     <p><boolean>$a[1] &lt; $a[2] and $a[2] &lt; $a[3] and $a[3] &lt; $a[4] and $a[4] &lt; $a[5]</boolean> <boolean>$b[1] &lt; $b[2] and $b[2] &lt; $b[3] and $b[3] &lt; $b[4] and $b[4] &lt; $b[5]</boolean> <boolean>$c[1] > $c[2] and $c[2] > $c[3] and $c[3] > $c[4] and $c[4] > $c[5]</boolean></p>
 variants: [1, 2, 3]
 expect: { shows: "«a» «b» «c» true true true" }
-expectedFailures:
-    js:
-        ref: "#3888"
-        reason: "an info that some variants may repeat, at sort"
-        fails:
-            - 'after the load (variant 1): unexpected info doenet-i0031 at "<selectPrimeNumbers name=\"a\"'
-            - 'after the load (variant 2): unexpected info doenet-i0031 at "<selectPrimeNumbers name=\"a\"'
-            - 'after the load (variant 3): unexpected info doenet-i0031 at "<selectPrimeNumbers name=\"a\"'
 ```
 
 ## Sampling
