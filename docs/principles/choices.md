@@ -2725,7 +2725,8 @@ variants aren't claimed to be unique, and naming variants then needs `numVariant
 
 Today the count stops at these parameters: a reference in `to`, `from`, `numToSelect` or
 `exclude`, even one that reads another selection; `excludeCombinations`, `selectWeight`,
-`selectForVariants` and `coprime`. On a `<selectRandomNumbers>`, a reference in `numToSelect`
+`selectForVariants` and `coprime`, except a `coprime` that does nothing because every count the load
+proves possible is 1. On a `<selectRandomNumbers>`, a reference in `numToSelect`
 stops the count only for a discrete `type` (`discreteUniform`, `binomial`, `poisson`,
 `hypergeometric`), whose values may repeat: a continuous `type` has no info. A selection whose parameter stops the count has an info at that selection, in plain words: some variants may repeat, quoting the parameter, with a link to the
 page on unique variants (DIAGNOSTICS-2.1). Each such selection has its own info. `sort` doesn't stop

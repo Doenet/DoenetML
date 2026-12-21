@@ -309,7 +309,8 @@ in a variant whose count is 1. So a sequence with a value that isn't a positive 
 error, and so are one whose values all share a factor and a single value other than 1 drawn with
 replacement (CHOICES-2.4, CHOICES-2.5). When every possible count is 1 (`numToSelect` written as 1,
 left out, or computed but always 1), `coprime` does nothing as written: any value may be drawn, no
-range is an error, and it is a warning at `coprime`, the same in every variant (DIAGNOSTICS-2.8).
+range is an error, and it is a warning at `coprime`, the same in every variant (DIAGNOSTICS-2.8);
+such a `coprime` doesn't stop the count of unique variants (CHOICES-2.10).
 Otherwise there is no diagnostic, and a variant that draws one number draws any value. What
 `coprime` gives is never decided as the reader works. `coprime` also does nothing when the
 selection isn't of numbers, or when `excludeCombinations` is written, which decides alone: then it
@@ -337,9 +338,11 @@ doenetML: |
     <p>a<selectFromSequence from="2.5" to="5.5" numToSelect="2" coprime/>b</p>
     <p>c<selectFromSequence from="2" step="4" length="4" numToSelect="2" coprime/>d</p>
     <p>e<selectFromSequence from="2" to="2" numToSelect="2" withReplacement coprime/>f</p>
+    <p>g<selectFromSequence from="-2" step="3" length="3" numToSelect="2" coprime/>h</p>
 expect:
-    shows: "a⟦e0041⟧b c⟦e0042⟧d e⟦e0043⟧f"
+    shows: "a⟦e0041⟧b c⟦e0042⟧d e⟦e0043⟧f g⟦e0041⟧h"
     diagnostics:
+        - { level: error, marks: '<selectFromSequence from="-2" step="3" length="3" numToSelect="2" coprime/>', code: doenet-e0041 }
         - { level: error, marks: '<selectFromSequence from="2.5" to="5.5" numToSelect="2" coprime/>', code: doenet-e0041 }
         - { level: error, marks: '<selectFromSequence from="2" step="4" length="4" numToSelect="2" coprime/>', code: doenet-e0042 }
         - { level: error, marks: '<selectFromSequence from="2" to="2" numToSelect="2" withReplacement coprime/>', code: doenet-e0043 }
@@ -389,6 +392,32 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectFromSequence name=\"a\"'
             - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectFromSequence name=\"b\"'
             - 'after the load (variant 2): unexpected error cells-banned at "<selectFromSequence name=\"c\"'
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.8, CHOICES-2.10]
+name: a coprime that does nothing is a warning, and doesn't stop the count of unique variants
+doenetML: <p><selectFromSequence name="b" from="1" to="3" coprime/> <boolean>$b >= 1 and $b <= 3</boolean></p>
+variants: [1, 2]
+expect:
+    shows: "«b» true"
+    diagnostics:
+        - { level: warning, marks: coprime }
+expectedFailures:
+    js:
+        ref: "#3933, #3888"
+        reason: "no warning at coprime, and an info that variants may repeat (i0026)"
+        fails:
+            - 'after the load (variant 1): no warning at "coprime"'
+            - 'after the load (variant 1): unexpected info doenet-i0026 at "<selectFromSequence name=\"b\"'
+            - 'after the load (variant 2): no warning at "coprime"'
+            - 'after the load (variant 2): unexpected info doenet-i0026 at "<selectFromSequence name=\"b\"'
+    cells:
+        ref: "#3933"
+        reason: "no warning at coprime"
+        fails:
+            - 'after the load (variant 1): no warning at "coprime"'
+            - 'after the load (variant 2): no warning at "coprime"'
 ```
 
 ```yaml case
