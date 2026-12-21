@@ -95,8 +95,10 @@ spec! {
         expect { "p.creditAchievedIfSubmit" = 1, "cur2.value" = "2" }
         act("p", "submitAnswer")
         expect { "sub2.value" = "2", "p.credit" = 1 }
-        // Its first response is 1, whatever its disabled box is sent.
+        // Its first response is 1: its box is disabled, and takes nothing
+        // (ADR 0122).
         request { "q1[1].value" = "2" }
+        dropped(1)
         expect { "q1.response" = "1", "p.creditAchievedIfSubmit" = 1 }
     }
 

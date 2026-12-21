@@ -85,7 +85,7 @@ pub(crate) mod number_input {
     component! {
         /// `<numberInput>`.
         tags: ["numberInput"],
-        flags: [copyable],
+        flags: [copyable, worked],
         reads_as: Number,
         text: Number(value),
         needs: Label,
@@ -110,7 +110,7 @@ pub mod boolean_input {
         /// (a `<boolean>`'s; a child wins), and checked at first when
         /// `prefill` is true.
         tags: ["booleanInput"],
-        flags: [copyable],
+        flags: [copyable, worked],
         reads_as: Boolean,
         roles: [ImplicitBooleanInput],
         response: Boolean(value),
@@ -294,7 +294,7 @@ pub(crate) mod slider {
         /// `bindValueTo` names another component, in which case it aliases that
         /// component's value.
         tags: ["slider"],
-        flags: [copyable],
+        flags: [copyable, worked],
         reads_as: Number,
         text: Number(value),
         needs: Label,

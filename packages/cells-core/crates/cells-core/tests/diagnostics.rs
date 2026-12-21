@@ -178,7 +178,7 @@ fn a_document_with_an_attribute_nothing_reads_loads() {
 #[test]
 fn every_unread_attribute_is_reported_at_once() {
     let src = r#"<number name="a" simplify>1</number>
-        <p name="p" disabled><number name="b" simplify>2</number></p>
+        <p name="p" fixAxes><number name="b" simplify>2</number></p>
         <number name="c">3</number>"#;
     let doc = load(src).unwrap();
     assert_eq!(doc.value("c", "value"), Some(3.0));
@@ -187,7 +187,7 @@ fn every_unread_attribute_is_reported_at_once() {
     let mut messages: Vec<_> = errs.iter().map(|d| d.message.as_str()).collect();
     messages.sort();
     assert_eq!(errs.len(), 3, "{messages:?}");
-    assert!(messages[0].contains("'disabled'") && messages[0].contains("<p>"));
+    assert!(messages[0].contains("'fixAxes'") && messages[0].contains("<p>"));
     assert!(messages[1].contains("'simplify'") && messages[1].contains("<number>"));
     assert!(messages[2].contains("'simplify'") && messages[2].contains("<number>"));
 }

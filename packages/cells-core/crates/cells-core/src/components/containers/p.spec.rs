@@ -30,7 +30,7 @@ spec! {
     }
 
     case "an attribute nothing reads is an error, and the tag is made without it" {
-        doenet r#"<p name="p" disabled><number name="b">2</number></p><number name="c">3</number>"#;
+        doenet r#"<p name="p" fixAxes><number name="b">2</number></p><number name="c">3</number>"#;
         expect { "c.value" = 3, "b.value" = 2 }
         diagnostics["cells-unsupported-attribute"]
     }

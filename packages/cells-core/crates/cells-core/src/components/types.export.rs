@@ -296,7 +296,9 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
                 add(p.attr.unwrap_or(p.name), None);
             }
             // A hold flag (`fixed`, `fixLocation`) is its own attribute
-            // on every element (ADR 0087).
+            // on every element (ADR 0087); `disabled` only where the type
+            // takes it, which a `<choice>`, a container, does not (ADR 0122).
+            PropFrom::Hold if p.name == "disabled" && !t.takes_disabled() => {}
             PropFrom::Hold => add(p.name, Some(AttrKind::Flag { default: false })),
             // A value drawn in a graph sits at its `anchor` (ADR 0047).
             PropFrom::Anchor { .. } => add("anchor", Some(AttrKind::Point)),
