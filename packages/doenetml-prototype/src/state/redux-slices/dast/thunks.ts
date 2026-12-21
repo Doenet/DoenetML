@@ -41,7 +41,14 @@ export const dastThunks = {
             const newDast = normalizeDocumentDast(lezerToDast(source));
             dispatch(_dastReducerActions._setDastFromSource(newDast));
 
-            const errors = extractDastErrors(newDast);
+            // Only an error stops the document: a warning or a note from
+            // the parser (a deprecated attribute, say) still lets it load,
+            // as in `DoenetViewer`.
+            const errors = extractDastErrors(newDast).filter(
+                (error) =>
+                    error.error_type !== "warning" &&
+                    error.error_type !== "info",
+            );
             dispatch(_dastReducerActions._setDastErrors(errors));
 
             await dispatch(coreThunks._loadWorker());
