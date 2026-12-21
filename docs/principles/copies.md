@@ -1193,18 +1193,20 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copy of a module in an iteration sets its attribute from the iteration's value
+name: a copy of a module in an iteration, of a repeat or a repeatForSequence, sets its attribute from the iteration's value
 doenetML: |
     <module name="mod"><moduleAttributes><number name="num">1</number></moduleAttributes><p>$num</p></module>
-    <repeatForSequence from="5" to="6" valueName="v"><module copy="$mod" num="$v" /></repeatForSequence>
-expect: { shows: "1 5 6" }
+    <repeat for="5 6" valueName="v" type="number"><module copy="$mod" num="$v" /></repeat>
+    <repeatForSequence from="5" to="6" valueName="w"><module copy="$mod" num="$w" /></repeatForSequence>
+expect: { shows: "1 5 6 5 6" }
 expectedFailures:
     cells:
         ref: "#3801"
-        reason: "the module's declared attribute is refused on a copy in an iteration (doenet-e0004)"
+        reason: "the module's declared attribute is refused on a copy in an iteration of either (doenet-e0004)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$mod\" num=\"$v\" />"'
+            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$mod\" num=\"$w\" />"'
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
