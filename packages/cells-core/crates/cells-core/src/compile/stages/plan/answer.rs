@@ -2141,13 +2141,12 @@ impl<'a> Planning<'a> {
         el: NodeId,
         nodes: &[NodeId],
     ) -> Result<ExprId> {
-        match self.rd.answer_math_read(el)? {
-            None => self.rd.plan_sym_math(&mut self.ar, t, scope, nodes),
-            Some(read) => {
-                let mt = self.rd.own_math_text(nodes, read)?;
-                self.rd.parse_math_text(&mut self.ar, t, scope, &mt)
-            }
-        }
+        // Read as a `<math>`'s own text is (`ctx.rs`), so what the engine
+        // reads and this parser does not, a unit such as `40%` or `$98.89`,
+        // is the content too (#4015).
+        let read = self.rd.answer_math_read(el)?.unwrap_or_default();
+        let mt = self.rd.own_math_text(nodes, read)?;
+        self.rd.parse_math_text(&mut self.ar, t, scope, &mt)
     }
 
     /// The equality an answer or award compares with.
