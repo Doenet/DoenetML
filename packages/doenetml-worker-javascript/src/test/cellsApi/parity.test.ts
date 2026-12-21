@@ -18,6 +18,7 @@ import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
 import { CellsSession } from "../../../../doenetml-core/src/cells/session";
+import { FATAL_PREFIX } from "../../../../doenetml-core/src/cells/document";
 import { readCaseFiles } from "../principles/specCases";
 import { docsFiles, examplesInFiles } from "../docsExamples/docsExamples";
 
@@ -157,9 +158,15 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 });
                 for (const loadable of documents) {
                     it(loadable.name, async () => {
-                        expect((await differences(loadable)).join("\n")).toBe(
-                            "",
-                        );
+                        // A load that finds the shared instance trapped
+                        // resets it and fails, and the caller loads again
+                        // (`resetCellsCore`): once, so a document isn't
+                        // judged by the one before it.
+                        let lines = await differences(loadable);
+                        if (lines.some((l) => l.includes(FATAL_PREFIX))) {
+                            lines = await differences(loadable);
+                        }
+                        expect(lines.join("\n")).toBe("");
                     });
                 }
             });

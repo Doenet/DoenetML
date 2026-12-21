@@ -249,7 +249,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <circle> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/collect.mdx#3e0ddd8ea4": {
+    "reference/collect.mdx#f6d58b6179": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it",
     },
@@ -758,7 +758,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/repeat.mdx#3321cdf2dc": {
-        ref: "#3163",
+        ref: "#3616",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/repeatForSequence.mdx#f913f9bc27": {
@@ -1587,8 +1587,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-no-default-prop: 'userIntegers' has no default prop, so a bare reference to it cannot supply a value",
     },
-    "reference/group.mdx#b371499676": {
-        ref: "#3163",
+    "reference/group.mdx#e6bfd15899": {
+        ref: "#3845",
         reason: "cells-no-default-prop: 'points' has no default prop, so a bare reference to it cannot supply a value",
     },
     "reference/latex.mdx#8b281ac5a2": {
@@ -1681,13 +1681,17 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <p>",
     },
-    "reference/repeat.mdx#0485905e85": {
-        ref: "#3015",
-        reason: "cells-uncopyable-type: cannot copy a <repeat>",
-    },
-    "reference/repeat.mdx#4d89148e95": {
+    "reference/repeat.mdx#0675558406": {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <p>",
+    },
+    "reference/repeat.mdx#465306cf8e": {
+        ref: "#3015",
+        reason: "cells-uncopyable-type: cannot copy a <p>",
+    },
+    "reference/repeat.mdx#e3cc8ee8b1": {
+        ref: "#3015",
+        reason: "cells-uncopyable-type: cannot copy a <repeat>",
     },
     "reference/repeatForSequence.mdx#786699b151": {
         ref: "#3015",
@@ -1732,7 +1736,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "doenet-w0104: unknown reference '$x'",
     },
     "reference/case.mdx#893482e8e4": {
-        ref: "#3163",
+        ref: "#3835",
         reason: "doenet-w0104: unknown reference '$case1'",
     },
     "reference/curve.mdx#b459bbc9c7": {
@@ -1874,7 +1878,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'word' has no prop 'value'",
     },
     "reference/repeat.mdx#78943a734d": {
-        ref: "#3163",
+        ref: "#3825",
         reason: "cells-unknown-prop: component 'd' has no prop 'P'",
     },
     // error cells-unsupported: unsupported: <…> of more than N cut points and operands together (4)
@@ -1913,7 +1917,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-bad-math: cannot parse math '…': a reference inside math must name one cell (3)
     "reference/case.mdx#b7c3ecbf9d": {
-        ref: "#3163",
+        ref: "#3536",
         reason: "cells-bad-math: cannot parse math 'letter.selectedIndices': a reference inside math must name one cell",
     },
     "reference/choiceInput.mdx#bec8664973": {
@@ -1921,7 +1925,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-bad-math: cannot parse math 'menu.selectedIndices': a reference inside math must name one cell",
     },
     "reference/conditionalContent.mdx#0992e262cb": {
-        ref: "#3163",
+        ref: "#3536",
         reason: "cells-bad-math: cannot parse math 'letter.selectedIndices': a reference inside math must name one cell",
     },
     // error cells-banned: not allowed: '…' must be true, false or one reference, not an expression (3)
@@ -1954,10 +1958,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/option.mdx#420db51526": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
-    },
-    "reference/repeat.mdx#6427d1e676": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: '$toys' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
     },
     "reference/select.mdx#970864d8d0": {
         ref: "#3163",
@@ -2005,8 +2005,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-path-too-deep: reference path '$eig.eigenvectors.x' is too deep; only $name and $name.prop are supported",
     },
     // error cells-unsupported: unsupported: '…' names a component by a cell, which only a value can be read through: name a prop of it (2)
-    "reference/repeat.mdx#f42f42373e": {
-        ref: "#3163",
+    "reference/repeat.mdx#fa4317cee1": {
+        ref: "#3794",
         reason: "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it",
     },
     "reference/repeatForSequence.mdx#2171f68d25": {
@@ -2078,7 +2078,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: a text value ($…) inside math (1)
     "reference/conditionalContent.mdx#7f6f16dcb7": {
-        ref: "#3163",
+        ref: "#3536",
         reason: "cells-unsupported: unsupported: a text value ($shape.selectedValues) inside math",
     },
     // error cells-unsupported: unsupported: a text value in a condition that is not one `…` or `…`: a text value compares only as `…`, `…` or `…` (1)
@@ -2088,7 +2088,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: an <…> with nothing to check (1)
     "reference/case.mdx#70798624da": {
-        ref: "#3163",
+        ref: "#3842",
         reason: "cells-unsupported: unsupported: an <answer> with nothing to check",
     },
     // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, whose formula reads <…>, which is no number: name an <…> and write its value as a reference (1)

@@ -176,8 +176,12 @@ async function readValue(api: any, name: string): Promise<number | string> {
     // are lazy.
     // Chosen by core, not probed: the other adapters throw on a property
     // they do not have.
+    // The cells core reads it through the core API (`api.read`).
     const own = core === "javascript" ? api.core.core.components : null;
-    const sv = own ? null : await api.core.returnAllStateVariables(false, true);
+    const sv =
+        own || api.read
+            ? null
+            : await api.core.returnAllStateVariables(false, true);
     let idx: number;
     try {
         idx = await api.resolvePathToNodeIdx(name);
@@ -190,7 +194,12 @@ async function readValue(api: any, name: string): Promise<number | string> {
               componentType: own[idx]?.componentType,
               stateValues: { value: await own[idx]?.stateValues?.value },
           }
-        : sv[idx];
+        : api.read
+          ? await api.read(name).then(({ componentType, value }: any) => ({
+                componentType,
+                stateValues: { value },
+            }))
+          : sv[idx];
     const v = c?.stateValues?.value;
     if (typeof v === "number" && !Number.isNaN(v)) return v;
     if (typeof v === "boolean") return v ? 1 : 0;
@@ -302,6 +311,12 @@ async function main() {
     }
     progress("errors");
     try {
+        // The cells core counts the error elements its flat DAST holds.
+        if (api.errorElements) {
+            part({ error_components: api.errorElements() });
+            emit({ done: true });
+            return;
+        }
         const sv = await api.core.returnAllStateVariables(false, true);
         part({
             error_components: Object.values(sv).filter(

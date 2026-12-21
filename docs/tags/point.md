@@ -1523,6 +1523,55 @@ expectedFailures:
             - "after step 2 (drag): renders P1: coords"
 ```
 
+```yaml case
+name: a value read by one coordinate of a repeat's points reads their other coordinate
+doenetML: |
+    <number name="a">1</number>
+    <graph><repeatForSequence name="r" length="3" indexName="i"><point name="P">($i + $a, $c)</point></repeatForSequence></graph>
+    <number name="c"><sum>$r[1].P.x $r[2].P.x $r[3].P.x</sum></number>
+    <p>$r[1].P $r[3].P</p>
+expect:
+    shows: "1 [graph] 9 (2, 9) (4, 9)"
+```
+
+```yaml case
+name: a coordinate of a repeat's points reads their other coordinate, and a drag writes it
+doenetML: |
+    <list name="l">1 4 5</list>
+    <setup><list name="xs" type="number">$r[1].P.x $r[2].P.x $r[3].P.x</list></setup>
+    <graph><repeatForSequence name="r" from="1" to="3" indexName="i"><point name="P">($l[$i], <number fixed>$xs[$i] + 1</number>)</point></repeatForSequence></graph>
+expect:
+    shows: "1, 4, 5 [graph]"
+    renders:
+        r[2].P: { coords: [4, 5] }
+steps:
+    - do: drag
+      name: r[2].P
+      to: [6, 3]
+      expect:
+          shows: "1, 6, 5 [graph]"
+          renders:
+              r[1].P: { coords: [1, 2] }
+              r[2].P: { coords: [6, 7] }
+              r[3].P: { coords: [5, 6] }
+expectedFailures:
+    js:
+        ref: "#3809"
+        reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it"
+        fails:
+            - "after the load: renders r[2].P: it does not resolve"
+            - 'after step 1 (drag): Error: "r[2].P" does not resolve'
+    cells:
+        ref: "#3818, #3812"
+        reason: "$l[$i] of an untyped list reads entry i-1, and a point with a fixed coordinate refuses the drag: the list stays 1, 4, 5"
+        fails:
+            - "after the load: renders r[2].P: coords"
+            - "after step 1 (drag): shows"
+            - "after step 1 (drag): renders r[1].P: coords"
+            - "after step 1 (drag): renders r[2].P: coords"
+            - "after step 1 (drag): renders r[3].P: coords"
+```
+
 ### point.reference: a reference to a point is the point; a copy is a new point
 
 **Statement.** `$P` and `<point extend="$P"/>` are the point again (REFERENCES-1.2,

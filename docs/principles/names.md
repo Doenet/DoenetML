@@ -496,6 +496,75 @@ doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v,0)</point
 expect: { shows: "(1, 0), (2, 0) 2" }
 ```
 
+```yaml case
+# Pinning: as decided on #3792, an index in a template that names nothing in some iterations only is a
+# blank there with no diagnostic, since the reference names something in the others; both cores agree.
+name: in a repeat, an index into a scalar value is a blank in that iteration
+principle: VALUES-2.3
+doenetML: <setup><list name="l">(1,2) 5 (3,4,7)</list></setup><p><repeat for="$l" valueName="x"><math>$x[1]</math></repeat></p><p><repeat for="$l" valueName="x"><number>$x[3]</number></repeat></p><p><repeat for="$l" valueName="x"><math>$x[2] + 1</math></repeat></p>
+expect: { shows: "1, ＿, 3 ＿, ＿, 7 2+1, ＿+1, 4+1" }
+expectedFailures:
+    cells:
+        ref: "#3816"
+        reason: "$x[1] of a scalar item is the scalar itself: 1, 5, 3"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an index into a scalar entry of a list the DoenetML fixes is an error, and a point it writes is blank and takes no drag
+principle: point.coordinates
+doenetML: |
+    <list name="l">(1,2) 3</list>
+    <graph><point name="Q">($l[2][2], $l[2][1])</point><point name="free">(0, 0)</point></graph>
+expect:
+    shows: "(1, 2), 3 [graph]"
+    renders:
+        Q: { coords: [null, null] }
+    diagnostics:
+        - { level: error, marks: "$l[2][2]", code: doenet-w0100 }
+        - { level: error, marks: "$l[2][1]", code: doenet-w0100 }
+steps:
+    - do: drag
+      name: Q
+      to: [7, 8]
+      expect:
+          shows: "(1, 2), 3 [graph]"
+          renders:
+              Q: { coords: [null, null] }
+    - do: drag
+      name: free
+      to: [7, 8]
+      expect:
+          renders:
+              free: { coords: [7, 8] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "no diagnostic in a point's coordinates (in a <p>, a warning w0100), not an error"
+        fails:
+            - 'after the load: no error at "$l[2][2]"'
+            - 'after the load: no error at "$l[2][1]"'
+    cells:
+        ref: "#3815"
+        reason: "the point reads (＿, 1) with no diagnostic, and a drag writes over the item, 3 becoming 8"
+        fails:
+            - "after the load: renders Q: coords"
+            - 'after the load: no error at "$l[2][2]"'
+            - 'after the load: no error at "$l[2][1]"'
+            - "after step 1 (drag): shows"
+            - "after step 1 (drag): renders Q: coords"
+            - "after a save and reload: <document>"
+            - "after a save and reload: it saves"
+```
+
+```yaml case
+name: a path walks through a group into a repeat's iteration
+principle: REPEATS-1.2
+doenetML: <group name="g"><repeatForSequence name="r" from="1" to="3" valueName="v"><number name="n">$v^2</number></repeatForSequence></group><p>$g.r[2].n</p>
+expect: { shows: "1, 4, 9 4" }
+```
+
 ---
 
 ## Names in copies and other documents
@@ -537,6 +606,15 @@ steps:
 name: names in an extend make nothing ambiguous
 doenetML: <p name="S"><math name="h">x</math></p><p extend="$S" name="S2"/><p>$h</p>
 expect: { shows: x x x }
+```
+
+```yaml case
+name: a name written in a repeat's template is reached only through an iteration
+doenetML: <p><repeat name="r" for="1 2" valueName="v"><math name="m">$v</math></repeat></p><p>$m [$r[2].m]</p>
+expect:
+    shows: "1, 2 ⟦e0104⟧ [2]"
+    diagnostics:
+        - { level: error, marks: $m }
 ```
 
 ### NAMES-1.5: a reference resolves where it is written, among what is written
@@ -906,6 +984,18 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$a[1]"'
             - 'after the load: unexpected error doenet-e0005 at "<sequence name=\"a\" hide'
+```
+
+```yaml case
+name: a selection's parameters that read its own picks are an error at each reference
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p>a<selectFromSequence name="s" numToSelect="2" exclude="$s[2]" to="$s[1]"/>b</p><p>c</p>
+expect:
+    shows: "a⟦⟧b c"
+    diagnostics:
+        - { level: error, marks: "$s[2]", code: doenet-e0005 }
+        - { level: error, marks: "$s[1]", code: doenet-e0005 }
 ```
 
 ---

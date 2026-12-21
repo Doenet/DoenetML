@@ -111,6 +111,47 @@ steps:
       expect: { shows: «a» }
 ```
 
+```yaml case
+name: extends of a selection, of an extend and of a paragraph holding it show the same picks
+doenetML: |
+    <p name="p1"><selectFromSequence name="a" from="1" to="100"/> <selectFromSequence name="b" type="letters" from="a" to="z" numToSelect="2"/></p>
+    <p><selectFromSequence extend="$a" name="a2"/> <selectFromSequence extend="$a2"/> $b</p>
+    <p extend="$p1" name="p2"/>
+    <p extend="$p2"/>
+variants: [1, 2]
+expect: { shows: "«a» «b» «a» «a» «b» «a» «b» «a» «b»" }
+```
+
+```yaml case
+name: a resampled sampler draws again, and a reload brings back the new draws (five draws from a continuous range, so a repeat by chance is negligible)
+doenetML: |
+    <p name="p"><sampleRandomNumbers name="r" numSamples="5" from="0" to="1"/></p>
+    <callAction name="again" target="$r" actionName="resample"><label>Resample</label></callAction>
+expect:
+    showsOf:
+        - { name: p, shows: "«a»" }
+steps:
+    - do: click
+      name: again
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠a»" }
+              - { name: p, shows: "«b»" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "«b»" }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "a sampler's draws are fixed and resample() is refused, with a warning at the button"
+        fails:
+            - "after the load: unexpected warning cells-action-unsupported"
+            - 'after step 1 (click): p shows'
+            - "after step 1 (click): unexpected warning cells-action-unsupported"
+            - "after step 2 (reload): unexpected warning cells-action-unsupported"
+```
+
 ### CHOICES-1.2: the reader decides whether a selection appears, never what it chooses from, and every selection can be made
 
 **Rule.** What a selection chooses from comes from what the author wrote, never from what the
@@ -305,6 +346,59 @@ expectedFailures:
             - 'after the load: no error at "to=\"$r\""'
 ```
 
+```yaml case
+name: a selection's numToSelect may read another selection
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <selectFromSequence name="n" from="1" to="3"/>
+    <p><selectFromSequence name="s" from="1" to="10" numToSelect="$n"/></p>
+    <p><boolean>$s.numItems = $n</boolean></p>
+variants: [1, 2, 3]
+expect: { shows: "«n» «s» true" }
+expectedFailures:
+    cells:
+        ref: "#3012"
+        reason: "a numToSelect read from another selection is refused (cells-banned): an error box"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
+            - "after the load (variant 3): shows"
+            - 'after the load (variant 3): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
+```
+
+```yaml case
+name: each parameter of a selection that reads an input is an error, at that parameter
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <mathInput name="n" prefill="2"/><mathInput name="m" prefill="3"/>
+    <p>a<selectFromSequence withReplacement length="$m" numToSelect="$n"/>b</p>
+    <p>c<selectPrimeNumbers to="$m" numToSelect="$n"/>d</p>
+expect:
+    shows: "[2] [3] a⟦e0070⟧b c⟦e0070⟧d"
+    diagnostics:
+        - { level: error, marks: length="$m", code: doenet-e0070 }
+        - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
+        - { level: error, marks: to="$m", code: doenet-e0070 }
+        - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
+expectedFailures:
+    js:
+        ref: "#3919"
+        reason: "an error at length and at to, none at numToSelect"
+        fails:
+            - 'after the load: no error at "numToSelect=\"$n\""'
+    cells:
+        ref: "#3896"
+        reason: "one error per selection, at the whole tag"
+        fails:
+            - 'after the load: no error at "length=\"$m\""'
+            - 'after the load: no error at "numToSelect=\"$n\""'
+            - 'after the load: no error at "to=\"$m\""'
+            - 'after the load: unexpected error cells-banned at "<selectFromSequence withReplacement length='
+            - 'after the load: unexpected error cells-banned at "<selectPrimeNumbers to='
+```
+
 ### CHOICES-2.2: whether a selection exists may depend on the reader
 
 **Rule.** A selection in a case whose condition reads an input, or in an iteration of a
@@ -389,7 +483,7 @@ at load (CHOICES-2.5).
 | Written | Result |
 |---|---|
 | `<selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>` | shows `2, 3`, in every variant; an info at the tag that variants may repeat (CHOICES-2.10) |
-| `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows an error box; an error at the tag, in every variant, and an info there that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows an error box; an error at the tag, in every variant, and no info that variants may repeat: the error says enough (CHOICES-2.10) |
 
 **Related.** CHOICES-1.2, CHOICES-2.5.
 
@@ -429,16 +523,28 @@ expect:
         - level: error
           marks: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
           code: doenet-e0042
-        - level: info
-          marks: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
-          code: doenet-i0026
 expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
+    js:
+        ref: "#3888"
+        reason: "an info that variants may repeat, on a selection in error"
         fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"2\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"2\"'
+            - 'after the load (variant 1): unexpected info doenet-i0026'
+            - 'after the load (variant 2): unexpected info doenet-i0026'
+```
+
+```yaml case
+principle: CHOICES-2.5
+name: prime numbers whose combinations leave none are an error at load
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p>a<selectPrimeNumbers numToSelect="3" to="5" excludeCombinations="(2 _ _) (_ 2 _) (_ _ 2)"/>b</p>
+variants: [1, 2]
+expect:
+    shows: "a⟦e0051⟧b"
+    diagnostics:
+        - level: error
+          marks: <selectPrimeNumbers numToSelect="3" to="5" excludeCombinations="(2 _ _) (_ 2 _) (_ _ 2)"/>
+          code: doenet-e0051
 ```
 
 ### CHOICES-2.5: that a selection can be made is proven at load, over every value its parameters can take
@@ -643,6 +749,48 @@ expectedFailures:
             - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
+```yaml case
+principle: CHOICES-2.10
+name: an exclude may read a literal number, and the selection has an info that variants may repeat
+doenetML: <number name="e">2</number><p><selectFromSequence name="s" from="1" to="3" exclude="$e"/> <boolean>$s = 1 or $s = 3</boolean></p>
+variants: [1, 2, 3]
+expect:
+    shows: "2 «s» true"
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence name="s" from="1" to="3" exclude="$e"/>
+          code: doenet-i0034
+expectedFailures:
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 3): no info at "<selectFromSequence name=\"s\"'
+```
+
+```yaml case
+principle: CHOICES-2.7
+name: a numToSelect may read a chain of numbers and maths written after the selection
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectPrimeNumbers numToSelect="$n" withReplacement name="s" from="1020" to="1050" exclude="1031 1049"/></p>
+    <setup><number extend="$n3" name="n2"/><math extend="$num1" name="n"/><math name="num1">$n2+$num2+2</math><math name="num2">$n3+$num3</math><number extend="$num3" name="n3"/><number name="num3">1</number></setup>
+    <p>$s.numItems</p>
+variants: [1, 2]
+expect: { shows: "«s» 5" }
+expectedFailures:
+    cells:
+        ref: "#3012"
+        reason: "a numToSelect read from a math is refused (cells-banned): an error box"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-banned at "<selectPrimeNumbers'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-banned at "<selectPrimeNumbers'
+```
+
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
 
 **Rule.** Selections that read each other form an order, and ranges flow forward through it: a
@@ -785,6 +933,246 @@ steps:
       expect: { shows: "[true] shown" }
 ```
 
+```yaml case
+principle: PLACEMENT-1.1
+name: conditionals in a paragraph show the one whose condition holds, in its place
+doenetML: |
+    <mathInput name="n" />
+    <p>You typed
+      <conditionalContent condition="$n > 0">a positive number.</conditionalContent>
+      <conditionalContent condition="$n < 0">a negative number.</conditionalContent>
+      <conditionalContent condition="$n = 0">zero.</conditionalContent>
+      <conditionalContent condition="not ($n > 0 or $n < 0 or $n = 0)">something else.</conditionalContent>
+    </p>
+expect: { shows: "[] You typed something else." }
+steps:
+    - do: typeMath
+      name: n
+      value: "10"
+      expect: { shows: "[10] You typed a positive number." }
+    - do: typeMath
+      name: n
+      value: "-5/9"
+      expect: { shows: "[-5/9] You typed a negative number." }
+    - do: typeMath
+      name: n
+      value: "5-5"
+      expect: { shows: "[5-5] You typed zero." }
+    - do: typeMath
+      name: n
+      value: x
+      expect: { shows: "[x] You typed something else." }
+```
+
+```yaml case
+name: a condition written with XML entities reads as with < and >
+doenetML: |
+    <mathInput name="n" />
+    <p>You typed
+      <conditionalContent condition="$n &gt; 0">a positive number.</conditionalContent>
+      <conditionalContent condition="$n &lt; 0">a negative number.</conditionalContent>
+      <conditionalContent condition="not ($n &gt; 0 or $n &lt; 0)">something else.</conditionalContent>
+    </p>
+expect: { shows: "[] You typed something else." }
+steps:
+    - do: typeMath
+      name: n
+      value: "10"
+      expect: { shows: "[10] You typed a positive number." }
+    - do: typeMath
+      name: n
+      value: "-5/9"
+      expect: { shows: "[-5/9] You typed a negative number." }
+```
+
+```yaml case
+name: conditionals of paragraphs in sections show the one whose condition holds
+doenetML: |
+    <mathInput name="n" />
+    <section><conditionalContent condition="$n > 0"><p>You typed a positive number.</p></conditionalContent></section>
+    <section><conditionalContent condition="$n < 0"><p>You typed a negative number.</p></conditionalContent></section>
+    <section><conditionalContent condition="not ($n > 0 or $n < 0)"><p>You typed something else.</p></conditionalContent></section>
+expect: { shows: "[] You typed something else." }
+steps:
+    - do: typeMath
+      name: n
+      value: "10"
+      expect: { shows: "[10] You typed a positive number." }
+    - do: typeMath
+      name: n
+      value: "-5/9"
+      expect: { shows: "[-5/9] You typed a negative number." }
+    - do: typeMath
+      name: n
+      value: x
+      expect: { shows: "[x] You typed something else." }
+```
+
+```yaml case
+principle: PLACEMENT-1.1
+name: the text and references a conditional shows keep the spaces between them
+doenetML: |
+    <setup><text name="animal">fox</text><text name="verb">jumps</text></setup>
+    <booleanInput name="b" />
+    <p>[<conditionalContent condition="$b">The $animal $verb.</conditionalContent>]</p>
+expect: { shows: "[false] []" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [The fox jumps.]" }
+```
+
+```yaml case
+principle: PLACEMENT-1.1
+name: a paragraph's text follows the case shown, from a case with text to an else without
+doenetML: |
+    <mathInput name="n" />
+    <p name="p"><conditionalContent>
+      <case condition="$n > 0"><text>dog</text> mouse <text>cat</text></case>
+      <else><text>bird</text><text>fish</text></else>
+    </conditionalContent></p>
+    <p>[$p.text]</p>
+expect: { shows: "[] birdfish [birdfish]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] dog mouse cat [dog mouse cat]" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] birdfish [birdfish]" }
+expectedFailures:
+    cells:
+        ref: "#3837"
+        reason: "a <p> has no text property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
+```
+
+```yaml case
+name: a group holding a conditional, shown again inside another conditional, follows it
+doenetML: |
+    <booleanInput name="hide" />
+    <p><group name="g">Hidden: $hide. Greeting: <conditionalContent condition="not $hide">Hello!</conditionalContent></group></p>
+    <booleanInput name="showCopy" />
+    <p><conditionalContent condition="$showCopy">$g</conditionalContent></p>
+expect: { shows: "[false] Hidden: false. Greeting: Hello! [false]" }
+steps:
+    - do: setBoolean
+      name: hide
+      value: true
+      expect: { shows: "[true] Hidden: true. Greeting: [false]" }
+    - do: setBoolean
+      name: showCopy
+      value: true
+      expect: { shows: "[true] Hidden: true. Greeting: [true] Hidden: true. Greeting:" }
+    - do: setBoolean
+      name: hide
+      value: false
+      expect:
+          {
+              shows: "[false] Hidden: false. Greeting: Hello! [true] Hidden: false. Greeting: Hello!",
+          }
+expectedFailures:
+    cells:
+        ref: "#3868"
+        reason: "a bare reference to a <group> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at ""'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at ""'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at ""'
+            - "after step 3 (setBoolean): shows"
+            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at ""'
+```
+
+```yaml case
+name: named content in the single-case form and in cases shows by the conditions
+doenetML: |
+    <mathInput name="n" />
+    <conditionalContent condition="$n > 0">
+      <p name="p1">We have a <text name="winner1">first winner</text>!</p>
+    </conditionalContent>
+    <conditionalContent>
+      <case condition="$n > 0 and $n <= 1"><p name="p2">Just emphasizing that we have that <text name="winner1b">first winner</text>!</p></case>
+      <case condition="$n > 1 and $n <= 2"><p name="p3">We have a <text name="winner2">second winner</text>!</p></case>
+      <case condition="$n > 2"><p name="p4">We have a <text name="winner3">third winner</text>!</p></case>
+      <else><p name="p5">We have <text name="winner0">no winner</text>.</p></else>
+    </conditionalContent>
+expect: { shows: "[] We have no winner." }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          {
+              shows: "[1] We have a first winner! Just emphasizing that we have that first winner!",
+          }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] We have a first winner! We have a second winner!" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] We have a first winner! We have a third winner!" }
+    - do: typeMath
+      name: n
+      value: x
+      expect: { shows: "[x] We have no winner." }
+```
+
+```yaml case
+name: an else holding an action aimed at the condition's input shows again when its case is left
+doenetML: |
+    <booleanInput name="bi" />
+    <p><conditionalContent>
+        <case condition="$bi">A</case>
+        <else>B<updateValue target="$bi" newValue="true" type="boolean" /></else>
+    </conditionalContent></p>
+expect: { shows: "[false] B" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] A" }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect: { shows: "[false] B" }
+```
+
+```yaml case
+name: a case reading a list entry by an index shows the entry again when shown again
+doenetML: |
+    <number name="i">1</number>
+    <list name="p" type="point">(3,4) (5,6)</list>
+    <booleanInput name="b" />
+    <p><conditionalContent>
+        <case condition="$b"><text>hello</text></case>
+        <case condition="not $b"><math>$p[$i].x</math></case>
+    </conditionalContent></p>
+expect: { shows: "1 (3, 4), (5, 6) [false] 3" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "1 (3, 4), (5, 6) [true] hello" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "1 (3, 4), (5, 6) [false] 3" }
+```
+
 ### CHOICES-1.4: what a reader entered in a case stays with that case, through switches and reloads
 
 **Rule.** A case that is hidden and shown again comes back with what the reader entered in it,
@@ -828,6 +1216,182 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [y]" }
+```
+
+```yaml case
+principle: SAVING-1.1
+name: an answer's submission stays with its case, and only the case shown counts
+doenetML: |
+    <document name="d">
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b"><answer name="ans"><mathInput /><award>x</award></answer><p>$ans.creditAchieved $ans.numSubmissions $ans.justSubmitted</p></case>
+        <else><answer name="ans"><mathInput /><award>y</award></answer><p>$ans.creditAchieved $ans.numSubmissions $ans.justSubmitted</p></else>
+    </conditionalContent>
+    <p>credit: $d.creditAchieved</p>
+    </document>
+expect: { shows: "[true] [answer] 0 0 false credit: 0" }
+steps:
+    - do: typeMath
+      name: cc.ans
+      value: x
+      expect: { shows: "[true] [answer] 0 0 false credit: 0" }
+    - do: submit
+      name: cc.ans
+      expect: { shows: "[true] [answer] 1 1 true credit: 1" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [answer] 0 0 false credit: 0" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [answer] 1 1 true credit: 1" }
+    - do: reload
+      expect: { shows: "[true] [answer] 1 1 true credit: 1" }
+```
+
+```yaml case
+name: a submission that makes another case shown is kept
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b">
+            <answer name="ans"><mathInput /><award>x</award></answer>
+            <p>$ans.creditAchieved $ans.numSubmissions</p>
+            <updateValue triggerWith="$ans" target="$b" newValue="false" type="boolean" />
+        </case>
+        <else><answer name="ans"><mathInput /><award>y</award></answer> done</else>
+    </conditionalContent>
+expect: { shows: "[true] [answer] 0 0" }
+steps:
+    - do: typeMath
+      name: cc.ans
+      value: x
+      expect: { shows: "[true] [answer] 0 0" }
+    - do: submit
+      name: cc.ans
+      expect: { shows: "[false] [answer] done" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [answer] 1 1" }
+    - do: reload
+      expect: { shows: "[true] [answer] 1 1" }
+```
+
+```yaml case
+name: the first change to an input that makes another case shown is kept
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b">
+            <booleanInput name="bi" />
+            <updateValue triggerWhen="$bi" target="$b" newValue="false" type="boolean" />
+        </case>
+        <else><booleanInput name="bi" /> done</else>
+    </conditionalContent>
+expect: { shows: "[true] [false]" }
+steps:
+    - do: setBoolean
+      name: cc.bi
+      value: true
+      expect: { shows: "[false] [false] done" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [true]" }
+    - do: reload
+      expect: { shows: "[true] [true]" }
+```
+
+```yaml case
+principle: SAVING-2.1
+name: a change that hides its case and shows it again in one update is kept
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b">
+            <booleanInput name="bi" />
+            <updateValue triggerWhen="$bi" target="$b" newValue="false" type="boolean" />
+        </case>
+        <else><booleanInput name="bi" /> done</else>
+    </conditionalContent>
+    <updateValue triggerWhen="not $b" target="$b" newValue="true" type="boolean" />
+expect: { shows: "[true] [false]" }
+steps:
+    - do: setBoolean
+      name: cc.bi
+      value: true
+      expect: { shows: "[true] [true]" }
+    - do: reload
+      expect: { shows: "[true] [true]" }
+expectedFailures:
+    js:
+        ref: "#3830"
+        reason: "after the reload the case's trigger fires again and the document shows the else"
+        fails:
+            - "after step 2 (reload): shows"
+```
+
+```yaml case
+name: the move of a line that makes another case shown is kept
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b">
+            <graph><line name="l" /></graph>
+            <p>$l.point1</p>
+            <updateValue triggerWhen="$l.point1.x > 5" target="$b" newValue="false" type="boolean" />
+        </case>
+        <else><graph><line name="l" /></graph> done</else>
+    </conditionalContent>
+expect: { shows: "[true] [graph: line] (1, 0)" }
+steps:
+    - do: drag
+      name: cc.l
+      to: [[2, 2], [3, 4]]
+      expect: { shows: "[true] [graph: line] (2, 2)" }
+    - do: drag
+      name: cc.l
+      to: [[6, 2], [7, 4]]
+      expect: { shows: "[false] [graph: line] done" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [graph: line] (6, 2)" }
+    - do: reload
+      expect: { shows: "[true] [graph: line] (6, 2)" }
+```
+
+```yaml case
+name: a math changed through an input, a change that makes another case shown, is kept
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b">
+            <math name="m">1</math>
+            <mathInput name="mi" bindValueTo="$m" />
+            <updateValue triggerWhen="$m = 5" target="$b" newValue="false" type="boolean" />
+        </case>
+        <else><mathInput name="mi" /> done</else>
+    </conditionalContent>
+expect: { shows: "[true] 1 [1]" }
+steps:
+    - do: typeMath
+      name: cc.mi
+      value: "3"
+      expect: { shows: "[true] 3 [3]" }
+    - do: typeMath
+      name: cc.mi
+      value: "5"
+      expect: { shows: "[false] [] done" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] 5 [5]" }
+    - do: reload
+      expect: { shows: "[true] 5 [5]" }
 ```
 
 ### CHOICES-1.5: a name inside a choice is visible when every branch declares it, with one type
@@ -883,7 +1447,8 @@ branch holds a text.
 **Related.** CHOICES-1.8, NAMES-1.2, NAMES-1.4, REFERENCES-1.2, TYPES-1.1, DIAGNOSTICS-2.7, LISTS-1.3.
 
 **Status.** Known violations: #2686 (a container reached through a case, `$cc[1].r`), #2851 (a
-`<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes).
+`<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes), #3886 (the
+JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag).
 
 **Cases.**
 
@@ -918,21 +1483,72 @@ expect:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.7
+name: a name the else lacks, written on a tag, is an error at the reference, with an error box in the tag's place
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+        <case condition="$n < 0"><text name="a">dog</text> <text name="c">optional</text></case>
+        <else><text name="a">mouse</text></else>
+    </conditionalContent></p>
+    <p>c1: <text extend="$cc.c" /> a1: <text extend="$cc.a" /></p>
+expect:
+    shows: "[] mouse c1: ⟦e0093⟧ a1: mouse"
+    diagnostics:
+        - { level: error, marks: $cc.c, code: doenet-e0093 }
+steps:
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect:
+          shows: "[-1] dog optional c1: ⟦e0093⟧ a1: dog"
+          diagnostics:
+              - { level: error, marks: $cc.c, code: doenet-e0093 }
+expectedFailures:
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc.c"'
+            - 'after the load: unexpected error doenet-e0093 at "<text extend=\"$cc.c\"'
+            - 'after step 1 (typeMath): no error at "$cc.c"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0093 at "<text extend=\"$cc.c\"'
+    cells:
+        ref: "#3838"
+        reason: "a name some branch lacks is an error at the <conditionalContent>, which shows an error box, and every tag made from its names is boxed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$cc.c"'
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.c\"'
+            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.a\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "$cc.c"'
+            - 'after step 1 (typeMath): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<text extend=\"$cc.c\"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<text extend=\"$cc.a\"'
+```
+
+```yaml case
 name: a name of different types in the cases is an error, bare and on a tag
 doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent><p>$x</p><math extend="$x"/>
 expect:
     shows: "[false] a ⟦e0094⟧ ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0094 }
-        - { level: error, marks: <math extend="$x"/>, code: doenet-e0094 }
+        - { level: error, marks: $x, code: doenet-e0094 }
 expectedFailures:
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$x"'
+            - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$x\"'
     cells:
         ref: "#3163"
-        reason: "names inside a choice are private there: both are an unknown reference, the tag's marked at $x"
+        reason: "names inside a choice are private there: both are an unknown reference, with a blank box"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<math extend=\"$x\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -1025,6 +1641,45 @@ expect:
 ```
 
 ```yaml case
+name: a name no branch declares, after cases holding several components, is an error at the reference, bare and on a tag
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+        <case condition="$n < 0"><text name="a">dog</text> <math name="b">x</math></case>
+        <else><text name="a">mouse</text> <math name="b">z</math></else>
+    </conditionalContent></p>
+    <p>$cc.d|$cc.a</p>
+    <p><text extend="$cc.d" /></p>
+expect:
+    shows: "[] mouse z ⟦⟧|mouse ＿ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $cc.d }
+        - { level: error, marks: $cc.d }
+steps:
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect:
+          shows: "[-1] dog x ⟦⟧|dog ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.d }
+              - { level: error, marks: $cc.d }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a property after a wrapper of several is warning w0191 and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$cc.d"'
+            - 'after the load: unexpected warning doenet-w0191 at "$cc.d"'
+            - 'after the load: unexpected warning doenet-w0191 at "<text extend=\"$cc.d\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "$cc.d"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0191 at "$cc.d"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0191 at "<text extend=\"$cc.d\" />"'
+```
+
+```yaml case
 principle: NAMES-1.2
 name: a name beside the conditional makes it ambiguous
 doenetML: <math name="x">3</math><booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p>$x</p>
@@ -1065,6 +1720,629 @@ expect:
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0104 }
 ```
+
+```yaml case
+name: in the single-case form, names inside are visible, and blank while it shows nothing
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent name="cc" condition="$n > 0"><text name="a">dog</text> mouse <text name="b">cat</text></conditionalContent></p>
+    <p>[$cc.a] [$cc.b]</p>
+expect: { shows: "[] [＿] [＿]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] dog mouse cat [dog] [cat]" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] [＿] [＿]" }
+expectedFailures:
+    cells:
+        ref: "#3838"
+        reason: "a name inside a conditional with no else is an error at the <conditionalContent>, which shows an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+```
+
+```yaml case
+principle: NAMES-1.5
+name: what a case's content reads resolves where it is written, before or after the conditional
+doenetML: |
+    <text name="x1">dog</text><text name="x2">cat</text>
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+      <case condition="$n < 0"><text name="animal" extend="$x1" /> <text name="plant" extend="$y1" /> <math name="p" simplify>3<math name="a1">x</math><math name="b1">a</math> + $a1$b1</math></case>
+      <else><text name="animal" extend="$x2" /> <text name="plant" extend="$y2" /> <math name="p" simplify>4<math name="a2">y</math><math name="b2">b</math> + $a2$b2</math></else>
+    </conditionalContent></p>
+    <text name="y1">tree</text><text name="y2">shrub</text>
+    <p><text extend="$cc.animal" /> <text extend="$cc.plant" /> <math extend="$cc.p" /></p>
+expect: { shows: "dog cat [] cat shrub 5 b y tree shrub cat shrub 5 b y" }
+steps:
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect: { shows: "dog cat [-1] dog tree 4 a x tree shrub dog tree 4 a x" }
+    - do: typeMath
+      name: n
+      value: "10"
+      expect: { shows: "dog cat [10] cat shrub 5 b y tree shrub cat shrub 5 b y" }
+```
+
+```yaml case
+principle: CHOICES-1.4
+name: a reference to an input every case declares follows the case shown, and what is entered in it
+doenetML: |
+    <mathInput name="n" prefill="1" />
+    <conditionalContent name="cc">
+      <case condition="$n < 0"><p>Favorite animal? <textInput name="response" /></p><p>I like $response, too.</p></case>
+      <else><p>Name? <textInput name="response" /></p><p>Hello, $response!</p></else>
+    </conditionalContent>
+    <p>The response: $cc.response</p>
+expect: { shows: "[1] Name? [] Hello, ! The response:" }
+steps:
+    - do: typeText
+      name: cc.response
+      value: Fred
+      expect: { shows: "[1] Name? [Fred] Hello, Fred! The response: Fred" }
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect: { shows: "[-1] Favorite animal? [] I like , too. The response:" }
+    - do: typeText
+      name: cc.response
+      value: dogs
+      expect:
+          {
+              shows: "[-1] Favorite animal? [dogs] I like dogs, too. The response: dogs",
+          }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] Name? [Fred] Hello, Fred! The response: Fred" }
+```
+
+```yaml case
+name: names reach the pieces of a case written among text
+doenetML: |
+    <setup><text name="animal1">fox</text><text name="verb1">jumps</text><text name="animal2">elephant</text><text name="verb2">trumpets</text></setup>
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+      <case condition="$n > 0">The <text name="animal" extend="$animal1" /> <text name="verb" extend="$verb1" />.</case>
+      <else>The <text name="animal" extend="$animal2" /> <text name="verb" extend="$verb2" />.</else>
+    </conditionalContent></p>
+    <p>c1: <text extend="$cc.animal" /></p>
+    <p>d1: $cc.verb</p>
+expect: { shows: "[] The elephant trumpets. c1: elephant d1: trumpets" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] The fox jumps. c1: fox d1: jumps" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] The elephant trumpets. c1: elephant d1: trumpets" }
+```
+
+```yaml case
+principle: CHOICES-1.4
+name: an input made from a name every case declares acts on the case shown
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b"><mathInput name="a" prefill="1" /></case>
+        <else><mathInput name="a" prefill="2" /></else>
+    </conditionalContent>
+    <mathInput extend="$cc.a" name="x" />
+    <math>$cc.a</math>
+expect: { shows: "[true] [1] [1] 1" }
+steps:
+    - do: typeMath
+      name: x
+      value: "5"
+      expect: { shows: "[true] [5] [5] 5" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [2] [2] 2" }
+    - do: typeMath
+      name: x
+      value: "6"
+      expect: { shows: "[false] [6] [6] 6" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [5] [5] 5" }
+    - do: reload
+      expect: { shows: "[true] [5] [5] 5" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [6] [6] 6" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: collections of different item types are of different types, while numItems works
+doenetML: |
+    <booleanInput name="b" />
+    <conditionalContent name="cc">
+        <case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case>
+        <else><repeat name="x" for="a b" valueName="v" type="text"><text>$v</text></repeat></else>
+    </conditionalContent>
+    <p>$cc.x</p>
+    <p>$cc.x[2]</p>
+    <p>$cc.x.numItems</p>
+expect:
+    shows: "[false] a, b ⟦e0094⟧ ⟦e0094⟧ 2"
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+        - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] 1, 2 ⟦e0094⟧ ⟦e0094⟧ 2"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+              - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+expectedFailures:
+    cells:
+        ref: "#3840"
+        reason: "a <repeat> named in every branch is refused, an error at the <conditionalContent>"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: no error at "$cc.x[2]"'
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no error at "$cc.x"'
+            - 'after step 1 (setBoolean): no error at "$cc.x[2]"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+```
+
+```yaml case
+name: a name one branch lacks is an error through a copy and through an iteration
+doenetML: |
+    <section name="sec"><booleanInput name="b" /><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent></section>
+    <section copy="$sec" name="sec2" />
+    <repeat name="outer" for="1" valueName="v"><conditionalContent name="cc"><case condition="$v > 0"><math name="x">1</math></case><else><text>no</text></else></conditionalContent></repeat>
+    <p>$sec2.cc.x</p>
+    <p>$outer[1].cc.x</p>
+expect:
+    shows: "[false] no [false] no 1 ⟦e0093⟧ ⟦e0093⟧"
+    diagnostics:
+        - { level: error, marks: $sec2.cc.x, code: doenet-e0093 }
+        - { level: error, marks: "$outer[1].cc.x", code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: "#3838"
+        reason: "the name the else lacks is an error at the <conditionalContent> in the iteration, which shows an error box; the copied section's conditional shows nothing (#3839)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$outer[1].cc.x"'
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$v > 0\">'
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a group of one math in one case and a repeat of maths in another differ, in a list holding the name and one made from it"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math></group></case><else><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></else></conditionalContent><list>$cc.x</list><list extend="$cc.x"/>
+expect:
+  shows: "true 1 ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  js:
+    ref: "#3886"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a select of several atoms and a group of one atom differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x" numToSelect="2"><option><atom symbol="H"/></option><option><atom symbol="C"/></option></select></case><else><group name="x"><atom symbol="O"/></group></else></conditionalContent><list>$cc.x</list><list extend="$cc.x"/>
+expect:
+  shows: "true «a» ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  js:
+    ref: "#3886"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a conditional of a list of texts and a list of maths differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent name="x"><case condition="true"><list type="text">a b</list></case></conditionalContent></case><else><list name="x">1 2</list></else></conditionalContent><list>$cc.x</list><list extend="$cc.x"/>
+expect:
+  shows: "true a, b ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  js:
+    ref: "#3886"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a select of several maths and a list of maths are alike"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></case><else><list name="x">3 4</list></else></conditionalContent><p><list>$cc.x</list></p><p><list extend="$cc.x"/></p>
+variants: [1, 2]
+expect:
+  shows: "true «a», «b» «a», «b» «a», «b»"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load (variant 1): shows"
+      - 'after the load (variant 1): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - "after the load (variant 2): shows"
+      - 'after the load (variant 2): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of one math, written beside a comment and a setup, matches a math, bare and in a tag made from it"
+doenetML: |
+  <boolean name="b">true</boolean>
+  <conditionalContent name="cc"><case condition="$b"><group name="x">
+    <!-- one math -->
+    <setup><number name="n">1</number></setup>
+    <math>1</math>
+  </group></case><else><math name="x">2</math></else></conditionalContent>
+  <p>$cc.x</p><math extend="$cc.x"/>
+expect:
+  shows: "true 1 1 1"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of a group of one math matches a math"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><group><math>1</math></group></group></case><else><math name="x">2</math></else></conditionalContent><p>$cc.x</p><math extend="$cc.x"/>
+expect:
+  shows: "true 1 1 1"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a one-pick select of maths matches a math"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x"><option><math>1</math></option><option><math>1</math></option></select></case><else><math name="x">2</math></else></conditionalContent><p>$cc.x</p><math extend="$cc.x"/>
+expect:
+  shows: "true 1 1 1"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a conditional whose every case shows a math matches a group of one math"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent name="x"><case condition="true"><math>1</math></case><else><math>1</math></else></conditionalContent></case><else><group name="x"><math>2</math></group></else></conditionalContent><p>$cc.x</p><math extend="$cc.x"/>
+expect:
+  shows: "true 1 1 1"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group, a conditional and a one-pick select of one list stand for the list"
+doenetML: |
+  <boolean name="b">true</boolean>
+  <conditionalContent name="c1"><case condition="$b"><group name="x"><list>1 2</list></group></case><else><list name="x">3 4</list></else></conditionalContent>
+  <conditionalContent name="c2"><case condition="$b"><conditionalContent name="y"><case condition="true"><list>1 2</list></case></conditionalContent></case><else><list name="y">3 4</list></else></conditionalContent>
+  <conditionalContent name="c3"><case condition="$b"><select name="z"><option><list>1 2</list></option></select></case><else><list name="z">3 4</list></else></conditionalContent>
+  <p><list>$c1.x</list>|<list extend="$c1.x"/>|<list>$c2.y</list>|<list extend="$c2.y"/>|<list>$c3.z</list>|<list extend="$c3.z"/></p>
+expect:
+  shows: "true 1, 2 1, 2 1, 2 1, 2|1, 2|1, 2|1, 2|1, 2|1, 2"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c1\"><case '
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c2\"><case '
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c3\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of one math and a text differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math></group></case><else><text name="x">a</text></else></conditionalContent><p>$cc.x</p><text extend="$cc.x"/>
+expect:
+  shows: "true 1 ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  js:
+    ref: "#3886"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<text extend=\"$cc.x\"'
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.x\"'
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of two maths and a math differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math><math>2</math></group></case><else><math name="x">1</math></else></conditionalContent><p>$cc.x</p>
+expect:
+  shows: "true 1 2 ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a one-pick select of a math or a text and a math differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x"><option><math>1</math></option><option><text>a</text></option></select></case><else><math name="x">1</math></else></conditionalContent><p>$cc.x</p>
+variants: [1, 2]
+expect:
+  shows: "true «a» ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load (variant 1): shows"
+      - 'after the load (variant 1): no error at "$cc.x"'
+      - 'after the load (variant 1): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - "after the load (variant 2): shows"
+      - 'after the load (variant 2): no error at "$cc.x"'
+      - 'after the load (variant 2): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of one math and a group of two differ, bare, by index and in a tag made from it"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math><math>2</math></group></case><else><group name="x"><math>1</math></group></else></conditionalContent><p>$cc.x</p><p>$cc.x[1]</p><math extend="$cc.x"/>
+expect:
+  shows: "true 1 2 ⟦e0094⟧ ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  js:
+    ref: "#3886"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$cc.x\"'
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: no error at "$cc.x[1]"'
+      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"'
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a one-pick select of a point and a select of several points differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x"><option><point>(1,2)</point></option></select></case><else><select name="x" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select></else></conditionalContent><p>$cc.x</p><p>$cc.x[1]</p><list extend="$cc.x"/>
+expect:
+  shows: "true (1, 2) ⟦e0094⟧ ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  js:
+    ref: "#3886"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: no error at "$cc.x[1]"'
+      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a one-pick select of a text and one of a number differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x"><option><text>a</text></option></select></case><else><select name="x"><option><number>1</number></option></select></else></conditionalContent><p>$cc.x</p>
+expect:
+  shows: "true a ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a conditional whose cases each show a one-pick select of a math matches a math"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent><case condition="true"><select name="x"><option><math>1</math></option></select></case><else><select name="x"><option><math>2</math></option></select></else></conditionalContent></case><else><math name="x">5</math></else></conditionalContent><p>$cc.x</p>
+expect:
+  shows: "true 1 1"
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a conditional whose case shows a group of two matches a group of two, not a math"
+doenetML: |
+  <boolean name="b">true</boolean>
+  <conditionalContent name="c1"><case condition="$b"><conditionalContent name="x"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent></case><else><group name="x"><math>3</math><math>4</math></group></else></conditionalContent>
+  <conditionalContent name="c2"><case condition="$b"><conditionalContent name="y"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent></case><else><math name="y">3</math></else></conditionalContent>
+  <p>$c1.x|$c2.y</p>
+expect:
+  shows: "true 1 2 1 2 1 2|⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $c2.y, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$c2.y"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c1\"><case '
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c2\"><case '
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a repeat of points and a one-pick select of a point differ"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><point>($v, 1)</point></repeat></case><else><select name="x"><option><point>(7, 7)</point></option></select></else></conditionalContent><list>$cc.x</list><list extend="$cc.x"/>
+expect:
+  shows: "true (1, 1), (2, 1) ⟦e0094⟧ ⟦e0094⟧"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  js:
+    ref: "#3886"
+    reason: "the error on a tag made from a reference is marked at the tag"
+    fails:
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "$cc.x"'
+      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a one-pick select of a list of maths or of texts and a one-pick select of a list of maths differ; two of lists of maths match"
+doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><select name="x"><option><list>1</list></option><option><list type="text">a</list></option></select></case><else><select name="x"><option><list>2</list></option></select></else></conditionalContent><conditionalContent name="dd"><case condition="$b"><select name="y"><option><list>1</list></option><option><list>3 4</list></option></select></case><else><select name="y"><option><list>2</list></option></select></else></conditionalContent><list>$cc.x</list><p><list>$dd.y</list></p>
+variants: [1, 2]
+expect:
+  shows: "true «a» «b» ⟦e0094⟧ «b»"
+  diagnostics:
+    - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+  cells:
+    ref: "#3840"
+    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    fails:
+      - "after the load (variant 1): shows"
+      - 'after the load (variant 1): no error at "$cc.x"'
+      - 'after the load (variant 1): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+      - 'after the load (variant 1): unexpected error cells-unsupported at "<conditionalContent name=\"dd\"><case '
+      - "after the load (variant 2): shows"
+      - 'after the load (variant 2): no error at "$cc.x"'
+      - 'after the load (variant 2): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
+      - 'after the load (variant 2): unexpected error cells-unsupported at "<conditionalContent name=\"dd\"><case '
+```
+
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
@@ -1213,6 +2491,88 @@ expect:
         - { level: error, marks: <math extend="$s"/>, code: doenet-e0066 }
 ```
 
+```yaml case
+principle: PLACEMENT-1.1
+name: a reference to a conditional shows what it shows, text and references included
+doenetML: |
+    <setup><text name="animal1">fox</text><text name="verb1">jumps</text><text name="animal2">elephant</text><text name="verb2">trumpets</text></setup>
+    <mathInput name="n" />
+    <p>a: <conditionalContent name="cc"><case condition="$n > 0">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>
+    <p>a1: $cc</p>
+    <p>b1: <text extend="$cc[1]" /></p>
+expect:
+    shows: "[] a: The elephant trumpets. a1: The elephant trumpets. b1: ⟦e0095⟧"
+    diagnostics:
+        - { level: error, marks: "$cc[1]", code: doenet-e0095 }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1] a: The fox jumps. a1: The fox jumps. b1: ⟦e0095⟧"
+          diagnostics:
+              - { level: error, marks: "$cc[1]", code: doenet-e0095 }
+expectedFailures:
+    js:
+        ref: "#3886"
+        reason: "the error on a tag made from a reference is marked at the tag"
+        fails:
+            - 'after the load: no error at "$cc[1]"'
+            - 'after the load: unexpected error doenet-e0095 at "<text extend=\"$cc[1]\"'
+            - 'after step 1 (typeMath): no error at "$cc[1]"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0095 at "<text extend=\"$cc[1]\"'
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a <conditionalContent> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "$cc"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "$cc"'
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "numToSelect written as 01 is a collection, so a math made from it is an error"
+doenetML: <select name="s" numToSelect="01"><option><math>1</math></option><option><math>1</math></option></select><math extend="$s"/><selectFromSequence name="t" numToSelect="01" from="1" to="1"/><math extend="$t"/>
+expect:
+  shows: "1 ⟦e0064⟧ 1 ⟦e0064⟧"
+  diagnostics:
+    - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
+    - { level: error, marks: <math extend="$t"/>, code: doenet-e0064 }
+expectedFailures:
+  cells:
+    ref: "#3860"
+    reason: 'numToSelect="01" picks one: the math made from it takes the pick, with no error'
+    fails:
+      - "after the load: shows"
+      - 'after the load: no error at "<math extend=\"$s\"/>"'
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "numToSelect written as 1 with blanks picks one"
+doenetML: <select name="s" numToSelect=" 1 "><option><math>1</math></option></select><math extend="$s"/>
+expect:
+  shows: "1 1"
+```
+
+```yaml case
+principle: LISTS-1.3
+name: "a selectFromSequence with no numToSelect, and a copy of it, pick one"
+doenetML: <selectFromSequence name="s" from="1" to="1"/><math extend="$s"/><selectFromSequence name="t" copy="$s"/><math extend="$t"/>
+expect:
+  shows: "1 1 1 1"
+expectedFailures:
+  cells:
+    ref: "#3861"
+    reason: "a math made from a <selectFromSequence> is an error (e0065)"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
+      - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$t\"/>"'
+```
+
 ---
 
 ## Variants
@@ -1277,6 +2637,30 @@ steps:
       expect: { shows: «a» new }
 ```
 
+```yaml case
+principle: LISTS-2.2
+name: a repeat's template, changed, leaves the draws after it
+variants: [1, 2, 3]
+doenetML: |
+    <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+    <repeatForSequence from="1" to="4" indexName="i"><p>$i</p></repeatForSequence>
+    <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+expect: { shows: "«a» 1 2 3 4 «b»" }
+steps:
+    - do: load
+      doenetML: |
+          <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+          <repeatForSequence from="1" to="4" indexName="i"><number>$i^2</number></repeatForSequence>
+          <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+      expect: { shows: "«a» 1, 4, 9, 16 «b»" }
+    - do: load
+      doenetML: |
+          <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+          <repeatForSequence from="1" to="4" indexName="i"><point>($i, 2$i)</point></repeatForSequence>
+          <selectRandomNumbers numToSelect="3" from="1" to="1000"/>
+      expect: { shows: "«a» (1,2), (2,4), (3,6), (4,8) «b»" }
+```
+
 ### CHOICES-2.9: a `<variantControl>` that can't be honored is an error at its attribute, and the document still loads
 
 **Rule.** A document's variants are decided before anything else in it, from what its
@@ -1335,14 +2719,23 @@ expect:
 **Rule.** With unique variants (the default), each variant is a different combination of the
 document's selections, and the document has as many variants as it has combinations. Variants
 named in `variantNames` without `numVariants` take that many combinations, as unique variants do.
-A selection whose options or parameters read another selection is counted with it, so that each
-variant is still a different combination. Where the combinations can't be counted, variants aren't
-claimed to be unique, and naming variants then needs `numVariants`.
+Ideally a selection whose options or parameters read another selection is counted with it, so
+that each variant is still a different combination. Where the combinations can't be counted,
+variants aren't claimed to be unique, and naming variants then needs `numVariants`.
 
-A selection whose parameter stops the count (a reference in `to`, `from`, `numToSelect` or
-`exclude`, `excludeCombinations`, `selectWeight`, `selectForVariants`) has an info at that
-selection, in plain words: some variants may repeat, quoting the parameter, with a link to the
-page on unique variants (DIAGNOSTICS-2.1).
+Today the count stops at these parameters: a reference in `to`, `from`, `numToSelect` or
+`exclude`, even one that reads another selection; `excludeCombinations`, `selectWeight`,
+`selectForVariants` and `coprime`, except a `coprime` that does nothing because every count the load
+proves possible is 1. On a `<selectRandomNumbers>`, a reference in `numToSelect`
+stops the count only for a discrete `type` (`discreteUniform`, `binomial`, `poisson`,
+`hypergeometric`), whose values may repeat: a continuous `type` has no info. A selection whose parameter stops the count has an info at that selection, in plain words: some variants may repeat, quoting the parameter, with a link to the
+page on unique variants (DIAGNOSTICS-2.1). Each such selection has its own info. `sort` doesn't stop
+the count: sorted picks are combinations, which can be counted. A selection in error has no such
+info: its error says enough.
+
+Ideally nothing stops the count. The list says only where counting the combinations isn't built
+yet: a stopped count, and its info, are not behavior to aim for, and no core should stop counting
+to match the list. Counting more is always an improvement.
 
 **Examples.**
 | Written | Result |
@@ -1353,7 +2746,9 @@ page on unique variants (DIAGNOSTICS-2.1).
 
 **Status.** Known violations: #2653 (variants named without `numVariants` are an error; a select
 whose options depend on another selection claims more variants than it has), #3222 (the info's
-wording and link).
+wording and link), #3888 (one info in a document, at its first such selection only; an info for
+`sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
+`<selectRandomNumbers>` of a discrete `type`).
 
 **Cases.**
 
@@ -1385,6 +2780,46 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
             - 'after the load (variant 3): no info at "<select><option selectForVariants=\"'
             - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+```
+
+```yaml case
+name: sort doesn't stop the count, so a sorted selection has no info
+doenetML: <selectFromSequence name="s" from="1" to="20" numToSelect="3" sort/>
+variants: [1, 2]
+expect: { shows: "«a»" }
+expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "an info at the sorted selection that variants may repeat"
+        fails:
+            - 'after the load (variant 1): unexpected info doenet-i0031 at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 2): unexpected info doenet-i0031 at "<selectFromSequence name=\"s\"'
+```
+
+```yaml case
+name: coprime stops the count, and each selection with it has its own info
+doenetML: <selectFromSequence name="s" from="2" to="20" numToSelect="2" coprime/><selectFromSequence name="t" from="30" to="60" numToSelect="2" coprime/>
+variants: [1, 2]
+expect:
+    shows: "«a» «b»"
+    diagnostics:
+        - { level: info, marks: '<selectFromSequence name="s" from="2" to="20" numToSelect="2" coprime/>' }
+        - { level: info, marks: '<selectFromSequence name="t" from="30" to="60" numToSelect="2" coprime/>' }
+expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "one info in the document, at its first such selection only"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
 ```
 
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them
@@ -1484,4 +2919,6 @@ steps:
   inside a repeat inside a case.
 - Attributes on a copy of a choice (`condition`, `numToSelect`).
 - The extend warnings for `<selectFromSequence>` and `<conditionalContent>`.
-- Samplers and `resample()`: no case draws again, since a case can't state that two draws differ.
+- Samplers and `resample()`: a case states that draws changed with `«≠a»` (see the README),
+  only where a chance repeat of the text shown is negligible: several draws, or draws from a
+  continuous range shown to enough digits.

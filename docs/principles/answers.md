@@ -3099,8 +3099,14 @@ expect:
         - { level: warning, marks: <award><sequence length="2"/></award> }
         - { level: warning, marks: <award><group><collect from="$g" componentType="math"/></group></award> }
         - { level: warning, marks: <award><select><option><list>1 2</list></option></select></award> }
-        - { level: warning, marks: <collect from="$g"/> }
+        - { level: error, marks: <collect from="$g"/> }
 expectedFailures:
+    js:
+        ref: "#3872"
+        reason: "a <collect> with no componentType is warning w0252, not an error"
+        fails:
+            - 'after the load: no error at "<collect from=\"$g\"/>"'
+            - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
     cells:
         ref: "#3668"
         reason: "a <collect>, <select> or <group> in an award is cells-unsupported, and no w0221"
@@ -3111,7 +3117,7 @@ expectedFailures:
             - 'after the load: no warning at "<award><sequence length=\"2\"/></award>"'
             - 'after the load: no warning at "<award><group><collect from=\"$g\"'
             - 'after the load: no warning at "<award><select><option><list>1 2</list><'
-            - 'after the load: no warning at "<collect from=\"$g\"/>"'
+            - 'after the load: no error at "<collect from=\"$g\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><collect'
             - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
