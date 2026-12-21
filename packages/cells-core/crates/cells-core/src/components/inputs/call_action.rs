@@ -47,7 +47,7 @@ const NO_SUCH_ACTION: &str = "doenet-w0102";
 const UNSUPPORTED_ACTION: &str = "cells-action-unsupported";
 /// The current core's actions that add, delete or redraw components: the
 /// cells core keeps the components and their draws fixed (ADR 0037).
-const CHANGES_COMPONENTS: &[&str] = &["addChildren", "deleteChildren", "resample"];
+const CHANGES_COMPONENTS: &[&str] = &["addChildren", "deleteChildren"];
 
 /// Warns of an `actionName` its target's type does not list, when the
 /// target is an element of this scope.

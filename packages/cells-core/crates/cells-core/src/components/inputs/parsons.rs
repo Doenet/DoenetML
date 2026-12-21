@@ -292,6 +292,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let draw = wiring.draw(DrawOn {
             attrs: &[attr::shuffle],
             children: true,
+            resample: None,
         });
         let mut args = vec![draw];
         args.extend((1..=n).map(|k| wiring.hidden(Source::constant(k as f64))));
