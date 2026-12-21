@@ -52,7 +52,7 @@ component! {
     /// mark each distractor `x`, else 0; `credit` is what the last submit
     /// took of it (0 when hand graded).
     tags: ["pretzel"],
-    flags: [container],
+    flags: [container, worked],
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(creditAchievedIfSubmit, credit),
     sequence: [problemOrder, answerProblems, currentResponses, submittedResponses]
@@ -70,7 +70,9 @@ component! {
         responseHasBeenSubmitted: by_planner { written_by_action, boolean },
         maxNumAttempts: by_planner { infinite },
         numAttemptsLeft: by_planner { rendered, infinite },
-        disabled: by_planner { rendered, read_by_action, boolean },
+        // Whether it takes no more submissions: none left. Its `disabled`
+        // holds this too (ADR 0122).
+        closed: by_planner { boolean },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
     }
@@ -83,7 +85,6 @@ component! {
         weight: Value,
         maxNumAttempts: Value,
         maxNumColumns: Value,
-        disabled: Flag(false),
         handGraded: Flag(false),
     }
     actions { submitAnswer: submit }
@@ -176,10 +177,10 @@ pub(crate) mod problem {
         let mut boxed = ElemWiring::of(ComponentType::PretzelResponse);
         boxed.set_public(BoxProps {
             value: Wire::given_text(GivenId::Children(0), id),
-            disabled: Wire::constant(if fixed { 1.0 } else { 0.0 }),
+            closed: Wire::constant(if fixed { 1.0 } else { 0.0 }),
         });
         let inner = ctx.inner(0)?;
-        ctx.plan_inner(inner, boxed);
+        ctx.plan_inner(inner, boxed)?;
         let mut wiring = ElemWiring::of(ComponentType::PretzelProblem);
         wiring.set_planned(Planned {
             isDistractor: Wire::constant(if attrs.isDistractor { 1.0 } else { 0.0 }),
@@ -202,10 +203,12 @@ pub(crate) mod response {
         /// The box a student types a problem's number into, or `x`: a
         /// text input its problem plans.
         tags: ["_pretzelResponse"],
-        flags: [owned],
+        flags: [owned, worked],
         props {
             value: by_planner { text, interactive, rendered },
-            disabled: by_planner { boolean, rendered },
+            // A circuit's first box, which takes nothing: its `disabled`
+            // holds this too (ADR 0122).
+            closed: by_planner { boolean },
         }
         owner: PretzelProblem,
     }
@@ -417,10 +420,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => own_left,
     };
     let out_of_attempts = wiring.hidden(Source::computed_k(OpSpec::Lt, at.numAttemptsLeft, 1.0));
-    let disabled_attr = wiring.hidden_wire(Wire::scalar(
-        attrs.disabled,
-        GivenId::Attr(attr::disabled, 0),
-    ));
     let hand_graded = match attrs.handGraded {
         Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => v != 0.0,
         _ => {
@@ -450,7 +449,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         justSubmitted: Wire::param(param::JUST_SUBMITTED, 0.0),
         responseHasBeenSubmitted: Wire::param(param::RESPONSE_HAS_BEEN_SUBMITTED, 0.0),
         numAttemptsLeft: num_attempts_left.into(),
-        disabled: Source::computed(OpSpec::Max, vec![disabled_attr, out_of_attempts]).into(),
+        closed: Wire::own(out_of_attempts),
         handGraded: Wire::constant(if hand_graded { 1.0 } else { 0.0 }),
         responded: Wire::own(at.responseHasBeenSubmitted),
     });
@@ -462,7 +461,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// counting the submission, and the incorrect ones, as the current core.
 fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
-    if view.value(at.disabled) == 1.0 {
+    if view.disabled() {
         return Vec::new();
     }
     let credit = if view.value(at.handGraded) == 1.0 {

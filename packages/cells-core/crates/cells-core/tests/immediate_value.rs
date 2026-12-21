@@ -146,6 +146,20 @@ fn an_edit_in_an_input_hidden_is_entered() {
     assert_eq!(text(&doc, "ti", "value"), "hello");
 }
 
+/// An input disabled enters the edit typed into it (SAVING-2.4, ADR
+/// 0122): it can't be left, so nothing else would. The document enters
+/// it, which a disabled input takes though a reader's entry it refuses.
+#[test]
+fn an_edit_in_an_input_disabled_is_entered() {
+    let mut doc =
+        load(r#"<booleanInput name="b"/><textInput name="ti" disabled="$b"/><p name="t">$ti</p>"#)
+            .unwrap();
+    type_text(&mut doc, "ti", "hello");
+    assert_eq!(text(&doc, "ti", "value"), "");
+    doc.request(&[common::req(&doc, "b", "value", 1.0)]);
+    assert_eq!(text(&doc, "ti", "value"), "hello");
+}
+
 /// An input's edit bookkeeping is the core's own (#3277): `immediateEdit`
 /// and `immediateBase` name nothing, as on the current core, while what an
 /// author reads of a typed input resolves.

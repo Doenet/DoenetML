@@ -1127,7 +1127,11 @@ fn run_text(
                     (!x.is_nan()).then(|| t.and_then(|t| t.get(x)).unwrap_or(""))
                 });
                 out[0] = match (a, b) {
-                    (Some(a), Some(b)) if a == b => 1.0,
+                    (Some(a), Some(b))
+                        if a == b || (case_insensitive && a.to_lowercase() == b.to_lowercase()) =>
+                    {
+                        1.0
+                    }
                     _ => 0.0,
                 };
                 return;

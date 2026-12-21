@@ -7,14 +7,6 @@
             "after the load: unexpected error cells-uncopyable-type at \"$nameR[2].toyR[1].numR[3]\""
         ]
     },
-    "reference/repeat.mdx#3321cdf2dc": {
-        "ref": "#3616",
-        "reason": "filled is an unsupported attribute on <rectangle>: an error box after the graph",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle"
-        ]
-    },
     "reference/repeat.mdx#465306cf8e": {
         "ref": "#3015",
         "reason": "a copy of an iteration holding a <p> is refused: an error box",

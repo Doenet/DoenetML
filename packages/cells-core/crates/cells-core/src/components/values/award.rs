@@ -5,8 +5,10 @@ use crate::components::define::*;
 component! {
     /// `<award credit="0.5">` inside an `<answer>`: `fractionSatisfied` is
     /// how far its `<when>` holds (1 or 0, a fraction with `matchPartial`;
-    /// whether its content equals the submitted response), and `awarded`
-    /// is `credit` times that. Planned with its answer.
+    /// whether its content equals the submitted response),
+    /// `creditAchieved` is `credit` times that, and `awarded` whether the
+    /// last submission used it (`answer.awards-credited`). Planned with
+    /// its answer.
     tags: ["award"],
     flags: [owned],
     renders: Never,
@@ -17,7 +19,8 @@ component! {
     props {
         credit: attr(1.0),
         fractionSatisfied: by_planner,
-        awarded: computed(OpSpec::Mul, [credit, fractionSatisfied]),
+        creditAchieved: computed(OpSpec::Mul, [credit, fractionSatisfied]),
+        awarded: by_planner,
         // Its feedback (the structure-pages group): its `feedbackText`
         // as written; how many feedbacks it shows, those its
         // `feedbackCodes` name in the `<feedbackDefinition>`s around it

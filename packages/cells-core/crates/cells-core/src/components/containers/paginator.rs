@@ -95,15 +95,14 @@ pub(crate) mod controls {
         /// `nextLabel` and `pageLabel`, as written, else the renderer's
         /// words in the document's language.
         tags: ["paginatorControls"],
+        flags: [worked],
         props {
             currentPage: by_planner { rendered },
             numPages: by_planner { rendered },
-            disabled: by_planner { rendered, boolean },
         }
         presentation { previousLabel, nextLabel, pageLabel }
         attributes {
             paginator: Component,
-            disabled: Flag(false),
         }
         actions { setPage: set_page_of_paginator }
         children: None,
@@ -129,7 +128,6 @@ pub(crate) mod controls {
         wiring.set_planned(Planned {
             currentPage: current,
             numPages: pages,
-            disabled: Wire::scalar(attrs.disabled, GivenId::Attr(attr::disabled, 0)),
         });
         Ok(wiring)
     }
