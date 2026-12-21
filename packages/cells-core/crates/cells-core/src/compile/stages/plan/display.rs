@@ -51,6 +51,20 @@ impl Planning<'_> {
         if node == NodeId::NONE {
             return Ok(());
         }
+        // An entry its one reference child names shows by the entry's
+        // owner's settings where it writes none (ADR 0107).
+        let has_settings = component_type
+            .prop_defs()
+            .iter()
+            .any(|def| def.from == PropFrom::Display && def.name != "hide");
+        if has_settings
+            && self.tables[t.index()].plans[e.index()]
+                .settings_from
+                .is_none()
+            && let Some(owner) = self.sole_entry_owner(t, scope, node)?
+        {
+            self.tables[t.index()].plans[e.index()].settings_from = Some(owner);
+        }
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             if def.from != PropFrom::Display {
                 continue;
@@ -182,6 +196,40 @@ impl Planning<'_> {
     /// `childGroupsIfSingleMatch` takes a sole child's setting. A
     /// referent that writes none holds it not given, so the reader
     /// goes on to the default.
+    /// The owner of the entry `node`'s sole child names, when its children
+    /// are one reference to an entry (`<number>$s[1]</number>`): the
+    /// element shows by the owner's display settings where it writes
+    /// none, as a copy of a prop does (ADR 0107), so a sequence's
+    /// `displayDigits` reaches it.
+    fn sole_entry_owner(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+    ) -> Result<Option<RefId>> {
+        let d = self.rd.dast;
+        let mut sole = None;
+        for &n in d.children(node) {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                NodeKind::Macro if sole.is_none() => sole = Some(n),
+                NodeKind::Other => {}
+                _ => return Ok(None),
+            }
+        }
+        let Some(m) = sole.filter(|&m| d.macro_has_index(m) && d.macro_path(m).len() == 1) else {
+            return Ok(None);
+        };
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        if self.ar.refs[p.index()].entries.is_empty() {
+            return Ok(None);
+        }
+        let mut owner = self.ar.refs[p.index()].clone();
+        owner.entries.clear();
+        owner.prop = None;
+        Ok(Some(self.ar.push_ref(owner)))
+    }
+
     fn sole_child_setting(
         &mut self,
         t: TemplateId,
@@ -238,7 +286,10 @@ impl Planning<'_> {
         name: &'static str,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
-        if d.macro_path(m).len() != 1 || d.macro_has_index(m) {
+        if d.macro_path(m).len() != 1 {
+            return Ok(None);
+        }
+        if d.macro_has_index(m) {
             return Ok(None);
         }
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;

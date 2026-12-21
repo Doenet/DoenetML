@@ -120,8 +120,11 @@ fn an_index_into_a_capped_list_is_a_choose() {
     assert_eq!(v(&doc, "y", "value"), 4.0);
     set(&mut doc, "k", "value", 1.0);
     assert_eq!(v(&doc, "y", "value"), 6.0);
-    // Past the live length, or no integer: the missing value.
-    set(&mut doc, "k", "value", 1.5);
+    // An index is rounded (NAMES-1.3); past the live length, the
+    // missing value.
+    set(&mut doc, "k", "value", 1.4);
+    assert_eq!(v(&doc, "y", "value"), 6.0);
+    set(&mut doc, "k", "value", 9.0);
     assert!(v(&doc, "y", "value").is_nan());
     set(&mut doc, "k", "value", 2.0);
     move_point(&mut doc, "P", 3.0, 5.0);
@@ -168,9 +171,9 @@ fn a_math_inputs_entries_are_inside_its_handle() {
     assert_eq!(expr(&doc, "x4", "expr"), "y");
     set(&mut doc, "k", "value", 4.0);
     assert_eq!(expr(&doc, "mk", "expr"), "y");
-    // An index that is no integer names nothing.
-    set(&mut doc, "k", "value", 2.5);
-    assert!(v(&doc, "mk", "expr").is_nan());
+    // An index that is no integer is rounded (NAMES-1.3): 3.6 is 4.
+    set(&mut doc, "k", "value", 3.6);
+    assert_eq!(expr(&doc, "mk", "expr"), "y");
     // A scalar is a sequence of one.
     type_into(&mut doc, "m", "q");
     assert_eq!(expr(&doc, "x", "expr"), "q");

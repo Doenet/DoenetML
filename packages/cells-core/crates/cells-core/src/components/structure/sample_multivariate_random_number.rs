@@ -73,6 +73,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
     let k = attrs.numInCategories.len();
+    // No categories describe no population: no numbers, with a warning
+    // (`doenet-w0135`), as in the current core (#3913).
+    if k == 0 {
+        let draws = ctx
+            .written_attr_text("numDraws")
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
+        let shown = draws.clone().unwrap_or_else(|| "not set".into());
+        ctx.warn_with(
+            "doenet-w0135",
+            &format!(
+                "Invalid numInCategories (not set) or numDraws ({shown}) for a multivariate hypergeometric random variable. numInCategories must list at least one category, each a non-negative whole number, and numDraws must be a non-negative whole number no larger than their total."
+            ),
+            &[
+                ("numInCategories", "not-set".into()),
+                ("numDraws", draws.unwrap_or_else(|| "not-set".into())),
+            ],
+        );
+    }
     let num_categories = Wire::constant(k as f64);
     let Some(num_draws) = attrs.numDraws else {
         let mut wiring = ElemWiring::with_list(ctx.component_type(), k);

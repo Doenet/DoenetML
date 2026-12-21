@@ -2572,13 +2572,6 @@ expectedFailures:
         reason: "not doesn't run backward: the input snaps back"
         fails:
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3208"
-        reason: "not doesn't run backward: a warning at the input that it never writes, and it snaps back"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$nb</booleanInput>'
-            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$nb</booleanInput>'
 ```
 
 ```yaml case

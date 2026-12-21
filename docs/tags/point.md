@@ -130,9 +130,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3326"
-        reason: "a matrix times a point is (NaN, NaN)"
+        reason: "the point is right, but a request on it can't land (each coordinate reads the matrix twice), and the core warns so"
         fails:
-            - "after the load: $Q is"
+            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<point name=\"Q\">$A$P</point>": a request on ''Q.x'' is refused'
+            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<point name=\"Q\">$A$P</point>": a request on ''Q.y'' is refused'
 ```
 
 ```yaml case
@@ -724,15 +725,6 @@ steps:
       expect:
           references:
               - { ref: $Q.constraintUsed, value: false }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "constraintUsed reads as a number, 1 or 0"
-        fails:
-            - "after the load: $P.constraintUsed is"
-            - "after the load: $Q.constraintUsed is"
-            - "after the load: $R.constraintUsed is"
-            - "after step 1 (drag): $Q.constraintUsed is"
 ```
 
 ```yaml case

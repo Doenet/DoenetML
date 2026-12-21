@@ -318,7 +318,8 @@ export class CellsTable {
 
 /** Attributes the current core renamed, as [new name, old name], as the
  * core's `RENAMED_ATTRS`: `displayWithCommas` was `asList` (LISTS-1.1).
- * The `<asList>` tag and the `asList` prop change with #2845. */
+ * The `<asList>` tag is retired (#2957); the `asList` prop changes with
+ * #2845. */
 const RENAMED_ATTRS: ReadonlyArray<readonly [string, string]> = [
     ["displayWithCommas", "asList"],
 ];

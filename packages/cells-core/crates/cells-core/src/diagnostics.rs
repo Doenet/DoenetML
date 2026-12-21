@@ -225,6 +225,7 @@ impl Error {
             Error::AttributeWrittenAsReference { attr } | Error::BadKeyword { attr, .. } => {
                 Some(attr)
             }
+            Error::RepeatForTypes { .. } => Some("for"),
             _ => None,
         }
     }
@@ -247,7 +248,7 @@ impl Error {
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
             // component-type-invalid
-            UnsupportedTag(_) | RetiredListTag { .. } => "doenet-e0002",
+            UnsupportedTag(_) | RetiredTag { .. } => "doenet-e0002",
             UnsupportedAttribute { .. } => "cells-unsupported-attribute",
             // attribute-invalid-for-component
             UndeclaredModuleAttribute { .. } => "doenet-e0004",
@@ -297,6 +298,8 @@ impl Error {
             BadMath { .. } => "cells-bad-math",
             Unsupported(_) => "cells-unsupported",
             ListKindsMix { .. } => "doenet-e0076",
+            // repeat-for-items-of-several-types
+            RepeatForTypes { .. } => "doenet-e0081",
             TypeCycle(_) => "cells-type-cycle",
             NoResponse(_) => "doenet-e0101",
             SeveralResponses(_) => "doenet-e0102",
@@ -312,6 +315,10 @@ impl Error {
             Banned(_) => "cells-banned",
             AttributeWrittenAsReference { .. } => "doenet-e0090",
             NotInInterface { .. } => "cells-not-in-interface",
+            // reference-name-missing-in-some-branch
+            NameMissingInBranch { .. } => "doenet-e0093",
+            // reference-name-type-changes-with-branch
+            NameTypeChangesWithBranch { .. } => "doenet-e0094",
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
             CopyWithStateRedraws { .. } => "doenet-e0068",

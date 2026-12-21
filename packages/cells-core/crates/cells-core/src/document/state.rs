@@ -97,6 +97,13 @@ impl Document {
         if !made.is_empty() {
             saved["made"] = Value::Array(made);
         }
+        // The seed the samplers the variant does not determine drew from,
+        // so a reload draws the same (CHOICES-1.1, #3908): it comes from
+        // the variant requested, which the host saves only as the index the
+        // core chose.
+        if let Some(v) = &self.session.variant {
+            saved["sampleSeed"] = json!(format!("{:016x}", v.sample_seed));
+        }
         saved.to_string()
     }
 
@@ -120,6 +127,18 @@ impl Document {
                 saved: core.to_string(),
                 core: crate::RELEASE.to_string(),
             });
+        }
+        // The samplers' seed the state was saved with: drawn again from it
+        // before anything else is restored.
+        if let Some(seed) = saved
+            .get("sampleSeed")
+            .and_then(Value::as_str)
+            .and_then(|s| u64::from_str_radix(s, 16).ok())
+            && let Some(v) = &mut self.session.variant
+            && v.sample_seed != seed
+        {
+            Arc::make_mut(v).sample_seed = seed;
+            self.rebuild()?;
         }
         let entries = saved
             .get("state")

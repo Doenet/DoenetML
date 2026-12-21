@@ -1,5 +1,5 @@
 //! The layout and presentation containers (`<table>`, `<sbsGroup>`,
-//! `<asList>`, `<latex>`, the axis labels and the PreTeXt wrappers): none
+//! `<latex>`, the axis labels and the PreTeXt wrappers): none
 //! has props, so a case checks that each loads with no diagnostic, that
 //! what it holds computes and inverts as anywhere else, and where the
 //! sections inside it are numbered (`sectioning.test.ts`, "figures and
@@ -40,8 +40,8 @@ spec! {
         expect { "d.value" = 10 }
     }
 
-    case "values in an asList and a latex snippet" {
-        doenet r#"<p><asList><number name="a">1</number><number name="b">$a+1</number></asList></p>
+    case "values in a group and a latex snippet" {
+        doenet r#"<p><group displayWithCommas><number name="a">1</number><number name="b">$a+1</number></group></p>
                   <p><latex>\frac{<number name="c">$b+1</number>}{2}</latex></p>"#;
         expect { "a.value" = 1, "b.value" = 2, "c.value" = 3 }
     }

@@ -67,7 +67,9 @@ export type DoenetMLProps = {
     generatedVariantCallback?: (data: GeneratedVariant) => void;
     documentStructureCallback?: (data: DocumentStructure) => void;
     initializedCallback?: (data: { activityId: string; docId: string }) => void;
-    darkMode?: string;
+    /** "dark" or "light" pins the theme; "system" (the default) follows
+     * the OS's preference, as in `DoenetViewer`. */
+    darkMode?: "dark" | "light" | "system" | (string & {});
     apiURLs?: {};
     /** The language of the document's words ("Problema 2"), unless its
      * `<document lang>` names another (#2945). */
@@ -118,7 +120,7 @@ export function DoenetML({
                 <PageViewer
                     source={doenetML}
                     flags={flags}
-                    darkMode={darkMode || "auto"}
+                    darkMode={darkMode || "system"}
                     attempt={{
                         activityId,
                         docId,
