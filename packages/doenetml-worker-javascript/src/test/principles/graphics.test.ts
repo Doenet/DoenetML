@@ -7,7 +7,10 @@ import { describe, expect, it } from "vitest";
 import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 import {
     describe as describeDrawn,
+    cssSize,
     describeCircle,
+    describeGraph,
+    describeLegend,
     describeLine,
     describeLineSegment,
     describePoint,
@@ -859,6 +862,456 @@ describe("kindOf", () => {
             expect(drawn.kind).toBe(name);
             expect(drawn).toHaveProperty(field[name]);
         }
+    });
+});
+
+/** What the JavaScript core sends a default graph, `<graph name="g"/>`, as
+ * probed (`graphicalDescendants` and the like left out, which no field
+ * reads). */
+const JS_GRAPH = {
+    displayMode: "block",
+    horizontalAlign: "center",
+    displayXAxis: true,
+    displayYAxis: true,
+    displayXAxisTicks: true,
+    displayYAxisTicks: true,
+    displayXAxisTickLabels: true,
+    displayYAxisTickLabels: true,
+    xTickScaleFactor: null,
+    yTickScaleFactor: null,
+    xLabel: "",
+    xLabelHasLatex: false,
+    yLabel: "",
+    yLabelHasLatex: false,
+    xLabelPosition: "right",
+    yLabelPosition: "top",
+    yLabelAlignment: "left",
+    showNavigation: true,
+    showBorder: true,
+    fixAxes: false,
+    grid: "none",
+    xMin: -10,
+    xMax: 10,
+    yMin: -10,
+    yMax: 10,
+    boundingbox: [-10, 10, 10, -10],
+    width: { isAbsolute: true, size: 425 },
+    aspectRatio: 1,
+    addControls: "none",
+    controlsPosition: "left",
+    decorative: false,
+    renderer: "doenet",
+    effectiveRenderer: "doenet",
+    prefigureXML: null,
+    hidden: false,
+    disabled: false,
+    fixed: false,
+    fixLocation: false,
+    haveGraphParent: false,
+    shortDescription: "",
+};
+
+/** What the cells core sends the same graph: no axis labels, no
+ * placements. */
+const CELLS_GRAPH = {
+    aspectRatio: 1,
+    displayMode: "block",
+    horizontalAlign: "center",
+    displayXAxis: true,
+    displayYAxis: true,
+    displayXAxisTicks: true,
+    displayYAxisTicks: true,
+    displayXAxisTickLabels: true,
+    displayYAxisTickLabels: true,
+    fixAxes: false,
+    grid: "none",
+    showBorder: true,
+    showNavigation: true,
+    width: { isAbsolute: true, size: 425 },
+    xMin: -10,
+    xMax: 10,
+    yMin: -10,
+    yMax: 10,
+};
+
+const DEFAULT_GRAPH = {
+    kind: "graph",
+    xMin: -10,
+    xMax: 10,
+    yMin: -10,
+    yMax: 10,
+    xAxis: true,
+    yAxis: true,
+    xTicks: true,
+    yTicks: true,
+    xTickLabels: true,
+    yTickLabels: true,
+    xLabel: "",
+    xLabelHasLatex: false,
+    yLabel: "",
+    yLabelHasLatex: false,
+    xLabelPosition: "right",
+    yLabelPosition: "top",
+    yLabelAlignment: "left",
+    grid: "none",
+    border: true,
+    navigable: true,
+    navigationBar: true,
+    width: "425px",
+    aspectRatio: 1,
+    displayMode: "block",
+    horizontalAlign: "center",
+};
+
+describe("describeGraph", () => {
+    it("describes the default graph alike from the JavaScript core's props and the cells core's", () => {
+        expect(describeGraph(JS_GRAPH)).toEqual(DEFAULT_GRAPH);
+        expect(describeGraph(CELLS_GRAPH)).toEqual(DEFAULT_GRAPH);
+    });
+
+    it("reads each setting from its prop", () => {
+        const g = describeGraph({
+            ...CELLS_GRAPH,
+            xMin: -5,
+            xMax: 5,
+            yMin: -2,
+            yMax: 8,
+            displayXAxisTicks: false,
+            displayXAxisTickLabels: false,
+            displayYAxisTickLabels: false,
+            grid: [1, 1.5707963267948966],
+            showBorder: false,
+            width: { isAbsolute: true, size: 255 },
+            aspectRatio: 2,
+            displayMode: "inline",
+            horizontalAlign: "left",
+        });
+        expect(g).toMatchObject({
+            xMin: -5,
+            xMax: 5,
+            yMin: -2,
+            yMax: 8,
+            xTicks: false,
+            yTicks: true,
+            xTickLabels: false,
+            yTickLabels: false,
+            grid: [1, 1.5707963267948966],
+            border: false,
+            width: "255px",
+            aspectRatio: 2,
+            displayMode: "inline",
+            horizontalAlign: "left",
+        });
+        expect(describeGraph({ ...CELLS_GRAPH, grid: "Dense" }).grid).toBe(
+            "dense",
+        );
+        expect(
+            describeGraph({ ...CELLS_GRAPH, displayYAxis: false }).yAxis,
+        ).toBe(false);
+    });
+
+    it("reads the axis labels and their placements the JavaScript core sends", () => {
+        expect(
+            describeGraph({
+                ...JS_GRAPH,
+                xLabel: "\\(x^2\\)",
+                xLabelHasLatex: true,
+                yLabel: "the \\(\\frac{y}{2}\\)",
+                yLabelHasLatex: true,
+                xLabelPosition: "left",
+                yLabelPosition: "bottom",
+                yLabelAlignment: "right",
+            }),
+        ).toMatchObject({
+            xLabel: "\\(x^2\\)",
+            xLabelHasLatex: true,
+            yLabel: "the \\(\\frac{y}{2}\\)",
+            yLabelHasLatex: true,
+            xLabelPosition: "left",
+            yLabelPosition: "bottom",
+            yLabelAlignment: "right",
+        });
+    });
+
+    it("draws no label on an axis that isn't drawn", () => {
+        const g = describeGraph({
+            ...JS_GRAPH,
+            displayXAxis: false,
+            xLabel: "\\(t\\)",
+            xLabelHasLatex: true,
+            yLabel: "y",
+        });
+        expect(g.xLabel).toBe("");
+        expect(g.xLabelHasLatex).toBe(false);
+        expect(g.yLabel).toBe("y");
+    });
+
+    it("is navigable unless fixAxes holds, with the zoom buttons only then and with showNavigation", () => {
+        const fixed = describeGraph({ ...CELLS_GRAPH, fixAxes: true });
+        expect(fixed.navigable).toBe(false);
+        expect(fixed.navigationBar).toBe(false);
+        const noBar = describeGraph({ ...JS_GRAPH, showNavigation: false });
+        expect(noBar.navigable).toBe(true);
+        expect(noBar.navigationBar).toBe(false);
+        // The JavaScript core sends `fixed` with `fixAxes`; `fixAxes` decides.
+        expect(
+            describeGraph({ ...JS_GRAPH, fixed: true, fixAxes: true })
+                .navigable,
+        ).toBe(false);
+    });
+
+    it("reads an aspect ratio or a bound that isn't a number as null, and what isn't sent as not sent", () => {
+        expect(
+            describeGraph({ ...CELLS_GRAPH, aspectRatio: null }).aspectRatio,
+        ).toBe(null);
+        expect(
+            describeGraph({ ...JS_GRAPH, aspectRatio: NaN }).aspectRatio,
+        ).toBe(null);
+        expect(describeGraph({ ...JS_GRAPH, xMin: NaN }).xMin).toBe(null);
+        const bare = describeGraph({});
+        expect(bare.xMin).toBe(undefined);
+        expect(bare.xAxis).toBe(undefined);
+        expect(bare.width).toBe(undefined);
+        expect(bare.grid).toBe(undefined);
+        expect(rendersDifferences({ border: true }, bare)).toEqual([
+            "border is not sent, expected true",
+        ]);
+    });
+});
+
+describe("cssSize", () => {
+    it("writes a size as a CSS length", () => {
+        expect(cssSize({ isAbsolute: true, size: 255 })).toBe("255px");
+        expect(cssSize({ isAbsolute: false, size: 50 })).toBe("50%");
+        expect(cssSize(425)).toBe(undefined);
+        expect(cssSize({ isAbsolute: true })).toBe(undefined);
+    });
+});
+
+/** The JavaScript core's `legendElements` for a line (style 1) and a point
+ * (style 2) labeled `first` and `second`, as probed. */
+const JS_LEGEND_ELEMENTS = [
+    {
+        swatchType: "line",
+        lineStyle: "solid",
+        lineColor: "#1f5dff",
+        lineColorDarkMode: "#648FFF",
+        lineWidth: 4,
+        lineOpacity: 0.7,
+        label: { value: "first", hasLatex: false },
+    },
+    {
+        swatchType: "marker",
+        markerStyle: "square",
+        markerColor: "#D4042D",
+        markerColorDarkMode: "#F1466A",
+        markerSize: 5,
+        lineOpacity: 0.7,
+        label: { value: "second", hasLatex: false },
+    },
+];
+
+describe("describeLegend", () => {
+    it("describes a legend from the JavaScript core's props", () => {
+        expect(
+            describeLegend({
+                position: "lowerleft",
+                boxed: true,
+                label: "second",
+                labelHasLatex: false,
+                legendElements: JS_LEGEND_ELEMENTS,
+            }),
+        ).toEqual({
+            kind: "legend",
+            position: "lowerleft",
+            boxed: true,
+            entries: [
+                {
+                    swatch: "line",
+                    label: "first",
+                    labelHasLatex: false,
+                    style: {
+                        lineColor: "#1f5dff",
+                        lineColorDarkMode: "#648FFF",
+                        lineWidth: 4,
+                        lineStyle: "solid",
+                        lineOpacity: 0.7,
+                    },
+                },
+                {
+                    swatch: "marker",
+                    label: "second",
+                    labelHasLatex: false,
+                    style: {
+                        markerStyle: "square",
+                        markerColor: "#D4042D",
+                        markerColorDarkMode: "#F1466A",
+                        markerSize: 5,
+                    },
+                },
+            ],
+        });
+    });
+
+    it("reads a label with math, triangleup as triangle, a dash it doesn't draw as solid, and a rectangle's fill only when filled", () => {
+        const { entries } = describeLegend({
+            legendElements: [
+                {
+                    swatchType: "marker",
+                    markerStyle: "triangleup",
+                    label: { value: "\\(y=x\\)", hasLatex: true },
+                },
+                { swatchType: "line", lineStyle: "dashdot" },
+                {
+                    swatchType: "rectangle",
+                    lineStyle: "dotted",
+                    filled: true,
+                    fillColor: "#1f5dff",
+                    fillColorDarkMode: "#648FFF",
+                    fillOpacity: 0.3,
+                },
+                { swatchType: "rectangle", filled: false, fillColor: "x" },
+            ],
+        });
+        expect(entries[0]).toMatchObject({
+            label: "\\(y=x\\)",
+            labelHasLatex: true,
+            style: { markerStyle: "triangle" },
+        });
+        expect(entries[1].style.lineStyle).toBe("solid");
+        expect(entries[2].style).toMatchObject({
+            lineStyle: "dotted",
+            filled: true,
+            fillColor: "#1f5dff",
+            fillOpacity: 0.3,
+        });
+        expect(entries[3].style.fillColor).toBe(undefined);
+        expect(
+            rendersDifferences(
+                { entries: [{}, {}, {}, { style: { fillColor: "x" } }] },
+                describeLegend({
+                    legendElements: [
+                        {},
+                        {},
+                        {},
+                        { swatchType: "rectangle", filled: false },
+                    ],
+                }),
+            ),
+        ).toEqual([
+            'entry 4: its swatch is not filled: no style.fillColor, expected "x"',
+        ]);
+    });
+
+    it("describes the cells core's legend: the default corner, not boxed, every entry a line with no style", () => {
+        const cells = describeLegend({
+            legendElements: [
+                {
+                    label: { hasLatex: false, value: "first" },
+                    swatchType: "line",
+                },
+                {
+                    label: { hasLatex: false, value: "second" },
+                    swatchType: "line",
+                },
+            ],
+        });
+        expect(cells).toEqual({
+            kind: "legend",
+            position: "upperright",
+            boxed: false,
+            entries: [
+                {
+                    swatch: "line",
+                    label: "first",
+                    labelHasLatex: false,
+                    style: {},
+                },
+                {
+                    swatch: "line",
+                    label: "second",
+                    labelHasLatex: false,
+                    style: {},
+                },
+            ],
+        });
+        expect(
+            rendersDifferences(
+                {
+                    entries: [
+                        { label: "first", style: { lineColor: "#1f5dff" } },
+                        { swatch: "marker", label: "second" },
+                    ],
+                },
+                cells,
+            ),
+        ).toEqual([
+            'entry 1: style.lineColor is not sent, expected "#1f5dff"',
+            'entry 2: swatch is "line", expected "marker"',
+        ]);
+    });
+
+    it("compares the number of entries first, then each entry by the fields named", () => {
+        const js = describeLegend({ legendElements: JS_LEGEND_ELEMENTS });
+        expect(
+            rendersDifferences(
+                {
+                    entries: [
+                        { swatch: "line", style: { lineColor: "#1F5DFF" } },
+                        { swatch: "marker", style: { markerColor: "#D4042D" } },
+                    ],
+                },
+                js,
+            ),
+        ).toEqual([]);
+        expect(rendersDifferences({ entries: [{}] }, js)).toEqual([
+            'entries has 2 entries (["first","second"]), expected 1',
+        ]);
+        expect(
+            rendersDifferences(
+                { entries: [{ style: { markerColor: "red" } }, {}] },
+                js,
+            ),
+        ).toEqual([
+            "entry 1: its swatch is a line, whose style has no markerColor",
+        ]);
+    });
+
+    it("is found by describe for a legend element drawn in a graph", () => {
+        expect(
+            describeDrawn({
+                type: "element",
+                name: "legend",
+                attributes: {},
+                children: [],
+                data: { id: 1, props: { legendElements: JS_LEGEND_ELEMENTS } },
+            }),
+        ).toMatchObject({ kind: "legend", entries: [{ label: "first" }, {}] });
+    });
+});
+
+describe("a graph drawn in a graph", () => {
+    const inner: HeadlessFlatDastElement = {
+        type: "element",
+        name: "graph",
+        attributes: {},
+        children: [],
+        data: { id: 1, props: { ...JS_GRAPH, haveGraphParent: true } },
+    };
+
+    it("is described by its kind alone", () => {
+        expect(describeDrawn(inner)).toEqual({ kind: "graph" });
+    });
+
+    it("fails a check of another field, saying so", () => {
+        expect(
+            rendersDifferences(
+                { kind: "graph", xMin: -10 },
+                describeDrawn(inner),
+            ),
+        ).toEqual([
+            "it is drawn as a graph inside a graph, which is described by its kind alone: no xMin to check",
+        ]);
     });
 });
 

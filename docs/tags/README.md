@@ -141,7 +141,17 @@ description the case is about: the others aren't compared. A point's are `kind`,
 and size, whether it is filled, its opacity and its label's color), described in the principles'
 README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`, `head`,
 `label`, `labelHasLatex`, `labelPosition`, `movable`, `headMovable`, `tailMovable` and `style`
-(its line's resolved colors, width, dash and opacity, and its label's color). A `drag` step takes
+(its line's resolved colors, width, dash and opacity, and its label's color). A `<legend>`'s are
+`kind`, `position`, `boxed` and `entries`, one per label drawn, each with its `swatch` (`line`,
+`marker` or `rectangle`), `label`, `labelHasLatex` and `style` (the swatch's colors, width, dash,
+marker shape and size, fill). A `<graph>` drawn outside a graph is described itself: `kind`, its
+bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xTickLabels`,
+`yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
+`yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
+`navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,
+`displayMode` and `horizontalAlign`; a graph drawn in a graph, by its `kind` alone. A
+`navigate` step pans or zooms a graph to new bounds, `to: [xMin, xMax, yMin, yMax]`; one the core
+refuses (`fixAxes`, `fixed`) leaves the bounds as they were. A `drag` step takes
 a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
 head (`to: [[1, 2], [3, 4]]`) that keep its displacement, as a reader's drag of the arrow does:
 
@@ -150,6 +160,18 @@ expect:
     shows: "[graph: point]"
     renders:
         P: { coords: [1, 2], label: A, movable: false, style: { markerStyle: square } }
+```
+
+A `navigate` step, and the bounds it leaves:
+
+```yaml
+steps:
+    - do: navigate
+      name: g
+      to: [-5, 15, -8, 12]
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 15, yMin: -8, yMax: 12, navigable: true }
 ```
 
 `shows` lists a graph's kinds, `[graph: point, circle]`; `[graph]` matches any graph.
@@ -227,12 +249,14 @@ source.
 - A point's `value` is its coordinates (`coords`), a vector's its displacement, and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
-- Outside a graph, `renders` checks only how a submission's correctness is shown. In a graph,
-  what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
-  `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
-  and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
-  angle, a label, the graph itself) has no description yet, and an off-graph indicator isn't
-  described. Grading isn't
+- Outside a graph, `renders` checks only how a submission's correctness is shown, and a
+  `<graph>` itself. In a graph, what is rendered is checked, through `renders`, only for a
+  `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>`
+  (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a `<polyline>` and a
+  `<legend>`: another graphical object (a curve, a function, an angle, a `<label>` placed in a
+  graph) has no description yet, a graph drawn in a graph is described by its kind alone, and an
+  off-graph indicator isn't described. A graph's tick scale factors, its controls
+  (`addControls`) and its `shortDescription` aren't described. Grading isn't
   checked yet.
 
 ## Running them

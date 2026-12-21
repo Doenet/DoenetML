@@ -13,8 +13,8 @@
  * each marked by its source position), what one drawn component shows
  * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
  * one component renders (`renders`: its element's props, described the
- * same way for every core, by `./graphics.ts` in a graph and by
- * `./correctness.ts` outside one), and what a
+ * same way for every core, by `./graphics.ts` in a graph and for a graph
+ * itself, and by `./correctness.ts` outside one), and what a
  * reference is, written where the document doesn't have it: each reference
  * check is declared to the core at the load (`references`) and read with
  * `showReference`, its value compared by `./values.ts`. A reload saves the state
@@ -39,6 +39,7 @@ import { shows, showsMatch, showsOf, UnboundDiffers } from "./shows";
 import {
     aKind,
     describe as describeDrawn,
+    describeGraph,
     elementInGraph,
     rendersDifferences,
 } from "./graphics";
@@ -362,6 +363,27 @@ function submitAnswer(
     return [{ componentIdx, actionName, args: {} }];
 }
 
+/** A reader's pan or zoom of a graph, as each core's renderer sends it
+ * when the graph's bounds change: the new bounds, under the core's own
+ * action name (`changeAxisLimits` in the JavaScript core, from
+ * `JSXGraphRenderer.tsx`; `changeBoundingBox` in the cells core, from the
+ * prototype's `graph.tsx`). */
+function navigate(
+    actionName: string,
+): (
+    componentIdx: number,
+    componentType: string,
+    to: [number, number, number, number],
+) => HeadlessAction[] {
+    return (componentIdx, componentType, to) => {
+        if (componentType !== "graph") {
+            throw Error(`a <${componentType}> is not a graph to navigate`);
+        }
+        const [xMin, xMax, yMin, yMax] = to;
+        return [{ componentIdx, actionName, args: { xMin, xMax, yMin, yMax } }];
+    };
+}
+
 /** What each core's renderer sends for a step: the actions of the inputs
  * the cases drive. A math input takes the LaTeX its editor holds, then
  * Enter, on both. */
@@ -380,6 +402,11 @@ const DRIVERS: Record<
             componentType: string,
             to: number[] | number[][],
             part: DragPart | undefined,
+        ): HeadlessAction[];
+        navigate(
+            componentIdx: number,
+            componentType: string,
+            to: [number, number, number, number],
         ): HeadlessAction[];
     }
 > = {
@@ -405,6 +432,7 @@ const DRIVERS: Record<
         ],
         submit: submitAnswer,
         drag: drag("movePoint"),
+        navigate: navigate("changeAxisLimits"),
     },
     cells: {
         typeMath: typeMath,
@@ -428,6 +456,7 @@ const DRIVERS: Record<
         ],
         submit: submitAnswer,
         drag: drag("move"),
+        navigate: navigate("changeBoundingBox"),
     },
 };
 
@@ -468,6 +497,8 @@ export function stepActions(
             return driver.drag(componentIdx, componentType, step.to, step.part);
         case "click":
             return driver.click(componentIdx, componentType);
+        case "navigate":
+            return driver.navigate(componentIdx, componentType, step.to);
     }
 }
 
@@ -528,9 +559,9 @@ async function check(
             }
         }
     }
-    // What one component renders: drawn in a graph, the fields of its
-    // description (`./graphics.ts`) the case names; outside one, of how it
-    // shows a submission's correctness (`./correctness.ts`).
+    // What one component renders: drawn in a graph, and a graph itself, the
+    // fields of its description (`./graphics.ts`) the case names; outside
+    // one, of how it shows a submission's correctness (`./correctness.ts`).
     if (expectation.renders !== undefined) {
         const flatDast = await core.getFlatDast();
         for (const [name, want] of Object.entries(expectation.renders)) {
@@ -549,9 +580,11 @@ async function check(
                 element === null ? elementDrawn(flatDast, idx) : null;
             const described = element
                 ? describeDrawn(element)
-                : outside
-                  ? describeCorrectness(flatDast, outside)
-                  : null;
+                : outside?.name === "graph"
+                  ? describeGraph(outside.data?.props ?? {})
+                  : outside
+                    ? describeCorrectness(flatDast, outside)
+                    : null;
             if (described === null) {
                 failures.push(
                     outside

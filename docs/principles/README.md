@@ -446,6 +446,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
 | `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
+| `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four numbers |
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same, or, with `«≠name»`, what changes |
 
@@ -481,7 +482,11 @@ both for an answer, a pretzel, a matching or a card sort (and for a component a 
 `submitAllAnswers` for any other component, a container's check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the
-end of a drag. On the cells core, the core API's `HeadlessCore` turns each action into the
+end of a drag; for `navigate`, the graph's `changeAxisLimits` (the cells core's
+`changeBoundingBox`) with `xMin`, `xMax`, `yMin` and `yMax`, as a renderer sends when a pan or a
+zoom changes the bounds. A drag or a navigation the core refuses (a fixed point, a graph with
+`fixAxes` or `fixed`) leaves what it moves where it was; the step itself doesn't fail, so the case
+checks what is drawn after it. On the cells core, the core API's `HeadlessCore` turns each action into the
 request or the call it means. `reload` is `serializeState`, then a new core created with that as its
 `savedState`; `load` is a new core created with no `savedState`. Each core is created with the
 case's `flags`.
@@ -514,8 +519,9 @@ An `expect` has any of:
   a `<group>` does) fails the check. A component inside a graph is read from what its element is
   sent with, which the cores don't send alike: check its value, or what it `renders`, instead.
 
-- `renders`: what components render, by name: what a graph draws, and, outside a graph, how an
-  answer, an input or a container shows a submission's correctness (below). Each name, a path from
+- `renders`: what components render, by name: what a graph draws, the graph itself, and,
+  outside a graph, how an answer, an input or a container shows a submission's correctness
+  (below). Each name, a path from
   the root as a step's name is, maps to the fields of its description that the case checks. **Only the
   fields written are compared**; the others aren't checked, so a case names what it is about:
 
@@ -599,6 +605,55 @@ An `expect` has any of:
   radius isn't more than 0, a polygon with fewer than two vertices, a line in three dimensions):
   a case about such a shape checks its values, not what it `renders`.
 
+  A `<legend>`'s fields, `kind: legend`:
+    - `position`: the corner it is drawn in, in lowercase: `upperright` (the default),
+      `upperleft`, `lowerright` or `lowerleft`.
+    - `boxed`: whether it is drawn in an opaque box.
+    - `entries`: one per label drawn, in order (a label that found no object to stand for isn't
+      drawn), each `{ swatch, label, labelHasLatex, style }`: `swatch`, the kind of its swatch
+      (`line`, `marker` or `rectangle`); `label` and `labelHasLatex`, as a point's; and `style`,
+      the swatch's style: for a `line`, `lineColor`, `lineColorDarkMode`, `lineWidth`,
+      `lineStyle` (`solid`, `dashed` or `dotted`) and `lineOpacity`; for a `marker`,
+      `markerStyle` (`triangle` for `triangleUp`), `markerColor`, `markerColorDarkMode` and
+      `markerSize`; for a `rectangle`, a line's, `filled`, and, when it is filled, `fillColor`,
+      `fillColorDarkMode` and `fillOpacity`. `entries` is compared as a list: first how many
+      are drawn, then each entry by the fields the case writes for it, so a case says which
+      object a label went to by its swatch and color:
+
+      ```yaml
+      renders:
+          lg:
+              entries:
+                  - { swatch: line, label: first }
+                  - { swatch: marker, style: { markerColor: "#D4042D" } }
+      ```
+
+  A `<graph>`'s own fields, `kind: graph`, where it is drawn outside a graph:
+    - `xMin`, `xMax`, `yMin`, `yMax`: the visible ranges, numbers (`null` for one that isn't a
+      number), as a reader's pan or zoom leaves them.
+    - `xAxis`, `yAxis`: whether each axis is drawn; `xTicks`, `yTicks`: whether it has tick
+      marks; `xTickLabels`, `yTickLabels`: whether its ticks are numbered.
+    - `xLabel`, `yLabel`: each axis's label as typeset, math in `\(…\)`, `""` when it has none
+      or its axis isn't drawn (the renderers draw the label on the axis); `xLabelHasLatex`,
+      `yLabelHasLatex`: whether it has math.
+    - `xLabelPosition` (`right`, the default, or `left`), `yLabelPosition` (`top`, the default,
+      or `bottom`) and `yLabelAlignment` (`left`, the default, or `right`): where the labels are
+      drawn, in lowercase.
+    - `grid`: `none`, `medium`, `dense`, or the spacings `[dx, dy]`, two numbers.
+    - `border`: whether its border is drawn.
+    - `navigable`: whether a reader can pan and zoom it: not when `fixAxes` (or `fixed`) holds.
+      `navigationBar`: whether the zoom buttons are drawn: with `showNavigation`, and not when
+      it isn't navigable.
+    - `width`: the width it is drawn at, a CSS length (`425px`): the pixels of its `size` (70,
+      255, 425, 595 or 850 for `tiny` … `full`), which a `width` is snapped to. Its `size` isn't
+      a field: check `$g.size` with a reference check.
+    - `aspectRatio`: its width over its height, a number, `null` for one that isn't.
+    - `displayMode` (`block` or `inline`), `horizontalAlign` (`center`, `left` or `right`).
+
+  A graph drawn in a graph is drawn in its parent's board, with its parent's bounds: it is
+  described by its `kind` alone, and a check of another field fails, saying so; what is drawn in
+  it is checked by name, as in any graph.
+
   A component not drawn (hidden, or inside something hidden) fails the check, and so does a style a
   core doesn't send (`style.markerColor is not sent, expected "#D4042D"`), and a field its kind
   doesn't have (`coords` of a vector): a mismatch names the field that differs. What else a core
@@ -607,8 +662,12 @@ An `expect` has any of:
   `center`), `movable`, `headMovable` and `tailMovable` from `draggable`, `headDraggable` and
   `tailDraggable`, `endpointsMovable` and `verticesMovable` from `endpointsDraggable` and
   `verticesDraggable`, and, for an object the cells core sends no `draggable` for (a line, a ray, a
-  circle), movable, as its renderer drags it. Every other kind (a `curve`, an `angle`) has no
-  description yet: `renders` can check only its `kind`.
+  circle), movable, as its renderer drags it; for a graph, no axis label (`""`) and the default
+  placements (`right`, `top`, `left`), which the cells core doesn't send; for a legend, the
+  default `position` (`upperright`) and not `boxed`, which the cells core doesn't send. A
+  legend entry's style a core doesn't send is not sent, as a point's is. Every other kind (a
+  `curve`, an `angle`, a `<label>` placed in a graph) has no description yet: `renders` can check
+  only its `kind`.
 
   Outside a graph, `renders` describes how a submission's correctness is shown, as the renderers
   draw it from what each core sends (`correctness.ts`, beside `graphics.ts`):

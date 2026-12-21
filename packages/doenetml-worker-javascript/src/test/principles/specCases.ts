@@ -43,6 +43,8 @@ import {
     BOOLEAN_LIST_FIELDS,
     CHECK_WORK_FIELDS,
     COORDINATE_FIELDS,
+    LEGEND_ENTRY_FIELDS,
+    LEGEND_STYLE_FIELDS,
     POINT_LIST_FIELDS,
     RENDERS_FIELDS,
     RENDERS_STYLE_FIELDS,
@@ -123,6 +125,13 @@ export type Step = (
            * its `tail` alone, to `to`, `[x, y]`, or the `whole` vector,
            * until its tail and head are `to`, `[[x1, y1], [x2, y2]]`. */
           part?: DragPart;
+      }
+    | {
+          do: "navigate";
+          name: string;
+          /** The graph's bounds once a reader has panned or zoomed it,
+           * `[xMin, xMax, yMin, yMax]`. */
+          to: [number, number, number, number];
       }
     | { do: "reload" }
     | { do: "load"; doenetML?: string; variant?: number }
@@ -266,6 +275,9 @@ export function caseProblems(c: any): string[] {
         if (typeof step?.do !== "string") {
             problems.push(`step ${i + 1} has no "do"`);
         }
+        if (step?.do === "navigate") {
+            problems.push(...navigateProblems(step, i));
+        }
         if (step?.do === "choose") {
             problems.push(...chooseProblems(step, i));
         } else if (step?.text !== undefined || step?.index !== undefined) {
@@ -351,6 +363,58 @@ export function caseProblems(c: any): string[] {
                     problems.push(
                         `${where}: showsOf ${s.name}: shows is not text (quote it)`,
                     );
+                }
+            }
+        }
+    }
+    return problems;
+}
+
+/** What is wrong with the `navigate` step `step`, the `i`-th (from 0): it
+ * names a graph and the bounds it is panned or zoomed to, `to`, four
+ * numbers, `[xMin, xMax, yMin, yMax]`. */
+function navigateProblems(step: any, i: number): string[] {
+    const where = `step ${i + 1} (navigate)`;
+    const problems: string[] = [];
+    if (typeof step.name !== "string" || step.name === "") {
+        problems.push(`${where} has no name`);
+    }
+    if (!(
+        Array.isArray(step.to) &&
+        step.to.length === 4 &&
+        step.to.every((n: unknown) => typeof n === "number")
+    )) {
+        problems.push(
+            `${where}: to is not four numbers, [xMin, xMax, yMin, yMax]`,
+        );
+    }
+    return problems;
+}
+
+/** What is wrong with a `renders` check's `entries`, a legend's, each the
+ * end of a sentence: a list of mappings of an entry's fields, each `style`
+ * a mapping of a swatch's style fields. */
+function entriesProblems(value: unknown): string[] {
+    if (!Array.isArray(value)) return [" is not a list"];
+    const problems: string[] = [];
+    for (const [i, entry] of value.entries()) {
+        const at = ` entry ${i + 1}`;
+        if (!isMapping(entry)) {
+            problems.push(`${at} is not a mapping`);
+            continue;
+        }
+        for (const [key, v] of Object.entries(entry)) {
+            if (!LEGEND_ENTRY_FIELDS.has(key)) {
+                problems.push(`${at}: unknown field "${key}"`);
+            } else if (key === "style") {
+                if (!isMapping(v)) {
+                    problems.push(`${at}: style is not a mapping`);
+                    continue;
+                }
+                for (const k of Object.keys(v)) {
+                    if (!LEGEND_STYLE_FIELDS.has(k)) {
+                        problems.push(`${at}: unknown style field "${k}"`);
+                    }
                 }
             }
         }
@@ -547,6 +611,24 @@ function rendersProblems(renders: unknown, where: string): string[] {
             ) {
                 problems.push(
                     `${where}: renders ${name}: ${field} is not a list of points, each a list of numbers`,
+                );
+            } else if (field === "entries") {
+                problems.push(
+                    ...entriesProblems(value).map(
+                        (p) => `${where}: renders ${name}: entries${p}`,
+                    ),
+                );
+            } else if (
+                field === "grid" &&
+                !(
+                    typeof value === "string" ||
+                    (Array.isArray(value) &&
+                        value.length === 2 &&
+                        value.every((n) => typeof n === "number"))
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: grid is not a text or two numbers`,
                 );
             } else if (field === "checkWork") {
                 problems.push(
