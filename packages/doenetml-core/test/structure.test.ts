@@ -1,5 +1,6 @@
 /**
- * The structure components through the cells bridge (ADR 0020): a paginator
+ * The structure components through the cells document, as the cells worker
+ * drives it: a paginator
  * sends its current page alone and its controls turn it, an animation's
  * actions round-trip (its renderer is its clock, ADR 0116), a module stands
  * as its content, and what is read at load (`moduleAttributes`,
@@ -8,29 +9,31 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { initCellsCore, loadCellsDocument } from "./loadCellsCore";
-import { CellsBridge } from "./bridge";
+import { loadCore, type DoenetCore } from "../src";
+import { loadAsViewer } from "./viewerShim";
 
-const CELLS_CORE = path.resolve(__dirname, "../../../cells-core");
+const CELLS_CORE = path.resolve(__dirname, "../../cells-core");
 
+let core: DoenetCore;
 beforeAll(async () => {
-    await initCellsCore(
-        fs.readFileSync(path.join(CELLS_CORE, "pkg/cells_wasm_bg.wasm")),
-    );
+    core = await loadCore({
+        wasm: fs.readFileSync(
+            path.join(CELLS_CORE, "pkg-test/cells_wasm_bg.wasm"),
+        ),
+    });
 });
 
-function load(source: string) {
-    return loadCellsDocument(normalizeDocumentDast(lezerToDast(source)));
+async function load(source: string): Promise<any> {
+    return loadAsViewer(core, source);
 }
 
-type Root = ReturnType<CellsBridge["flatDast"]>;
+type Root = { children: any[]; elements: any[] };
 
-/** The element a name path names, as the bridge last sent it. */
-function element(bridge: CellsBridge, name: string): any {
+/** The element a name path names, as the document now sends it. */
+function element(bridge: any, name: string): any {
     const c = bridge.core.resolve_path(name);
     const id = bridge._idByComponent.get(c)!;
-    return bridge._sent.get(id);
+    return bridge.flatDast().elements[id];
 }
 
 /** The element ids among an element's children. */
@@ -209,7 +212,7 @@ describe("structure viewer group", () => {
             .map((c: any) =>
                 typeof c === "string"
                     ? c
-                    : (bridge._sent.get(c.id) as any).data.props.value,
+                    : bridge.flatDast().elements[c.id].data.props.value,
             )
             .join("");
         expect(shown).toBe("Very close");

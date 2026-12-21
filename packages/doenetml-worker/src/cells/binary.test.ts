@@ -21,15 +21,23 @@ beforeAll(async () => {
     );
 });
 
+/** The core's flat DAST (its view, ADR 0120) of `core`. */
+function flatDast(core: Core): { elements: Record<string, any> } {
+    core.view_enable("{}", "{}", 0);
+    return JSON.parse(core.view_flat_dast_json()!);
+}
+
 /** The flat DAST of `source` loaded as the worker loads it, and as it
  * loads from JSON. */
 async function bothWays(source: string) {
     const dast = normalizeDocumentDast(lezerToDast(source));
-    const binary = (await loadCellsDocument(dast)).flatDast();
-    const json = new CellsBridge(
-        new Core(new TextEncoder().encode(JSON.stringify(dast)), 0),
-        memory,
-    ).flatDast();
+    const binary = flatDast((await loadCellsDocument(dast)).core);
+    const json = flatDast(
+        new CellsBridge(
+            new Core(new TextEncoder().encode(JSON.stringify(dast)), 0),
+            memory,
+        ).core,
+    );
     return { binary, json };
 }
 
@@ -47,7 +55,7 @@ describe("the binary wire format", () => {
         const { binary, json } = await bothWays(source);
         expect(binary).toEqual(json);
         expect(
-            binary.elements.some(
+            Object.values(binary.elements).some(
                 (e: any) =>
                     e?.type === "error" &&
                     e.message.startsWith("Invalid DoenetML"),

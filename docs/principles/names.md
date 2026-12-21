@@ -348,7 +348,7 @@ DoenetML fixes), and an info where it may name something later (DIAGNOSTICS-2.7)
 
 **Exceptions.**
 - An index after a `<group>`, an iteration, a pick or a shown case holding one component passes to
-  that component; after one holding several it names nothing: LISTS-2.4, CHOICES-1.8.
+  that component; after one holding several it is an error at load: LISTS-2.4, CHOICES-1.8.
 - An index after a repeat, and nested repeats: REPEATS-1.2. An index or a name after a collection:
   LISTS-2.3.
 - A property after a property: PROPERTIES-1.3.
