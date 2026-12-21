@@ -1138,8 +1138,7 @@ impl ComponentType {
     /// can't drag (#3292). An output when the component is rendered.
     pub fn is_rendered_prop(self, n_props: usize, pi: usize) -> bool {
         (self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered) && !self.is_quiet(n_props, pi))
-            || (self.is_graphical()
-                && (0..HOLD_PROPS.len()).any(|k| self.hold_prop(k) == Some(pi)))
+            || (self.is_graphical() && (0..HOLD_PROPS.len()).any(|k| self.hold_prop(k) == Some(pi)))
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is in

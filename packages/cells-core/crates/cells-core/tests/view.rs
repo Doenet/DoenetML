@@ -419,7 +419,10 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
     assert_eq!(prop("l", "fixLocation"), Some(true.into()));
     assert_eq!(prop("l", "fixed"), None, "only what holds it is sent");
     assert_eq!(prop("l", "movable"), Some(false.into()));
-    assert!(prop("l", "labelTextStyle").is_some(), "a labeled line's text");
+    assert!(
+        prop("l", "labelTextStyle").is_some(),
+        "a labeled line's text"
+    );
     assert_eq!(prop("c", "movable"), Some(false.into()));
     assert!(prop("c", "selectedStyle").unwrap()["lineColor"].is_string());
     assert_eq!(prop("pg", "movable"), Some(true.into()));

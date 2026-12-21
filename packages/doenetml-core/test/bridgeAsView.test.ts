@@ -36,11 +36,14 @@ function byName(root: any, name: string) {
 }
 
 /** What a graphical object in a graph sends of a label it doesn't have
- * (#3344): no text, and where its label would sit, its default. */
+ * (#3344): no text, and where its label would sit, its default; with its
+ * style and whether a drag may move it (#3292), here one nothing holds. */
 const noLabel = (labelPosition?: string) => ({
     labelForGraph: "",
     labelHasLatex: false,
     ...(labelPosition ? { labelPosition } : {}),
+    selectedStyle: expect.objectContaining({ lineColor: expect.any(String) }),
+    movable: true,
 });
 
 describe("flat DAST", () => {
