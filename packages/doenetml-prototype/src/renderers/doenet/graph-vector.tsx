@@ -17,17 +17,19 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
+import type { StyleProps } from "./jsxgraph/style";
 
 type VectorData = {
-    props: GraphLabelProps & {
-        /** The vector's tail, then its head. */
-        numericalEndpoints: [[number, number], [number, number]];
-        headDraggable: boolean;
-        tailDraggable: boolean;
-        /** Whether a drag may move the whole arrow (ADR 0070); true when
-         * a core does not say. */
-        draggable?: boolean;
-    };
+    props: GraphLabelProps &
+        StyleProps & {
+            /** The vector's tail, then its head. */
+            numericalEndpoints: [[number, number], [number, number]];
+            headDraggable: boolean;
+            tailDraggable: boolean;
+            /** Whether a drag may move the whole arrow (ADR 0070); true when
+             * a core does not say. */
+            draggable?: boolean;
+        };
 };
 
 /**
@@ -97,6 +99,12 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
             setCoords(head, x2, y2);
             refresh(arrow);
         },
+        style: ({ arrow, tail, head }) => ({
+            stroke: [arrow],
+            handles: [tail, head],
+            drag: [arrow],
+            parts: [tail, head],
+        }),
         label: { of: (made) => made.arrow, kind: "line", color: LINE_COLOR },
     });
     return null;
