@@ -1959,36 +1959,7 @@ expectedFailures:
 as responses of its answer, in order (`answer.designated-responses`). Outside every award it
 designates nothing, with a warning at the attribute, as `answer.designated-responses` says of any
 component, and the attribute is ignored (DIAGNOSTICS-2.8): what each iteration holds reads
-`isResponse` as `false`, as decided on #3792.
-
-```yaml case
-name: outside every award, isResponse designates nothing, with a warning
-doenetML: <repeat name="r" isResponse valueName="v" for="1 2"><p name="p">hi $v</p></repeat>
-expect:
-    shows: "hi 1 hi 2"
-    diagnostics:
-        - { level: warning, marks: isResponse }
-    references:
-        - { ref: "$r[1].p.isResponse", value: false }
-        - { ref: "$r[2].p.isResponse", value: false }
-expectedFailures:
-    js:
-        ref: "#3748"
-        reason: "no warning, and the attribute isn't ignored: each iteration's isResponse is true"
-        fails:
-            - 'after the load: no warning at "isResponse"'
-            - "after the load: $r[1].p.isResponse is"
-            - "after the load: $r[2].p.isResponse is"
-    cells:
-        ref: "#3748"
-        reason: "isResponse is cells-unsupported-attribute, an error with a box, no warning, and no isResponse value"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "isResponse"'
-            - "after the load: $r[1].p.isResponse is"
-            - "after the load: $r[2].p.isResponse is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat name=\"r\" isResponse'
-```
+`isResponse` as `false`, as decided on #3792. Its case is `answer.designated-responses`'.
 
 ```yaml case
 name: in an award, isResponse designates each iteration

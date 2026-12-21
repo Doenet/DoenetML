@@ -4819,7 +4819,9 @@ what one of them names being a response (answer.references-are-responses); and a
 answer's inputs are responses, and a reference that isn't one is no field of the record
 (ANSWERS-1.2). Designating changes no credit: the awards compare what they compare.
 `isResponse` designates only a component written in an award: on one written elsewhere, which an
-award references, it designates nothing, and is a warning at the attribute (DIAGNOSTICS-2.1).
+award references, it designates nothing, and is a warning at the attribute (DIAGNOSTICS-2.1): it is ignored, so what it is
+written on, and what that holds, reads `isResponse` as `false`, as with no `isResponse` (DIAGNOSTICS-2.8). On a
+repeat written in an award, it designates each iteration.
 
 ```yaml case
 name: components marked isResponse are the responses, and the other references are not
@@ -5040,6 +5042,62 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<text isResponse>$ti</text>'
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 1 (submit): shows"
+```
+
+```yaml case
+name: isResponse on a repeat in an award designates each iteration
+doenetML: |
+    <mathInput name="mi"/>
+    <answer name="a"><award><when>(<repeatForSequence length="2" valueName="v" isResponse><math>$mi + $v</math></repeatForSequence>) = (4, 5)</when></award></answer>
+    <p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect: { shows: "[] [answer] 0 0" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[3] [answer] 2 1" }
+expectedFailures:
+    cells:
+        ref: "#3715"
+        reason: "a repeat inside a <when> is refused, so the answer is an error box (isResponse: #2982; numSubmittedResponses: #2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award><when>(<repeatForSequence'
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
+            - "after step 2 (submit): Error:"
+```
+
+```yaml case
+name: isResponse on a repeat outside every award designates nothing, a warning at it
+doenetML: |
+    <repeatForSequence isResponse valueName="v" length="2" name="r"><p name="p">hi $v</p></repeatForSequence>
+    <repeatForSequence valueName="v" length="2" name="r2"><p name="p">bye $v</p></repeatForSequence>
+expect:
+    shows: "hi 1 hi 2 bye 1 bye 2"
+    diagnostics:
+        - { level: warning, marks: isResponse }
+    references:
+        - { ref: "$r[1].p.isResponse", value: false }
+        - { ref: "$r[2].p.isResponse", value: false }
+        - { ref: "$r2[1].p.isResponse", value: false }
+expectedFailures:
+    js:
+        ref: "#3748"
+        reason: "no warning at isResponse, and each iteration's content reads isResponse as true"
+        fails:
+            - "after the load: $r[1].p.isResponse is"
+            - "after the load: $r[2].p.isResponse is"
+            - 'after the load: no warning at "isResponse'
+    cells:
+        ref: "#3748, #2982"
+        reason: "isResponse is refused with an error, not a warning, and a <p> has no isResponse property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $r[1].p.isResponse is"
+            - "after the load: $r[2].p.isResponse is"
+            - "after the load: $r2[1].p.isResponse is"
+            - 'after the load: no warning at "isResponse'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<repeatForSequence isResponse'
 ```
 
 ```yaml case

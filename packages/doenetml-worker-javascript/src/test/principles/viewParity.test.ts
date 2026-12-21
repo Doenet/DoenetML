@@ -144,6 +144,25 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
             fails: ["after step 1 (typeMath), its diff: /7"],
         },
     ],
+    [
+        "principles/copies.md: a copy of a repeat of answers has answers of its own, and reads the same values",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused copy's error element again in a step's diff; the view doesn't",
+            fails: ["after step 3 (typeMath), its diff: /5"],
+        },
+    ],
+    [
+        "principles/references.md: an extend of a repeat, and of a paragraph holding it, follow its values",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused extend's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /5",
+                "after step 2 (typeMath), its diff: /5",
+            ],
+        },
+    ],
 ]);
 
 /**

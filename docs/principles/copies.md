@@ -182,6 +182,43 @@ expectedFailures:
             - 'after step 3 (typeMath): Error: "sec3.r[1].ans" does not resolve'
 ```
 
+```yaml case
+name: a copy of a repeat of answers has answers of its own, and reads the same values
+doenetML: |
+    <mathInput name="n" prefill="1" />
+    <repeatForSequence length="$n" name="r" valueName="v"><answer name="ans">2$v</answer></repeatForSequence>
+    <repeatForSequence copy="$r" name="r2" />
+expect: { shows: "[1] [answer] [answer]" }
+steps:
+    - do: typeMath
+      name: r[1].ans
+      value: "2"
+      expect: { shows: "[1] [answer] [answer]" }
+    - do: submit
+      name: r[1].ans
+      expect:
+          references:
+              - { ref: "$r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r2[1].ans.creditAchieved", value: 0 }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] [answer], [answer] [answer], [answer]" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a copy of a <repeatForSequence> is refused (cells-banned): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
+            - "after step 2 (submit): $r2[1].ans.creditAchieved is"
+            - 'after step 2 (submit): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -193,6 +230,10 @@ reload it keeps the snapshot it was made with, and what decided its shape (the c
 `<conditionalContent>` it was made from, the type it was made as); so does one removed and made
 again in a session. Inputs in it still take the reader's changes, and references in it stay live
 (COPIES-1.4).
+
+A `copyWithState` of a value that is fixed only because it is generated (a repeat's value or
+index, a sequence's entry: INHERITANCE-2.3) is not fixed unless `fixed` is written on it: it holds a
+value written in place, which takes the reader's changes.
 
 An attribute written on a `copyWithState` decides over the carried state, including the reader's
 change to that same attribute (COPIES-1.9). A `copyWithState` of an `<answer>` may add children of
@@ -219,7 +260,8 @@ with the reader's answers.
 
 **Status.** Known violations: #2485 (a source made by a composite inside a case, `$cc.r[2].p`, is
 made after a reload from what the reference names then), #3243 (the reader's `fixed`, and a value
-written as text in a repeat iteration such as `xMin`, aren't carried).
+written as text in a repeat iteration such as `xMin`, aren't carried), #3803 (the cells core
+refuses a change to a `copyWithState` of a generated value).
 
 **Cases.**
 
@@ -369,6 +411,106 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
+```
+
+```yaml case
+name: a copyWithState of a repeat, with children added, starts from the reader's drags
+doenetML: |
+    <mathInput name="n" prefill="0" />
+    <graph><repeatForSequence from="1" to="2" name="r"><point name="P">(1,1)</point></repeatForSequence></graph>
+    <repeatForSequence length="$n" name="outer"><graph><repeatForSequence copyWithState="$r" name="r2"><point name="Q">(5,5)</point></repeatForSequence></graph></repeatForSequence>
+expect: { shows: "[0] [graph]" }
+steps:
+    - do: drag
+      name: r[1].P
+      to: [3, 4]
+      expect: { shows: "[0] [graph]", references: [{ ref: "$r[1].P", value: "(3,4)" }] }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1] [graph] [graph]"
+          references:
+              - { ref: "$outer[1].r2[1].P", value: "(3,4)" }
+              - { ref: "$outer[1].r2[2].P", value: "(1,1)" }
+              - { ref: "$outer[1].r2[1].Q", value: "(5,5)" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a copyWithState of a <repeatForSequence> is refused (cells-banned): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
+            - "after step 1 (drag): shows"
+            - 'after step 1 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
+            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): $outer[1].r2[1].P is"
+            - "after step 2 (typeMath): $outer[1].r2[2].P is"
+            - "after step 2 (typeMath): $outer[1].r2[1].Q is"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
+```
+
+```yaml case
+name: a copyWithState in an iteration starts from the value when the iteration is made
+doenetML: |
+    <mathInput name="n" prefill="1" />
+    <repeatForSequence valueName="v" length="$n" name="r"><graph><point name="P">(<number copyWithState="$n" />, <number copyWithState="$v" />)</point></graph></repeatForSequence>
+expect: { shows: "[1] [graph]", references: [{ ref: "$r[1].P", value: "(1,1)" }] }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          shows: "[3] [graph] [graph] [graph]"
+          references:
+              - { ref: "$r[1].P", value: "(1,1)" }
+              - { ref: "$r[3].P", value: "(3,3)" }
+    - do: drag
+      name: r[3].P
+      to: [7, 3]
+      expect: { references: [{ ref: "$r[3].P", value: "(7,3)" }] }
+    - do: reload
+      expect:
+          references:
+              - { ref: "$r[1].P", value: "(1,1)" }
+              - { ref: "$r[3].P", value: "(7,3)" }
+expectedFailures:
+    cells:
+        ref: "#3800"
+        reason: "the drag of the third iteration's point, made after the load, is lost at the reload: (3, 3)"
+        fails:
+            - "after step 3 (reload): $r[3].P is"
+```
+
+```yaml case
+principle: INHERITANCE-2.3
+name: a copyWithState of a repeat's value isn't fixed, and a drag moves it
+doenetML: |
+    <repeatForSequence name="r" from="3" to="4" valueName="v"><graph><point name="P">(1, <number copyWithState="$v"/>)</point></graph></repeatForSequence>
+    <graph><point name="free">(0, 0)</point></graph>
+expect: { shows: "[graph] [graph] [graph]", references: [{ ref: "$r[1].P", value: "(1,3)" }] }
+steps:
+    - do: drag
+      name: r[1].P
+      to: [5, 8]
+      expect: { references: [{ ref: "$r[1].P", value: "(5,8)" }] }
+    - do: reload
+      expect: { references: [{ ref: "$r[1].P", value: "(5,8)" }] }
+    - do: drag
+      name: free
+      to: [2, 2]
+      expect:
+          references:
+              - { ref: "$r[1].P", value: "(5,8)" }
+              - { ref: "$free", value: "(2,2)" }
+expectedFailures:
+    cells:
+        ref: "#3803"
+        reason: "the copy of the repeat's value takes no change: the drag moves only x, (5, 3)"
+        fails:
+            - "after step 1 (drag): $r[1].P is"
+            - "after step 2 (reload): $r[1].P is"
+            - "after step 3 (drag): $r[1].P is"
 ```
 
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
@@ -694,6 +836,9 @@ expectedFailures:
 **Rule.** `copy="$P.x"` and `copy="$l[2]"` have no DoenetML to paste, so the copy holds the value
 as it was when the copy was made, for `copy` and `copyWithState` alike. It keeps the display
 settings the value showed, and attributes written on the copy still apply.
+A copy of a value that is fixed only because it is generated (a sequence's entry, a repeat's
+value or index: INHERITANCE-2.3) is not fixed unless `fixed` is written on it: it holds a value
+written in place, which takes a change.
 
 **Examples.**
 | Written | Result |
@@ -705,7 +850,8 @@ settings the value showed, and attributes written on the copy still apply.
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
-**Status.** Holds.
+**Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
+value).
 
 **Cases.**
 
@@ -751,6 +897,31 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $c is"
             - 'after the load: unexpected error cells-unsupported at "<math name=\"c\" copy=\"$m.value\"/>"'
+```
+
+
+```yaml case
+principle: INHERITANCE-2.3
+name: a copy of a sequence's entry isn't fixed, takes what is typed, and no longer follows the sequence
+doenetML: <mathInput name="from" prefill="1"/><p><sequence name="s" from="$from" to="7" step="2"/></p><mathInput name="a"><number copy="$s[1]"/></mathInput>
+expect: { shows: "[1] 1, 3, 5, 7 [1]" }
+steps:
+    - do: typeMath
+      name: a
+      value: "5"
+      expect: { shows: "[1] 1, 3, 5, 7 [5]" }
+    - do: typeMath
+      name: from
+      value: "3"
+      expect: { shows: "[3] 3, 5, 7 [5]" }
+expectedFailures:
+    cells:
+        ref: "#3803"
+        reason: "the copy takes no change, with a warning that the input's change can never land, and follows from"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"a\"><number copy=\"$s[1]\"/></mathInput>"'
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
@@ -907,15 +1078,22 @@ expectedFailures:
 
 ```yaml case
 name: children written inside a copy of a repeat are added to every iteration
-doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p><p><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>
-expect: { shows: "1, 2 1x, 2x" }
+doenetML: |
+    <p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p>
+    <p><repeatForSequence name="rN" from="1" to="2"><number>7</number></repeatForSequence></p>
+    <p><repeatForSequence copy="$r" name="r1"><text>x</text></repeatForSequence></p>
+    <p><repeatForSequence copy="$rN"><text>x</text></repeatForSequence></p>
+    <p><repeatForSequence copy="$r1"><text>y</text></repeatForSequence></p>
+expect: { shows: "1, 2 7, 7 1x, 2x 7x, 7x 1xy, 2xy" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3015"
         reason: "a copy of a <repeatForSequence> is refused (`cells-banned`), as if it were an extend"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"><text>x<'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\" name=\"r1\"'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$rN\"'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r1\"'
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
@@ -978,7 +1156,7 @@ doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v">$v</repea
 expect: { shows: "1, 2 1, 2, 3" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3015"
         reason: "a copy of a repeat is banned"
         fails:
             - "after the load: shows"
@@ -1023,6 +1201,21 @@ expectedFailures:
     cells:
         ref: "#3801"
         reason: "num on the module copy is e0004, inside the repeat only: error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$mod\" num=\"$v\" />"'
+```
+
+```yaml case
+name: a copy of a module in an iteration sets its attribute from the iteration's value
+doenetML: |
+    <module name="mod"><moduleAttributes><number name="num">1</number></moduleAttributes><p>$num</p></module>
+    <repeatForSequence from="5" to="6" valueName="v"><module copy="$mod" num="$v" /></repeatForSequence>
+expect: { shows: "1 5 6" }
+expectedFailures:
+    cells:
+        ref: "#3801"
+        reason: "the module's declared attribute is refused on a copy in an iteration (doenet-e0004)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$mod\" num=\"$v\" />"'
@@ -1107,7 +1300,7 @@ steps:
       expect: { shows: "[3] y = 3 x" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3808"
         reason: "the line's equation shows rescaled (0 = -0.4 x + 0.2 y)"
         fails:
             - "after the load: shows"

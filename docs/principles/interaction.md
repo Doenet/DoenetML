@@ -2377,6 +2377,24 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
 ```
 
+```yaml case
+name: points in a repeat that read each other, dragged, write the values they read
+doenetML: |
+    <graph><repeatForSequence from="1" to="3" valueName="n" name="repeat"><point name="P1">($q $n^2, $P2.x)</point><point name="P2">($r $n, $P1.x)</point></repeatForSequence></graph>
+    <p><math name="q">1</math> <math name="r">1</math></p>
+expect: { shows: "[graph] 1 1", references: [{ ref: "$repeat[3].P1", value: "(9, 3)" }] }
+steps:
+    - do: drag
+      name: repeat[2].P1
+      to: [8, 6]
+      expect:
+          shows: "[graph] 2 3"
+          references:
+              - { ref: "$repeat[2].P1", value: "(8, 6)" }
+              - { ref: "$repeat[3].P1", value: "(18, 9)" }
+              - { ref: "$repeat[1].P2", value: "(3, 2)" }
+```
+
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,

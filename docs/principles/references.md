@@ -405,6 +405,39 @@ doenetML: <number name="n" displayDigits="2">3.14159</number><p>$n <number exten
 expect: { shows: 3.1 3.1 3.1 }
 ```
 
+```yaml case
+name: an extend of a repeat, and of a paragraph holding it, follow its values
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <p name="p1"><repeatForSequence name="r" from="1" length="$n" valueName="v"><math simplify>$v^2</math></repeatForSequence></p>
+    <p><repeatForSequence extend="$r" /></p>
+    <p extend="$p1" />
+expect: { shows: "[0]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] 1, 4, 9 1, 4, 9 1, 4, 9" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a <repeatForSequence>, or of a paragraph holding one, is refused: error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
+```
+
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
 
 **Rule.** One meaning per place:
@@ -1065,6 +1098,27 @@ expectedFailures:
         reason: "simplifyOnCompare=\"false\" on an extend doesn't replace the source's: b5 is true"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: displayWithCommas written on an extend of a repeat replaces the source's
+doenetML: |
+    <p><repeatForSequence name="r" to="3" valueName="v"><number>$v</number></repeatForSequence></p>
+    <p><repeatForSequence extend="$r" displayWithCommas="false" /></p>
+expect: { shows: "1, 2, 3 123" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: an error, and the items keep their commas"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+    cells:
+        ref: "#3015"
+        reason: "an extend of a <repeatForSequence> is refused (cells-banned): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\"'
 ```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
@@ -2300,6 +2354,44 @@ steps:
     - do: click
       name: Q
       expect: { shows: "[graph] 1" }
+```
+
+```yaml case
+name: an extend of a container with a repeat of answers shares their state, its count too, through a reload
+doenetML: |
+    <div name="d1"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">2$v</answer></repeatForSequence></div>
+    <div name="d2" extend="$d1" />
+expect: { shows: "[1] [answer] [1] [answer]" }
+steps:
+    - do: typeMath
+      name: d1.r[1].ans
+      value: "2"
+      expect: { shows: "[1] [answer] [1] [answer]" }
+    - do: submit
+      name: d1.r[1].ans
+      expect: { references: [{ ref: "$d2.r[1].ans.creditAchieved", value: 1 }] }
+    - do: typeMath
+      name: d2.n
+      value: "2"
+      expect: { shows: "[2] [answer], [answer] [2] [answer], [answer]" }
+    - do: reload
+      expect:
+          shows: "[2] [answer], [answer] [2] [answer], [answer]"
+          references:
+              - { ref: "$d1.r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$d2.r[1].ans.creditAchieved", value: 1 }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a container holding a <repeatForSequence> is refused (cells-uncopyable-type), so d2.n names nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
+            - "after step 2 (submit): $d2.r[1].ans.creditAchieved is"
+            - 'after step 2 (submit): unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
+            - 'after step 3 (typeMath): Error: "d2.n" does not resolve'
 ```
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value
