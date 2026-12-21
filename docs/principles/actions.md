@@ -1733,13 +1733,6 @@ steps:
     - do: click
       name: uv2
       expect: { shows: "[true] 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend keeps triggerWhen: checking b adds 2"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case

@@ -2764,9 +2764,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "the blank entry shows `＿`, where a `<boolean>` shows `false`, and the warning marks the list, not the `<number>`"
+        reason: "the warning marks the list, not the `<number>`"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<number>1</number>"'
             - 'after the load: unexpected warning doenet-w0203 at "<list type=\"boolean\"><number>1</'
 ```
@@ -2792,12 +2791,6 @@ expect:
     shows: false, true
     diagnostics:
         - { level: warning, marks: $P, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the blank entry shows `＿`, where a `<boolean>` shows `false`"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2991,12 +2984,6 @@ expect:
     shows: false, true
     diagnostics:
         - { level: warning, marks: "<point>(1,2)</point>", code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a group in a list of values: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

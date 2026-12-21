@@ -283,12 +283,6 @@ expect: { shows: "5.1235 5.1235 (5.12, 1) 5.1" }
 name: a whole-content reference in a number, a text and a p keeps the digits; an expression doesn't
 doenetML: <number name="n" displayDigits="5">5.123456</number><number>$n</number><text>$n</text><p>$n</p><math>$n + x</math>
 expect: { shows: 5.1235 5.1235 5.1235 5.1235 5.12 + x }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text of a number reference shows every digit: 5.123456"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

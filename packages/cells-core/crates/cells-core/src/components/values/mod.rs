@@ -293,9 +293,10 @@ fn entry_wire(
 
 /// Reference `p`, an entry of a value list whose entries are `kind`, when
 /// it names a value of another type (REFERENCES-2.2, ADR 0064 §3): shown as a text
-/// in a text list; a type mix, the missing value with a warning, where a
-/// boolean meets a number or a math (VALUES-1.4) or a number, a math, a text or
-/// a point meets a boolean (VALUES-1.4); in a number list, a text the
+/// in a text list; a type mix with a warning, the missing value where a
+/// boolean meets a number or a math (VALUES-1.4), and false where a number,
+/// a math, a text or a point meets a boolean (VALUES-1.4, VALUES-1.3); in a
+/// number list, a text the
 /// number it writes (`SymKind::TextAsNumber`). `None` for an entry of the
 /// list's type, for a text in a math list, whose entry reads it as the
 /// expression it writes, and for one the records don't type.
@@ -325,9 +326,12 @@ fn fit_entry(
         // entry's math reads as a text leaf (`SymKind::TextAsMath`).
         (EntryKind::Math, ValueKind::Text) => None,
         (EntryKind::Boolean, ValueKind::Boolean) => None,
+        // A boolean is never blank (VALUES-1.3): the mix is false, as in a
+        // `<boolean>`.
         (EntryKind::Boolean, other) => {
             let message = ctx.not_a_boolean(p, other);
-            Some(ctx.type_mix(Some(p), &message))
+            ctx.type_mix(Some(p), &message);
+            Some(Source::constant(0.0))
         }
         (EntryKind::Text, ValueKind::Text) => None,
         (EntryKind::Text, other) => text::shown(ctx, wiring, p, other),
