@@ -19,6 +19,13 @@ impl Port {
         Port(i as u8)
     }
 
+    /// The port at position `i`, or the last one when `i` is past it: a
+    /// hidden port of an element planned with more ports than one holds,
+    /// which [`crate::limits::MAX_PORTS`] then refuses.
+    pub(crate) const fn saturating(i: usize) -> Port {
+        Port(if i < 256 { i as u8 } else { u8::MAX })
+    }
+
     /// The port's position among its element's, which the build numbers
     /// its slot by.
     pub(crate) const fn index(self) -> usize {

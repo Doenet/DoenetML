@@ -260,7 +260,8 @@ fn a_math_holds_at_most_255_references() {
     assert!(doc.cell("m", "expr").is_none(), "the math is boxed");
     let errs = errors(&doc);
     assert!(
-        errs.iter().any(|e| e.contains("more than 255 references")),
+        errs.iter()
+            .any(|e| e.contains("more than the 255 one math reads")),
         "{errs:?}"
     );
 }

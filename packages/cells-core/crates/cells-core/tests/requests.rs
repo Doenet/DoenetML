@@ -38,7 +38,7 @@ fn dragging_an_aliased_copy_moves_the_original() {
 fn a_copy_with_its_own_children_keeps_them() {
     let mut doc = load(
         r#"<graph><point name="p1">(1,2)</point>
-           <point name="p2" extend="$p1">(3,4)</point>
+           <point name="p2" copy="$p1">(3,4)</point>
            <point name="p3" extend="$p1" hide="false"/></graph>"#,
     )
     .unwrap();
