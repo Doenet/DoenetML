@@ -1156,13 +1156,12 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/mathInput.mdx#d84fe8031c": {
             ref: "#3610, #2996",
-            reason: "a <mathInput list> bound by its content is an error; numItems is an unknown prop",
+            reason: "a <mathInput list> bound by its content keeps the list's count; numItems is an unknown prop",
             fails: [
                 "after the load: shows",
                 'unexpected error cells-unknown-prop at "$roots.numItems',
-                'unexpected error cells-arity-mismatch at "<mathInput name=\\"li\\" list>',
                 "after step 1 (typeMath): shows",
-                "after step 2 (typeMath): Error",
+                "after step 2 (typeMath): shows",
             ],
         },
         "reference/mathInput.mdx#dbd75f9fe1": {
