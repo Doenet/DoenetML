@@ -213,8 +213,11 @@ source.
 - A point's `value` is its coordinates (`coords`), a vector's its displacement, and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
-- What is rendered is checked, through `renders`, only for a `<point>` and a `<vector>`: another
-  graphical object has no description yet, and an off-graph indicator isn't described. Grading isn't
+- What is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
+  `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
+  and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
+  angle, a label, the graph itself) has no description yet, and an off-graph indicator isn't
+  described. Grading isn't
   checked yet.
 
 ## Running them
