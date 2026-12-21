@@ -442,6 +442,20 @@ describe("property requests", () => {
         ).toEqual(expect.not.arrayContaining(["x"]));
         doc.dispose();
     });
+    it("takes an edit typed into a math input on a document that renders", () => {
+        const doc = core.createDocument();
+        doc.load({ source: `<mathInput name="mi"/>` });
+        const mi = idOf(doc, "mi");
+        const typed = doc.request([
+            { component: mi, prop: "immediateValue", value: "x+" },
+        ]);
+        expect(typed.refusedChanges).toEqual([]);
+        expect(typed.stateChanged).toBe(true);
+        doc.request([{ component: mi, prop: "value", value: "x+1" }]);
+        expect(doc.readProperties(mi, ["value"])).toEqual({ value: "x + 1" });
+        doc.dispose();
+    });
+
     it("keeps an edit typed apart from the value until it is entered", () => {
         const source = `<textInput name="ti"/><mathInput name="mi"/><text name="t">$ti</text>`;
         const shown = core.createDocument();
@@ -725,10 +739,13 @@ describe("property requests", () => {
         const result = doc.request([
             { component: b, prop: "value", value: true },
         ]);
-        const update = result.diff?.elements[q]?.newFlatDastElement;
-        expect(
-            update?.type === "element" && names(update.data.writable),
-        ).toEqual(expect.arrayContaining(["x", "y"]));
+        // Sent as the element's new `writable`, or with the element whole.
+        const update = result.diff?.elements[q];
+        const whole = update?.newFlatDastElement;
+        const writable =
+            update?.writable ??
+            (whole?.type === "element" ? whole.data.writable : []);
+        expect(names(writable)).toEqual(expect.arrayContaining(["x", "y"]));
         expect(
             doc.request([{ component: q, prop: "x", value: 5 }]).refusedChanges,
         ).toEqual([]);

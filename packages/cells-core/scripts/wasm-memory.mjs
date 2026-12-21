@@ -17,12 +17,25 @@
 // shows only above the peak of the ones before it: they run from the
 // smallest peak to the largest. It prints linear memory after each drive
 // and the text the keystrokes leave: the strings they interned and the
-// typed text the input holds. With `--check` it fails when a page
-// count moves, up or down, by more than PAGE_SLACK from what
-// `scripts/wasm-memory-session.json` records, when the runtime strings'
-// bytes differ at all, or when the 100th load of sir holds more than the
-// 10th; `SPEC_UPDATE=1` records the measures, so a change shows in its
-// diff. There are no ceilings.
+// typed text the input holds. With `--check` it fails when linear memory
+// ends above the page ceiling `scripts/wasm-memory-session.json` budgets,
+// when the runtime strings' bytes differ at all from what it records
+// (`SPEC_UPDATE=1` records them, so a change shows in its diff), or when
+// the leak check finds a load that leaves anything behind.
+//
+// The leak check runs the same drives in the test build (`pkg-test/`, with
+// the `alloc-count` feature's counted allocator; `--pkg-test <dir>`): each
+// drive once to warm what a process keeps (the compile's bounded caches),
+// then each again, and after every core is freed the heap's live bytes
+// must be exactly what they were before it. A leak of one byte fails it,
+// and a deliberate one (`leak_for_test`) checks that it does.
+//
+// Page counts are no longer compared between drives or loads: with nothing
+// left behind, the allocator's placement still drifts under identical
+// loads and grows memory once, late (#3865: zero bytes kept over sir's
+// loads 2 to 60, measured natively with a counting allocator, while wasm
+// memory grew by 3 pages at the 29th load and then stayed flat to the
+// 400th). That is fragmentation, not a leak; the ceiling bounds it.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -40,9 +53,10 @@ const TYPED = `<textInput name="ti" />
 const DRAGS = 10_000;
 const KEYS = 5_000;
 const RELOADS = 100;
-/** The load of sir the last is compared with: one the heap has settled by
- * (see `--check`). */
-const SETTLED = 10;
+/** The leak check's drives, in the slower debug build: exact, so short. */
+const LEAK_RELOADS = 20;
+const LEAK_DRAGS = 1_000;
+const LEAK_KEYS = 500;
 
 /** The wire-format DAST of a DoenetML source, as the bridge sends it. */
 async function dastOf(source) {
@@ -78,9 +92,7 @@ async function session(pkg) {
     core = new mod.Core(sir);
     core.free();
     out.reload_first = memory();
-    for (let k = 1; k < SETTLED; k++) new mod.Core(sir).free();
-    out.reload_settled = memory();
-    for (let k = SETTLED; k < RELOADS; k++) new mod.Core(sir).free();
+    for (let k = 1; k < RELOADS; k++) new mod.Core(sir).free();
     out.reloads = memory();
 
     core = new mod.Core(await dastOf(TYPED));
@@ -99,6 +111,79 @@ async function session(pkg) {
     return out;
 }
 
+/**
+ * The leak check, in the test build's one instance: every drive once, to
+ * warm what a process keeps, then each again, each core freed, with the
+ * heap's live bytes after each exactly what they were before it. Its own
+ * test last: a deliberate leak of 8 bytes must show. The failures found.
+ */
+async function leaks(pkg) {
+    const mod = await import(pathToFileURL(resolve(pkg, "cells_wasm.js")));
+    await mod.default({
+        module_or_path: readFileSync(resolve(pkg, "cells_wasm_bg.wasm")),
+    });
+    if (typeof mod.live_heap_bytes !== "function") {
+        return [
+            `${pkg} has no live_heap_bytes: build it with \`npm run build:rust:test\``,
+        ];
+    }
+    const live = () => mod.live_heap_bytes();
+    const cellOf = (core, path) => {
+        const [comp, prop] = path.split(".");
+        return core.prop_cells(core.resolve_path(comp), prop)[0];
+    };
+    const [symbolic, sir, typedDoc] = [
+        await dastOf(SYMBOLIC),
+        await dastOf(
+            readFileSync(resolve(here, "../fixtures/sir.doenet"), "utf8"),
+        ),
+        await dastOf(TYPED),
+    ];
+    const drives = {
+        "a load of sir": () => new mod.Core(sir).free(),
+        [`${LEAK_DRAGS} symbolic drags`]: () => {
+            const core = new mod.Core(symbolic);
+            const x = cellOf(core, "p.x");
+            for (let k = 0; k < LEAK_DRAGS; k++) core.request([x], [2 + k / 8]);
+            core.free();
+        },
+        [`${LEAK_KEYS} keystrokes`]: () => {
+            const core = new mod.Core(typedDoc);
+            const value = cellOf(core, "ti.value");
+            let typed = "";
+            for (let k = 0; k < LEAK_KEYS; k++) {
+                typed += String.fromCharCode(97 + (k % 26));
+                core.request([value], [core.typed_text(typed)]);
+            }
+            core.free();
+        },
+    };
+    for (const drive of Object.values(drives)) drive();
+    const failures = [];
+    const runs = [
+        ...Array(LEAK_RELOADS).fill("a load of sir"),
+        `${LEAK_DRAGS} symbolic drags`,
+        `${LEAK_KEYS} keystrokes`,
+    ];
+    for (const [k, name] of runs.entries()) {
+        const before = live();
+        drives[name]();
+        const kept = live() - before;
+        if (kept !== 0) {
+            failures.push(
+                `${name} (run ${k + 1}) leaves ${kept} bytes behind: a leak`,
+            );
+            break;
+        }
+    }
+    const before = live();
+    mod.leak_for_test(8);
+    if (live() - before !== 8) {
+        failures.push("the leak check missed a deliberate leak of 8 bytes");
+    }
+    return failures;
+}
+
 if (args[0] === "--session") {
     let pkg = resolve(here, "../pkg");
     const p = args.indexOf("--pkg");
@@ -111,28 +196,13 @@ if (args[0] === "--session") {
             `  symbolic document loaded         ${mib(out.symbolic_loaded)}`,
             `  after ${DRAGS} symbolic drags      ${mib(out.symbolic_drags)}`,
             `  after one load of sir            ${mib(out.reload_first)}`,
-            `  after ${SETTLED} loads of sir            ${mib(out.reload_settled)}`,
             `  after ${RELOADS} loads of sir           ${mib(out.reloads)}`,
             `  after ${KEYS} keystrokes            ${mib(out.keystrokes)}  (text kept +${mib(out.keystroke_string_bytes)})`,
         ].join("\n"),
     );
     console.log(JSON.stringify(out));
-    // Linear memory in 64 KiB pages. The toolchain is pinned
-    // (rust-toolchain.toml), so the same source gives the same pages, but
-    // any change to the core moves a page count by one now and then
-    // (allocator placement, not growth): held exactly, every such change
-    // merged beside another fails main. A page count may move by
-    // PAGE_SLACK; growth past it, or any change in the strings' bytes,
-    // fails. SPEC_UPDATE=1 records them.
     const PAGE = 65536;
-    const recorded = {
-        pages_at_start: out.start / PAGE,
-        pages_symbolic_loaded: out.symbolic_loaded / PAGE,
-        pages_after_drags: out.symbolic_drags / PAGE,
-        pages_after_one_load_of_sir: out.reload_first / PAGE,
-        pages_after_keystrokes: out.keystrokes / PAGE,
-        keystroke_string_bytes: out.keystroke_string_bytes,
-    };
+    const recorded = { keystroke_string_bytes: out.keystroke_string_bytes };
     const file = resolve(here, "wasm-memory-session.json");
     if (process.env.SPEC_UPDATE) {
         const kept = JSON.parse(readFileSync(file, "utf8"));
@@ -142,39 +212,33 @@ if (args[0] === "--session") {
     }
     if (args.includes("--check")) {
         const failures = [];
-        // An invariant, not a record: a load whose core is freed leaves
-        // nothing behind, so the 100th load of sir holds exactly the
-        // memory of the 10th. Not of the first: the first few loads after
-        // the drags can grow memory once, by a few pages, as the allocator
-        // settles around what the drags left, and then never again (on one
-        // build, 90 pages at the first load, 93 by the sixth, 93 at the
-        // 3,000th; 91 throughout with no drags before). A leak grows
-        // memory at every load, so the 10th and the 100th still catch it,
-        // with no slack.
-        if (out.reloads !== out.reload_settled)
+        const { budget, recorded: want } = JSON.parse(
+            readFileSync(file, "utf8"),
+        );
+        // Linear memory never shrinks: where the session ends is its peak.
+        const pages = out.keystrokes / PAGE;
+        if (pages > budget.max_pages)
             failures.push(
-                `the ${RELOADS}th load of sir holds ${out.reloads - out.reload_settled} bytes more than the ${SETTLED}th: a load leaks`,
+                `linear memory ends at ${pages} pages, over the ceiling of ${budget.max_pages}`,
             );
-        const want = JSON.parse(readFileSync(file, "utf8")).recorded;
-        // At most 2% of the recorded pages, and at least 2 pages.
-        const PAGE_SLACK = (pages) => Math.max(2, Math.ceil(pages * 0.02));
         for (const [k, v] of Object.entries(recorded)) {
-            const slack = k.startsWith("pages_") ? PAGE_SLACK(want[k]) : 0;
-            if (!(Math.abs(v - want[k]) <= slack))
-                failures.push(
-                    `${k}: ${want[k]} recorded, ${v} now` +
-                        (slack ? ` (more than ${slack} apart)` : ""),
-                );
+            if (v !== want[k])
+                failures.push(`${k}: ${want[k]} recorded, ${v} now`);
         }
+        const t = args.indexOf("--pkg-test");
+        const pkgTest = resolve(
+            t >= 0 ? args[t + 1] : resolve(here, "../pkg-test"),
+        );
+        failures.push(...(await leaks(pkgTest)));
         for (const f of failures) console.error(`✗ ${f}`);
         if (failures.length) {
             console.error(
-                "The session's memory changed. If the change is intended, rerun with SPEC_UPDATE=1 and commit scripts/wasm-memory-session.json with it.",
+                "The session's memory changed. A ceiling moves only by a decision; a change in the text's bytes, if intended, is recorded with SPEC_UPDATE=1 in scripts/wasm-memory-session.json.",
             );
             process.exit(1);
         }
         console.log(
-            "Every measure is as recorded (pages within their slack), and the reloads leave nothing.",
+            `Linear memory ends at ${pages} of ${budget.max_pages} pages, the text's bytes are as recorded, and no core leaves a byte behind.`,
         );
     }
 } else if (args[0] === "--child") {
