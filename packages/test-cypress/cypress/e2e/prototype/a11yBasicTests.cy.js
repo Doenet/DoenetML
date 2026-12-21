@@ -743,16 +743,12 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2927",
-            "axe finds serious violations on the prototype",
-            "inputs with descriptions",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("inputs with descriptions", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p name="p"><mathInput><shortDescription>1+1</shortDescription></mathInput></p>
     <p><textInput><shortDescription>hello</shortDescription></textInput></p>
     <p><textInput expanded><shortDescription>now</shortDescription></textInput></p>
@@ -789,29 +785,24 @@ describe(
     <p><fractionInput><shortDescription>A fraction</shortDescription></fractionInput></p>
 
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p").should("be.visible");
+            cy.get("#p").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
-        knownFailure(
-            "#2927",
-            "axe finds a serious violation on the prototype",
-            "inline choice input menu with selected items",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("inline choice input menu with selected items", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p>
         <choiceInput inline name="ci1"><shortDescription>Favorite fruit</shortDescription>
             <choice>apple 
@@ -849,29 +840,28 @@ describe(
 
 
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(`#ci1`).click();
-                getOpenInlineChoiceMenu().within(() => {
-                    cy.contains("apple").click({ force: true });
-                });
-                cy.get(`#ci1`).click();
+            cy.get(`#ci1`).click();
+            getOpenInlineChoiceMenu().within(() => {
+                cy.contains("apple").click({ force: true });
+            });
+            cy.get(`#ci1`).click();
 
-                // Hover over the banana option
-                getOpenInlineChoiceMenu()
-                    .contains("banana")
-                    .parent()
-                    .parent()
-                    .trigger("mouseover");
+            // Hover over the banana option
+            getOpenInlineChoiceMenu()
+                .contains("banana")
+                .parent()
+                .parent()
+                .trigger("mouseover");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("check work buttons", () => {
             cy.window().then(async (win) => {
@@ -1164,36 +1154,28 @@ describe(
             });
         });
 
-        knownFailure(
-            "#3350",
-            "a footnote isn't drawn as DoenetViewer draws it",
-            "footnotes",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("footnotes", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p name="p">This is some text with a footnote.<footnote name="fn1">This is the footnote text.</footnote></p>
     <p>Another footnote here.<footnote>Second footnote text.</footnote></p>
   `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#p").should("be.visible");
-                cy.get("#fn1").click();
-                cy.get("#fn1").should(
-                    "contain.text",
-                    "This is the footnote text.",
+                    },
+                    "*",
                 );
+            });
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#p").should("be.visible");
+            cy.get("#fn1").click();
+            cy.get("#fn1").should("contain.text", "This is the footnote text.");
+
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("pretzel", () => {
             cy.window().then(async (win) => {

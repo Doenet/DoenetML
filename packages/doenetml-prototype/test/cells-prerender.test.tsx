@@ -123,9 +123,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         const html = await renderDocument(
             resolve(packages, "cells-core/fixtures/sir.doenet"),
         );
-        expect(html).toMatch(
-            /<div class="jsxgraph-container" id="jsxgraph-board-\d+">/,
-        );
+        expect(html).toMatch(/<div class="jxgbox" id="[^"]+"/);
         expect(html).toContain('class="graph-legend"');
     });
 

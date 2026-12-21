@@ -105,7 +105,7 @@ describe("a graph's layout", () => {
         expect(box.style.borderStyle).toBe("none");
         redraw({ width: { size: 300, isAbsolute: true }, showBorder: true });
         expect(box.style.width).toBe("300px");
-        expect(box.style.borderStyle).toBe("");
+        expect(box.style.border).toBe("2px solid var(--canvasText)");
     });
 
     test("is placed in the line or as a block aligned as it says", () => {
@@ -202,13 +202,18 @@ describe("a graph's grid", () => {
 });
 
 describe("a graph's navigation", () => {
+    /** Its buttons, as `DoenetViewer` draws them, or null when it has
+     * none. */
     function navButtons() {
-        return host.querySelector(".jsxgraph-nav-buttons");
+        const buttons = [
+            ...host.querySelectorAll("#g_navigationbar .JXG_navigation_button"),
+        ].map((b) => b.textContent);
+        return buttons.length ? buttons : null;
     }
 
     test("is shown by default and can be turned off", () => {
         drawGraph({});
-        expect(navButtons()).not.toBeNull();
+        expect(navButtons()).toEqual(["-", "o", "+"]);
         redraw({ showNavigation: false });
         expect(navButtons()).toBeNull();
     });
