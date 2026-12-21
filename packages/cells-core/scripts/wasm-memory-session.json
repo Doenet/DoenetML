@@ -1,23 +1,21 @@
 {
     "comment": [
         "What `node scripts/wasm-memory.mjs --session --check` (Doenet/DoenetML#3022)",
-        "records of a long session in one wasm instance of the release build,",
-        "linear memory in 64 KiB pages after each drive, and the bytes of text",
-        "the keystrokes leave (interned, and typed, ADR 0121). CI's build job",
-        "checks it: a page count may move by 2% or 2 pages, whichever is more,",
-        "since unrelated changes to the core move one by a page; past that, or",
-        "any change in the text's bytes, fails until this file is recorded again",
-        "(SPEC_UPDATE=1) in the same change, so the difference is in its diff.",
-        "The toolchain is pinned (rust-toolchain.toml), so a bump of it",
-        "records this file again. No ceilings. Besides these, the 100th load",
-        "of sir must hold exactly the memory of the 10th."
+        "checks of a long session in one wasm instance of the release build.",
+        "budget.max_pages is a ceiling on its linear memory, in 64 KiB pages,",
+        "at the end of the session, its peak: it moves only by a decision, in a",
+        "PR that says why. recorded.keystroke_string_bytes, the bytes of text the",
+        "keystrokes leave (interned, and typed, ADR 0121), must be equal; it is",
+        "recorded again (SPEC_UPDATE=1) in the change that moves it. Page counts",
+        "between drives are not compared: the allocator's placement moves them",
+        "with nothing left behind (fragmentation, #3865). The leak check, in the",
+        "test build with a counted allocator, requires every freed core to leave",
+        "exactly nothing behind."
     ],
+    "budget": {
+        "max_pages": 90
+    },
     "recorded": {
-        "pages_at_start": 37,
-        "pages_symbolic_loaded": 38,
-        "pages_after_drags": 85,
-        "pages_after_one_load_of_sir": 85,
-        "pages_after_keystrokes": 85,
         "keystroke_string_bytes": 9999
     }
 }
