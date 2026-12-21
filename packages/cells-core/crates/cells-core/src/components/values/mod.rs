@@ -85,6 +85,7 @@ macro_rules! value_list {
     (
         $(#[$doc:meta])*
         $module:ident: $tag:literal $(| $alt:literal)*, $names:ident, $item:ident of $kind:ident
+        , role: $role:ident
         $(, over_value: $over:ident)?
         $(, attributes { $($attrs:tt)* })? $(,)?
     ) => {
@@ -95,6 +96,7 @@ macro_rules! value_list {
                 $(#[$doc])*
                 tags: [$tag $(, $alt)*],
                 flags: [copyable, internal],
+                roles: [$role],
                 $(over_value: $over,)?
                 // `<numberList extend="$A.matrixSize"/>`: the value is
                 // its one child (ADR 0073).
@@ -152,6 +154,7 @@ value_list! {
     /// `<numberList>`: its entries are numbers, `numbers` (`number1`,
     /// ...); a piece that is no number is read as the math it is.
     number_list: "numberList", numbers, number of Number,
+    role: NumberValues,
     over_value: OverValueNumberList,
 }
 
@@ -160,18 +163,21 @@ value_list! {
     /// each piece of text one a write may change. A `<tupleList>` is one
     /// (LISTS-2.8).
     math_list: "mathList" | "tupleList", maths, math of Math,
+    role: MathValues,
     over_value: OverValueMathList,
 }
 
 value_list! {
     /// `<textList>`: its entries are texts, `texts` (`text1`, ...).
     text_list: "textList", texts, text of Text,
+    role: TextValues,
 }
 
 value_list! {
     /// `<booleanList>`: its entries are booleans, `booleans` (`boolean1`,
     /// ...).
     boolean_list: "booleanList", booleans, boolean of Boolean,
+    role: BooleanValues,
 }
 
 /// Plans a value list's entries from its children (ADR 0041, decision 1:

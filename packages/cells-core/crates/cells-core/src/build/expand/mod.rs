@@ -1546,6 +1546,15 @@ impl<'c> Builder<'c> {
                     self.set_source(s, BuiltSource::Const(crate::program::MISSING));
                 }
             }
+            // A list prop of one cell an entry (`$s.values`, `$l.numbers`)
+            // shows as a list of its entries, not its first.
+            (Resolved::Comp(c), Some(prop))
+                if !entries && self.value_list_width(c, prop.sel) == Some(1) =>
+            {
+                let targets =
+                    self.port_targets(Resolved::Comp(c), Some(prop), plan, None, scope)?;
+                self.place_value_list(idx, prop, &targets);
+            }
             (target, Some(prop)) => {
                 let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
                 // A prop that stands for an expression (a math's `value`)
@@ -1597,6 +1606,64 @@ impl<'c> Builder<'c> {
             }
         }
         Ok(())
+    }
+
+    /// How many cells an entry of list prop `sel` of `c` is (a list's,
+    /// a named sequence's); None for a prop that is no list.
+    fn value_list_width(&self, c: CompIdx, sel: PropSel) -> Option<usize> {
+        let shape = self.components.shape(c);
+        // A capped list's live length is a cell: what is past it is no
+        // entry, which a made list of its cells would show. So is a choice
+        // input's places chosen (`numSelectedIndices`), and an answer's
+        // responses.
+        if matches!(
+            shape.ty.response(),
+            Some(crate::components::ResponseKind::Index(_))
+        ) || shape.ty.scored().is_some()
+        {
+            return None;
+        }
+        if !shape.hide_slots(self.slots().n_public(c)).is_empty() {
+            return None;
+        }
+        match sel {
+            PropSel::At(PropAt::List) => Some(shape.width()),
+            PropSel::At(PropAt::Sequence(i)) => Some(shape.sequence_width(i)),
+            _ => None,
+        }
+    }
+
+    /// Make `idx`, a `$ref` child naming a list prop of one cell an entry,
+    /// a typed list of the value its entries hold, each entry aliasing
+    /// one of `targets`, with rows of its own; its table props the
+    /// missing value.
+    fn place_value_list(&mut self, idx: CompIdx, prop: RefProp, targets: &[SlotId]) {
+        let ty = value_list_type(
+            prop.of.shows_as(prop.sel),
+            targets.first().map(|&t| self.value_type(t)),
+        );
+        let shape = crate::components::ListShape::new(ty, None);
+        let n_table = ty.prop_defs().len();
+        let n = n_table + shape.list_props(targets.len());
+        self.components.component_type[idx.index()] = ty;
+        self.n_public[idx.index()] = n as u32;
+        self.allocate_slots(idx, n);
+        let missing = self.missing_slot();
+        for pi in 0..n {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Alias(missing));
+        }
+        for (k, &t) in targets.iter().enumerate() {
+            if let Some(pi) = shape.list_slot(n, k + 1, 0) {
+                let s = self.slot(idx, pi);
+                self.set_source(s, BuiltSource::Alias(t));
+            }
+        }
+        for pi in shape.hide_slots(n) {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Const(0.0));
+        }
+        self.rows_of(idx, &[]);
     }
 
     /// Make `idx` an `as_type` holding `referent`'s value: each
@@ -2336,5 +2403,17 @@ mod tests {
         request(&mut doc, "f.value", 0.0);
         assert!(request(&mut doc, "w.value", 9.0).dropped.is_empty());
         assert_eq!(value(&doc, "v.value"), 9.0);
+    }
+}
+
+/// The typed list a list prop's entries show as: booleans where the prop
+/// shows as them, else as the first entry holds (a text, a math), else
+/// numbers.
+fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType {
+    match (role, held) {
+        (Some(Role::BooleanValue), _) => Role::BooleanValues.ty(),
+        (_, Some(ValueType::Text)) => Role::TextValues.ty(),
+        (_, Some(ValueType::Math)) => Role::MathValues.ty(),
+        _ => Role::NumberValues.ty(),
     }
 }
