@@ -659,6 +659,7 @@ impl<'a> Planning<'a> {
                 self.response_count(t, e) as f64,
             ),
             submitLabel: self.submit_label(t, e, hand),
+            numResponses: Source::constant(self.response_count(t, e) as f64),
         })
     }
 

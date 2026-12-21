@@ -703,6 +703,7 @@ impl ComponentType {
                 // Whether one of its inputs has focus.
                 ("focused", Is(Boolean)),
                 ("numSubmittedResponses", Is(Integer)),
+                ("numResponses", Is(Integer)),
                 // A list response, live and as submitted: the places a
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),

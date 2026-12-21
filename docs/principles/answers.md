@@ -547,7 +547,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-not-indexable at "$a.submittedResponses.ci[2]'
-            - 'unexpected error cells-unknown-prop at "$a.numResponses'
             - "after step 2 (submit): shows"
 ```
 

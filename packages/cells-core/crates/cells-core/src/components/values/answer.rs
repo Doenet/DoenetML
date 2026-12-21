@@ -79,6 +79,8 @@ component! {
         // How many responses its last submission recorded: each of its
         // responses once it was submitted, else none.
         numSubmittedResponses: by_planner,
+        // How many responses it records (#3706).
+        numResponses: by_planner,
         // What its button says: the `submitLabel` written, else as
         // correctness is shown (answer.submit-label).
         submitLabel: by_planner { text, rendered },
