@@ -48,7 +48,16 @@ pub(crate) const SCORE_CHUNK: usize = MAX_VEC_IN / 2;
 /// constants, which the compile's check bounds and boxes the repeat for;
 /// else when a count a student asks for would pass it, which the rebuild
 /// refuses, leaving the document as it was.
-pub(crate) const MAX_COMPONENTS: usize = 250_000;
+///
+/// Under the fuzzer (`cfg(fuzzing)`) it is 20,000, four times the largest
+/// seed (`sir`). A rebuild costs as many components as it makes, and a
+/// count a student types into a repeat's `for` asks for up to this many
+/// (#3576): at 250,000 one act of a fuzz input can run past the nightly's
+/// time limit, which reports it as a hang. At 20,000 a larger count is
+/// refused with `cells-too-large`, a path the fuzzer then reaches far more
+/// often, and what it looks for (a panic, a stack overflow, an allocation
+/// trap) doesn't need the larger documents.
+pub(crate) const MAX_COMPONENTS: usize = if cfg!(fuzzing) { 20_000 } else { 250_000 };
 
 /// The most slots one build makes, a bound on its cells (two props that
 /// share a cell are two slots): checked with [`MAX_COMPONENTS`].
