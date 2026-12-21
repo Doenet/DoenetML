@@ -3,4 +3,10 @@
 // `./knownFailure.ts` for the format and how to update it.
 import type { KnownFailure } from "./knownFailure";
 
-export const JS_KNOWN_FAILURES: Record<string, KnownFailure> = {};
+export const JS_KNOWN_FAILURES: Record<string, KnownFailure> = {
+    // no error where one is expected (1)
+    "concepts/essentialConcepts.mdx#04b861848d": {
+        ref: "#3072",
+        reason: "a size that can't be read is a warning, not an error: marked expect-error, but has no error",
+    },
+};

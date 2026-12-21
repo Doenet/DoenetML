@@ -347,14 +347,26 @@ Specifying the attribute `forAnswer` of a `<textInput>` does two things:
     <label>A narrower input</label>
   </textInput>
 </p>
+<p>
+  <textInput name="bare" width="300">
+    <label>An input 300 pixels wide</label>
+  </textInput>
+</p>
+<p>
+  <textInput name="inches" width="2in">
+    <label>An input two inches wide</label>
+  </textInput>
+</p>
 ```
 
 ```yaml expect
 expect:
-    shows: "[] []"
+    shows: "[] [] [] []"
     renders:
         wide: { width: "600px" }
         narrow: { width: "10px" }
+        bare: { width: "300px" }
+        inches: { width: "192px" }
 ```
 
 
@@ -412,13 +424,19 @@ input. Give a word-sized input an absolute width.
     <label>A taller input</label>
   </textInput>
 </p>
+<p>
+  <textInput name="tallInches" height="3in" expanded>
+    <label>An input three inches tall</label>
+  </textInput>
+</p>
 ```
 
 ```yaml expect
 expect:
-    shows: "[]"
+    shows: "[] []"
     renders:
         tall: { expanded: true, height: "600px" }
+        tallInches: { expanded: true, height: "288px" }
 ```
 
 

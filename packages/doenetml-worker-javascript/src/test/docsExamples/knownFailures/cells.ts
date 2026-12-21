@@ -4,7 +4,19 @@
 import type { KnownFailure } from "./knownFailure";
 
 export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
-    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (239)
+    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (242)
+    "concepts/essentialConcepts.mdx#20338cbf15": {
+        ref: "#2995",
+        reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
+    },
+    "concepts/essentialConcepts.mdx#7c79006931": {
+        ref: "#2995",
+        reason: "cells-unsupported-attribute: attribute 'width' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
+    },
+    "concepts/essentialConcepts.mdx#ee51b5b618": {
+        ref: "#2995",
+        reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
+    },
     "concepts/references.mdx#7860ba108f": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <group> in this core: nothing reads it, so the tag is made without it",
@@ -837,7 +849,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/textInput.mdx#c24e9f5946": {
+    "reference/textInput.mdx#c13fa36a1f": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
@@ -857,7 +869,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/textInput.mdx#dd6e8e6b1f": {
+    "reference/textInput.mdx#8cf4932ce3": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'width' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },

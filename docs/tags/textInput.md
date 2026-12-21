@@ -448,9 +448,11 @@ How a text input is drawn is read through what it `renders` ([README](README.md)
 response such as an essay; without it, it is a one-line field. Nothing else changes: the reader types
 and enters the same way, what is typed, its line breaks among them, is the text it holds, and
 everything said of a text input holds of it. `$ti.expanded` says which form it has, `false` where
-it isn't written (PROPERTIES-2.1). An `<answer expanded>` makes its text input expanded, the one
-written in it or the one it adds, unless the input writes its own `expanded`. An extend or a copy
-has its source's `expanded`, and one written on it replaces it (REFERENCES-1.5, COPIES-1.9).
+it isn't written (PROPERTIES-2.1). An `<answer expanded>` makes the text input written in it
+expanded, unless the input writes its own `expanded`, and the answer's `expanded` property is
+`true`; the input an answer adds has no name a case can reach, so how it is drawn isn't checked
+here. An extend or a copy has its source's `expanded`, and one written on it replaces it
+(REFERENCES-1.5, COPIES-1.9).
 
 ```yaml case
 name: an expanded input is a box of several lines, holds what is typed, line breaks and all, and an extend may change its form
@@ -490,7 +492,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an expanded answer's text input is expanded, the one it adds or the one written in it, unless the input says otherwise
+name: an expanded answer's text input is expanded, unless the input says otherwise, and the answer's expanded is true
 doenetML: |
     <answer name="a" type="text" expanded>hello there</answer>
     <answer name="b" expanded><textInput name="t"/><award><when>$t = hi</when></award></answer>
