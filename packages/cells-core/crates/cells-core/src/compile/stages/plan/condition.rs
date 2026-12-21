@@ -35,6 +35,8 @@ pub(super) struct Compare {
     pub(super) error_in_exponents: bool,
     /// A blank matches a blank (`matchBlanks`, ANSWERS-1.9, VALUES-2.5).
     pub(super) match_blanks: bool,
+    /// Texts match without regard to case (`caseInsensitiveMatch`).
+    pub(super) case_insensitive: bool,
 }
 
 impl Default for Compare {
@@ -49,6 +51,7 @@ impl Default for Compare {
             error_is_absolute: false,
             error_in_exponents: false,
             match_blanks: false,
+            case_insensitive: false,
         }
     }
 }
@@ -86,6 +89,22 @@ impl Compare {
             simplify,
             expand,
             ..self.opts()
+        }
+    }
+
+    /// The equality in the engine of a submitted response with an
+    /// award's or answer's content, each side simplified and expanded as
+    /// `simplifyOnCompare` and `expandOnCompare` say (`boolean.symbolic-
+    /// equality`, `answer.compare-settings`), as a `<when>` simplifies
+    /// both sides of its `=`; else [`Compare::equals`].
+    pub(super) fn content_equals(&self) -> SymKind {
+        match self.post {
+            Post::Simplify | Post::Expand | Post::SimplifyExpand | Post::Level { .. } => {
+                SymKind::Compare {
+                    opts: self.pair_opts(),
+                }
+            }
+            _ => self.equals(),
         }
     }
 
@@ -418,7 +437,7 @@ impl<'a> Planning<'a> {
         // have different ids (`program::Typed`).
         let eq = wiring.hidden(Source::computed(
             OpSpec::Sym(SymKind::TextEquals {
-                case_insensitive: false,
+                case_insensitive: c.compare.case_insensitive,
                 exact: true,
             }),
             vec![a, b],
@@ -565,6 +584,7 @@ impl<'a> Planning<'a> {
             unordered: on("unorderedCompare"),
             exact_positions: on("matchByExactPositions"),
             match_blanks: on("matchBlanks"),
+            case_insensitive: on("caseInsensitiveMatch"),
             post: match syntactic {
                 false => Post::None,
                 true => Post::of_level(simplify, on("expandOnCompare")),

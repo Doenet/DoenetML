@@ -1076,4 +1076,50 @@ spec! {
                     <award><when>$n = 3</when></award></answer>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // `answer.awards-credited`: an award with credit 0 that holds is used,
+    // so it is awarded (#3718); `creditAchieved` is its part of its credit.
+    case "an award of credit 0 that holds is awarded" {
+        doenet r#"<answer name="a"><mathInput name="mi" prefill="y"/><award name="w1">x</award><award credit="0" name="w0">y</award></answer>"#;
+        expect { "w1.awarded" = 0, "w0.awarded" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "w1.awarded" = 0, "w0.awarded" = 1, "w0.creditAchieved" = 0 }
+        request { "mi.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "w1.awarded" = 1, "w0.awarded" = 0, "w1.creditAchieved" = 1 }
+    }
+
+    // Only the awards the answer uses are awarded: one by default, the
+    // first among equals.
+    case "of two awards that hold, only the one used is awarded" {
+        doenet r#"<answer name="a"><mathInput name="mi" prefill="x"/><award name="w1" credit="0.5">x</award><award name="w2" credit="0.5">x</award></answer>"#;
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5, "w1.awarded" = 1, "w2.awarded" = 0 }
+    }
+
+    // `simplifyOnCompare` applies to an award's or answer's content as to
+    // a `<when>` (#3712).
+    case "simplifyOnCompare simplifies both sides of a content comparison" {
+        doenet r#"<answer name="a" symbolicEquality simplifyOnCompare="numbers"><mathInput name="ma"/>2+3+x</answer>
+                  <answer name="b" symbolicEquality simplifyOnCompare="normalizeOrder"><mathInput name="mb"/>x+5</answer>
+                  <answer name="c" symbolicEquality simplifyOnCompare><mathInput name="mc"/><award>2+3+x</award></answer>
+                  <answer name="d" symbolicEquality><mathInput name="md"/>2+3+x</answer>"#;
+        request { "ma.expr" = "x+5", "mb.expr" = "5+x", "mc.expr" = "x+5", "md.expr" = "x+5" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1, "c.credit" = 1, "d.credit" = 0 }
+    }
+
+    // `caseInsensitiveMatch` on an answer of no `type` compares the texts
+    // of its conditions without regard to case (#3640).
+    case "caseInsensitiveMatch on an answer holding a text input" {
+        doenet r#"<answer name="a" caseInsensitiveMatch><textInput name="c1"/><award><when>$c1 = red</when></award></answer>
+                  <answer name="b"><textInput name="c2"/><award><when>$c2 = red</when></award></answer>"#;
+        request { "c1.value" = "RED", "c2.value" = "RED" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 0 }
+    }
 }

@@ -1427,6 +1427,14 @@ impl Engine {
     /// How equal `a` and `b` are, from 0 to 1, as `opts` compares them
     /// (ADR 0041, decision 8).
     pub fn compare(&mut self, a: Handle, b: Handle, opts: CompareOpts) -> f64 {
+        // Each side simplified and expanded first, when `opts` asks
+        // (`simplifyOnCompare`, ADR 0095), as `compare_pair` does.
+        let post = crate::program::Post::of_level(opts.simplify, opts.expand);
+        let (a, b) = if post == crate::program::Post::None {
+            (a, b)
+        } else {
+            (post.apply(self, a), post.apply(self, b))
+        };
         super::compare::check_equality(
             &self.exprs[a.index()],
             &self.exprs[b.index()],

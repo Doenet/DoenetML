@@ -74,10 +74,12 @@ impl SourceReader<'_> {
                 }
             }
         }
-        let text = ty == AnswerType::Text;
         // A text answer compares without regard to case when asked (ADR
-        // 0067); a math answer's case-insensitive match is not modelled.
-        self.reject_compare_attrs(el, "answer", text)?;
+        // 0067), as do the texts an answer of no `type` compares in its
+        // conditions (#3640); a `type="math"` or `"boolean"` answer's is not
+        // modelled.
+        let case_ok = ty == AnswerType::Text || d.attr(el, "type").is_none();
+        self.reject_compare_attrs(el, "answer", case_ok)?;
         Ok(ty)
     }
 
