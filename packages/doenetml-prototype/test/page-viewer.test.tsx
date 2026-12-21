@@ -63,7 +63,7 @@ describe("the page viewer", () => {
         expect(parserErrors.every((e) => e.error_type === "warning")).toBe(
             true,
         );
-        expect(html).toMatch(/<article class="doenet-document"/);
+        expect(html).toMatch(/<div class="doenet-document"/);
         expect(html).toContain("Values:");
         expect(html).not.toContain("Error: [");
     });
@@ -73,7 +73,7 @@ describe("the page viewer", () => {
             `<p>Before.</p>\n<p>Broken <math>x+</p>\n<p>After.</p>`,
         );
         expect(parserErrors.some((e) => e.error_type !== "warning")).toBe(true);
-        expect(html).toMatch(/<article class="doenet-document"/);
+        expect(html).toMatch(/<div class="doenet-document"/);
         expect(html).toContain("Before.");
         expect(html).toContain("After.");
         expect(html).toMatch(/class="dast-error"[^>]*>[^<]*has no closing tag/);
