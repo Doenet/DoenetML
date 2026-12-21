@@ -53,7 +53,7 @@ component! {
         interactive: true,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth }
+    presentation { lineStyle, lineWidth, applyStyleToLabel }
     sticky: Shape::Open,
     // A point constrained to a segment is projected onto its line (as
     // the current core's segment is not yet clamped here).

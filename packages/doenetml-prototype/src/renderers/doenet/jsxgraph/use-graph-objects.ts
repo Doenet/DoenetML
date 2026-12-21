@@ -6,6 +6,16 @@ import {
     type LabelKind,
     syncLabel,
 } from "./label";
+import {
+    applyStyle,
+    labelColor,
+    markerColor,
+    strokeColor,
+    type StyleProps,
+    type StyleTargets,
+} from "./style";
+import { useAppSelector } from "../../../state/hooks";
+import { darkModeSelector } from "../../../state/redux-slices/global";
 
 /** What a graph element made on its board. */
 export type GraphObjects = {
@@ -30,8 +40,13 @@ export type GraphObjects = {
  * moved the object, so on `up` it is put back where the props say.
  *
  * `label` names the object that carries the element's label, how it is
- * placed and the element's color: after each update its label is brought
- * in step with the props' `labelForGraph` (#3344).
+ * placed and the element's color when it sends no style: after each update
+ * its label is brought in step with the props' `labelForGraph` (#3344).
+ *
+ * `style` names the objects the element's style is drawn on (#2921): after
+ * each update they are drawn in the props' `selectedStyle`, in the light
+ * theme or the dark one, and what a drag moves is fixed when the props say
+ * it is held in place (`fixed`, `fixLocation`, `movable`; #3292).
  */
 export function useGraphObjects<T extends GraphObjects, P>(
     board: JSG.Board | null,
@@ -42,6 +57,7 @@ export function useGraphObjects<T extends GraphObjects, P>(
         update,
         remake,
         label,
+        style,
     }: {
         ready: (props: P) => boolean;
         create: (board: JSG.Board, props: P, resync: () => void) => T;
@@ -52,19 +68,35 @@ export function useGraphObjects<T extends GraphObjects, P>(
             kind: LabelKind;
             color: string;
         };
+        style?: (made: T, props: P) => StyleTargets;
     },
 ): void {
     const made = React.useRef<T | null>(null);
     const drawnLabel = React.useRef<DrawnLabel>({ key: null });
+    const darkMode = useAppSelector(darkModeSelector);
     const updateWithLabel = (objects: T, current: P) => {
         update(objects, current);
+        const styled = current as StyleProps;
+        if (style) {
+            applyStyle(style(objects, current), styled, darkMode);
+        }
         if (label) {
+            const own =
+                (label.kind === "point"
+                    ? markerColor(styled.selectedStyle, darkMode)
+                    : strokeColor(styled.selectedStyle, darkMode)) ??
+                label.color;
             syncLabel(
                 label.of(objects),
                 drawnLabel.current,
                 label.kind,
                 current as GraphLabelProps,
-                label.color,
+                own,
+                labelColor(
+                    { ...styled, applyStyleToLabel: false },
+                    own,
+                    darkMode,
+                ),
             );
         }
     };

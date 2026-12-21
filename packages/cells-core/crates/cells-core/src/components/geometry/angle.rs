@@ -62,7 +62,7 @@ component! {
         angle: radians,
     }
     // How a renderer shows and draws it.
-    presentation { inDegrees, fillOpacity, fillPatternOpacity, fillStyle }
+    presentation { inDegrees, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
     attributes {
         through: Points,
         radians: Math,
