@@ -483,7 +483,7 @@ at load (CHOICES-2.5).
 | Written | Result |
 |---|---|
 | `<selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>` | shows `2, 3`, in every variant; an info at the tag that variants may repeat (CHOICES-2.10) |
-| `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows an error box; an error at the tag, in every variant, and an info there that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows an error box; an error at the tag, in every variant, and no info that variants may repeat: the error says enough (CHOICES-2.10) |
 
 **Related.** CHOICES-1.2, CHOICES-2.5.
 
@@ -523,16 +523,13 @@ expect:
         - level: error
           marks: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
           code: doenet-e0042
-        - level: info
-          marks: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
-          code: doenet-i0026
 expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
+    js:
+        ref: "#3888"
+        reason: "an info that variants may repeat, on a selection in error"
         fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"2\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"2\"'
+            - 'after the load (variant 1): unexpected info doenet-i0026'
+            - 'after the load (variant 2): unexpected info doenet-i0026'
 ```
 
 ```yaml case
@@ -2722,14 +2719,21 @@ expect:
 **Rule.** With unique variants (the default), each variant is a different combination of the
 document's selections, and the document has as many variants as it has combinations. Variants
 named in `variantNames` without `numVariants` take that many combinations, as unique variants do.
-A selection whose options or parameters read another selection is counted with it, so that each
-variant is still a different combination. Where the combinations can't be counted, variants aren't
-claimed to be unique, and naming variants then needs `numVariants`.
+Ideally a selection whose options or parameters read another selection is counted with it, so
+that each variant is still a different combination. Where the combinations can't be counted,
+variants aren't claimed to be unique, and naming variants then needs `numVariants`.
 
-A selection whose parameter stops the count (a reference in `to`, `from`, `numToSelect` or
-`exclude`, `excludeCombinations`, `selectWeight`, `selectForVariants`) has an info at that
+Today the count stops at these parameters: a reference in `to`, `from`, `numToSelect` or
+`exclude`, even one that reads another selection; `excludeCombinations`, `selectWeight`,
+`selectForVariants` and `coprime`. A selection whose parameter stops the count has an info at that
 selection, in plain words: some variants may repeat, quoting the parameter, with a link to the
-page on unique variants (DIAGNOSTICS-2.1).
+page on unique variants (DIAGNOSTICS-2.1). Each such selection has its own info. `sort` doesn't stop
+the count: sorted picks are combinations, which can be counted. A selection in error has no such
+info: its error says enough.
+
+Ideally nothing stops the count. The list says only where counting the combinations isn't built
+yet: a stopped count, and its info, are not behavior to aim for, and no core should stop counting
+to match the list. Counting more is always an improvement.
 
 **Examples.**
 | Written | Result |
@@ -2740,7 +2744,8 @@ page on unique variants (DIAGNOSTICS-2.1).
 
 **Status.** Known violations: #2653 (variants named without `numVariants` are an error; a select
 whose options depend on another selection claims more variants than it has), #3222 (the info's
-wording and link).
+wording and link), #3888 (one info in a document, at its first such selection only; an info for
+`sort` and for a selection in error).
 
 **Cases.**
 
@@ -2772,6 +2777,46 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
             - 'after the load (variant 3): no info at "<select><option selectForVariants=\"'
             - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+```
+
+```yaml case
+name: sort doesn't stop the count, so a sorted selection has no info
+doenetML: <selectFromSequence name="s" from="1" to="20" numToSelect="3" sort/>
+variants: [1, 2]
+expect: { shows: "«a»" }
+expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "an info at the sorted selection that variants may repeat"
+        fails:
+            - 'after the load (variant 1): unexpected info doenet-i0031 at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 2): unexpected info doenet-i0031 at "<selectFromSequence name=\"s\"'
+```
+
+```yaml case
+name: coprime stops the count, and each selection with it has its own info
+doenetML: <selectFromSequence name="s" from="2" to="20" numToSelect="2" coprime/><selectFromSequence name="t" from="30" to="60" numToSelect="2" coprime/>
+variants: [1, 2]
+expect:
+    shows: "«a» «b»"
+    diagnostics:
+        - { level: info, marks: '<selectFromSequence name="s" from="2" to="20" numToSelect="2" coprime/>' }
+        - { level: info, marks: '<selectFromSequence name="t" from="30" to="60" numToSelect="2" coprime/>' }
+expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "one info in the document, at its first such selection only"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"s\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
 ```
 
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them

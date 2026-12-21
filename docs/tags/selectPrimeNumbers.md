@@ -111,14 +111,38 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a combination excludeCombinations lists is never selected, _ matching any value
+name: a combination excludeCombinations lists is never selected, _ matching any value, and each such selection has an info
 doenetML: |
-    <variantControl uniqueVariants="false"/>
     <p><selectPrimeNumbers name="s" numToSelect="2" from="3" to="7" excludeCombinations="(3 7) (7 3) (3 5) (5 3)"/></p>
     <p><selectPrimeNumbers name="t" numToSelect="3" to="5" withReplacement excludeCombinations="(2 2 _) (2 _ 2) (_ 2 2) (2 2 _)"/></p>
     <p><boolean>($s[1] = 5 and $s[2] = 7) or ($s[1] = 7 and $s[2] = 5)</boolean> <boolean>not ($t[1] = 2 and $t[2] = 2) and not ($t[1] = 2 and $t[3] = 2) and not ($t[2] = 2 and $t[3] = 2)</boolean></p>
 variants: [1, 2, 3, 4]
-expect: { shows: "«s» «t» true true" }
+expect:
+    shows: "«s» «t» true true"
+    diagnostics:
+        - { level: info, marks: '<selectPrimeNumbers name="s" numToSelect="2" from="3" to="7" excludeCombinations="(3 7) (7 3) (3 5) (5 3)"/>' }
+        - { level: info, marks: '<selectPrimeNumbers name="t" numToSelect="3" to="5" withReplacement excludeCombinations="(2 2 _) (2 _ 2) (_ 2 2) (2 2 _)"/>' }
+expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "one info in the document, at its first such selection only"
+        fails:
+            - 'after the load (variant 1): no info at "<selectPrimeNumbers name=\"t\"'
+            - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"t\"'
+            - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"t\"'
+            - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"t\"'
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectPrimeNumbers name=\"s\"'
+            - 'after the load (variant 1): no info at "<selectPrimeNumbers name=\"t\"'
+            - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"s\"'
+            - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"t\"'
+            - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"s\"'
+            - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"t\"'
+            - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"s\"'
+            - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"t\"'
 ```
 
 ```yaml case
@@ -144,15 +168,20 @@ expectedFailures:
 ```
 
 ```yaml case
-name: sort orders the primes selected
+name: sort orders the primes selected, and doesn't stop the count of unique variants
 doenetML: |
-    <variantControl uniqueVariants="false"/>
     <p><selectPrimeNumbers name="a" to="13" numToSelect="5" sort/></p>
     <p><selectPrimeNumbers name="b" to="13" numToSelect="5" sort="true"/></p>
     <p><selectPrimeNumbers name="c" to="13" numToSelect="5" sort="decreasing"/></p>
     <p><boolean>$a[1] &lt; $a[2] and $a[2] &lt; $a[3] and $a[3] &lt; $a[4] and $a[4] &lt; $a[5]</boolean> <boolean>$b[1] &lt; $b[2] and $b[2] &lt; $b[3] and $b[3] &lt; $b[4] and $b[4] &lt; $b[5]</boolean> <boolean>$c[1] > $c[2] and $c[2] > $c[3] and $c[3] > $c[4] and $c[4] > $c[5]</boolean></p>
 variants: [1, 2, 3]
 expect: { shows: "«a» «b» «c» true true true" }
+expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "an info at each sorted selection that variants may repeat"
+        fails:
+            - "unexpected info doenet-i0031"
 ```
 
 ## Sampling
@@ -188,9 +217,11 @@ expectedFailures:
 
 **Statement.** A `<samplePrimeNumbers>` is a sampler, not a selection (CHOICES-1.1): its
 parameters may read what a reader changes, and it draws again from its new range when they change,
-and when its `resample` action runs. A reload brings back the draws it had. With
+and when its `resample` action runs. Once its state is saved, a reload brings back every draw it
+had. Without `variantDeterminesSeed`, two loads in the same variant with nothing saved draw
+differently, so readers who get the same variant get different samples; with
 `variantDeterminesSeed`, its draws come from the variant, so the same variant draws the same
-primes on every load.
+primes on every load, and another variant draws its own.
 
 ```yaml case
 name: a sampler follows its parameters as an input changes them
@@ -275,4 +306,86 @@ expect: { shows: "«a» «b»" }
 steps:
     - do: load
       expect: { shows: "«a» «b»" }
+```
+
+```yaml case
+name: without variantDeterminesSeed, a new load in the same variant draws again, and a reload keeps the draws (five primes up to 10000, so a repeat by chance is negligible)
+doenetML: <p><samplePrimeNumbers numSamples="5" to="10000"/></p>
+variants: [1, 2]
+expect: { shows: "«a»" }
+steps:
+    - do: load
+      expect: { shows: "«≠a»" }
+    - do: reload
+      expect: { shows: "«b»" }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "a sampler draws from the variant: a new load in the same variant draws the same"
+        fails:
+            - "after step 1 (load) (variant 1): shows"
+            - "after step 1 (load) (variant 2): shows"
+```
+
+```yaml case
+name: with variantDeterminesSeed, another variant draws its own primes (five primes up to 10000, so a repeat by chance is negligible)
+doenetML: <p><samplePrimeNumbers numSamples="5" to="10000" variantDeterminesSeed/></p>
+variants: [1]
+expect: { shows: "«a»" }
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "«≠a»" }
+    - do: load
+      variant: 1
+      expect: { shows: "«a»" }
+```
+
+```yaml case
+name: resample draws again (five primes up to 10000, so a repeat by chance is negligible)
+doenetML: |
+    <p name="p"><samplePrimeNumbers name="s" to="10000" numSamples="5"/></p>
+    <callAction name="b" actionName="resample" target="$s"><label>new</label></callAction>
+expect:
+    showsOf:
+        - { name: p, shows: "«a»" }
+steps:
+    - do: click
+      name: b
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠a»" }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "resample is refused, with a warning"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
+```
+
+```yaml case
+name: a change to what its range reads draws again (five primes from about 9000, so a repeat by chance is negligible)
+doenetML: |
+    <mathInput name="m" prefill="1000"/>
+    <p name="p"><samplePrimeNumbers name="s" from="$m" to="$m+9000" numSamples="5"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "«a»" }
+steps:
+    - do: typeMath
+      name: m
+      value: "1001"
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠a»" }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "a sampler's parameters may not read an input: an error box"
+        fails:
+            - 'after the load: unexpected error cells-choice-not-constant at "<samplePrimeNumbers name=\"s\"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<samplePrimeNumbers name=\"s\"'
 ```

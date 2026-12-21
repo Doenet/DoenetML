@@ -357,9 +357,6 @@ The features of the case format a row may name, as `open: needs a format feature
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
   reads alike.
 - `a step for <matrixInput>`: entering a matrix input's entries.
-- `a value changed`: a check that a value differs from one bound earlier in the case (after a
-  resample, or in another variant), which a `«name»` can't make: it only says two values are the
-  same.
 - `statistics over draws`: a check of how values drawn at random are distributed, over many
   variants or many draws, which a case can't make: it checks only that each draw is one the
   statement allows.
