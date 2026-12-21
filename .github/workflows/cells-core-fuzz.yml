@@ -68,13 +68,21 @@ jobs:
                   key: cells-fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
                   restore-keys: cells-fuzz-corpus-${{ matrix.target }}-
 
+            # No sanitizer (-s none): the core is safe Rust (one sound slice
+            # cast in index.rs) and so is math-expressions, so
+            # AddressSanitizer finds nothing a panic doesn't, and it slowed
+            # this workload about eighty times (an input of 1.6 s took
+            # 127 s) and grew the process past -rss_limit_mb over a run.
+            # A panic, a stack overflow and an allocation past the limit
+            # still end the run. -timeout is 30 s; a hang still goes past
+            # it.
             - name: Fuzz
               run: |
                   mkdir -p fuzz/corpus/${{ matrix.target }}
-                  cargo +nightly fuzz run -O ${{ matrix.target }} \
+                  cargo +nightly fuzz run -O -s none ${{ matrix.target }} \
                       fuzz/corpus/${{ matrix.target }} fuzz/seeds/${{ matrix.target }} -- \
                       -max_total_time=${{ inputs.seconds || matrix.seconds }} \
-                      -timeout=10 -rss_limit_mb=2048 -max_len=262144 -print_final_stats=1
+                      -timeout=30 -rss_limit_mb=2048 -max_len=262144 -print_final_stats=1
 
             # libFuzzer writes the input here as crash-*, timeout-* (over
             # -timeout) or oom-* (over -rss_limit_mb).
