@@ -1,28 +1,8 @@
 {
-    "reference/award.mdx#07f1e7ea1b": {
-        "ref": "#2991",
-        "reason": "numResponses is unknown",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$ans.numResponses"
-        ]
-    },
     "reference/award.mdx#0bd2dbbee8": {
         "ref": "#3718",
         "reason": "an award of credit 0 that matches isn't awarded, so the feedback reading it doesn't show",
         "fails": ["after step 2 (submit): shows"]
-    },
-    "reference/award.mdx#28dfaca525": {
-        "ref": "#3761",
-        "reason": "an award has no creditAchieved",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$aw1.creditAchieved\"",
-            "unexpected error cells-unknown-prop at \"$aw2.creditAchieved\"",
-            "after step 2 (submit): shows",
-            "after step 3 (typeMath): shows",
-            "after step 4 (submit): shows"
-        ]
     },
     "reference/award.mdx#440b599107": {
         "ref": "#3640",
@@ -70,16 +50,6 @@
         "fails": [
             "after step 8 (submit): $c.creditAchieved is",
             "after step 12 (submit): $d.creditAchieved is"
-        ]
-    },
-    "reference/award.mdx#cfff0edcf8": {
-        "ref": "#2993",
-        "reason": "an award has no feedbacks property",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at",
-            "after step 2 (submit): shows",
-            "after step 4 (submit): shows"
         ]
     },
     "reference/award.mdx#d6386a438e": {

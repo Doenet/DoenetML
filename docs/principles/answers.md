@@ -499,13 +499,10 @@ expectedFailures:
             - 'unexpected warning doenet-w0104 at "$a.currentResponses.r[$i].mi'
             - "after step 2 (typeMath): shows"
     cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming an input a repeat makes is refused; and the info at an index from an input, decided at compile and kept (#3949)"
+        ref: "#3949"
+        reason: "the info at an index from an input is decided at compile and kept"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><repeat name=\"r\" for=\"'
-            - 'after step 1 (typeMath): Error: "r[2].mi" does not resolve: notFound'
-            - 'after the load: unexpected info doenet-i0054 at "$a.currentResponses.r[$i].mi'
+            - 'unexpected info doenet-i0054 at "$a.currentResponses.r[$i].mi"'
 ```
 
 ```yaml case
