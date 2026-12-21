@@ -110,13 +110,12 @@ describe("a graph's layout", () => {
 
     test("is placed in the line or as a block aligned as it says", () => {
         drawGraph({ displayMode: "block", horizontalAlign: "right" });
-        expect(host.firstElementChild!.className).toBe(
-            "graph-placement graph-block graph-right",
-        );
+        const placed = host.firstElementChild as HTMLElement;
+        expect(placed.style.display).toBe("flex");
+        expect(placed.style.justifyContent).toBe("right");
         redraw({ displayMode: "inline", horizontalAlign: "right" });
-        expect(host.firstElementChild!.className).toBe(
-            "graph-placement graph-inline",
-        );
+        expect(placed.style.display).toBe("inline-block");
+        expect(placed.style.verticalAlign).toBe("middle");
     });
 });
 

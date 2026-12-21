@@ -112,18 +112,19 @@ export function graphBoxStyle(props: GraphLayout): React.CSSProperties {
     return style;
 }
 
-/** The class of the box around a graph: in the line of text, or a block
- * aligned left, center or right. */
-export function graphPlacementClass(props: GraphLayout): string {
+/** The style of the box around a graph, as `DoenetViewer`'s `GraphFrame`
+ * gives it: in the line of text, or a block aligned left, center or
+ * right. */
+export function graphPlacementStyle(props: GraphLayout): React.CSSProperties {
     if (props.displayMode === "inline") {
-        return "graph-placement graph-inline";
+        return { display: "inline-block", verticalAlign: "middle" };
     }
     const align = ["left", "center", "right"].includes(
         props.horizontalAlign ?? "",
     )
         ? props.horizontalAlign
         : "center";
-    return `graph-placement graph-block graph-${align}`;
+    return { display: "flex", justifyContent: align };
 }
 type BoundingBox = [x1: number, y1: number, x2: number, y2: number];
 
@@ -335,7 +336,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // JSXGraph draws, as `DoenetViewer`'s are.
     return (
         <div
-            className={graphPlacementClass(props)}
+            style={graphPlacementStyle(props)}
             id={htmlId ? `${htmlId}-container` : undefined}
         >
             <div
@@ -350,7 +351,6 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                 }
             >
                 <div
-                    className="graph-description"
                     id={htmlId ? `${htmlId}-description` : undefined}
                     // Named for a screen reader only when a core sends what
                     // it shows; an image with no name is an axe violation.

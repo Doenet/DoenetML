@@ -49,27 +49,3 @@
 .doenet-document .graph-legend-entry {
     @apply flex items-center gap-1.5;
 }
-
-/* A graph in the flow (#3345): in the line of text, or a block aligned
-   left, center or right, as `DoenetViewer`'s `GraphFrame` places it. */
-.doenet-document .graph-inline {
-    display: inline-block;
-    vertical-align: middle;
-}
-
-.doenet-document .graph-block {
-    display: flex;
-    max-width: 100%;
-}
-
-.doenet-document .graph-left {
-    justify-content: flex-start;
-}
-
-.doenet-document .graph-center {
-    justify-content: center;
-}
-
-.doenet-document .graph-right {
-    justify-content: flex-end;
-}
