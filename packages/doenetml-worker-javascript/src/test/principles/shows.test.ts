@@ -462,6 +462,14 @@ describe("showsMatch", () => {
         ]);
         expect(showsMatch("«≠a» «≠b»", "2 1", two)).toBe(true);
         expect(showsMatch("«≠a» «≠b»", "2 2", two)).toBe(false);
+        // Whatever split of the text makes it differ: `«≠a»` is `1` here,
+        // and `«b»` the rest.
+        expect(
+            showsMatch("«≠a», «b»", "1, 2, 3", new Map([["a", "1,2"]])),
+        ).toBe(true);
+        expect(showsMatch("«b», «≠b»", "1, 2, 1, 2", new Map())).toBe(true);
+        expect(showsMatch("«c», «≠c»", "1, 1", new Map())).toBe(false);
+        expect(showsMatch("«≠a»", "1, 2", new Map([["a", "1,2"]]))).toBe(false);
     });
 
     it("keeps the comma rules of «a» for «≠a»: its text keeps its commas, and never starts or ends with one", () => {

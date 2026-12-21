@@ -364,8 +364,8 @@ const ANY_GRAPH = "[graph]";
  * are compared as `canonicalShows` gives them, so a bound text keeps its
  * commas, but it never starts or ends with one. A `«≠name»` stands for any
  * text, under the same rules, but the one bound to `name`, and binds
- * nothing: it is matched as a new `«name»` would be, and the text it
- * matches is then compared with `name`'s. Throws when `name` isn't bound
+ * nothing: any split of `got` in which it differs from `name`'s text
+ * matches. Throws when `name` isn't bound
  * (`bound`, or earlier in `expected`). A `[graph]` in `expected` stands for
  * any graph, whatever it draws (`[graph: point, circle]`). */
 export function showsMatch(
@@ -385,38 +385,41 @@ export function showsMatch(
         return t.split(ANY_GRAPH).map(escape).join("\\[graph(?::[^\\]]*)?\\]");
     }
     const seen = new Set<string>();
-    // Each `«≠name»`, by the group that matches it: the name it differs
-    // from.
-    const differs = new Map<string, string>();
+    // What a «name» matches: never starting or ending with a comma, so a
+    // comma written next to it is checked, not absorbed into its value. It
+    // can still stand for several values and the commas between.
+    const ANY = "[^,](?:.*?[^,])?";
+    // How many `«≠name»` there are so far: each names a group of its own.
+    let differs = 0;
     let pattern = "";
     for (const [i, part] of parts.entries()) {
         if (i % 2 === 0) pattern += written(part);
         else if (part.startsWith("≠")) {
             const name = part.slice(1);
-            if (!bound.has(name) && !seen.has(name)) {
-                throw new UnboundDiffers(name);
-            }
-            const group = `$differs${differs.size}`;
-            differs.set(group, name);
-            pattern += `(?<${group}>[^,](?:.*?[^,])?)`;
+            // What `name` stands for: bound before, or earlier in this
+            // text.
+            const other = bound.has(name)
+                ? escape(canonicalShows(bound.get(name)!))
+                : seen.has(name)
+                  ? `\\k<${name}>`
+                  : null;
+            if (other === null) throw new UnboundDiffers(name);
+            // Any text but `other`: one that doesn't start with it, or one
+            // that does and doesn't end where it does (the rest of the
+            // text after `other`, `rest`, isn't what follows it). Written
+            // in the pattern, so that any split of the text that makes it
+            // differ is found.
+            const rest = `$rest${differs++}`;
+            pattern += `(?:(?!${other})${ANY}|(?=${other}(?<${rest}>.*)$)${ANY}(?!\\k<${rest}>$))`;
         } else if (bound.has(part)) pattern += escape(bound.get(part)!);
         else if (seen.has(part)) pattern += `\\k<${part}>`;
         else {
             seen.add(part);
-            // Never starting or ending with a comma, so a comma written
-            // next to a «name» is checked, not absorbed into its value. It
-            // can still stand for several values and the commas between.
-            pattern += `(?<${part}>[^,](?:.*?[^,])?)`;
+            pattern += `(?<${part}>${ANY})`;
         }
     }
     const match = new RegExp(`^${pattern}$`, "u").exec(have);
     if (!match) return false;
-    for (const [group, name] of differs) {
-        const other = bound.get(name) ?? match.groups![name];
-        if (canonicalShows(match.groups![group]) === canonicalShows(other)) {
-            return false;
-        }
-    }
     for (const name of seen) bound.set(name, match.groups![name]);
     return true;
 }

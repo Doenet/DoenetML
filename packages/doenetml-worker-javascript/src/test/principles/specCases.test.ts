@@ -523,6 +523,11 @@ describe("Spec-file cases", () => {
             }),
         ).eqls([]);
         expect(problems({ expect: { shows: "«a» |«≠a»|" } })).eqls([]);
+        // Whitespace aside, as the runner reads it.
+        expect(problems({ expect: { shows: "«a » |«≠ a»|" } })).eqls([]);
+        expect(problems({ expect: { shows: "«≠ a»" } })).eqls([
+            "expect: «≠a» names «a», which nothing before it binds",
+        ]);
         expect(
             problems({
                 expect: { shows: "«≠a»" },

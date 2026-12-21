@@ -187,8 +187,6 @@ const CORE_NAMES = new Set(["js", "cells"]);
 const EXPECTED_FAILURE_KEYS = new Set(["ref", "reason", "fails"]);
 const SHOWS_OF_KEYS = new Set(["name", "shows"]);
 
-/** What is wrong with a case's form, as sentences; none when it is
- * well formed. */
 /** Each `«≠name»` whose `«name»` the case doesn't write before it, in the
  * order the checks are made: after the load, then after each step; in each,
  * `shows`, then `showsOf` in order. */
@@ -202,7 +200,8 @@ function differsProblems(expectations: [string, any][]): string[] {
                 (s: any) => s?.shows,
             ),
         ].filter((t): t is string => typeof t === "string");
-        for (const text of texts) {
+        // Whitespace aside, as the runner reads a check (`canonicalShows`).
+        for (const text of texts.map((t) => t.replace(/\s+/g, ""))) {
             for (const [, differs, name] of text.matchAll(/«(≠?)(\w+)»/gu)) {
                 if (!differs) written.add(name);
                 else if (!written.has(name)) {
@@ -216,6 +215,8 @@ function differsProblems(expectations: [string, any][]): string[] {
     return problems;
 }
 
+/** What is wrong with a case's form, as sentences; none when it is
+ * well formed. */
 export function caseProblems(c: any): string[] {
     const problems: string[] = [];
     if (typeof c !== "object" || c === null || Array.isArray(c)) {
