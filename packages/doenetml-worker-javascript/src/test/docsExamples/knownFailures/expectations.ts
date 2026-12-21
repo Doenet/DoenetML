@@ -458,18 +458,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unknown-prop at "$aw.matchBlanks"',
             ],
         },
-        "reference/award.mdx#28dfaca525": {
-            ref: "#3761",
-            reason: "an award has no creditAchieved",
-            fails: [
-                "after the load: shows",
-                'unexpected error cells-unknown-prop at "$aw1.creditAchieved"',
-                'unexpected error cells-unknown-prop at "$aw2.creditAchieved"',
-                "after step 2 (submit): shows",
-                "after step 3 (typeMath): shows",
-                "after step 4 (submit): shows",
-            ],
-        },
         "reference/answer.mdx#0e5abc8a4b": {
             ref: "#3679",
             reason: "referencesAreResponses naming a property is refused, and a function has no styleNumber (#2983)",
@@ -490,23 +478,10 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 7 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
             ],
         },
-        "reference/answer.mdx#299c403431": {
-            ref: "#2991",
-            reason: "numResponses is unknown",
-            fails: [
-                "after the load: shows",
-                'unexpected error cells-unknown-prop at "$ans1.numResponses',
-                'unexpected error cells-unknown-prop at "$ans2.numResponses',
-            ],
-        },
         "reference/answer.mdx#44b9083d12": {
-            ref: "#2991",
-            reason: "numResponses is unknown, and the submitted point response shows a blank (#3706)",
-            fails: [
-                "after the load: shows",
-                "after step 2 (submit): shows",
-                'unexpected error cells-unknown-prop at "$ans1.numResponses',
-            ],
+            ref: "#3706",
+            reason: "the submitted point response shows a blank",
+            fails: ["after step 2 (submit): shows"],
         },
         "reference/answer.mdx#5803827a7f": {
             ref: "#3668",
@@ -572,14 +547,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 'unexpected error cells-bad-math at "<answer name=\\"ans\\" matchBlanks>',
                 "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
-            ],
-        },
-        "reference/award.mdx#07f1e7ea1b": {
-            ref: "#2991",
-            reason: "numResponses is unknown",
-            fails: [
-                "after the load: shows",
-                'unexpected error cells-unknown-prop at "$ans.numResponses',
             ],
         },
         "reference/answer.mdx#d40db3d543": {

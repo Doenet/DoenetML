@@ -970,17 +970,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2977",
         reason: "doenet-e0002: unsupported tag <animateFromSequence>",
     },
-    "reference/answer.mdx#299c403431": {
-        ref: "#2991",
-        reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
-    },
     "reference/answer.mdx#60c21927bd": {
         ref: "#2991",
         reason: "cells-unknown-prop: component 'ans' has no prop 'feedbacks'",
-    },
-    "reference/answer.mdx#44b9083d12": {
-        ref: "#2991",
-        reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
     },
     "reference/asList.mdx#4f08f112d7": {
         ref: "#3163",
@@ -989,14 +981,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/asList.mdx#95a4a5fd5e": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'al' has no prop 'latex'",
-    },
-    "reference/award.mdx#07f1e7ea1b": {
-        ref: "#2991",
-        reason: "cells-unknown-prop: component 'ans' has no prop 'numResponses'",
-    },
-    "reference/award.mdx#28dfaca525": {
-        ref: "#3761",
-        reason: "cells-unknown-prop: component 'aw1' has no prop 'creditAchieved'",
     },
     "reference/award.mdx#5563d3bef2": {
         ref: "#2993",
