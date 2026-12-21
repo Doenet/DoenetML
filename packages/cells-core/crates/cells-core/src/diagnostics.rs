@@ -269,6 +269,8 @@ impl Error {
             ExtendChoiceInputShuffleOrder { .. } => "doenet-e0059",
             // extend-award-or-choice
             ExtendAwardOrChoice { .. } => "doenet-e0078",
+            // extend-children-change-content
+            ExtendChildrenChangeContent { .. } => "doenet-e0057",
             // module-attribute-refers-to-itself
             ModuleAttributeReadsItself { .. } => "doenet-e0055",
             DuplicateName(_) => "cells-duplicate-name",

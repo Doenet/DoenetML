@@ -1774,10 +1774,9 @@ mod tests {
         let doc = load(document([
             el("testValue").name("v").attr("value", "5"),
             el("testShape").name("s").child(mac("v")).attr("b", "1"),
-            el("testShape")
-                .name("own")
-                .attr("extend", mac("s"))
-                .text("7"),
+            // A copy with children of its own (an extend may not have
+            // them: REFERENCES-1.9).
+            el("testShape").name("own").attr("copy", mac("s")).text("7"),
             el("testShape")
                 .name("theirs")
                 .attr("extend", mac("s"))

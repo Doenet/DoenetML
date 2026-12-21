@@ -674,8 +674,40 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         let scope = self.scope_for(nodes);
         let compare = self.p.compare_attrs(&[self.node()])?;
+        // An operator written with nothing on one side (`2+ = 3`) is likely
+        // a typo: a warning at the element (#3509, DIAGNOSTICS-2.2).
+        if let Some(text) = self.dangling_text(nodes) {
+            self.warn(
+                crate::compile::ir::expr::MISSING_OPERAND,
+                &crate::compile::ir::expr::missing_operand(&text),
+            );
+        }
         self.p
             .plan_condition_content(self.t, scope, nodes, compare, wiring)
+    }
+
+    /// The text of content `nodes`, when it has an operator written with
+    /// nothing on one side ([`dangling_operator`]): an element or a
+    /// reference among them stands for a term. None for text the
+    /// tokenizer does not read.
+    ///
+    /// [`dangling_operator`]: crate::compile::ir::expr::dangling_operator
+    fn dangling_text(&self, nodes: &[NodeId]) -> Option<String> {
+        use crate::compile::ir::expr::{Token, dangling_operator, tokenize};
+        use crate::dast::NodeKind;
+        let d = self.p.rd.dast;
+        let mut toks = Vec::new();
+        let mut text = String::new();
+        for &n in nodes {
+            if d.kind(n) == NodeKind::Text {
+                tokenize(d.str(n), &mut toks).ok()?;
+                text.push_str(d.str(n));
+            } else if matches!(d.kind(n), NodeKind::Element | NodeKind::Macro) {
+                toks.push(Token::Ident("x".into()));
+                text.push('…');
+            }
+        }
+        dangling_operator(&toks).then_some(text)
     }
 
     /// Content `nodes`, text and references, read as a list's children
