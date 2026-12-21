@@ -214,10 +214,19 @@ impl<'a> Planning<'a> {
                 .rd
                 .plan_ref(&mut self.ar, pt, scope, m)
                 .map(|p| self.rd.read_chosen_value(&mut self.ar, pt, p));
+            let written_here = origin.is_none();
             let planned = match origin {
                 Some((.., mut remap)) => planned.map(|p| remap.reference(&mut self.ar, p)),
                 None => planned,
             };
+            // A literal index past an end the DoenetML fixes names nothing
+            // in any state: an error where it is written (DIAGNOSTICS-2.7),
+            // as among a list's children.
+            if let Ok(p) = planned
+                && written_here
+            {
+                self.error_past_fixed_end(t, p);
+            }
             let plan = match planned {
                 Ok(p) => RefChildPlan::Ref(p),
                 // A reference that cannot be planned is boxed where it
@@ -257,7 +266,9 @@ impl<'a> Planning<'a> {
             self.plan_unlinked_clone(t, e, w, maps);
             return;
         }
-        let r = self.plan_elem_body(t, e);
+        let r = self
+            .plan_elem_body(t, e)
+            .and_then(|()| self.check_ports(t, e));
         // Boxed where it fails; what reads it reads the box.
         if let Err(error) = r {
             self.box_in_place(t, e, error);
@@ -391,6 +402,65 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// Element `e` planned with no more ports than one holds
+    /// ([`crate::limits::MAX_PORTS`]); else refused, naming the limit.
+    fn check_ports(&self, t: TemplateId, e: ElemId) -> Result<()> {
+        let n = self.tables[t.index()].plans[e.index()].props.len();
+        if n <= crate::limits::MAX_PORTS {
+            return Ok(());
+        }
+        Err(Error::TooLarge(format!(
+            "this <{}> needs {n} values to compute, more than the {} one element holds; split it into several (fewer cases, choices or conditions in each)",
+            self.rd.own_row(t, e).planned_as.tag(),
+            crate::limits::MAX_PORTS
+        )))
+    }
+
+    /// An `extend` written in the source, of a type whose value is made
+    /// from its content (math text, a value, a list's entries, notation),
+    /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
+    fn refuse_extend_children(&self, t: TemplateId, e: ElemId) -> Result<()> {
+        use crate::components::ChildrenKind;
+        let row = self.rd.own_row(t, e);
+        let ty = row.planned_as;
+        let (Some(p), false, CopyKind::Extend) = (row.extend, row.node.is_none(), row.copy) else {
+            return Ok(());
+        };
+        // An extend that names nothing extends nothing, and is planned
+        // from its own record (ADR 0073): its error is at the reference.
+        if row.cloned || matches!(self.ar.refs[p.index()].steps[..], [Step::Nothing]) {
+            return Ok(());
+        }
+        // A list written as its entries takes more in its extend, after
+        // the source's (REFERENCES-1.9); one made from its attributes (a
+        // `<sequence>`) does not.
+        let kind = ty.def().children.kind;
+        let d = self.rd.dast;
+        let written_list = crate::components::ComponentType::from_tag(d.str(row.node))
+            .is_some_and(|w| w.def().children.kind == ChildrenKind::List);
+        let makes_value = !written_list
+            && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
+                || ty.is_notation()
+                || (ty.list().is_some() && kind != ChildrenKind::List));
+        if !makes_value || ty.is_input() {
+            return Ok(());
+        }
+        // Text and references: an element child (a `<label>`) is read
+        // beside the value, not as it.
+        let written = d.children(row.node).iter().any(|&k| match d.kind(k) {
+            crate::dast::NodeKind::Text => !d.str(k).trim().is_empty(),
+            crate::dast::NodeKind::Macro => true,
+            crate::dast::NodeKind::Element | crate::dast::NodeKind::Other => false,
+        });
+        if !written {
+            return Ok(());
+        }
+        Err(Error::ExtendChildrenChangeContent {
+            referent: format!("${}", self.ar.ref_display(d, p)),
+            tag: d.str(row.node).to_string(),
+        })
+    }
+
     fn plan_elem_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).planned_as;
         // A document has one root, the `<document>` around everything;
@@ -403,6 +473,9 @@ impl<'a> Planning<'a> {
                 component_type.tag()
             )));
         }
+        // Content written inside an extend of a value would make another
+        // value: an error, and the element boxed (REFERENCES-1.9).
+        self.refuse_extend_children(t, e)?;
         // A shape over a repeat's points reads its source whether it is
         // written, an extend or a clone (ADR 0075).
         if component_type.def().machinery == Some(Machinery::OverIterations) {
