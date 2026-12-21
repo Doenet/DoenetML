@@ -36,7 +36,7 @@ items of a `<group>` multiply. `displayWithCommas` on a group puts commas betwee
 shown, and changes nothing else. A `<conditionalContent>` has no `displayWithCommas`.
 
 An `<m>`, `<me>` or `<md>` shows LaTeX and computes nothing, so a list there is shown as if its
-items were written there, with commas (spaces under `displayWithCommas="false"`), and is never
+items were written there, as a text there is (VALUES-2.7), with commas (spaces under `displayWithCommas="false"`), and is never
 judged as a type: `<m>$l + 1</m>` shows the items and then `+ 1`, with no diagnostic. An empty
 list shows nothing.
 
@@ -62,7 +62,7 @@ warning, until the cells core. The `<asList>` tag is gone: write `<group display
 **Why.** An author who repeats or gathers values means several values; one who writes a group
 means its content.
 
-**Related.** LISTS-2.1, LISTS-2.9, LISTS-1.7, PLACEMENT-1.1.
+**Related.** LISTS-2.1, LISTS-2.9, LISTS-1.7, PLACEMENT-1.1, VALUES-2.7.
 
 **Status.** Known violations: #2845 (`displayWithCommas` is not a name yet: it is an error, and
 `asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list).

@@ -461,9 +461,14 @@ steps:
 **Rule.** A text read as math is parsed in its own notation when that is known: `isLatex`
 written on the `<text>` (true or false), or a value that is LaTeX by where it comes from, such as
 a `.latex` property. Otherwise it is just characters, read as if written at that place: inside
-`<math format="latex">`, as LaTeX. Only a written `format` or `isLatex` counts, not a default. One
-text reference is one operand: in `<math>2$tt</math>` the text is parsed on its own. A write
-through the reference is stored in the notation it is read in.
+`<math format="latex">`, as LaTeX, and with the `splitSymbols` and `functionSymbols` of the math
+that reads it, its own or passed down to it (INHERITANCE-1.8). Only a written `format` or `isLatex`
+counts, not a default. One text reference is one operand: in `<math>2$tt</math>` the text is parsed
+on its own. A write through the reference is stored in the notation it is read in.
+
+An `<m>`, `<me>` or `<md>` shows LaTeX and parses nothing, so a text there goes into its LaTeX as
+its characters, raw, with nothing escaped: a text `x^2` shows as x squared, and `\text{$t}` shows
+the text's words upright. A list there: LISTS-1.1.
 
 **Examples.**
 | Written | Result |
@@ -473,14 +478,20 @@ through the reference is stored in the notation it is read in.
 | `<math name="mm">y/3</math><math>$mm.latex</math>` | the math is `y/3` |
 | `<text name="tt">x+1</text><math>2$tt</math>` | the math is `2 (x + 1)` |
 | `<textInput name="ti"/><math>$ti</math>` | type `a/b` in `ti`: the math is `a/b`. Type `\frac{a}{b}`: `＿` |
+| `<text name="t">abc</text><math splitSymbols="false">$t</math>` | the math is the one symbol `abc` |
+| `<text name="t">h(x)</text><math functionSymbols="h">$t</math>` | the math is `h` applied to `x`, `h(x)` |
+| `<text name="t">x^2</text><m>$t</m>` | the LaTeX is `x^2`: shows x squared |
+| `<text name="t">two words</text><m>\text{$t}</m>` | the LaTeX is `\text{two words}`: shows the words upright |
 
 **Why.** Notation decides the value itself, unlike a display setting; keeping the source's
 notation means a value read and written back through the reference round-trips.
 
-**Related.** VALUES-1.1, ATTRIBUTES-2.4.
+**Related.** VALUES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.8, LISTS-1.1.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
-plain text).
+plain text); #4048 (cells: a text in an `<m>`, `<me>` or `<md>` is wrapped in `\text{}`); #4049
+(both cores: a math's `splitSymbols` and `functionSymbols` don't apply to a text it reads). The
+second changes what 0.7 documents show; its migration note is in #2457.
 
 **Cases.**
 
@@ -550,6 +561,76 @@ steps:
 name: one text reference is one operand
 doenetML: <text name="tt">x+1</text><math>2$tt</math>
 expect: { shows: x+1 2 (x + 1) }
+```
+
+```yaml case
+name: a math with splitSymbols="false" reads a text as one symbol
+doenetML: <setup><text name="t">abc</text></setup><p><math name="m" splitSymbols="false">$t</math> <math simplify>$m/a</math></p>
+expect: { shows: "\\operatorname{abc} \\frac{\\operatorname{abc}}{a}" }
+expectedFailures:
+    js:
+        ref: "#4049"
+        reason: "the text is split into the symbols a, b and c: a b c, and $m/a is b c"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4049"
+        reason: "the text is split into the symbols a, b and c: a b c, and $m/a is b c"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a math's functionSymbols apply to a text it reads
+doenetML: <setup><text name="t">h(x)</text></setup><p><math name="m" functionSymbols="h">$t</math></p>
+expect: { shows: h(x) }
+expectedFailures:
+    js:
+        ref: "#4049"
+        reason: "h is read as a variable, not a function: h x"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4049"
+        reason: "h is read as a variable, not a function: h x"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a text in an m goes into its LaTeX raw
+doenetML: <setup><text name="t">x^2</text></setup><p><m>$t</m></p>
+expect: { shows: x^2 }
+expectedFailures:
+    cells:
+        ref: "#4048"
+        reason: "the text is wrapped in \\text{}: \\text{x^2}"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a text of letters in an m is not wrapped as words
+doenetML: <setup><text name="t">abc</text></setup><p><m>$t</m></p>
+expect: { shows: abc }
+expectedFailures:
+    cells:
+        ref: "#4048"
+        reason: "the text is wrapped in \\text{}: \\text{abc}"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a text written in \text{} in an m shows as words
+doenetML: <setup><text name="t">two words</text></setup><p><m>\text{$t}</m></p>
+expect: { shows: "\\text{two words}" }
+expectedFailures:
+    cells:
+        ref: "#4048"
+        reason: "the text is wrapped in a second \\text{}: \\text{ \\text{two words} }"
+        fails:
+            - "after the load: shows"
 ```
 
 ---
