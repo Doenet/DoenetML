@@ -2,6 +2,7 @@ import React from "react";
 import { BasicComponent } from "../types";
 import { useClickTarget } from "./_click-target";
 import { doenetImageUrl } from "../../host";
+import { useAppStore } from "../../state/hooks";
 import "./media.css";
 
 /** What an image and a video are laid out by in the flow (ADR 0078). */
@@ -71,11 +72,12 @@ function MediaBox({
 export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
     const props = node.data.props;
     const click = useClickTarget("image", node.data.id, props.clickTarget);
+    const store = useAppStore();
     if (props.hidden) return null;
     // As `DoenetViewer`'s `getUrlForImage`: a `doenet:` source names an
     // image of the host's media library, or, in another form, nothing.
     const url = props.imageId
-        ? doenetImageUrl(props.imageId)
+        ? doenetImageUrl(store.instance?.host, props.imageId)
         : /^\s*doenet:/i.test(props.source ?? "")
           ? ""
           : props.source;

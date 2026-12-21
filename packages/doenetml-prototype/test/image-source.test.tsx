@@ -13,10 +13,10 @@ import { resolve } from "node:path";
 import { Provider } from "react-redux";
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
-import { getHost, setHost } from "../src/host";
+import { defaultHost } from "../src/host";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -31,7 +31,6 @@ beforeAll(async () => {
 
 let container: HTMLDivElement;
 let root: Root;
-const original = getHost();
 beforeEach(() => {
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -40,10 +39,12 @@ beforeEach(() => {
 afterEach(() => {
     act(() => root.unmount());
     container.remove();
-    setHost(original);
 });
 
-async function open(source: string) {
+async function open(source: string, doenetImagesUrl?: string) {
+    const store = createDoenetStore({
+        host: { ...defaultHost, doenetImagesUrl },
+    });
     const bridge = await loadCellsDocument(
         normalizeDocumentDast(lezerToDast(source)),
     );
@@ -80,8 +81,7 @@ test("a doenet: source is an image of Doenet's media library", async () => {
 });
 
 test("the host's doenetImagesUrl serves the media library", async () => {
-    setHost({ ...original, doenetImagesUrl: "https://media.example.org/" });
-    await open(SOURCE);
+    await open(SOURCE, "https://media.example.org/");
     expect(container.querySelector("img#lib")?.getAttribute("src")).toBe(
         "https://media.example.org/abc123",
     );

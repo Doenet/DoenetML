@@ -14,13 +14,9 @@ import * as JSG from "jsxgraph";
 import { Provider } from "react-redux";
 import { MathJaxContext } from "better-react-mathjax";
 import { PageViewer } from "../../../doenetml-prototype/src/viewer/page-viewer";
-import { store } from "../../../doenetml-prototype/src/state/store";
+import { createDoenetStore } from "../../../doenetml-prototype/src/state/store";
 import { defaultFlags } from "../../../doenetml-prototype/src/DoenetML";
-import {
-    coreThunks,
-    getWorker,
-    workerCache,
-} from "../../../doenetml-prototype/src/state/redux-slices/core/thunks";
+import { coreThunks } from "../../../doenetml-prototype/src/state/redux-slices/core/thunks";
 import { useAppSelector } from "../../../doenetml-prototype/src/state/hooks";
 import { numberFromSerializedAst } from "../../../doenetml-prototype/src/utils/math/math-expression-utils";
 import type { Remote } from "comlink";
@@ -29,6 +25,8 @@ import type { CellsSession } from "../../../doenetml-worker/src/cells/session";
 type CellsTimings = NonNullable<ReturnType<CellsSession["timings"]>>;
 
 const root = createRoot(document.getElementById("root")!);
+/** The viewer's store; its worker is `store.instance.worker`. */
+const store = createDoenetStore();
 /** The core behind the viewer: the Rust core, the cells core, or the
  * JavaScript core. */
 const requested = new URLSearchParams(location.search).get("core");
@@ -38,7 +36,7 @@ const coreType =
  * whose worker does not time its work. */
 async function cellsTimings(): Promise<CellsTimings | null> {
     if (coreType !== "cells") return null;
-    const worker = getWorker(store.getState()) as unknown as Remote<{
+    const worker = store.instance.worker as unknown as Remote<{
         cellsTimings(): CellsTimings | null;
     }>;
     return worker.cellsTimings();
@@ -98,22 +96,20 @@ const timed = new WeakSet<object>();
 
 /** Time every action the viewer sends its worker, once per worker. */
 function timeDispatches() {
-    for (const entry of workerCache) {
-        if (!entry || timed.has(entry.worker)) continue;
-        const worker = entry.worker;
-        entry.worker = new Proxy(worker, {
-            get(target, key) {
-                if (key !== "dispatchAction") return (target as any)[key];
-                return async (action: unknown) => {
-                    const sent = performance.now();
-                    const answer = await target.dispatchAction(action as any);
-                    dispatches.push({ sent, received: performance.now() });
-                    return answer;
-                };
-            },
-        });
-        timed.add(entry.worker);
-    }
+    const worker = store.instance.worker;
+    if (!worker || timed.has(worker)) return;
+    store.instance.worker = new Proxy(worker, {
+        get(target, key) {
+            if (key !== "dispatchAction") return (target as any)[key];
+            return async (action: unknown) => {
+                const sent = performance.now();
+                const answer = await target.dispatchAction(action as any);
+                dispatches.push({ sent, received: performance.now() });
+                return answer;
+            };
+        },
+    });
+    timed.add(store.instance.worker);
 }
 
 /** A render that throws ends the load with its message instead of a blank page. */
@@ -210,7 +206,7 @@ const rust = {
             return { type: "flatPathPart", name: m[1], index };
         });
         try {
-            const r = await getWorker(store.getState())!.resolvePath({
+            const r = await store.instance.worker!.resolvePath({
                 path: { path } as any,
                 origin,
                 skipParentSearch: false,
