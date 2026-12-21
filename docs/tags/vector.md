@@ -1888,16 +1888,6 @@ expect:
         a: { style: { lineWidth: 4, lineStyle: solid } }
         b: { style: { lineWidth: 1, lineStyle: dashed } }
         c: { style: { lineStyle: dotted } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a vector's style isn't sent to the renderer"
-        fails:
-            - 'after the load: renders a: style.lineWidth'
-            - 'after the load: renders a: style.lineStyle'
-            - 'after the load: renders b: style.lineWidth'
-            - 'after the load: renders b: style.lineStyle'
-            - 'after the load: renders c: style.lineStyle'
 ```
 
 ```yaml case
@@ -1919,21 +1909,4 @@ expect:
                 labelColor: "#D4042D"
                 labelColorDarkMode: "#FF7A7A"
         c: { style: { lineColor: "#D4042D", labelColor: "#D4042D", labelColorDarkMode: "#F1466A" } }
-expectedFailures:
-    cells:
-        ref: "#3292, #2985"
-        reason: "a vector's style isn't sent to the renderer, and applyStyleToLabel is refused"
-        fails:
-            - 'after the load: renders a: style.lineColor is not sent'
-            - 'after the load: renders a: style.lineColorDarkMode is not sent'
-            - 'after the load: renders a: style.lineOpacity is not sent'
-            - 'after the load: renders b: style.lineColor is not sent'
-            - 'after the load: renders b: style.lineColorDarkMode is not sent'
-            - 'after the load: renders b: style.lineOpacity is not sent'
-            - 'after the load: renders b: style.labelColor is not sent'
-            - 'after the load: renders b: style.labelColorDarkMode is not sent'
-            - 'after the load: renders c: style.lineColor is not sent'
-            - 'after the load: renders c: style.labelColor is not sent'
-            - 'after the load: renders c: style.labelColorDarkMode is not sent'
-            - 'after the load: unexpected error cells-unsupported-attribute at'
 ```

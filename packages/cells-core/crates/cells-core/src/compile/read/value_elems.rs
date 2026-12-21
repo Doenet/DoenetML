@@ -188,13 +188,39 @@ impl SourceReader<'_> {
         let tag = self.dast.str(n);
         match self.value_elem(t, n) {
             Some(x) => Ok(self.plan_value_elem(ar, x, n)),
-            None if ComponentType::from_tag(tag).is_some_and(ComponentType::is_input) => {
-                Err(Error::Unsupported(format!(
-                    "a <{tag}> written where a value is read: an input is shown where it is written, never read as its value; write it outside with a name, and its reference here (REFERENCES-1.11)"
-                )))
-            }
+            // An input stands for no value: an error at the input, and
+            // what is read there is missing (REFERENCES-1.11, DIAGNOSTICS-2.5).
+            None if self.report_input_in_value(ar, n) => Ok(ar.push_ref(RefPlan {
+                hops: 0,
+                steps: vec![Step::Nothing],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("<{tag}>").into()),
+                node: n,
+            })),
             None => Err(Error::Unsupported(format!("a <{tag}> inside {context}"))),
         }
+    }
+
+    /// When element `n`, written where a value is read, is an input, which
+    /// stands for no value: `doenet-e0100` at it, naming the tag it is
+    /// written in (REFERENCES-1.11), and true.
+    pub(in crate::compile) fn report_input_in_value(&self, ar: &mut Arenas, n: NodeId) -> bool {
+        let d = self.dast;
+        let Some(input) = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input()) else {
+            return false;
+        };
+        let parent = NodeId::below(d.len())
+            .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&n))
+            .map_or("", |p| d.str(p));
+        ar.error_at(
+            n,
+            &Error::InputNotShown {
+                input: input.tag().into(),
+                tag: parent.into(),
+            },
+        );
+        true
     }
 
     /// Whether node `n` (a `$ref`, or an element in a value position)

@@ -17,12 +17,14 @@ export type { CellsCoreHandle } from "./handle";
 /**
  * `createDocument`'s options with the internal one: `prune: false` makes a
  * document that renders compute every property too, as the cells
- * `HeadlessCore` reads both (`../headless.ts`). It is not the API's.
+ * `HeadlessCore` reads both (`doenetml-worker/src/cells/headless.ts`). It
+ * is not the API's.
  */
 export type CreateDocumentOptions = { render?: boolean; prune?: boolean };
 
 /** Where the cells core's WebAssembly comes from: its bytes or a compiled
- * module; left out, it is fetched from beside the script. */
+ * module; left out, the file beside the binding's glue
+ * (`cells_wasm_bg.wasm`). The cells worker finds it beside its own script. */
 export type LoadCoreOptions = {
     wasm?: BufferSource | WebAssembly.Module;
 };

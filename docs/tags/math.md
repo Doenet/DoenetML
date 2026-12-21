@@ -621,13 +621,6 @@ expectedFailures:
             - 'after the load: no warning at "<math>x^() + /2</math>"'
             - 'after the load: no warning at "<math>2+2+</math>"'
             - 'after the load: no warning at "<math displayBlanks=\"false\">x^() + /2</math>"'
-    cells:
-        ref: "#3509"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<math>x^() + /2</math>"'
-            - 'after the load: no warning at "<math>2+2+</math>"'
-            - 'after the load: no warning at "<math displayBlanks=\"false\">x^() + /2</math>"'
 ```
 
 ```yaml case
@@ -654,14 +647,9 @@ expectedFailures:
             - 'after the load: no warning at "<math>x+y+</math>"'
     cells:
         ref: "#3490"
-        reason: "x+ is read as one symbol, \\operatorname{x+}; and no warning for a missing operand (#3509)"
+        reason: "x+ is read as one symbol, \\operatorname{x+}"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<math>x+</math>"'
-            - 'after the load: no warning at "<math>2+</math>"'
-            - 'after the load: no warning at "<math>x-</math>"'
-            - 'after the load: no warning at "<math>2x+</math>"'
-            - 'after the load: no warning at "<math>x+y+</math>"'
 ```
 
 ```yaml case
@@ -688,12 +676,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
             - 'after step 1 (setBoolean): no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
-    cells:
-        ref: "#3509"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
-            - 'after step 1 (setBoolean): no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
 ```
 
 ```yaml case
@@ -706,11 +688,6 @@ expect:
         - { level: warning, marks: <math>8/</math> }
 expectedFailures:
     js:
-        ref: "#3509"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<math>8/</math>"'
-    cells:
         ref: "#3509"
         reason: "no warning"
         fails:

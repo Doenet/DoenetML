@@ -793,7 +793,8 @@ mod tests {
     fn own_children_keep_their_state() {
         let mut doc = load(document([
             el("testShape").name("s").text("1"),
-            el("testShape").name("d").attr("extend", mac("s")).text("7"),
+            // A copy: an extend may not have children (REFERENCES-1.9).
+            el("testShape").name("d").attr("copy", mac("s")).text("7"),
         ]))
         .unwrap();
         assert_eq!((value(&doc, "d.a"), value(&doc, "s.a")), (7.0, 1.0));

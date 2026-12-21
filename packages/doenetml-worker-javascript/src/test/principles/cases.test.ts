@@ -5,7 +5,7 @@
  * through the core-neutral `HeadlessCore` interface (`@doenet/utils`): the
  * JavaScript core (`createJavascriptHeadlessCoreFactory`) and the cells
  * core, run through the core API (`createCellsApiHeadlessCoreFactory`,
- * `packages/doenetml-core/src/headless.ts`; `../utils/headless-cores.ts`).
+ * `packages/doenetml-worker/src/cells/headless.ts`; `../utils/headless-cores.ts`).
  * One test per case and core, tagged with the case's principles.
  *
  * The format, and what `shows` is, are in `docs/principles/README.md`

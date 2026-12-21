@@ -278,6 +278,13 @@ This is tracked in #3352.
 
 ## 4. Porting families, in order
 
+A ported case that fails on the prototype for a recorded reason is a **known failure**:
+`knownFailure(issue, reason, title, fn)` in `test-cypress/cypress/e2e/prototype/prototype.js`. It
+runs, passes while it fails, and fails once it passes, so a fix must turn it back into an `it`,
+as a spec case's `expectedFailures: cells:` marker works. Its title names the issue. Where only
+one step of an original case fails, that step is a known failure of its own and the rest stays
+an `it`.
+
 Estimates count ported tests after dropping the state-variable-only assertions and the
 reload/host cases, which move to family 7.
 
@@ -312,6 +319,11 @@ reload/host cases, which move to family 7.
      - `tagSpecific/fractioninput.cy.js`: the check-work case, if it was not done in family 1
      - `tagSpecific/codeeditor.cy.js`: later, once the prototype code editor is ready (about 6)
    - Needs contract item 4 (inputs an answer creates for itself).
+   - **Ported** in `prototype/answerTag.cy.js`: attempts and disable after correct for each
+     kind of input, choices inline and in a block, submit labels, credit by attempt, and a
+     press after validation. In `prototype/problemTag.cy.js`: section-, document- and outer
+     section-wide check work, its attempts and its submit labels. Auto submit and the labels
+     without correctness are host flags (family 7).
 3. **Keyboard, focus and choice controls**, about 75 tests.
    - **Started** in `test-cypress/cypress/e2e/prototype/hintTag.cy.js`: hints with and
      without a title (the hint's heading draws its title, sent as a section's is). The copied
@@ -328,12 +340,17 @@ reload/host cases, which move to family 7.
      - `tagSpecific/matching.cy.js`, 16
    - The virtual keyboard specs (`virtualKeyboardClosedFocus.cy.js` 4 and
      `mathInputSystemKeyboard.cy.js` 2) follow once the prototype has a virtual keyboard.
+   - **Ported** in `prototype/choiceInputTag.cy.js`: `tagSpecific/choiceinput.cy.js` but the
+     menu placement cases (layout, family 6) and the non-inline focus case.
 4. **Sliders and graph controls (drag)**, about 60 tests.
    - Specs:
      - `tagSpecific/slider.cy.js`, 9
      - `tagSpecific/graphicControls.cy.js`, about 45
      - `tagSpecific/subsetofrealsinput.cy.js`, 1 (number-line click)
      - `accessibility/graphControlsAccessibility.cy.js`, 1
+   - **Ported** in `prototype/sliderTag.cy.js`: `tagSpecific/slider.cy.js` but its width case
+     (family 6). The prototype's slider is a native range input whose value is the slider's
+     value, not its index.
    - Add a few new **real pointer drags of JSXGraph points**, because no existing spec covers
      them: the graph specs move objects with `win.callAction1`, not the pointer.
 5. **Accessibility (axe and aria)**, about 100 tests.
