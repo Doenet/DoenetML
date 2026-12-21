@@ -141,6 +141,10 @@ const BLOCK_TAGS: &[&str] = &[
     "ul",
     "ol",
     "tabular",
+    // A table's row and cell sit in no list: a repeat making them draws no
+    // commas between them (LISTS-2.1, #3977).
+    "row",
+    "cell",
     "spreadsheet",
     "sideBySide",
     "stack",
