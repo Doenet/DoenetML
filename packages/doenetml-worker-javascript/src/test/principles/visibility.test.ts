@@ -3,7 +3,7 @@
  * answer information. Each principle case and docs example is loaded on the
  * cells core with every display flag off (no correctness, no feedback, no
  * hints, no solutions), its steps are run, and the flat DAST and every diff
- * the bridge sends are read.
+ * the core API's document sends are read.
  *
  * - **Markers.** Before the load, the text under the source's answer-only
  *   tags becomes a unique marker: what a `<solution>`, a `<givenAnswer>`
@@ -40,14 +40,12 @@ import {
     type DastNodes,
     type DastRoot,
 } from "@doenet/parser";
-import {
-    initCellsCore,
-    loadCellsDocument,
-} from "../../../../doenetml-worker/src/cells/loadCellsCore";
+import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
+import type { CellsDocument } from "../../../../doenetml-core/src/cells/document";
 import {
     CellsBridge,
     type DisplayFlags,
-} from "../../../../doenetml-worker/src/cells/bridge";
+} from "../../../../doenetml-core/src/cells/bridge/bridge";
 import { readCaseFiles, type Step } from "./specCases";
 import { placesChosenIn, stepActions } from "./runCase";
 import {
@@ -249,12 +247,34 @@ type Source = {
     variant?: number;
 };
 
-async function loadUnder(dast: DastRoot, variant?: number) {
-    const bridge = await loadCellsDocument(normalizeDocumentDast(dast), {
-        variant,
+let core: DoenetCore;
+
+/** `dast` loaded through the core API under the exam flags, as its bridge
+ * with the document's flat DAST (`flatDast`) and its renderer actions
+ * (`dispatch`, the call's diff as `payload`), as a viewer is sent them. */
+async function loadUnder(dast: DastRoot, variant?: number): Promise<any> {
+    const doc = core.createDocument() as unknown as CellsDocument;
+    const loaded = doc._loadDast(normalizeDocumentDast(dast), {
+        source: "",
+        flags: EXAM,
+        ...(variant !== undefined ? { variantIndex: variant } : {}),
     });
-    bridge.display = EXAM;
-    return bridge;
+    if (!loaded.ok) throw Error("not loaded");
+    return Object.assign(doc._bridge!, {
+        doc,
+        flatDast() {
+            const root = doc.getFlatDast();
+            const elements: any[] = [];
+            for (const [id, e] of Object.entries(root.elements)) {
+                elements[Number(id)] = e;
+            }
+            return { children: root.children, elements };
+        },
+        dispatch(action: any) {
+            const result = doc._rendererAction(action);
+            return { payload: result.diff?.elements ?? {} };
+        },
+    });
 }
 
 /** How many sources `leaks` loaded with something marked. */
@@ -266,7 +286,7 @@ async function leaks(source: Source): Promise<string[]> {
     const dast = lezerToDast(source.doenetML);
     const marks = mark(dast);
     if (marks.never.size === 0 && marks.groups.length === 0) return [];
-    let bridge: CellsBridge;
+    let bridge: any;
     try {
         bridge = await loadUnder(dast, source.variant);
     } catch {
@@ -325,7 +345,7 @@ async function leaks(source: Source): Promise<string[]> {
             );
         }
     } finally {
-        bridge.core.free();
+        bridge.doc.dispose();
     }
     return [...new Set(out)];
 }
@@ -404,22 +424,65 @@ function reverseShuffled(dast: DastRoot): boolean {
     return any;
 }
 
+/** `dast` with each shuffled choice input and Parsons problem renamed
+ * (`name` + `suffix`, or `suffix` alone): a shuffle is seeded from where
+ * it stands, its name among it, so a renamed one shuffles afresh. */
+function renameShuffled(dast: DastRoot, suffix: string): DastRoot {
+    const visit = (node: DastNodes) => {
+        if (!isElement(node)) return;
+        if (node.name === "choiceInput" || node.name === "parsons") {
+            const attrs = node.attributes as Record<string, any>;
+            const name = attrText(node, "name") ?? "";
+            attrs.name = {
+                type: "attribute",
+                name: "name",
+                children: [{ type: "text", value: `${name}${suffix}` }],
+            };
+        }
+        for (const c of node.children) visit(c as DastNodes);
+    };
+    for (const c of dast.children) visit(c as DastNodes);
+    return dast;
+}
+
 /** Whether the order `source`'s author wrote its shuffled choices or
  * blocks in can be read off what is sent: whether reversing it in the
- * source reverses what is sent. `undefined` when it has none to check. */
+ * source reverses what is sent. `undefined` when it has none to check.
+ * A shuffle that happened to keep, or reverse, the order it was given
+ * reverses with it too, so an order that seems recoverable is checked
+ * again with the shuffled widgets renamed, each a shuffle of its own: an
+ * order sent as written is recoverable under every one. */
 async function orderRecoverable(source: Source): Promise<boolean | undefined> {
-    const reversedDast = lezerToDast(source.doenetML);
+    const first = await orderRecoverableAs(source, undefined);
+    if (first !== true) return first;
+    for (const suffix of ["Ⅱ", "Ⅲ"]) {
+        if ((await orderRecoverableAs(source, suffix)) === false) return false;
+    }
+    return true;
+}
+
+/** `orderRecoverable` for `source` as written, or with its shuffled
+ * widgets renamed (`renameShuffled`). */
+async function orderRecoverableAs(
+    source: Source,
+    suffix: string | undefined,
+): Promise<boolean | undefined> {
+    const parse = () => {
+        const dast = lezerToDast(source.doenetML);
+        return suffix === undefined ? dast : renameShuffled(dast, suffix);
+    };
+    const reversedDast = parse();
     if (!reverseShuffled(reversedDast)) return undefined;
-    let a: CellsBridge, b: CellsBridge;
+    let a: any, b: any;
     try {
-        a = await loadUnder(lezerToDast(source.doenetML), source.variant);
+        a = await loadUnder(parse(), source.variant);
     } catch {
         return undefined;
     }
     try {
         b = await loadUnder(reversedDast, source.variant);
     } catch {
-        a.core.free();
+        a.doc.dispose();
         return undefined;
     }
     try {
@@ -446,8 +509,8 @@ async function orderRecoverable(source: Source): Promise<boolean | undefined> {
         }
         return checked ? false : undefined;
     } finally {
-        a.core.free();
-        b.core.free();
+        a.doc.dispose();
+        b.doc.dispose();
     }
 }
 
@@ -468,14 +531,14 @@ const SOURCES: Source[] = [
 beforeAll(async () => {
     // As a viewer runs it: the development checks off.
     CellsBridge.strict = false;
-    await initCellsCore(
-        fs.readFileSync(
+    core = await loadCore({
+        wasm: fs.readFileSync(
             path.resolve(
                 import.meta.dirname,
                 "../../../../cells-core/pkg/cells_wasm_bg.wasm",
             ),
         ),
-    );
+    });
 });
 
 describe("what a viewer is sent under exam flags (#3307)", () => {

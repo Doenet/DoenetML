@@ -1,51 +1,45 @@
 /**
  * The cells core's document behind the core API (ADR 0120, migration step 3).
  *
- * It is today's cells bridge and the document parts of the cells worker's
- * session, behind synchronous calls that each return a `CallResult`. The
- * bridge, the loader, the diagnostics, the words and the saved state are
- * imported from `doenetml-worker/src/cells`, never copied, until the
- * cut-over moves them here (ADR 0120, "While both exist").
+ * It is the cells bridge (`./bridge/`: the table, the loader, the
+ * diagnostics, the words and the saved state) and the document parts of the
+ * cells worker's session, behind synchronous calls that each return a
+ * `CallResult`. The cells worker (`doenetml-worker/src/cells`) is a consumer
+ * of it.
  *
  * It has the load, the reads, the state, the host's calls, property
  * requests with `writable`, the verbs, credit and time (`setTime`).
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
-import { savedStateMismatch } from "@doenet/utils/saved-state";
-// The flags' source alone: the package's index brings a math engine, which
-// the cells worker, which takes this document, must not carry.
-import { defaultFlags } from "../../../utils/src/flags/flags";
-import type { DiagnosticRecord as UtilsDiagnosticRecord } from "@doenet/utils";
-import { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
-import { cellsDiagnosticRecords } from "../../../doenetml-worker/src/cells/diagnostics";
+import { savedStateMismatch } from "./bridge/savedState";
+import { CellsBridge } from "./bridge/bridge";
+import { parseView } from "./bridge/viewJson";
+import { cellsDiagnosticRecords } from "./bridge/diagnostics";
 import {
     loadCellsDocumentNow,
     type CellsLoadOptions,
-} from "../../../doenetml-worker/src/cells/loadCellsCore";
+} from "./bridge/loadCellsCore";
 import {
     propertiesOf,
     readProperty,
     type PropertyType,
-} from "../../../doenetml-worker/src/cells/properties";
+} from "./bridge/properties";
 import {
     answerNumbers,
     submissionCounts,
     submittedEvents,
-} from "../../../doenetml-worker/src/cells/events";
+} from "./bridge/events";
 import {
     referenceSites,
     showReference as showSite,
     type ReferenceSites,
-} from "../../../doenetml-worker/src/cells/showReference";
-import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
-import {
-    boundToNumber,
-    parseTypedLatex,
-} from "../../../doenetml-worker/src/cells/actions";
-import { NONE } from "../../../doenetml-worker/src/cells/table";
-import { resolveRendererAction } from "../../../doenetml-worker/src/cells/actions";
-import { cellsWords } from "../../../doenetml-worker/src/cells/words";
+} from "./bridge/showReference";
+import { stateReport } from "./bridge/stateReport";
+import { boundToNumber, parseTypedLatex } from "./bridge/actions";
+import { NONE } from "./bridge/table";
+import { resolveRendererAction } from "./bridge/actions";
+import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
     AnswerChange,
@@ -79,8 +73,11 @@ import type {
 import type { CellsCoreHandle } from "./handle";
 
 /** The flags a document loads with when its input sets none: the viewer's
- * defaults, so every consumer loads alike. */
-const DEFAULT_FLAGS: Required<
+ * defaults (`defaultFlags` of `@doenet/utils`), so every consumer loads
+ * alike. They are written out here, as the API depends on cells-core and
+ * the parser alone; a test of the worker's (`flags.test.ts`) holds them
+ * equal. */
+export const DEFAULT_FLAGS: Required<
     Pick<
         Flags,
         | "showCorrectness"
@@ -90,11 +87,11 @@ const DEFAULT_FLAGS: Required<
         | "readOnly"
     >
 > = {
-    showCorrectness: defaultFlags.showCorrectness,
-    showFeedback: defaultFlags.showFeedback,
-    showHints: defaultFlags.showHints,
-    solutionDisplayMode: defaultFlags.solutionDisplayMode,
-    readOnly: defaultFlags.readOnly,
+    showCorrectness: true,
+    showFeedback: true,
+    showHints: true,
+    solutionDisplayMode: "button",
+    readOnly: false,
 };
 
 /** Source text as the viewer parses it: normalized, with each external
@@ -146,23 +143,6 @@ const CLICKED = new Set(["point", "text", "number", "label", "image"]);
 /** The types whose `open` only `revealSolution` sets: a request may close
  * them, never open them. */
 const SOLUTIONS = new Set(["solution", "givenAnswer"]);
-
-/** An element as the cells bridge sends it: what `showReference` builds
- * of a reference site (#3409), compiled apart from the document. */
-type BridgeElement =
-    | {
-          type: "element";
-          name: string;
-          children: FlatDastContent[];
-          data: { id: number; props?: Record<string, unknown> };
-      }
-    | {
-          type: "error";
-          message: string;
-          error_type?: "error" | "warning";
-          children?: FlatDastContent[];
-          data: { id: number };
-      };
 
 /** A call refused before it reached the core, with why. */
 function refused(message: string): CallResult {
@@ -719,6 +699,8 @@ export class CellsDocument implements DoenetDocument {
                     return;
                 case "request":
                 case "points": {
+                    if (CellsBridge.strict)
+                        bridge._checkInteractive(effect.pairs);
                     const cells = Uint32Array.from(effect.pairs, (p) => p[0]);
                     const values = Float64Array.from(effect.pairs, (p) => p[1]);
                     changed =
@@ -909,19 +891,8 @@ export class CellsDocument implements DoenetDocument {
             },
             this._parseText(),
         );
-        const elements: Record<ComponentIdx, FlatDastElement> = {};
-        shown.flatDast.elements.forEach((element, id) => {
-            if (element) {
-                elements[id] = toApiElement(
-                    element as unknown as BridgeElement,
-                );
-            }
-        });
         return {
-            flatDast: {
-                children: shown.flatDast.children as FlatDastContent[],
-                elements,
-            },
+            flatDast: shown.flatDast,
             value: shown.value,
             diagnostics:
                 shown.diagnostics as unknown as ReferenceShown["diagnostics"],
@@ -1244,7 +1215,7 @@ export class CellsDocument implements DoenetDocument {
         if (!this._render) throw new NotRenderedError();
         const json = bridge.core.view_flat_dast_json();
         if (!json) throw Error("The core's view is not enabled.");
-        return JSON.parse(json) as FlatDastRoot;
+        return parseView(json) as FlatDastRoot;
     }
 
     /** `e` with the props a request may change, which the core's view
@@ -1545,7 +1516,7 @@ export class CellsDocument implements DoenetDocument {
         if (this._wholeDiff) return this._wholeElementsDiff(bridge);
         const json = bridge.core.view_take_diff_json();
         const diff: FlatDastDiff = json
-            ? (JSON.parse(json) as FlatDastDiff)
+            ? (parseView(json) as FlatDastDiff)
             : { elements: {} };
         if (diff.root) {
             const root = JSON.stringify(diff.root);
@@ -1618,7 +1589,7 @@ export class CellsDocument implements DoenetDocument {
             ],
             this._dast,
             this._source,
-        ).map(toApiDiagnostic);
+        );
     }
 
     _loaded(): CellsBridge {
@@ -1860,47 +1831,6 @@ function latexOf(value: unknown): string | undefined {
     const keys = Object.keys(value);
     const { latex } = value as { latex?: unknown };
     return keys.length === 1 && typeof latex === "string" ? latex : undefined;
-}
-
-/** An element as the API returns it: the bridge's, with no `attributes`
- * (always empty), its `writable` props set by the document. */
-function toApiElement(element: BridgeElement): FlatDastElement {
-    if (element.type === "error") {
-        return {
-            type: "error",
-            message: element.message,
-            ...(element.error_type ? { error_type: element.error_type } : {}),
-            ...(element.children && element.children.length > 0
-                ? { children: element.children }
-                : {}),
-            data: { id: element.data.id },
-        };
-    }
-    return {
-        type: "element",
-        name: element.name,
-        children: element.children,
-        data: {
-            id: element.data.id,
-            // The bridge's interim html id (#3354), until step 5 sends the
-            // core's own (ADR 0120).
-            ...(htmlIdOf(element) !== undefined
-                ? { htmlId: htmlIdOf(element) }
-                : {}),
-            props: element.data.props ?? {},
-            writable: [],
-        },
-    };
-}
-
-/** The html id the bridge gave an element, if any. */
-function htmlIdOf(element: BridgeElement): string | undefined {
-    return (element.data as { htmlId?: string }).htmlId;
-}
-
-/** A `@doenet/utils` record as the API's: the same fields. */
-function toApiDiagnostic(record: UtilsDiagnosticRecord): DiagnosticRecord {
-    return record as unknown as DiagnosticRecord;
 }
 
 function stripUndefined<T extends object>(o: T): Partial<T> {

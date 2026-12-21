@@ -183,13 +183,15 @@ pub(crate) fn compile(
             };
             tpl.checked = Checked { attrs, picks, kept };
         }
-        Ok(found.warnings)
+        Ok((found.warnings, found.written_maths))
     })?;
+    let (warnings, written_maths) = warnings;
     // The check's warnings are the document's: no build finds one the
     // check did not (ADR 0014). With them, the lint findings,
     // the boxes' errors and the planners' warnings, which the loop added.
     let _s = crate::trace::span("diagnostics");
     list.extend(warnings);
+    blanks_written_to_are_infos(&dast, &mut list, &written_maths);
     crate::diagnostics::sort(&mut list);
     // What a reference site causes is the site's, not the document's.
     let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
@@ -216,6 +218,28 @@ pub(crate) fn compile(
     })
 }
 
+/// A blank written in a `<math>` an input or an action writes to is an
+/// info, not a warning: the value can change (DIAGNOSTICS-2.2, #3509). So
+/// is one at a `<number>` whose content is such a math.
+fn blanks_written_to_are_infos(dast: &Dast, list: &mut [Diagnostic], written: &HashSet<NodeId>) {
+    if written.is_empty() {
+        return;
+    }
+    for d in list {
+        let Some(node) = d.node else { continue };
+        let at_written = match d.code {
+            crate::compile::ir::expr::MISSING_OPERAND => written.contains(&node),
+            crate::compile::ir::expr::NUMBER_OF_BLANK => {
+                dast.children(node).iter().any(|k| written.contains(k))
+            }
+            _ => false,
+        };
+        if at_written && d.kind == crate::diagnostics::Kind::Warning {
+            d.kind = crate::diagnostics::Kind::Info;
+        }
+    }
+}
+
 /// Every diagnostic of the document, from the DAST alone: the same list a
 /// load reports, at any seed, count or state.
 pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
@@ -226,16 +250,18 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(crate::style::settle(dast).1);
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
-    if let Ok((_, warnings)) = plan_and_check(
+    if let Ok((_, (warnings, written_maths))) = plan_and_check(
         dast,
         &mut list,
         true,
         HostSettings::default(),
         |dast, plans| {
-            stages::check::check(CompiledRef { dast, plans }, true).map(|found| found.warnings)
+            stages::check::check(CompiledRef { dast, plans }, true)
+                .map(|found| (found.warnings, found.written_maths))
         },
     ) {
         list.extend(warnings);
+        blanks_written_to_are_infos(dast, &mut list, &written_maths);
     }
     crate::diagnostics::sort(&mut list);
     list

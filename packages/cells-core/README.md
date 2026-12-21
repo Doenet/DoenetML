@@ -218,7 +218,7 @@ The rest of the current core's tags:
   as an answer is, also under a section-wide check work.
 
 The prototype viewer draws these through the bridge
-(`packages/doenetml-worker/src/cells`): a `parsons` as the current viewer
+(`packages/doenetml-core/src/cells/bridge`): a `parsons` as the current viewer
 does (drag, keyboard, indentation); a `pretzel` from its `problemOrder` and
 `answerProblems`, each place a problem's statement and box beside another
 problem's given answer; a `paginator`'s current page and its
@@ -231,6 +231,24 @@ values. An `animateFromSequence` draws nothing: its renderer is its clock,
 pressing `advanceAnimation` (ADR 0116). `periodicSet`, `solveEquations`,
 `eigenDecomposition`, `series` and `regionHalfPlane` draw nothing, as in the
 current viewer.
+
+## Capacity limits
+
+The core caps some sizes (`crates/cells-core/src/limits.rs`). A document past
+one loads, with an error or a warning at the element, and the rest is built
+around it (`tests/capacity_limits.rs`, #3016):
+
+| Limit | Past it |
+|---|---|
+| a polygon: 100 vertices; a rigid one: 30 | `cells-unsupported` at the polygon |
+| a `<choiceInput>` an answer chooses among: 63 choices | `cells-unsupported` at the input |
+| a `<conditionalContent>`: 63 cases | `cells-unsupported` at it |
+| one element's values, its props and what its planner adds (a conditional's comparisons): 256 | `cells-too-large` at the element |
+| a `<sequence>`: 1000 numbers | `cells-unsupported` at the sequence |
+| one math: 255 references | `cells-too-large` at the math |
+| math text: a chain of 512 terms, and the nesting the math parser reads | `cells-bad-math` |
+| evaluations inside math (`$$f(x)`) nested 8 deep | `cells-unsupported` |
+| a build: 250,000 components, 5,000,000 cells | `cells-too-large` at the repeat, at load, or the count refused as the document runs |
 
 ## Running locally
 
