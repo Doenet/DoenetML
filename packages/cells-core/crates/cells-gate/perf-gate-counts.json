@@ -46,8 +46,8 @@
       "instructions": 1000,
       "kept_bytes": 217683,
       "load_allocs": 62385,
-      "load_bytes": 13487615,
-      "load_peak_bytes": 2600283,
+      "load_bytes": 13487711,
+      "load_peak_bytes": 2600379,
       "tick_bytes": 8788
     },
     "depth-10000": {
