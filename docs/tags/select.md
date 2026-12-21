@@ -7,8 +7,8 @@ options, what an `<option>` holds and what is made of bare text, and what an opt
 has an id from what it says, `select.picks`, `<option>`'s as `select.option-content`, and under it
 the cases that check it, run on the JavaScript core and the cells core.
 
-What every selection does is stated by the principles, and checked there, with selects among their
-cases; a statement here names the principle:
+What every selection does is stated by the principles, and checked by their cases, some of them
+with a select; a statement here names the principle:
 
 - a select picks once, from the variant, and never again: not on a reload, not when it is hidden
   and shown again; an extend of it shows the same picks; what a picked option holds stays live
@@ -40,6 +40,24 @@ is an error at the select in the same way, since it has nothing to pick from; on
 `numToSelect` of 0 or below picks nothing, silently (CHOICES-2.5). A select of several is a collection of its
 picks (LISTS-1.3): `$s[2]` is the second pick, `$s[2].x` a name in it, and `$s` shows the picks
 again (REFERENCES-1.3).
+
+```yaml case
+principle: CHOICES-2.5
+name: a numToSelect of 0 or below picks nothing, with no diagnostic
+variants: [1, 2]
+doenetML: |
+    <p>|<select numToSelect="0"><option><math>x</math></option></select>|<select numToSelect="-1"><option><math>x</math></option></select>|</p>
+expect: { shows: "|||" }
+expectedFailures:
+    cells:
+        ref: "#3921"
+        reason: "a numToSelect below 0 is refused: cells-bad-attribute-value, an error box"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-bad-attribute-value at "<select numToSelect=\"-1\">'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-bad-attribute-value at "<select numToSelect=\"-1\">'
+```
 
 ```yaml case
 name: one pick is one of the options, its names reached through the select
@@ -128,7 +146,9 @@ is a blank with an info, which depends on the draw and so is checked by no case.
 ### select.pick-paths: a pick, and what is in it, is reached by a path through the select
 
 **Statement.** In a select of several, `$s[k]` is the k-th pick, what that option holds, and a name
-inside it is `$s[k].x` (CHOICES-1.5). A path walks on through a select, a repeat or another select
+inside it is `$s[k].x` (CHOICES-1.5). An index after a pick reaches into what it holds when that
+is one component (`$s[1][2]` is `2` when the pick holds `(1,2,3)`), and is an error at the
+reference when it holds several (LISTS-2.4). A path walks on through a select, a repeat or another select
 inside a pick, by name and index (`$o[1].s[2]`, `$o[1].p[2].s[1]`, `$o[1].r[2].s[1].p`;
 NAMES-1.3). A tag made from a pick (`<p extend="$o[2]"/>`, `<group extend="$o[1]"/>`) shows what
 the pick shows, the draws of selections inside it included (CHOICES-1.1), and what it holds is
@@ -159,12 +179,84 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: LISTS-2.4
+name: an index after a pick holding one component reaches into it
+doenetML: |
+    <select name="s" numToSelect="2" withReplacement><option><math>(1,2,3)</math></option></select>
+    <p>|$s[1][2]|</p>
+expect: { shows: "(1, 2, 3), (1, 2, 3) |2|" }
+expectedFailures:
+    cells:
+        ref: "#3894"
+        reason: "an index after a pick ($s[1][2]) is cells-banned: it reaches into a select's option by position"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "$s[1][2]"'
+```
+
+```yaml case
+principle: [LISTS-2.4, DIAGNOSTICS-2.7]
+name: an index after a pick holding several components is an error
+variants: [1, 2]
+doenetML: |
+    <select name="s" numToSelect="2"><option><math>x</math><math>y</math></option><option><math>z</math><math>w</math></option></select>
+    <p>|$s[2][1]|</p>
+expect:
+    shows: "«a»«b», «c»«d» |⟦⟧|"
+    diagnostics:
+        - { level: error, marks: "$s[2][1]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "warning w0191 at the reference, and a blank, not an error"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): no error at "$s[2][1]"'
+            - 'after the load (variant 1): unexpected warning doenet-w0191 at "$s[2][1]"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): no error at "$s[2][1]"'
+            - 'after the load (variant 2): unexpected warning doenet-w0191 at "$s[2][1]"'
+```
+
+```yaml case
 principle: REFERENCES-1.10
 name: a select inside a pick is reached by index after its name, also through a group made from the pick
 variants: [1, 2]
 doenetML: |
     <select name="o" numToSelect="2" withReplacement>
       <option><select name="s" numToSelect="2" type="text">a e i o u</select></option>
+    </select>
+    <p>|<group extend="$o[2]" name="g"/>|$o[2].s[1]|$g.s[2]|</p>
+expect: { shows: "«a», «b», «c», «d» |«c», «d»|«c»|«d»|" }
+expectedFailures:
+    js:
+        ref: "#3925"
+        reason: "an index after the name of a select in a group made from a pick ($g.s[2]) is warning w0100 and a blank"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected warning doenet-w0100 at "$g.s[2]"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected warning doenet-w0100 at "$g.s[2]"'
+    cells:
+        ref: "#3894"
+        reason: "an extend of a pick is cells-uncopyable-type, and an index after a name in a pick ($o[2].s[1]) is cells-banned"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
+            - 'after the load (variant 1): unexpected error cells-banned at "$o[2].s[1]"'
+            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$g.s[2]"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
+            - 'after the load (variant 2): unexpected error cells-banned at "$o[2].s[1]"'
+            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$g.s[2]"'
+```
+
+```yaml case
+principle: REFERENCES-1.10
+name: a selectFromSequence inside a pick is reached by index after its name, also through a group made from the pick
+variants: [1, 2]
+doenetML: |
+    <select name="o" numToSelect="2" withReplacement>
       <option><selectFromSequence type="letters" name="s" numToSelect="2" from="a" to="z"/></option>
     </select>
     <p>|<group extend="$o[2]" name="g"/>|$o[2].s[1]|$g.s[2]|</p>

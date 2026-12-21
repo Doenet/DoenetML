@@ -167,6 +167,8 @@ editor to see different variants of the document.
 variants: [1, 2]
 expect:
     shows: "«a1» «b1», «a2» «b2» A pair of dice are rolled two times, and the goal is for the sum of the dice to equal 6 at least once. Did you succeed? Roll 1: («a1», «b1») «s1» Roll 2: («a2», «b2») «s2» «result»"
+    references:
+        - { ref: $roll.numItems, value: 2 }
 ```
 
 
@@ -182,8 +184,8 @@ editor to see different variants of the document.
 
 A `<select>{:dn}` that picks several, as this one does, is reached by index:
 `$roll.firstDie`, with no index, names nothing: it is an error that suggests
-`$roll[1].firstDie`. A name or a property after it is the `<select>{:dn}`'s own,
-such as `numItems`. A `<select>{:dn}` that picks one stands for its pick, so a name
+`$roll[1].firstDie`. A property after it is the `<select>{:dn}`'s own, such as
+`numItems`. A `<select>{:dn}` that picks one stands for its pick, so a name
 after it, such as `$s.firstDie`, is that pick's, when every `<option>{:dn}`
 declares it with the same type; otherwise it is an error. It is not a
 collection: it has no `numItems`, and an index after it reaches into what its

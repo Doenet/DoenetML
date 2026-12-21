@@ -1202,6 +1202,14 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load (variant 2): unexpected error cells-banned at "$groupSelect"',
             ],
         },
+        "reference/select.mdx#5c42bf2529": {
+            ref: "#3852",
+            reason: "$roll.numItems of a select of several is refused (cells-banned: it needs an index)",
+            fails: [
+                "after the load (variant 1): $roll.numItems is",
+                "after the load (variant 2): $roll.numItems is",
+            ],
+        },
         "reference/select.mdx#62d04124cb": {
             ref: "#3907",
             reason: "$f[1].formula is an unknown reference and $$f[1](0) is refused: blanks and error boxes",
