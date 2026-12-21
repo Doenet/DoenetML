@@ -121,8 +121,12 @@ export type Step = (
           to: number[] | number[][];
           /** For a vector, the part dragged: its `head` (the default) or
            * its `tail` alone, to `to`, `[x, y]`, or the `whole` vector,
-           * until its tail and head are `to`, `[[x1, y1], [x2, y2]]`. */
-          part?: DragPart;
+           * until its tail and head are `to`, `[[x1, y1], [x2, y2]]`. For
+           * a polygon (a triangle, a rectangle, a regular polygon), a
+           * polyline or a line segment, a number, from 1: that vertex or
+           * endpoint alone, to `to`, `[x, y]`; without one, the whole
+           * shape. */
+          part?: DragPart | number;
       }
     | { do: "reload" }
     | { do: "load"; doenetML?: string; variant?: number }
@@ -277,10 +281,11 @@ export function caseProblems(c: any): string[] {
             if (step.do !== "drag") {
                 problems.push(`step ${i + 1}: only a drag has a part`);
             } else if (
-                !(DRAG_PARTS as readonly unknown[]).includes(step.part)
+                !(DRAG_PARTS as readonly unknown[]).includes(step.part) &&
+                !(Number.isInteger(step.part) && step.part >= 1)
             ) {
                 problems.push(
-                    `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")}`,
+                    `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")} or a vertex's number, from 1`,
                 );
             }
         }
