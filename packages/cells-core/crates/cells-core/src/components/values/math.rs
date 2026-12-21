@@ -86,11 +86,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `expr`: the engine handle of the expression; NaN when numeric.
-pub const EXPR: usize = Props::AT.expr;
-/// The position of `value`: the expression's numeric value.
-pub const VALUE: usize = Props::AT.value;
-
 /// A math's props: its expression, with `post` applied, and its value.
 pub(crate) fn props_of(id: ExprId, post: Post) -> Vec<Source> {
     wiring_of(id, post).finish().0

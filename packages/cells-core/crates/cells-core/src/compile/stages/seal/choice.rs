@@ -40,38 +40,9 @@ impl Seal<'_> {
             let empty_branch = def.reactive && def.conditions.last().is_some_and(|c| c.is_some());
             let mut iface = HashMap::new();
             if !empty_branch && !def.branches.is_empty() {
-                let b0 = def.branches[0];
-                let first = self.view(b0);
-                // The names visible from the first branch's root that name
-                // one element each.
-                for (e0, el) in first.rows().enumerate() {
-                    if el.name == StrId::NONE {
-                        continue;
-                    }
-                    let name = self.dast.strings.get(el.name).trim();
-                    if !matches!(self.names.at(b0, ROOT_SCOPE, name), NameHit::One(e) if e == ElemId::from_index(e0))
-                    {
-                        continue;
-                    }
-                    let component_type = el.component_type;
-                    let per_branch: Option<Vec<ElemId>> = def
-                        .branches
-                        .iter()
-                        .map(|&b| match self.names.at(b, ROOT_SCOPE, name) {
-                            NameHit::One(x)
-                                if self.view(b).row(x).component_type == component_type =>
-                            {
-                                Some(x)
-                            }
-                            _ => None,
-                        })
-                        .collect();
-                    if let Some(per_branch) = per_branch {
-                        iface.insert(name.to_string(), (component_type, per_branch));
-                    }
-                }
-                // A path a reference uses (`$cc.h.P`): the element it names
-                // in each branch, all of one type.
+                // A name or path a reference uses (`$cc.x`, `$cc.h.P`): the
+                // element it names in each branch, all of one type. Only
+                // these are read (`used`).
                 #[allow(
                     clippy::iter_over_hash_type,
                     reason = "each inserts its own path's entry"
@@ -106,9 +77,6 @@ impl Seal<'_> {
                         if let (Some(per_branch), Some(ty)) = (per_branch, joined) {
                             iface.insert(String::new(), (ty, per_branch));
                         }
-                        continue;
-                    }
-                    if path.len() < 2 {
                         continue;
                     }
                     let mut component_type = None;

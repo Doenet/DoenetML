@@ -88,7 +88,6 @@ export default defineConfig({
         lib: {
             entry: {
                 index: "./src/index.ts",
-                "doenetml-inline-worker": "./src/index-inline-worker.ts",
             },
             formats: ["es"],
             cssFileName: "style",

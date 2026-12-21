@@ -138,37 +138,12 @@ pub struct Needs<'a> {
 }
 
 impl<'a> Needs<'a> {
-    /// What `cell` needs, written by `instr` (none for an essential cell or a
-    /// constant) over `operands`, held as `holds` says.
-    pub fn new(
-        instr: Option<&'a Instr>,
-        operands: &'a [CellIdx],
-        holds: &'a Holds,
-        cell: CellIdx,
-    ) -> Self {
-        Needs {
-            instr,
-            operands,
-            flags: holds.flags(cell),
-        }
-    }
-
-    /// The instruction writing the cell, if one does.
-    pub fn instr(&self) -> Option<&'a Instr> {
-        self.instr
-    }
-
     /// What its instruction reads, in its operator's order.
     pub fn inputs(&self) -> impl Iterator<Item = CellIdx> + 'a {
         let operands = self.operands;
         self.instr
             .into_iter()
             .flat_map(move |instr| instr.op.inputs(operands))
-    }
-
-    /// The flags that hold it.
-    pub fn flags(&self) -> &'a [CellIdx] {
-        self.flags
     }
 
     /// Everything it needs: its inputs, then its flags.
@@ -181,7 +156,11 @@ impl Program {
     /// What `cell` needs to be right ([`Needs`]).
     pub fn needs(&self, cell: CellIdx) -> Needs<'_> {
         let instr = self.producer_of(cell).map(|p| &self.instrs[p.index()]);
-        Needs::new(instr, &self.operands, &self.holds, cell)
+        Needs {
+            instr,
+            operands: &self.operands,
+            flags: self.holds.flags(cell),
+        }
     }
 
     /// The instruction writing `cell`, if one does.

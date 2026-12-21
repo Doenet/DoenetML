@@ -349,8 +349,8 @@ component_types! {
     ItemList => values::item_list::DEFINITION,
     StructuralSequence => values::structural_sequence::DEFINITION,
     Matrix => values::matrix::DEFINITION,
-    MatrixRow => values::matrix::row::DEFINITION,
-    MatrixColumn => values::matrix::column::DEFINITION,
+    MatrixRow => values::matrix::line::TAGS["matrixRow"],
+    MatrixColumn => values::matrix::line::TAGS["matrixColumn"],
     MatrixInput => inputs::matrix_input::DEFINITION,
     BoundMatrixInput => inputs::matrix_input::bound::DEFINITION,
     MatrixInputRow => inputs::matrix_input::row::DEFINITION,
@@ -734,11 +734,20 @@ impl ComponentType {
 
     /// A prop name with the current core's spellings mapped to ours.
     pub fn canonical_prop(self, name: &str) -> &str {
-        self.def()
-            .alternate_names
-            .iter()
+        self.alternate_names()
             .find(|(from, _)| *from == name)
             .map_or(name, |(_, to)| to)
+    }
+
+    /// The current core's spellings of its props, each with ours: the
+    /// type's own, and `numValues` for a `numComponents` prop unless the
+    /// type opts out ([`Flags::no_num_values`]).
+    pub fn alternate_names(self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        let def = self.def();
+        let num_values = (!def.flags.no_num_values
+            && self.prop_defs().iter().any(|p| p.name == "numComponents"))
+        .then_some(("numValues", "numComponents"));
+        def.alternate_names.iter().copied().chain(num_values)
     }
 
     /// A prop made of several single-cell props: one of the type's combined

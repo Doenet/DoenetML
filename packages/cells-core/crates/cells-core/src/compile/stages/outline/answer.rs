@@ -148,14 +148,12 @@ impl Outlining<'_> {
                 continue;
             }
             let name = d.str(node).to_string();
-            let r = self.ar.push_ref(RefPlan {
-                hops: 0,
-                steps: vec![Step::Elem(x)],
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(format!("(the <{name}> for this answer)").into()),
-                node: NodeId::NONE,
-            });
+            let r = self.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(x)],
+                None,
+                RefDisplay::Spelled(format!("(the <{name}> for this answer)").into()),
+            ));
             self.settled
                 .for_answer
                 .entry((t, answer))

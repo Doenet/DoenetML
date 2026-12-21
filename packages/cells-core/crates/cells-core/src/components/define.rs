@@ -373,6 +373,7 @@ pub(super) const fn definition(
             style_definition: false,
             style_palette: false,
             collapsible: false,
+            no_num_values: false,
             derived_items: false,
             warns_when_dropped: false,
             warns_at_dangling_operator: false,
@@ -684,6 +685,11 @@ impl ComponentDef {
     /// ([`super::Flags::warns_at_blank_content`]).
     pub(super) const fn warns_at_blank_content(mut self) -> Self {
         self.flags.warns_at_blank_content = true;
+        self
+    }
+    /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
+    pub(super) const fn no_num_values(mut self) -> Self {
+        self.flags.no_num_values = true;
         self
     }
     /// A press whose write is dropped warns ([`super::Flags::warns_when_dropped`]).

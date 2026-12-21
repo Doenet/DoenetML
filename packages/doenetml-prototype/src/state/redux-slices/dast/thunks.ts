@@ -39,7 +39,6 @@ export const dastThunks = {
             // We parse the source string to get the DAST tree.
             // This will get sent to the webworker
             const newDast = normalizeDocumentDast(lezerToDast(source));
-            dispatch(_dastReducerActions._setDastFromSource(newDast));
 
             // Only an error stops the document: a warning or a note from
             // the parser (a deprecated attribute, say) still lets it load,

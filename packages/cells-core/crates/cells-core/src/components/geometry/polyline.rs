@@ -82,9 +82,6 @@ const _: () = assert!(
     "a polyline's props must be laid out as a polygon's"
 );
 
-/// The position of `numVertices`: how many vertices the polyline holds.
-pub const NUM_VERTICES: usize = Props::AT.numVertices;
-
 /// Plans a polyline as a polygon, then its length: the sum over its edges
 /// of `sqrt(dx^2 + dy^2)`, missing with no vertex.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {

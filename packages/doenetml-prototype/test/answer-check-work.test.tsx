@@ -47,12 +47,6 @@ vi.mock("../src/state/redux-slices/core", async (original) => {
 });
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-// jsdom has none; a section watches whether it is seen.
-(globalThis as any).IntersectionObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-};
 
 const packages = resolve(__dirname, "../..");
 

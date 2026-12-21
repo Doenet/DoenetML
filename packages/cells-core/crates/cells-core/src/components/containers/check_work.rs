@@ -248,7 +248,7 @@ pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Ve
         // pretzel's.
         let just = match view.type_of(a).scored() {
             Some(crate::components::Scored::Item { just_submitted, .. }) => just_submitted,
-            _ => answer::JUST_SUBMITTED,
+            _ => answer::Props::AT.justSubmitted,
         };
         if view.value_of(a, just) == 1.0 {
             continue;

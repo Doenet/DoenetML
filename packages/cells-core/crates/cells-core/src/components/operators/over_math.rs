@@ -12,7 +12,7 @@
 //! `Flow::SymExpr`), or never (`forceNumeric`, no value).
 
 use crate::compile::api::{
-    ChildValue, ElemWiring, ExprId, GivenId, Leaf, ListEntry, PlanCtx, Port, Source, ValueChildren,
+    ChildValue, ElemWiring, ExprId, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren,
     ValueKind, Wire,
 };
 use crate::error::{Error, Result};
@@ -168,14 +168,6 @@ fn flags(post: Post) -> (bool, bool) {
         Post::Expand => (false, true),
         Post::SimplifyExpand => (true, true),
         _ => (false, false),
-    }
-}
-
-/// The number a planned value is as written: a literal's.
-pub(crate) fn literal(source: &Source) -> Option<f64> {
-    match source {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
-        _ => None,
     }
 }
 

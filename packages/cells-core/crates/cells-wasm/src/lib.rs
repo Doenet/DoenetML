@@ -1497,6 +1497,7 @@ mod tests {
         assert_eq!(err["kind"], "error");
         assert_eq!(err["code"], "doenet-w0104");
         assert!(err["message"].as_str().unwrap().contains("nope"));
-        assert!(err.get("level").is_none() && err.get("args").is_none());
+        assert!(err.get("level").is_none());
+        assert_eq!(err["args"]["reference"], "$nope");
     }
 }

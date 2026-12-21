@@ -1,7 +1,7 @@
 import { createSlice, original } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
 import type { RootState } from "../../store";
-import { DastError, DastRoot } from "@doenet/parser";
+import { DastError } from "@doenet/parser";
 import type {
     ActionResponse,
     FlatDastRootWithErrors,
@@ -18,10 +18,6 @@ export interface DastState {
      * The DoenetML source string.
      */
     source: string;
-    /**
-     * The DAST tree derived from the source string.
-     */
-    dastFromSource: DastRoot;
     dastErrors: DastError[];
     flatDastRoot: FlatDastRootWithErrors;
 }
@@ -29,7 +25,6 @@ export interface DastState {
 // Define the initial state using that type
 const initialState: DastState = {
     source: "",
-    dastFromSource: { type: "root", children: [], sources: [] },
     dastErrors: [],
     flatDastRoot: { type: "root", children: [], elements: [], warnings: [] },
 };
@@ -41,9 +36,6 @@ const dastSlice = createSlice({
         _setSource: (state, action: PayloadAction<string>) => {
             state.source = action.payload;
         },
-        _setDastFromSource: (state, action: PayloadAction<DastRoot>) => {
-            state.dastFromSource = action.payload;
-        },
         _setDastErrors: (state, action: PayloadAction<DastError[]>) => {
             state.dastErrors = action.payload;
         },
@@ -52,20 +44,6 @@ const dastSlice = createSlice({
             action: PayloadAction<FlatDastRootWithErrors>,
         ) => {
             state.flatDastRoot = action.payload;
-        },
-        /**
-         * Upsert elements in flatDastRoot. Payload should be an array of
-         * pairs [id, newElement].
-         */
-        updateElements: (
-            state,
-            action: PayloadAction<
-                [number, FlatDastRootWithErrors["elements"][number]][]
-            >,
-        ) => {
-            for (const [index, element] of action.payload) {
-                state.flatDastRoot.elements[index] = element;
-            }
         },
         /**
          * Process an `elementUpdate` coming from Core.
@@ -128,10 +106,6 @@ function applyElementUpdates(
                 },
             };
         }
-        // XXX: Check the types to see if this is even possible
-        if ((update as any).changedAttributes) {
-            console.warn("Updating attributes is not yet implemented");
-        }
         if (update.newChildren) {
             next.children = update.newChildren;
         }
@@ -156,8 +130,6 @@ export const dastReducer: typeof dastSlice.reducer = (state, action) =>
 export const _dastReducerActions = { ...dastSlice.actions };
 
 const selfSelector = (state: RootState) => state.dast;
-export const dastSelector = (state: RootState) =>
-    selfSelector(state).dastFromSource;
 export const flatDastSelector = (state: RootState) =>
     selfSelector(state).flatDastRoot;
 export const doenetSourceSelector = (state: RootState) =>

@@ -3,17 +3,11 @@ import { useAppSelector } from "../state/hooks";
 import { elementsArraySelector } from "../state/redux-slices/dast";
 import { DastErrorComponent } from "./error";
 import { ComponentConstraint, getComponent } from "./get-component";
-import { VisibilitySensor } from "./visibility-sensor";
 import type {
     ElementRefAnnotation,
     FlatDastElementContent,
 } from "@doenet/doenetml-worker";
 import { AncestorChain, extendAncestorChain, generateHtmlId } from "./utils";
-import { renderModeSelector } from "../state/redux-slices/global";
-import {
-    PRETEXT_GRAPH_MODE_COMPONENTS,
-    PRETEXT_TEXT_MODE_COMPONENTS,
-} from "./renderers";
 
 const NO_ELEMENTS = Symbol("NO_ELEMENTS");
 
@@ -39,7 +33,6 @@ export const Element = React.memo(
             }
             return elementsArray[id];
         });
-        const renderMode = useAppSelector(renderModeSelector);
 
         if (value === NO_ELEMENTS) {
             // If there are no elements at all, we silently do nothing (we're probably waiting for
@@ -81,13 +74,7 @@ export const Element = React.memo(
             ancestors = "";
         }
 
-        const Component =
-            renderMode === "doenet"
-                ? getComponent(value, constraint)
-                : getComponent(value, constraint, {
-                      textMode: PRETEXT_TEXT_MODE_COMPONENTS,
-                      graphMode: PRETEXT_GRAPH_MODE_COMPONENTS,
-                  });
+        const Component = getComponent(value, constraint);
 
         // We should render the children and pass them into the component
         const children = Component.passthroughChildren
@@ -99,20 +86,6 @@ export const Element = React.memo(
             : undefined;
 
         const htmlId = generateHtmlId(value, annotation, ancestors);
-
-        if (Component.monitorVisibility) {
-            return (
-                <VisibilitySensor
-                    component={Component.component}
-                    id={id}
-                    node={value}
-                    children={children}
-                    annotation={annotation}
-                    ancestors={ancestors}
-                    htmlId={htmlId}
-                />
-            );
-        }
 
         // If we make it here, the component will handle the rendering of its own children.
         return (

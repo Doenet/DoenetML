@@ -46,11 +46,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `target`: an alias of the target's value cell.
-pub const TARGET: usize = Props::AT.target;
-/// The position of `newValue`: the value it requests.
-pub const NEW_VALUE: usize = Props::AT.newValue;
-
 /// Its target and new value, read as a table's attributes are, and what
 /// presses it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {

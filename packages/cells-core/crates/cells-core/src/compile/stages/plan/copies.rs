@@ -194,13 +194,7 @@ impl<'a> Planning<'a> {
             unreachable!("a type that reads an extended value as given plans by a function")
         };
         let wiring = plan(&mut PlanCtx::new(self, t, e, record, Vec::new(), None))?;
-        if !wiring.given().is_empty() {
-            self.planned.given.insert((t, e), wiring.given().clone());
-        }
-        let (props, list) = wiring.finish();
-        let plan = &mut self.tables[t.index()].plans[e.index()];
-        plan.props = props;
-        plan.list = list;
+        self.store_wiring(t, e, wiring);
         Ok(())
     }
 
@@ -414,13 +408,7 @@ impl<'a> Planning<'a> {
                 }
             }
         }
-        if !wiring.given().is_empty() {
-            self.planned.given.insert((t, e), wiring.given().clone());
-        }
-        let (props, list) = wiring.finish();
-        let plan = &mut self.tables[t.index()].plans[e.index()];
-        plan.props = props;
-        plan.list = list;
+        self.store_wiring(t, e, wiring);
         Ok(())
     }
 

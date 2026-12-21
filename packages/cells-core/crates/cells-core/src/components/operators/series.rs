@@ -41,9 +41,6 @@ component! {
         values: number of Math, entries: children,
         rendered: false,
     }
-    alternate_names {
-        numValues: numComponents,
-    }
     attributes {
         styleNumber: Scalar,
     }
