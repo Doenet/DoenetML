@@ -99,7 +99,7 @@ fn a_path_of_two_types_is_not_in_the_interface() {
 </conditionalContent>
 <number name="x">$cc.h.k</number>"#,
     );
-    assert_eq!(code, "cells-not-in-interface");
+    assert_eq!(code, "doenet-e0094");
     assert!(message.contains("'h.k'"), "{message}");
 }
 

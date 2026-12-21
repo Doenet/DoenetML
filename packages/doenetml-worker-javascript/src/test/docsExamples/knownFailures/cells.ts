@@ -1730,11 +1730,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: a <list> inside a <when>",
     },
-    // error doenet-w0104: unknown reference '…' (7)
-    "concepts/references.mdx#91cf3dc735": {
-        ref: "#3163",
-        reason: "doenet-w0104: unknown reference '$x'",
-    },
+    // error doenet-w0104: unknown reference '…' (6)
     "reference/case.mdx#893482e8e4": {
         ref: "#3835",
         reason: "doenet-w0104: unknown reference '$case1'",
