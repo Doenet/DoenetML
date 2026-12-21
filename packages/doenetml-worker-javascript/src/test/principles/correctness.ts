@@ -395,8 +395,8 @@ function inputCorrectness(
 }
 
 /** A size as its renderer draws it, a CSS length: the JavaScript core's
- * `{ size, isAbsolute }` in pixels or as a percentage (`sizeToCSS`);
- * `undefined` for one not sent. */
+ * `{ size, isAbsolute }` in pixels where `isAbsolute`, else as a percentage,
+ * as `sizeToCSS` reads it; `undefined` for one not sent. */
 function cssSize(size: unknown): string | undefined {
     if (typeof size !== "object" || size === null) return undefined;
     const { size: n, isAbsolute } = size as {
@@ -404,7 +404,7 @@ function cssSize(size: unknown): string | undefined {
         isAbsolute?: unknown;
     };
     if (typeof n !== "number") return undefined;
-    return `${n}${isAbsolute === false ? "%" : "px"}`;
+    return `${n}${isAbsolute ? "px" : "%"}`;
 }
 
 /** How the input `element` is presented, the fields its kind has: a text
@@ -426,8 +426,9 @@ function inputPresentation(
     if (element.name === "mathInput") {
         return {
             minWidth:
+                // As its renderer draws it: none below 0.
                 typeof props.minWidth === "number"
-                    ? `${Math.max(props.minWidth, 0)}px`
+                    ? `${props.minWidth > 0 ? props.minWidth : 0}px`
                     : undefined,
         };
     }

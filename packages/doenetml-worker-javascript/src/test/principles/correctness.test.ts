@@ -579,6 +579,25 @@ describe("how an input is presented", () => {
         expect(described(d, 4)).toMatchObject({ minWidth: "0px" });
     });
 
+    it("reads a size as its renderer does: a percentage unless it is absolute", () => {
+        const d = dast([
+            ["document", {}, [1]],
+            [
+                "textInput",
+                {
+                    ...jsProps,
+                    expanded: true,
+                    width: { size: 50 },
+                    height: { size: 200, isAbsolute: true },
+                },
+            ],
+        ]);
+        expect(described(d, 1)).toMatchObject({
+            width: "50%",
+            height: "200px",
+        });
+    });
+
     it("on the cells core: a text input's expanded as sent, and a size it doesn't send is not sent", () => {
         const d = dast([
             ["document", {}, [1, 2]],
