@@ -389,13 +389,6 @@ steps:
       name: i
       value: "1.5"
       expect: { shows: "10, 20, 30 [1.5] 20" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an index that isn't an integer names nothing"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
