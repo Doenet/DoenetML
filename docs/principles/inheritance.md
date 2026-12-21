@@ -981,6 +981,11 @@ Nothing else about it changes:
 - **It is still computed.** Its values and properties can be read and referenced (PROPERTIES-1.1),
   and a hidden child or referent read inside a value takes part in it (VALUES-2.2). What a
   reference to it shows: INHERITANCE-2.4. A hidden entry of a list: LISTS-1.5, LISTS-2.7.
+- **Its `text` is the text it would draw if it were shown.** The `text` of a hidden `<text>`,
+  `<math>` or `<number>` is its text. A container's `text` leaves out a child hidden by its own
+  `hide`, and ignores the container's own `hide` and what is hidden only by inheriting it: a value
+  includes a hidden child, while a container only draws, and a hidden child isn't part of what it
+  draws (VALUES-2.2).
 - **A reader's work in it survives** its being hidden and shown again (SAVING-1.1), and a selection
   in it isn't made again (CHOICES-1.1). An edit not yet entered in an input is entered when the input
   is hidden (SAVING-2.4).
@@ -993,6 +998,9 @@ Nothing else about it changes:
 | `<mathInput name="mi" hide prefill="2"/><mathInput prefill="3"/><p>$mi.value</p>` | shows `[3] 2` |
 | `<graph><point name="P" hide>(1,2)</point><point>(3,4)</point></graph><p>$P.coords</p>` | shows `[graph: point] (1, 2)` |
 | `<p hide>a <math name="x">x</math></p><p>b</p><p>$x</p>` | shows `b x` |
+| `<text name="t" hide>a</text><text>c</text><p>$t.text</p>` | shows `c a` |
+| `<p name="p">a<text hide>b</text><text>c</text></p><p>$p.text</p>` | shows `ac ac` |
+| `<p name="p" hide>a<text>b</text></p><p>c</p><p>$p.text</p>` | shows `c ab` |
 | `<p>r: <repeat name="r" hide for="1 2" valueName="v"><number name="y">$v</number></repeat></p><p>$r[2].y</p>` | shows `r: 2` |
 | `<booleanInput name="b"/><section hide="$b"><mathInput name="mi"/></section>` | type `x` in `mi`: `[false] [x]`. Check `b`: `[true]`. Uncheck `b`: `[false] [x]` |
 | `<booleanInput name="b"/><p><selectFromSequence from="1" to="1000" hide="$b"/></p>` | shows `[false] «a»`. Check `b`: `[true]`. Uncheck `b`: `[false] «a»` |
@@ -1011,8 +1019,11 @@ SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
 **Status.** Known violations: #2982 (on the cells core, many tags refuse `hide`, `false` included,
 with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
-objects such as a circle, a line, a vector and a polygon among them), #3944 (on the cells core,
-`$P.coords` of a hidden point is hidden with it).
+objects such as a circle, a line segment, a vector and a polygon among them), #3944 (on the cells
+core, `$P.coords` of a hidden point is hidden with it), #3946 (on the cells core, a `<text>`,
+`<math>` or `<number>` has no `text` property), #3837 (on the cells core, a `<p>` has no `text`
+property), #3947 (on the JavaScript core, a hidden container's `text` leaves out what is hidden only
+through it).
 
 **Cases.**
 
@@ -1113,6 +1124,55 @@ doenetML: |
     <p>d <span hide>e</span></p><p hide="false">f</p><section hide="false"><p>g</p></section>
     <div hide="false"><p>h</p></div><p><span hide="false">i</span></p><p>$x</p>
 expect: { shows: "d f g h i x" }
+```
+
+```yaml case
+name: the text of a hidden text, math or number is its text
+doenetML: |
+    <text name="t" hide>a</text><math name="m" hide>x+1</math><number name="n" hide>3</number>
+    <text hide="false">c</text><math hide="false">y</math><number hide="false">4</number>
+    <p>$t.text, $m.text, $n.text</p>
+expect: { shows: "c y 4 a, x + 1, 3" }
+expectedFailures:
+    cells:
+        ref: "#3946"
+        reason: "a <text>, <math> or <number> has no text property: an error at each reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$t.text"'
+            - 'after the load: unexpected error cells-unknown-prop at "$m.text"'
+            - 'after the load: unexpected error cells-unknown-prop at "$n.text"'
+```
+
+```yaml case
+name: a container's text leaves out a child hidden by its own hide, and keeps a visible one
+doenetML: <p name="p">a<text hide>b</text><text>c</text></p><p>$p.text</p>
+expect: { shows: "ac ac" }
+expectedFailures:
+    cells:
+        ref: "#3837"
+        reason: "a <p> has no text property: an error at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
+```
+
+```yaml case
+name: a hidden container's text is what it would draw if shown
+doenetML: <p name="p" hide>a<text>b</text><text hide>x</text></p><p>c</p><p>$p.text</p>
+expect: { shows: "c ab" }
+expectedFailures:
+    js:
+        ref: "#3947"
+        reason: "the <text> hidden only through the hidden <p> is left out of its text"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3837"
+        reason: "a <p> has no text property: an error at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
 ```
 
 ```yaml case
