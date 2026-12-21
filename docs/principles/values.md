@@ -371,7 +371,7 @@ expect: { shows: "1.2, 1.2346 1.2, 1.2346 1.2, 1.2346 1.2, 1.2 1.2 1.2346" }
 expectedFailures:
     cells:
         ref: "#3810"
-        reason: "an index $l[$i] and $r[k] show the default digits, 1.23, and the template's displayDecimals is ignored"
+        reason: "the value $x, an index $l[$i] and $r[k] show the default digits, 1.23, 1.23; the template's own displayDecimals is kept"
         fails:
             - "after the load: shows"
 ```

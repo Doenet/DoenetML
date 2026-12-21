@@ -601,6 +601,15 @@ doenetML: <p name="S"><math name="h">x</math></p><p extend="$S" name="S2"/><p>$h
 expect: { shows: x x x }
 ```
 
+```yaml case
+name: a name written in a repeat's template is reached only through an iteration
+doenetML: <p><repeat name="r" for="1 2" valueName="v"><math name="m">$v</math></repeat></p><p>$m [$r[2].m]</p>
+expect:
+    shows: "1, 2 ⟦e0104⟧ [2]"
+    diagnostics:
+        - { level: error, marks: $m }
+```
+
 ### NAMES-1.5: a reference resolves where it is written, among what is written
 
 **Rule.** A reference's first name finds only components written in the DoenetML. Content a copy,

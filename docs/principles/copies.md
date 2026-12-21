@@ -345,6 +345,32 @@ expectedFailures:
             - "after step 3 (reload): shows"
 ```
 
+```yaml case
+name: a copyWithState of a repeat made after the reader typed starts from what was typed
+doenetML: |
+    <booleanInput name="b"/>
+    <p><repeat name="r" for="1 2" valueName="v"><mathInput name="mi"/></repeat></p>
+    <conditionalContent><case condition="$b"><p><repeat copyWithState="$r" name="c"/></p></case></conditionalContent>
+expect: { shows: "[false] [], []" }
+steps:
+    - { do: typeMath, name: "r[2].mi", value: "7", expect: { shows: "[false] [], [7]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [], [7] [], [7]" } }
+    - { do: typeMath, name: "r[2].mi", value: "8", expect: { shows: "[true] [], [8] [], [7]" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a copyWithState of a repeat is cells-banned: an error box in place of the copy"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"c\"/>"'
+```
+
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
 
 **Rule.** The random choices of a `<select>`, `<selectFromSequence>`, `<shuffle>`, sampler or

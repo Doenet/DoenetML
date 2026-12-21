@@ -268,6 +268,38 @@ steps:
       expect: { shows: "[4] 2, 4, 7, 12, 21 4" }
 ```
 
+```yaml case
+name: a collect gives one item per component it collects
+doenetML: |
+    <graph name="g"><point>(1,2)</point><point>(3,4)</point></graph>
+    <collect name="c" from="$g" componentType="point" hide/>
+    <p><repeat for="$c" valueName="v" indexName="i">[$i: $v.y]</repeat></p>
+expect: { shows: "[graph: point, point] [1: 2], [2: 4]" }
+expectedFailures:
+    cells:
+        ref: "#3825"
+        reason: "a for that is a collect is cells-unsupported, and $v.y cells-unknown-prop: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.y"'
+```
+
+```yaml case
+name: a select of several gives one item per option selected
+doenetML: |
+    <setup><select name="s" numToSelect="2"><option><math>5</math></option><option><math>5</math></option></select></setup>
+    <p><repeat name="r" for="$s" valueName="v" indexName="i">[$i: $v]</repeat> $r.numItems</p>
+expect: { shows: "[1: 5], [2: 5] 2" }
+expectedFailures:
+    cells:
+        ref: "#3825"
+        reason: "a for that is a select of several is cells-banned (it needs an index): an error box, and numItems a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeat name=\"r\" for=\"$s\"'
+```
+
 ### repeat.type: `type` says how to read literal text in `for`, and types every item when written
 
 **Statement.** Literal text in `for` is read as maths unless `type` says otherwise (TYPES-2.6): with
@@ -286,6 +318,12 @@ doenetML: |
     <repeat for="x^2" valueName="x"><math simplify>$x/x</math></repeat>
     <p><repeat for="1/4" valueName="x">$x</repeat>|<repeat for="1/4" type="number" valueName="x">$x</repeat>|<repeat for="1/4" type="text" valueName="x">$x</repeat></p>
 expect: { shows: 'b 6, 7 hello! x \frac{1}{4}|0.25|1/4' }
+```
+
+```yaml case
+name: literal text typed boolean is booleans, and the same text untyped is maths
+doenetML: <p><repeat type="boolean" for="true false" valueName="x"><boolean>not $x</boolean></repeat></p><p><repeat for="true false" valueName="x">$x</repeat></p>
+expect: { shows: "false, true t r u e, f a l s e" }
 ```
 
 ```yaml case
@@ -326,7 +364,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3826"
-        reason: 'no error: for="2 $n" shows [2], [name], and for="$n" is cells-unsupported'
+        reason: 'no error: for="2 $n" shows [2], [number] (the tag''s name as text), and for="$n" is cells-unsupported'
         fails:
             - "after the load: shows"
             - 'after the load: no error at "for=\"2 $n\""'
@@ -444,7 +482,7 @@ expectedFailures:
 
 **Statement.** `$r.numItems` is the number of iterations the repeat shows, following its `for`. A
 repeat's own properties are `numItems` and those every component has; any other name or property
-right after the repeat, with no index, names nothing (LISTS-2.3).
+right after the repeat, with no index, names nothing: an error at the reference (LISTS-2.3).
 
 ```yaml case
 name: numItems follows the for as it changes
@@ -463,6 +501,37 @@ doenetML: |
     <setup><list name="l">1 2</list></setup>
     <repeat name="r" for="$l 7" valueName="v"><text>a</text><math>$v</math></repeat><p>$r.numItems</p>
 expect: { shows: "a1, a2, a7 3" }
+```
+
+```yaml case
+name: a repeat's hide and fixed are its own
+doenetML: <repeat name="r" for="1 2" valueName="v" hide fixed><math>$v</math></repeat><p>[$r.hide] [$r.fixed]</p>
+expect:
+    shows: "[true] [true]"
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#3852"
+        reason: "a repeat's hide reads as a number: $r.hide shows 1"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a property after a repeat with no index names nothing, an error
+doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.x</p>
+expect:
+    shows: (1, 0), (2, 0) ⟦w0200⟧
+    diagnostics:
+        - { level: error, marks: $r.x, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$r.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.x"'
 ```
 
 ## The value and the index
@@ -940,11 +1009,26 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat'
 ```
 
+```yaml case
+name: a sort reads a repeat of numbers as the list of them
+doenetML: |
+    <p><repeatForSequence name="r" from="1" to="3" valueName="v"><number>4-$v</number></repeatForSequence></p>
+    <p><sort>$r</sort></p>
+expect: { shows: "3, 2, 1 1, 2, 3" }
+expectedFailures:
+    cells:
+        ref: "#3822"
+        reason: "<sort>$r</sort> is cells-no-default-prop: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<sort>$r</sort>"'
+```
+
 ### repeat.iteration-stands-for: an iteration holding one component stands for it
 
 **Statement.** An iteration whose template holds one component stands for that component (LISTS-2.4):
-`$r[2]` is it, read, shown, extended or named as a target of a trigger or a label as the component
-is (LISTS-2.6), as decided on #3792. A `<setup>` in the template doesn't count toward what an
+`$r[2]` is it, read, shown, extended or named as the target of a trigger as the component is
+(LISTS-2.6), as decided on #3792. A `<setup>` in the template doesn't count toward what an
 iteration holds (PLACEMENT-1.4), so an iteration holding a `<setup>` and one point stands for the
 point. The whole repeat is not a target.
 
@@ -1013,6 +1097,15 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-uncopyable-type at "$r"'
             - 'after the load: unexpected error doenet-w0104 at "$r[3].x"'
+```
+
+```yaml case
+name: an extend of an iteration holding one point is the point
+doenetML: |
+    <repeatForSequence name="r" from="1" to="3" indexName="i"><point name="P">($i, $i + 2)</point></repeatForSequence>
+    <point extend="$r[2]" name="Q"/>
+    <p>$Q.x</p>
+expect: { shows: "(1, 3), (2, 4), (3, 5) (2, 4) 2" }
 ```
 
 ```yaml case

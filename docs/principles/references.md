@@ -1699,6 +1699,15 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$r"'
 ```
 
+```yaml case
+name: children written inside an extend of a repeat are an error
+doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat extend="$r"><math>9</math></repeat></p>
+expect:
+    shows: "1, 2 ⟦e0057⟧"
+    diagnostics:
+        - { level: error, marks: <repeat extend="$r"><math>9</math></repeat>, code: doenet-e0057 }
+```
+
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
 **Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to
