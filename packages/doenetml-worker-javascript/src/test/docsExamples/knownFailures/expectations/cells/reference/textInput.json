@@ -26,15 +26,13 @@
         ]
     },
     "reference/textInput.mdx#089a6f3eb8": {
-        "ref": "#2985, #3616",
-        "reason": "anchor on a text input and filled on a regular polygon are unsupported attributes: the input has no anchor",
+        "ref": "#2985",
+        "reason": "anchor on a text input is an unsupported attribute: the input has no anchor",
         "fails": [
             "after the load: $shape.anchor is",
             "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"shape\\\" anchor=",
-            "after the load: unexpected error cells-unsupported-attribute at \"<regularPolygon numSides=\\\"5\\\"",
             "after step 1 (typeMath): $shape.anchor is",
-            "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"<textInput name=\\\"shape\\\" anchor=",
-            "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"<regularPolygon numSides=\\\"5\\\""
+            "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"<textInput name=\\\"shape\\\" anchor="
         ]
     },
     "reference/textInput.mdx#55583f136f": {
@@ -46,12 +44,11 @@
         ]
     },
     "reference/textInput.mdx#56c274d99f": {
-        "ref": "#2984, #3616",
-        "reason": "no label property from labelIsName; filled on a regular polygon is an unsupported attribute",
+        "ref": "#2984",
+        "reason": "no label property from labelIsName",
         "fails": [
             "after the load: $shape.label is",
-            "after the load: $Hi.label is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<regularPolygon numSides=\\\"3\\\""
+            "after the load: $Hi.label is"
         ]
     },
     "reference/textInput.mdx#6cc66ec05f": {

@@ -1815,7 +1815,6 @@ rectangle@allowDilation            #2866
 rectangle@allowReflection          #2866
 rectangle@allowRotation            #2866
 rectangle@allowTranslation         #2866
-rectangle@filled                   #2866
 rectangle@minShrink                #2866
 rectangle@preserveSimilarity       #2866
 rectangle@rigid                    #2866
@@ -1843,7 +1842,6 @@ regularPolygon@allowDilation       #2866
 regularPolygon@allowReflection     #2866
 regularPolygon@allowRotation       #2866
 regularPolygon@allowTranslation    #2866
-regularPolygon@filled              #2866
 regularPolygon@minShrink           #2866
 regularPolygon@rigid               #2866
 regularPolygon@rotateAround        #2866
@@ -2226,7 +2224,6 @@ textInput.width                    #2866
 theorem.styleNumber                #2866
 title.styleNumber                  #2866
 title.text                         #2866
-triangle@filled                    #2866
 triangle.avoidScientificNotation   #2866
 triangle.displayDecimals           #2866
 triangle.displayDigits             #2866
