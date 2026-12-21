@@ -162,22 +162,22 @@ name: a copy of a name in a case is made again from that case after a reload
 doenetML: |
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">
-        <case condition="$b"><p name="p"><mathInput name="a" prefill="1" /></p></case>
-        <else><p name="p"><textInput name="a" prefill="hi" /></p></else>
+        <case condition="$b"><p name="p">m: <mathInput name="a" prefill="1" /></p></case>
+        <else><p name="p">t: <textInput name="a" prefill="hi" /></p></else>
     </conditionalContent>
     <p copy="$cc.p" name="cp" />
-expect: { shows: "[true] [1] [1]" }
+expect: { shows: "[true] m: [1] m: [1]" }
 steps:
     - do: typeMath
       name: cp.a
       value: "7"
-      expect: { shows: "[true] [1] [7]" }
+      expect: { shows: "[true] m: [1] m: [7]" }
     - do: setBoolean
       name: b
       value: false
-      expect: { shows: "[false] [hi] [7]" }
+      expect: { shows: "[false] t: [hi] m: [7]" }
     - do: reload
-      expect: { shows: "[false] [hi] [7]" }
+      expect: { shows: "[false] t: [hi] m: [7]" }
 expectedFailures:
     cells:
         ref: "#3840"
