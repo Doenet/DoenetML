@@ -205,6 +205,17 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
         },
     ],
     [
+        "tags/collect.md: a maxNumber from an input is followed as it and the count change",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 2 (typeMath), its diff: /9",
+                "after step 4 (typeMath), its diff: /9",
+            ],
+        },
+    ],
+    [
         "tags/collect.md: a collect follows what it collects as it changes",
         {
             ref: "#3739",

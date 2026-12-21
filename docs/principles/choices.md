@@ -875,7 +875,7 @@ steps:
           }
 expectedFailures:
     cells:
-        ref: "#3015"
+        ref: "#3868"
         reason: "a bare reference to a <group> is refused"
         fails:
             - "after the load: shows"
@@ -1054,7 +1054,7 @@ doenetML: |
             <p>$ans.creditAchieved $ans.numSubmissions</p>
             <updateValue triggerWith="$ans" target="$b" newValue="false" type="boolean" />
         </case>
-        <else>done</else>
+        <else><answer name="ans"><mathInput /><award>y</award></answer> done</else>
     </conditionalContent>
 expect: { shows: "[true] [answer] 0 0" }
 steps:
@@ -1064,7 +1064,7 @@ steps:
       expect: { shows: "[true] [answer] 0 0" }
     - do: submit
       name: cc.ans
-      expect: { shows: "[false] done" }
+      expect: { shows: "[false] [answer] done" }
     - do: setBoolean
       name: b
       value: true
@@ -1082,14 +1082,14 @@ doenetML: |
             <booleanInput name="bi" />
             <updateValue triggerWhen="$bi" target="$b" newValue="false" type="boolean" />
         </case>
-        <else>done</else>
+        <else><booleanInput name="bi" /> done</else>
     </conditionalContent>
 expect: { shows: "[true] [false]" }
 steps:
     - do: setBoolean
       name: cc.bi
       value: true
-      expect: { shows: "[false] done" }
+      expect: { shows: "[false] [false] done" }
     - do: setBoolean
       name: b
       value: true
@@ -1108,7 +1108,7 @@ doenetML: |
             <booleanInput name="bi" />
             <updateValue triggerWhen="$bi" target="$b" newValue="false" type="boolean" />
         </case>
-        <else>done</else>
+        <else><booleanInput name="bi" /> done</else>
     </conditionalContent>
     <updateValue triggerWhen="not $b" target="$b" newValue="true" type="boolean" />
 expect: { shows: "[true] [false]" }
@@ -1137,7 +1137,7 @@ doenetML: |
             <p>$l.point1</p>
             <updateValue triggerWhen="$l.point1.x > 5" target="$b" newValue="false" type="boolean" />
         </case>
-        <else>done</else>
+        <else><graph><line name="l" /></graph> done</else>
     </conditionalContent>
 expect: { shows: "[true] [graph: line] (1, 0)" }
 steps:
@@ -1148,7 +1148,7 @@ steps:
     - do: drag
       name: cc.l
       to: [[6, 2], [7, 4]]
-      expect: { shows: "[false] done" }
+      expect: { shows: "[false] [graph: line] done" }
     - do: setBoolean
       name: b
       value: true
@@ -1167,7 +1167,7 @@ doenetML: |
             <mathInput name="mi" bindValueTo="$m" />
             <updateValue triggerWhen="$m = 5" target="$b" newValue="false" type="boolean" />
         </case>
-        <else>done</else>
+        <else><mathInput name="mi" /> done</else>
     </conditionalContent>
 expect: { shows: "[true] 1 [1]" }
 steps:
@@ -1178,7 +1178,7 @@ steps:
     - do: typeMath
       name: cc.mi
       value: "5"
-      expect: { shows: "[false] done" }
+      expect: { shows: "[false] [] done" }
     - do: setBoolean
       name: b
       value: true
@@ -1379,6 +1379,45 @@ expect:
     shows: "[false] 3 ⟦e0095⟧"
     diagnostics:
         - { level: error, marks: "$cc[1]", code: doenet-e0095 }
+```
+
+```yaml case
+name: a name no branch declares, after cases holding several components, is an error at the reference, bare and on a tag
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+        <case condition="$n < 0"><text name="a">dog</text> <math name="b">x</math></case>
+        <else><text name="a">mouse</text> <math name="b">z</math></else>
+    </conditionalContent></p>
+    <p>$cc.d|$cc.a</p>
+    <p><text extend="$cc.d" /></p>
+expect:
+    shows: "[] mouse z ⟦⟧|mouse ＿ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $cc.d }
+        - { level: error, marks: $cc.d }
+steps:
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect:
+          shows: "[-1] dog x ⟦⟧|dog ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.d }
+              - { level: error, marks: $cc.d }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a property after a wrapper of several is warning w0191 and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$cc.d"'
+            - 'after the load: unexpected warning doenet-w0191 at "$cc.d"'
+            - 'after the load: unexpected warning doenet-w0191 at "<text extend=\"$cc.d\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "$cc.d"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0191 at "$cc.d"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0191 at "<text extend=\"$cc.d\" />"'
 ```
 
 ```yaml case

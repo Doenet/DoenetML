@@ -262,7 +262,7 @@ steps:
     - { do: setBoolean, name: r, value: true, expect: { shows: "[true] [5] [5] end" } }
 expectedFailures:
     cells:
-        ref: "#3015"
+        ref: "#3868"
         reason: "a group with rendered is made as a conditionalContent, and its extend is refused (e0065)"
         fails:
             - "after the load: shows"
@@ -286,7 +286,7 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |1, 4| |1, 4| |1, 4|" } }
 expectedFailures:
     cells:
-        ref: "#3015"
+        ref: "#3868"
         reason: "an extend of a group holding a repeat is refused (cells-uncopyable-type), and the extend of that extend is boxed"
         fails:
             - "after the load: shows"

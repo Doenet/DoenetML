@@ -30,7 +30,9 @@ is written on the copy applied (COPIES-1.9 to COPIES-1.11). It carries none of t
 and none of x's random choices: it starts as written content does. Its random components draw
 their own values, fixed for a given variant and kept through a reload, so two copies of one source
 differ. A copy of a choosing tag chooses again, by what is written on it, and a copy of a
-`<conditionalContent>` or a repeat decides its own case or iterations.
+`<conditionalContent>` or a repeat decides its own case or iterations. A `<group>` made by `copy`
+of a `<conditionalContent>` copies the case (or else) shown when it is made, so it doesn't follow
+the condition afterward.
 
 Once made, a copy is on its own: a later change to x doesn't reach it, and a change to the copy
 doesn't reach x. References inside it stay live (COPIES-1.4, COPIES-1.6). A copy keeps what it was
@@ -44,6 +46,7 @@ a reload (SAVING-2.1).
 | `<text name="t">a</text><textInput name="ti" bindValueTo="$t"/><text copy="$t"/>` | shows `a [a] a`. Type `b` in `ti`: `b [b] a` |
 | `<math name="m"/><mathInput name="mi" bindValueTo="$m"/><p><math copy="$m"/></p>` | shows `＿ [] ＿`. Type `5x` in `mi`: `5 x [5x] ＿`, and the same after a reload |
 | `<mathInput name="mi" prefill="1"/><booleanInput name="b"/><conditionalContent condition="$b"><mathInput copy="$mi"/></conditionalContent>` | shows `[1] [false]`. Type `5` in `mi`, then check `b`: `[5] [true] [1]` |
+| `<booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><text>yes</text></case><else><text>no</text></else></conditionalContent><group copy="$cc"/>` | shows `[true] yes yes`. Uncheck `b`: `[false] no yes` |
 | `<p><selectFromSequence name="s" from="1" to="1000"/></p><p><selectFromSequence copy="$s"/></p>` | shows `«a» «b»`, two draws of their own; the same after a reload |
 | `<p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence name="c" copy="$s" numToSelect="4"/></p><p><sum>$c</sum></p>` | shows `«a» «b» 10`: the copy picks all four |
 
@@ -187,12 +190,12 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a group copied from a conditional keeps what was entered in it through a reload
+name: a group copied from a conditional holds the case shown when it was made, and keeps what was entered in it
 doenetML: |
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">
         <case condition="$b"><mathInput name="a" prefill="1" /></case>
-        <else><mathInput name="a" prefill="2" /></else>
+        <else><mathInput name="a" prefill="2" /><text>else</text></else>
     </conditionalContent>
     <group copy="$cc" name="c" />
 expect: { shows: "[true] [1] [1]" }
@@ -204,7 +207,9 @@ steps:
     - do: setBoolean
       name: b
       value: false
-      expect: {}
+      expect: { shows: "[false] [2] else [7]" }
+    - do: reload
+      expect: { shows: "[false] [2] else [7]" }
     - do: setBoolean
       name: b
       value: true

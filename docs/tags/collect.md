@@ -39,9 +39,11 @@ as `[graph: ` the kinds it draws `]`, and an input its value in brackets. A coll
 **Statement.** `<collect from="$x" componentType="t"/>` gathers every component of the tag `t`, or of
 a tag built on it (a `<triangle>` is a `<polygon>`), inside `x` at any depth, in document order. It
 finds what the tags inside `x` make as well as what is written there: an extend, the iterations of
-a repeat, and the entries of another collect. A component of any tag can be collected: values,
-graphical objects, inputs, buttons and content such as a `<p>`, which is shown as its source is,
-with what is hidden in it hidden.
+a repeat, and the entries of another collect. It doesn't gather what is inside a `<setup>` in `x`,
+which isn't shown. A component of any tag can be collected: values, graphical objects, inputs,
+buttons and content such as a `<p>`, which is shown as its source is, with what is hidden in it
+hidden. The type is the one a list's items have (LISTS-2.5): an `<interval>` is a type of its own,
+not a math, so `componentType="math"` doesn't gather it.
 
 ```yaml case
 name: points from two graphs, an extend among them, in document order
@@ -69,6 +71,36 @@ expectedFailures:
     cells:
         ref: "#3846"
         reason: "a tag built on componentType (a triangle for polygon) isn't collected"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: what is inside a setup in the source isn't collected
+doenetML: |
+    <div name="d"><setup><point>(1,2)</point></setup><point>(3,4)</point></div><p><collect from="$d" componentType="point"/></p>
+expect:
+    shows: "(3, 4) (3, 4)"
+expectedFailures:
+    cells:
+        ref: "#3873"
+        reason: "the collect gathers the point inside the setup too"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an interval is not a math, so a collect of maths leaves it out
+doenetML: |
+    <section name="s"><math>x+1</math><interval>(1,2)</interval></section>
+    <p><collect componentType="math" from="$s"/></p>
+    <p><collect componentType="interval" from="$s"/></p>
+expect:
+    shows: "x + 1 (1, 2) x + 1 (1, 2)"
+expectedFailures:
+    js:
+        ref: "#3833"
+        reason: "a collect of maths gathers the interval too"
         fails:
             - "after the load: shows"
 ```
@@ -338,7 +370,8 @@ expectedFailures:
 
 **Statement.** With `maxNumber`, a collect gathers at most that many components, the first in
 document order; with no `maxNumber`, there is no limit. A `maxNumber` larger than what there is
-gathers them all.
+gathers them all. `maxNumber` may come from a value that can change, such as an input: the collect
+follows it, and follows the count of what it gathers from, keeping the first that many.
 
 ```yaml case
 name: maxNumber keeps the first, and with none there is no limit
@@ -349,6 +382,56 @@ doenetML: |
     <p><collect componentType="point" from="$g"/></p>
 expect:
     shows: "[graph: point, point, point] (1, 2), (3, 4) (1, 2), (3, 4), (5, 6) (1, 2), (3, 4), (5, 6)"
+```
+
+```yaml case
+name: a maxNumber from an input is followed as it and the count change
+doenetML: |
+    <mathInput name="m" prefill="2"/>
+    <mathInput name="n" prefill="3"/>
+    <graph name="g"><repeatForSequence length="$n" valueName="x"><point>($x, 0)</point></repeatForSequence></graph>
+    <p><collect componentType="point" from="$g" maxNumber="$m"/></p>
+    <p><collect componentType="point" from="$g" maxNumber="2$m"/></p>
+expect:
+    shows: "[2] [3] [graph: point, point, point] (1, 0), (2, 0) (1, 0), (2, 0), (3, 0)"
+steps:
+    - do: typeMath
+      name: m
+      value: "1"
+      expect: { shows: "[1] [3] [graph: point, point, point] (1, 0) (1, 0), (2, 0)" }
+    - do: typeMath
+      name: n
+      value: "5"
+      expect: { shows: "[1] [5] [graph: point, point, point, point, point] (1, 0) (1, 0), (2, 0)" }
+    - do: typeMath
+      name: m
+      value: "4"
+      expect:
+          shows: "[4] [5] [graph: point, point, point, point, point] (1, 0), (2, 0), (3, 0), (4, 0) (1, 0), (2, 0), (3, 0), (4, 0), (5, 0)"
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[4] [2] [graph: point, point] (1, 0), (2, 0) (1, 0), (2, 0)" }
+expectedFailures:
+    cells:
+        ref: "#3832"
+        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in each collect's place"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
+            - 'after the load: unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
+            - 'after step 4 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
 ```
 
 ```yaml case
@@ -519,29 +602,30 @@ expectedFailures:
 
 ## Diagnostics
 
-### collect.no-component-type: a collect with no `componentType` collects nothing, with a warning
+### collect.no-component-type: a collect with no `componentType` is an error at it
 
-**Statement.** A `<collect>` with no `componentType` gathers nothing and shows nothing. It is a
-warning at the collect, which says to write the tag to collect (DIAGNOSTICS-2.1: valid, but it does
-nothing).
+**Statement.** A `<collect>` with no `componentType` can't do what it is for: it is DoenetML that
+can't be honored as written, so it is an error at the collect, which says to write the tag to
+collect, and it gathers nothing, with an error box in its place (DIAGNOSTICS-2.1,
+DIAGNOSTICS-1.2).
 
 ```yaml case
-name: no componentType collects nothing, with a warning
+name: no componentType is an error at the collect, with an error box in its place
 doenetML: |
     <graph name="g"><point>(1,2)</point></graph>
     <p>|<collect from="$g"/>|</p>
 expect:
-    shows: "[graph: point] ||"
+    shows: "[graph: point] |⟦⟧|"
     diagnostics:
-        - { level: warning, marks: <collect from="$g"/>, code: doenet-w0252 }
+        - { level: error, marks: <collect from="$g"/>, code: doenet-w0252 }
 expectedFailures:
-    cells:
-        ref: "#3003"
-        reason: "an error at the collect, with an error box, where a warning belongs"
+    js:
+        ref: "#3872"
+        reason: "a warning at the collect, with no error box"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<collect from=\"$g\"/>"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect from=\"$g\"/>"'
+            - 'after the load: no error at "<collect from=\"$g\"/>"'
+            - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
 ```
 
 ### collect.unknown-type: a `componentType` that names no tag is an error at it

@@ -397,7 +397,7 @@ steps:
           shows: "The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. is a beetle is a beetle a a a [beetle]"
 expectedFailures:
     cells:
-        ref: "#3015"
+        ref: "#3868"
         reason: "a bare $g of a group outside a container is refused: an error box"
         fails:
             - "after the load: shows"

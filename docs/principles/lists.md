@@ -1257,9 +1257,11 @@ wrapper of what it holds.
 - **None:** the wrapper shows nothing, bare or by reference (VALUES-1.2).
 - **Its own settings** are its own either way: `$g.hide` is the group's.
 
-A `<conditionalContent>` or a selection that picks one stands for what it shows, a wrapper. A
-property after it that what some branch holds lacks is a warning at load, at the reference, and a
-blank while that branch is shown.
+A `<conditionalContent>` or a selection that picks one stands for what it shows, a wrapper. Where
+every branch holds one component, a property after it that some branch's component lacks is a
+warning at load, at the reference, and a blank while that branch is shown. Where a branch holds
+several components, a property after it names nothing, an error at the reference, decided at load;
+so does a name some branch lacks (CHOICES-1.5).
 
 **Examples.**
 
@@ -1450,7 +1452,9 @@ repeat's `for`, REPEATS-2.1) are found the same way:
   `<shuffle>`.
 
 They have one type, decided at load from what is written. Items of more than one type are an
-error at load, at the tag, and it shows an error box. The types are:
+error at load, at the tag, and it shows an error box. An index into a selection of several whose
+options differ in type (`$sel[1]`) has no one type, so it is an error at the reference, decided at
+load, by the every-option, one-type rule (CHOICES-1.5). The types are:
 
 - **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and a reference to an
   input, `$mi`) has its value's type. **Integer, number and math are one type**, the widest
@@ -1713,6 +1717,37 @@ expectedFailures:
       - 'after the load (variant 1): unexpected error cells-unsupported at "<list>$sel[1] $sel[2]</list>"'
       - "after the load (variant 2): shows"
       - 'after the load (variant 2): unexpected error cells-unsupported at "<list>$sel[1] $sel[2]</list>"'
+```
+
+```yaml case
+name: "an index into a select of a text and a math is an error at the reference, in a list"
+doenetML: <select name="sel" numToSelect="2"><option><text>a</text></option><option><math>x</math></option></select><p><list>$sel[1]</list></p>
+variants: [1, 2]
+expect:
+  shows: "«a», «b» ＿ ⟦⟧"
+  diagnostics:
+    - { level: error, marks: "$sel[1]", code: doenet-w0213 }
+expectedFailures:
+  js:
+    ref: "#3874"
+    reason: "a warning at the reference (w0213), and the list reads the pick as a math"
+    fails:
+      - "after the load (variant 1): shows"
+      - 'after the load (variant 1): no error at "$sel[1]"'
+      - 'after the load (variant 1): unexpected warning doenet-w0213 at "$sel[1]"'
+      - "after the load (variant 2): shows"
+      - 'after the load (variant 2): no error at "$sel[1]"'
+      - 'after the load (variant 2): unexpected warning doenet-w0213 at "$sel[1]"'
+  cells:
+    ref: "#3875"
+    reason: "the index is refused at the list (cells-unsupported), not at the reference, and the list shows no item"
+    fails:
+      - "after the load (variant 1): shows"
+      - 'after the load (variant 1): no error at "$sel[1]"'
+      - 'after the load (variant 1): unexpected error cells-unsupported at "<list>$sel[1]</list>"'
+      - "after the load (variant 2): shows"
+      - 'after the load (variant 2): no error at "$sel[1]"'
+      - 'after the load (variant 2): unexpected error cells-unsupported at "<list>$sel[1]</list>"'
 ```
 
 ```yaml case

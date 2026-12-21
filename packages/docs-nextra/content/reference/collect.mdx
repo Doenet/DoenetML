@@ -290,17 +290,29 @@ is gathering information from.
   componentType="mathInput" 
   from="$blanksRepeat"/>
 
-<p>The third <tage>mathInput</tage> is:</p>
-  $collectMathInputs[3]
+<p>The value of the third <tag>mathInput</tag> is: $collectMathInputs[3]</p>
 ```
 
-
+```yaml expect
+expect:
+    shows: "repeated mathInputs: [], [], [] The collected mathInputs are: [], [], [] The value of the third mathInput is: ＿"
+steps:
+    - do: typeMath
+      name: "collectMathInputs[3]"
+      value: "x"
+      expect:
+          shows: "repeated mathInputs: [], [], [x] The collected mathInputs are: [], [], [x] The value of the third mathInput is: x"
+```
 
 The `componentType` attribute specifies the type of component 
 that is being collected from the reference listed in `from`.
 Write it as you would write the tag, in the same case: `componentType="mathInput"`,
 not `componentType="MathInput"`.
-A `<collect>{:dn}` without `componentType` collects nothing.
+The collected inputs are the inputs themselves: typing in one types in the
+input it came from. A reference to one inside a `<p>{:dn}`, such as
+`$collectMathInputs[3]`, is its value, which is blank until something is typed.
+A `<collect>{:dn}` without `componentType` is an error: write which
+components to collect.
 
 
 ---
@@ -348,9 +360,11 @@ steps:
 ```
 
 The `maxNumber` attribute sets a limit on the number of components to collect.
-With no `maxNumber`, there is no limit. Like every attribute of a
+With no `maxNumber`, there is no limit. It may come from a value that can
+change, such as `maxNumber="$m"` with an input `m`, and the `<collect>{:dn}`
+follows it. Like every attribute of a
 `<collect>{:dn}`, it is not a property: `$collectPoints.maxNumber` names
-nothing, with a warning. Read how many were collected with `numItems`.
+nothing, and is an error. Read how many were collected with `numItems`.
 
 
 ---
@@ -380,4 +394,4 @@ expect:
 `numItems` is the number of components collected, which an index selects
 among (`$c[2]` is the second). A property or a name after the
 `<collect>{:dn}` is the `<collect>{:dn}`'s own, never each component's: `$c.x`
-names nothing, with a warning suggesting an index, as above.
+names nothing, and is an error that suggests an index, as above.

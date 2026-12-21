@@ -2159,6 +2159,39 @@ expect: { shows: b }
 ```
 
 ```yaml case
+name: a text made from a conditional is hidden with it, as the conditional's hide changes
+doenetML: |
+    <booleanInput name="h" />
+    <mathInput name="n" />
+    <p>a: <conditionalContent hide="$h" name="cc">
+        <case condition="$n < 0"><text>dog</text></case>
+        <else><text>mouse</text></else>
+    </conditionalContent></p>
+    <p>a1: <text extend="$cc" /></p>
+expect: { shows: "[false] [] a: mouse a1: mouse" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true] [] a: a1:" }
+    - do: typeMath
+      name: n
+      value: "-3"
+      expect: { shows: "[true] [-3] a: a1:" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] [-3] a: dog a1: dog" }
+expectedFailures:
+    cells:
+        ref: "#3871"
+        reason: "a tag made from a hidden conditional doesn't take its hide, and shows what the case shows"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (typeMath): shows"
+```
+
+```yaml case
 name: a property of a hidden component is shown
 doenetML: <text name="t" hide>a</text><p>$t.value</p>
 expect: { shows: a }

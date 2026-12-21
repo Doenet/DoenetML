@@ -777,7 +777,7 @@ one. `NaN` is kept for a computation on present values that has no value, such a
 component made from its content (a point, a function, a shape) is a blank when a child it reads is
 one, and a shape made from a blank point is a blank. A list holds a blank as a blank entry. A
 property with no value now is a blank, never an empty or `null` value: `$P.z` of a point in the
-plane, `$c.maxNumber` of a `<collect>` with no limit. An `<angle>` whose measure nothing gives is a
+plane. An `<angle>` whose measure nothing gives is a
 blank.
 
 **Examples.**

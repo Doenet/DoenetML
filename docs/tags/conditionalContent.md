@@ -1,12 +1,13 @@
 # `<conditionalContent>`
 
 What a `<conditionalContent>` and its `<case>`s and `<else>` do on their own: a `condition` written
-beside cases, what a case tells about its condition (`conditionSatisfied`), a case or an else
-copied into another `<conditionalContent>`, and an extend of a `<conditionalContent>`. This is a
-tag spec ([README](README.md)): each statement has an id from what it says,
-`conditionalContent.extend`, and under it the cases that check it, run on the JavaScript core and
-the cells core. A `<case>` and an `<else>` are always branches of a `<conditionalContent>`, so they
-are stated here, as `conditionalContent.case-…` and `conditionalContent.else-…`.
+beside cases, what a case tells about its condition (`conditionSatisfied`), an `<else>`, which has
+no condition of its own, a case or an else copied into another `<conditionalContent>`, and an
+extend of a `<conditionalContent>`. This is a tag spec ([README](README.md)): each statement has
+an id from what it says, `conditionalContent.extend`, and under it the cases that check it, run on
+the JavaScript core and the cells core. A `<case>` and an `<else>` are always branches of a
+`<conditionalContent>`, so they are stated here, as `conditionalContent.case-…` and
+`conditionalContent.else-…`.
 
 Most of what a `<conditionalContent>` does is stated by the principles, and checked there; a
 statement here names the principle:
@@ -203,6 +204,65 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
 ```
 
+### conditionalContent.else-no-condition: an `<else>` has no `condition` and no `conditionSatisfied`
+
+**Statement.** An `<else>` is shown when no case's condition is true, and has no condition of its
+own: it has no `condition` attribute, and no `conditionSatisfied` property. A `condition` written
+on an `<else>` is an attribute it doesn't have, an error at the attribute, and the `<else>` is made
+as if it weren't written (DIAGNOSTICS-2.8). `$e.conditionSatisfied` of an `<else>` named `e` is a
+property it doesn't have, an error at the reference (DIAGNOSTICS-2.7).
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a condition written on an else is an error at it, and the else is shown as if it weren't written
+doenetML: |
+    <mathInput name="n" />
+    <conditionalContent>
+        <case condition="$n > 0">positive</case>
+        <else condition="false">other</else>
+    </conditionalContent>
+expect:
+    shows: "[] other ⟦e0004⟧"
+    diagnostics:
+        - { level: error, marks: condition="false", code: doenet-e0004 }
+expectedFailures:
+    js:
+        ref: "#3869"
+        reason: "the else reads its condition, so it isn't shown, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "condition=\"false\""'
+    cells:
+        ref: "#3870"
+        reason: "the else reads its condition, so it isn't shown, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "condition=\"false\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: an else has no conditionSatisfied, an error at the reference
+doenetML: |
+    <mathInput name="n" />
+    <conditionalContent>
+        <case condition="$n > 0">positive</case>
+        <else name="e">other</else>
+    </conditionalContent>
+    <p>$e.conditionSatisfied</p>
+expect:
+    shows: "[] other ⟦e0106⟧"
+    diagnostics:
+        - { level: error, marks: $e.conditionSatisfied, code: doenet-e0106 }
+expectedFailures:
+    js:
+        ref: "#3869"
+        reason: "an else has a conditionSatisfied, always true"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$e.conditionSatisfied"'
+```
+
 ## Extends
 
 ### conditionalContent.extend: an extend shows the case its source shows, linked to it
@@ -392,4 +452,50 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc3.a"'
+```
+
+```yaml case
+principle: CHOICES-1.5
+name: a name no branch declares is an error through an extend, where the cases hold several components
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+        <case condition="$n < 0"><text name="a">dog</text> <math name="b">x</math></case>
+        <else><text name="a">mouse</text> <math name="b">z</math></else>
+    </conditionalContent></p>
+    <p><conditionalContent name="cc2" extend="$cc" /></p>
+    <p>$cc2.d|$cc2.a</p>
+expect:
+    shows: "[] mouse z mouse z ⟦⟧|mouse"
+    diagnostics:
+        - { level: error, marks: $cc2.d }
+steps:
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect:
+          shows: "[-1] dog x dog x ⟦⟧|dog"
+          diagnostics:
+              - { level: error, marks: $cc2.d }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a property after a wrapper of several is warning w0191 and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$cc2.d"'
+            - 'after the load: unexpected warning doenet-w0191 at "$cc2.d"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "$cc2.d"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0191 at "$cc2.d"'
+    cells:
+        ref: "#3015"
+        reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc2.a"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
 ```
