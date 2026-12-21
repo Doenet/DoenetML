@@ -42,6 +42,24 @@ impl<'a> Planning<'a> {
                     component_type.tag()
                 )));
             };
+            // A seed is the value as it is held: a number's seed from a text
+            // would be the text's string id read as the number, so that copy
+            // is refused until a seed of the converted value is made. (A
+            // text's copy of a value is planned above, COPIES-1.8.)
+            let text = component_type
+                .prop_defs()
+                .get(value)
+                .is_some_and(|d| d.text);
+            if let Some(kind) = self.rd.ref_value_kind(&self.ar, t, p)
+                && text != (kind == ValueKind::Text)
+            {
+                return Err(Error::Unsupported(format!(
+                    "a copy of '${}', which is no {}, as a <{}>: the copy of its value as one is not made yet",
+                    self.ar.ref_display(self.rd.dast, p),
+                    if text { "text" } else { "value but a text" },
+                    component_type.tag()
+                )));
+            }
             let props: Vec<Source> = (0..component_type.prop_defs().len())
                 .map(|pi| {
                     if pi == value {
