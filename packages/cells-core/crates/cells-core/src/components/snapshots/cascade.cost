@@ -11,6 +11,6 @@ steps in a repeat follow its count: cells 122 · essential 27 · constant 44 · 
 a step in an inactive case is no step: cells 101 · essential 21 · constant 31 · instrs 45 · components 15
 a title in a cascade is warned of and is no step: cells 24 · essential 2 · constant 22 · instrs 0 · components 7
 a copy of a cascade shares its count: cells 87 · essential 10 · constant 34 · instrs 37 · components 20
-a hand-graded step is complete once answered: cells 114 · essential 27 · constant 34 · instrs 48 · components 14
-a hand-graded choice is answered once one is chosen, and a box at once: cells 105 · essential 21 · constant 40 · instrs 39 · components 18
+a hand-graded step is complete once answered: cells 115 · essential 27 · constant 35 · instrs 48 · components 14
+a hand-graded choice is answered once one is chosen, and a box at once: cells 107 · essential 21 · constant 42 · instrs 39 · components 18
 a cascade does not change scoring (ANSWERS-1.5): cells 244 · essential 54 · constant 40 · instrs 132 · components 21
