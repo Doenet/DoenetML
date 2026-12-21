@@ -53,7 +53,10 @@ name: a list in for is its items, in place, as often as it is written
 doenetML: |
     <list name="l">1 2 3</list><math name="m7">7</math><math name="m8">8</math>
     <p><repeat for="$l $m8 $m7 $l" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
-expect: { shows: "1, 2, 3 7 8 (1,1), (2,2), (3,3), (4,8), (5,7), (6,1), (7,2), (8,3)" }
+expect:
+    {
+        shows: "1, 2, 3 7 8 (1,1), (2,2), (3,3), (4,8), (5,7), (6,1), (7,2), (8,3)",
+    }
 expectedFailures:
     cells:
         ref: "#3825"
@@ -127,8 +130,18 @@ doenetML: |
 expect: { shows: "[2] [0] (1,0), (2,1), (3,2)" }
 steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] [0] (1,0)" } }
-    - { do: typeMath, name: m, value: "2", expect: { shows: "[0] [2] (1,0), (2,10), (3,11)" } }
-    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
+    - {
+          do: typeMath,
+          name: m,
+          value: "2",
+          expect: { shows: "[0] [2] (1,0), (2,10), (3,11)" },
+      }
+    - {
+          do: typeMath,
+          name: n,
+          value: "1",
+          expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" },
+      }
     - { do: reload, expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
 expectedFailures:
     cells:
@@ -138,13 +151,13 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<repeat for=\"0 $s $s10\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop'
+            - "after step 1 (typeMath): unexpected error cells-no-default-prop"
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop'
+            - "after step 2 (typeMath): unexpected error cells-no-default-prop"
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop'
+            - "after step 3 (typeMath): unexpected error cells-no-default-prop"
             - "after step 4 (reload): shows"
-            - 'after step 4 (reload): unexpected error cells-no-default-prop'
+            - "after step 4 (reload): unexpected error cells-no-default-prop"
 ```
 
 ```yaml case
@@ -313,7 +326,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3826"
-        reason: "no error: for=\"2 $n\" shows [2], [name], and for=\"$n\" is cells-unsupported"
+        reason: 'no error: for="2 $n" shows [2], [name], and for="$n" is cells-unsupported'
         fails:
             - "after the load: shows"
             - 'after the load: no error at "for=\"2 $n\""'
@@ -328,9 +341,17 @@ doenetML: <group name="g"><boolean>true</boolean></group><collect name="c" from=
 expect:
     shows: "true"
     diagnostics:
-        - { level: warning, marks: <collect name="c" from="$g"/>, code: doenet-w0252 }
+        - {
+              level: warning,
+              marks: <collect name="c" from="$g"/>,
+              code: doenet-w0252,
+          }
         - { level: warning, marks: $v, code: doenet-w0203 }
-        - { level: error, marks: <sort>$v <text>hi</text></sort>, code: doenet-e0076 }
+        - {
+              level: error,
+              marks: <sort>$v <text>hi</text></sort>,
+              code: doenet-e0076,
+          }
 expectedFailures:
     cells:
         ref: "#3825"
@@ -459,7 +480,12 @@ name: a value from literal text takes a change
 doenetML: <repeat name="r" for="1 2" valueName="v"><mathInput name="mi">$v</mathInput> <math>$v</math></repeat>
 expect: { shows: "[1] 1, [2] 2" }
 steps:
-    - { do: typeMath, name: "r[2].mi", value: "4", expect: { shows: "[1] 1, [4] 4" } }
+    - {
+          do: typeMath,
+          name: "r[2].mi",
+          value: "4",
+          expect: { shows: "[1] 1, [4] 4" },
+      }
     - { do: reload, expect: { shows: "[1] 1, [4] 4" } }
 expectedFailures:
     cells:
@@ -475,7 +501,12 @@ name: a value from an authored list takes a change, and the list follows
 doenetML: <list name="l">1 2</list><repeat name="r" for="$l" valueName="v"><mathInput name="mi">$v</mathInput></repeat>
 expect: { shows: "1, 2 [1], [2]" }
 steps:
-    - { do: typeMath, name: "r[2].mi", value: "4", expect: { shows: "1, 4 [1], [4]" } }
+    - {
+          do: typeMath,
+          name: "r[2].mi",
+          value: "4",
+          expect: { shows: "1, 4 [1], [4]" },
+      }
     - { do: reload, expect: { shows: "1, 4 [1], [4]" } }
 expectedFailures:
     cells:
@@ -548,24 +579,42 @@ steps:
       expect:
           shows: "1 [1] 1 [1], 2 [2] 2 [2] []"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi">$ind</mathInput>' }
-              - { level: warning, marks: '<mathInput name="mu">$unf</mathInput>' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi">$ind</mathInput>',
+                }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mu">$unf</mathInput>',
+                }
     - do: typeMath
       name: r[2].mu
       value: "4"
       expect:
           shows: "1 [1] 1 [1], 2 [2] 2 [2] []"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi">$ind</mathInput>' }
-              - { level: warning, marks: '<mathInput name="mu">$unf</mathInput>' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi">$ind</mathInput>',
+                }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mu">$unf</mathInput>',
+                }
     - do: typeMath
       name: free
       value: "1"
       expect:
           shows: "1 [1] 1 [1], 2 [2] 2 [2] [1]"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi">$ind</mathInput>' }
-              - { level: warning, marks: '<mathInput name="mu">$unf</mathInput>' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi">$ind</mathInput>',
+                }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mu">$unf</mathInput>',
+                }
 expectedFailures:
     js:
         ref: "#3178"
@@ -656,7 +705,7 @@ expect: { shows: "5 1 5 6 2 12" }
 expectedFailures:
     cells:
         ref: "#3814"
-        reason: "<integer extend=\"$i\"/> is an error (e0065, a number is not an integer): an error box in each iteration"
+        reason: '<integer extend="$i"/> is an error (e0065, a number is not an integer): an error box in each iteration'
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0065 at "<integer extend=\"$i\"/>"'
@@ -682,24 +731,42 @@ steps:
       expect:
           shows: "[] [1], [2] [1], [2]"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$i"/>' }
-              - { level: warning, marks: '<mathInput name="mj" bindValueTo="$i"/>' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi" bindValueTo="$i"/>',
+                }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mj" bindValueTo="$i"/>',
+                }
     - do: typeMath
       name: s[2].mj
       value: "9"
       expect:
           shows: "[] [1], [2] [1], [2]"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$i"/>' }
-              - { level: warning, marks: '<mathInput name="mj" bindValueTo="$i"/>' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi" bindValueTo="$i"/>',
+                }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mj" bindValueTo="$i"/>',
+                }
     - do: typeMath
       name: free
       value: "9"
       expect:
           shows: "[9] [1], [2] [1], [2]"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$i"/>' }
-              - { level: warning, marks: '<mathInput name="mj" bindValueTo="$i"/>' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi" bindValueTo="$i"/>',
+                }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mj" bindValueTo="$i"/>',
+                }
 expectedFailures:
     js:
         ref: "#3178"
@@ -737,20 +804,29 @@ doenetML: |
 expect:
     shows: "1 2 0"
     diagnostics:
-        - { level: warning, marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>' }
+        - {
+              level: warning,
+              marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>',
+          }
 steps:
     - do: click
       name: uv
       expect:
           shows: "1 2 0"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>' }
+              - {
+                    level: warning,
+                    marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>',
+                }
     - do: click
       name: freeClick
       expect:
           shows: "1 2 1"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>' }
+              - {
+                    level: warning,
+                    marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>',
+                }
 expectedFailures:
     js:
         ref: "#3178"
@@ -1366,24 +1442,42 @@ steps:
       expect:
           shows: "5 1, 2, 3 2 [9] [9] [5]"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$o"/>' }
-              - { level: warning, marks: '<mathInput name="mim" bindValueTo="$om"/>' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi" bindValueTo="$o"/>',
+                }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mim" bindValueTo="$om"/>',
+                }
     - do: typeMath
       name: mim
       value: "20"
       expect:
           shows: "5 1, 2, 3 2 [9] [9] [5]"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$o"/>' }
-              - { level: warning, marks: '<mathInput name="mim" bindValueTo="$om"/>' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi" bindValueTo="$o"/>',
+                }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mim" bindValueTo="$om"/>',
+                }
     - do: typeMath
       name: free
       value: "6"
       expect:
           shows: "6 1, 2, 3 2 [10] [10] [6]"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$o"/>' }
-              - { level: warning, marks: '<mathInput name="mim" bindValueTo="$om"/>' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi" bindValueTo="$o"/>',
+                }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mim" bindValueTo="$om"/>',
+                }
 expectedFailures:
     js:
         ref: "#3178, #3829"
@@ -1424,20 +1518,29 @@ doenetML: <list name="l" type="number">1 2 3</list><p><repeat name="r" for="$l" 
 expect:
     shows: "1, 2, 3 11, 12, 13 1, 2, 3"
     diagnostics:
-        - { level: warning, marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>' }
+        - {
+              level: warning,
+              marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>',
+          }
 steps:
     - do: click
       name: u2
       expect:
           shows: "1, 2, 3 11, 12, 13 1, 2, 3"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>' }
+              - {
+                    level: warning,
+                    marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>',
+                }
     - do: click
       name: u
       expect:
           shows: "1, 3, 3 11, 13, 13 1, 2, 3"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>' }
+              - {
+                    level: warning,
+                    marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>',
+                }
 expectedFailures:
     js:
         ref: "#3178"
@@ -1583,7 +1686,10 @@ doenetML: <p><repeatForSequence name="r" from="1" to="3" valueName="v"><number>$
 expect:
     shows: "1, 2, 3 [2] 7, 7, 7 [7]"
     diagnostics:
-        - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+        - {
+              level: warning,
+              marks: '<mathInput name="mi" bindValueTo="$r[2]" />',
+          }
 steps:
     - do: typeMath
       name: mi
@@ -1591,19 +1697,28 @@ steps:
       expect:
           shows: "1, 2, 3 [2] 7, 7, 7 [7]"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi" bindValueTo="$r[2]" />',
+                }
     - do: typeMath
       name: mi2
       value: "9"
       expect:
           shows: "1, 2, 3 [2] 7, 9, 7 [9]"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi" bindValueTo="$r[2]" />',
+                }
     - do: reload
       expect:
           shows: "1, 2, 3 [2] 7, 9, 7 [9]"
           diagnostics:
-              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
+              - {
+                    level: warning,
+                    marks: '<mathInput name="mi" bindValueTo="$r[2]" />',
+                }
 expectedFailures:
     js:
         ref: "#3178"
@@ -1721,28 +1836,36 @@ expectedFailures:
 **Statement.** `isResponse` written on a repeat inside an award designates what each iteration holds
 as responses of its answer, in order (`answer.designated-responses`). Outside every award it
 designates nothing, with a warning at the attribute, as `answer.designated-responses` says of any
-component, as decided on #3792.
+component, and the attribute is ignored (DIAGNOSTICS-2.8): what each iteration holds reads
+`isResponse` as `false`, as decided on #3792.
 
 ```yaml case
 name: outside every award, isResponse designates nothing, with a warning
-doenetML: <repeat isResponse valueName="v" for="1 2"><p>hi $v</p></repeat>
+doenetML: <repeat name="r" isResponse valueName="v" for="1 2"><p name="p">hi $v</p></repeat>
 expect:
     shows: "hi 1 hi 2"
     diagnostics:
         - { level: warning, marks: isResponse }
+    references:
+        - { ref: "$r[1].p.isResponse", value: false }
+        - { ref: "$r[2].p.isResponse", value: false }
 expectedFailures:
     js:
         ref: "#3748"
-        reason: "no warning"
+        reason: "no warning, and the attribute isn't ignored: each iteration's isResponse is true"
         fails:
             - 'after the load: no warning at "isResponse"'
+            - "after the load: $r[1].p.isResponse is"
+            - "after the load: $r[2].p.isResponse is"
     cells:
         ref: "#3748"
-        reason: "isResponse is cells-unsupported-attribute, an error with a box, and no warning"
+        reason: "isResponse is cells-unsupported-attribute, an error with a box, no warning, and no isResponse value"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "isResponse"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat isResponse'
+            - "after the load: $r[1].p.isResponse is"
+            - "after the load: $r[2].p.isResponse is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat name=\"r\" isResponse'
 ```
 
 ```yaml case
