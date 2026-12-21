@@ -13,7 +13,7 @@ import { renderToString } from "react-dom/server";
 import { Provider } from "react-redux";
 import { beforeAll, describe, expect, test } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { generateHtmlId } from "../src/renderers/utils";
@@ -33,6 +33,9 @@ function clientStore() {
     } as any;
 }
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 const packages = resolve(__dirname, "../..");
 const VOCABULARY = resolve(__dirname, "cells-vocabulary.doenet");

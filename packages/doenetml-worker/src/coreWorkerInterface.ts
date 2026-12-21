@@ -14,6 +14,7 @@ import type {
     PathToCheck,
     RefResolution,
 } from "@doenet/doenetml-worker-rust";
+import type { DiagnosticRecord } from "@doenet/utils";
 import type { FlatDastRootWithErrors } from "./CoreWorker";
 
 /** Which core a worker runs: `CoreWorker` runs the first two, the cells
@@ -63,6 +64,14 @@ export type GeneratedVariant = {
     allPossibleVariants: unknown;
     activityId?: string;
     docId?: string;
+};
+
+/** The variant a load chose: its 1-based index and name, and every
+ * variant the document may be (`DoenetCoreWorker.variant`). */
+export type LoadedVariant = {
+    index: number;
+    name: string;
+    allPossibleVariants: string[];
 };
 
 /** What a host's `documentStructureCallback` receives. */
@@ -130,6 +139,14 @@ export interface DoenetCoreWorker {
     /** After a load: the document's structure; `null` where the core does
      * not report one. */
     documentStructure(): Promise<DocumentStructure | null>;
+    /** After a load: the variant it loaded as, even where
+     * `generatedVariant` cannot say what each variant component picked;
+     * `null` for a load at a seed, or where the core does not report it. */
+    variant(): Promise<LoadedVariant | null>;
+    /** The document's diagnostics now: the load's, and those the ticks
+     * since added (a failed rebuild); `[]` where the core does not report
+     * them apart from the load's flat DAST. */
+    diagnostics(): Promise<DiagnosticRecord[]>;
     /** Free the document and, unless this is a hosted core, end the
      * worker. */
     terminate(): Promise<void>;
