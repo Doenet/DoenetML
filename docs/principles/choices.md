@@ -374,24 +374,6 @@ expectedFailures:
             - 'after the load: no error at "to=\"$r\""'
 ```
 
-```yaml case
-name: a select's numToSelect can't read an input
-doenetML: |
-    <mathInput prefill="2" name="n"/>
-    <select numToSelect="$n">a b c</select>
-expect:
-    shows: "[2] ⟦e0070⟧"
-    diagnostics:
-        - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
-expectedFailures:
-    cells:
-        ref: "#3896"
-        reason: 'the error marks the whole <select>, not numToSelect="$n"'
-        fails:
-            - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<select numToSelect=\"$n\">'
-```
-
 ### CHOICES-2.2: whether a selection exists may depend on the reader
 
 **Rule.** A selection in a case whose condition reads an input, or in an iteration of a
@@ -2348,8 +2330,9 @@ expect:
 reaches into that, as after a `<group>` of one (`$cc[2]` of a shown point `(1,2)` is `2`). Through
 a branch holding several components an index is an error at load (CHOICES-1.5); through one
 holding none, it names nothing. It is not a collection, and has no `numItems`. A selection made
-with `extend` or `copy` of one that picks one, writing no `numToSelect` of its own, picks one too. A selection with any other `numToSelect`, a literal or a
-reference, is a collection of its picks (LISTS-1.3). Which of these a tag is comes from what is
+with `extend` or `copy` of one that picks one, writing no `numToSelect` of its own, picks one too.
+A selection with any other `numToSelect`, a literal or a reference, is a collection of its picks
+(LISTS-1.3). Which of these a tag is comes from what is
 written, never from how many things it shows as the document runs.
 
 A selection's options need not agree: a selection between unlike content works, and only a

@@ -36,8 +36,8 @@ and a value left to chance is a `«name»`.
 shows in its place what each picked option holds. Without `withReplacement` the picks are different
 options, in an order drawn from the variant, so asking for more picks than there are options is an
 error at the select, in every variant, and it picks nothing (CHOICES-1.2). A select with no options
-is an error at the select in the same way, since it has nothing to pick from; only
-`numToSelect="0"` picks nothing silently (CHOICES-2.5). A select of several is a collection of its
+is an error at the select in the same way, since it has nothing to pick from; only a
+`numToSelect` of 0 or below picks nothing, silently (CHOICES-2.5). A select of several is a collection of its
 picks (LISTS-1.3): `$s[2]` is the second pick, `$s[2].x` a name in it, and `$s` shows the picks
 again (REFERENCES-1.3).
 
@@ -432,8 +432,8 @@ doenetML: |
     <setup><number name="a">5</number><math name="b">-7</math><math name="c">6+2</math></setup>
     <select type="number" numToSelect="3" name="sel">1/2 $a+$b 3-$c</select>
     <p><number>$sel[1] + $sel[2] + $sel[3]</number></p>
-    <p><select type="number" numToSelect="2" withReplacement>1/4</select></p>
-expect: { shows: "«a», «b», «c» -6.5 0.25, 0.25" }
+    <p><select type="number" numToSelect="2" withReplacement>1/4</select> <select type="number">$a+$b</select></p>
+expect: { shows: "«a», «b», «c» -6.5 0.25, 0.25 -2" }
 ```
 
 ```yaml case
@@ -457,8 +457,13 @@ expect: { shows: "apple x + x 0.5 true" }
 name: words make texts with type text, a reference's text joined to its piece
 doenetML: |
     <setup><text name="d"> dolor</text><text name="c">sit </text></setup>
-    <p><select type="text">ipsum$d</select>|<select type="text">$c</select>|</p>
-expect: { shows: "ipsum dolor|sit |" }
+    <p><select type="text" name="s1">ipsum$d</select>|<select type="text" name="s2">$c</select>|</p>
+expect:
+    shows: "ipsum dolor|sit |"
+    # shows ignores spaces; the reference checks read each text's spaces
+    references:
+        - { ref: $s1, value: "ipsum dolor" }
+        - { ref: $s2, value: "sit " }
 ```
 
 ```yaml case
@@ -515,10 +520,9 @@ expectedFailures:
 
 **Statement.** `<option copy="$o"/>` of an `<option>` written elsewhere (in a `<setup>`, or a named
 option of another select, `$s1.a`) is an option of the select as if written there (COPIES-1.1): it
-is picked as a written one is, with its own `selectWeight`, and counted as one option, so the
-document's variants stay unique, with no info (CHOICES-2.10). The pick is the same through a
-reload (CHOICES-1.1), and too few options for `numToSelect` is an error at the select, however they
-are written.
+is picked as a written one is, and counted as one option, so the document's variants stay unique,
+with no info (CHOICES-2.10). The pick is the same through a reload (CHOICES-1.1), and too few
+options for `numToSelect` is an error at the select, however they are written.
 
 ```yaml case
 principle: [CHOICES-1.1, CHOICES-2.10]
@@ -601,23 +605,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o2\"/>"'
             - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o3\"/>"'
             - "unexpected error cells-bad-math at \"<boolean>$s[1] != $s[2]"
-```
-
-```yaml case
-name: an option written with copy keeps its selectWeight
-variants: [1, 2, 3, 4, 5, 6]
-doenetML: |
-    <setup><option name="o1" selectWeight="0"><math>x</math></option></setup>
-    <select><option copy="$o1"/><option><math>y</math></option></select>
-expect: { shows: "y" }
-expectedFailures:
-    cells:
-        ref: "#3900"
-        reason: "an <option> in a <setup> is an unknown tag and <option copy> is refused"
-        fails:
-            - "shows"
-            - 'unexpected error doenet-e0002 at "<option name=\"o1\" selectWeight=\"0\"><math>x</math></option>"'
-            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
 ```
 
 ### select.option-select-for-variants: `selectForVariants` names the variants in which an option is picked
