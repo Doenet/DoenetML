@@ -197,7 +197,7 @@ pub(crate) mod attract_to_angles {
 
     component! {
         /// `<attractToAngles threshold="0.3">` among a point's constraints:
-        /// [`constrain_to_angles`](super::constrain_to_angles) only when
+        /// [`constrain_to_angles`] only when
         /// that moves the point less than `threshold`, as the current
         /// core's `AttractToAngles.js`.
         tags: ["attractToAngles"],
