@@ -1143,6 +1143,35 @@ expectedFailures:
             - "after step 2 (click): shows"
 ```
 
+```yaml case
+name: an iteration holding one labelled point is a target of a trigger as the point is
+doenetML: |
+    <graph><repeatForSequence name="Ps" length="3" valueName="v"><point name="P">($v, 1)<label>L</label></point></repeatForSequence></graph>
+    <number name="nP">0</number>
+    <number name="nIteration">0</number>
+    <setup>
+      <updateValue target="$nP" newValue="$nP+1" triggerWhenObjectsClicked="$Ps[2].P" />
+      <updateValue target="$nIteration" newValue="$nIteration+1" triggerWhenObjectsClicked="$Ps[2]" />
+    </setup>
+expect:
+    shows: "[graph] 0 0"
+steps:
+    - do: click
+      name: Ps[2].P
+      expect: { shows: "[graph] 1 1" }
+expectedFailures:
+    js:
+        ref: "#3876"
+        reason: "with a label the repeat is built as components, and a click of the point doesn't count for $Ps[2]: 1 0"
+        fails:
+            - "after step 1 (click): shows"
+    cells:
+        ref: "#3817"
+        reason: "a click of the point doesn't count for $Ps[2]: 1 0"
+        fails:
+            - "after step 1 (click): shows"
+```
+
 ## Changes through the template
 
 ### repeat.write-through-template: a change to an iteration travels back through its template
