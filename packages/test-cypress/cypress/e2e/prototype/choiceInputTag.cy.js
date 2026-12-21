@@ -716,30 +716,25 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         ).should("have.text", "choice");
     });
 
-    knownFailure(
-        "#3972",
-        "a remove button is named [object Object]",
-        "inline selectMultiple choiceInput names its remove buttons by choice text",
-        () => {
-            loadPrototype(`
-    <choiceInput name="ci" inline selectMultiple placeHolder="Choose fruit">
-      <choice><text>apple</text></choice>
-      <choice><text>banana</text></choice>
-    </choiceInput>
-    `);
+    it("inline selectMultiple choiceInput names its remove buttons by choice text", () => {
+        loadPrototype(`
+<choiceInput name="ci" inline selectMultiple placeHolder="Choose fruit">
+  <choice><text>apple</text></choice>
+  <choice><text>banana</text></choice>
+</choiceInput>
+`);
 
-            pickInline("ci", "banana");
-            cy.get("#ci #aria-selection").should(
-                "have.text",
-                "option banana, selected.",
-            );
-            cy.get('#ci [role="button"][aria-label]').should(
-                "have.attr",
-                "aria-label",
-                "Remove banana",
-            );
-        },
-    );
+        pickInline("ci", "banana");
+        cy.get("#ci #aria-selection").should(
+            "have.text",
+            "option banana, selected.",
+        );
+        cy.get('#ci [role="button"][aria-label]').should(
+            "have.attr",
+            "aria-label",
+            "Remove banana",
+        );
+    });
 
     knownFailure(
         "#3693",
