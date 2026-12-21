@@ -264,7 +264,7 @@ doenetML: |
     <p><samplePrimeNumbers name="t" from="2" to="2" numSamples="3"/></p>
     <p><samplePrimeNumbers extend="$t" asList="false"/></p>
 expect:
-    shows: "1, 2, 3 123 2, 3, 5 235 2, 2, 2 222"
+    shows: "1, 2, 3 1 2 3 2, 3, 5 2 3 5 2, 2, 2 2 2 2"
     diagnostics:
         - { level: warning, marks: asList="false", code: doenet-w0108 }
         - { level: warning, marks: asList="false", code: doenet-w0108 }

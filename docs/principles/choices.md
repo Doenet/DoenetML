@@ -341,6 +341,7 @@ expectedFailures:
 ```yaml case
 name: each parameter of a selection that reads an input is an error, at that parameter
 doenetML: |
+    <variantControl uniqueVariants="false"/>
     <mathInput name="n" prefill="2"/><mathInput name="m" prefill="3"/>
     <p>a<selectFromSequence withReplacement length="$m" numToSelect="$n"/>b</p>
     <p>c<selectPrimeNumbers to="$m" numToSelect="$n"/>d</p>
