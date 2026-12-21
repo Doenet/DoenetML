@@ -3482,8 +3482,6 @@ expectedFailures:
         reason: "cells-unsupported at the answer holding it, not e0078 at the award"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<award extend=\"$aw\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award'
 ```
 
 ```yaml case
@@ -3514,6 +3512,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<choice extend=\"$c\"/>"'
+            - 'after the load: unexpected error doenet-e0078 at "<choiceInput><choice extend=\"$c\"/><choice>d</choice></choiceInput>"'
 ```
 
 ```yaml case

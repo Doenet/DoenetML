@@ -1146,6 +1146,8 @@ impl<'a> PlanCtx<'_, 'a> {
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
+            // A boxed child plays nothing: its error is its own.
+            .filter(|&x| !self.p.tables[self.t.index()].is_box(x))
             .filter(|&x| {
                 self.p
                     .rd

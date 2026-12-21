@@ -33,6 +33,22 @@ pub enum Error {
         /// The attribute nothing reads.
         attr: String,
     },
+    /// An `<award>` or a `<choice>` made with `extend` or `copyWithState`:
+    /// it records the submissions of the answer or the choice input
+    /// holding it, so only a copy writes it again (ANSWERS-2.2).
+    #[error(
+        "<{tag}> records the submissions of the <{owner}> holding it, so it can't be made with {how}; use copy to write it again here: <{tag} copy=\"{written}\"/>"
+    )]
+    ExtendAwardOrChoice {
+        /// Its tag.
+        tag: String,
+        /// The tag of what holds it.
+        owner: String,
+        /// `extend` or `copyWithState`.
+        how: String,
+        /// The reference it extends, as written.
+        written: String,
+    },
     /// An `extend` of a `<module>` writes an attribute the module declares:
     /// an extend shows the same module, so it can't give the module
     /// different content (REFERENCES-1.9, ADR 0117).

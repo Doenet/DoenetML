@@ -255,6 +255,8 @@ impl Error {
             ExtendChoiceInputChoices { .. } => "doenet-e0058",
             // extend-choice-input-shuffle-order
             ExtendChoiceInputShuffleOrder { .. } => "doenet-e0059",
+            // extend-award-or-choice
+            ExtendAwardOrChoice { .. } => "doenet-e0078",
             // module-attribute-refers-to-itself
             ModuleAttributeReadsItself { .. } => "doenet-e0055",
             DuplicateName(_) => "cells-duplicate-name",

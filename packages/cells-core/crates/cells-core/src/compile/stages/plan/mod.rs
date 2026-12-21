@@ -464,6 +464,15 @@ impl<'a> Planning<'a> {
                 self.tables[t.index()].plans[e.index()].settings_from = Some(p);
                 Ok(())
             }
+            // A choice records its input's submissions, so only a copy
+            // writes it again (ANSWERS-2.2).
+            ElemShape::ContainerCopy(_) | ElemShape::ByType(Some(_))
+                if component_type.plays(Role::Choice)
+                    && let Some(error) =
+                        self.made_by_reference(self.rd.own_row(t, e).node, "choiceInput") =>
+            {
+                Err(error)
+            }
             ElemShape::ContainerCopy(p) => self.plan_container_copy(t, e, p),
             // A type that cannot be extended (a choice) is refused before
             // anything plans it (ADR 0034).
