@@ -2117,11 +2117,11 @@ describe("the layout containers and the formatted values", () => {
         expect(props("latex")).toEqual([{ text: "\\frac{ 3 }{2}" }]);
     });
 
-    it("shows an asList's children separated by commas", async () => {
+    it("shows a displayWithCommas group's children separated by commas", async () => {
         const { all, children } = await open(
-            `<p><asList><number>1</number> <number>2</number><text>c</text></asList></p>`,
+            `<p><group displayWithCommas><number>1</number> <number>2</number><text>c</text></group></p>`,
         );
-        expect(all("asList")).toEqual([]);
+        expect(all("group")).toEqual([]);
         expect(children(all("p")[0])).toEqual([
             "<number>1",
             ", ",

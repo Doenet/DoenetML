@@ -1391,6 +1391,10 @@ pub struct Flags {
     /// on the tag or a container of it (INHERITANCE-2.3); the tag's own
     /// `fixed` is its own (LISTS-2.3). A `<sequence>`.
     pub generated: bool,
+    /// Its value is a matrix it was written as (a `<matrix>`): it has no
+    /// coordinates, so `.x` names nothing on it (LISTS-1.3), and it
+    /// multiplies a pair as a column (`<point>$A$P</point>`).
+    pub matrix: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator

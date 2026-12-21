@@ -13,11 +13,6 @@
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
-    "reference/samplePrimeNumbers.mdx#c1d4803a7e": {
-        "ref": "#3011",
-        "reason": "a reload in a variant other than 1 brings back variant 1's draws",
-        "fails": ["after a save and reload (variant 2):"]
-    },
     "reference/samplePrimeNumbers.mdx#c8b95b3e4e": {
         "ref": "#3011",
         "reason": "resample is refused, with a warning, and the button isn't drawn",

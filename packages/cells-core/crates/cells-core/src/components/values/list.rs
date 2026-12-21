@@ -57,10 +57,15 @@ const RETIRED: [(&str, &str); 7] = [
     ("intervalList", "<list type=\"interval\">"),
 ];
 
-/// What an author writes for `tag`, a typed list's tag that `<list>`
-/// replaced.
+/// What an author writes for `tag`, a tag this core retired: a typed
+/// list's, which `<list>` replaced (LISTS-1.8), or `<asList>`, which
+/// `<group displayWithCommas>` replaced (LISTS-1.1).
 pub(crate) fn retired(tag: &str) -> Option<&'static str> {
-    RETIRED.iter().find(|(t, _)| *t == tag).map(|&(_, w)| w)
+    RETIRED
+        .iter()
+        .chain([&crate::components::containers::group::RETIRED])
+        .find(|(t, _)| *t == tag)
+        .map(|&(_, w)| w)
 }
 
 /// Whether a child of tag `tag` written directly in a `<list>` is left

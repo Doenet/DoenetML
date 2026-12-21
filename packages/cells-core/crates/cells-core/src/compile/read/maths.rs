@@ -619,12 +619,14 @@ impl SourceReader<'_> {
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
-        component_type: ComponentType,
+        (component_type, node): (ComponentType, NodeId),
         mt: &MathText,
     ) -> Result<ParsedMath> {
         // One expression; written as a tuple, the entries of a math that
-        // holds them (ADR 0064 §1).
+        // holds them (ADR 0064 §1), unless it makes its tuples vectors or
+        // intervals, which its one expression is made into.
         let entries = component_type.resolve_prop("entries").is_some()
+            && !self.shapes_tuples(node)
             && expr::tuple_entries(mt.tokens())
                 .is_some_and(|e| crate::components::values::math::holds_entries(e.len()));
         if !entries {
@@ -650,6 +652,14 @@ impl SourceReader<'_> {
             entries.push(id);
         }
         Ok(ParsedMath::Entries(entries))
+    }
+
+    /// Whether the `<math>` at `node` makes its tuples vectors or
+    /// intervals (`createVectors`, `createIntervals`), so holds no entries
+    /// of its own: its value is one expression, shaped.
+    pub(in crate::compile) fn shapes_tuples(&self, node: NodeId) -> bool {
+        node != NodeId::NONE
+            && (self.attr_flag(node, "createVectors") || self.attr_flag(node, "createIntervals"))
     }
 
     /// Math text written as intervals, `[a, b)` (ADR 0049), one after

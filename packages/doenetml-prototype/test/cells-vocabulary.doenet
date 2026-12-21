@@ -163,7 +163,7 @@
     <p>
         <repeatForSequence from="1" to="3" valueName="v">$v</repeatForSequence>
         <repeat for="$it.iterates" valueName="w">$w</repeat>
-        <asList><number>1</number><number>2</number></asList>
+        <group displayWithCommas><number>1</number><number>2</number></group>
         <group><text>g</text></group>
     </p>
     <summaryStatistics statisticsToDisplay="mean median count">2 4 9</summaryStatistics>

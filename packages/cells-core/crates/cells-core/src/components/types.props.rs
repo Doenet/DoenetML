@@ -275,7 +275,6 @@ impl ComponentType {
             | PostponeRenderContainer
             | Table
             | SbsGroup
-            | AsList
             | Latex
             | Pretext
             | Article
@@ -297,6 +296,8 @@ impl ComponentType {
             | AttractToGrid
             | ConstrainToGraph
             | ConstrainToInterior
+            | ConstrainToAngles
+            | AttractToAngles
             | BezierControls
             | ControlVectors => &[],
             // parsons group

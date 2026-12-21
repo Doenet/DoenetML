@@ -43,13 +43,15 @@ fn names(schema: &Value, key: &str) -> HashMap<String, Vec<String>> {
         .collect()
 }
 
-/// Whether the element `<tag>` is refused written bare, with nothing in it.
+/// Whether the element `<tag>` is refused written bare, with nothing in it,
+/// or left out there, as only its owner uses it (`doenet-w0107`): what it
+/// accepts is not seen.
 fn refused_bare(tag: &str) -> bool {
     match load(document([el(tag)])) {
         Ok(doc) => doc
             .diagnostics()
             .iter()
-            .any(|d| d.kind == cells_core::DiagnosticKind::Error),
+            .any(|d| d.kind == cells_core::DiagnosticKind::Error || d.code == "doenet-w0107"),
         Err(_) => true,
     }
 }

@@ -3,10 +3,6 @@
         "ref": "#3015",
         "reason": "cells-uncopyable-type: cannot copy a <p>"
     },
-    "reference/repeat.mdx#3321cdf2dc": {
-        "ref": "#3616",
-        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/repeat.mdx#465306cf8e": {
         "ref": "#3015",
         "reason": "cells-uncopyable-type: cannot copy a <p>"

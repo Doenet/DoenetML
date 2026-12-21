@@ -120,6 +120,10 @@ impl<'c> Stamp<'c> {
         let e = self.x.get(id).clone();
         match e {
             Expr::Num(v) => self.constant(v),
+            // A math handle read as a number, as the build reads it.
+            Expr::Cell(n) if self.value_type(n) == PortType::Math => {
+                self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![n])
+            }
             Expr::Cell(n) => n,
             Expr::Sym(_) | Expr::Operator(_) | Expr::Shape(_) | Expr::Written(_) => {
                 unreachable!("lowering a symbolic expression")

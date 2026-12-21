@@ -358,12 +358,6 @@ doenetML: |
     <math name="t">(1,2)</math><math name="v" createVectors>(1,2)</math><math name="o" createIntervals>(1,2)</math><math name="c" createIntervals>[1,2]</math>
     <p><boolean>$t = $v</boolean>|<boolean>$t = $o</boolean>|<boolean>$v = $o</boolean>|<boolean>$o = $c</boolean>|<boolean>$v = ⟨1,2⟩</boolean>|<boolean>$o = (1,2)</boolean>|<boolean>$v = $t</boolean>|<boolean>$o = $v</boolean>|<boolean>$c = $v</boolean></p>
 expect: { shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) [ 1, 2 ] true|true|false|false|true|true|true|false|false" }
-expectedFailures:
-    cells:
-        ref: "#3483"
-        reason: "a vector equals an open interval: true"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -372,12 +366,6 @@ doenetML: |
     <math name="t">(a,b)</math><math name="v" createVectors>(c,d)</math><math name="i" createIntervals>(e,f)</math>
     <p><math simplify>$t+$v</math>|<math simplify>$t+$i</math>|<math simplify>3$i</math>|<math simplify>$i+$i</math></p>
 expect: { shows: "( a, b ) ( c, d ) ( e, f ) ( a + c, b + d )|( a, b ) + ( e, f )|3 ( e, f )|2 ( e, f )" }
-expectedFailures:
-    cells:
-        ref: "#3483"
-        reason: "an interval is added and scaled entry by entry: ( a + e, b + f )"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -966,11 +954,6 @@ expectedFailures:
     js:
         ref: "#3241"
         reason: "a row is a 1×n matrix, equal to neither a tuple nor a vector: false|false|false|false"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3241"
-        reason: "a row is a tuple, so it equals an interval: true"
         fails:
             - "after the load: shows"
 ```

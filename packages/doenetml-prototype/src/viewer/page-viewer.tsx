@@ -5,6 +5,7 @@ import { dastActions, flatDastSelector } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
 import { globalActions } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
+import { setHost } from "../host";
 import type { HostSettings } from "../host";
 
 export function PageViewer({
@@ -16,38 +17,21 @@ export function PageViewer({
 }: {
     source: string;
     flags: DoenetMLFlags;
-    darkMode: string;
+    /** "dark", "light", or "system" to follow the OS. */
+    darkMode?: string;
     /** The attempt to load; the document reloads when it names another. */
     attempt?: Attempt;
-    /** The host's attempt and callbacks; the latest are used. They are
-     * kept beside this document's store, so another document on the page
-     * has its own. */
+    /** The host's attempt and callbacks; the latest are used. */
     host?: HostSettings;
 }) {
-    const store = useAppStore();
     if (host) {
-        store.instance.host = host;
+        setHost(host);
     }
     const dispatch = useAppDispatch();
 
-    // The theme: the host's when it names one (the editor passes the one
-    // it resolved from its own `darkMode`), and otherwise the system's,
-    // followed as it changes.
     React.useEffect(() => {
-        if (darkMode === "dark" || darkMode === "light") {
-            dispatch(globalActions.setDarkMode(darkMode === "dark"));
-            return;
-        }
-        if (typeof window === "undefined" || !window.matchMedia) {
-            return;
-        }
-        const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-        const listener = () =>
-            dispatch(globalActions.setDarkMode(mediaQuery.matches));
-        mediaQuery.addEventListener("change", listener);
-        listener();
-        return () => mediaQuery.removeEventListener("change", listener);
-    }, [darkMode, dispatch]);
+        dispatch(globalActions.watchForDarkModePreferenceChange(darkMode));
+    }, [darkMode]);
 
     // The document's diagnostics, for tests in the page, as `DoenetViewer`
     // gives them (`returnDiagnostics1`). Only a core that sends them (the

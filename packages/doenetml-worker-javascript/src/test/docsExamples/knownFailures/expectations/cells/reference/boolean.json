@@ -10,17 +10,6 @@
             "unexpected error cells-unsupported at"
         ]
     },
-    "reference/boolean.mdx#5075d916a1": {
-        "ref": "#3535",
-        "reason": "caseInsensitiveMatch is not read: an error, and TTKLP doesn't match",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (typeText): shows",
-            "after step 2 (typeText): shows",
-            "after step 3 (typeText): shows",
-            "unexpected error cells-unsupported-attribute at \"<boolean caseInsensitiveMatch>"
-        ]
-    },
     "reference/boolean.mdx#6c0999307b": {
         "ref": "#3535",
         "reason": "a boolean has no comparison-setting properties",

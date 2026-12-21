@@ -119,11 +119,10 @@
     },
     "reference/mathInput.mdx#b3b9fdeb08": {
         "ref": "#2996",
-        "reason": "anchor is an unsupported attribute on <mathInput>, and filled on <regularPolygon> (#2921)",
+        "reason": "anchor is an unsupported attribute on <mathInput>",
         "fails": [
             "after the load: shows",
-            "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"expr\\\" anchor",
-            "unexpected error cells-unsupported-attribute at \"<regularPolygon numSides"
+            "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"expr\\\" anchor"
         ]
     },
     "reference/mathInput.mdx#ca2ef5fbdc": {

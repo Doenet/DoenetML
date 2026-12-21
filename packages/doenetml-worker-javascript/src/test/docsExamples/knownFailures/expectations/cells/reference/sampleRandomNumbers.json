@@ -55,11 +55,6 @@
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
-    "reference/sampleRandomNumbers.mdx#b26da196e9": {
-        "ref": "#3908",
-        "reason": "a reload in a variant other than 1 brings back variant 1's draw of a single sample",
-        "fails": ["after a save and reload: <document>"]
-    },
     "reference/sampleRandomNumbers.mdx#cb19b54e4c": {
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",

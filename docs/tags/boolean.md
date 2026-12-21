@@ -500,7 +500,6 @@ expectedFailures:
         reason: "caseInsensitiveMatch is not read on a boolean: an error, and case counts"
         fails:
             - "after the load: shows"
-            - "unexpected error cells-unsupported-attribute"
 ```
 
 ### boolean.match-blanks: `matchBlanks` lets a blank match a blank

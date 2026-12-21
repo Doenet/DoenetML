@@ -62,6 +62,8 @@ const NOT_PLACED = new Set([
     "attractToGrid",
     "constrainToGraph",
     "constrainToInterior",
+    "constrainToAngles",
+    "attractToAngles",
     "attractToConstraint",
     "constraintUnion",
     "bezierControls",
@@ -118,7 +120,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         const html = await renderDocument(path);
         // React may hoist a resource hint (an image's preload) before it.
         expect(html).toMatch(
-            /^(<link [^>]*>)*<article class="doenet-document" id="[^"]+">/,
+            /^(<link [^>]*>)*<article class="doenet-document" id="[^"]+" data-theme="(light|dark)">/,
         );
     });
 

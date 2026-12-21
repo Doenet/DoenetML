@@ -353,4 +353,17 @@ spec! {
         expect { "m.t.value" = "shown", "m.A.x" = 1, "m2.A.x" = 1 }
         diagnostics ["cells-unsupported-attribute"]
     }
+
+    // A copy in an iteration of a module outside it: its clones' originals
+    // are in the outer template (COPIES-1.12, #3801).
+    case "a copy in an iteration sets its attribute from the iteration's value" {
+        doenet r#"<module name="mod"><moduleAttributes><number name="num">1</number></moduleAttributes><number name="n">$num</number></module>
+                  <repeat name="r" for="5 6" valueName="v" type="number"><module name="c" copy="$mod" num="$v" /></repeat>
+                  <repeatForSequence name="s" from="7" to="8" valueName="w"><module name="c" copy="$mod" num="$w" /></repeatForSequence>"#;
+        expect {
+            "mod.n.value" = 1,
+            "r[1].c.n.value" = 5, "r[2].c.n.value" = 6,
+            "s[1].c.n.value" = 7, "s[2].c.n.value" = 8,
+        }
+    }
 }

@@ -932,14 +932,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$M.x"'
-    cells:
-        ref: "#3241"
-        reason: "a `<matrix>` of `<row>`s and `<cell>`s fails to load"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$M.x"'
-            - 'after the load: unexpected error cells-no-default-prop at "<row><cell>1</cell><cell>2</cell></row>'
-            - 'after the load: unexpected error cells-boxed-referent at "<matrix name=\"M\"><row><cell>1</cell><'
 ```
 
 ```yaml case
