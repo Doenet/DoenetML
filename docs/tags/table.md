@@ -24,9 +24,11 @@ here names the principle:
 - a diagnostic's level (DIAGNOSTICS-2.1), and that a table in a `<p>` is a warning there.
 
 A result reads as the principle cases do: `shows` is what the document shows, and a reference check
-is a reference's exact `value`. `shows` doesn't read a table's title nor the name drawn before it
-today, so a case about them checks `$t.title` and `$t.tableName`, and a case that checks `shows`
-draws no name: its table has `suppressTableNameInTitle` and no title.
+is a reference's exact `value`. `shows` reads a table's title before its content, but not the name
+drawn before it ("Table 2: "), so a case that checks `shows` draws no name: its table has
+`suppressTableNameInTitle` and no title. `renders` reads what a named table draws above its content,
+its `heading` (its name and number, then its title: "Table 2: Results") and its `title`; a case
+about the name drawn checks that, and `$t.tableName` for the name as a value.
 
 Open, and stated nowhere here: `disabled`, `fixed`, `fixLocation`, `styleNumber` and `isResponse`
 on a table, which nothing in it reads, and its `doenetML` property.
@@ -125,6 +127,32 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$t.title"'
 ```
 
+```yaml case
+name: a titled table draws its name, a colon and its title, and one with no title its name alone
+doenetML: |
+    <table name="t"><title>Data</title><p>x</p></table>
+    <table name="u"><p>y</p></table>
+expect:
+    renders:
+        t: { heading: "Table 1: Data", title: Data }
+        u: { heading: "Table 2", title: null }
+```
+
+```yaml case
+name: the title drawn follows the title as it changes
+doenetML: <textInput name="ti" prefill="Data"/><table name="t"><title>$ti</title><p>1</p></table>
+expect:
+    renders:
+        t: { heading: "Table 1: Data" }
+steps:
+    - do: typeText
+      name: ti
+      value: Results
+      expect:
+          renders:
+              t: { heading: "Table 1: Results" }
+```
+
 ## Its number
 
 ### table.number: tables are numbered 1, 2, 3, … through the document, sharing the count with the figures; `tableName` is "Table 2", `tableEnumeration` "2"
@@ -210,6 +238,8 @@ doenetML: |
     <table name="a" hide><tabular><row><cell>1</cell></row></tabular></table>
     <table name="b"><tabular><row><cell>2</cell></row></tabular></table>
 expect:
+    renders:
+        b: { heading: "Table 2" }
     references:
         - { ref: $b.tableName, value: Table 2 }
 expectedFailures:
@@ -219,6 +249,32 @@ expectedFailures:
         fails:
             - "after the load: $b.tableName is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<table name=\"a\" hide>'
+```
+
+```yaml case
+name: the name drawn carries the table's number, a figure before it taking its place in the count
+doenetML: |
+    <table name="a"><p>1</p></table>
+    <figure><p>x</p></figure>
+    <table name="b"><title>B</title><p>2</p></table>
+    <section><table name="c"><p>3</p></table></section>
+expect:
+    renders:
+        a: { heading: "Table 1" }
+        b: { heading: "Table 3: B" }
+        c: { heading: "Table 4" }
+```
+
+```yaml case
+name: a table in a repeat draws its own number in each iteration
+doenetML: |
+    <repeatForSequence name="r" from="1" to="2" valueName="v">
+      <table name="t"><title>T$v</title><p>$v</p></table>
+    </repeatForSequence>
+expect:
+    renders:
+        "r[1].t": { heading: "Table 1: T1" }
+        "r[2].t": { heading: "Table 2: T2" }
 ```
 
 ### table.number-sections: a table's number is apart from the sections and titled blocks, and sections inside a table are numbered among themselves
@@ -316,6 +372,32 @@ expectedFailures:
             - "after step 1 (setBoolean): $t.tableName is"
 ```
 
+```yaml case
+name: an unnumbered table draws Table, with a colon before a title, and the next table takes its number
+doenetML: <table name="a" number="false"><title>A</title><p>a</p></table><table name="b" number="false"><p>b</p></table><table name="c"><p>c</p></table>
+expect:
+    renders:
+        a: { heading: "Table: A" }
+        b: { heading: Table }
+        c: { heading: "Table 1" }
+```
+
+```yaml case
+name: the name drawn follows a number that references a boolean
+principle: ATTRIBUTES-1.2
+doenetML: <booleanInput name="bi"/><table name="t" number="$bi"><title>X</title><p>1</p></table>
+expect:
+    renders:
+        t: { heading: "Table: X" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          renders:
+              t: { heading: "Table 1: X" }
+```
+
 ### table.suppress-name: `suppressTableNameInTitle` draws the title without the name, and the table keeps its number
 
 **Statement.** With `suppressTableNameInTitle`, a table draws its title alone, without its name,
@@ -340,6 +422,19 @@ expectedFailures:
         fails:
             - "after the load: $t.tableName is"
             - "after the load: $u.tableName is"
+```
+
+```yaml case
+name: with its name suppressed, a table draws its title alone, or nothing, and the next table's number follows it
+doenetML: |
+    <table name="a" suppressTableNameInTitle><p>c</p></table>
+    <table name="b" suppressTableNameInTitle><title>D</title><p>d</p></table>
+    <table name="c"><p>e</p></table>
+expect:
+    renders:
+        a: { heading: "", title: null }
+        b: { heading: D, title: D }
+        c: { heading: "Table 3" }
 ```
 
 ## Copies
@@ -377,4 +472,26 @@ expectedFailures:
             - "after the load: $w.title is"
             - "after the load: $w.tableName is"
             - "after the load: $v.tableName is"
+```
+
+```yaml case
+name: an extend and a copy draw the source's title under numbers of their own
+doenetML: |
+    <table name="t"><title>Data</title><p>x</p></table>
+    <table name="u" extend="$t"/>
+    <table name="w" copy="$t"/>
+expect:
+    renders:
+        t: { heading: "Table 1: Data" }
+        u: { heading: "Table 2: Data" }
+        w: { heading: "Table 3: Data" }
+```
+
+```yaml case
+name: an extend written before its source draws the number of its own place
+doenetML: <table name="x" extend="$x0"/><table name="x0"><title>F</title><p>f</p></table>
+expect:
+    renders:
+        x: { heading: "Table 1: F" }
+        x0: { heading: "Table 2: F" }
 ```

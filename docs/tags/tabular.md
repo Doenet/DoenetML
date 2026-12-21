@@ -32,8 +32,11 @@ here names the principle:
 A result reads as the principle cases do: `shows` is what the document shows, which ignores spaces,
 and a reference check is a reference's exact `value`. `shows` reads a tabular as the text of its
 cells in order, row after row, so it can't tell which row or column a cell is drawn in, nor how it
-is aligned or bordered. The statements about those are checked through the properties that hold
-them (`$c.hAlign`, `$t.numColumns`), which a renderer draws from.
+is aligned or bordered: `renders` reads that, a named tabular's rows and cells as they are drawn
+(each cell's text, column, span, header, alignment and borders; each row's alignment and start
+border; the columns' widths and top borders; the tabular's size and top border). The statements
+about layout are checked both ways: through what is drawn, and through the properties that hold it
+(`$c.hAlign`, `$t.numColumns`).
 
 ## What a tabular draws
 
@@ -131,6 +134,53 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$rows\"'
             - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$cells\"'
+```
+
+```yaml case
+name: the rows are drawn one below the other, and each row's cells from its first column
+doenetML: |
+    <tabular name="t">
+      <row><cell>a</cell><cell>b</cell><cell>c</cell></row>
+      <row><cell>d</cell><cell>e</cell><cell>f</cell></row>
+    </tabular>
+expect:
+    renders:
+        t:
+            numColumns: 3
+            rows:
+                - cells: [{ text: a, col: 1 }, { text: b, col: 2 }, { text: c, col: 3 }]
+                - cells: [{ text: d, col: 1 }, { text: e, col: 2 }, { text: f, col: 3 }]
+```
+
+```yaml case
+name: each row a repeat or a select makes is drawn as a row, and each cell a repeat makes as a cell
+principle: PLACEMENT-1.1
+doenetML: |
+    <tabular name="t">
+      <row><cell>H</cell><cell>V</cell></row>
+      <repeat for="5 7" valueName="v" indexName="i"><row><cell>$i</cell><cell>$v</cell></row></repeat>
+      <select numToSelect="2"><option><row><cell>x</cell></row></option><option><row><cell>x</cell></row></option></select>
+    </tabular>
+    <tabular name="u"><row><cell>N</cell><repeat for="5 7" valueName="v"><cell>$v</cell></repeat><cell>end</cell></row></tabular>
+expect:
+    renders:
+        t:
+            rows:
+                - cells: [{ text: H }, { text: V, col: 2 }]
+                - cells: [{ text: "1" }, { text: "5", col: 2 }]
+                - cells: [{ text: "2" }, { text: "7", col: 2 }]
+                - cells: [{ text: x }]
+                - cells: [{ text: x }]
+        u:
+            rows:
+                - cells: [{ text: N, col: 1 }, { text: "5", col: 2 }, { text: "7", col: 3 }, { text: end, col: 4 }]
+expectedFailures:
+    cells:
+        ref: "#3977"
+        reason: "a comma is drawn between the rows and between the cells a repeat or a select makes, as a list"
+        fails:
+            - "after the load: renders t: rows:"
+            - "after the load: renders u: rows[1].cells:"
 ```
 
 ## Columns
@@ -280,6 +330,86 @@ expectedFailures:
             - "after step 1 (setBoolean): $t.numColumns is"
 ```
 
+```yaml case
+name: a spanning cell is drawn across its columns, and a shorter row leaves the columns after it empty
+doenetML: |
+    <tabular name="t">
+      <row><cell colSpan="2">A</cell><cell>B</cell></row>
+      <row><cell>C</cell></row>
+    </tabular>
+expect:
+    renders:
+        t:
+            numColumns: 3
+            rows:
+                - cells: [{ text: A, col: 1, span: 2 }, { text: B, col: 3, span: 1 }]
+                - cells: [{ text: C, col: 1, span: 1 }]
+```
+
+```yaml case
+name: a colSpan that isn't whole is drawn across the nearest whole number of columns, and one below 1 or a word across one
+doenetML: |
+    <tabular name="t">
+      <row><cell colSpan="2.5">A</cell><cell colSpan="0">B</cell><cell colSpan="x">C</cell><cell>D</cell></row>
+      <row><cell colSpan="2.2">E</cell><cell>F</cell></row>
+    </tabular>
+expect:
+    renders:
+        t:
+            numColumns: 6
+            rows:
+                - cells: [{ col: 1, span: 3 }, { col: 4, span: 1 }, { col: 5, span: 1 }, { col: 6 }]
+                - cells: [{ col: 1, span: 2 }, { col: 3 }]
+expectedFailures:
+    cells:
+        ref: "#4038"
+        reason: "a colSpan that isn't a whole number is drawn across one column"
+        fails:
+            - "after the load: renders t: numColumns is"
+            - "after the load: renders t: rows[1].cells[1].span is"
+            - "after the load: renders t: rows[1].cells[2].col is"
+            - "after the load: renders t: rows[1].cells[3].col is"
+            - "after the load: renders t: rows[1].cells[4].col is"
+            - "after the load: renders t: rows[2].cells[1].span is"
+            - "after the load: renders t: rows[2].cells[2].col is"
+```
+
+```yaml case
+name: the columns drawn are those the columns set past the rows, and an empty tabular draws none
+doenetML: |
+    <tabular name="t">
+      <column/><column/><column/><column/><column/>
+      <row><cell>a</cell><cell>b</cell></row>
+    </tabular>
+    <tabular name="u"/>
+expect:
+    renders:
+        t: { numColumns: 5 }
+        u: { numColumns: 0, rows: [] }
+```
+
+```yaml case
+name: the columns drawn follow a row a conditional content adds
+doenetML: |
+    <booleanInput name="b"/>
+    <tabular name="t">
+      <row><cell>a</cell></row>
+      <conditionalContent condition="$b"><row><cell>b</cell><cell>c</cell></row></conditionalContent>
+    </tabular>
+expect:
+    renders:
+        t: { numColumns: 1, rows: [{ cells: [{ text: a }] }] }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          renders:
+              t:
+                  numColumns: 2
+                  rows: [{ cells: [{ text: a }] }, { cells: [{ text: b }, { text: c, col: 2 }] }]
+```
+
 ### tabular.column-placement: a `<column>` lands at its `colNum`, or one past the `<column>` before it, and two at one column merge
 
 **Statement.** A `<column>` in a tabular sets the settings of one column: its `width`, `hAlign`,
@@ -416,6 +546,86 @@ expectedFailures:
             - "after the load: $t.numColumns is"
 ```
 
+```yaml case
+name: each column's width is drawn at the column it lands at, one past the column before it
+doenetML: |
+    <tabular name="t"><column width="30%"/><column/><column width="50px"/><row><cell>A</cell><cell>B</cell></row></tabular>
+expect:
+    renders:
+        t:
+            numColumns: 3
+            columns: [{ width: "30%" }, { width: null }, { width: "50px" }]
+```
+
+```yaml case
+name: a column at its colNum, by number or by letters, aligns the cells drawn in that column
+doenetML: |
+    <tabular name="t">
+      <column colNum="3" hAlign="end" width="40%"/>
+      <row><cell>A</cell><cell>B</cell><cell>C</cell></row>
+    </tabular>
+    <tabular name="u">
+      <row><cell>A</cell><cell>B</cell><cell>C</cell></row>
+      <column colNum="B" hAlign="center"/>
+      <column hAlign="end"/>
+    </tabular>
+expect:
+    renders:
+        t:
+            numColumns: 3
+            columns: [{ width: null }, { width: null }, { width: "40%" }]
+            rows: [{ cells: [{ hAlign: start }, { hAlign: start }, { hAlign: end }] }]
+        u:
+            rows: [{ cells: [{ hAlign: start }, { hAlign: center }, { hAlign: end }] }]
+expectedFailures:
+    cells:
+        ref: "#4054"
+        reason: "a column's colNum is ignored: each column lands one past the one before it, the first at column 1"
+        fails:
+            - "after the load: renders t: columns[1].width is"
+            - "after the load: renders t: columns[3].width is"
+            - "after the load: renders t: rows[1].cells[1].hAlign is"
+            - "after the load: renders t: rows[1].cells[3].hAlign is"
+            - "after the load: renders u: rows[1].cells[1].hAlign is"
+            - "after the load: renders u: rows[1].cells[2].hAlign is"
+            - "after the load: renders u: rows[1].cells[3].hAlign is"
+```
+
+```yaml case
+name: a colNum that names no column draws nothing, and two columns at one column are drawn merged
+doenetML: |
+    <tabular name="t">
+      <column colNum="0" hAlign="end"/>
+      <column hAlign="center"/>
+      <column colNum="-2" hAlign="end"/>
+      <column colNum="1.5" hAlign="end"/>
+      <column colNum="2000000" hAlign="end"/>
+      <row><cell>A</cell><cell>B</cell></row>
+    </tabular>
+    <tabular name="u">
+      <column hAlign="center"/>
+      <column colNum="1" hAlign="end"/>
+      <column colNum="1" endBorder="minor"/>
+      <row><cell>A</cell><cell>B</cell></row>
+    </tabular>
+expect:
+    renders:
+        t: { numColumns: 2, rows: [{ cells: [{ hAlign: center }, { hAlign: start }] }] }
+        u: { numColumns: 2, rows: [{ cells: [{ hAlign: end, endBorder: minor }, { hAlign: start }] }] }
+expectedFailures:
+    cells:
+        ref: "#4054"
+        reason: "a column's colNum is ignored: each column lands one past the one before it, the first at column 1"
+        fails:
+            - "after the load: renders t: numColumns is"
+            - "after the load: renders t: rows[1].cells[1].hAlign is"
+            - "after the load: renders t: rows[1].cells[2].hAlign is"
+            - "after the load: renders u: numColumns is"
+            - "after the load: renders u: rows[1].cells[1].hAlign is"
+            - "after the load: renders u: rows[1].cells[1].endBorder is"
+            - "after the load: renders u: rows[1].cells[2].hAlign is"
+```
+
 ### tabular.column-cells: the cells of a `<column>` in a tabular are not drawn, with a warning at the column
 
 **Statement.** A tabular is built row by row: a `<cell>` written in a `<column>` of a tabular is
@@ -541,6 +751,65 @@ expectedFailures:
             - 'after the load: no warning at "rowNum=\"2\""'
 ```
 
+```yaml case
+name: a row with a rowNum, and cells with a rowNum or a colNum, are drawn where they are written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <tabular name="t">
+      <row><cell>R1</cell></row>
+      <row rowNum="1"><cell colNum="3">A</cell><cell rowNum="2">B</cell></row>
+    </tabular>
+expect:
+    renders:
+        t:
+            numColumns: 2
+            rows:
+                - cells: [{ text: R1, col: 1 }]
+                - cells: [{ text: A, col: 1 }, { text: B, col: 2 }]
+    diagnostics:
+        - { level: warning, marks: rowNum="1" }
+        - { level: warning, marks: colNum="3" }
+        - { level: warning, marks: rowNum="2" }
+expectedFailures:
+    js:
+        ref: "#4037"
+        reason: "no warning at an ignored rowNum or colNum"
+        fails:
+            - 'after the load: no warning at "rowNum=\"1\""'
+            - 'after the load: no warning at "colNum=\"3\""'
+            - 'after the load: no warning at "rowNum=\"2\""'
+    cells:
+        ref: "#4037"
+        reason: "no warning at an ignored rowNum or colNum"
+        fails:
+            - 'after the load: no warning at "rowNum=\"1\""'
+            - 'after the load: no warning at "colNum=\"3\""'
+            - 'after the load: no warning at "rowNum=\"2\""'
+```
+
+## Size
+
+### tabular.size: a tabular is drawn as wide as its `width`, the whole line by default, and as tall as its `height`
+
+**Statement.** A tabular's `width` is how wide it is drawn: a percent of the line it is in, or a
+size in pixels (`300px`, or `300`, a number with no unit read as pixels). It is `100%`, the whole
+line, when it isn't written. Its `height` is how tall it is drawn, written the same way; when it
+isn't written, the tabular is as tall as its rows. A `<column>`'s `width` is drawn the same way, for its
+column (`tabular.column-placement`).
+
+```yaml case
+name: a tabular is drawn the whole line wide by default, and at the width and height written
+doenetML: |
+    <tabular name="t"><row><cell>A</cell></row></tabular>
+    <tabular name="u" width="300" height="200px"><row><cell>C</cell></row></tabular>
+    <tabular name="v" width="50%"><row><cell>D</cell></row></tabular>
+expect:
+    renders:
+        t: { width: "100%", height: null }
+        u: { width: "300px", height: "200px" }
+        v: { width: "50%", height: null }
+```
+
 ## Headers
 
 ### tabular.header: the cells of a `<row header>` are header cells, and `inHeader` says so
@@ -578,6 +847,23 @@ expectedFailures:
         fails:
             - "after the load: $r1.header is"
             - "after the load: $r2.header is"
+```
+
+```yaml case
+name: a header row's cells are drawn as header cells, and the others as plain cells
+doenetML: |
+    <tabular name="t">
+      <row header><cell>A</cell><cell>B</cell></row>
+      <row><cell>C</cell><cell>D</cell></row>
+      <row header="false"><cell>E</cell></row>
+    </tabular>
+expect:
+    renders:
+        t:
+            rows:
+                - cells: [{ text: A, header: true }, { text: B, header: true }]
+                - cells: [{ text: C, header: false }, { text: D, header: false }]
+                - cells: [{ text: E, header: false }]
 ```
 
 ## Alignment and borders
@@ -727,9 +1013,11 @@ expectedFailures:
 name: an alignment a cell can't take is an error at it, and the cell aligns as its row does
 principle: DIAGNOSTICS-2.8
 doenetML: |
-    <tabular><row hAlign="end"><cell name="c" hAlign="middle">A</cell></row></tabular>
+    <tabular name="t"><row hAlign="end"><cell name="c" hAlign="middle">A</cell></row></tabular>
 expect:
     shows: "A ⟦⟧"
+    renders:
+        t: { rows: [{ cells: [{ hAlign: end }] }] }
     references:
         - { ref: $c.hAlign, value: end }
     diagnostics:
@@ -740,6 +1028,7 @@ expectedFailures:
         reason: "no diagnostic, and the cell reads the value as start, not as not written; no box"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: rows[1].cells[1].hAlign is"
             - "after the load: $c.hAlign is"
             - 'after the load: no error at "hAlign=\"middle\""'
     cells:
@@ -747,8 +1036,37 @@ expectedFailures:
         reason: "no diagnostic, and a cell has no hAlign property"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: rows[1].cells[1].hAlign is"
             - "after the load: $c.hAlign is"
             - 'after the load: no error at "hAlign=\"middle\""'
+```
+
+```yaml case
+name: each cell is drawn aligned by its own hAlign, else its row's, else its column's, else the tabular's
+doenetML: |
+    <tabular name="t" hAlign="justify">
+      <column hAlign="center"/>
+      <row><cell>A</cell><cell>D</cell></row>
+      <row hAlign="end"><cell>B</cell><cell hAlign="start">C</cell></row>
+    </tabular>
+    <tabular name="u">
+      <column hAlign="center"/><column hAlign="justify"/><column hAlign="end"/>
+      <row><cell colSpan="2">W</cell><cell>X</cell></row>
+    </tabular>
+    <tabular name="v" hAlign="End"><row hAlign="Justify"><cell hAlign="Center">Y</cell><cell>Z</cell></row></tabular>
+    <tabular name="w"><row><cell>Q</cell></row></tabular>
+expect:
+    renders:
+        t:
+            rows:
+                - cells: [{ hAlign: center }, { hAlign: justify }]
+                - cells: [{ hAlign: end }, { hAlign: start }]
+        u:
+            rows: [{ cells: [{ col: 1, span: 2, hAlign: center }, { col: 3, hAlign: end }] }]
+        v:
+            rows: [{ cells: [{ hAlign: center }, { hAlign: justify }] }]
+        w:
+            rows: [{ cells: [{ hAlign: start }] }]
 ```
 
 ### tabular.row-valign: a row aligns its cells vertically by its own `vAlign`, else the tabular's
@@ -789,9 +1107,11 @@ expectedFailures:
 name: an alignment a row can't take is an error at it, and the row aligns as its tabular does
 principle: DIAGNOSTICS-2.8
 doenetML: |
-    <tabular vAlign="top"><row name="r" vAlign="sideways"><cell>A</cell></row></tabular>
+    <tabular name="t" vAlign="top"><row name="r" vAlign="sideways"><cell>A</cell></row></tabular>
 expect:
     shows: "A ⟦⟧"
+    renders:
+        t: { rows: [{ vAlign: top }] }
     references:
         - { ref: $r.vAlign, value: top }
     diagnostics:
@@ -802,6 +1122,7 @@ expectedFailures:
         reason: "no diagnostic, and the row reads the value as middle, not as not written; no box"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: rows[1].vAlign is"
             - "after the load: $r.vAlign is"
             - 'after the load: no error at "vAlign=\"sideways\""'
     cells:
@@ -809,8 +1130,20 @@ expectedFailures:
         reason: "no diagnostic, and a row has no vAlign property"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: rows[1].vAlign is"
             - "after the load: $r.vAlign is"
             - 'after the load: no error at "vAlign=\"sideways\""'
+```
+
+```yaml case
+name: each row is drawn aligned by its own vAlign, else the tabular's, else middle
+doenetML: |
+    <tabular name="t" vAlign="bottom"><row vAlign="Top"><cell>A</cell></row><row><cell>B</cell></row></tabular>
+    <tabular name="u"><row><cell>C</cell></row><row vAlign="bottom"><cell>D</cell></row></tabular>
+expect:
+    renders:
+        t: { rows: [{ vAlign: top }, { vAlign: bottom }] }
+        u: { rows: [{ vAlign: middle }, { vAlign: bottom }] }
 ```
 
 ### tabular.borders: a border is `none`, `minor`, `medium` or `major`, and each edge has its own place to come from
@@ -963,6 +1296,8 @@ doenetML: |
     <tabular name="t" topBorder="thick" bottomBorder="major"><row name="r" bottomBorder="dotted"><cell name="c">A</cell></row></tabular>
 expect:
     shows: "A ⟦⟧"
+    renders:
+        t: { topBorder: none, rows: [{ cells: [{ bottomBorder: major }] }] }
     references:
         - { ref: $t.topBorder, value: none }
         - { ref: $r.bottomBorder, value: major }
@@ -977,6 +1312,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $r.bottomBorder is"
+            - "after the load: renders t: rows[1].cells[1].bottomBorder is"
             - "after the load: $c.bottomBorder is"
             - 'after the load: no error at "topBorder=\"thick\""'
             - 'after the load: no error at "bottomBorder=\"dotted\""'
@@ -988,9 +1324,89 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $t.topBorder is"
             - "after the load: $r.bottomBorder is"
+            - "after the load: renders t: rows[1].cells[1].bottomBorder is"
             - "after the load: $c.bottomBorder is"
             - 'after the load: no error at "topBorder=\"thick\""'
             - 'after the load: no error at "bottomBorder=\"dotted\""'
+```
+
+```yaml case
+name: each cell is drawn with the bottom border it takes from itself, its row or the tabular
+doenetML: |
+    <tabular name="t" bottomBorder="medium">
+      <row bottomBorder="Minor"><cell bottomBorder="major">A</cell><cell>B</cell></row>
+      <row><cell>C</cell><cell bottomBorder="none">D</cell></row>
+    </tabular>
+    <tabular name="u"><row><cell>E</cell></row></tabular>
+expect:
+    renders:
+        t:
+            rows:
+                - cells: [{ bottomBorder: major }, { bottomBorder: minor }]
+                - cells: [{ bottomBorder: medium }, { bottomBorder: none }]
+        u: { rows: [{ cells: [{ bottomBorder: none }] }] }
+```
+
+```yaml case
+name: each cell is drawn with the end border it takes from itself, its last column or the tabular, and none inside a span
+doenetML: |
+    <tabular name="t" endBorder="medium">
+      <column/>
+      <column endBorder="minor"/>
+      <row><cell>A</cell><cell>1</cell><cell>x</cell></row>
+      <row><cell endBorder="Major">B</cell><cell endBorder="none">2</cell><cell>y</cell></row>
+    </tabular>
+    <tabular name="u">
+      <column endBorder="minor"/><column endBorder="major"/><column/>
+      <row><cell colSpan="2">W</cell><cell>Z</cell></row>
+    </tabular>
+expect:
+    renders:
+        t:
+            rows:
+                - cells: [{ endBorder: medium }, { endBorder: minor }, { endBorder: medium }]
+                - cells: [{ endBorder: major }, { endBorder: none }, { endBorder: medium }]
+        u:
+            numColumns: 3
+            rows: [{ cells: [{ col: 1, span: 2, endBorder: major }, { col: 3, endBorder: none }] }]
+```
+
+```yaml case
+name: each row is drawn with its start border, the table with its top border, and a column's top border over that column only
+doenetML: |
+    <tabular name="t" topBorder="Minor" startBorder="major">
+      <column/><column topBorder="major"/>
+      <row startBorder="minor"><cell>A</cell><cell>B</cell></row>
+      <row><cell>C</cell><cell>D</cell></row>
+    </tabular>
+    <tabular name="u"><row><cell>E</cell></row></tabular>
+expect:
+    renders:
+        t:
+            topBorder: minor
+            columns: [{ topBorder: none }, { topBorder: major }]
+            rows: [{ startBorder: minor }, { startBorder: major }]
+        u: { topBorder: none, columns: [], rows: [{ startBorder: none }] }
+```
+
+```yaml case
+name: a colSpan past 1000 is drawn across 1000 columns, with the end border of column 1000
+doenetML: |
+    <tabular name="t" endBorder="minor">
+      <column colNum="1000" endBorder="major"/>
+      <row><cell colSpan="2000000">A</cell><cell>B</cell></row>
+    </tabular>
+expect:
+    renders:
+        t:
+            numColumns: 1001
+            rows: [{ cells: [{ col: 1, span: 1000, endBorder: major }, { col: 1001, endBorder: minor }] }]
+expectedFailures:
+    cells:
+        ref: "#4054"
+        reason: "a column's colNum is ignored, so the column with the end border lands at column 1"
+        fails:
+            - "after the load: renders t: rows[1].cells[1].endBorder is"
 ```
 
 ## What a cell holds
@@ -1097,15 +1513,25 @@ expectedFailures:
             - "after the load: $d.prefill is"
 ```
 
+```yaml case
+name: an empty cell draws its prefill, and a cell with content draws its content
+doenetML: |
+    <tabular name="t"><row><cell prefill="7"/><cell prefill="x">y</cell><cell/></row></tabular>
+expect:
+    renders:
+        t: { rows: [{ cells: [{ text: "7" }, { text: y }, { text: "" }] }] }
+expectedFailures:
+    cells:
+        ref: "#4055"
+        reason: "an empty cell draws nothing: its prefill is read as its value but not sent to be drawn"
+        fails:
+            - "after the load: renders t: rows[1].cells[1].text is"
+```
+
 ## Open items
 
-- **Width and height.** A tabular's `width` (100% by default) and `height`, and a `<column>`'s
-  `width`, size what is drawn; `shows` can't read a size, and a size property shows nothing on the
-  JavaScript core (#4006). No statement yet.
-- **Drawing.** Which row and column each cell is drawn in, a spanning cell's span, header cells
-  drawn as such, the alignment and the lines drawn, and a `prefill` drawn in an empty cell are read
-  today only through the properties above: `shows` reads a tabular as its cells' text. Each wants a
-  reading of a tabular's structure.
+- **Size properties.** A size property (`$t.width`) shows nothing on the JavaScript core (#4006);
+  `tabular.size` is checked through what is drawn.
 - **`addChildren` and `deleteChildren`**, the actions that add rows to a tabular and remove them:
   no statement yet.
 - The meta properties every tag has (`hidden`, `disabled`, `fixed`, `fixLocation`, `styleNumber`,
