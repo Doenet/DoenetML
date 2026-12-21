@@ -2102,10 +2102,12 @@ fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
 }
 
 /// The input position of the active branch of a `Choose` over `n`
-/// branches, from its choice cell's value: an integer from 1 to `n`. Any
-/// other value chooses none; an index is never rounded (ADR 0041).
+/// branches, from its choice cell's value rounded as `Math.round` does (an
+/// index is read live, and rounded, NAMES-1.3): from 1 to `n`. Any other
+/// value chooses none. A choice's own cell is always an integer.
 fn active_branch(choice: f64, n: u8) -> Option<usize> {
-    (choice >= 1.0 && choice <= n as f64 && choice.fract() == 0.0).then_some(choice as usize)
+    let k = crate::program::scalar::js_round(choice);
+    (k >= 1.0 && k <= n as f64).then_some(k as usize)
 }
 
 impl VecOp {

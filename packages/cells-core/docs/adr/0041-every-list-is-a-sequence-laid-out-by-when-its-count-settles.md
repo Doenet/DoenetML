@@ -164,8 +164,8 @@ type the path has reached (ADR 0032). `[k]` is always `Item(k)` on the
 sequence the path has reached. An index is a constant, an iteration index
 or one cell. It names an entry when its value is an integer from 1 to the
 count, and otherwise names the missing value: zero, a negative, a
-non-integer (`$r[3.4]`), past the end, not a number. An index is never
-rounded. The rule is the same on a component (`$P[2]`) and on a prop
+non-integer (`$r[3.4]`), past the end, not a number. A literal index is never
+rounded; one read live is (Migration 9). The rule is the same on a component (`$P[2]`) and on a prop
 (`$P.xs[2]`). A `name` after an index is a port of the entry's type.
 
 How `Item(k)` is bound follows the layout of decision 2, not the step: an
@@ -899,6 +899,14 @@ otherwise.
    a reference to it. A list written in a condition stays refused (no
    element-wise operation on lists), and a list keeps reading its element
    children as entries (decision 9).
+9. *2026-12-18 (NAMES-1.3):* the rejected option "Round a non-integer
+   index" is taken for an index read live. NAMES-1.3's case "an index is
+   read live, and rounded" decides it: `$l[$i]` with `$i` 2.6 names entry
+   3 and with 1.5 names entry 2, rounded as `Math.round` is. The rounding
+   is the `Choose`'s, at its choice cell (`program/vector.rs`,
+   `active_branch`), which a choice's own cell, always an integer, passes
+   through unchanged. A literal index is not rounded: `$r[3.4]` still
+   names nothing.
 
 ## Amendment: a sequence of one is a representation, 2026-12-17
 
