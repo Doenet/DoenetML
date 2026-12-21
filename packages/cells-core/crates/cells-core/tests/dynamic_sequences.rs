@@ -276,3 +276,17 @@ fn an_operator_reads_a_math_input_as_one_operand() {
     assert_eq!(v(&doc, "s", "value"), 9.0);
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A math value read in math lowered to numbers is the number its
+/// expression evaluates to, not its handle: an untyped list's entries as a
+/// repeat's value (#3818).
+#[test]
+fn a_math_value_in_numeric_math_is_its_number() {
+    let doc = load(
+        r#"<list name="nl">1 2</list>
+<repeat name="r" for="$nl" valueName="v"><number name="a">$v + 1</number><number name="b">2$v</number></repeat>"#,
+    )
+    .unwrap();
+    assert_eq!((v(&doc, "r[1].a", "value"), v(&doc, "r[2].a", "value")), (2.0, 3.0));
+    assert_eq!((v(&doc, "r[1].b", "value"), v(&doc, "r[2].b", "value")), (2.0, 4.0));
+}

@@ -5014,13 +5014,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[(2,3)] [(3,4)] [answer] (2,3) (3,4) 1" } }
     - { do: typeMath, name: Q, value: "(3,1)", expect: {} }
     - { do: submit, name: a, expect: { shows: "[(2,3)] [(3,1)] [answer] (2,3) (3,1) 0" } }
-expectedFailures:
-    cells:
-        ref: "#3702"
-        reason: "a math input's y compared in the award is misread, so (3,1) earns 1; and the input's credit mark isn't kept through a save and reload (#3009)"
-        fails:
-            - "after step 5 (submit): shows"
-            - "after a save and reload: <document> (the document's child 1)'s child 1 is {"
 ```
 
 ```yaml case
