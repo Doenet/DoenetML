@@ -16,13 +16,6 @@
             "after step 3 (typeMath): unexpected error cells-unsupported at \"$inputs[$n]\""
         ]
     },
-    "reference/repeatForSequence.mdx#3a1c4b9290": {
-        "ref": "#3608",
-        "reason": "a point whose coordinates can't run backward is an info at load",
-        "fails": [
-            "after the load: unexpected info cells-request-meets-no-inverse at \"<point>(5 cos($v), 5 sin($v))</point>\""
-        ]
-    },
     "reference/repeatForSequence.mdx#786699b151": {
         "ref": "#3015, #3794, #3798, #3075",
         "reason": "$randomPoints and $randomPoints[$n] are refused, and no info for the blank to or the index",
