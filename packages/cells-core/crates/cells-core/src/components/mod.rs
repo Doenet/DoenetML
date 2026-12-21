@@ -302,7 +302,6 @@ component_types! {
     Pluralize => values::pluralize::DEFINITION,
     Table => containers::layout::TABLE,
     SbsGroup => containers::layout::SBS_GROUP,
-    AsList => containers::group::TAGS["asList"],
     Latex => containers::layout::LATEX,
     Pretext => containers::layout::wrapper::TAGS["pretext"],
     Article => containers::layout::wrapper::TAGS["article"],

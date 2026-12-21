@@ -5,10 +5,14 @@
 
 use crate::compile::*;
 
-/// What part of a point's text is: a scalar, or a pair of coordinates.
+/// What part of a point's text is: a scalar, a pair of coordinates, or a
+/// matrix.
 enum Part {
     Scalar(ExprId),
     Pair([ExprId; 2]),
+    /// A reference to a `<matrix>`, which multiplies a pair as a column
+    /// (`$A$P`, #3326).
+    Matrix(RefId, ComponentType),
 }
 
 /// Reading the source, a point as vector arithmetic.
@@ -127,7 +131,7 @@ impl SourceReader<'_> {
     /// Expression `id` as a scalar or a pair; `None` where it is neither
     /// (a pair where a scalar must be).
     fn part(&self, ar: &mut Arenas, t: TemplateId, id: ExprId) -> Result<Option<Part>> {
-        use Part::{Pair, Scalar};
+        use Part::{Matrix, Pair, Scalar};
         let e = ar.arena.get(id).clone();
         let pair = |ar: &mut Arenas, x: Expr<RefId>, y: Expr<RefId>| {
             Pair([ar.arena.push(x), ar.arena.push(y)])
@@ -142,7 +146,19 @@ impl SourceReader<'_> {
                     .filter(|_| ar.refs[p.index()].prop.is_none())
                     .and_then(|(rt, re)| self.held_entries(ar, rt, re))
                     == Some(2);
-                if pair_math {
+                let matrix = match self.ref_target_type(ar, t, p)? {
+                    Some(ty)
+                        if ty.def().flags.matrix
+                            && ar.refs[p.index()].prop.is_none()
+                            && ar.refs[p.index()].entries.is_empty() =>
+                    {
+                        Some(ty)
+                    }
+                    _ => None,
+                };
+                if let Some(ty) = matrix {
+                    Matrix(p, ty)
+                } else if pair_math {
                     let x = self.plan_entry(ar, t, p, 1)?;
                     let y = self.plan_entry(ar, t, p, 2)?;
                     pair(ar, Expr::Cell(x), Expr::Cell(y))
@@ -172,6 +188,23 @@ impl SourceReader<'_> {
             }
             Expr::Mul(a, b) => match (self.part(ar, t, a)?, self.part(ar, t, b)?) {
                 (Some(Scalar(_)), Some(Scalar(_))) => Scalar(id),
+                // A 2 by 2 matrix times a pair, the pair a column: each
+                // coordinate a row of the matrix dotted with it.
+                (Some(Matrix(m, ty)), Some(Pair([x, y]))) => {
+                    let row = |ar: &mut Arenas, i: i64| {
+                        let mut terms = [x, y];
+                        for (j, term) in (1..).zip(terms.iter_mut()) {
+                            let entry = self.plan_matrix_entry(ar, (m, ty), (i, j))?;
+                            let a = ar.arena.push(Expr::Cell(entry));
+                            *term = ar.arena.push(Expr::Mul(a, *term));
+                        }
+                        Some(ar.arena.push(Expr::Add(terms[0], terms[1])))
+                    };
+                    match (row(ar, 1), row(ar, 2)) {
+                        (Some(px), Some(py)) => Pair([px, py]),
+                        _ => return Ok(None),
+                    }
+                }
                 (Some(Scalar(s)), Some(Pair([x, y]))) | (Some(Pair([x, y])), Some(Scalar(s))) => {
                     pair(ar, Expr::Mul(s, x), Expr::Mul(s, y))
                 }
@@ -185,7 +218,7 @@ impl SourceReader<'_> {
             Expr::Neg(a) => match self.part(ar, t, a)? {
                 Some(Scalar(_)) => Scalar(id),
                 Some(Pair([x, y])) => pair(ar, Expr::Neg(x), Expr::Neg(y)),
-                None => return Ok(None),
+                _ => return Ok(None),
             },
             Expr::Pow(a, b) => match (self.part(ar, t, a)?, self.part(ar, t, b)?) {
                 (Some(Scalar(_)), Some(Scalar(_))) => Scalar(id),

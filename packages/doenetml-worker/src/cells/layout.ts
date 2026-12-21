@@ -330,7 +330,7 @@ function ownSetting(
     return text === null ? null : vocabulary(text, values, fallback);
 }
 
-/** One `<col>`'s settings: each null when not written (or no value). */
+/** One `<column>`'s settings: each null when not written (or no value). */
 export type ColumnSpec = {
     width: Size | null;
     halign: string | null;
@@ -338,7 +338,7 @@ export type ColumnSpec = {
     endBorder: string | null;
 };
 
-/** A `<col>`'s settings. */
+/** A `<column>`'s settings. */
 export function colLayout(table: CellsTable, col: number): ColumnSpec {
     const width = table.attrThrough(col, "width");
     const setting = (name: string, values: string[]) => {
@@ -390,7 +390,7 @@ export function rowColumns(
     return { starts, numColumns: next };
 }
 
-/** A tabular's columns: its `<col>`s, or the furthest a row reaches,
+/** A tabular's columns: its `<column>`s, or the furthest a row reaches,
  * whichever is more. */
 export function numColumns(table: CellsTable, t: number): number {
     let n = columnAttributes(table, t).length;
@@ -402,7 +402,7 @@ export function numColumns(table: CellsTable, t: number): number {
     return n;
 }
 
-/** A tabular's column settings, one per column; none without a `<col>`. */
+/** A tabular's column settings, one per column; none without a `<column>`. */
 export function columnSpecs(table: CellsTable, t: number): ColumnSpec[] {
     const cols = columnAttributes(table, t);
     if (cols.length === 0) return [];

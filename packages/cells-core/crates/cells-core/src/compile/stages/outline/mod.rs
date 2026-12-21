@@ -559,7 +559,7 @@ impl<'a> Outlining<'a> {
             None => ComponentType::from_tag(tag),
         }
         .ok_or_else(|| match crate::components::values::list::retired(tag) {
-            Some(written) => Error::RetiredListTag {
+            Some(written) => Error::RetiredTag {
                 tag: tag.to_string(),
                 written: written.to_string(),
             },

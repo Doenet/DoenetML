@@ -1266,8 +1266,8 @@ export class CellsBridge {
                 }
                 continue;
             }
-            // The space between two gathered or grouped children (an
-            // `<asList>`'s) is no item.
+            // The space between two gathered or grouped children (a
+            // `<group displayWithCommas>`'s) is no item.
             if (
                 !byScope &&
                 part.every((e) => typeof e === "string" && !e.trim())
