@@ -1394,10 +1394,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'p' has no prop 'latex'",
     },
-    "reference/point.mdx#63a51aec9f": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'p' has no prop 'numDimensions'",
-    },
     "reference/polygon.mdx#abb15b1dbb": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'p1' has no prop 'filled'",
@@ -1501,10 +1497,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/vector.mdx#270f864a19": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'v' has no prop 'xs'",
-    },
-    "reference/vector.mdx#31702c44f9": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'v1' has no prop 'numDimensions'",
     },
     "reference/video.mdx#14f941a76a": {
         ref: "#3163",

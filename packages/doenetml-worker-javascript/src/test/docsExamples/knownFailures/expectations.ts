@@ -1346,14 +1346,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unknown-prop at "$p.showCoordsWhenDragging"',
             ],
         },
-        "reference/point.mdx#63a51aec9f": {
-            ref: "#2989",
-            reason: "a point has no numDimensions property",
-            fails: [
-                "after the load: shows",
-                'after the load: unexpected error cells-unknown-prop at "$p.numDimensions"',
-            ],
-        },
         "reference/point.mdx#4136b31943": {
             ref: "#3163",
             reason: "a point has no latex property",
@@ -1615,14 +1607,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         "reference/vector.mdx#106a55f661": {
             ref: "#2989",
             reason: "a vector has no xs property: an error box",
-            fails: [
-                "after the load: shows",
-                "after the load: unexpected error cells-unknown-prop at",
-            ],
-        },
-        "reference/vector.mdx#31702c44f9": {
-            ref: "#2989",
-            reason: "a vector has no numDimensions property: an error box",
             fails: [
                 "after the load: shows",
                 "after the load: unexpected error cells-unknown-prop at",
