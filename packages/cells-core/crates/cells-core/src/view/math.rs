@@ -10,7 +10,7 @@ use crate::program::ValueType;
 
 use super::elements::{Contract, Props, atom_prop_name};
 use super::graph::math_number;
-use super::read::{BLANK, Reader, children_of_type, prop_cell};
+use super::read::{BLANK, Reader, children_of_type, flag, prop_cell};
 use super::values::{format_number_decimals, group_digits, number_latex};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
@@ -179,7 +179,10 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             with(|r, c| {
                 props([
                     ("text", number_text(r, c).into()),
-                    ("clickTarget", r.doc.click_target(c).into()),
+                    (
+                        "clickTarget",
+                        (r.doc.click_target(c) && !flag(r.doc, c, "fixed")).into(),
+                    ),
                 ])
             }),
         ),

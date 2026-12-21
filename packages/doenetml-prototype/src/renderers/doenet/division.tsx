@@ -1,4 +1,5 @@
 import React from "react";
+import { NoClickTargetContext } from "./_click-target";
 import { SubmitAllButton } from "./_check-work";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { Element } from "../element";
@@ -145,7 +146,11 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
             >
                 <Header depth={node.data.props.divisionDepth}>
                     <span className="title-prefix">{displayName}</span>{" "}
-                    <span className="title">{title}</span>
+                    <span className="title">
+                        <NoClickTargetContext.Provider value={collapsible}>
+                            {title}
+                        </NoClickTargetContext.Provider>
+                    </span>
                 </Header>
             </summary>
             <div className="content">
