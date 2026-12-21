@@ -45,7 +45,7 @@ import type { CellsDocument } from "../../../../doenetml-core/src/cells/document
 import {
     CellsBridge,
     type DisplayFlags,
-} from "../../../../doenetml-worker/src/cells/bridge";
+} from "../../../../doenetml-core/src/cells/bridge/bridge";
 import { readCaseFiles, type Step } from "./specCases";
 import { placesChosenIn, stepActions } from "./runCase";
 import {
