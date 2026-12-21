@@ -32,10 +32,7 @@ function clientStore() {
         dispatch: () => Promise.resolve(),
     } as any;
 }
-import {
-    initCellsCore,
-    loadCellsDocument,
-} from "./cellsDocument";
+import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
 const packages = resolve(__dirname, "../..");
 const VOCABULARY = resolve(__dirname, "cells-vocabulary.doenet");
