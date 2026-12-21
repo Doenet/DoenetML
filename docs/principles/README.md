@@ -291,9 +291,10 @@ tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKI
     | `fixLocation` | the same as `fixed`, but only for where it is; other properties, such as its label, can still be changed |
     | `draggable="false"` | the reader cannot drag it; other changes still reach it |
     | `disabled` | an input or button takes no input and does not act |
+    | `hide` | it isn't drawn, nor anything inside it; it is still computed, its values can be read, and a reader's work in it is kept |
 
     The word "fixed" suggests a constant value, which is not what it means.
-    (INHERITANCE-1.1 to INHERITANCE-1.4)
+    (INHERITANCE-1.1 to INHERITANCE-1.4, INHERITANCE-1.12)
 
 **Interaction**
 
