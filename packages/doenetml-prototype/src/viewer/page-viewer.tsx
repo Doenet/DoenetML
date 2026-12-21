@@ -17,7 +17,8 @@ export function PageViewer({
 }: {
     source: string;
     flags: DoenetMLFlags;
-    darkMode: string;
+    /** "dark", "light", or "system" to follow the OS. */
+    darkMode?: string;
     /** The attempt to load; the document reloads when it names another. */
     attempt?: Attempt;
     /** The host's attempt and callbacks; the latest are used. */
@@ -29,8 +30,8 @@ export function PageViewer({
     const dispatch = useAppDispatch();
 
     React.useEffect(() => {
-        dispatch(globalActions.watchForDarkModePreferenceChange());
-    }, []);
+        dispatch(globalActions.watchForDarkModePreferenceChange(darkMode));
+    }, [darkMode]);
 
     // The document's diagnostics, for tests in the page, as `DoenetViewer`
     // gives them (`returnDiagnostics1`). Only a core that sends them (the
