@@ -1,52 +1,45 @@
 /**
  * The cells core's document behind the core API (ADR 0120, migration step 3).
  *
- * It is today's cells bridge and the document parts of the cells worker's
- * session, behind synchronous calls that each return a `CallResult`. The
- * bridge, the loader, the diagnostics, the words and the saved state are
- * imported from `doenetml-worker/src/cells`, never copied, until the
- * cut-over moves them here (ADR 0120, "While both exist").
+ * It is the cells bridge (`./bridge/`: the table, the loader, the
+ * diagnostics, the words and the saved state) and the document parts of the
+ * cells worker's session, behind synchronous calls that each return a
+ * `CallResult`. The cells worker (`doenetml-worker/src/cells`) is a consumer
+ * of it.
  *
  * It has the load, the reads, the state, the host's calls, property
  * requests with `writable`, the verbs, credit and time (`setTime`).
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
-import { savedStateMismatch } from "@doenet/utils/saved-state";
-// The flags' source alone: the package's index brings a math engine, which
-// the cells worker, which takes this document, must not carry.
-import { defaultFlags } from "../../../utils/src/flags/flags";
-import type { DiagnosticRecord as UtilsDiagnosticRecord } from "@doenet/utils";
-import { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
-import { parseView } from "../../../doenetml-worker/src/cells/viewJson";
-import { cellsDiagnosticRecords } from "../../../doenetml-worker/src/cells/diagnostics";
+import { savedStateMismatch } from "./bridge/savedState";
+import { CellsBridge } from "./bridge/bridge";
+import { parseView } from "./bridge/viewJson";
+import { cellsDiagnosticRecords } from "./bridge/diagnostics";
 import {
     loadCellsDocumentNow,
     type CellsLoadOptions,
-} from "../../../doenetml-worker/src/cells/loadCellsCore";
+} from "./bridge/loadCellsCore";
 import {
     propertiesOf,
     readProperty,
     type PropertyType,
-} from "../../../doenetml-worker/src/cells/properties";
+} from "./bridge/properties";
 import {
     answerNumbers,
     submissionCounts,
     submittedEvents,
-} from "../../../doenetml-worker/src/cells/events";
+} from "./bridge/events";
 import {
     referenceSites,
     showReference as showSite,
     type ReferenceSites,
-} from "../../../doenetml-worker/src/cells/showReference";
-import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
-import {
-    boundToNumber,
-    parseTypedLatex,
-} from "../../../doenetml-worker/src/cells/actions";
-import { NONE } from "../../../doenetml-worker/src/cells/table";
-import { resolveRendererAction } from "../../../doenetml-worker/src/cells/actions";
-import { cellsWords } from "../../../doenetml-worker/src/cells/words";
+} from "./bridge/showReference";
+import { stateReport } from "./bridge/stateReport";
+import { boundToNumber, parseTypedLatex } from "./bridge/actions";
+import { NONE } from "./bridge/table";
+import { resolveRendererAction } from "./bridge/actions";
+import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
     AnswerChange,
@@ -80,8 +73,11 @@ import type {
 import type { CellsCoreHandle } from "./handle";
 
 /** The flags a document loads with when its input sets none: the viewer's
- * defaults, so every consumer loads alike. */
-const DEFAULT_FLAGS: Required<
+ * defaults (`defaultFlags` of `@doenet/utils`), so every consumer loads
+ * alike. They are written out here, as the API depends on cells-core and
+ * the parser alone; a test of the worker's (`flags.test.ts`) holds them
+ * equal. */
+export const DEFAULT_FLAGS: Required<
     Pick<
         Flags,
         | "showCorrectness"
@@ -91,11 +87,11 @@ const DEFAULT_FLAGS: Required<
         | "readOnly"
     >
 > = {
-    showCorrectness: defaultFlags.showCorrectness,
-    showFeedback: defaultFlags.showFeedback,
-    showHints: defaultFlags.showHints,
-    solutionDisplayMode: defaultFlags.solutionDisplayMode,
-    readOnly: defaultFlags.readOnly,
+    showCorrectness: true,
+    showFeedback: true,
+    showHints: true,
+    solutionDisplayMode: "button",
+    readOnly: false,
 };
 
 /** Source text as the viewer parses it: normalized, with each external
@@ -1593,7 +1589,7 @@ export class CellsDocument implements DoenetDocument {
             ],
             this._dast,
             this._source,
-        ).map(toApiDiagnostic);
+        );
     }
 
     _loaded(): CellsBridge {
@@ -1835,11 +1831,6 @@ function latexOf(value: unknown): string | undefined {
     const keys = Object.keys(value);
     const { latex } = value as { latex?: unknown };
     return keys.length === 1 && typeof latex === "string" ? latex : undefined;
-}
-
-/** A `@doenet/utils` record as the API's: the same fields. */
-function toApiDiagnostic(record: UtilsDiagnosticRecord): DiagnosticRecord {
-    return record as unknown as DiagnosticRecord;
 }
 
 function stripUndefined<T extends object>(o: T): Partial<T> {

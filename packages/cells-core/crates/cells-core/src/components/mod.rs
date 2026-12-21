@@ -1133,9 +1133,12 @@ impl ComponentType {
 
     /// Whether prop `pi` of an element with `n_props` public props is one
     /// a renderer reads: marked so in the table, or a point of a list
-    /// marked so. An output when the component is rendered.
+    /// marked so, or a graphical type's hold flag (`fixed`,
+    /// `fixLocation`), which its renderer reads to draw it as one a reader
+    /// can't drag (#3292). An output when the component is rendered.
     pub fn is_rendered_prop(self, n_props: usize, pi: usize) -> bool {
-        self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered) && !self.is_quiet(n_props, pi)
+        (self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered) && !self.is_quiet(n_props, pi))
+            || (self.is_graphical() && (0..HOLD_PROPS.len()).any(|k| self.hold_prop(k) == Some(pi)))
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is in

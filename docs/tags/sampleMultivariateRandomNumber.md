@@ -482,11 +482,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "no resample action: the button isn't drawn and does nothing, with a warning"
+        reason: "no resample action: the button does nothing, with a warning"
         fails:
-            - "after the load: shows"
-            - "after step 1 (click): shows"
-            - "after step 2 (reload): shows"
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
             - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
             - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
@@ -512,7 +509,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "no resample action: the button isn't drawn and does nothing, with a warning"
+        reason: "no resample action: the button does nothing, with a warning"
         fails:
             - "after step 1 (click): p shows"
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'

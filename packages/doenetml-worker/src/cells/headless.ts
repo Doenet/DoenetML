@@ -34,8 +34,8 @@ import {
     loadCore,
     type CreateDocumentOptions,
     type LoadCoreOptions,
-} from "./cells/core";
-import { FATAL_PREFIX } from "./cells/document";
+} from "../../../doenetml-core/src/cells/core";
+import { FATAL_PREFIX } from "../../../doenetml-core/src/cells/document";
 import type {
     CallResult,
     DoenetDocument,
@@ -43,7 +43,7 @@ import type {
     Flags,
     PropChange,
     SavedState,
-} from "./index";
+} from "../../../doenetml-core/src/index";
 
 export type CellsApiHeadlessCoreFactoryOptions = {
     /** The cells core's wasm (`cells_wasm_bg.wasm`); see `loadCore`. */
@@ -426,7 +426,7 @@ async function createCore(
 
 /**
  * What a renderer action means through the API, as the cells bridge's
- * table resolves it (`doenetml-worker/src/cells/actions.ts`), for the
+ * table resolves it (`./cells/bridge/actions.ts`), for the
  * actions the cases and the headless consumers send: a request, a verb,
  * or nothing. Undefined is an action that changes nothing.
  */

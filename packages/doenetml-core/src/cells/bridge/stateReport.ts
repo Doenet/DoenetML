@@ -7,7 +7,7 @@
  * reverse.
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import { savedStateMismatch } from "@doenet/utils/saved-state";
+import { savedStateMismatch } from "./savedState";
 
 /** One report of a document's state. */
 export type CellsStateReport = {

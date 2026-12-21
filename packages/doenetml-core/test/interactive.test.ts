@@ -8,7 +8,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { RENDERER_ACTIONS } from "../../doenetml-worker/src/cells/actions";
+import { RENDERER_ACTIONS } from "../src/cells/bridge/actions";
 import { loadCore, type DoenetCore } from "../src";
 import { loadAsViewer } from "./viewerShim";
 

@@ -313,10 +313,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2999",
         reason: "cells-unsupported-attribute: attribute 'alwaysVisible' is not supported on <bezierControls> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/curve.mdx#84a304c151": {
-        ref: "#2985",
-        reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <curve> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/curve.mdx#90d75cc2a8": {
         ref: "#2999",
         reason: "cells-unsupported-attribute: attribute 'draggable' is not supported on <curve> in this core: nothing reads it, so the tag is made without it",

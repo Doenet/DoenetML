@@ -32,7 +32,8 @@
     },
     "dependencies": {
         "@doenet/cells-core": "*",
+        "@doenet/i18n": "*",
         "@doenet/parser": "*",
-        "@doenet/utils": "*"
+        "@doenet/static-assets": "*"
     }
 }
