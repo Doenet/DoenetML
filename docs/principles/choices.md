@@ -160,6 +160,32 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: CHOICES-2.3
+name: a reference to a repeat of selects, and an extend of what holds it, show the same picks as the iterations come and go
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <setup><sequence length="$n" name="s"/></setup>
+    <p><repeat name="r" for="$s">|<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select></repeat></p>
+    <p name="p2">$r</p>
+    <p extend="$p2"/>
+expect: { shows: "[1] |«a» |«a» |«a»" }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b»" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: 'a bare reference to a <repeat> is refused (cells-uncopyable-type), and the extend of the <p> holding it shows an error box'
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - 'unexpected error cells-uncopyable-type at "$r"'
+```
+
+```yaml case
 name: an extend of a select of several shows the same picks, nested selections included
 variants: [1, 2]
 doenetML: |

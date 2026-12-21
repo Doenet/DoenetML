@@ -353,6 +353,47 @@ expect: { shows: "«a» «a»0 |«a»|«a»0|true" }
 ```
 
 ```yaml case
+principle: CHOICES-1.8
+name: a reference to a select that picks one shows its pick's text
+variants: [1, 2]
+doenetML: |
+    <p><select name="s"><option>horse</option><option>monkey</option></select></p>
+    <p>|$s|</p>
+expect: { shows: "«a» |«a»|" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a <select> whose options hold text is refused (cells-unsupported)"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-unsupported at "$s"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-unsupported at "$s"'
+```
+
+```yaml case
+principle: [CHOICES-1.8, LISTS-2.4]
+name: text beside a component in an option is part of the pick, so the pick holds several
+variants: [1, 2]
+doenetML: |
+    <p><select name="s"><option>a <math>x</math></option><option>b <math>y</math></option></select></p>
+    <p>|$s|$s[1]|</p>
+expect:
+    shows: "«a» «b» |«a» «b»|⟦e0095⟧|"
+    diagnostics:
+        - { level: error, marks: "$s[1]", code: doenet-e0095 }
+expectedFailures:
+    cells:
+        ref: "#3912"
+        reason: "the text beside the math is dropped: $s and $s[1] show only the math, with no error"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): no error at "$s[1]"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): no error at "$s[1]"'
+```
+
+```yaml case
 name: each of several picks shows all its option holds
 variants: [1, 2, 3]
 doenetML: |
