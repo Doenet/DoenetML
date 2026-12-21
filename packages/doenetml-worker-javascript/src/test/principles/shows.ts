@@ -346,6 +346,15 @@ export function canonicalShows(s: string): string {
     return s.replace(/\s+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
 }
 
+/** Thrown by `showsMatch` for a `«≠name»` whose `name` nothing has bound:
+ * a case that never writes `«name»` before it (which reading the case
+ * refuses), or one whose check that binds it failed. */
+export class UnboundDiffers extends Error {
+    constructor(readonly name: string) {
+        super(`«≠${name}» names «${name}», which nothing before it binds`);
+    }
+}
+
 /** A graph whose contents a case doesn't check, as it writes it. */
 const ANY_GRAPH = "[graph]";
 
@@ -353,8 +362,12 @@ const ANY_GRAPH = "[graph]";
  * for any text: the text bound to that name in `bound` if there is one, and
  * otherwise the same text wherever it appears, which is then bound. Both
  * are compared as `canonicalShows` gives them, so a bound text keeps its
- * commas, but it never starts or ends with one. A `[graph]` in `expected`
- * stands for any graph, whatever it draws (`[graph: point, circle]`). */
+ * commas, but it never starts or ends with one. A `«≠name»` stands for any
+ * text, under the same rules, but the one bound to `name`, and binds
+ * nothing: it is matched as a new `«name»` would be, and the text it
+ * matches is then compared with `name`'s. Throws when `name` isn't bound
+ * (`bound`, or earlier in `expected`). A `[graph]` in `expected` stands for
+ * any graph, whatever it draws (`[graph: point, circle]`). */
 export function showsMatch(
     expected: string,
     got: string,
@@ -362,7 +375,7 @@ export function showsMatch(
 ): boolean {
     const want = canonicalShows(expected);
     const have = canonicalShows(got);
-    const parts = want.split(/«(\w+)»/);
+    const parts = want.split(/«(≠?\w+)»/u);
     if (parts.length === 1 && !want.includes(ANY_GRAPH)) return want === have;
     function escape(t: string) {
         return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -372,10 +385,21 @@ export function showsMatch(
         return t.split(ANY_GRAPH).map(escape).join("\\[graph(?::[^\\]]*)?\\]");
     }
     const seen = new Set<string>();
+    // Each `«≠name»`, by the group that matches it: the name it differs
+    // from.
+    const differs = new Map<string, string>();
     let pattern = "";
     for (const [i, part] of parts.entries()) {
         if (i % 2 === 0) pattern += written(part);
-        else if (bound.has(part)) pattern += escape(bound.get(part)!);
+        else if (part.startsWith("≠")) {
+            const name = part.slice(1);
+            if (!bound.has(name) && !seen.has(name)) {
+                throw new UnboundDiffers(name);
+            }
+            const group = `$differs${differs.size}`;
+            differs.set(group, name);
+            pattern += `(?<${group}>[^,](?:.*?[^,])?)`;
+        } else if (bound.has(part)) pattern += escape(bound.get(part)!);
         else if (seen.has(part)) pattern += `\\k<${part}>`;
         else {
             seen.add(part);
@@ -387,6 +411,12 @@ export function showsMatch(
     }
     const match = new RegExp(`^${pattern}$`, "u").exec(have);
     if (!match) return false;
+    for (const [group, name] of differs) {
+        const other = bound.get(name) ?? match.groups![name];
+        if (canonicalShows(match.groups![group]) === canonicalShows(other)) {
+            return false;
+        }
+    }
     for (const name of seen) bound.set(name, match.groups![name]);
     return true;
 }
