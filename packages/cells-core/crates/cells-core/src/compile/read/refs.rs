@@ -1586,6 +1586,9 @@ impl<'a> SourceReader<'a> {
         if let Some(k) = parse_index(chars()) {
             return Ok(IndexPlan::constant(k));
         }
+        if let Some(k) = rounded_index(&chars().collect::<String>()) {
+            return Ok(IndexPlan::constant(k));
+        }
         if names_nothing(&chars().collect::<String>()) {
             return Ok(IndexPlan::constant(0));
         }
@@ -1621,10 +1624,10 @@ impl<'a> SourceReader<'a> {
                         .filter(|c| !c.is_whitespace())
                         .skip_while(|&c| c == '+');
                     let text: String = chars.collect();
-                    match parse_index(text.chars()) {
+                    match parse_index(text.chars()).or_else(|| rounded_index(&text)) {
                         Some(k) => terms.push(IndexTerm::Const(k)),
-                        // A number that is no integer: the whole index
-                        // names nothing, whatever else it adds (ADR 0041).
+                        // A number that is not finite: the whole index
+                        // names nothing, whatever else it adds.
                         None if names_nothing(&text) => nothing = true,
                         None => return Err(Error::BadIndex(display.to_string())),
                     }
@@ -1708,11 +1711,18 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
     reads.push((t, e, p));
 }
 
-/// Whether index text that is no integer is still a number (`2.5`, `NaN`),
-/// so the index names nothing rather than being refused (ADR 0041,
-/// decision 3: an index is never rounded).
+/// Whether index text that is no integer is still a number (`NaN`), so the
+/// index names nothing rather than being refused.
 pub(super) fn names_nothing(text: &str) -> bool {
     text.trim().parse::<f64>().is_ok()
+}
+
+/// Index text that is a finite number that is no integer (`2.5`), rounded
+/// to one (NAMES-1.3, decided over ADR 0041 §3 on #2880).
+pub(super) fn rounded_index(text: &str) -> Option<i64> {
+    let v = text.trim().parse::<f64>().ok().filter(|v| v.is_finite())?;
+    let r = v.round();
+    (r.abs() < i64::MAX as f64).then_some(r as i64)
 }
 
 /// An integer as `str::parse::<i64>` reads it, from `chars` with no

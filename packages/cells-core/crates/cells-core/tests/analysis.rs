@@ -132,11 +132,12 @@ fn the_rest_of_a_path_after_a_component_is_left_unresolved() {
             ],
         }
     );
-    // An index below 1, or not an integer, never names anything.
+    // An index below 1 never names anything; one that is no integer is
+    // rounded (NAMES-1.3), so `0.4` is below 1.
     assert_eq!(resolve(&a, "g[0]", q), AnalysisResolution::NotFound);
     let half = [FlatPathPart {
         name: "g".into(),
-        index: vec!["1.5".into()],
+        index: vec!["0.4".into()],
     }];
     assert_eq!(
         a.resolve_path(&half, q, false),
