@@ -933,6 +933,8 @@ impl<'a> Outlining<'a> {
     ) -> Vec<Child> {
         let d = self.dast;
         let mut kids = Vec::with_capacity(nodes.len());
+        // The tags left out here, as only their owner uses them.
+        let mut misplaced: Vec<&str> = Vec::new();
         for &n in nodes {
             match d.kind(n) {
                 NodeKind::Element => {
@@ -940,6 +942,14 @@ impl<'a> Outlining<'a> {
                     // Normalizer-synthesized elements: `_repeatSetup` holds
                     // placeholders the expansion creates itself.
                     if tag == "_dynamicChildren" || tag == "_repeatSetup" {
+                        continue;
+                    }
+                    if self.left_out(t, name_scope, tag) {
+                        if !misplaced.contains(&tag) {
+                            misplaced.push(tag);
+                        }
+                        // Never made, so nothing of it is checked as made.
+                        mark_read(d, n);
                         continue;
                     }
                     kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
@@ -976,7 +986,91 @@ impl<'a> Outlining<'a> {
                 NodeKind::Other => {}
             }
         }
+        if !misplaced.is_empty() {
+            self.warn_misplaced(t, owner, nodes, &misplaced);
+        }
         kids
+    }
+
+    /// Whether a child of tag `tag` of `parent` is left out: its type is
+    /// only its owner's ([`ComponentType::only_in_owner`]), and `parent`
+    /// is not its owner. Its type is what the parent declares it, else
+    /// the tag's own (ADR 0055), as [`Self::add_elem`] makes it.
+    fn left_out(&self, t: TemplateId, parent: ElemId, tag: &str) -> bool {
+        let parent = (parent != ROOT_SCOPE)
+            .then(|| self.outlined(t).elems.get(parent.index()))
+            .flatten()
+            .map(|p| p.component_type);
+        let ty = match parent {
+            Some(p) => p.child_type(tag),
+            None => ComponentType::from_tag(tag),
+        };
+        ty.is_some_and(|ty| ty.only_in_owner() && ty.def().owner != parent)
+    }
+
+    /// `doenet-w0107` for children `tags` that only their owner uses, left
+    /// out of `owner`'s children: marked at the nearest parent that is not
+    /// looked through (a `<group>` puts its children in its parent's), or
+    /// at the first such child at the document's root.
+    fn warn_misplaced(
+        &mut self,
+        t: TemplateId,
+        owner: Option<ElemId>,
+        nodes: &[NodeId],
+        tags: &[&str],
+    ) {
+        let d = self.dast;
+        let mut at = owner;
+        while let Some(p) = at {
+            let el = &self.outlined(t).elems[p.index()];
+            if !matches!(
+                el.component_type.structure_kind(),
+                Some(StructureKind::Transparent { .. })
+            ) {
+                break;
+            }
+            at = (el.name_scope != ROOT_SCOPE).then_some(el.name_scope);
+        }
+        let node = at
+            .map(|p| self.outlined(t).elems[p.index()].node)
+            .filter(|&n| n != NodeId::NONE)
+            .or_else(|| {
+                nodes
+                    .iter()
+                    .copied()
+                    .find(|&n| d.kind(n) == NodeKind::Element && tags.contains(&d.str(n)))
+            });
+        let Some(node) = node else {
+            return;
+        };
+        let parent = self.author_tag(node);
+        let children = tags
+            .iter()
+            .map(|t| format!("`<{t}>`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.ar.warn(
+            node,
+            "doenet-w0107",
+            &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
+        );
+    }
+}
+
+/// Mark every attribute of element `n` and of the elements inside it read:
+/// an element left out is not made, so the unread-attribute check doesn't
+/// report what it writes.
+fn mark_read(d: &Dast, n: NodeId) {
+    let mut stack = vec![n];
+    while let Some(n) = stack.pop() {
+        if d.kind(n) != NodeKind::Element {
+            continue;
+        }
+        let names: Vec<String> = d.attrs(n).map(|a| d.attr_name(a).to_string()).collect();
+        for name in names {
+            d.attr(n, &name);
+        }
+        stack.extend(d.children(n).iter().copied());
     }
 }
 
