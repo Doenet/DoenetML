@@ -158,19 +158,39 @@ fn an_inputs_element_child_binds_it() {
 }
 
 /// A written input is never its value (REFERENCES-1.11): one inside
-/// math or a `<number>` stays refused, where its reference is its value.
+/// math or a `<number>` is `doenet-e0100` at the input, and the tag is
+/// made without it, where its reference is its value.
 #[test]
 fn a_written_input_is_not_its_value() {
-    for src in [
-        r#"<math><mathInput prefill="3"/>+1</math>"#,
-        r#"<number><mathInput prefill="3"/></number>"#,
+    for (src, expr) in [
+        (r#"<math name="v"><mathInput prefill="3"/>+1</math>"#, None),
+        (
+            r#"<number name="v"><mathInput prefill="3"/></number>"#,
+            Some(f64::NAN),
+        ),
     ] {
-        let (code, message) = load_error(src);
-        assert_eq!(code, "cells-unsupported", "{src}");
+        let doc = load(src).unwrap();
+        let errors: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .collect();
+        assert_eq!(errors.len(), 1, "{src}: {errors:?}");
+        assert_eq!(errors[0].code, "doenet-e0100", "{src}");
         assert!(
-            message.contains("<mathInput> written where a value is read"),
-            "{message}"
+            errors[0].message.contains("This `<mathInput>` is an input"),
+            "{}",
+            errors[0].message
         );
+        // The tag is built, around the input's place.
+        assert!(doc.resolve_path("v").is_some(), "{src}");
+        if let Some(want) = expr {
+            assert!(
+                doc.value("v", "value")
+                    .is_some_and(|v| v.is_nan() == want.is_nan()),
+                "{src}"
+            );
+        }
     }
 }
 
