@@ -397,6 +397,40 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// What a list, a slider, a ref and a boxed section send of how they are
+/// drawn (#3348, #3350).
+#[test]
+fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
+    let doc = load(
+        r#"<ol name="o" marker="a"><li><ul name="u"><li>x</li></ul></li></ol>
+<ol name="o2" level="3"><li>y</li></ol>
+<slider name="s" showTicks="false" showControls />
+<slider name="s2" />
+<ref name="r" to="https://doenet.org" createButton>go</ref>
+<section name="sec" boxed><answer>1</answer></section>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("o", "marker"), Some("a".into()));
+    assert_eq!(prop("o", "level"), Some(1.into()));
+    assert_eq!(prop("u", "level"), Some(2.into()), "nested, one level down");
+    assert_eq!(prop("u", "marker"), Some("".into()));
+    assert_eq!(prop("o2", "level"), Some(3.into()), "as written");
+    assert_eq!(prop("s", "showTicks"), Some(false.into()));
+    assert_eq!(prop("s", "showControls"), Some(true.into()));
+    assert_eq!(prop("s2", "showTicks"), Some(true.into()), "by default");
+    assert_eq!(prop("s2", "showValue"), Some(true.into()));
+    assert_eq!(prop("s2", "showControls"), Some(false.into()));
+    assert_eq!(prop("r", "createButton"), Some(true.into()));
+    assert_eq!(
+        prop("sec", "titleColor"),
+        Some("var(--mainGray)".into()),
+        "not started"
+    );
+    assert_eq!(prop("sec", "titleColorDarkMode"), Some("#3a3a3a".into()));
+}
+
 /// A list of problems shows its items alone, as the current core renders
 /// one: no text and nothing but its divisions, cascades, pages,
 /// introduction and conclusion. With `asList="false"` it shows everything.

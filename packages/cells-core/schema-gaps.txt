@@ -51,7 +51,6 @@
 *@condition                        #2866
 *@controlOrder                     #2866
 *@controlsPosition                 #2866
-*@createButton                     #2866
 *@creditByAttempt                  #2866
 *@derivVariable                    #2866
 *@derivVariables                   #2866
@@ -115,11 +114,8 @@
 *@resetFunctionNames               #2866
 *@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
-*@showControls                     #2866
 *@showCoordsWhenDragging           #2866
 *@showPreview                      #2866
-*@showTicks                        #2866
-*@showValue                        #2866
 *@simplifyOnCompare                #2866
 *@symbolicEquality                 #2866
 *@textType                         #2866
