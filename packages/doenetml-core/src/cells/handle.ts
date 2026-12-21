@@ -10,7 +10,7 @@ import {
     initCellsCore,
     resetCellsCore,
     takeCellsPanicMessage,
-} from "../../../doenetml-worker/src/cells/loadCellsCore";
+} from "./bridge/loadCellsCore";
 
 /** What a document needs of the instantiated core. */
 export type CellsCoreHandle = {
