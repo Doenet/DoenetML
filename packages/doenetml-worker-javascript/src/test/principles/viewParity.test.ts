@@ -63,6 +63,36 @@ const COMPARED_AT_LEAST = 2856;
  */
 const ALLOWED: Map<string, NamedFailure> = new Map([
     [
+        "principles/choices.md: a selectRandomNumbers in an iteration keeps its values when the iteration is removed and made again",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused repeat's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /5",
+                "after step 2 (typeMath), its diff: /5",
+                "after step 3 (typeMath), its diff: /5",
+                "after step 4 (typeMath), its diff: /5",
+                "after step 5 (typeMath), its diff: /5",
+                "after step 6 (typeMath), its diff: /5",
+            ],
+        },
+    ],
+    [
+        "principles/choices.md: a sampler in an iteration that reads nothing keeps its draw when the iteration is removed and made again",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused repeat's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /5",
+                "after step 2 (typeMath), its diff: /5",
+                "after step 3 (typeMath), its diff: /5",
+                "after step 4 (typeMath), its diff: /5",
+                "after step 5 (typeMath), its diff: /5",
+                "after step 6 (typeMath), its diff: /5",
+            ],
+        },
+    ],
+    [
         "tags/answer.md: a list of points from a repeat, however many, each point a part",
         {
             ref: "#3739",

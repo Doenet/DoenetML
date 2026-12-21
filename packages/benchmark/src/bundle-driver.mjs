@@ -45,6 +45,25 @@ const sourceLocations = {
     },
 };
 
+/** The cells core's modules as its package exports them: the workspace's
+ * `@doenet/*` paths (tsconfig.build.json) name a package's `dist`, which
+ * the cells core has none of. */
+const cellsCore = {
+    name: "cells-core",
+    setup(b) {
+        const root = resolve(repoRoot, "packages/cells-core");
+        b.onResolve({ filter: /^@doenet\/cells-core\// }, (args) => {
+            const sub = args.path.slice("@doenet/cells-core/".length);
+            return {
+                path:
+                    sub === "cdast-encode"
+                        ? resolve(root, "scripts/cdast-encode.mjs")
+                        : resolve(root, sub),
+            };
+        });
+    },
+};
+
 /** Newest mtime under the directories the bundle is built from. */
 function newest(dir, acc = 0) {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -78,6 +97,7 @@ export async function ensureBundle() {
                 ),
                 newest(resolve(repoRoot, "packages/doenetml/src")),
                 newest(resolve(repoRoot, "packages/doenetml-worker/src/cells")),
+                newest(resolve(repoRoot, "packages/doenetml-core/src")),
             );
     if (!stale) return bundlePath;
     const t = Date.now();
@@ -88,7 +108,7 @@ export async function ensureBundle() {
         format: "esm",
         target: "node22",
         outfile: bundlePath,
-        plugins: [sourceLocations],
+        plugins: [cellsCore, sourceLocations],
         logLevel: "error",
     });
     console.error(`bundled the driver in ${Date.now() - t} ms`);

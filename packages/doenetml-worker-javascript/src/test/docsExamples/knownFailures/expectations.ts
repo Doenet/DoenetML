@@ -24,6 +24,31 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
     Record<string, NamedFailure>
 > = {
     js: {
+        "reference/selectPrimeNumbers.mdx#80d6adef52": {
+            ref: "#3888",
+            reason: "an info that some variants may repeat, at a constant exclude with from",
+            fails: [
+                'after the load (variant 1): unexpected info doenet-i0034 at "<selectPrimeNumbers',
+                'after the load (variant 2): unexpected info doenet-i0034 at "<selectPrimeNumbers',
+            ],
+        },
+        "reference/selectFromSequence.mdx#9887f8e6b6": {
+            ref: "#3888",
+            reason: "an info that some variants may repeat, at sort, which does not stop the count",
+            fails: [
+                'after the load (variant 1): unexpected info doenet-i0031 at "<selectFromSequence',
+                'after the load (variant 2): unexpected info doenet-i0031 at "<selectFromSequence',
+                'after the load (variant 3): unexpected info doenet-i0031 at "<selectFromSequence',
+            ],
+        },
+        "reference/selectPrimeNumbers.mdx#6b33a8456d": {
+            ref: "#3888",
+            reason: "an info that some variants may repeat, at sort, which does not stop the count",
+            fails: [
+                'after the load (variant 1): unexpected info doenet-i0031 at "<selectPrimeNumbers',
+                'after the load (variant 2): unexpected info doenet-i0031 at "<selectPrimeNumbers',
+            ],
+        },
         "reference/boolean.mdx#a123486f81": {
             ref: "#374",
             reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100",
@@ -89,49 +114,26 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence name=\\"randomPoints\\"',
             ],
         },
-        "reference/selectPrimeNumbers.mdx#6b33a8456d": {
-            ref: "#3888",
-            reason: "an info that some variants may repeat, at sort, which does not stop the count",
-            fails: [
-                'after the load (variant 1): unexpected info doenet-i0031 at "<selectPrimeNumbers',
-                'after the load (variant 2): unexpected info doenet-i0031 at "<selectPrimeNumbers',
-            ],
-        },
-        "reference/selectFromSequence.mdx#9887f8e6b6": {
-            ref: "#3888",
-            reason: "an info that some variants may repeat, at sort, which does not stop the count",
-            fails: [
-                'after the load (variant 1): unexpected info doenet-i0031 at "<selectFromSequence',
-                'after the load (variant 2): unexpected info doenet-i0031 at "<selectFromSequence',
-                'after the load (variant 3): unexpected info doenet-i0031 at "<selectFromSequence',
-            ],
-        },
-        "reference/selectPrimeNumbers.mdx#80d6adef52": {
-            ref: "#3888",
-            reason: "an info that some variants may repeat, at a constant exclude with from",
-            fails: [
-                'after the load (variant 1): unexpected info doenet-i0034 at "<selectPrimeNumbers',
-                'after the load (variant 2): unexpected info doenet-i0034 at "<selectPrimeNumbers',
-            ],
-        },
     },
     cells: {
-        "reference/samplePrimeNumbers.mdx#c1d4803a7e": {
-            ref: "#3011",
-            reason: "a reload in a variant other than 1 brings back variant 1's draws",
-            fails: ["after a save and reload (variant 2):"],
-        },
-        "reference/samplePrimeNumbers.mdx#cc9495e612": {
-            ref: "#3011",
-            reason: "resample is refused, with a warning, and the button isn't drawn",
+        "reference/selectFromSequence.mdx#62c731677a": {
+            ref: "#3222",
+            reason: "no info that some variants may repeat",
             fails: [
-                "after the load: shows",
-                'after the load: unexpected warning cells-action-unsupported at "<callAction',
-                "after step 1 (click): shows",
-                'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction',
+                'after the load (variant 1): no info at "<selectFromSequence',
+                'after the load (variant 2): no info at "<selectFromSequence',
+                'after the load (variant 3): no info at "<selectFromSequence',
             ],
         },
-        "reference/samplePrimeNumbers.mdx#0c6de901f0": {
+        "reference/selectPrimeNumbers.mdx#182b46d61b": {
+            ref: "#3222",
+            reason: "no info that some variants may repeat",
+            fails: [
+                'after the load (variant 1): no info at "<selectPrimeNumbers',
+                'after the load (variant 2): no info at "<selectPrimeNumbers',
+            ],
+        },
+        "reference/samplePrimeNumbers.mdx#c8b95b3e4e": {
             ref: "#3011",
             reason: "resample is refused, with a warning, and the button isn't drawn",
             fails: [
@@ -147,7 +149,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
-        "reference/samplePrimeNumbers.mdx#c8b95b3e4e": {
+        "reference/samplePrimeNumbers.mdx#0c6de901f0": {
             ref: "#3011",
             reason: "resample is refused, with a warning, and the button isn't drawn",
             fails: [
@@ -155,21 +157,163 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
-        "reference/selectPrimeNumbers.mdx#182b46d61b": {
-            ref: "#3222",
-            reason: "no info that some variants may repeat",
+        "reference/samplePrimeNumbers.mdx#cc9495e612": {
+            ref: "#3011",
+            reason: "resample is refused, with a warning, and the button isn't drawn",
             fails: [
-                'after the load (variant 1): no info at "<selectPrimeNumbers',
-                'after the load (variant 2): no info at "<selectPrimeNumbers',
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+                "after step 1 (click): shows",
+                'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
-        "reference/selectFromSequence.mdx#62c731677a": {
-            ref: "#3222",
-            reason: "no info that some variants may repeat",
+        "reference/samplePrimeNumbers.mdx#c1d4803a7e": {
+            ref: "#3011",
+            reason: "a reload in a variant other than 1 brings back variant 1's draws",
+            fails: ["after a save and reload (variant 2):"],
+        },
+        "reference/sampleMultivariateRandomNumber.mdx#ddfd36c50d": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
             fails: [
-                'after the load (variant 1): no info at "<selectFromSequence',
-                'after the load (variant 2): no info at "<selectFromSequence',
-                'after the load (variant 3): no info at "<selectFromSequence',
+                "after the load: shows",
+                "after step 1 (click): shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction name=\\"again\\"',
+                'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\\"again\\"',
+            ],
+        },
+        "reference/sampleMultivariateRandomNumber.mdx#51552e9d11": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction actionName=\\"resample\\" target=\\"$committee\\"',
+            ],
+        },
+        "reference/sampleMultivariateRandomNumber.mdx#a4b3ebbbaa": {
+            ref: "#3913, #3011",
+            reason: "$draw.means and $draw.variances show only their first entry, and the resample button isn't drawn, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction actionName=\\"resample\\" target=\\"$draw\\"',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#b26da196e9": {
+            ref: "#3908",
+            reason: "a reload in a variant other than 1 brings back variant 1's draw of a single sample",
+            fails: ["after a save and reload: <document>"],
+        },
+        "reference/sampleRandomNumbers.mdx#cb19b54e4c": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                "after step 1 (click): shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction name=\\"getNew\\"',
+                'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\\"getNew\\"',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#d8f00edddb": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#14d4e72031": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#fb99df619b": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#9c8e6e74ee": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#3061483d49": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#73b6e9b178": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#6c284381df": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#f3d49bbe6d": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#63296ee7ed": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#db15f4c815": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#5e50956dac": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#aae156a277": {
+            ref: "#3011",
+            reason: "no resample action: the button isn't drawn and does nothing, with a warning",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/sampleRandomNumbers.mdx#e0890ef1a1": {
+            ref: "#3011",
+            reason: "no resample action: the button does nothing, with a warning",
+            fails: [
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
             ],
         },
         "reference/collect.mdx#5190814fcb": {
