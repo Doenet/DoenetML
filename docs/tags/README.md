@@ -360,6 +360,14 @@ The features of the case format a row may name, as `open: needs a format feature
 - `statistics over draws`: a check of how values drawn at random are distributed, over many
   variants or many draws, which a case can't make: it checks only that each draw is one the
   statement allows.
+- `a drag of one vertex of a polygon or an endpoint of a segment`: a drag step that moves one
+  vertex of a `<polygon>` or `<polyline>`, or one endpoint of a `<lineSegment>`, which today
+  drags only a whole polygon, line or segment.
+- `a path to an unnamed list entry`: a step's or a check's `name` that reaches an entry a list
+  made without a name (an entry of a `<collect>` or `<sort>` holding a point), to drag it or read
+  what it renders.
+- `the style of a value outside a graph`: the text color a value drawn outside a graph takes
+  from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
 

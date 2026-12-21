@@ -246,6 +246,7 @@ warning is what decides.
 | `<section><constrainToGrid/></section><p>a</p>` | shows `a`; warning `w0107` at the `<section>`: a `<constrainToGrid>` does nothing there |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
+| `<graph name="g"><point>(1,2)</point></graph><p>\|<collect from="$g"/>\|</p>` | error at the `<collect>`: with no `componentType` it can't do what it is for; an error box in its place (`collect.no-component-type`) |
 
 **Exceptions.**
 - Where an error is reported and how it shows: DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5.
@@ -255,7 +256,8 @@ warning is what decides.
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8.
 
-**Status.** Holds.
+**Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with
+no `componentType` is a warning, `w0252`, with no error box).
 
 **Cases.**
 
@@ -638,8 +640,9 @@ one, shows the blank or the error box again but reports nothing more.
 
 **Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
 
-**Status.** Open: #2857 (whether a tag made with a blank for a reference in error also reports what
-the blank does to it).
+**Status.** Known violations: #3886 (the JavaScript core marks an error in a reference written in
+`extend="$cc.x"` at the tag, not at the reference). Open: #2857 (whether a tag made with a blank for
+a reference in error also reports what the blank does to it).
 
 **Cases.**
 

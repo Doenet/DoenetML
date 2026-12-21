@@ -819,6 +819,52 @@ expectedFailures:
 ```
 
 ```yaml case
+name: "an index into a shuffle in a for is one of its items, of their type"
+doenetML: <shuffle name="sh"><boolean>true</boolean><boolean>true</boolean></shuffle><repeat for="$sh[2] $sh[1]" valueName="v"><p><list>$v</list></p></repeat>
+expect:
+  shows: "true, true true true"
+expectedFailures:
+  cells:
+    ref: "#3858"
+    reason: "a for of several references, or of an index, is unsupported"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$sh[2] $sh[1]\" valueName='
+```
+
+```yaml case
+name: "an index beside a text in a for is an error, as the whole collection is"
+doenetML: <text name="t">hi</text><sort name="so">3 1 2</sort><repeat for="$so[2] $t" valueName="v"><p>$v</p></repeat>
+expect:
+  shows: "hi 1, 2, 3 ⟦e0081⟧"
+  diagnostics:
+    - { level: error, marks: 'for="$so[2] $t"', code: doenet-e0081 }
+expectedFailures:
+  cells:
+    ref: "#3858"
+    reason: "a for of several references, or of an index, is unsupported"
+    fails:
+      - 'after the load: no error at "for=\"$so[2] $t\""'
+      - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$so[2] $t\" valueName=\"v\'
+```
+
+```yaml case
+name: "an index into a sort of maths in a for of type text is an error"
+doenetML: <sort name="so">3 1 2</sort><repeat type="text" for="$so[2]" valueName="v"><p>$v</p></repeat>
+expect:
+  shows: "1, 2, 3 ⟦e0081⟧"
+  diagnostics:
+    - { level: error, marks: 'for="$so[2]"', code: doenet-e0081 }
+expectedFailures:
+  cells:
+    ref: "#3858"
+    reason: "a for of several references, or of an index, is unsupported"
+    fails:
+      - 'after the load: no error at "for=\"$so[2]\""'
+      - 'after the load: unexpected error cells-unsupported at "<repeat type=\"text\" for=\"$so[2]\" '
+```
+
+```yaml case
 principle: DIAGNOSTICS-2.7
 name: a property after the value, when each item holds several components, is an error at load
 doenetML: |

@@ -130,6 +130,35 @@ steps:
       expect: { shows: "[true] [x]" }
 ```
 
+```yaml case
+name: a case shown again follows what changed while it was withheld
+doenetML: |
+    <mathInput name="mi" prefill="1" /><booleanInput name="b" />
+    <conditionalContent name="cc"><case condition="$b"><mathInput name="m" /><p><math simplify>$mi + 1</math></p></case></conditionalContent>
+expect: { shows: "[1] [false]" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[1] [true] [] 2" }
+    - do: typeMath
+      name: cc.m
+      value: x
+      expect: { shows: "[1] [true] [x] 2" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[1] [false]" }
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "[5] [false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[5] [true] [x] 6" }
+```
+
 ### SAVING-2.1: a reload restores exactly what the reader saw
 
 **Rule.** A document loaded again with its saved state shows what the reader saw when it was saved:
