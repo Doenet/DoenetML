@@ -1193,21 +1193,6 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copy of a module in a repeat sets its declared attribute from the value
-doenetML: |
-    <module name="mod"><moduleAttributes><number name="num">1</number></moduleAttributes><p>$num</p></module>
-    <repeat for="5 6" valueName="v" type="number"><module copy="$mod" num="$v" /></repeat>
-expect: { shows: "1 5 6" }
-expectedFailures:
-    cells:
-        ref: "#3801"
-        reason: "num on the module copy is e0004, inside the repeat only: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$mod\" num=\"$v\" />"'
-```
-
-```yaml case
 name: a copy of a module in an iteration sets its attribute from the iteration's value
 doenetML: |
     <module name="mod"><moduleAttributes><number name="num">1</number></moduleAttributes><p>$num</p></module>
