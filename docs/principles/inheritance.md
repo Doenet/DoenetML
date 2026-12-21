@@ -982,7 +982,8 @@ Nothing else about it changes:
   and a hidden child or referent read inside a value takes part in it (VALUES-2.2). What a
   reference to it shows: INHERITANCE-2.4. A hidden entry of a list: LISTS-1.5, LISTS-2.7.
 - **A reader's work in it survives** its being hidden and shown again (SAVING-1.1), and a selection
-  in it isn't made again (CHOICES-1.1).
+  in it isn't made again (CHOICES-1.1). An edit not yet entered in an input is entered when the input
+  is hidden (SAVING-2.4).
 
 **Examples.**
 | Written | Result |
@@ -1006,7 +1007,7 @@ reader what they did there or redraw what was chosen. One meaning for every comp
 author never has to ask which tags can be hidden.
 
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
-SAVING-1.1, CHOICES-1.1, DIAGNOSTICS-1.2.
+SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
 **Status.** Known violations: #2982 (on the cells core, many tags refuse `hide`, `false` included,
 with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
