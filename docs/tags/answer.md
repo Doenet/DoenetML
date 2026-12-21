@@ -346,14 +346,6 @@ steps:
     - do: submit
       name: s
       expect: { shows: "[answer] [answer] [answer] 1 1 0.5" }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: "a <text> award in an answer with no input is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"t\"><award><text>$m</'
-            - 'after step 2 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -380,14 +372,6 @@ steps:
     - { do: typeText, name: d, value: y, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0.5 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: "a <text> award in an answer with no input is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award><text>hello'
-            - 'after step 3 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
 ### answer.text-response: a text answer compares the response trimmed, its runs of spaces one space
@@ -430,14 +414,6 @@ steps:
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3665"
-        reason: "a <text> award in an answer with no input is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><award><text>  hello'
-            - 'after step 2 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -449,15 +425,6 @@ steps:
     - { do: submit, name: d, expect: { shows: "[answer] 1" } }
     - { do: typeText, name: d, value: hellothere, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] 0" } }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "expanded is not read on an <answer>: an error beside it, which the answer otherwise ignores"
-        fails:
-            - 'after the load: shows'
-            - 'after step 2 (submit): shows'
-            - 'after step 4 (submit): shows'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" type=\"text\" expanded>'
 ```
 
 ### answer.text-list: an award holding a list of texts compares with a list of texts typed
@@ -2905,14 +2872,7 @@ expectedFailures:
         ref: "#3667"
         reason: "a <when> inside a <when> is refused (a <when> outside an <award>)"
         fails:
-            - 'unexpected error cells-unsupported at "<when unorderedCompare>$m2 = (3,4)</when>"'
-            - 'unexpected error cells-unsupported at "<when unorderedCompare matchPartial=\"false\">$m2 = (3,'
-            - 'unexpected error cells-unsupported at "<when unorderedCompare matchPartial>$m2 = (3,4)</when>"'
-            - "after step 5 (submit): cr shows"
-            - "after step 10 (submit): cr shows"
             - "after step 15 (submit): cr shows"
-            - "after step 20 (submit): cr shows"
-            - "after step 25 (submit): cr shows"
 ```
 
 ```yaml case
@@ -2987,11 +2947,6 @@ expectedFailures:
         reason: "a <when> inside a <when> is refused, and unorderedCompare isn't read on a <when> (#3710)"
         fails:
             - 'unexpected error cells-unsupported-attribute at "<when unorderedCompare=\"false\">$m1 = (1,2) and <when '
-            - 'unexpected error cells-unsupported at "<when unorderedCompare>$m2 = (3,4)</when>"'
-            - "after step 4 (submit): cr shows"
-            - "after step 8 (submit): cr shows"
-            - "after step 12 (submit): cr shows"
-            - "after step 16 (submit): cr shows"
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
@@ -4851,7 +4806,6 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi1\" isResponse />'
             - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi2\" isResponse />'
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 3 (submit): shows"
             - "after step 5 (submit): shows"
 ```
@@ -4884,7 +4838,6 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<text extend=\"$ti1\" isResponse />'
             - 'unexpected error cells-unsupported-attribute at "<text extend=\"$ti2\" isResponse />'
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 3 (submit): shows"
             - "after step 5 (submit): shows"
 ```
@@ -4913,7 +4866,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-bad-math at "<answer name=\"a\"><award><when><boolean'
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -4981,21 +4933,6 @@ steps:
           shows: "[2] [2] [answer] 2 0 ⟦e0101⟧"
           diagnostics:
               - { level: error, marks: $a.submittedResponses.min, code: doenet-e0101 }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "every reference stays a response: the singular is e0102 and the field of min is read"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a.submittedResponses.min'
-            - 'unexpected error doenet-e0102 at "$a.submittedResponse'
-            - 'after step 1 (typeMath): no error at "$a.submittedResponses.min'
-            - 'after step 2 (typeMath): no error at "$a.submittedResponses.min'
-            - "after step 3 (submit): shows"
-            - 'after step 3 (submit): no error at "$a.submittedResponses.min'
-            - 'after step 4 (typeMath): no error at "$a.submittedResponses.min'
-            - "after step 5 (submit): shows"
-            - 'after step 5 (submit): no error at "$a.submittedResponses.min'
 ```
 
 ```yaml case
@@ -5040,7 +4977,6 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi\" isResponse/>'
             - 'unexpected error cells-unsupported-attribute at "<text isResponse>$ti</text>'
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 1 (submit): shows"
 ```
 
@@ -5063,7 +4999,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award><when>(<repeatForSequence'
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
             - "after step 2 (submit): Error:"
 ```
 
@@ -5160,14 +5095,6 @@ steps:
     - { do: typeMath, name: mi, value: "1", expect: {} }
     - { do: typeMath, name: v, value: "2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[2] [answer] 1 2 1 2" } }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "numSubmittedResponses is unknown"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
-            - "after step 3 (submit): shows"
 ```
 
 ```yaml case
@@ -5322,9 +5249,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award'
             - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
             - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award'
-            - 'unexpected error cells-unknown-prop at "$a1.numSubmittedResponses'
-            - 'unexpected error cells-unknown-prop at "$a2.numSubmittedResponses'
-            - 'unexpected error cells-unknown-prop at "$a3.numSubmittedResponses'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -5355,9 +5279,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award'
             - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
             - 'unexpected error cells-dynamic-index at "<answer name=\"a3\"><award'
-            - 'unexpected error cells-unknown-prop at "$a1.numSubmittedResponses'
-            - 'unexpected error cells-unknown-prop at "$a2.numSubmittedResponses'
-            - 'unexpected error cells-unknown-prop at "$a3.numSubmittedResponses'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -5382,8 +5303,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"ans\"><award'
-            - 'unexpected error cells-unknown-prop at "$r[1].ans.numSubmittedResponses'
-            - 'unexpected error cells-unknown-prop at "$r[2].ans.numSubmittedResponses'
             - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -5412,14 +5331,6 @@ steps:
     - { do: typeMath, name: "r[1].mi", value: "1", expect: {} }
     - { do: typeMath, name: "r[2].mi", value: "2", expect: { shows: "[answer] 1 ＿ 0" } }
     - { do: submit, name: a, expect: { shows: "[answer] 1 2 1" } }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming an input a repeat makes is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <repeat name=\"r\"'
-            - 'after step 1 (typeMath): Error: "r[1].mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -5474,12 +5385,10 @@ expectedFailures:
         reason: "a considerAsResponses naming a label, a matrix or an angle is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses>$L'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.L'
             - 'unexpected error doenet-e0101 at "<text extend=\"$ans.submittedResponses.L\"/>'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.M'
             - 'unexpected error doenet-e0101 at "<math extend=\"$ans.submittedResponses.A\"/>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'after step 1 (submit): shows'
+            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
@@ -5543,7 +5452,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
             - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s1'
             - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s2'
-            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.sor'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -5590,8 +5498,6 @@ expectedFailures:
         reason: "a considerAsResponses naming a choice input is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$c1</'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><considerAsResponses>$c2</'
             - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 $'
             - 'unexpected error cells-unknown-prop at "$b.currentResponses.c2[1]'
             - 'unexpected error cells-unknown-prop at "$c.currentResponses.c2[1]'
@@ -5617,7 +5523,6 @@ expectedFailures:
         reason: "a considerAsResponses naming a choice input is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$c1</'
             - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 <'
 ```
 
@@ -5655,14 +5560,6 @@ steps:
     - { do: typeMath, name: mi1, value: x, expect: {} }
     - { do: typeMath, name: mi2, value: y, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] x y 1 2" } }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "numSubmittedResponses is unknown"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
-            - "after step 3 (submit): shows"
 ```
 
 ```yaml case
@@ -5955,16 +5852,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] true 1 2" } }
     - { do: submit, name: a, expect: { shows: "[answer] true 2 2" } }
     - { do: reload, expect: { shows: "[answer] true 2 2" } }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "numSubmittedResponses is unknown"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
-            - "after step 1 (submit): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (reload): shows"
 ```
 
 ### answer.just-submitted: `justSubmitted` is true from a submission until a change that can change the credit
@@ -6762,13 +6649,6 @@ expectedFailures:
         ref: "#3761"
         reason: "an award has no creditAchieved, and a used award of credit 0.5 shows false"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$aw1.creditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$aw2.creditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$aw3.creditAchieved"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
             - "after step 4 (submit): shows"
 ```
 
@@ -8128,15 +8008,6 @@ steps:
     - do: submit
       name: b
       expect: { shows: "[x] [a] [answer] [answer] 0 1 | 0 1 x a" }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a text input beside a math input, and a considerAsResponses with no award, are cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer handGraded name=\"a\">'
-            - 'after the load: unexpected error cells-unsupported at "<answer handGraded name=\"b\">'
-            - 'after step 1 (typeMath): Error: "mj" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -8152,15 +8023,6 @@ expect:
         - { ref: $b.showCorrectness, value: true }
         - { ref: $c.showCorrectness, value: false }
         - { ref: $a.submitLabel, value: Submit Response }
-expectedFailures:
-    cells:
-        ref: "#3677, #2991"
-        reason: "an answer has no showCorrectness or submitLabel property"
-        fails:
-            - "after the load: $a.showCorrectness is"
-            - "after the load: $b.showCorrectness is"
-            - "after the load: $c.showCorrectness is"
-            - "after the load: $a.submitLabel is"
 ```
 
 ```yaml case
@@ -8227,21 +8089,6 @@ expect:
         - { ref: $s1.showCorrectness, value: false }
         - { ref: $p2.showCorrectness, value: true }
         - { ref: $s2.showCorrectness, value: true }
-expectedFailures:
-    cells:
-        ref: "#3677, #2994"
-        reason: "an answer and a container have no showCorrectness property"
-        fails:
-            - "after the load: $a1.showCorrectness is"
-            - "after the load: $a2.showCorrectness is"
-            - "after the load: $a3.showCorrectness is"
-            - "after the load: $a4.showCorrectness is"
-            - "after the load: $a5.showCorrectness is"
-            - "after the load: $a6.showCorrectness is"
-            - "after the load: $a7.showCorrectness is"
-            - "after the load: $s1.showCorrectness is"
-            - "after the load: $p2.showCorrectness is"
-            - "after the load: $s2.showCorrectness is"
 ```
 
 ```yaml case
@@ -8266,19 +8113,6 @@ expect:
         - { ref: $s1.showCorrectness, value: true }
         - { ref: $s2.showCorrectness, value: false }
         - { ref: $d.showCorrectness, value: false }
-expectedFailures:
-    cells:
-        ref: "#3677, #2994"
-        reason: "an answer and a container have no showCorrectness property"
-        fails:
-            - "after the load: $a1.showCorrectness is"
-            - "after the load: $a2.showCorrectness is"
-            - "after the load: $a3.showCorrectness is"
-            - "after the load: $a4.showCorrectness is"
-            - "after the load: $a5.showCorrectness is"
-            - "after the load: $s1.showCorrectness is"
-            - "after the load: $s2.showCorrectness is"
-            - "after the load: $d.showCorrectness is"
 ```
 
 ```yaml case
@@ -8304,16 +8138,6 @@ expectedFailures:
             - "after the load: $a1.showCorrectness is"
             - "after the load: $a2.showCorrectness is"
             - "after the load: $s1.showCorrectness is"
-    cells:
-        ref: "#3677"
-        reason: "an answer and a section have no showCorrectness property"
-        fails:
-            - "after the load: $a1.showCorrectness is"
-            - "after the load: $a2.showCorrectness is"
-            - "after the load: $a3.showCorrectness is"
-            - "after the load: $a4.showCorrectness is"
-            - "after the load: $s1.showCorrectness is"
-            - "after the load: $s2.showCorrectness is"
 ```
 
 ### answer.color-correctness: whether an answer colors its inputs passes down, and is off when correctness isn't shown
@@ -8349,18 +8173,6 @@ expect:
         - { ref: $a5.colorCorrectness, value: false }
         - { ref: $div.colorCorrectness, value: false }
         - { ref: $span.colorCorrectness, value: true }
-expectedFailures:
-    cells:
-        ref: "#3677, #2994"
-        reason: "an answer and a container have no colorCorrectness property"
-        fails:
-            - "after the load: $a1.colorCorrectness is"
-            - "after the load: $a2.colorCorrectness is"
-            - "after the load: $a3.colorCorrectness is"
-            - "after the load: $a4.colorCorrectness is"
-            - "after the load: $a5.colorCorrectness is"
-            - "after the load: $div.colorCorrectness is"
-            - "after the load: $span.colorCorrectness is"
 ```
 
 ```yaml case
@@ -8379,17 +8191,6 @@ expect:
         - { ref: $a4.colorCorrectness, value: false }
         - { ref: $s.colorCorrectness, value: true }
         - { ref: $d.colorCorrectness, value: false }
-expectedFailures:
-    cells:
-        ref: "#3677, #2994"
-        reason: "an answer and a container have no colorCorrectness property"
-        fails:
-            - "after the load: $a1.colorCorrectness is"
-            - "after the load: $a2.colorCorrectness is"
-            - "after the load: $a3.colorCorrectness is"
-            - "after the load: $a4.colorCorrectness is"
-            - "after the load: $s.colorCorrectness is"
-            - "after the load: $d.colorCorrectness is"
 ```
 
 ```yaml case
@@ -8406,16 +8207,6 @@ expect:
         - { ref: $a3.colorCorrectness, value: false }
         - { ref: $a4.colorCorrectness, value: false }
         - { ref: $s.colorCorrectness, value: false }
-expectedFailures:
-    cells:
-        ref: "#3677, #2994"
-        reason: "an answer and a container have no colorCorrectness property"
-        fails:
-            - "after the load: $a1.colorCorrectness is"
-            - "after the load: $a2.colorCorrectness is"
-            - "after the load: $a3.colorCorrectness is"
-            - "after the load: $a4.colorCorrectness is"
-            - "after the load: $s.colorCorrectness is"
 ```
 
 ```yaml case
@@ -8430,13 +8221,11 @@ expect:
         - { level: error, marks: <text extend="$a.colorCorrectnessPreliminary"/> }
 expectedFailures:
     cells:
-        ref: "#3677"
-        reason: "an answer has no colorCorrectness or showCorrectness property"
+        ref: "#3075"
+        reason: "the unknown property is an error at the reference in the extend, not at the extend"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.colorCorrectness"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.showCorrectness"'
             - 'after the load: unexpected error cells-unknown-prop at "$a.colorCorrectnessPreliminary"'
 ```
 
@@ -8470,13 +8259,6 @@ steps:
               m5: { correctness: none }
               a2: { checkWork: { state: correct } }
               a5: { checkWork: { state: correct } }
-expectedFailures:
-    cells:
-        ref: "#3677"
-        reason: "an answer's colorCorrectness=\"false\" isn't sent, so its input is colored"
-        fails:
-            - "after step 10 (submit): renders m2: correctness"
-            - "after step 10 (submit): renders m5: correctness"
 ```
 
 ```yaml case
@@ -8503,13 +8285,6 @@ steps:
               m2: { correctness: correct }
               m3: { correctness: correct }
               m4: { correctness: none }
-expectedFailures:
-    cells:
-        ref: "#3677"
-        reason: "an answer's colorCorrectness=\"false\" isn't sent, so its input is colored"
-        fails:
-            - "after step 8 (submit): renders m1: correctness"
-            - "after step 8 (submit): renders m4: correctness"
 ```
 
 ```yaml case
@@ -8537,17 +8312,6 @@ steps:
               m4: { correctness: none }
               a1: { checkWork: { state: submitted } }
               a4: { checkWork: { state: submitted } }
-expectedFailures:
-    cells:
-        ref: "#3677"
-        reason: "an answer's showCorrectness=\"false\" isn't sent, so its button says Correct and its input is colored"
-        fails:
-            - "after step 8 (submit): renders m1: correctness"
-            - "after step 8 (submit): renders m2: correctness"
-            - "after step 8 (submit): renders m3: correctness"
-            - "after step 8 (submit): renders m4: correctness"
-            - "after step 8 (submit): renders a1: checkWork.state"
-            - "after step 8 (submit): renders a4: checkWork.state"
 ```
 
 ```yaml case
@@ -8592,12 +8356,11 @@ steps:
               mi3: { correctness: none }
 expectedFailures:
     cells:
-        ref: "#3879, #3677"
-        reason: "an input outside its answer is never colored, and an answer's showCorrectness=\"false\" isn't sent, so its button says Correct"
+        ref: "#3879"
+        reason: "an input outside its answer is never colored"
         fails:
             - "after step 1 (submit): renders mi1: correctness"
             - "after step 3 (submit): renders mi1: correctness"
-            - "after step 7 (submit): renders ans3: checkWork.state"
 ```
 
 ```yaml case
@@ -8642,17 +8405,6 @@ doenetML: |
     <problem name="prob" sectionWideCheckWork showCorrectness="false"><answer>x</answer></problem>
     <p>$a1.submitLabel|$a2.submitLabel|$a3.submitLabel|$a4.submitLabel|$prob.submitLabel</p>
 expect: { shows: "[answer] [answer] [answer] [answer] [answer] Check Work|Submit Response|Go|Go|Submit Response" }
-expectedFailures:
-    cells:
-        ref: "#2991, #2994"
-        reason: "an answer and a problem have no submitLabel property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a1.submitLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a2.submitLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a3.submitLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a4.submitLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$prob.submitLabel"'
 ```
 
 ```yaml case
@@ -8663,15 +8415,6 @@ doenetML: |
     <section name="s3" sectionWideCheckWork submitLabel="Go" showCorrectness="false"><answer>x</answer></section>
     <p>$s1.submitLabel|$s2.submitLabel|$s3.submitLabel</p>
 expect: { shows: "[answer] [answer] [answer] Check Work|Submit Response|Go" }
-expectedFailures:
-    cells:
-        ref: "#2994"
-        reason: "a section has no submitLabel property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s1.submitLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s2.submitLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s3.submitLabel"'
 ```
 
 ```yaml case
@@ -8681,13 +8424,6 @@ expect:
     shows: "[answer] Guess"
     diagnostics:
         - { level: warning, marks: submitLabelNoCorrectness="Guess", code: doenet-w0108 }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "an answer has no submitLabel property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.submitLabel"'
 ```
 
 ### answer.label: an answer's `<label>` labels the answer, and its one input
@@ -8817,13 +8553,6 @@ checked yet (a format feature, `a step that focuses an input`).
 name: an answer with no input is never focused
 doenetML: <answer name="a"><award><when>true</when></award></answer><p>$a.focused</p>
 expect: { shows: "[answer] false" }
-expectedFailures:
-    cells:
-        ref: "#3677"
-        reason: "an answer has no focused property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.focused"'
 ```
 
 ### answer.check-work: a container's check work submits every answer in it

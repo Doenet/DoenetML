@@ -59,6 +59,8 @@ spec! {
                       <award name="award4" credit="0.1" feedbackCodes="noSuchCode"><math>y</math></award>
                     </answer>
                   </section>"#;
+        // A code no definition names is a warning (feedback.codes).
+        diagnostics["cells-unknown-feedback-code"]
         request { "mi.expr" = "cos(pi x)" }
         act("ans", "submitAnswer")
         expect { "ans.feedback" = "Close, but wrong trigonometric function" }

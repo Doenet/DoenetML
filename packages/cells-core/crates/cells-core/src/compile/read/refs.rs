@@ -757,7 +757,7 @@ impl<'a> SourceReader<'a> {
                         responses_from = Some((cur_t, e, record.1, steps.len()));
                         continue;
                     }
-                    let (x, sel) = self.response_at(cur_t, e, record.1, field, display)?;
+                    let (x, sel) = self.response_at(ar, cur_t, e, record.1, field, display)?;
                     if x != e {
                         steps.push(Step::Elem(x));
                     }
@@ -2136,6 +2136,7 @@ impl SourceReader<'_> {
     /// naming no response of it, `doenet-e0102` for no field with several.
     fn response_at(
         &self,
+        ar: &Arenas,
         t: TemplateId,
         e: ElemId,
         submitted: bool,
@@ -2184,6 +2185,17 @@ impl SourceReader<'_> {
         }
         let key = (hops, x);
         if let Some(&(_, r)) = made.iter().find(|(k, _)| *k == key) {
+            return prop_of(r);
+        }
+        // A value it records (ADR 0098): the response made for it.
+        if let Some(&(_, r)) = self
+            .settled
+            .value_responses
+            .get(&(t, e))
+            .into_iter()
+            .flatten()
+            .find(|&&(p, _)| self.static_target(ar, t, p) == Some((xt, x)))
+        {
             return prop_of(r);
         }
         // An answer that reads its one input itself: its own response.

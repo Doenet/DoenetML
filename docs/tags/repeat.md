@@ -1986,9 +1986,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
             - "after step 2 (submit): Error"
 ```

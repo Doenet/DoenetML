@@ -18,6 +18,9 @@ component! {
         credit: attr(1.0),
         fractionSatisfied: by_planner,
         awarded: computed(OpSpec::Mul, [credit, fractionSatisfied]),
+        // What it earned at the last submission, a number, whether or not
+        // the answer used it (#3761).
+        creditAchieved: computed(OpSpec::Mul, [credit, fractionSatisfied]),
         // Its feedback (the structure-pages group): its `feedbackText`
         // as written; how many feedbacks it shows, those its
         // `feedbackCodes` name in the `<feedbackDefinition>`s around it
@@ -26,6 +29,8 @@ component! {
         feedbackText: by_planner,
         numFeedbacks: by_planner,
         feedback: by_planner,
+        // Every feedback it shows, joined by a space.
+        feedbacks: by_planner,
     }
     owner: Answer,
 }
