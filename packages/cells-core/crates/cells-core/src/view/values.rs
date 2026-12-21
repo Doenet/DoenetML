@@ -258,6 +258,9 @@ impl Reader<'_> {
                     self.doc.math_latex(cell)
                 }
             }
+            // A number that is missing is a blank (VALUES-2.3), a type mix
+            // in a list's entry among them (VALUES-1.4).
+            _ if self.missing_cell(cell) => BLANK.into(),
             _ => number_latex(v),
         }
     }

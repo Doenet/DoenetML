@@ -120,8 +120,11 @@ fn an_index_into_a_capped_list_is_a_choose() {
     assert_eq!(v(&doc, "y", "value"), 4.0);
     set(&mut doc, "k", "value", 1.0);
     assert_eq!(v(&doc, "y", "value"), 6.0);
-    // Past the live length, or no integer: the missing value.
+    // An index is read rounded (NAMES-1.3): 1.5 is the second point.
     set(&mut doc, "k", "value", 1.5);
+    assert_eq!(v(&doc, "y", "value"), 4.0);
+    // Past the live length: the missing value.
+    set(&mut doc, "k", "value", 2.6);
     assert!(v(&doc, "y", "value").is_nan());
     set(&mut doc, "k", "value", 2.0);
     move_point(&mut doc, "P", 3.0, 5.0);

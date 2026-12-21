@@ -943,11 +943,6 @@ expectedFailures:
         reason: "the entry and the sum are NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "the sum is NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -984,12 +979,6 @@ expectedFailures:
 name: an angle whose measure nothing gives is a blank
 doenetML: <angle/><p>end</p>
 expect: { shows: ＿ end }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare angle is a right angle: 1.570796327"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

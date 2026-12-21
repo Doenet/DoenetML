@@ -342,3 +342,21 @@ fn fixed_holds_however_an_element_is_planned() {
     assert_eq!(set(&mut doc, "Q", "x", 9.0), 1);
     assert_eq!(v(&doc, "C", "x"), 1.0);
 }
+
+/// An extend of an entry a tag generates is fixed (INHERITANCE-2.3,
+/// INHERITANCE-1.6), unless `false` is written on the tag or around it;
+/// the tag's own `fixed` is its own (LISTS-2.3).
+#[test]
+fn an_extend_of_a_sequence_entry_is_fixed() {
+    let doc = load(
+        r#"<sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/>
+<sequence name="u" from="1" to="2" fixed="false"/><math name="n" extend="$u[1]"/>
+<list name="l">1 2</list><math name="k" extend="$l[1]"/>
+<p>$m.fixed $s.fixed $n.fixed $k.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "m", "fixed"), 1.0);
+    assert_eq!(v(&doc, "s", "fixed"), 0.0);
+    assert_eq!(v(&doc, "n", "fixed"), 0.0);
+    assert_eq!(v(&doc, "k", "fixed"), 0.0);
+}

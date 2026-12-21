@@ -61,6 +61,14 @@ fn every_type(_: ComponentType) -> bool {
     true
 }
 
+/// Whether flag `k` of [`HOLD_PROPS`] is set by default on the entries of
+/// a component of `component_type`, whose values a tag generates rather
+/// than an author writes (INHERITANCE-2.3, `Flags::generated`): `fixed`,
+/// unless `false` is written on it or a container of it.
+fn generated(component_type: ComponentType, k: usize) -> bool {
+    k == 0 && component_type.def().flags.generated
+}
+
 fn is_graph(component_type: ComponentType) -> bool {
     component_type.graph_bounds().is_some()
 }
@@ -241,9 +249,11 @@ impl<'a> Planning<'a> {
         }
         // What holds an entry, an item or a pick.
         let mut flag = self.ar.refs[p.index()].clone();
+        let entry = !flag.entries.is_empty();
         flag.entries.clear();
         flag.prop = None;
-        if let Some(i) = flag.steps.iter().position(|s| matches!(s, Step::Item(..))) {
+        let item = flag.steps.iter().position(|s| matches!(s, Step::Item(..)));
+        if let Some(i) = item {
             flag.steps.truncate(i);
         }
         flag.display = RefDisplay::Prop(Box::new(flag.display), name);
@@ -251,16 +261,33 @@ impl<'a> Planning<'a> {
         // A referent whose flag the source decides is that constant: no
         // read, and no hold a constant would not make.
         let k = HOLD_PROPS.iter().position(|&n| n == name).expect("a flag");
-        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, holder)
-            && let Some(v) = self.static_flag(rt, re, k, 0)
-        {
-            return Ok(Some(Source::constant(v)));
+        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, holder) {
+            // An entry a tag generates is fixed unless `false` is written
+            // on the tag or a container of it (INHERITANCE-2.3), though
+            // the tag's own flag is its own (LISTS-2.3).
+            if (entry || item.is_some()) && self.generated_entries(rt, re, k) {
+                return Ok(Some(Source::constant(1.0)));
+            }
+            if let Some(v) = self.static_flag(rt, re, k, 0) {
+                return Ok(Some(Source::constant(v)));
+            }
         }
         let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, holder, name) else {
             return Ok(None);
         };
         self.ar.ref_mut(holder).prop = Some(named);
         Ok(Some(Source::reference(holder)))
+    }
+
+    /// Whether flag `k` holds the entries of element `e` of template `t`
+    /// because its tag generates them (INHERITANCE-2.3,
+    /// `Flags::generated`): nothing written on it or around it says
+    /// otherwise.
+    fn generated_entries(&self, t: TemplateId, e: ElemId, k: usize) -> bool {
+        let row = self.rd.referent_row(t, e);
+        generated(row.component_type, k)
+            && (row.node == NodeId::NONE || self.rd.dast.attr(row.node, HOLD_PROPS[k]).is_none())
+            && self.rd.nearest_attr(t, e, HOLD_PROPS[k], true).is_none()
     }
 
     /// Flag `k` of element `e` of template `t` when the source decides it

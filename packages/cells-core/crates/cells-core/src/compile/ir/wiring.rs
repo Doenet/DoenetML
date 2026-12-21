@@ -697,9 +697,15 @@ impl ElemWiring {
         &self.given
     }
 
-    /// Whether `port` is planned as a given value.
+    /// Whether `port` is planned as a given value: a number, a text or
+    /// an expression.
     pub(in crate::compile) fn is_given(&self, port: Port) -> bool {
-        matches!(self.props[port.index()], Some(Source::Leaf(Leaf::Given(_))))
+        matches!(
+            self.props[port.index()],
+            Some(Source::Leaf(
+                Leaf::Given(_) | Leaf::GivenText(_) | Leaf::GivenMath(_)
+            ))
+        )
     }
 
     /// Every port's source, by [`Port::index`], and how many points the list

@@ -134,10 +134,11 @@ fn a_table_list_and_a_combined_prop_take_any_index() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// An index into a repeat is never rounded: `$r[2.5]` names nothing, and
-/// so does a cell index between two iterations.
+/// A literal index into a repeat that is no integer, `$r[2.5]`, names
+/// nothing; a cell index is read as the document runs and rounded
+/// (NAMES-1.3): `2.5` is the third iteration.
 #[test]
-fn an_index_between_iterations_names_nothing() {
+fn a_cell_index_between_iterations_is_rounded() {
     let mut doc = load(
         r#"<numberInput name="k" value="2"/>
            <repeatForSequence name="r" length="3" valueName="v">
@@ -150,9 +151,11 @@ fn an_index_between_iterations_names_nothing() {
     assert!(nan(&doc, "half"));
     assert_eq!(v(&doc, "byk", "value"), 2.0);
     doc.request(&[req(&doc, "k", "value", 2.5)]);
-    assert!(nan(&doc, "byk"));
-    doc.request(&[req(&doc, "k", "value", 3.0)]);
     assert_eq!(v(&doc, "byk", "value"), 3.0);
+    doc.request(&[req(&doc, "k", "value", 1.4)]);
+    assert_eq!(v(&doc, "byk", "value"), 1.0);
+    doc.request(&[req(&doc, "k", "value", 3.6)]);
+    assert!(nan(&doc, "byk"));
 }
 
 /// Entries inside a repeat whose iterations a cell index also chooses

@@ -2302,12 +2302,6 @@ expectedFailures:
 name: an extend of a sequence's entry is fixed
 doenetML: <sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/><p>$m.fixed</p>
 expect: { shows: "1, 2 1 true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend of a sequence entry reports fixed false"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

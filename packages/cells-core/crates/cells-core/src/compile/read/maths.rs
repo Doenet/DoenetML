@@ -1,6 +1,7 @@
 //! Math text: tokenizing it, planning its `$ref`s and parsing it.
 
 use crate::compile::*;
+use crate::sym::Shape;
 
 /// Reading the source, math text: tokenized, its `$ref`s planned, parsed. Run
 /// by outlining (tokenizing), parsing, and the planners that read math
@@ -219,6 +220,9 @@ impl SourceReader<'_> {
             } else {
                 p
             };
+            if let Some(bracket) = placeholder_bracket(toks, k) {
+                ar.list_brackets.insert(p, bracket);
+            }
             plans.push(p);
             pieces.push(vec![Token::Cell(p)]);
         }
@@ -610,6 +614,15 @@ impl SourceReader<'_> {
         }
         let (toks, _) = self.resolve_math(ar, t, scope, mt)?;
         let parts = expr::tuple_entries(&toks).expect("a tuple's entries, resolved");
+        // A list among the entries gives its items there (LISTS-2.9), so
+        // how many entries the tuple has is the build's to know: one
+        // expression.
+        if parts
+            .iter()
+            .any(|part| matches!(part[..], [Token::Cell(p)] if self.names_a_list(ar, t, p)))
+        {
+            return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
+        }
         let mut entries = Vec::with_capacity(parts.len());
         for part in &parts {
             let id = self.parse_tokens(ar, part, mt.src())?;
@@ -774,6 +787,64 @@ fn placeholder_bracketed(toks: &[Token], k: usize) -> bool {
         }
     }
     true
+}
+
+/// Where placeholder `k` (0-based, in order) of math tokens `toks` sits
+/// among brackets, when directly inside a pair (LISTS-2.9): alone between
+/// them, `($l)`, or one entry among others, `($l, 7)`. `None` elsewhere,
+/// and between brackets of an interval's mixed kinds, `[$l)`.
+fn placeholder_bracket(toks: &[Token], k: usize) -> Option<Bracketed> {
+    let i = toks
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| matches!(t, Token::Cell(p) if *p == RefId::NONE))
+        .nth(k)?
+        .0;
+    // The bracket that opens the group the placeholder sits in, and the
+    // one that closes it.
+    let mut depth = 0u32;
+    let mut open = None;
+    for j in (0..i).rev() {
+        if toks[j].closes() {
+            depth += 1;
+        } else if toks[j].opens() {
+            if depth == 0 {
+                open = Some(j);
+                break;
+            }
+            depth -= 1;
+        }
+    }
+    let open = open?;
+    let mut depth = 0u32;
+    let mut close = None;
+    for (j, tok) in toks.iter().enumerate().skip(i + 1) {
+        if tok.opens() {
+            depth += 1;
+        } else if tok.closes() {
+            if depth == 0 {
+                close = Some(j);
+                break;
+            }
+            depth -= 1;
+        }
+    }
+    let close = close?;
+    let kind = match (&toks[open], &toks[close]) {
+        (Token::LParen, Token::RParen) => Shape::Tuple,
+        (Token::Open('['), Token::Close(']')) => Shape::Array,
+        (Token::Open('{'), Token::Close('}')) => Shape::Set,
+        (Token::Open('⟨'), Token::Close('⟩')) => Shape::AltVector,
+        _ => return None,
+    };
+    // Alone in braces the engine reads a set of it, which the build
+    // splices its items into, as among other entries.
+    if open + 1 == i && i + 1 == close && kind != Shape::Set {
+        return Some(Bracketed::Alone(kind));
+    }
+    let before = (open + 1 == i) || toks[i - 1] == Token::Comma;
+    let after = (i + 1 == close) || toks[i + 1] == Token::Comma;
+    (before && after).then_some(Bracketed::Entry)
 }
 
 /// The warning for list `$display` read as one value in math, outside

@@ -227,3 +227,34 @@ principle makes the core simpler, with no exception for a count of one.
 Tested by the component specs "a list outside brackets is a type mismatch,
 whatever its count" and "a list in brackets is a list of its entries", and
 by the LISTS-1.7 principle case.
+
+## Amendment: a list in brackets is its items written there, 2026-12-21
+
+The amendment above kept decision 1 in brackets: `($l)` was the list of
+its entries, `1, 2`, and `($l, 7)` a type mismatch. LISTS-2.9 of the
+principles reads brackets around a list as its items written there:
+`($l)` is the tuple `(1, 2)`, `[$l]` an array, `{$l}` a set, `⟨$l⟩` a
+vector, and `($l, 7)`, `{$l, 7}` and `⟨$l, 7⟩` append to the items. As the
+text written out reads, a tuple, an array or a vector of one item is the
+item, and of none the blank; a set is a set of any count.
+
+- Where a reference sits among brackets is read from the tokens of the
+  math it is written in (`placeholder_bracket`) into
+  `Arenas::list_brackets`, for every reference directly inside a pair:
+  alone between them, or one entry among others. The type pass gives a
+  list leaf there its place (`LeafShape::List { bracket }`, `Bracketed`).
+- Alone between parentheses, square brackets or angle brackets, which the
+  engine's parse drops around one value, the leaf is the value they make
+  of the items (`Bracketed::around`). Among other entries, and alone in
+  braces, which the parse keeps as a set, the leaf stays a list whatever
+  its count, and the build splices its items into the shape around it
+  (`splice_lists`, in `Builder::bind_leaves`).
+- A `<math>` written as a tuple holds its entries in cells of its own
+  (ADR 0064 §1), whose count is fixed at the compile. One with a list
+  among its entries is read as one expression instead (`parse_math`).
+- Not yet: a list whose count only a build knows reached through a
+  reference with no default prop (a `<sequence>` of a computed length),
+  and the info `doenet-i0064` at an empty list in brackets.
+
+Tested by the component spec "a list in brackets is its items written
+there" and by the LISTS-2.9 principle cases.

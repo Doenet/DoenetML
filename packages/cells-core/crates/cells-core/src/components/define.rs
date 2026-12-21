@@ -379,6 +379,7 @@ pub(super) const fn definition(
             shows_source: false,
             source_content: false,
             hides_authored_order: false,
+            generated: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -646,6 +647,10 @@ impl ComponentDef {
     }
     pub(super) const fn owner(mut self, owner: super::ComponentType) -> Self {
         self.owner = Some(owner);
+        self
+    }
+    pub(super) const fn generated(mut self) -> Self {
+        self.flags.generated = true;
         self
     }
     pub(super) const fn located(mut self) -> Self {
