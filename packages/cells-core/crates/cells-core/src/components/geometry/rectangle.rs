@@ -59,6 +59,9 @@ component! {
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { polygonClicked: super::point::nothing [Click], polygonFocused: super::point::nothing [Focus] }
     params {
         // The first vertex when neither it nor the center is given.
         ESS1X, ESS1Y,

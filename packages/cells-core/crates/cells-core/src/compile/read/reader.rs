@@ -304,6 +304,17 @@ impl Arenas {
         &mut self.refs[p.index()]
     }
 
+    /// Forgets every walk: what outlining settled since changed a type a
+    /// path was walked through (a repeat's item typed as the component
+    /// it stands for), so each reference is walked again.
+    pub(in crate::compile) fn forget_walks(&mut self) {
+        if let Some(w) = &mut self.walks {
+            w.clear();
+            self.walk_source.clear();
+            self.walked_before.clear();
+        }
+    }
+
     /// Drops the plans made since the arena held `n`: what an attempt
     /// planned before it found a copy's clones unmade (`with_clones`).
     pub(in crate::compile) fn truncate_refs(&mut self, n: usize) {

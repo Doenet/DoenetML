@@ -211,6 +211,13 @@ describe("an inline choice input", () => {
             ),
         ].map((v) => v.textContent);
         expect(values).toEqual(["c", "a"]);
+        // Each remove button is named by its choice's text (#3972).
+        const removes = [
+            ...select("ci").querySelectorAll(
+                ".choice-input-select__multi-value__remove",
+            ),
+        ].map((b) => b.getAttribute("aria-label"));
+        expect(removes).toEqual(["Remove c", "Remove a"]);
     });
 
     test("tells its answer's credit once submitted, by its border and its name", async () => {
@@ -229,6 +236,32 @@ describe("an inline choice input", () => {
         doc.submit();
         expect(select("ci").classList).toContain("input-credit-correct");
         expect(input("ci").getAttribute("aria-label")).toBe("color (Correct)");
+    });
+});
+
+describe("an inline choice input inside a block choice", () => {
+    test("is picked without choosing the outer choice (#3972)", async () => {
+        await open(
+            `<choiceInput name="outer"><choice><choiceInput inline name="inner"><choice>red</choice><choice>blue</choice></choiceInput></choice><choice>dog</choice></choiceInput>`,
+        );
+        // A click on the inline dropdown itself, as a reader opens it.
+        await act(async () => {
+            select("inner")
+                .querySelector<HTMLElement>(".choice-input-select__control")!
+                .click();
+        });
+        await choose("inner", "red");
+        expect(shown("inner")).toBe("red");
+        const radios = container.querySelectorAll<HTMLInputElement>(
+            "#outer > label > input[type=radio]",
+        );
+        expect(radios).toHaveLength(2);
+        expect([...radios].map((r) => r.checked)).toEqual([false, false]);
+        // A click on the choice's own text still chooses it.
+        await act(async () => {
+            (radios[1].parentElement as HTMLElement).click();
+        });
+        expect(radios[1].checked).toBe(true);
     });
 });
 

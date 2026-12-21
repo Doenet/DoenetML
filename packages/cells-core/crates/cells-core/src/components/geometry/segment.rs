@@ -67,6 +67,9 @@ component! {
         draggable: Flag(true),
         endpointsDraggable: OptFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { lineSegmentClicked: super::point::nothing [Click], lineSegmentFocused: super::point::nothing [Focus] }
     params {
         // A missing endpoint's coordinates.
         ESS1X, ESS1Y, ESS2X, ESS2Y,

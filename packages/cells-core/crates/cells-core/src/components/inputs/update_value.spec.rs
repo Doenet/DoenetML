@@ -152,6 +152,27 @@ spec! {
         expect { "n.value" = 1, "f.value" = 2 }
     }
 
+    // Every graph object's click is the core's (#3346): a triangle's, a
+    // rectangle's and a regular polygon's are a polygon's.
+    case "a click on a line or a shape presses what waits on it" {
+        doenet r#"<graph><line name="l" through="(0,0) (1,1)"/><circle name="c"/>
+                    <triangle name="t"/><vector name="v"/></graph>
+                  <number name="n">0</number><number name="np">$n + 1</number>
+                  <updateValue name="uv" target="$n" newValue="$np" triggerWhenObjectsClicked="$l $t"/>
+                  <number name="f">0</number><number name="fp">$f + 1</number>
+                  <updateValue name="fv" target="$f" newValue="$fp" triggerWhenObjectsFocused="$v"/>"#;
+        act("l", "lineClicked")
+        expect { "n.value" = 1, "f.value" = 0 }
+        act("c", "circleClicked")
+        expect { "n.value" = 1 }
+        act("t", "polygonClicked")
+        expect { "n.value" = 2 }
+        act("v", "vectorClicked")
+        expect { "n.value" = 2, "f.value" = 0 }
+        act("v", "vectorFocused")
+        expect { "f.value" = 1 }
+    }
+
     case "two waiting on each other stop after the cap on follow-ups" {
         doenet r#"<number name="n">0</number><number name="np">$n + 1</number>
                   <updateValue name="a" target="$n" newValue="$np" triggerWith="$b"/>

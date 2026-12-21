@@ -295,6 +295,9 @@ reload/host cases, which move to family 7.
      preview, `minWidth`, a description, function names, the virtual keyboard (#2928), the
      given-bar cases, which read the LaTeX the input holds (#3359), and `prefillLatex`, which
      the cells core does not have yet (#2996).
+   - **Ported** in `prototype/mathInputUiTag.cy.js`: every `tagSpecific/mathinput.cy.js` case
+     that runs as written (preview, Escape, minWidth, descriptions, function names, a math input
+     in a graph), most as known failures; and `prototype/matrixInputTag.cy.js`.
    - Precondition: a MathQuill `mathInput` in the prototype (#2928), plus contract items 1
      to 3 (#3352). The prototype's `mathInput` is now a MathQuill field, and name-based ids are
      in (#3352); the preview and the virtual keyboard are not.
@@ -319,6 +322,9 @@ reload/host cases, which move to family 7.
      - `tagSpecific/fractioninput.cy.js`: the check-work case, if it was not done in family 1
      - `tagSpecific/codeeditor.cy.js`: later, once the prototype code editor is ready (about 6)
    - Needs contract item 4 (inputs an answer creates for itself).
+   - **Ported** in `prototype/textInputUiTag.cy.js` and `prototype/answerChecksTag.cy.js`: the
+     cases of `tagSpecific/textinput.cy.js` and `tagSpecific/answer.cy.js` that run as written,
+     with only the loader changed.
    - **Ported** in `prototype/answerTag.cy.js`: attempts and disable after correct for each
      kind of input, choices inline and in a block, submit labels, credit by attempt, and a
      press after validation. In `prototype/problemTag.cy.js`: section-, document- and outer
@@ -354,6 +360,11 @@ reload/host cases, which move to family 7.
    - Add a few new **real pointer drags of JSXGraph points**, because no existing spec covers
      them: the graph specs move objects with `win.callAction1`, not the pointer.
 5. **Accessibility (axe and aria)**, about 100 tests.
+   - **Ported**: `prototype/a11yBasicTests.cy.js`, `prototype/a11yMathInputAriaLabelledby.cy.js`
+     and `prototype/a11yGraphMathLabelTabOrder.cy.js`, whole files with each load sent to the
+     prototype and axe scoped to `.doenet-document`; and
+     `prototype/a11yStyleDefinitionAccessibility.cy.js`, which reads the core's diagnostics
+     through `returnDiagnostics1`, given by the prototype's page viewer as `DoenetViewer` gives it.
    - Specs:
      - `accessibility/basicTests.cy.js`, about 35
      - `accessibility/mathInputAriaLabelledby.cy.js`, 5
@@ -365,6 +376,16 @@ reload/host cases, which move to family 7.
      - `tagSpecific/matrixinput.cy.js`, 4
      - the a11y parts of `tagSpecific/spreadsheet.cy.js` (fixed and header cells, about 8)
 6. **Layout and rendering, per renderer as it reaches parity**, about 150 tests.
+   - **Ported**: `prototype/layoutParagraphmarkup.cy.js`, `layoutBlockquote.cy.js`,
+     `layoutSelect.cy.js` and `layoutRenderCommas.cy.js`, whole files.
+   - **Tried, not yet worth porting** (most cases fail on renderer parity, so they would be
+     almost all known failures):
+     - `tagSpecific/sectioning.cy.js`: titles have no `${id}_title` id;
+     - `tagSpecific/label.cy.js`: markup in a label keeps no ids;
+     - `tagSpecific/list.cy.js`: list numbers don't line up with the first row, and choice
+       inputs draw no label element;
+     - `tagSpecific/tabular.cy.js`: cell padding;
+     - `tagSpecific/mathdisplay.cy.js`.
    - MathJax:
      - `tagSpecific/mathdisplay.cy.js`
      - `tagSpecific/mathEmbeddedInputs.cy.js`

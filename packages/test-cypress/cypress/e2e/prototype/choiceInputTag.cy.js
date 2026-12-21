@@ -309,49 +309,42 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
             .should("not.be.checked");
     });
 
-    knownFailure(
-        "#3972",
-        "picking in an inline choice input inside a block choice chooses the outer choice",
-        "clicking embedded inline choiceInputs does not activate non-inline choices",
-        () => {
-            loadPrototype(`
-    <choiceInput name="radioCi">
-      <choice>
-        <choiceInput inline name="radioInlineCi">
-          <choice>red</choice>
-          <choice>blue</choice>
-        </choiceInput>
-      </choice>
-      <choice>dog</choice>
+    it("clicking embedded inline choiceInputs does not activate non-inline choices", () => {
+        loadPrototype(`
+<choiceInput name="radioCi">
+  <choice>
+    <choiceInput inline name="radioInlineCi">
+      <choice>red</choice>
+      <choice>blue</choice>
     </choiceInput>
+  </choice>
+  <choice>dog</choice>
+</choiceInput>
 
-    <choiceInput name="checkboxCi" selectMultiple>
-      <choice>
-        <choiceInput inline name="checkboxInlineCi">
-          <choice>cat</choice>
-          <choice>mouse</choice>
-        </choiceInput>
-      </choice>
-      <choice>bird</choice>
+<choiceInput name="checkboxCi" selectMultiple>
+  <choice>
+    <choiceInput inline name="checkboxInlineCi">
+      <choice>cat</choice>
+      <choice>mouse</choice>
     </choiceInput>
+  </choice>
+  <choice>bird</choice>
+</choiceInput>
 
-    <p name="p1">$radioInlineCi.selectedValue, $radioCi.selectedIndex</p>
-    <p name="p2">$checkboxInlineCi.selectedValue, $checkboxCi.selectedIndices</p>
-    `);
+<p name="p1">$radioInlineCi.selectedValue, $radioCi.selectedIndex</p>
+<p name="p2">$checkboxInlineCi.selectedValue, $checkboxCi.selectedIndices</p>
+`);
 
-            pickInline("radioInlineCi", "red");
-            cy.get("#p1").should("have.text", "red, ＿");
-            cy.get("#radioCi input[type=radio]")
-                .first()
-                .should("not.be.checked");
+        pickInline("radioInlineCi", "red");
+        cy.get("#p1").should("have.text", "red, ＿");
+        cy.get("#radioCi input[type=radio]").first().should("not.be.checked");
 
-            pickInline("checkboxInlineCi", "mouse");
-            cy.get("#p2").should("have.text", "mouse, ");
-            cy.get("#checkboxCi input[type=checkbox]")
-                .first()
-                .should("not.be.checked");
-        },
-    );
+        pickInline("checkboxInlineCi", "mouse");
+        cy.get("#p2").should("have.text", "mouse, ");
+        cy.get("#checkboxCi input[type=checkbox]")
+            .first()
+            .should("not.be.checked");
+    });
 
     knownFailure(
         "#3691",
@@ -716,30 +709,25 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         ).should("have.text", "choice");
     });
 
-    knownFailure(
-        "#3972",
-        "a remove button is named [object Object]",
-        "inline selectMultiple choiceInput names its remove buttons by choice text",
-        () => {
-            loadPrototype(`
-    <choiceInput name="ci" inline selectMultiple placeHolder="Choose fruit">
-      <choice><text>apple</text></choice>
-      <choice><text>banana</text></choice>
-    </choiceInput>
-    `);
+    it("inline selectMultiple choiceInput names its remove buttons by choice text", () => {
+        loadPrototype(`
+<choiceInput name="ci" inline selectMultiple placeHolder="Choose fruit">
+  <choice><text>apple</text></choice>
+  <choice><text>banana</text></choice>
+</choiceInput>
+`);
 
-            pickInline("ci", "banana");
-            cy.get("#ci #aria-selection").should(
-                "have.text",
-                "option banana, selected.",
-            );
-            cy.get('#ci [role="button"][aria-label]').should(
-                "have.attr",
-                "aria-label",
-                "Remove banana",
-            );
-        },
-    );
+        pickInline("ci", "banana");
+        cy.get("#ci #aria-selection").should(
+            "have.text",
+            "option banana, selected.",
+        );
+        cy.get('#ci [role="button"][aria-label]').should(
+            "have.attr",
+            "aria-label",
+            "Remove banana",
+        );
+    });
 
     knownFailure(
         "#3693",

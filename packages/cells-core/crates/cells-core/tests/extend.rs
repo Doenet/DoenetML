@@ -370,7 +370,7 @@ fn a_copy_of_a_later_container_copy_has_its_clones() {
 /// A bare reference to a container element is a copy of it, as an
 /// `extend` of it is: its children are clones of the referent's, which
 /// follow it, and no name reaches them, so the originals' names stay
-/// unambiguous. A reference to a composite stays refused.
+/// unambiguous. A group referred to where it is shown is copied too.
 #[test]
 fn a_bare_reference_to_a_container_is_a_copy_of_it() {
     let doc = load(
@@ -412,12 +412,14 @@ fn a_bare_reference_to_a_container_is_a_copy_of_it() {
     assert_eq!(v(&doc, "n1", "value"), 1.0);
     assert_eq!(v(&doc, "m", "value"), 2.0);
 
-    let err = load(r#"<group name="g"><number>1</number></group> $g"#).unwrap();
+    // A bare reference to a group in the document shows what it shows
+    // (REFERENCES-1.2), as one inside a container does.
+    let doc = load(r#"<group name="g"><number>1</number></group> $g"#).unwrap();
     assert!(
-        err.diagnostics()
+        !doc.diagnostics()
             .iter()
             .any(|d| d.kind == DiagnosticKind::Error),
-        "a bare reference to a group stays refused"
+        "a bare reference to a group in the document is a copy of it"
     );
 }
 

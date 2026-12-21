@@ -14,6 +14,7 @@ import {
     setVisible,
     useGraphObjects,
     xy,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
@@ -63,6 +64,7 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node }) => {
                 dispatch(coreActions.dispatchAction(action));
             });
             circle.on("up", resync);
+            sendClicked(circle, dispatch, id, "circle", "circleClicked");
             return { objects: [circle, center], circle, center, radius };
         },
         update: (

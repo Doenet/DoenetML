@@ -1850,10 +1850,10 @@ expect: { shows: "[graph] (1,2) [graph] 2 3" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a <repeat> over a <collect> isn't supported, and styleNumber isn't a property: errors"
+        reason: "an extend of a repeat's item with attributes of its own is cells-unsupported, and styleNumber isn't a property: errors"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$c\"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\" extend=\"$P\" styleNumber=\"2\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$r[1].Q.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$A.styleNumber"'
 ```

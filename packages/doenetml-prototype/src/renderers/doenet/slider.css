@@ -2,4 +2,21 @@
     .slider .slider-value {
         @apply ml-1;
     }
+    .slider .slider-track {
+        @apply relative inline-block align-middle;
+    }
+    .slider .slider-track input[type="range"] {
+        @apply w-full;
+    }
+    /* The tick labels under the track, each centered on its tick. */
+    .slider .slider-ticks {
+        @apply relative block h-4 text-xs cursor-pointer;
+        margin: 0 0.5rem;
+    }
+    .slider .slider-tick-label {
+        @apply absolute -translate-x-1/2 whitespace-nowrap;
+    }
+    .slider .slider-control {
+        @apply px-1 mx-1 border rounded cursor-pointer;
+    }
 }

@@ -1,7 +1,7 @@
 import React from "react";
 import { DoenetMLFlags } from "../DoenetML";
-import { useAppDispatch, useAppStore } from "../state/hooks";
-import { dastActions } from "../state/redux-slices/dast";
+import { useAppDispatch, useAppSelector } from "../state/hooks";
+import { dastActions, flatDastSelector } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
 import { globalActions } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
@@ -48,6 +48,19 @@ export function PageViewer({
         listener();
         return () => mediaQuery.removeEventListener("change", listener);
     }, [darkMode, dispatch]);
+
+    // The document's diagnostics, for tests in the page, as `DoenetViewer`
+    // gives them (`returnDiagnostics1`). Only a core that sends them (the
+    // cells core) fills them.
+    const diagnostics = useAppSelector(flatDastSelector).diagnostics;
+    const diagnosticsRef = React.useRef(diagnostics);
+    diagnosticsRef.current = diagnostics;
+    React.useEffect(() => {
+        (window as any).returnDiagnostics1 = () => diagnosticsRef.current ?? [];
+        return () => {
+            delete (window as any).returnDiagnostics1;
+        };
+    }, []);
 
     const flagsKey = JSON.stringify(flags);
     // The saved state is read when the attempt loads, so a new one alone

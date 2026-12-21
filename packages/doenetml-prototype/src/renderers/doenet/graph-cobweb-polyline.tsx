@@ -15,9 +15,10 @@ import {
     xy,
 } from "./jsxgraph/use-graph-objects";
 import { look } from "./jsxgraph/look";
+import type { StyleProps } from "./jsxgraph/style";
 
 type CobwebData = {
-    props: {
+    props: StyleProps & {
         /** Its shown vertices: the initial point, then alternately on the
          * function's graph and on the diagonal, where the student put
          * them. */
@@ -130,6 +131,13 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({ node }) => {
                 setCoords(vertex, x, y);
             });
         },
+        // Its polyline and its vertex in its style (#2922); its function's
+        // graph and the diagonal keep their own colors, as the current
+        // viewer draws them.
+        style: ({ polyline, vertices }) => ({
+            stroke: [polyline],
+            handles: vertices,
+        }),
     });
     return null;
 };
