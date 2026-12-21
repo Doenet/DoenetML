@@ -243,6 +243,140 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
             ],
         },
     ],
+    [
+        "principles/interaction.md: a vector of three dimensions dragged by two coordinates keeps its third",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: [
+                "after the load: /elements/2/data/props/numericalEndpoints/0/2",
+                "after step 1 (drag), its diff: /2/changedState/numericalEndpoints/0/2",
+                "after step 1 (drag): /elements/2/data/props/numericalEndpoints/0/2",
+                "after step 2 (drag): /elements/2/data/props/numericalEndpoints/0/2",
+                "after step 3 (drag): /elements/2/data/props/numericalEndpoints/0/2",
+            ],
+        },
+    ],
+    [
+        "principles/values.md: a vector's displacement or xs comes before its content, and x, y and z before both",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/7/data/props/latex"],
+        },
+    ],
+    [
+        "tags/point.md: three coordinates",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/1/data/props/coordsLatex"],
+        },
+    ],
+    [
+        "tags/point.md: one value is a point of one dimension",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/1/data/props/coordsLatex"],
+        },
+    ],
+    [
+        "tags/point.md: xs or coords of one value is a point of one dimension",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/1/data/props/coordsLatex"],
+        },
+    ],
+    [
+        "tags/point.md: z after a shorter xs leaves the coordinates between at 0",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/1/data/props/coordsLatex"],
+        },
+    ],
+    [
+        "tags/point.md: a single value x overrides entirely isn't used, with a warning",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/1/data/props/coordsLatex"],
+        },
+    ],
+    [
+        "tags/point.md: the third coordinate of a point of three dimensions",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/1/data/props/coordsLatex"],
+        },
+    ],
+    [
+        "tags/point.md: numDimensions of points of one and three dimensions",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/1/data/props/coordsLatex"],
+        },
+    ],
+    [
+        "tags/vector.md: pieces with different numbers of coordinates give no value, with a warning",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/1/data/props/latex"],
+        },
+    ],
+    [
+        "tags/vector.md: an x giving two components and a head with three give no value, and a tail that isn't coordinates gives only its own warning",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/1/data/props/latex"],
+        },
+    ],
+    [
+        "tags/vector.md: one value is a vector of one dimension; three, of three",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/1/data/props/latex"],
+        },
+    ],
+    [
+        "tags/vector.md: a z written on a vector of a point in the plane stays its own when dragged, and a vector of one dimension drags along its axis",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: [
+                "after the load: /elements/3/data/props/numericalEndpoints/0/2",
+                "after step 1 (drag), its diff: /3/changedState/numericalEndpoints/0/2",
+                "after step 1 (drag): /elements/3/data/props/numericalEndpoints/0/2",
+                "after step 2 (drag), its diff: /4/changedState/numericalEndpoints/0/1",
+                "after step 2 (drag): /elements/3/data/props/numericalEndpoints/0/2",
+            ],
+        },
+    ],
+    [
+        "tags/vector.md: the parts and components as properties",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: ["after the load: /elements/2/data/props/latex"],
+        },
+    ],
+    [
+        "tags/vector.md: a vector with parts that aren't numbers shows its math and isn't drawn",
+        {
+            ref: "#2989",
+            reason: "the bridge draws a point's or a vector's first two coordinates; the view draws as many as it has, and a vector with no value as the blank",
+            fails: [
+                "after the load: /elements/2/data/props/numericalEndpoints/0/1",
+            ],
+        },
+    ],
 ]);
 
 /**

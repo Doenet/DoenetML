@@ -1,4 +1,4 @@
-a symbolic math at a number follows both: cells 29 · essential 6 · constant 18 · instrs 5 · components 9
+a symbolic math at a number follows both: cells 31 · essential 6 · constant 20 · instrs 5 · components 9
 an evaluation of a math input, read in a math: cells 25 · essential 6 · constant 10 · instrs 9 · components 7
 a function of several variables takes its inputs in order: cells 27 · essential 0 · constant 27 · instrs 0 · components 8
 a free symbol of the formula stays free: cells 15 · essential 0 · constant 15 · instrs 0 · components 5

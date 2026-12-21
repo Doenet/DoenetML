@@ -367,6 +367,27 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes)
     }
 
+    /// Math text that is a point's coordinates: a pair as [`Self::tuple`]
+    /// reads it, or one or three coordinates, `1`, `(1)`, `(1, 2, 3)`
+    /// (#2989).
+    pub(crate) fn coords(&mut self, nodes: &[NodeId]) -> Result<Vec<Source>> {
+        let scope = self.scope_for(nodes);
+        match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
+            Ok(xy) => Ok(xy.into()),
+            Err(e @ Error::BadMath { .. }) => {
+                match self
+                    .p
+                    .rd
+                    .plan_other_dims(&mut self.p.ar, self.t, scope, nodes)?
+                {
+                    Some(coords) => Ok(coords),
+                    None => Err(e),
+                }
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     /// Children or an attribute read as a value, not blank: a reference,
     /// a literal, or math text, as a table prop of `children` is planned.
     pub(crate) fn value_of(&mut self, v: &ValueChildren) -> Result<Source> {

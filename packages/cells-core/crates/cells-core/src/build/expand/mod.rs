@@ -762,8 +762,13 @@ impl<'c> Builder<'c> {
     ) -> Option<Vec<SlotId>> {
         let at = match sel {
             PropSel::Parts { .. } => {
+                let ty = self.components.component_type[comp.index()];
+                let used = ty.parts_used(
+                    sel,
+                    crate::aggregate::AggregateTree::plan_props(&*self, comp),
+                );
                 return Some(
-                    sel.parts()
+                    sel.parts()[..used]
                         .iter()
                         .map(|&i| self.slot(comp, i as usize))
                         .collect(),
@@ -1525,18 +1530,29 @@ impl<'c> Builder<'c> {
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (target, Some(prop)) if !entries && prop.is_pair() => {
-                let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
+                // A point's or a vector's coordinates are as many as it has
+                // (#2989); shown as a point of their first two.
+                let expected = (!prop.is_coords()).then_some(2);
+                let targets = self.port_targets(target, Some(prop), plan, expected, scope)?;
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 let coords = ty.default_sel().expect("a point's coordinates");
-                for (&pi, &coord) in coords.parts().iter().zip(&targets) {
+                for (k, &pi) in coords.parts().iter().enumerate() {
                     let s = self.slot(idx, usize::from(pi));
-                    self.set_source(s, BuiltSource::Alias(coord));
+                    let source = match targets.get(k) {
+                        Some(&coord) => BuiltSource::Alias(coord),
+                        None => BuiltSource::Const(crate::program::MISSING),
+                    };
+                    self.set_source(s, source);
                 }
                 for (name, v) in crate::components::MADE_POINT {
                     if let Some(i) = ty.prop_index(name) {
                         let s = self.slot(idx, i);
+                        let v = match name {
+                            "numDimensions" => targets.len() as f64,
+                            _ => v,
+                        };
                         self.set_source(s, BuiltSource::Const(v));
                     }
                 }
@@ -1717,6 +1733,11 @@ impl<'c> Builder<'c> {
                     for (&pi, coord) in coords.parts().iter().zip([x, y]) {
                         let s = self.slot(pt, usize::from(pi));
                         self.set_source(s, BuiltSource::Alias(coord));
+                    }
+                    // A point of the plane (#2989).
+                    if let Some(i) = ty.prop_index("z") {
+                        let s = self.slot(pt, i);
+                        self.set_source(s, BuiltSource::Const(crate::program::MISSING));
                     }
                     for (name, v) in crate::components::MADE_POINT {
                         if let Some(i) = ty.prop_index(name) {

@@ -1802,8 +1802,11 @@ impl<'c> Stamp<'c> {
     pub(super) fn sel_slots(&self, c: Comp, sel: PropSel) -> Option<Vec<Option<GraphNode>>> {
         let at = match sel {
             PropSel::Parts { .. } => {
+                let used = self
+                    .component_type(c)
+                    .parts_used(sel, crate::aggregate::AggregateTree::plan_props(self, c));
                 return Some(
-                    sel.parts()
+                    sel.parts()[..used]
                         .iter()
                         .map(|&i| Some(self.slot(c, i as usize)))
                         .collect(),

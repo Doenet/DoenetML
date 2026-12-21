@@ -47,15 +47,6 @@ expect:
     references:
         - { ref: $P.numDimensions, value: 3 }
         - { ref: $P.z, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates: three are refused"
-        fails:
-            - "after the load: shows"
-            - "after the load: $P.numDimensions is"
-            - "after the load: $P.z is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(1,2,3)</point>"'
 ```
 
 ```yaml case
@@ -70,13 +61,6 @@ name: one value is a point of one dimension
 doenetML: <point name="P">1</point>
 expect:
     shows: "1"
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates: one is an error, cells-bad-math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"'
 ```
 
 ```yaml case
@@ -293,14 +277,6 @@ doenetML: |
     <point name="C" coords="1"/>
 expect:
     shows: "1 1"
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates: one is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" xs=\"1\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"C\" coords=\"1\"/>"'
 ```
 
 ```yaml case
@@ -308,13 +284,6 @@ name: z after a shorter xs leaves the coordinates between at 0
 doenetML: <point name="A" z="7" xs="1"/>
 expect:
     shows: "(1,0,7)"
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates: z is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\" z=\"7\" xs=\"1\"/>"'
 ```
 
 ```yaml case
@@ -377,14 +346,6 @@ expect:
     shows: "3"
     diagnostics:
         - { level: warning, marks: '<point name="P" x="3">5</point>' }
-expectedFailures:
-    cells:
-        ref: "#2989, #3370"
-        reason: "a point has two coordinates: one is an error, cells-bad-math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<point name=\"P\" x=\"3\">5</point>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\" x=\"3\">5</point>"'
 ```
 
 ```yaml case
@@ -442,14 +403,6 @@ expect:
     references:
         - { ref: $P.z, value: 3 }
         - { ref: "$P[3]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates: three are refused"
-        fails:
-            - "after the load: $P.z is"
-            - "after the load: $P[3] is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(1,2,3)</point>"'
 ```
 
 ```yaml case
@@ -485,13 +438,6 @@ expect:
     references:
         - { ref: $P.numDimensions, value: 2 }
         - { ref: $Q.numDimensions, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no numDimensions property: an error box"
-        fails:
-            - "after the load: $P.numDimensions is"
-            - "after the load: $Q.numDimensions is"
 ```
 
 ```yaml case
@@ -505,17 +451,6 @@ expect:
         - { ref: $A.numDimensions, value: 1 }
         - { ref: $B.numDimensions, value: 1 }
         - { ref: $C.numDimensions, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has two coordinates, and no numDimensions property"
-        fails:
-            - "after the load: $A.numDimensions is"
-            - "after the load: $B.numDimensions is"
-            - "after the load: $C.numDimensions is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"A\">1</point>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" xs=\"1\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"C\">(1,2,3)</point>"'
 ```
 
 ```yaml case
@@ -1103,15 +1038,6 @@ expect:
     references:
         - { ref: $P1.coords, value: "1" }
         - { ref: $P2.coords, value: "4" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "only points of two dimensions"
-        fails:
-            - "after the load: $P1.coords is"
-            - "after the load: $P2.coords is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P1\" xs=\"1\"><constrainTo><function>x^2</function></constrainTo></point>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P2\" xs=\"4\"><constrainTo><line>y=2x</line></constrainTo></point>"'
 ```
 
 ### point.attraction: an attraction moves a point only when it is near

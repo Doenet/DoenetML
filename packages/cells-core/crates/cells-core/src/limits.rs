@@ -26,6 +26,10 @@ pub const MAX_RIGID_VERTICES: usize = (MAX_VEC_IN - 3) / 2;
 /// The most entries of a tuple.
 pub const MAX_TUPLE: usize = 8;
 
+/// The most coordinates of a point or a vector (#2989): `x`, `y` and `z`,
+/// a capped list of ADR 0041 whose cap is three coordinates.
+pub(crate) const MAX_POINT_DIMS: usize = 3;
+
 /// Most values a `<periodicSet>`'s `asList` lists (`minIndexAsList` to
 /// `maxIndexAsList` over every offset): no period starts past it.
 pub(crate) const MAX_PERIODIC_LIST: usize = 1000;

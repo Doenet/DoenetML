@@ -49,6 +49,9 @@ pub(crate) enum AttrValue {
 pub(crate) enum PointAttr {
     Point(GivenPoint),
     NotAPoint(Error),
+    /// A point of one or three coordinates (#2989): its coordinates, and
+    /// the error a type that takes a point of two meets reading it.
+    OtherDims(Vec<Source>, Error),
 }
 
 impl PointAttr {
@@ -56,7 +59,7 @@ impl PointAttr {
     pub(crate) fn point(self) -> Result<GivenPoint> {
         match self {
             PointAttr::Point(p) => Ok(p),
-            PointAttr::NotAPoint(e) => Err(e),
+            PointAttr::NotAPoint(e) | PointAttr::OtherDims(_, e) => Err(e),
         }
     }
 }
@@ -1430,7 +1433,10 @@ impl Reader<'_> {
                 // Not a point (`center="A"`): the planner's to warn about
                 // or refuse.
                 Err(e @ Error::BadMath { .. }) if self.single_macro(a).is_none() => {
-                    PointAttr::NotAPoint(e)
+                    match self.plan_other_dims(ar, t, scope, d.attr_children(a))? {
+                        Some(coords) => PointAttr::OtherDims(coords, e),
+                        None => PointAttr::NotAPoint(e),
+                    }
                 }
                 Err(e) => return Err(e),
             }),

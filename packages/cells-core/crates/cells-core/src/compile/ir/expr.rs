@@ -91,6 +91,11 @@ impl LeafShape {
         let width = match self {
             LeafShape::Tuple { len } => {
                 cells.truncate(usize::from(len));
+                // A tuple of one is its entry: a point of one dimension
+                // (#2989).
+                if cells.len() == 1 {
+                    return cells.pop();
+                }
                 return Some(Tree::Shape(Shape::Tuple, cells));
             }
             LeafShape::List { width } => usize::from(width.max(1)),
