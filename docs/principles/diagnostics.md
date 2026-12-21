@@ -399,12 +399,14 @@ doenetML: |
       <row>loose <cell>A</cell></row>
       <row><sequence from="1" to="2"/></row>
     </tabular>
-    <tabular>text<row><cell>B</cell></row><cell>C</cell></tabular>
+    <tabular>text<row><cell>B</cell></row></tabular>
+    <tabular><row><cell>B</cell></row><cell>C</cell></tabular>
 expect:
     diagnostics:
         - { level: warning, marks: "<row>loose <cell>A</cell></row>", code: doenet-w0107 }
         - { level: warning, marks: '<row><sequence from="1" to="2"/></row>', code: doenet-w0107 }
-        - { level: warning, marks: "<tabular>text<row><cell>B</cell></row><cell>C</cell></tabular>", code: doenet-w0107 }
+        - { level: warning, marks: "<tabular>text<row><cell>B</cell></row></tabular>", code: doenet-w0107 }
+        - { level: warning, marks: "<tabular><row><cell>B</cell></row><cell>C</cell></tabular>", code: doenet-w0107 }
 expectedFailures:
     cells:
         ref: "#4024"
@@ -413,6 +415,7 @@ expectedFailures:
             - 'after the load: no warning at "<row>loose'
             - 'after the load: no warning at "<row><sequence'
             - 'after the load: no warning at "<tabular>text'
+            - 'after the load: no warning at "<tabular><row><cell>B</cell></row><cell>C'
 ```
 
 ```yaml case

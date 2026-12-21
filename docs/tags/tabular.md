@@ -1017,6 +1017,16 @@ expect: { shows: "q x^{2} 3/4 q x^{2} \\frac{3}{4} 0.75 || ＿ NaN NaN" }
 ```
 
 ```yaml case
+name: a cell that holds only a math has that math's value, not its drawn text read again
+doenetML: |
+    <tabular><row><cell name="c"><math displayDigits="2">3.14159</math></cell></row></tabular>
+expect:
+    shows: "3.1"
+    references:
+        - { ref: $c.number, value: 3.14159 }
+```
+
+```yaml case
 name: a number with no real value is NaN
 doenetML: |
     <tabular><row><cell name="c1">sqrt(-4)</cell><cell name="c2">7</cell><cell name="c3">pi/4</cell></row></tabular>

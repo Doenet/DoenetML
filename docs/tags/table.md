@@ -351,11 +351,13 @@ source's title and content (REFERENCES-1.6, COPIES-1.1), and each is a table of 
 count: it takes the number of its own place (`table.number`), not the source's.
 
 ```yaml case
-name: an extend and a copy of a table keep its title and take numbers of their own
+name: an extend, a copy and a reference of a table keep its title and take numbers of their own
 doenetML: |
     <table name="t"><title>Data</title><tabular><row><cell>1</cell></row></tabular></table>
     <table name="u" extend="$t"/>
     <table name="w" copy="$t"/>
+    $t
+    <table name="v"><tabular><row><cell>2</cell></row></tabular></table>
 expect:
     references:
         - { ref: $t.tableName, value: Table 1 }
@@ -363,6 +365,7 @@ expect:
         - { ref: $u.tableName, value: Table 2 }
         - { ref: $w.title, value: Data }
         - { ref: $w.tableName, value: Table 3 }
+        - { ref: $v.tableName, value: Table 5 }
 expectedFailures:
     cells:
         ref: "#3001"
@@ -373,4 +376,5 @@ expectedFailures:
             - "after the load: $u.tableName is"
             - "after the load: $w.title is"
             - "after the load: $w.tableName is"
+            - "after the load: $v.tableName is"
 ```
