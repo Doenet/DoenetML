@@ -317,6 +317,45 @@ describe("ending a document's worker", () => {
             vi.useRealTimers();
         }
     });
+
+    it("under StrictMode, ends the worker of the first mount and loads again in a new one", async () => {
+        // React's development remount runs the store's cleanup, which ends
+        // the worker, and then mounts the same store again.
+        const before = InProcessWorker.started.length;
+        const initializedCallback = vi.fn();
+        const coreStartFailedCallback = vi.fn();
+        const container = document.createElement("div");
+        const root = createRoot(container);
+        await act(async () => {
+            root.render(
+                <React.StrictMode>
+                    <DoenetML
+                        doenetML="<p>strict document</p>"
+                        initializedCallback={initializedCallback}
+                        coreStartFailedCallback={coreStartFailedCallback}
+                    />
+                </React.StrictMode>,
+            );
+        });
+        try {
+            await vi.waitFor(
+                () => expect(initializedCallback).toHaveBeenCalled(),
+                { timeout: 10000 },
+            );
+            expect(container.textContent).toContain("strict document");
+            const workers = InProcessWorker.started.slice(before);
+            expect(workers.map((w) => w.terminated)).toEqual([true, false]);
+            expect(initializedCallback).toHaveBeenCalledTimes(1);
+            expect(coreStartFailedCallback).not.toHaveBeenCalled();
+        } finally {
+            await act(async () => root.unmount());
+        }
+        await vi.waitFor(() =>
+            expect(
+                InProcessWorker.started.slice(before).map((w) => w.terminated),
+            ).toEqual([true, true]),
+        );
+    });
 });
 
 describe("what the editor's viewer is handed", () => {
