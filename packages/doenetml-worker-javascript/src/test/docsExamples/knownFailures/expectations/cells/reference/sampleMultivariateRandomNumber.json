@@ -2,27 +2,16 @@
     "reference/sampleMultivariateRandomNumber.mdx#51552e9d11": {
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn, with a warning",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected warning cells-action-unsupported at \"<callAction actionName=\\\"resample\\\" target=\\\"$committee\\\""
-        ]
+        "fails": ["after the load: shows"]
     },
     "reference/sampleMultivariateRandomNumber.mdx#a4b3ebbbaa": {
         "ref": "#3913, #3011",
         "reason": "$draw.means and $draw.variances show only their first entry, and the resample button isn't drawn, with a warning",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected warning cells-action-unsupported at \"<callAction actionName=\\\"resample\\\" target=\\\"$draw\\\""
-        ]
+        "fails": ["after the load: shows"]
     },
     "reference/sampleMultivariateRandomNumber.mdx#ddfd36c50d": {
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (click): shows",
-            "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"again\\\"",
-            "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"again\\\""
-        ]
+        "fails": ["after the load: shows", "after step 1 (click): shows"]
     }
 }

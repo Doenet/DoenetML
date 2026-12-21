@@ -83,7 +83,7 @@ const HIDE_HEADER = `#root > div > div:first-child { display: none !important; }
  */
 async function settle(page, viewer, { timeout = 20000, quietMs = 700 } = {}) {
     const selector =
-        viewer === "prototype" ? "article.doenet-document" : ".doenet-viewer";
+        viewer === "prototype" ? ".doenet-document" : ".doenet-viewer";
     await page.waitForSelector(selector, { timeout, state: "attached" });
     await page.evaluate(
         async ({ timeout, quietMs }) => {
