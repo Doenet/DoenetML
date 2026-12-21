@@ -540,7 +540,7 @@ viewer and the API read the view (ADR 0120).
 
 The core runs in a web worker of its own (`cells-worker.js`, ADR 0020).
 The prototype's renderer talks to the worker through Comlink. The bridge
-(`packages/doenetml-worker/src/cells/`) translates between the renderer's
+(`packages/doenetml-core/src/cells/bridge/`) translates between the renderer's
 vocabulary and the core's: it turns the component table into the flat
 DAST that the renderer draws, turns each renderer action into requests or
 an action, and turns the cells a tick changed into updates for the

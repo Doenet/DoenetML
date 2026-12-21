@@ -8,6 +8,10 @@
         "vite*.config.ts",
         "dist/**/*",
         "dist-cells/**/*",
-        "scripts/**/*"
+        "scripts/**/*",
+        "test/**/*",
+        // The cells worker imports the core API's source: a project of its
+        // own (`src/cells/tsconfig.json`).
+        "src/cells/**/*"
     ]
 }
