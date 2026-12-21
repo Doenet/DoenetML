@@ -827,17 +827,6 @@ expect:
         - { ref: $f.text, value: 2/3 - 3 x/4 }
         - { ref: $r.text, value: "62.100" }
         - { ref: $r.latex, value: "62.100" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no latex or text property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $m.text is"
-            - "after the load: $f.text is"
-            - "after the load: $r.text is"
-            - "after the load: $r.latex is"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.latex"'
 ```
 
 ```yaml case
@@ -861,15 +850,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#2987"
-        reason: "a math has no text property"
+        reason: "a text written to a math's text changes nothing"
         fails:
-            - "after the load: shows"
-            - "after the load: $m1.text is"
-            - "after the load: $m3.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$m3.text"'
+            - "after the load: unexpected warning doenet-w0223 at"
             - "after step 1 (click): shows"
             - "after step 1 (click): $m3.text is"
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$m3.text"'
             - "after step 1 (click): unexpected warning doenet-w0223 at"
 ```
 
@@ -900,19 +885,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2987"
-        reason: "a math has no number, isNumber or isNumeric property"
+        reason: "a math's number is real: the complex number 2 i is NaN"
         fails:
             - "after the load: shows"
-            - "after the load: $n.number is"
-            - "after the load: $k.number is"
-            - "after the load: $n.isNumber is"
-            - "after the load: $k.isNumber is"
-            - "after the load: $s.isNumber is"
-            - "after the load: $c.isNumber is"
-            - "after the load: $n.isNumeric is"
-            - "after the load: $s.isNumeric is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.number"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.number"'
 ```
 
 ### math.entries: a tuple's entries and a matrix's rows

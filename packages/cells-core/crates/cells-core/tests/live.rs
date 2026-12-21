@@ -264,8 +264,10 @@ fn census() {
     // `immediateValue` is computed too in a document that renders, so a
     // typed edit through the core API is accepted there (ADR 0120): its
     // operators and the cells they read, 26 more live, a raise of the cap
-    // from 200 the user approved.
-    assert!(golden[0] <= 226 && golden[1] == 375, "{golden:?}");
+    // from 200 the user approved. A math's `text`, `latex`, `number`,
+    // `isNumber` and `isNumeric` are props (#2987), each an instruction over
+    // its expression or value where it isn't folded: 20 more, all dead.
+    assert!(golden[0] <= 226 && golden[1] == 395, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

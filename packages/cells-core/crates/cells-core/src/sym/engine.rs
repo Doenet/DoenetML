@@ -1215,6 +1215,16 @@ impl Engine {
         self.fraction_of(n, d)
     }
 
+    /// Whether `h` is a number as it stands, not yet evaluated: `5` or
+    /// `-2`, not `3+4` (a math's `isNumber`, #2987).
+    pub fn is_number(&self, h: Handle) -> bool {
+        match &self.exprs[h.index()] {
+            Expr::Num(_) => true,
+            Expr::Neg(x) => matches!(**x, Expr::Num(_)),
+            _ => false,
+        }
+    }
+
     /// Whether `h` is or holds the blank expression.
     pub fn is_blank(&self, h: Handle) -> bool {
         has_blank(&self.exprs[h.index()])

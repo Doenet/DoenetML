@@ -203,14 +203,15 @@ impl Seal<'_> {
                     }
                     // The missing value is a value of every type (ADR 0046),
                     // held as the missing number: a constant, or a reference
-                    // that names nothing.
-                    let missing = match &tpl.plan(e).props[pi] {
-                        Source::Leaf(Leaf::Const(_)) => true,
-                        Source::Flow(Flow::Alias(Arg::Ref(p, _))) => {
-                            self.ar.refs[p.index()].names_nothing()
-                        }
-                        _ => false,
-                    };
+                    // that names nothing. A reference holds what its
+                    // referent holds, which is checked where the referent
+                    // is; one of several types joined (an extend of a
+                    // choice of a math and a text, refused, e0065) holds
+                    // what they join to.
+                    let missing = matches!(
+                        &tpl.plan(e).props[pi],
+                        Source::Leaf(Leaf::Const(_)) | Source::Flow(Flow::Alias(Arg::Ref(..)))
+                    );
                     let slot = pass.offs[t.index()].0[e.index()].offset(pi);
                     if missing || missing_alias[t.index()][slot.index()] {
                         continue;
@@ -1260,13 +1261,13 @@ impl<'s, 'a> Types<'s, 'a> {
             })
             .collect();
         for (pi, at) in ports.iter().enumerate() {
+            // A member without the prop gives the missing value, a value
+            // of every kind (ADR 0046): `$m.text` of a choice between a
+            // math and a number.
             let kinds: Vec<PortType> = members
                 .iter()
                 .zip(at)
-                .map(|(m, q)| match q {
-                    Some(q) => self.port(m.0, m.1, *q),
-                    None => PortType::Num,
-                })
+                .filter_map(|(m, q)| q.map(|q| self.port(m.0, m.1, q)))
                 .collect();
             let text = kinds.iter().filter(|&&k| k == PortType::Text).count();
             if text != 0 && text != kinds.len() {

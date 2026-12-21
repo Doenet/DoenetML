@@ -461,6 +461,12 @@ impl ComponentType {
                 ("entries", ListOf(Math)),
                 // Whether it compares in any order (ADR 0104).
                 ("unordered", Is(Boolean)),
+                // Its LaTeX, its value as a number, and whether it is one
+                // (#2987).
+                ("latex", Is(Text)),
+                ("number", Is(Number)),
+                ("isNumber", Is(Boolean)),
+                ("isNumeric", Is(Boolean)),
             ],
             Interval => &[("value", Is(Math))],
             // inputs-ode group
@@ -468,6 +474,10 @@ impl ComponentType {
                 ("value", Is(Math)),
                 ("entries", ListOf(Math)),
                 ("unordered", Is(Boolean)),
+                ("latex", Is(Text)),
+                ("number", Is(Number)),
+                ("isNumber", Is(Boolean)),
+                ("isNumeric", Is(Boolean)),
             ],
             CodeEditor => &[
                 ("value", Is(Text)),

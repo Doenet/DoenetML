@@ -207,4 +207,17 @@ spec! {
         request { "mi.expr" = "3.6" }
         expect { "n.value" = 3.6, "i.value" = 4 }
     }
+
+    // #2987: `valueOnNaN` is the value when it isn't a number, `＿` too;
+    // a request on an input writes through it.
+    case "valueOnNaN" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <number name="a" valueOnNaN="3">$mi</number>
+                  <number name="z" valueOnNaN="2">0/0</number>
+                  <number name="b" valueOnBlank="0" valueOnNaN="-1">$mi/$mi</number>
+                  <number name="n" valueOnNaN="5"/>"#;
+        expect { "a.value" = 3, "z.value" = 2, "b.value" = 0, "n.value" = 5 }
+        request { "mi.expr" = "x" }
+        expect { "a.value" = 3, "b.value" = -1 }
+    }
 }
