@@ -1472,30 +1472,54 @@ impl PlanCtx<'_, '_> {
         None
     }
 
-    /// The element's last child of type `ty` (a section's `<title>`, the
-    /// one the current core reads), whose ports its planner reads.
-    pub(crate) fn last_child(&self, ty: ComponentType) -> Option<Inner> {
+    /// The element's child of type `ty` it uses (a section's `<title>`):
+    /// of several, the one not superseded (REFERENCES-1.7), whose ports
+    /// its planner reads.
+    pub(crate) fn kept_child(&self, ty: ComponentType) -> Option<Inner> {
+        self.kept_child_elem(ty).map(Inner)
+    }
+
+    /// Whether it supersedes a child of type `ty` (REFERENCES-1.7): writes
+    /// more than one of a child it uses only one of.
+    pub(crate) fn supersedes(&self, ty: ComponentType) -> bool {
         self.p
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
-            .rfind(|&x| self.p.rd.owned_row(self.t, self.e, x).component_type == ty)
-            .map(Inner)
+            .any(|x| {
+                self.p.rd.superseded(self.t, x)
+                    && self.p.rd.owned_row(self.t, self.e, x).component_type == ty
+            })
     }
 
-    /// The text of the element's last child of type `ty` (a section's
-    /// `<title>`, the one the current core reads): `Some(Some(text))` when
-    /// it holds literal text alone, `Some(None)` when it holds anything
-    /// else, None when the element has no such child. A clone (a child of
-    /// a container copy) holds its original's.
-    pub(crate) fn last_child_text(&self, ty: ComponentType) -> Option<Option<String>> {
-        let d = self.p.rd.dast;
-        let x = self
-            .p
+    /// Whether `p`, a plan naming one of its element children (a
+    /// [`ListPiece::Element`]), names one it supersedes (REFERENCES-1.7).
+    pub(crate) fn superseded_ref(&self, p: RefId) -> bool {
+        self.p
+            .rd
+            .plan_elem_target(&self.p.ar, self.t, p)
+            .is_some_and(|x| self.p.rd.superseded(self.t, x))
+    }
+
+    fn kept_child_elem(&self, ty: ComponentType) -> Option<ElemId> {
+        self.p
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
-            .rfind(|&x| self.p.rd.owned_row(self.t, self.e, x).component_type == ty)?;
+            .find(|&x| {
+                !self.p.rd.superseded(self.t, x)
+                    && self.p.rd.owned_row(self.t, self.e, x).component_type == ty
+            })
+    }
+
+    /// The text of the element's child of type `ty` it uses
+    /// ([`Self::kept_child`]): `Some(Some(text))` when
+    /// it holds literal text alone, `Some(None)` when it holds anything
+    /// else, None when the element has no such child. A clone (a child of
+    /// a container copy) holds its original's.
+    pub(crate) fn kept_child_text(&self, ty: ComponentType) -> Option<Option<String>> {
+        let d = self.p.rd.dast;
+        let x = self.kept_child_elem(ty)?;
         let mut row = self.p.rd.owned_row(self.t, self.e, x);
         while row.node == NodeId::NONE {
             let original = row.extend.and_then(|p| match &self.p.ar.refs[p.index()] {

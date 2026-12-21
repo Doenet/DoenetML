@@ -161,6 +161,10 @@ impl<'a> Outlining<'a> {
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
         self.add_sites();
+        // What a reference reads of a child (`$s.title`) skips the ones
+        // superseded: marked once the written tree stands, and again once
+        // the clones and the answers' children are in place.
+        self.mark_superseded();
         crate::trace::span("lists").run(|| self.settle_lists());
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
@@ -178,6 +182,29 @@ impl<'a> Outlining<'a> {
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
+        crate::trace::span("read once").run(|| self.mark_superseded());
+    }
+
+    /// Of each element's children of a type it uses only one of, the
+    /// earlier ones, superseded by the last (REFERENCES-1.7), in the order
+    /// they stand: a container copy's clones before its own children.
+    fn mark_superseded(&mut self) {
+        for tpl in &mut self.settled.templates {
+            let mut superseded = std::collections::HashSet::new();
+            for el in &tpl.elems {
+                if el.children.len() < 2 {
+                    continue;
+                }
+                let elems = tpl.elems.as_slice();
+                superseded.extend(el.component_type.superseded(el.children.iter().filter_map(
+                    |c| match *c {
+                        Child::Elem(k) => Some((k, elems[k.index()].component_type)),
+                        _ => None,
+                    },
+                )));
+            }
+            tpl.superseded = superseded;
+        }
     }
 
     /// The reference sites (a core API `showReference`, ADR 0120): each a

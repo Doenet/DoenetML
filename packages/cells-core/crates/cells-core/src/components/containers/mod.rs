@@ -380,6 +380,9 @@ containers! {
     /// graph's curves appear.
     legend: ["legend"] {
         renders: InGraph,
+        // A `<label>` per curve: of what describes it, only its title and
+        // short description are read once (REFERENCES-1.7).
+        read_once { Title, ShortDescription, Caption }
     };
 }
 

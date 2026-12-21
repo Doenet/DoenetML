@@ -479,15 +479,13 @@ function labelChildren(table: CellsTable, c: number): number[] {
     return childrenOfType(table, c, "label");
 }
 
-/** A label: the text of the last `<label>` child (of several, the last
- * one written is used, so one added inside an extend replaces the
- * referent's), else the `label` attribute, else the referent's label when
- * `c` is a reference (ADR 0024). */
+/** A label: the text of the `<label>` child it uses (`keptChild`: of
+ * several, the last written), else the `label` attribute, else the
+ * referent's label when `c` is a reference (ADR 0024). */
 export function label(table: CellsTable, c: number): string {
-    const children = labelChildren(table, c);
-    if (children.length) {
-        const last = children[children.length - 1];
-        return hiddenByHide(table, last) ? "" : labelValue(table, last);
+    const kept = keptChild(table, c, "label");
+    if (kept !== null) {
+        return hiddenByHide(table, kept) ? "" : labelValue(table, kept);
     }
     const attr = table.attr(c, "label");
     if (attr !== null) return attr;
@@ -724,11 +722,18 @@ function counterName(word: string, number: number | null): string {
     return number === null ? word : `${word} ${number}`;
 }
 
-/** The last `<title>` child: of several, the last one written is used,
- * so one added inside an extend replaces the referent's. */
+/** The child of `c` of type `type` that it uses: of several, the one not
+ * superseded (REFERENCES-1.7), the last written, so one added inside an
+ * extend replaces the referent's. */
+function keptChild(table: CellsTable, c: number, type: string): number | null {
+    return (
+        childrenOfType(table, c, type).find((k) => !table.superseded(k)) ?? null
+    );
+}
+
+/** The `<title>` child it uses ([`keptChild`]). */
 function titleChild(table: CellsTable, c: number): number | null {
-    const titles = childrenOfType(table, c, "title");
-    return titles.length ? titles[titles.length - 1] : null;
+    return keptChild(table, c, "title");
 }
 
 function listDepth(table: CellsTable, c: number, kind: "Ol" | "Ul") {
@@ -1082,15 +1087,13 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
     // (ADR 0084): the point's, and its label's text color, the label's
     // own style's (a label takes its point's unless it writes its own).
     const text = label(r.table, c);
-    const labels = labelChildren(r.table, c);
+    const kept = keptChild(r.table, c, "label");
     const styleOf = (k: number) =>
         JSON.parse(r.table.core.selected_style(k) || "{}") as Record<
             string,
             unknown
         >;
-    const labelStyle = text
-        ? styleOf(labels.length ? labels[labels.length - 1] : c)
-        : null;
+    const labelStyle = text ? styleOf(kept ?? c) : null;
     return {
         x: mathObject(x),
         y: mathObject(y),
@@ -1786,11 +1789,10 @@ export const CONTRACTS: Record<string, Contract> = {
                 title: title === null ? null : r.idOf(title),
             };
         },
-        // Of several titles, the last one written is drawn (REFERENCES-1.7),
-        // as the current core draws a hint.
-        excludeChild: (table, c, child) =>
-            table.componentType(child) === "title" &&
-            titleChild(table, c) !== child,
+        // Of several titles, the one it uses is drawn (REFERENCES-1.7), as
+        // the current core draws a hint.
+        excludeChild: (table, _c, child) =>
+            table.componentType(child) === "title" && table.superseded(child),
     },
     // A web address it links to, or the element it names (`to="$sec"`),
     // which the core resolves where the ref is written (#2947).
@@ -1940,18 +1942,19 @@ export const CONTRACTS: Record<string, Contract> = {
     introduction: {},
     conclusion: {},
     statement: {},
-    // A figure's caption is drawn from `captionChild`, not as a child. Its
-    // number runs through the document apart from the sections, shared with
-    // the tables (ADR 0044): "Figure 2", or "Figure" with `number="false"`.
+    // A figure's caption, the one it uses (REFERENCES-1.7), is drawn from
+    // `captionChild`, not as a child. Its number runs through the document
+    // apart from the sections, shared with the tables (ADR 0044): "Figure
+    // 2", or "Figure" with `number="false"`.
     figure: {
         props: (r, c) => {
-            const caption = childrenOfType(r.table, c, "caption")[0];
+            const caption = keptChild(r.table, c, "caption");
             const name = counterName("Figure", r.counter(c));
             return {
                 caption: "",
-                captionChild: caption === undefined ? null : r.idOf(caption),
+                captionChild: caption === null ? null : r.idOf(caption),
                 figureName: name,
-                figureNamePrefix: caption === undefined ? name : `${name}: `,
+                figureNamePrefix: caption === null ? name : `${name}: `,
                 suppressFigureNameInCaption: flag(
                     r.table,
                     c,
@@ -3097,12 +3100,12 @@ function graphDisplay(r: Reads, c: number): Record<string, unknown> {
     };
 }
 
-/** A short description: the text of the last `<shortDescription>` child,
- * else the `shortDescription` attribute. */
+/** A short description: the text of the `<shortDescription>` child it
+ * uses (`keptChild`), else the `shortDescription` attribute. */
 function shortDescription(table: CellsTable, c: number): string {
-    const children = childrenOfType(table, c, "shortDescription");
-    if (children.length) {
-        return table.core.component_text(children[children.length - 1]);
+    const kept = keptChild(table, c, "shortDescription");
+    if (kept !== null) {
+        return table.core.component_text(kept);
     }
     return table.attr(c, "shortDescription") ?? "";
 }

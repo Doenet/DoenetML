@@ -180,10 +180,12 @@ impl<'a> SourceReader<'a> {
         if !CHILD_PROPS.contains(&name) || el.component_type.prop_index(name).is_some() {
             return None;
         }
-        el.children.iter().rev().find_map(|ch| match *ch {
+        // Of several, the one its parent does not supersede (REFERENCES-1.7).
+        el.children.iter().find_map(|ch| match *ch {
             Child::Elem(k) => {
                 let node = self.outlined(t).elems[k.index()].node;
                 (node != NodeId::NONE
+                    && !self.superseded(t, k)
                     && self.dast.kind(node) == NodeKind::Element
                     && self.dast.str(node) == name)
                     .then_some(k)
