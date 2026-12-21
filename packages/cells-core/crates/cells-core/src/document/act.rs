@@ -305,6 +305,9 @@ impl Document {
         if comp.index() >= self.n_components() {
             return TickOutcome::default();
         }
+        if let Some(children) = self.pressed_in_turn(comp, name) {
+            return self.press_in_turn(comp, children);
+        }
         let (fired, math): Collected = Default::default();
         let Some(requests) = self.run_action(comp, name, args, 0, (&fired, &math)) else {
             return TickOutcome::default();
@@ -477,6 +480,18 @@ impl Document {
             let Some(c) = self.pressed.iter().copied().find(|&c| self.key(c) == key) else {
                 continue;
             };
+            if let Some(children) = self.pressed_in_turn(c, "trigger") {
+                let before = self.conditions();
+                let tick = self.press_in_turn(c, children);
+                out.follow_ups += 1;
+                fold(&mut out, tick);
+                let acted = match self.find_key(key) {
+                    Some(c) => self.keyed(&[(c, Event::Act)]),
+                    None => HashSet::new(),
+                };
+                queue.extend(self.follow_ups(&before, &acted));
+                continue;
+            }
             let before = self.conditions();
             let (acted, math): Collected = Default::default();
             let Some(requests) = self.run_action(c, "trigger", &[], 0, (&acted, &math)) else {
@@ -489,6 +504,55 @@ impl Document {
             out.follow_ups += 1;
             fold(&mut out, tick);
             queue.extend(self.follow_ups(&before, &acted));
+        }
+        out
+    }
+
+    /// The children a `<triggerSet>`'s press presses, by key, each in a
+    /// tick of its own (ACTIONS-2.1): what each does sees what the one
+    /// before it did. None for any other action.
+    fn pressed_in_turn(&self, comp: CompIdx, name: &str) -> Option<Vec<Key>> {
+        if !self.component_type(comp).def().flags.presses_in_turn
+            || !matches!(name, "trigger" | "triggerActions")
+        {
+            return None;
+        }
+        Some(
+            self.children(comp)
+                .filter_map(|k| match k {
+                    Child::Component(k) => Some(self.key(k)),
+                    Child::Text(_) => None,
+                })
+                .collect(),
+        )
+    }
+
+    /// The component with key `key` now, if there is one.
+    fn find_key(&self, key: Key) -> Option<CompIdx> {
+        CompIdx::below(self.n_components()).find(|&c| self.key(c) == key)
+    }
+
+    /// Press `<triggerSet>` `comp`: each of `children` in turn, as a tick
+    /// of its own with its follow-ups, found again by key after the one
+    /// before (which may rebuild); then what waits on the set itself.
+    fn press_in_turn(&mut self, comp: CompIdx, children: Vec<Key>) -> TickOutcome {
+        let own = self.key(comp);
+        let mut out = TickOutcome::default();
+        for key in children {
+            let Some(c) = self.find_key(key) else {
+                continue;
+            };
+            if self.action(c, "trigger").is_none() {
+                continue;
+            }
+            let tick = self.act(c, "trigger", &[]);
+            out.follow_ups += tick.follow_ups;
+            fold(&mut out, tick);
+        }
+        if let Some(c) = self.find_key(own) {
+            let tick = self.tick_and_follow(&[], &[], false, &[(c, Event::Act)]);
+            out.follow_ups += tick.follow_ups;
+            fold(&mut out, tick);
         }
         out
     }
@@ -572,6 +636,15 @@ impl Document {
             }
             let owner =
                 CompIdx::below(self.n_components()).find(|&c| self.comp_cells(c).contains(&r.cell));
+            // What is being typed is no entry: an input acts when a value
+            // is entered, not on each keystroke (ACTIONS-2.1).
+            if let Some(o) = owner
+                && let Some(at) = self.comp_cells(o).iter().position(|&x| x == r.cell)
+                && let Some(def) = self.component_type(o).prop_defs().get(at)
+                && (def.name.starts_with("immediate") || def.name.starts_with("raw"))
+            {
+                continue;
+            }
             let mut c = owner;
             while let Some(k) = c {
                 if matches!(self.component_type(k).def().needs, Some(Needs::Label)) {

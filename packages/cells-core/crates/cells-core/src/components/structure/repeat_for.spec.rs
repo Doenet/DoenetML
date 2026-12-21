@@ -106,11 +106,31 @@ spec! {
         expect { "r.count" = 2, "r[1].k.value" = 2, "r[2].k.value" = 3 }
     }
 
-    case "over a repeatForSequence with a body of its own is refused" {
+    case "over a repeatForSequence of one component, each item is that component" {
         doenet r#"<list name="m">11 22 33 44</list>
                   <repeatForSequence from="2" to="3" valueName="i" name="rounded"><round>$m[$i]</round></repeatForSequence>
-                  <p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>"#;
+                  <p name="p"><repeat name="r" for="$rounded" valueName="i"><number name="n">$i</number></repeat></p>"#;
+        diagnostics[]
+        expect { "r[1].n.value" = 22, "r[2].n.value" = 33 }
+    }
+
+    case "over a repeatForSequence of several components is refused" {
+        doenet r#"<repeatForSequence from="2" to="3" valueName="i" name="two"><number>$i</number><text>a</text></repeatForSequence>
+                  <p name="p"><repeat for="$two" valueName="i">$i</repeat></p>"#;
         diagnostics["cells-unsupported"]
+    }
+
+    case "several references are their items, of one type" {
+        doenet r#"<list name="l">1 2</list><number name="a">3</number>
+                  <p><repeat name="r" for="$l $a $l" valueName="v"><number name="n">$v</number></repeat></p>"#;
+        diagnostics[]
+        expect { "r.numItems" = 5, "r[3].n.value" = 3, "r[5].n.value" = 2 }
+    }
+
+    case "items of several types are an error at for" {
+        doenet r#"<number name="a">3</number><text name="t">x</text>
+                  <p><repeat for="$a $t" valueName="v">$v</repeat></p>"#;
+        diagnostics["doenet-e0081"]
     }
 
     case "hide hides it" {

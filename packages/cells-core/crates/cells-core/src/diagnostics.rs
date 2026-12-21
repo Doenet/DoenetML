@@ -223,6 +223,7 @@ impl Error {
     pub fn attribute(&self) -> Option<&str> {
         match self {
             Error::AttributeWrittenAsReference { attr } => Some(attr),
+            Error::RepeatForTypes { .. } => Some("for"),
             _ => None,
         }
     }
@@ -292,6 +293,8 @@ impl Error {
             BadMath { .. } => "cells-bad-math",
             Unsupported(_) => "cells-unsupported",
             ListKindsMix { .. } => "doenet-e0076",
+            // repeat-for-items-of-several-types
+            RepeatForTypes { .. } => "doenet-e0081",
             TypeCycle(_) => "cells-type-cycle",
             NoResponse(_) => "doenet-e0101",
             SeveralResponses(_) => "doenet-e0102",
@@ -307,6 +310,10 @@ impl Error {
             Banned(_) => "cells-banned",
             AttributeWrittenAsReference { .. } => "doenet-e0090",
             NotInInterface { .. } => "cells-not-in-interface",
+            // reference-name-missing-in-some-branch
+            NameMissingInBranch { .. } => "doenet-e0093",
+            // reference-name-type-changes-with-branch
+            NameTypeChangesWithBranch { .. } => "doenet-e0094",
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
             CopyWithStateRedraws { .. } => "doenet-e0068",

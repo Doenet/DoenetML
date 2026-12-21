@@ -305,6 +305,12 @@ impl<'a> Planning<'a> {
         if let Some(kind) = super::literal_for(&self.rd, el) {
             return self.plan_repeat_for_literal(t, e, kind);
         }
+        // Several references (`for="$l $m8 $m7"`): their items, as a
+        // literal list's references are (REPEATS-2.1).
+        if super::repeat_literal::refs_for(self.rd.dast, el).is_some() {
+            let kind = self.item_kind(t, e)?;
+            return self.plan_repeat_for_literal(t, e, kind);
+        }
         let m = self.attr_macro(el, "repeat", "for")?;
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
         let unsupported = || {
@@ -555,6 +561,52 @@ impl<'a> Planning<'a> {
             }
             return Some(());
         }
+        // Over a repeat whose iterations each hold one component, the
+        // item is that component of iteration `i` (REPEATS-2.1).
+        if let Some(count) = ty.count_prop()
+            && matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
+            && self
+                .rd
+                .body_rows(rt, re)
+                .is_some_and(|(_, rows)| rows.iter().any(|x| x.node != NodeId::NONE))
+            && base.prop.is_none()
+            && base.entries.is_empty()
+        {
+            let (bt, x) = self.rd.one_per_iteration(rt, re)?;
+            let it = item?;
+            if self.rd.referent_row(bt, x).component_type != it {
+                return None;
+            }
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+            // The item is a bare copy of that component, every prop
+            // aliased (as a clone's is).
+            let mut counted = base.clone();
+            counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
+            let count = Source::reference(self.ar.push_ref(counted));
+            let mut steps = base.steps.clone();
+            steps.push(Step::Iter(IndexPlan {
+                terms: vec![IndexTerm::Iter(0)],
+            }));
+            steps.push(Step::Elem(x));
+            let path = self.ar.push_ref(RefPlan {
+                hops: base.hops + 1,
+                steps,
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("{spelled}[i]").into()),
+                node: NodeId::NONE,
+            });
+            let hide = self.repeat_hide(t, e);
+            self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+                count,
+                numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                hide,
+            }
+            .into_vec();
+            self.tables[sub.index()].plans[0].extend = Some(path);
+            self.plan_bare_copy(sub, ElemId::new(0));
+            return Some(());
+        }
         let (count, props) = if let (Some(declared), Some(count)) = (ty.def().item, ty.count_prop())
         {
             // A structural sequence: its count's cell, and iteration `i`'s
@@ -563,9 +615,9 @@ impl<'a> Planning<'a> {
                 return None;
             }
             // A repeat with a body of its own (a `<repeatForSequence>`
-            // holding a template) is the iterations of that body to the
-            // current core, not the numbers it counts: a repeat over a
-            // repeat, which is not done.
+            // holding a template) is the iterations of that body, not the
+            // numbers it counts: over one whose iterations hold one
+            // component, planned above; over any other, not done.
             if matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
                 && self
                     .rd

@@ -42,6 +42,22 @@ pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, el: NodeId) -> Opti
     )
 }
 
+/// The references of a `<repeat>`'s `for` when it is several references
+/// and nothing else (`for="$l $m8 $m7"`); None otherwise.
+pub(in crate::compile) fn refs_for(d: &crate::dast::Dast, el: NodeId) -> Option<Vec<NodeId>> {
+    let a = d.attr_peek(el, "for")?;
+    let mut macros = Vec::new();
+    for &n in d.attr_children(a) {
+        match d.kind(n) {
+            NodeKind::Macro => macros.push(n),
+            NodeKind::Text if d.str(n).trim().is_empty() => {}
+            NodeKind::Other => {}
+            _ => return None,
+        }
+    }
+    (macros.len() > 1).then_some(macros)
+}
+
 /// The kind of value a `<repeatForSequence type="letters">` or
 /// `type="math"` iterates over (ADR 0074): a text or a math; None for
 /// any other element.
@@ -124,6 +140,13 @@ impl Planning<'_> {
                 // 0041, decision 9).
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, scope, n)?;
+                    // A group is its items, in its place (REPEATS-2.1).
+                    if let Some(refs) = self.group_items_of(t, e, p)? {
+                        for q in refs {
+                            pieces.push(self.piece_ref(kind, q));
+                        }
+                        continue;
+                    }
                     let spliced =
                         self.list_entries(t, e, vec![ListPiece::Reference(p)], f64::INFINITY)?;
                     for entry in spliced {

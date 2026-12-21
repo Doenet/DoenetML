@@ -967,13 +967,6 @@ doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition=
 expect:
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §3, §4.1"
-        reason: "marked at the `<conditionalContent>`, not the reference"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
 ```
 
 ```yaml case
@@ -982,13 +975,6 @@ doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition=
 expect:
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §3, §4.1"
-        reason: "marked at the `<conditionalContent>`, not the reference"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
 ```
 
 ```yaml case

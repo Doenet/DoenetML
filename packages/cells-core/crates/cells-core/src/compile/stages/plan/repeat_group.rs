@@ -47,6 +47,48 @@ impl Planning<'_> {
         Some(self.plan_repeat_over_group(t, e, fp, rt, g))
     }
 
+    /// The references to the items of the group `fp` names, planned from
+    /// repeat `e` of template `t`, its read recorded; None when `fp` names
+    /// no group.
+    pub(super) fn group_items_of(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        fp: RefId,
+    ) -> Result<Option<Vec<RefId>>> {
+        let plan = &self.ar.refs[fp.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return Ok(None);
+        }
+        let Some((rt, g)) = self.rd.static_target(&self.ar, t, fp) else {
+            return Ok(None);
+        };
+        if !is_plain_group(self.rd.referent_row(rt, g)) {
+            return Ok(None);
+        }
+        crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+        let mut refs = Vec::new();
+        self.group_item_refs(t, e, fp, rt, g, &mut refs)?;
+        Ok(Some(refs))
+    }
+
+    /// The kind of value the item outlining settled for repeat `e` of
+    /// template `t` holds; a number when it has none.
+    pub(super) fn item_kind(&self, t: TemplateId, e: ElemId) -> Result<EntryKind> {
+        let item = self
+            .rd
+            .body_rows(t, e)
+            .and_then(|(_, body)| body.first())
+            .filter(|x| x.node == NodeId::NONE && self.has_item(t, e))
+            .map(|x| x.component_type);
+        match item {
+            Some(ty) => kind_of_item(ty).ok_or_else(|| {
+                Error::Unsupported("<repeat for> whose items are no values of one type".into())
+            }),
+            None => Ok(EntryKind::Number),
+        }
+    }
+
     fn plan_repeat_over_group(
         &mut self,
         t: TemplateId,

@@ -510,9 +510,21 @@ impl Outlining<'_> {
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
         let n = self.ar.refs.len();
-        let p = Reader::new(self.dast, &self.settled)
-            .plan_ref(&mut self.ar, t, scope, m)
-            .ok();
+        // Planned to find what it names, recording no error: one that
+        // names nothing is planned again once the repeats' items are
+        // typed, and reported then if it still names nothing.
+        let p = match Reader::new(self.dast, &self.settled).plan_ref_naming(
+            &mut self.ar,
+            t,
+            scope,
+            m,
+        ) {
+            Ok(p) => Some(p),
+            Err(_) => {
+                self.unnamed_refs.push((t, scope, m));
+                None
+            }
+        };
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if !plan.entries.is_empty() || plan.names_nothing() {

@@ -48,6 +48,12 @@ struct Outlining<'a> {
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
+    /// The `$ref` children a container copy was looked for at, planned
+    /// from template, scope and node, that named nothing then: planned
+    /// again once the repeats' items are typed, so what one names through
+    /// an item (`$w.x`) is found, and what still names nothing is
+    /// reported.
+    unnamed_refs: Vec<(TemplateId, ElemId, NodeId)>,
     /// The lists that read as one reference, each a list over a math
     /// value or not by what it names once every name is in the table (ADR
     /// 0063).
@@ -114,6 +120,7 @@ impl<'a> Outlining<'a> {
             expanding: HashSet::new(),
             expanded: HashSet::new(),
             repeat_items: Vec::new(),
+            unnamed_refs: Vec::new(),
             over_values: Vec::new(),
             lists: Vec::new(),
             over_iterations: Vec::new(),
@@ -173,6 +180,11 @@ impl<'a> Outlining<'a> {
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).
         crate::trace::span("repeat items").run(|| self.settle_repeat_items());
+        for (t, scope, m) in std::mem::take(&mut self.unnamed_refs) {
+            let n = self.ar.refs.len();
+            let _ = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);
+            self.ar.truncate_refs(n);
+        }
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
