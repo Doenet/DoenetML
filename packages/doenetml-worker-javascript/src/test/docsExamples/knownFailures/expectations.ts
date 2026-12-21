@@ -432,7 +432,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unknown-prop at "$ans.caseInsensitiveMatch"',
                 'unexpected error cells-unknown-prop at "$ans.matchBlanks"',
                 'unexpected error cells-unknown-prop at "$ans.disableAfterCorrect"',
-                'unexpected error cells-unknown-prop at "$ans.submitLabel"',
                 'unexpected error cells-unknown-prop at "$ans.selectMultiple"',
                 'unexpected error cells-unknown-prop at "$ans.shuffleOrder"',
                 'unexpected error cells-unknown-prop at "$ans.splitSymbols"',
@@ -489,16 +488,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 'unexpected error cells-unsupported at "<answer name=\\"c\\" caseInsensitiveMatch>',
                 "after step 7 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
-            ],
-        },
-        "reference/answer.mdx#2379656f86": {
-            ref: "#2991",
-            reason: "numSubmittedResponses is unknown",
-            fails: [
-                "after the load: shows",
-                "after step 1 (submit): shows",
-                "after step 3 (submit): shows",
-                'unexpected error cells-unknown-prop at "$ans1.numSubmittedResponses',
             ],
         },
         "reference/answer.mdx#299c403431": {
@@ -591,13 +580,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 "after the load: shows",
                 'unexpected error cells-unknown-prop at "$ans.numResponses',
-            ],
-        },
-        "reference/answer.mdx#41d12ab4df": {
-            ref: "#3665",
-            reason: "a reference to a text as an answer's content adds a math input, not a text input",
-            fails: [
-                "after step 2 (typeText): Error: the cells bridge has no renderer action mathInput.updateImmediateValue",
             ],
         },
         "reference/answer.mdx#d40db3d543": {
@@ -1660,16 +1642,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         "reference/award.mdx#5563d3bef2": {
             ref: "#2991",
             reason: "an answer has no feedbacks property",
-            fails: [
-                "after the load: shows",
-                "unexpected error cells-unknown-prop at",
-                "after step 2 (submit): shows",
-                "after step 4 (submit): shows",
-            ],
-        },
-        "reference/award.mdx#cfff0edcf8": {
-            ref: "#2993",
-            reason: "an award has no feedbacks property",
             fails: [
                 "after the load: shows",
                 "unexpected error cells-unknown-prop at",

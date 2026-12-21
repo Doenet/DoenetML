@@ -49,10 +49,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'",
     },
-    "reference/answer.mdx#2ef530d298": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/answer.mdx#352d29a931": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
@@ -76,14 +72,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/answer.mdx#93772d3103": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'inline' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer.mdx#b975f26c65": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer.mdx#ce58fce52c": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/answer.mdx#d40db3d543": {
         ref: "#2982",
@@ -986,10 +974,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2977",
         reason: "doenet-e0002: unsupported tag <animateFromSequence>",
     },
-    "reference/answer.mdx#2379656f86": {
-        ref: "#2991",
-        reason: "cells-unknown-prop: component 'ans1' has no prop 'numSubmittedResponses'",
-    },
     "reference/answer.mdx#299c403431": {
         ref: "#2991",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
@@ -1019,10 +1003,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'aw1' has no prop 'creditAchieved'",
     },
     "reference/award.mdx#5563d3bef2": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/award.mdx#cfff0edcf8": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
