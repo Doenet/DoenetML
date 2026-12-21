@@ -191,8 +191,8 @@ expectedFailures:
 the last one the cell before it covers. A cell covers `colSpan` columns, 1 by default: a whole
 number from 1 up, and at most 1000, which a larger one is read as. A `colSpan` that isn't a whole
 number is rounded to the nearest one, a half up, as a computed index is (NAMES-1.3) and as a
-`numSamples` is (#3937): `2.2` covers two columns, `2.5` three. One below 1 once rounded (`0`, `-2`,
-`0.4`) or a word covers one column. Rows need not reach the same column: a shorter row
+`numSamples` is (`sampleRandomNumbers.num-samples`): `2.2` covers two columns, `2.5` three. One
+below 1 once rounded (`0`, `-2`, `0.4`) or a word covers one column. Rows need not reach the same column: a shorter row
 leaves the columns after its last cell empty. A tabular's `numColumns` is the number of columns it
 draws: the furthest column any of its rows reaches, or any of its `<column>`s lands at
 (`tabular.column-placement`), whichever is larger, and 0 when it has neither. It follows the rows
@@ -420,7 +420,7 @@ written among the rows changes nothing. A `colNum` that names no column (`0`, a 
 fraction, past column 1000) places that `<column>` nowhere, and the one after it still lands one
 column past it. Two `<column>`s that land at the same column both apply: a setting both write is
 the later one's. A setting no `<column>` writes is left to the cell, its row and the tabular
-(`tabular.cell-halign`, `tabular.end-border`). A `<column>` is not drawn itself: it draws the
+(`tabular.cell-halign`, `tabular.borders`). A `<column>` is not drawn itself: it draws the
 dividing lines of its column, and its cells take their settings from it.
 
 ```yaml case
@@ -877,9 +877,9 @@ sets, then the tabular's, then `start`. So a `<column>`'s `hAlign` reaches every
 its column, in every row, and a cell that spans several columns aligns as the first one it covers.
 A row's `hAlign` is the one it writes, else the tabular's; a cell's, a row's and a tabular's
 `hAlign` are properties (PROPERTIES-2.1), which give the alignment found so. A value that isn't one
-of these words (`hAlign="middle"`) is an error at the attribute, and the tag is read as if it
-weren't written (DIAGNOSTICS-2.8): it takes its row's, column's or tabular's alignment, not
-`start`.
+of these words (`hAlign="middle"`) is an error at the attribute, and the tag is read as if the
+attribute weren't written (DIAGNOSTICS-2.8): it takes its row's, column's or tabular's alignment,
+not `start`.
 
 ```yaml case
 name: the cell beats the row, the row the column, the column the tabular
@@ -1016,8 +1016,6 @@ doenetML: |
     <tabular name="t"><row hAlign="end"><cell name="c" hAlign="middle">A</cell></row></tabular>
 expect:
     shows: "A ⟦⟧"
-    renders:
-        t: { rows: [{ cells: [{ hAlign: end }] }] }
     references:
         - { ref: $c.hAlign, value: end }
     diagnostics:
@@ -1028,7 +1026,6 @@ expectedFailures:
         reason: "no diagnostic, and the cell reads the value as start, not as not written; no box"
         fails:
             - "after the load: shows"
-            - "after the load: renders t: rows[1].cells[1].hAlign is"
             - "after the load: $c.hAlign is"
             - 'after the load: no error at "hAlign=\"middle\""'
     cells:
@@ -1036,7 +1033,6 @@ expectedFailures:
         reason: "no diagnostic, and a cell has no hAlign property"
         fails:
             - "after the load: shows"
-            - "after the load: renders t: rows[1].cells[1].hAlign is"
             - "after the load: $c.hAlign is"
             - 'after the load: no error at "hAlign=\"middle\""'
 ```
@@ -1075,8 +1071,8 @@ expect:
 `top`, `middle` (the default) or `bottom`, written in any case. A row that writes none takes the
 tabular's. A cell has no `vAlign` of its own. A row's and a tabular's `vAlign` are properties
 (PROPERTIES-2.1), which give the alignment found so. A value that isn't one of these words
-(`vAlign="sideways"`) is an error at the attribute, and the row is read as if it weren't written
-(DIAGNOSTICS-2.8): it takes the tabular's alignment, not `middle`.
+(`vAlign="sideways"`) is an error at the attribute, and the row is read as if the attribute weren't
+written (DIAGNOSTICS-2.8): it takes the tabular's alignment, not `middle`.
 
 ```yaml case
 name: a row's own vAlign, else the tabular's, else middle
@@ -1110,8 +1106,6 @@ doenetML: |
     <tabular name="t" vAlign="top"><row name="r" vAlign="sideways"><cell>A</cell></row></tabular>
 expect:
     shows: "A ⟦⟧"
-    renders:
-        t: { rows: [{ vAlign: top }] }
     references:
         - { ref: $r.vAlign, value: top }
     diagnostics:
@@ -1122,7 +1116,6 @@ expectedFailures:
         reason: "no diagnostic, and the row reads the value as middle, not as not written; no box"
         fails:
             - "after the load: shows"
-            - "after the load: renders t: rows[1].vAlign is"
             - "after the load: $r.vAlign is"
             - 'after the load: no error at "vAlign=\"sideways\""'
     cells:
@@ -1130,7 +1123,6 @@ expectedFailures:
         reason: "no diagnostic, and a row has no vAlign property"
         fails:
             - "after the load: shows"
-            - "after the load: renders t: rows[1].vAlign is"
             - "after the load: $r.vAlign is"
             - 'after the load: no error at "vAlign=\"sideways\""'
 ```
@@ -1164,8 +1156,8 @@ A cell's own value wins, `none` included, which leaves a gap in a line its row, 
 draws. Each of these attributes is a property (PROPERTIES-2.1) that gives the weight found so: a
 cell's `bottomBorder` and `endBorder`, a row's `startBorder` and `bottomBorder`, a tabular's four. A
 weight that isn't one of these words (`topBorder="thick"`) is an error at the attribute, and the tag
-is read as if it weren't written (DIAGNOSTICS-2.8): it takes the weight from where it would with
-none written, not `none`.
+is read as if the attribute weren't written (DIAGNOSTICS-2.8): it takes the weight from where it
+would with none written, not `none`.
 
 ```yaml case
 name: a cell's bottom border from the cell, else the row, else the tabular
@@ -1295,9 +1287,9 @@ principle: DIAGNOSTICS-2.8
 doenetML: |
     <tabular name="t" topBorder="thick" bottomBorder="major"><row name="r" bottomBorder="dotted"><cell name="c">A</cell></row></tabular>
 expect:
-    shows: "A ⟦⟧"
+    shows: "A ⟦⟧ ⟦⟧"
     renders:
-        t: { topBorder: none, rows: [{ cells: [{ bottomBorder: major }] }] }
+        t: { topBorder: none }
     references:
         - { ref: $t.topBorder, value: none }
         - { ref: $r.bottomBorder, value: major }
@@ -1312,7 +1304,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $r.bottomBorder is"
-            - "after the load: renders t: rows[1].cells[1].bottomBorder is"
             - "after the load: $c.bottomBorder is"
             - 'after the load: no error at "topBorder=\"thick\""'
             - 'after the load: no error at "bottomBorder=\"dotted\""'
@@ -1324,7 +1315,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $t.topBorder is"
             - "after the load: $r.bottomBorder is"
-            - "after the load: renders t: rows[1].cells[1].bottomBorder is"
             - "after the load: $c.bottomBorder is"
             - 'after the load: no error at "topBorder=\"thick\""'
             - 'after the load: no error at "bottomBorder=\"dotted\""'
@@ -1337,8 +1327,6 @@ doenetML: |
     <tabular name="t" endBorder="minor"><row><cell name="c" endBorder="dashed">A</cell></row></tabular>
 expect:
     shows: "A ⟦⟧"
-    renders:
-        t: { rows: [{ cells: [{ endBorder: minor }] }] }
     references:
         - { ref: $c.endBorder, value: minor }
     diagnostics:
@@ -1349,7 +1337,6 @@ expectedFailures:
         reason: "no diagnostic, and the cell reads the value as none, not as not written; no box"
         fails:
             - "after the load: shows"
-            - "after the load: renders t: rows[1].cells[1].endBorder is"
             - "after the load: $c.endBorder is"
             - 'after the load: no error at "endBorder=\"dashed\""'
     cells:
@@ -1357,7 +1344,6 @@ expectedFailures:
         reason: "no diagnostic, and a cell has no endBorder property"
         fails:
             - "after the load: shows"
-            - "after the load: renders t: rows[1].cells[1].endBorder is"
             - "after the load: $c.endBorder is"
             - 'after the load: no error at "endBorder=\"dashed\""'
 ```
@@ -1566,5 +1552,11 @@ expectedFailures:
   and is no property on the cells core (#4023); `tabular.size` is checked through what is drawn.
 - **`addChildren` and `deleteChildren`**, the actions that add rows to a tabular and remove them:
   no statement yet.
+- **An error box after a row or a cell.** A tag with an attribute in error is followed by an error
+  box (DIAGNOSTICS-1.2); whether the box after a row or a cell is drawn among the tabular's rows or
+  the row's cells, or after the tabular, is stated nowhere. The cases with such an error check
+  `shows` and the properties, not the rows and cells `renders` reads.
+- **A cell holding only spaces.** Whether a cell written with only spaces inside holds nothing, and
+  so its `prefill` (`tabular.cell-prefill`), is stated nowhere; no case checks it.
 - The meta properties every tag has (`hidden`, `disabled`, `fixed`, `fixLocation`, `styleNumber`,
   `isResponse`, `doenetML`) are the principles'.

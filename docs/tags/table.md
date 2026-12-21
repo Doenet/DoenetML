@@ -442,8 +442,8 @@ expect:
 ### table.copies: a copy or extend of a table has the source's title and content, and a number of its own where it is drawn
 
 **Statement.** A table written with `extend` or `copy`, and `$t` written as content, draw the
-source's title and content (REFERENCES-1.6, COPIES-1.1), and each is a table of its own in the
-count: it takes the number of its own place (`table.number`), not the source's.
+source's title and content (REFERENCES-1.2, REFERENCES-1.9, COPIES-1.1), and each is a table of
+its own in the count: it takes the number of its own place (`table.number`), not the source's.
 
 ```yaml case
 name: an extend, a copy and a reference of a table keep its title and take numbers of their own
