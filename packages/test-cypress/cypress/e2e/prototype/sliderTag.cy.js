@@ -9,8 +9,9 @@
  * The prototype's slider has no items other than numbers from `from` to
  * `to` by `step` (#3348): those cases are recorded known failures.
  *
- * The original's "enter x, ignored" step is its own known failure here
- * (#3972), so the rest of its case still runs.
+ * The original's "enter x, ignored" step is its own case here, "a math
+ * input bound to a slider goes back to the slider's value after an entry it
+ * refuses", so the rest of its case runs apart from it.
  *
  * Not ported here: "sizes an authored percentage width against the column"
  * (layout, family 6).
@@ -215,82 +216,75 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#s2_input").should("have.value", "6");
     });
 
-    knownFailure(
-        "#3972",
-        "the handle shows the old value until the core answers",
-        "slider handle does not flash back to its old value after a click",
-        () => {
-            // The click below is dispatched within a single task: React renders
-            // between the events, in microtasks, but the core's answer arrives
-            // as a worker message, a later task. So the core cannot answer
-            // before mouseup, and every value React writes to the handle in
-            // between is recorded.
-            loadPrototype(`
+    it("slider handle does not flash back to its old value after a click", () => {
+        // The click below is dispatched within a single task: React renders
+        // between the events, in microtasks, but the core's answer arrives
+        // as a worker message, a later task. So the core cannot answer
+        // before mouseup, and every value React writes to the handle in
+        // between is recorded.
+        loadPrototype(`
   <slider name="s" />
   <p>Value: <number name="sv">$s</number></p>
     `);
 
-            cy.get("#sv").should("have.text", "0");
-            cy.get("#s_input").should("have.value", "0");
+        cy.get("#sv").should("have.text", "0");
+        cy.get("#s_input").should("have.value", "0");
 
-            const handleValues = [];
+        const handleValues = [];
 
-            cy.get("#s_input").then(async ($el) => {
-                const el = $el[0];
-                const win = el.ownerDocument.defaultView;
+        cy.get("#s_input").then(async ($el) => {
+            const el = $el[0];
+            const win = el.ownerDocument.defaultView;
 
-                // Wrap whatever setter is on the element (React's value tracker
-                // installs its own), so React's bookkeeping keeps working.
-                const descriptor =
-                    Object.getOwnPropertyDescriptor(el, "value") ??
-                    Object.getOwnPropertyDescriptor(
-                        win.HTMLInputElement.prototype,
-                        "value",
-                    );
-                Object.defineProperty(el, "value", {
-                    configurable: true,
-                    get() {
-                        return descriptor.get.call(this);
-                    },
-                    set(v) {
-                        handleValues.push(String(v));
-                        descriptor.set.call(this, v);
-                    },
-                });
-
-                async function flushMicrotasks() {
-                    for (let i = 0; i < 10; i++) {
-                        await Promise.resolve();
-                    }
-                }
-
-                el.dispatchEvent(
-                    new win.MouseEvent("mousedown", { bubbles: true }),
-                );
-                await flushMicrotasks();
-                // Set it as a reader's drag does, past React's tracker.
+            // Wrap whatever setter is on the element (React's value tracker
+            // installs its own), so React's bookkeeping keeps working.
+            const descriptor =
+                Object.getOwnPropertyDescriptor(el, "value") ??
                 Object.getOwnPropertyDescriptor(
                     win.HTMLInputElement.prototype,
                     "value",
-                ).set.call(el, "7");
-                el.dispatchEvent(new win.Event("input", { bubbles: true }));
-                await flushMicrotasks();
-                el.dispatchEvent(
-                    new win.MouseEvent("mouseup", { bubbles: true }),
                 );
-                await flushMicrotasks();
+            Object.defineProperty(el, "value", {
+                configurable: true,
+                get() {
+                    return descriptor.get.call(this);
+                },
+                set(v) {
+                    handleValues.push(String(v));
+                    descriptor.set.call(this, v);
+                },
             });
 
-            cy.get("#sv").should("have.text", "7");
-            cy.get("#s_input")
-                .should("have.value", "7")
-                .then(() => {
-                    // React never put the handle back at 0 while the core
-                    // caught up.
-                    expect(handleValues).not.to.include("0");
-                });
-        },
-    );
+            async function flushMicrotasks() {
+                for (let i = 0; i < 10; i++) {
+                    await Promise.resolve();
+                }
+            }
+
+            el.dispatchEvent(
+                new win.MouseEvent("mousedown", { bubbles: true }),
+            );
+            await flushMicrotasks();
+            // Set it as a reader's drag does, past React's tracker.
+            Object.getOwnPropertyDescriptor(
+                win.HTMLInputElement.prototype,
+                "value",
+            ).set.call(el, "7");
+            el.dispatchEvent(new win.Event("input", { bubbles: true }));
+            await flushMicrotasks();
+            el.dispatchEvent(new win.MouseEvent("mouseup", { bubbles: true }));
+            await flushMicrotasks();
+        });
+
+        cy.get("#sv").should("have.text", "7");
+        cy.get("#s_input")
+            .should("have.value", "7")
+            .then(() => {
+                // React never put the handle back at 0 while the core
+                // caught up.
+                expect(handleValues).not.to.include("0");
+            });
+    });
 
     it("slider computes values from its current from and step", () => {
         loadPrototype(`

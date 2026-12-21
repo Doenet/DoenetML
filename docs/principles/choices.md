@@ -1999,20 +1999,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0093 at "<text extend=\"$cc.c\"'
             - 'after step 1 (typeMath): no error at "$cc.c"'
             - 'after step 1 (typeMath): unexpected error doenet-e0093 at "<text extend=\"$cc.c\"'
-    cells:
-        ref: "#3838"
-        reason: "a name some branch lacks is an error at the <conditionalContent>, which shows an error box, and every tag made from its names is boxed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$cc.c"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.c\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.a\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no error at "$cc.c"'
-            - 'after step 1 (typeMath): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<text extend=\"$cc.c\"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<text extend=\"$cc.a\"'
 ```
 
 ```yaml case
@@ -2409,12 +2395,10 @@ expect:
         - { level: error, marks: "$outer[1].cc.x", code: doenet-e0093 }
 expectedFailures:
     cells:
-        ref: "#3838"
-        reason: "the name the else lacks is an error at the <conditionalContent> in the iteration, which shows an error box; the copied section's conditional shows nothing (#3839)"
+        ref: "#3839"
+        reason: "the copied section's conditional shows nothing"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$outer[1].cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$v > 0\">'
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -2433,13 +2417,6 @@ expectedFailures:
     fails:
       - 'after the load: no error at "$cc.x"'
       - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2458,13 +2435,6 @@ expectedFailures:
     fails:
       - 'after the load: no error at "$cc.x"'
       - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2483,13 +2453,6 @@ expectedFailures:
     fails:
       - 'after the load: no error at "$cc.x"'
       - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2502,12 +2465,12 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
     fails:
-      - "after the load (variant 1): shows"
-      - 'after the load (variant 1): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
-      - "after the load (variant 2): shows"
-      - 'after the load (variant 2): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load (variant 1): shows'
+      - 'after the load (variant 1): unexpected error doenet-e0094 at "$cc.x"'
+      - 'after the load (variant 2): shows'
+      - 'after the load (variant 2): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2523,14 +2486,6 @@ doenetML: |
   <p>$cc.x</p><math extend="$cc.x"/>
 expect:
   shows: "true 1 1 1"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
-      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -2539,14 +2494,6 @@ name: "a group of a group of one math matches a math"
 doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><group name="x"><group><math>1</math></group></group></case><else><math name="x">2</math></else></conditionalContent><p>$cc.x</p><math extend="$cc.x"/>
 expect:
   shows: "true 1 1 1"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
-      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -2558,11 +2505,10 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
     fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
-      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+      - 'after the load: shows'
+      - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2574,11 +2520,10 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
     fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
-      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"/>"'
+      - 'after the load: shows'
+      - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2595,12 +2540,11 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
     fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c1\"><case '
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c2\"><case '
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c3\"><case '
+      - 'after the load: shows'
+      - 'after the load: unexpected error doenet-e0094 at "$c2.y"'
+      - 'after the load: unexpected error doenet-e0094 at "$c3.z"'
 ```
 
 ```yaml case
@@ -2619,14 +2563,6 @@ expectedFailures:
     fails:
       - 'after the load: no error at "$cc.x"'
       - 'after the load: unexpected error doenet-e0094 at "<text extend=\"$cc.x\"'
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
-      - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2637,14 +2573,6 @@ expect:
   shows: "true 1 2 ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2656,17 +2584,6 @@ expect:
   shows: "true «a» ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load (variant 1): shows"
-      - 'after the load (variant 1): no error at "$cc.x"'
-      - 'after the load (variant 1): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
-      - "after the load (variant 2): shows"
-      - 'after the load (variant 2): no error at "$cc.x"'
-      - 'after the load (variant 2): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2686,15 +2603,6 @@ expectedFailures:
     fails:
       - 'after the load: no error at "$cc.x"'
       - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$cc.x\"'
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: no error at "$cc.x[1]"'
-      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
-      - 'after the load: unexpected error cells-boxed-referent at "<math extend=\"$cc.x\"'
 ```
 
 ```yaml case
@@ -2751,10 +2659,10 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
     fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: shows'
+      - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2772,12 +2680,10 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
     fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$c2.y"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c1\"><case '
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"c2\"><case '
+      - 'after the load: shows'
+      - 'after the load: unexpected error doenet-e0094 at "$c1.x"'
 ```
 
 ```yaml case
@@ -2796,13 +2702,6 @@ expectedFailures:
     fails:
       - 'after the load: no error at "$cc.x"'
       - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case

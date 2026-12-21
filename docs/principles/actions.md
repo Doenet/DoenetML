@@ -130,15 +130,6 @@ steps:
       name: ti
       value: b
       expect: { shows: "[b] 2" }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "it fires on the edit not entered, and several times for one entry"
-        fails:
-            - "after step 1 (editText): shows"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeText): shows"
 ```
 
 ```yaml case
@@ -164,13 +155,6 @@ steps:
           shows: "[!] hello there!"
           references:
               - { ref: $h, value: hello there! }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "it fires several times for one entry: the text is added again each time"
-        fails:
-            - "after step 3 (typeText): shows"
-            - "after step 3 (typeText): $h is"
 ```
 
 ```yaml case
@@ -1653,12 +1637,6 @@ steps:
     - do: click
       name: ts
       expect: { shows: "113" }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "the second action reads n from before the first: 103"
-        fails:
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case

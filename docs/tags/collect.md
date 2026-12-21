@@ -197,19 +197,6 @@ steps:
       value: "1"
       expect:
           shows: "[1] [0.5] [graph: point] [graph: point] [graph: point, point] (1, 0.5), (2, 0.75)"
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "a repeat over a collect is refused, so the second graph and what is collected from it are empty"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c1\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
 ```
 
 ```yaml case

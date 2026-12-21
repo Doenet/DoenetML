@@ -870,6 +870,19 @@ impl<'t> CondParser<'t> {
     fn not(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
         if self.is_word("not") || (self.is_op(0, '!') && !matches!(self.peek(1), Some(Token::Eq))) {
             self.pos += 1;
+            // `not $b` of one boolean reference negates it directly, so a
+            // request runs backward to `$b` (#3208); a boolean is never
+            // blank, so it needs no `Truthy`.
+            if let Some(&Token::Cell(p)) = self.peek(0)
+                && matches!(self.peek(1), None | Some(Token::RParen | Token::Ident(_)))
+                && self
+                    .kind_of(p)
+                    .is_some_and(|k| k.kind == ValueKind::Boolean)
+            {
+                self.pos += 1;
+                let b = wiring.hidden(Source::reference(p));
+                return Ok(wiring.hidden(Source::computed(OpSpec::Not, vec![b])));
+            }
             let a = self.not(cp, wiring)?;
             return Ok(wiring.hidden(Source::computed(OpSpec::Not, vec![a])));
         }

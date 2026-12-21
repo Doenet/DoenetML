@@ -42,6 +42,51 @@ pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, el: NodeId) -> Opti
     )
 }
 
+/// The references of a `<repeat>`'s `for` when it is several references
+/// and nothing else (`for="$l $m8 $m7"`); None otherwise.
+pub(in crate::compile) fn refs_for(d: &crate::dast::Dast, el: NodeId) -> Option<Vec<NodeId>> {
+    refs_of_for(d, el).filter(|m| m.len() > 1)
+}
+
+/// The references of a `<repeat>`'s `for` when it is references and
+/// nothing else, one or several.
+pub(in crate::compile) fn refs_of_for(d: &crate::dast::Dast, el: NodeId) -> Option<Vec<NodeId>> {
+    let a = d.attr_peek(el, "for")?;
+    let mut macros = Vec::new();
+    for &n in d.attr_children(a) {
+        match d.kind(n) {
+            NodeKind::Macro => macros.push(n),
+            NodeKind::Text if d.str(n).trim().is_empty() => {}
+            NodeKind::Other => {}
+            _ => return None,
+        }
+    }
+    (!macros.is_empty()).then_some(macros)
+}
+
+/// The kind of value a component of type `ty` is when a repeat's `for`
+/// names it whole and it is one value (REPEATS-2.1): a number, a text or a
+/// boolean, one item. None for anything else, a math included, whose
+/// entries are its items (ADR 0041, decision 2).
+pub(in crate::compile) fn one_value_kind(ty: ComponentType) -> Option<EntryKind> {
+    use crate::components::TextKind;
+    if ty.def().list.is_some()
+        || ty.structure_kind().is_some()
+        || ty.handle_sel().is_some()
+        || ty
+            .typing()
+            .is_none_or(|t| t.kind != crate::components::types::TypeKind::Value)
+    {
+        return None;
+    }
+    match ty.text_kind()? {
+        TextKind::Number(_) => Some(EntryKind::Number),
+        TextKind::Text(_) => Some(EntryKind::Text),
+        TextKind::Boolean(_) => Some(EntryKind::Boolean),
+        _ => None,
+    }
+}
+
 /// The kind of value a `<repeatForSequence type="letters">` or
 /// `type="math"` iterates over (ADR 0074): a text or a math; None for
 /// any other element.
@@ -124,6 +169,13 @@ impl Planning<'_> {
                 // 0041, decision 9).
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, scope, n)?;
+                    // A group is its items, in its place (REPEATS-2.1).
+                    if let Some(refs) = self.group_items_of(t, e, p)? {
+                        for q in refs {
+                            pieces.push(self.piece_ref(kind, q));
+                        }
+                        continue;
+                    }
                     let spliced =
                         self.list_entries(t, e, vec![ListPiece::Reference(p)], f64::INFINITY)?;
                     for entry in spliced {
