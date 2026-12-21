@@ -59,6 +59,10 @@ function written(v: number) {
 /**
  * Slider renders a range input over numbers. The core snaps and clamps the
  * values it is sent, so the slider shows whatever value the core then holds.
+ * Between a reader's move and the core's answer, the handle stays where the
+ * reader put it, as `DoenetViewer`'s does (#3972): the range input is
+ * controlled, so showing the core's old value meanwhile would put the
+ * handle back.
  *
  * Sample code
  * -----------
@@ -68,6 +72,10 @@ function written(v: number) {
  */
 export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     const dispatch = useAppDispatch();
+    // The value the reader moved to, until every action they sent is
+    // answered; null when none is waiting.
+    const [pending, setPending] = React.useState<number | null>(null);
+    const inFlight = React.useRef(0);
     const {
         from,
         to,
@@ -81,17 +89,31 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     if (value === undefined) {
         return null;
     }
-    const shown = Number.isNaN(value) ? from : value;
+    const shown = pending ?? (Number.isNaN(value) ? from : value);
     const shownText = written(shown);
-    const change = (v: number) => {
+    async function send(v: number) {
         const action: Action = {
             component: "slider",
             componentIdx: node.data.id,
             actionName: "changeValue",
             args: { value: v },
         };
-        dispatch(coreActions.dispatchAction(action));
-    };
+        inFlight.current += 1;
+        try {
+            await dispatch(coreActions.dispatchAction(action));
+        } finally {
+            // The core's updates are in the store once the action settles,
+            // so the handle can follow the core's value again.
+            inFlight.current -= 1;
+            if (inFlight.current === 0) {
+                setPending(null);
+            }
+        }
+    }
+    function change(v: number) {
+        setPending(v);
+        send(v).catch((e) => console.warn("Slider action failed", e));
+    }
     const ticks = showTicks === false ? [] : sliderTicks(from, to, step);
     const labeled = labeledTicks(ticks.length);
     // Ids as `DoenetViewer` names them: `-datalist`, `-prevbutton`,
