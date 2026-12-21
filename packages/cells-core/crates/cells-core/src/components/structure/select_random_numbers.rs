@@ -409,6 +409,12 @@ pub(super) fn plan_draws_avoiding(
             n: byte(n),
             n_exclude,
         };
+        // A sampler's draw drawn again as many times as it was resampled
+        // (#3011).
+        let draw = match on.resample {
+            Some(count) => wiring.hidden(Source::computed(OpSpec::Reseed, vec![draw, count])),
+            None => draw,
+        };
         let mut args = vec![draw];
         args.extend(&inputs);
         let head = wiring.entry(0);
@@ -432,7 +438,7 @@ fn moments(wiring: &mut ElemWiring, dist: Dist, inputs: Vec<Port>) -> [Port; 3] 
 /// props from what that reports. Each sampler's `Attrs`, `attr` and
 /// `Planned` are its own, so this is a macro over their names.
 macro_rules! plan_random_sampler {
-    ($ctx:ident, $attrs:ident, $n:ident, $count:ident) => {{
+    ($ctx:ident, $attrs:ident, $n:ident, $count:ident, $resample:expr $(, $extra:ident: $val:expr)*) => {{
         let more = $crate::components::structure::distributions::MoreParams {
             log_mean: $attrs.logMean,
             log_standard_deviation: $attrs.logStandardDeviation,
@@ -482,6 +488,7 @@ macro_rules! plan_random_sampler {
                     attr::probability,
                 ],
                 children: false,
+                resample: $resample,
             },
         };
         let (mut wiring, p) = plan_random($ctx, $n, params)?;
@@ -497,6 +504,7 @@ macro_rules! plan_random_sampler {
             numDraws: p.num_draws,
             numTrials: p.num_trials,
             probability: p.probability,
+            $($extra: $val,)*
         });
         Ok(wiring)
     }};
@@ -508,7 +516,7 @@ pub(super) use plan_random_sampler;
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let n = draw_count("numToSelect", attrs.numToSelect)?;
-    plan_random_sampler!(ctx, attrs, n, numToSelect)
+    plan_random_sampler!(ctx, attrs, n, numToSelect, None)
 }
 
 #[cfg(test)]

@@ -154,6 +154,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             attr::excludeCombinations,
         ],
         children: false,
+        resample: None,
     };
     let replace = attrs.withReplacement;
     let mut wiring = plan_primes(ctx, n, range, replace, order, combos, on)?;

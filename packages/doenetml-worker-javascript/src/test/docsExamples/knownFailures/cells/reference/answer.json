@@ -3,10 +3,6 @@
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'"
     },
-    "reference/answer.mdx#352d29a931": {
-        "ref": "#2991",
-        "reason": "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/answer.mdx#5803827a7f": {
         "ref": "#3668",
         "reason": "cells-unsupported: unsupported: a <mathList> inside an <answer>"
@@ -38,10 +34,6 @@
     "reference/answer.mdx#bdd73946bb": {
         "ref": "#3473",
         "reason": "cells-unsupported: unsupported: an evaluation inside math read with `format`, `splitSymbols` or `functionSymbols`"
-    },
-    "reference/answer.mdx#d40db3d543": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'disabled' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/answer.mdx#e85e7d8e35": {
         "ref": "#2991",

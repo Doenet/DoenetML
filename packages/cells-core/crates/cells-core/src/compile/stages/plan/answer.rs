@@ -511,6 +511,33 @@ impl<'a> Planning<'a> {
             }
             _ => (Source::constant(0.0), own_left),
         };
+        // Whether it takes no more submissions (ADR 0122): none left, or,
+        // with `disableAfterCorrect`, a submission earned full credit
+        // (INHERITANCE-1.10).
+        let after_correct = match d.attr(el, "disableAfterCorrect") {
+            Some(a) if self.rd.attr_text(a).is_some() => {
+                self.rd.attr_flag(el, "disableAfterCorrect")
+            }
+            Some(_) => {
+                return Err(Error::Unsupported(
+                    "'disableAfterCorrect' written with a reference: only a literal is modelled"
+                        .into(),
+                ));
+            }
+            None => false,
+        };
+        let closed = if after_correct {
+            let none_left =
+                wiring.hidden(Source::computed_k(OpSpec::Lt, ports.numAttemptsLeft, 1.0));
+            let full = wiring.hidden(Source::op(
+                OpSpec::Le,
+                vec![Arg::Const(1.0), Arg::Own(ports.credit)],
+            ));
+            let full_submitted = wiring.hidden(Source::computed(OpSpec::Mul, vec![full, ever]));
+            Source::computed(OpSpec::Max, vec![none_left, full_submitted])
+        } else {
+            Source::computed_k(OpSpec::Lt, ports.numAttemptsLeft, 1.0)
+        };
         let to_input = if one_input {
             Source::computed(OpSpec::Not, vec![ports.delegateCheckWorkToAncestor])
         } else {
@@ -645,7 +672,7 @@ impl<'a> Planning<'a> {
             justSubmitted: Source::given(0.0),
             maxNumAttempts: max.unwrap_or(Source::constant(f64::INFINITY)),
             numAttemptsLeft: num_attempts_left,
-            disabled: Source::computed_k(OpSpec::Lt, ports.numAttemptsLeft, 1.0),
+            closed,
             delegateCheckWorkToAncestor: to_ancestor,
             delegateCheckWorkToInput: to_input,
             delegateCheckWork: Source::computed(

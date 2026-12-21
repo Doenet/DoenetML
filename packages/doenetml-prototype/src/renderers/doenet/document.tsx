@@ -9,17 +9,17 @@ export const Document: BasicComponentWithPassthroughChildren = ({
     node,
     htmlId,
 }) => {
-    // The theme, as `DoenetViewer`'s `data-theme` wrapper names it, so the
-    // document's colors (`layout.css`) follow the `darkMode` setting.
+    // The frame, as `DoenetViewer` draws it: `div.doenet-viewer` (whose
+    // styles the old renderers' CSS is scoped to) around the document. It
+    // names the theme as `DoenetViewer`'s host does, so the document's
+    // colors follow the `darkMode` setting.
     const darkMode = useAppSelector(darkModeSelector);
     return (
-        <article
-            className="doenet-document"
-            id={htmlId}
-            data-theme={darkMode ? "dark" : "light"}
-        >
-            {children}
-            <SubmitAllButton node={node as any} htmlId={htmlId} />
-        </article>
+        <div className="doenet-viewer" data-theme={darkMode ? "dark" : "light"}>
+            <div className="doenet-document" id={htmlId}>
+                {children}
+                <SubmitAllButton node={node as any} htmlId={htmlId} />
+            </div>
+        </div>
     );
 };

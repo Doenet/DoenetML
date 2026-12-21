@@ -1140,6 +1140,9 @@ impl ComponentType {
     pub fn is_rendered_prop(self, n_props: usize, pi: usize) -> bool {
         (self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered) && !self.is_quiet(n_props, pi))
             || (self.is_graphical() && (0..HOLD_PROPS.len()).any(|k| self.hold_prop(k) == Some(pi)))
+            || (self.draws_disabled()
+                && self.hold_prop(DISABLED) == Some(pi)
+                && !self.is_quiet(n_props, pi))
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is in
@@ -1177,6 +1180,9 @@ impl ComponentType {
     /// Whether prop `pi` is one an action reads.
     pub fn is_read_by_action_prop(self, pi: usize) -> bool {
         self.prop_defs().get(pi).is_some_and(|d| d.read_by_action)
+            // What a reader works reads its `disabled` when it acts (ADR
+            // 0122).
+            || (self.reader_works() && self.disabled_is_flag() && self.hold_prop(DISABLED) == Some(pi))
     }
 
     /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
@@ -1306,6 +1312,63 @@ impl ComponentType {
         self.def().flags.symbolic
     }
 
+    /// Whether a reader works a component of the type (`flags: [worked]`):
+    /// an input (one another type makes included), a button, an answer,
+    /// a Parsons problem, a paginator's controls.
+    pub fn reader_works(self) -> bool {
+        self.def().flags.worked
+    }
+
+    /// Whether `disabled` is an attribute of the type (INHERITANCE-1.4):
+    /// what a reader works, or a container, which passes it to what is
+    /// inside (`<ref>`, `<solution>` and the spreadsheet among them). A
+    /// `<choice>`'s is not modelled.
+    pub fn takes_disabled(self) -> bool {
+        self.def().has_disabled() && self != ComponentType::Choice
+    }
+
+    /// The position of the type's `disabled`: one it declares itself (a
+    /// Parsons problem's, a paginator's), which its planner plans, else
+    /// the flag every table ends with (ADR 0122).
+    pub fn disabled_prop(self) -> Option<usize> {
+        self.prop_index("disabled")
+    }
+
+    /// Whether the flag every table ends with is the type's `disabled`:
+    /// it declares none of its own.
+    pub fn disabled_is_flag(self) -> bool {
+        self.hold_prop(DISABLED).is_some() && self.disabled_prop() == self.hold_prop(DISABLED)
+    }
+
+    /// Whether a renderer draws the type's `disabled` flag (ADR 0122):
+    /// what a reader works, but not a type that declares a `disabled` of
+    /// its own. A container's is what it passes on, which nothing draws.
+    pub fn draws_disabled(self) -> bool {
+        self.reader_works() && self.disabled_is_flag()
+    }
+
+    /// Whether a reader submits to a component of the type: an answer,
+    /// whose submit copies its responses (not a response it makes).
+    pub fn takes_submissions(self) -> bool {
+        self.def().submit.is_some() && !self.def().flags.internal
+    }
+
+    /// Whether the type is an input another type owns ([`InnerInput`],
+    /// ADR 0045): a fraction input's box, a pretzel's.
+    pub fn is_inner_input(self) -> bool {
+        ComponentType::ALL
+            .iter()
+            .any(|owner| owner.inner().iter().any(|i| i.ty == self))
+    }
+
+    /// Whether the type is a button: a reader presses it, and it acts.
+    pub fn is_button(self) -> bool {
+        matches!(
+            self,
+            ComponentType::UpdateValue | ComponentType::CallAction | ComponentType::TriggerSet
+        )
+    }
+
     /// Whether every value it holds is a location.
     pub fn located(self) -> bool {
         self.def().flags.located
@@ -1318,13 +1381,19 @@ impl ComponentType {
         self.prop_type(name) == Some(PropType::Is(ComponentType::Boolean))
     }
 
-    /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0) or
-    /// `fixLocation` (1), which every table ends with (ADR 0087); none on
+    /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0),
+    /// `fixLocation` (1) or `disabled` (2), which every table ends with (ADR 0087); none on
     /// a type with no props (the refused box).
     pub fn hold_prop(self, k: usize) -> Option<usize> {
         debug_assert!(k < HOLD_PROPS.len());
+        // A type with no `disabled` ends with the other two (ADR 0122).
+        let flags = if self.def().has_disabled() {
+            HOLD_PROPS.len()
+        } else {
+            DISABLED
+        };
         let n = self.prop_defs().len();
-        (n >= HOLD_PROPS.len()).then(|| n - HOLD_PROPS.len() + k)
+        (k < flags && n >= flags).then(|| n - flags + k)
     }
 
     /// The type a bare reference to a component of this type reads as.
@@ -1941,6 +2010,24 @@ mod tests {
     /// No file outside `components/` names a type or reads a prop's
     /// position (ADR 0038): what the core needs of a type it reads from the
     /// type's definition, a role, a declaration or a machinery.
+    /// What a reader works says so (`worked`, ADR 0122): an input, one a
+    /// type makes, a button and an answer have `disabled`.
+    #[test]
+    fn an_input_a_button_and_an_answer_have_disabled() {
+        for t in ComponentType::ALL {
+            let works =
+                t.is_input() || t.is_inner_input() || t.is_button() || t.takes_submissions();
+            if works {
+                assert!(t.reader_works(), "<{}> is worked: flags: [worked]", t.tag());
+                assert!(
+                    t.hold_prop(super::DISABLED).is_some(),
+                    "<{}> has disabled",
+                    t.tag()
+                );
+            }
+        }
+    }
+
     #[test]
     fn the_core_names_no_type() {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");

@@ -513,11 +513,10 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "ADR 0037"
-        reason: "a load-time choice reads constants: an error, not an info"
+        reason: "no info for parameters an input makes invalid, and the sample shows NaN, not a blank"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<sampleRandomNumbers type=\"gaussian\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
+            - 'after the load: shows'
+            - 'after the load: no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -858,13 +857,10 @@ steps:
 expectedFailures:
     cells:
         ref: "ADR 0037"
-        reason: "a load-time choice reads constants: an error, not an info"
+        reason: "no info for parameters an input makes invalid"
         fails:
-            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
-            - 'after step 1 (typeMath): no info at "<sampleRandomNumbers type=\"gaussian\"'
-            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
-            - 'after step 2 (reload): no info at "<sampleRandomNumbers type=\"gaussian\"'
-            - 'after step 2 (reload): unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
+            - 'after step 1 (typeMath): no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
+            - 'after step 2 (reload): no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
 ```
 
 ---

@@ -1324,6 +1324,9 @@ pub struct Flags {
     pub copyable: bool,
     /// The children are rendered; `extend` copies them deeply.
     pub container: bool,
+    /// A reader works it: an input, a button, an answer. With a
+    /// container, it has `disabled` (ADR 0122).
+    pub worked: bool,
     /// Planned as math cells; not allowed in a branch interface.
     pub symbolic: bool,
     /// Made by the builder, never by a tag in the source.
@@ -1449,8 +1452,9 @@ pub enum PropFrom {
     /// read as the current core reads it, its default without the
     /// attribute (ADR 0089, amended).
     Display,
-    /// A flag that holds the element, `fixed` or `fixLocation`
-    /// ([`HOLD_PROPS`]), which every type has, last in its table: planned
+    /// A flag that holds the element, `fixed` or `fixLocation`, or that
+    /// stops a reader working it, `disabled` ([`HOLD_PROPS`]), which every
+    /// type has, last in its table: planned
     /// by the compile for every element, whatever its planner, after the
     /// planner runs (ADR 0087). Its own attribute, else the nearest
     /// container's, else the referent's of a copy, else a value of its own,
@@ -1460,9 +1464,13 @@ pub enum PropFrom {
 
 /// The flags every type has, last in its table, in this order
 /// ([`PropFrom::Hold`], ADR 0087): `fixed`, which holds every cell of the
-/// element but itself, and `fixLocation`, which holds a located element's
-/// location.
-pub const HOLD_PROPS: [&str; 2] = ["fixed", "fixLocation"];
+/// element but itself; `fixLocation`, which holds a located element's
+/// location; and `disabled`, which holds nothing but stops a reader
+/// working the element, an input, a button or an answer (ADR 0122).
+pub const HOLD_PROPS: [&str; 3] = ["fixed", "fixLocation", "disabled"];
+
+/// The position of `disabled` among [`HOLD_PROPS`].
+pub const DISABLED: usize = 2;
 
 /// A set of components around an element, described at compile time and
 /// materialized by the build. Each reaches through containers, repeats and
