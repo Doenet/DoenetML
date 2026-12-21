@@ -10,7 +10,7 @@
     }
     /* The tick labels under the track, each centered on its tick. */
     .slider .slider-ticks {
-        @apply relative block h-4 text-xs;
+        @apply relative block h-4 text-xs cursor-pointer;
         margin: 0 0.5rem;
     }
     .slider .slider-tick-label {

@@ -94,7 +94,9 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     };
     const ticks = showTicks === false ? [] : sliderTicks(from, to, step);
     const labeled = labeledTicks(ticks.length);
-    const ticksId = suffixedId(htmlId, "_ticks");
+    // Ids as `DoenetViewer` names them: `-datalist`, `-prevbutton`,
+    // `-nextbutton`.
+    const ticksId = suffixedId(htmlId, "-datalist");
 
     return (
         <LabeledInput
@@ -107,7 +109,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                 <button
                     type="button"
                     className="slider-control"
-                    id={suffixedId(htmlId, "_prevbutton")}
+                    id={suffixedId(htmlId, "-prevbutton")}
                     aria-label="Previous"
                     disabled={shown <= from}
                     onClick={() => change(Math.max(from, shown - step))}
@@ -128,37 +130,37 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     onChange={(e) => change(Number(e.target.value))}
                 />
                 {ticks.length > 0 ? (
-                    <>
-                        <datalist id={ticksId}>
-                            {ticks.map((t) => (
-                                <option key={t} value={t} />
-                            ))}
-                        </datalist>
-                        <span className="slider-ticks" aria-hidden="true">
-                            {ticks.map((t, i) => (
-                                <span
-                                    key={t}
-                                    className="slider-tick-label"
-                                    style={{
-                                        left: `${
-                                            ticks.length === 1
-                                                ? 0
-                                                : (i / (ticks.length - 1)) * 100
-                                        }%`,
-                                    }}
-                                >
-                                    {labeled[i] ? written(t) : ""}
-                                </span>
-                            ))}
-                        </span>
-                    </>
+                    // The ticks under the track, as `DoenetViewer` draws
+                    // them: a datalist shown as a row of its options, each
+                    // labeled (or not, past eleven) and a click sets the
+                    // value to it.
+                    <datalist id={ticksId} className="slider-ticks">
+                        {ticks.map((t, i) => (
+                            <option
+                                key={t}
+                                value={t}
+                                label={labeled[i] ? written(t) : ""}
+                                className="slider-tick-label"
+                                style={{
+                                    left: `${
+                                        ticks.length === 1
+                                            ? 0
+                                            : (i / (ticks.length - 1)) * 100
+                                    }%`,
+                                }}
+                                onClick={() => change(t)}
+                            >
+                                {labeled[i] ? written(t) : ""}
+                            </option>
+                        ))}
+                    </datalist>
                 ) : null}
             </span>
             {showControls ? (
                 <button
                     type="button"
                     className="slider-control"
-                    id={suffixedId(htmlId, "_nextbutton")}
+                    id={suffixedId(htmlId, "-nextbutton")}
                     aria-label="Next"
                     disabled={shown >= to}
                     onClick={() => change(Math.min(to, shown + step))}
