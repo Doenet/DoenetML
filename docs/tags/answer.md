@@ -5073,17 +5073,24 @@ expect:
     shows: "hi 1 hi 2"
     diagnostics:
         - { level: warning, marks: isResponse }
+    references:
+        - { ref: "$r[1].p.isResponse", value: false }
+        - { ref: "$r[2].p.isResponse", value: false }
 expectedFailures:
     js:
         ref: "#3748"
-        reason: "no warning at isResponse"
+        reason: "no warning at isResponse, and each iteration's content reads isResponse as true"
         fails:
+            - "after the load: $r[1].p.isResponse is"
+            - "after the load: $r[2].p.isResponse is"
             - 'after the load: no warning at "isResponse'
     cells:
-        ref: "#3748"
-        reason: "isResponse is refused with an error, not a warning (#2982)"
+        ref: "#3748, #2982"
+        reason: "isResponse is refused with an error, not a warning, and a <p> has no isResponse property"
         fails:
             - "after the load: shows"
+            - "after the load: $r[1].p.isResponse is"
+            - "after the load: $r[2].p.isResponse is"
             - 'after the load: no warning at "isResponse'
             - 'after the load: unexpected error cells-unsupported-attribute at "<repeatForSequence isResponse'
 ```
