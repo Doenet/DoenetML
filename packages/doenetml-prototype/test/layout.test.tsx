@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * A document's title is its top-level heading (#3955), and a feedback is a
- * box with a "Feedback" heading while its condition holds (#3959), as
- * `DoenetViewer` draws them, through the cells core.
+ * A document's title is its top-level heading (#3955), a feedback is a
+ * box with a "Feedback" heading while its condition holds (#3959), and a
+ * list item has one marker, its list's (#3958), as `DoenetViewer` draws
+ * them, through the cells core.
  */
 import "../src/index";
 import React, { act } from "react";
@@ -121,4 +122,16 @@ test("a feedback is a box with a heading while its condition holds", async () =>
     expect(feedback.querySelector(".feedback-body")?.textContent).toBe(
         "Nice work.",
     );
+});
+
+test("a list item draws no marker of its own: its list draws one (#3958)", async () => {
+    await open(
+        `<ul><li>one<ul><li>nested</li></ul></li></ul><ol><li>first</li></ol>`,
+    );
+    const items = [...container.querySelectorAll("li")];
+    expect(items).toHaveLength(3);
+    for (const li of items) {
+        expect(li.querySelector(".list-label")).toBeNull();
+        expect(li.textContent).not.toMatch(/•|1\./);
+    }
 });

@@ -1,10 +1,17 @@
+/* Its items' markers, by how deep it sits among the unnumbered lists
+   around it, as `DoenetViewer`'s `list.tsx` cycles them. */
 .doenet-document {
     ul {
-        list-style: disc;
-        @apply ps-8 my-2 relative;
-
-        & .list-label {
-            @apply text-center;
-        }
+        list-style-type: disc;
+        @apply ps-8 my-2;
+    }
+    ul ul {
+        list-style-type: circle;
+    }
+    ul ul ul {
+        list-style-type: square;
+    }
+    ul ul ul ul {
+        list-style-type: disc;
     }
 }

@@ -1,10 +1,20 @@
+/* Its items' numbers, by how deep it sits among the numbered lists
+   around it, as `DoenetViewer`'s `list.tsx` cycles them. */
 .doenet-document {
     ol {
-        list-style: decimal;
-        @apply ps-8 my-2 relative;
-
-        & .list-label {
-            @apply text-right;
-        }
+        list-style-type: decimal;
+        @apply ps-8 my-2;
+    }
+    ol ol {
+        list-style-type: lower-alpha;
+    }
+    ol ol ol {
+        list-style-type: lower-roman;
+    }
+    ol ol ol ol {
+        list-style-type: upper-alpha;
+    }
+    ol ol ol ol ol {
+        list-style-type: upper-roman;
     }
 }
