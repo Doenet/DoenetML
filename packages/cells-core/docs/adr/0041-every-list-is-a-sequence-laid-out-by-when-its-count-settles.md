@@ -907,3 +907,10 @@ representation, not a type. Under ADR 0076 a refinement may narrow an
 author's type but never contradict it. So `$m[1]` of a `<math>` holding `5`
 is not `5`: an index after a scalar is `doenet-w0100`, "this value has no
 entries" (ADR 0064 §2, LISTS-1.3).
+
+2026-12-21 (#3078, decided on #2880: NAMES-1.3 over §3): an index is
+rounded to an integer, read live or written: `$l[$i]` with `i` = 2.4
+reads entry 2, as `$l[2.4]` does, on a component, on a prop and inside a
+value, and a write through it writes that entry. An index of 0, a
+negative one, one past the end, or one that is not a finite number still
+names nothing.
