@@ -327,7 +327,7 @@ doenetML: <p><sampleRandomNumbers name="a" type="discreteUniform" from="3" step=
 expect: { shows: "3, 3 3 0" }
 expectedFailures:
     cells:
-        ref: "#NEW-cells-discrete-uniform-step-zero"
+        ref: "#3935"
         reason: "an error at the tag: its step can be 0"
         fails:
             - "after the load: shows"
@@ -406,7 +406,7 @@ expect:
         - { level: error, marks: numTotal="0" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -423,7 +423,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"e\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"f\"'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -519,7 +519,7 @@ expect:
         - { level: error, marks: numTrials="-1" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -532,7 +532,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"c\"'
             - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"d\"'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -606,14 +606,14 @@ expect:
         - { level: error, marks: mean="-1" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "mean=\"-1\""'
             - 'after the load: unexpected warning doenet-w0131 at "<sampleRandomNumbers name=\"n\"'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -652,7 +652,7 @@ steps:
               - { level: error, marks: variance="-1" }
 expectedFailures:
     js:
-        ref: "#NEW-num-samples-not-whole, #NEW-unusable-parameters-literal-error"
+        ref: "#3937, #3938"
         reason: "a numSamples that isn't whole is rounded up; the unusable gaussian is a warning at the tag, with NaN"
         fails:
             - "after the load: shows"
@@ -662,7 +662,7 @@ expectedFailures:
             - 'after step 1 (click): no error at "variance=\"-1\""'
             - 'after step 1 (click): unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"d\"'
     cells:
-        ref: "#NEW-num-samples-not-whole"
+        ref: "#3937"
         reason: "a numSamples that isn't whole is an error, and the sampler an error box, so the callAction naming it is an error too"
         fails:
             - "after the load: shows"
@@ -852,7 +852,7 @@ expect:
         - { level: error, marks: logMean="Infinity" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -873,7 +873,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"g\"'
             - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"h\"'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -922,7 +922,7 @@ expect:
         - { level: error, marks: weights="1e308 1e308" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -945,7 +945,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"h\"'
             - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"i\"'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -989,7 +989,7 @@ expect:
         - { level: error, marks: mean="Infinity" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value"
         fails:
             - "after the load: shows"
@@ -1006,7 +1006,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0131 at "<sampleRandomNumbers type=\"poisson\" mean=\"-1\"/>"'
             - 'after the load: unexpected warning doenet-w0131 at "<sampleRandomNumbers type=\"poisson\" mean=\"Infinity\"/>"'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value"
         fails:
             - "after the load: shows"
@@ -1041,7 +1041,7 @@ expect:
         - { level: error, marks: from="1/0" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error"
+        ref: "#3938"
         reason: "no diagnostic, no values drawn rather than blanks, and moments that are numbers"
         fails:
             - "after the load: shows"
@@ -1049,7 +1049,7 @@ expectedFailures:
             - 'after the load: no error at "step=\"0\""'
             - 'after the load: no error at "from=\"1/0\""'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error"
+        ref: "#3938"
         reason: "an error at the tag, an error box with no blanks, and NaN draws for an infinite from"
         fails:
             - "after the load: shows"
@@ -1085,7 +1085,7 @@ steps:
               - { level: error, marks: numTrials="-1" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value"
         fails:
             - "after the load: shows"
@@ -1098,7 +1098,7 @@ expectedFailures:
             - 'after step 2 (reload): no error at "numTrials=\"-1\""'
             - 'after step 2 (reload): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\"'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error, #3074, #3011"
+        ref: "#3938, #3074, #3011"
         reason: "a warning at the tag, not an error at the attribute, NaN for each value, and no resample action"
         fails:
             - "after the load: shows"
@@ -1154,7 +1154,7 @@ expect:
         - { level: error, marks: numDraws="500000000" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -1165,7 +1165,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0132 at "<sampleRandomNumbers name=\"b\"'
             - 'after the load: unexpected warning doenet-w0128 at "<sampleRandomNumbers name=\"c\"'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -1218,7 +1218,7 @@ expect:
         - { level: error, marks: numTotal="1e308" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
             - "after the load: shows"
@@ -1231,7 +1231,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers type=\"hypergeometric\" numTotal=\"9007199254740993\" numSuccesses=\"10\" numDraws=\"10\" numSamples=\"2\"/>"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"d\"'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error, #3917, #3074"
+        ref: "#3938, #3917, #3074"
         reason: "no diagnostic for a count of 1e16 or 1e308, a warning at the tag for the others, and NaN for each value and moment"
         fails:
             - "after the load: shows"

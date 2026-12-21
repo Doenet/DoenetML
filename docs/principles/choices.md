@@ -878,7 +878,7 @@ expect:
         - { level: error, marks: to="-3" }
 expectedFailures:
     js:
-        ref: "#3918, #NEW-unusable-parameters-literal-error"
+        ref: "#3918, #3938"
         reason: "the error marks the tag, and the picks and moments show NaN (or the box alone)"
         fails:
             - "after the load (variant 1): shows"
@@ -892,7 +892,7 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error doenet-w0127 at "<selectRandomNumbers name=\"a\"'
             - 'after the load (variant 2): unexpected error doenet-e0036 at "<selectRandomNumbers name=\"b\"'
     cells:
-        ref: "#3918, #NEW-unusable-parameters-literal-error"
+        ref: "#3918, #3938"
         reason: "a warning or an error at the tag, not at the attribute, and the picks and moments show NaN (or the box alone)"
         fails:
             - "after the load (variant 1): shows"

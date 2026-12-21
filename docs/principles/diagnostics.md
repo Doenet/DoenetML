@@ -498,14 +498,14 @@ expect:
         - { level: error, marks: standardDeviation="-1" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and the sample shows NaN"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "standardDeviation=\"-1\""'
             - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
     cells:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and the sample shows NaN"
         fails:
             - "after the load: shows"

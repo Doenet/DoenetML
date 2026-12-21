@@ -177,7 +177,7 @@ expect:
         - { level: error, marks: type="gaussian" }
 expectedFailures:
     js:
-        ref: "#NEW-multivariate-type, #3072"
+        ref: "#3936, #3072"
         reason: "a warning at the tag with no type, and an info and a warning for an unknown type; NaN for each category"
         fails:
             - "after the load: shows"
@@ -187,7 +187,7 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0051 at "<sampleMultivariateRandomNumber name=\"b\"'
             - 'after the load: unexpected warning doenet-w0137 at "<sampleMultivariateRandomNumber name=\"b\"'
     cells:
-        ref: "#NEW-multivariate-type"
+        ref: "#3936"
         reason: "an unknown type is an error at the tag, not at type; each sampler shows only an error box, and numCategories and numTotal are blanks"
         fails:
             - "after the load: shows"
@@ -240,7 +240,7 @@ expect:
         - { level: error, marks: numDraws="1500000000" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each category and moment"
         fails:
             - "after the load: shows"
@@ -315,7 +315,7 @@ steps:
               - { level: error, marks: numDraws="11" }
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each category"
         fails:
             - "after the load: shows"
@@ -383,7 +383,7 @@ expect:
           marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric"/>
 expectedFailures:
     js:
-        ref: "#NEW-unusable-parameters-literal-error"
+        ref: "#3938"
         reason: "no error for the missing numDraws"
         fails:
             - "after the load: shows"

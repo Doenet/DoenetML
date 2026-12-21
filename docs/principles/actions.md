@@ -1214,7 +1214,7 @@ container, and the checks on the children added: INTERACTION-1.5.
 DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #2690 (no `value`, and no list actions: `deleteChildren` takes
-`number` or `numbers`, which the converter, #2457, will rewrite); #NEW-action-name-target-lacks (an
+`number` or `numbers`, which the converter, #2457, will rewrite); #3934 (an
 action the target's tag doesn't have is a warning, given at the click by the JavaScript core and at
 load by the cells core).
 
@@ -1286,14 +1286,14 @@ steps:
               - { level: error, marks: actionName="spin" }
 expectedFailures:
     js:
-        ref: "#NEW-action-name-target-lacks"
+        ref: "#3934"
         reason: "a warning at the callAction, given at the click, not an error at actionName at load"
         fails:
             - 'after the load: no error at "actionName=\"spin\""'
             - 'after step 1 (click): no error at "actionName=\"spin\""'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
     cells:
-        ref: "#NEW-action-name-target-lacks"
+        ref: "#3934"
         reason: "a warning at the callAction, not an error at actionName"
         fails:
             - 'after the load: no error at "actionName=\"spin\""'
@@ -1354,7 +1354,7 @@ steps:
               - { level: error, marks: actionName="resample" }
 expectedFailures:
     js:
-        ref: "#NEW-action-name-target-lacks"
+        ref: "#3934"
         reason: "a warning at the callAction, given at the click, not an error at actionName at load"
         fails:
             - 'after the load: no error at "actionName=\"resample\""'
@@ -1366,7 +1366,7 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\"'
             - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\"'
     cells:
-        ref: "#NEW-action-name-target-lacks, #3011"
+        ref: "#3934, #3011"
         reason: "no resample action at all: a warning at each callAction, not an error at actionName"
         fails:
             - 'after the load: no error at "actionName=\"resample\""'
