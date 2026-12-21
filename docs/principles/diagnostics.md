@@ -1181,6 +1181,36 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a mixture's parameter on a gaussian, and a gaussian's on a mixture, do nothing, with a warning
+doenetML: |
+    <sampleRandomNumbers name="g" type="gaussian" mean="3" standardDeviations="2" numSamples="2"/>
+    <sampleRandomNumbers name="m" type="normalMixture" means="0 10" standardDeviation="7" numSamples="2"/>
+expect:
+    shows: "«a» «b»"
+    references:
+        - { ref: $g.mean, value: 3 }
+        - { ref: $g.variance, value: 1 }
+        - { ref: $m.mean, value: 5 }
+        - { ref: $m.variance, value: 26 }
+    diagnostics:
+        - { level: warning, marks: standardDeviations="2", code: doenet-w0217 }
+        - { level: warning, marks: standardDeviation="7", code: doenet-w0217 }
+expectedFailures:
+    cells:
+        ref: "principles-alignment.md §3"
+        reason: "refused as an error, where the principle says a warning"
+        fails:
+            - "after the load: $g.mean is"
+            - "after the load: $g.variance is"
+            - "after the load: $m.mean is"
+            - "after the load: $m.variance is"
+            - 'after the load: no warning at "standardDeviations=\"2\""'
+            - 'after the load: no warning at "standardDeviation=\"7\""'
+            - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers name=\"g\"'
+            - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers name=\"m\"'
+```
+
+```yaml case
 name: an invalid keyword is an error at the attribute; the tag is made without it, a box after it
 doenetML: <math simplify="banana">x+x</math>
 expect:

@@ -111,6 +111,163 @@ steps:
       expect: { shows: «a» }
 ```
 
+```yaml case
+name: a sampler draws again from what its parameters read now
+doenetML: |
+    <mathInput name="ni" prefill="10"/>
+    <mathInput name="e" prefill="3"/>
+    <p><sampleRandomNumbers name="a" type="normalMixture" means="0 $ni" standardDeviations="0" numSamples="3"/></p>
+    <p><sampleRandomNumbers name="b" type="discreteUniform" from="1" to="5" exclude="$e" numSamples="3"/></p>
+    <p><boolean>($a[1] = 0 or $a[1] = $ni) and ($a[2] = 0 or $a[2] = $ni) and ($a[3] = 0 or $a[3] = $ni)</boolean>
+    <boolean>$b[1] != $e and $b[2] != $e and $b[3] != $e</boolean></p>
+expect:
+    shows: "[10] [3] «a» «b» true true"
+    references:
+        - { ref: $a.mean, value: 5 }
+        - { ref: $b.mean, value: 3 }
+steps:
+    - do: typeMath
+      name: ni
+      value: "100"
+      expect:
+          shows: "[100] [3] «c» «d» true true"
+          references:
+              - { ref: $a.mean, value: 50 }
+              - { ref: $a.variance, value: 2500 }
+    - do: typeMath
+      name: e
+      value: "5"
+      expect:
+          shows: "[100] [5] «e» «f» true true"
+          references:
+              - { ref: $b.mean, value: 2.5 }
+              - { ref: $b.variance, value: 1.25 }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "a sampler's parameter that reads an input is refused as an error at load"
+        fails:
+            - "after the load: shows"
+            - "after the load: $a.mean is"
+            - "after the load: $b.mean is"
+            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
+            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): $a.mean is"
+            - "after step 1 (typeMath): $a.variance is"
+            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
+            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
+            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): $b.mean is"
+            - "after step 2 (typeMath): $b.variance is"
+            - 'after step 2 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
+            - 'after step 2 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
+```
+
+```yaml case
+name: a sampler's distribution follows a parameter read from an input
+doenetML: |
+    <mathInput name="m" prefill="1"/>
+    <mathInput name="n" prefill="10"/>
+    <p><sampleRandomNumbers name="a" type="logNormal" logMean="$m" logStandardDeviation="0" numSamples="2"/></p>
+    <p><sampleRandomNumbers name="b" type="binomial" numTrials="$n" probability="0.5" numSamples="2"/></p>
+    <p><boolean>round($b[1]) = $b[1] and $b[1] >= 0 and $b[1] <= $n and round($b[2]) = $b[2] and $b[2] >= 0 and $b[2] <= $n</boolean></p>
+expect:
+    shows: "[1] [10] 2.72, 2.72 «b» true"
+    references:
+        - { ref: $a.logMean, value: 1 }
+        - { ref: $b.mean, value: 5 }
+steps:
+    - do: typeMath
+      name: m
+      value: "4"
+      expect:
+          shows: "[4] [10] 54.6, 54.6 «c» true"
+          references:
+              - { ref: $a.logMean, value: 4 }
+              - { ref: $a.mean, value: 54.598150033144236 }
+    - do: typeMath
+      name: n
+      value: "40"
+      expect:
+          shows: "[4] [40] 54.6, 54.6 «d» true"
+          references:
+              - { ref: $b.numTrials, value: 40 }
+              - { ref: $b.mean, value: 20 }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "a sampler's parameter that reads an input is refused as an error at load"
+        fails:
+            - "after the load: shows"
+            - "after the load: $a.logMean is"
+            - "after the load: $b.mean is"
+            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
+            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): $a.logMean is"
+            - "after step 1 (typeMath): $a.mean is"
+            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
+            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
+            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): $b.numTrials is"
+            - "after step 2 (typeMath): $b.mean is"
+            - 'after step 2 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
+            - 'after step 2 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
+```
+
+```yaml case
+name: a sampler draws again when what it reads changes, and a reload keeps the draws
+doenetML: |
+    <mathInput name="n" prefill="2"/><mathInput name="m" prefill="10"/>
+    <p>|<sampleRandomNumbers name="s" to="$m" numSamples="$n"/>|</p>
+    <p>$s.numItems <boolean><min>$s</min> >= 0 and <max>$s</max> < $m</boolean></p>
+expect: { shows: "[2] [10] |«a»| 2 true" }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] [10] |«b»| 3 true" }
+    - do: typeMath
+      name: m
+      value: "4"
+      expect: { shows: "[3] [4] |«c»| 3 true" }
+    - do: reload
+      expect: { shows: "[3] [4] |«c»| 3 true" }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "a numSamples from a reference is refused: an error box in place of the sampler"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
+            - "after step 3 (reload): shows"
+            - 'after step 3 (reload): unexpected error cells-banned at "<sampleRandomNumbers name=\"s\"'
+```
+
+```yaml case
+principle: SAVING-2.1
+name: a reload brings back a sampler's draws in every variant
+doenetML: <p>|<sampleRandomNumbers numSamples="3"/>|</p><p>|<sampleRandomNumbers type="poisson" mean="4" numSamples="3"/>|</p>
+variants: [1, 2, 3]
+expect: { shows: "|«a»| |«b»|" }
+steps:
+    - do: reload
+      expect: { shows: "|«a»| |«b»|" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-sampler-reload-variant"
+        reason: "a reload restores variant 1's draws, not the variant's"
+        fails:
+            - "after step 1 (reload) (variant 2): shows"
+            - "after step 1 (reload) (variant 3): shows"
+```
+
+
 ### CHOICES-1.2: the reader decides whether a selection appears, never what it chooses from, and every selection can be made
 
 **Rule.** What a selection chooses from comes from what the author wrote, never from what the
@@ -305,6 +462,81 @@ expectedFailures:
             - 'after the load: no error at "to=\"$r\""'
 ```
 
+```yaml case
+name: a selectRandomNumbers can't read an input, in any parameter
+doenetML: |
+    <mathInput name="m" prefill="10"/>
+    <mathInput name="sd" prefill="0.5"/>
+    <p><selectRandomNumbers type="gaussian" mean="$m" numToSelect="2"/></p>
+    <p><selectRandomNumbers type="normalMixture" means="0 $m" numToSelect="2"/></p>
+    <p><selectRandomNumbers type="discreteUniform" from="1" to="5" exclude="$m" numToSelect="2"/></p>
+    <p><selectRandomNumbers type="binomial" numTrials="$m" probability="0.5" numToSelect="2"/></p>
+    <p><selectRandomNumbers type="logNormal" logMean="$m" logStandardDeviation="$sd" numToSelect="2"/></p>
+expect:
+    shows: "[10] [0.5] ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧"
+    diagnostics:
+        - { level: error, marks: mean="$m", code: doenet-e0070 }
+        - { level: error, marks: means="0 $m", code: doenet-e0070 }
+        - { level: error, marks: exclude="$m", code: doenet-e0070 }
+        - { level: error, marks: numTrials="$m", code: doenet-e0070 }
+        - { level: error, marks: logMean="$m", code: doenet-e0070 }
+        - { level: error, marks: logStandardDeviation="$sd", code: doenet-e0070 }
+expectedFailures:
+    js:
+        ref: "#NEW-select-each-parameter-error"
+        reason: "only the first parameter that reads an input is an error"
+        fails:
+            - 'after the load: no error at "logStandardDeviation=\"$sd\""'
+    cells:
+        ref: "#3075"
+        reason: "the error marks the whole <selectRandomNumbers>, not the parameter"
+        fails:
+            - 'after the load: no error at "mean=\"$m\""'
+            - 'after the load: no error at "means=\"0 $m\""'
+            - 'after the load: no error at "exclude=\"$m\""'
+            - 'after the load: no error at "numTrials=\"$m\""'
+            - 'after the load: no error at "logMean=\"$m\""'
+            - 'after the load: no error at "logStandardDeviation=\"$sd\""'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"gaussian\"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"normalMixture\"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"discreteUniform\"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"binomial\"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"logNormal\"'
+```
+
+```yaml case
+name: the to of a selectRandomNumbers from an input is an error at to
+doenetML: <mathInput prefill="10" name="m"/><p><selectRandomNumbers to="$m"/></p>
+expect:
+    shows: "[10] ⟦e0070⟧"
+    diagnostics:
+        - { level: error, marks: to="$m", code: doenet-e0070 }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "the error marks the whole <selectRandomNumbers>, not to=\"$m\""
+        fails:
+            - 'after the load: no error at "to=\"$m\""'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers to=\"$m\"/>"'
+```
+
+```yaml case
+name: the numToSelect of a selectRandomNumbers from an input is an error at numToSelect
+doenetML: <mathInput prefill="2" name="n"/><p><selectRandomNumbers numToSelect="$n"/></p>
+expect:
+    shows: "[2] ⟦e0070⟧"
+    diagnostics:
+        - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
+expectedFailures:
+    cells:
+        ref: "#3004"
+        reason: "any numToSelect from a reference is refused, at the whole tag"
+        fails:
+            - 'after the load: no error at "numToSelect=\"$n\""'
+            - 'after the load: unexpected error cells-banned at "<selectRandomNumbers numToSelect=\"$n\"/>"'
+```
+
+
 ### CHOICES-2.2: whether a selection exists may depend on the reader
 
 **Rule.** A selection in a case whose condition reads an input, or in an iteration of a
@@ -377,6 +609,85 @@ steps:
       doenetML: <mathInput name="n" prefill="3"/><repeatForSequence to="$n">|<selectFromSequence from="1" to="1000"/></repeatForSequence>
       expect: { shows: "[3] |«a», |«b», |«c»" }
 ```
+
+```yaml case
+principle: CHOICES-1.1
+name: a selectRandomNumbers in an iteration keeps its values when the iteration is removed and made again
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <p name="p1"><repeatForSequence name="r" to="$n">|<selectRandomNumbers/></repeatForSequence></p>
+    <p>$r</p>
+expect: { shows: "[0]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a» |«a»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a» |«a»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
+    - { do: reload, expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a repeatForSequence is refused: an error box in its place"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 5 (typeMath): shows"
+            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 6 (typeMath): shows"
+            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 7 (reload): shows"
+            - 'after step 7 (reload): unexpected error cells-uncopyable-type at "$r"'
+```
+
+```yaml case
+principle: CHOICES-1.1
+name: a sampler in an iteration that reads nothing keeps its draw when the iteration is removed and made again
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <p name="p1"><repeatForSequence name="r" to="$n">|<sampleRandomNumbers/></repeatForSequence></p>
+    <p>$r</p>
+expect: { shows: "[0]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a» |«a»" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a» |«a»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
+    - { do: reload, expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a repeatForSequence is refused: an error box in its place"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 5 (typeMath): shows"
+            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 6 (typeMath): shows"
+            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "$r"'
+            - "after step 7 (reload): shows"
+            - 'after step 7 (reload): unexpected error cells-uncopyable-type at "$r"'
+```
+
 
 ### CHOICES-2.4: a selection never fails by chance
 
@@ -490,6 +801,35 @@ expectedFailures:
             - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
             - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
             - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
+```
+
+```yaml case
+name: a selectRandomNumbers whose parameters describe no distribution is an error, and selects nothing
+doenetML: <p><selectRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="11" numDraws="4" numToSelect="3"/></p>
+variants: [1, 2]
+expect:
+    shows: "⟦⟧"
+    diagnostics:
+        - level: error
+          marks: <selectRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="11" numDraws="4" numToSelect="3"/>
+          code: doenet-w0127
+expectedFailures:
+    js:
+        ref: "#NEW-select-random-unusable"
+        reason: "it shows NaN for each pick before the error box"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+    cells:
+        ref: "#NEW-select-random-unusable"
+        reason: "a warning, not an error, and it shows NaN for each pick"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): no error at "<selectRandomNumbers type=\"hypergeometric\"'
+            - 'after the load (variant 1): unexpected warning doenet-w0127 at "<selectRandomNumbers type=\"hypergeometric\"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): no error at "<selectRandomNumbers type=\"hypergeometric\"'
+            - 'after the load (variant 2): unexpected warning doenet-w0127 at "<selectRandomNumbers type=\"hypergeometric\"'
 ```
 
 ```yaml case

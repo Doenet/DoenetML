@@ -32,6 +32,12 @@ for a different `type` (`mean` with `type="uniform"`) does nothing, with a warni
 <p>Number selected = $s</p>
 ```
 
+```yaml expect
+expect:
+    shows: "«a» Number selected = «a»"
+```
+
+
 
 
 Without any attributes specified, the default selection  `type` is `uniform`, and the default interval is $[0, 1)$.
@@ -57,6 +63,12 @@ editor to see different variants of the document.
 <p>c = $c</p>
 ```
 
+```yaml expect
+expect:
+    shows: "a = «a» b = «b» c = «c»"
+```
+
+
 Three numbers are selected. 
 Selections can be assigned more descriptive names by defining individual components
 which reference the selected values.
@@ -77,6 +89,12 @@ editor to see different variants of the document.
 
 <p>The third selection is <c>s[3]</c> = $s[3]</p>
 ```
+
+```yaml expect
+expect:
+    shows: "«a», «b», «c», «d» The third selection is s[3] = «c»"
+```
+
 
 
 
@@ -120,6 +138,12 @@ editor to see different variants of the document.
 
 <p>The third selection is <c>x[3]</c> = $x[3]</p>
 ```
+
+```yaml expect
+expect:
+    shows: "«a», «b», «c», «d», «e» The third selection is x[3] = «c»"
+```
+
 
 
 

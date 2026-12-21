@@ -1,0 +1,375 @@
+# `<sampleMultivariateRandomNumber>`
+
+What a `<sampleMultivariateRandomNumber>` does: it draws `numDraws` items without replacement from
+a population split into categories (`type="hypergeometric"`, the one distribution it has), and
+shows how many of the drawn items fall in each category, one number per category; the moments it
+reports (`means` and `variances`, with `numCategories`, `numTotal` and `numDraws`); the parameters
+that describe no population, and a draw too large to make; no categories at all; its `resample`
+action; and `variantDeterminesSeed`. This is a tag spec ([README](README.md)): each statement has
+an id from what it says, `sampleMultivariateRandomNumber.draw`, and under it the cases that check
+it, run on the JavaScript core and the cells core.
+
+It is a **sampler**, not a selection (CHOICES-1.1), and it has no select form. What it shares with
+`<sampleRandomNumbers>` (a `resample` action, `variantDeterminesSeed`, refusing a draw too large to
+make promptly, sampling nothing where its parameters describe no distribution) it does in the same
+way, stated here for this tag: `sampleRandomNumbers.unusable-parameters` and
+`sampleRandomNumbers.draw-limit` state the same of a `<sampleRandomNumbers>`. What every sampler,
+or every list, does is stated by the principles, and checked there; a statement here names the
+principle:
+
+- a reload brings back its draws; unlike a selection, it draws again when what it reads changes
+  or when it is resampled, so a selection's parameters can't read it (CHOICES-1.1, CHOICES-2.1,
+  SAVING-2.1);
+- its numbers are a list: shown separated by commas, or by spaces with `displayWithCommas="false"`,
+  which was written `asList` (LISTS-1.1); `$s[2]` is the second category's number and `$s.numItems`
+  how many categories there are (LISTS-1.2);
+- display settings written on it (`displayDecimals`, `padZeros`) act on the numbers it makes, as a
+  list's own attributes act on its entries (LISTS-1.5, INHERITANCE-1.8);
+- `means`, `variances`, `numCategories`, `numTotal`, `numDraws` and `type` describe it as a whole,
+  so they are its own properties, and an index reaches one entry, `$s.means[2]` (LISTS-2.3);
+- `<callAction actionName="resample">` runs its `resample` action (ACTIONS-1.5);
+- a diagnostic about its parameters is a warning when the DoenetML decides them, and an info when
+  they read a value that can change (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2); nothing sampled is a blank,
+  `＿` (DIAGNOSTICS-2.2, #3074).
+
+A result reads as the principle cases do: `shows` is what the document shows, `＿` a blank. A draw
+left to chance is written `«a»`, and its range is checked by a `<boolean>` written in the document,
+over several variants. No case says that two draws differ; how the draws are distributed (their
+frequencies, or moments computed from many draws) isn't checked here: that needs the format
+feature `statistics over draws`.
+
+## Drawing
+
+### sampleMultivariateRandomNumber.draw: one number per category, how many of `numDraws` items drawn without replacement fall in it
+
+**Statement.** `<sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2"
+numDraws="4"/>` draws `numDraws` items without replacement from a population whose categories have
+the sizes `numInCategories` lists, and shows one number per category, in the order the categories
+are written: how many of the drawn items are of that category. Each number is a whole number from
+0 to its category's size, and together they add up to `numDraws`. Drawing the whole population
+gives `numInCategories` itself; drawing nothing gives a 0 for each category; an empty category
+always gets 0; and a single category gets every draw. Parameters that describe a population raise
+no diagnostic.
+
+```yaml case
+name: each category's number is in range, and together they add up to numDraws
+doenetML: |
+    <p><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="4"/></p>
+    <p>|$s[2]|</p>
+    <boolean>$s.numItems = 3 and $s[1] >= 0 and $s[1] <= 5 and $s[2] >= 0 and $s[2] <= 3 and $s[3] >= 0 and $s[3] <= 2 and round($s[1]) = $s[1] and round($s[2]) = $s[2] and round($s[3]) = $s[3] and $s[1] + $s[2] + $s[3] = 4</boolean>
+variants: [1, 2, 3, 4, 5]
+expect: { shows: "«a», «b», «c» |«b»| true" }
+steps:
+    - do: reload
+      expect: { shows: "«a», «b», «c» |«b»| true" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-sampler-reload-variant"
+        reason: "a reload in a variant other than the first brings back the first variant's draws"
+        fails:
+            - "after step 1 (reload) (variant 2): shows"
+            - "after step 1 (reload) (variant 3): shows"
+            - "after step 1 (reload) (variant 4): shows"
+            - "after step 1 (reload) (variant 5): shows"
+```
+
+```yaml case
+name: the whole population, none of it, an empty category and a single category
+doenetML: |
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="10"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="0"/></p>
+    <p><sampleMultivariateRandomNumber name="e" type="hypergeometric" numInCategories="6 0 4" numDraws="3"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="7" numDraws="3"/></p>
+    <boolean>$e[2] = 0 and $e[1] + $e[3] = 3</boolean>
+variants: [1, 2, 3]
+expect: { shows: "5, 3, 2 0, 0, 0 «a», 0, «b» 3 true" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-sampler-reload-variant"
+        reason: "a reload in a variant other than the first brings back the first variant's draws"
+        fails:
+            - "after a save and reload (variant 2): <p>"
+            - "after a save and reload (variant 3): <p>"
+```
+
+## Moments
+
+### sampleMultivariateRandomNumber.moments: `means` and `variances` are each category's, from the parameters
+
+**Statement.** `$s.means` lists each category's expected number, `numDraws` times the category's
+share of the population, n·Kᵢ/N, and `$s.variances` each category's variance,
+n·(Kᵢ/N)·(1 − Kᵢ/N)·(N − n)/(N − 1), where N is `numTotal`, the population's size, Kᵢ the
+category's size and n `numDraws`. `$s.numCategories` is the number of categories, `$s.numTotal` N
+and `$s.numDraws` n. They describe the distribution, not the draws. A population of no items has
+every mean and variance 0, and a population of one item every variance 0, where the formula would
+divide 0 by 0.
+
+```yaml case
+name: the means, variances and sizes of a population of 5, 3 and 2, drawing 4
+doenetML: |
+    <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="4"/>
+    <p name="m">$s.means</p>
+    <p name="v">$s.variances</p>
+    <p name="n">$s.numCategories $s.numTotal $s.numDraws</p>
+expect:
+    showsOf:
+        - { name: m, shows: "2, 1.2, 0.8" }
+        - { name: v, shows: "0.667, 0.56, 0.427" }
+        - { name: n, shows: "3 10 4" }
+    references:
+        - { ref: "$s.means[1]", value: 2 }
+        - { ref: "$s.means[2]", value: 1.2 }
+        - { ref: "$s.means[3]", value: 0.8 }
+        - { ref: "$s.variances[1]", value: 0.6666666666666666 }
+        - { ref: "$s.variances[2]", value: 0.56 }
+        - { ref: "$s.variances[3]", value: 0.4266666666666667 }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-list-property-first-entry"
+        reason: "$s.means and $s.variances show only their first entry"
+        fails:
+            - "after the load: m shows"
+            - "after the load: v shows"
+```
+
+```yaml case
+name: a population of no items, and one of one item, have 0 where the formula divides 0 by 0
+doenetML: |
+    <p><sampleMultivariateRandomNumber name="z" type="hypergeometric" numInCategories="0 0" numDraws="0"/>|$z.means|$z.variances</p>
+    <p><sampleMultivariateRandomNumber name="o" type="hypergeometric" numInCategories="1 0" numDraws="1"/>|$o.means|$o.variances</p>
+expect: { shows: "0, 0|0, 0|0, 0 1, 0|1, 0|0, 0" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-list-property-first-entry"
+        reason: "$z.means and the others show only their first entry"
+        fails:
+            - "after the load: shows"
+```
+
+## Parameters
+
+### sampleMultivariateRandomNumber.unusable-parameters: parameters that describe no population sample nothing, with a warning
+
+**Statement.** `numDraws` has no default. Where `numDraws` is missing, negative, not a whole number
+or more than the population holds, or a category's size is negative or not a whole number, the
+parameters describe no population that can be drawn from; so do a category, a population or a
+`numDraws` too large for whole numbers to be counted exactly (past 2⁵³), and a draw so large that
+making it would stop the page responding (more than about ten million random draws). Then it
+samples nothing: it shows a blank for each category (DIAGNOSTICS-2.2), and gives a warning at the
+tag, since the DoenetML decides its parameters (an info where they read a value that can change,
+DIAGNOSTICS-2.2). A resample samples nothing again, and the warning stays, through a reload too
+(DIAGNOSTICS-2.6).
+
+```yaml case
+name: each kind of unusable parameter samples nothing, with a warning at the tag
+doenetML: |
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="11"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="-1"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="2.5"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5.5 3 2" numDraws="4"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 -3 2" numDraws="4"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="1e308 5e307" numDraws="10"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="9007199254740991 9007199254740991" numDraws="10"/></p>
+    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="1000000000 1000000000 1000000000" numDraws="1500000000"/></p>
+expect:
+    shows: "＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿ ＿, ＿ ＿, ＿, ＿"
+    diagnostics:
+        - level: warning
+          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2"/>
+          code: doenet-w0135
+        - level: warning
+          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="11"/>
+          code: doenet-w0135
+        - level: warning
+          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="-1"/>
+          code: doenet-w0135
+        - level: warning
+          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="2.5"/>
+          code: doenet-w0135
+        - level: warning
+          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5.5 3 2" numDraws="4"/>
+          code: doenet-w0135
+        - level: warning
+          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 -3 2" numDraws="4"/>
+          code: doenet-w0135
+        - level: warning
+          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="1e308 5e307" numDraws="10"/>
+          code: doenet-w0135
+        - level: warning
+          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="9007199254740991 9007199254740991" numDraws="10"/>
+          code: doenet-w0135
+        - level: warning
+          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="1000000000 1000000000 1000000000" numDraws="1500000000"/>
+          code: doenet-w0136
+expectedFailures:
+    js:
+        ref: "#3074"
+        reason: "shows NaN for each category"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#NEW-cells-multivariate-sampler-no-warning"
+        reason: "no warning, and NaN for each category (#3075)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\"/>"'
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"11\"/>"'
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"-1\"/>"'
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"2.5\"/>"'
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5.5 3 2\"'
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 -3 2\"'
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"1e308 5e307\"'
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"9007199254740991 9007199254740991\"'
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"1000000000 1000000000 1000000000\"'
+```
+
+```yaml case
+name: a resample and a reload sample nothing again, and keep the warning
+doenetML: |
+    <p><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/></p>
+    <callAction name="again" target="$s" actionName="resample"><label>Resample</label></callAction>
+expect:
+    shows: "＿, ＿, ＿ Resample"
+    diagnostics:
+        - level: warning
+          marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/>
+          code: doenet-w0135
+steps:
+    - do: click
+      name: again
+      expect:
+          shows: "＿, ＿, ＿ Resample"
+          diagnostics:
+              - level: warning
+                marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/>
+                code: doenet-w0135
+    - do: reload
+      expect:
+          shows: "＿, ＿, ＿ Resample"
+          diagnostics:
+              - level: warning
+                marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/>
+                code: doenet-w0135
+expectedFailures:
+    js:
+        ref: "#3074"
+        reason: "shows NaN for each category"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - "after step 2 (reload): shows"
+    cells:
+        ref: "#NEW-cells-multivariate-sampler-no-warning"
+        reason: "no warning, NaN for each category (#3075), and no resample action (#3011)"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - "after step 2 (reload): shows"
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber name=\"s\"'
+            - 'after step 1 (click): no warning at "<sampleMultivariateRandomNumber name=\"s\"'
+            - 'after step 2 (reload): no warning at "<sampleMultivariateRandomNumber name=\"s\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+```
+
+### sampleMultivariateRandomNumber.no-categories: without `numInCategories`, there is nothing to sample, with a warning
+
+**Statement.** `numInCategories` is a list, empty when it isn't written, and its length decides how
+many numbers there are. Without it there are no categories, so the sampler makes no numbers and
+shows nothing: `$s.numItems` and `$s.numCategories` are 0, and `$s.means` and `$s.variances` are
+empty lists. Since the DoenetML leaves the population out, this is a warning at the tag
+(DIAGNOSTICS-2.1), whether or not `numDraws` is written.
+
+```yaml case
+name: no categories make no numbers and empty moments, with a warning
+doenetML: |
+    <p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>b</p>
+    <p>|$s.numItems|$s.numCategories|$s.means|$s.variances|</p>
+expect:
+    shows: "a b |0|0|||"
+    diagnostics:
+        - level: warning
+          marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>
+          code: doenet-w0135
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-list-property-first-entry"
+        reason: "$s.means of no categories stops the core"
+        fails:
+            - "does not load: RuntimeError: unreachable: The cells core stopped"
+```
+
+```yaml case
+name: no categories and no numDraws make no numbers either, with a warning
+doenetML: <p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric"/>b</p><p>|$s.numItems|</p>
+expect:
+    shows: "a b |0|"
+    diagnostics:
+        - level: warning
+          marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric"/>
+          code: doenet-w0135
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-multivariate-sampler-no-warning"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<sampleMultivariateRandomNumber name=\"s\"'
+```
+
+## Drawing again
+
+### sampleMultivariateRandomNumber.resample: `resample` draws again from the same population
+
+**Statement.** Its `resample` action, which a `<callAction actionName="resample">` runs
+(ACTIONS-1.5), draws again from the same parameters: new numbers, each in its category's range and
+together adding up to `numDraws`, which may happen to be the same as before. A reload brings back
+the numbers last drawn (CHOICES-1.1, SAVING-2.1). Its moments don't change.
+
+```yaml case
+name: a resample draws in range again, and a reload keeps what it drew
+doenetML: |
+    <p><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="40 30 30" numDraws="30"/></p>
+    <boolean>$s.numItems = 3 and $s[1] >= 0 and $s[1] <= 30 and $s[2] >= 0 and $s[2] <= 30 and $s[3] >= 0 and $s[3] <= 30 and $s[1] + $s[2] + $s[3] = 30</boolean>
+    <p name="m">$s.means[1] $s.means[2] $s.means[3]</p>
+    <callAction name="again" target="$s" actionName="resample"><label>Resample</label></callAction>
+expect: { shows: "«a» true 12 9 9 Resample" }
+steps:
+    - do: click
+      name: again
+      expect: { shows: "«b» true 12 9 9 Resample" }
+    - do: reload
+      expect: { shows: "«b» true 12 9 9 Resample" }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "no resample action: the button isn't drawn and does nothing, with a warning"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - "after step 2 (reload): shows"
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+```
+
+## Variants
+
+### sampleMultivariateRandomNumber.variant-determines-seed: with `variantDeterminesSeed`, the variant decides the draws
+
+**Statement.** With `variantDeterminesSeed`, its draws come from the document's variant: loaded
+again in the same variant, with nothing saved, it draws the same numbers, as a selection does
+(CHOICES-1.6).
+
+```yaml case
+name: the same variant draws the same with variantDeterminesSeed
+doenetML: <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="40 30 30" numDraws="30" variantDeterminesSeed/></p>
+variants: [1, 2, 3]
+expect: { shows: "«a»" }
+steps:
+    - do: load
+      expect: { shows: "«a»" }
+    - do: reload
+      expect: { shows: "«a»" }
+```

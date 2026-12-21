@@ -38,6 +38,21 @@ attribute's description says. A parameter written for a different `type`, such a
 <p>Number selected = $sample</p>
 ```
 
+```yaml expect
+expect:
+    shows: "«a» Number selected = «a»"
+    references:
+        - { ref: $sample.mean, value: 0.5 }
+        - { ref: $sample.variance, value: 0.08333333333333333 }
+steps:
+    - do: load
+      variant: 2
+      expect:
+          shows: "«b» Number selected = «b»"
+          references:
+              - { ref: $sample.mean, value: 0.5 }
+```
+
 
 
 Without any attributes specified, the default sampling `type` is `uniform`, and the 
@@ -54,9 +69,22 @@ samples: selecting another variant, or refreshing the page.
 ```doenet-editor-horiz
 <p><sampleRandomNumbers name="randomNumber"/></p>
 
-<callAction actionName="resample" target="$randomNumber">
+<callAction name="getNew" actionName="resample" target="$randomNumber">
   <label>Get a New Number</label>
 </callAction>
+```
+
+```yaml expect
+expect:
+    shows: "«a» Get a New Number"
+    references:
+        - { ref: $randomNumber.mean, value: 0.5 }
+        - { ref: $randomNumber.variance, value: 0.08333333333333333 }
+steps:
+    - do: click
+      name: getNew
+      expect:
+          shows: "«b» Get a New Number"
 ```
 
 
@@ -84,6 +112,14 @@ resample the value.
 <p>The second number selected 
   <c>randomNumbers[2]</c> = $randomNumbers[2]
 </p>
+```
+
+```yaml expect
+expect:
+    shows: "«a», «b», «c», «d» Get New Numbers The second number selected randomNumbers[2] = «b»"
+    references:
+        - { ref: $randomNumbers.mean, value: 0.5 }
+        - { ref: $randomNumbers.variance, value: 0.08333333333333333 }
 ```
 
 
@@ -121,6 +157,14 @@ when it picks several.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "«a», «b», «c», «d», «e» Get New Numbers The second number selected x[2] = «b»"
+    references:
+        - { ref: $x.mean, value: 0 }
+        - { ref: $x.variance, value: 8.333333333333334 }
+```
+
 
 
 The `<sampleRandomNumbers/>{:dn}` component is used with the `from` and the `to` attributes 
@@ -151,6 +195,14 @@ to modify the default selection interval. The default `type` is `uniform`.
 <p>The second number selected 
   <c>x[2]</c> = $x[2]
 </p>
+```
+
+```yaml expect
+expect:
+    shows: "«a», «b», «c», «d», «e» Get New Numbers The second number selected x[2] = «b»"
+    references:
+        - { ref: $x.mean, value: 5 }
+        - { ref: $x.variance, value: 10 }
 ```
 
 
@@ -192,6 +244,13 @@ left unspecified, the default `step` is 1.
 </callAction>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $n.mean, value: 0 }
+        - { ref: $n.variance, value: 7.5 }
+```
+
 
 
 The `type` attribute of the `<sampleRandomNumbers/>{:dn}` component is specified 
@@ -226,6 +285,14 @@ this type using the `exclude` attribute.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "«a», «b», «c», «d», «e» Get New Numbers The second number selected x[2] = «b»"
+    references:
+        - { ref: $x.mean, value: 10 }
+        - { ref: $x.variance, value: 40 }
+```
+
 
 
 The `type` attribute of the `<sampleRandomNumbers/>{:dn}` component is specified 
@@ -257,6 +324,14 @@ the default `step` is 1.
 <p>The second number selected 
   <c>x[2]</c> = $x[2]
 </p>
+```
+
+```yaml expect
+expect:
+    shows: "«a», «b», «c», «d», «e», «f», «g», «h», «i», «j» Get New Numbers The second number selected x[2] = «b»"
+    references:
+        - { ref: $x.mean, value: 0 }
+        - { ref: $x.variance, value: 1 }
 ```
 
 
@@ -294,6 +369,14 @@ or the `standardDeviation` attributes may be defined.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "With mean and variance attribute: «a», «b», «c», «d», «e», «f», «g», «h», «i», «j» Get New Numbers The second number selected x[2] = «b»"
+    references:
+        - { ref: $x.mean, value: 10 }
+        - { ref: $x.variance, value: 2 }
+```
+
 
 
 The `type` attribute of the `<sampleRandomNumbers/>{:dn}` component 
@@ -329,6 +412,14 @@ the `variance` are defined with attributes.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "With mean and standardDeviation attribute: «a», «b», «c», «d», «e», «f», «g», «h», «i», «j» Get New Numbers The second number selected x[2] = «b»"
+    references:
+        - { ref: $x.mean, value: 10 }
+        - { ref: $x.standardDeviation, value: 2 }
+```
+
 
 
 The `type` attribute of the `<sampleRandomNumbers/>{:dn}` component is specified 
@@ -359,6 +450,14 @@ this example, the `mean` and the `standardDeviation` are defined with attributes
 </callAction>
 
 <p>Mean of the distribution: $x.mean</p>
+```
+
+```yaml expect
+expect:
+    shows: "Ten times taken to finish a task, averaging about half an hour: «a» Get New Numbers Mean of the distribution: 30.72"
+    references:
+        - { ref: $x.mean, value: 30.722644851502906 }
+        - { ref: $x.variance, value: 268.08616782099824 }
 ```
 
 
@@ -405,6 +504,14 @@ the only way a value can fail to be strictly positive.
 </callAction>
 
 <p>Mean of the distribution: $x.mean</p>
+```
+
+```yaml expect
+expect:
+    shows: "Twenty exam scores from a class with two distinct groups: «a» Get New Numbers Mean of the distribution: 75"
+    references:
+        - { ref: $x.mean, value: 75 }
+        - { ref: $x.variance, value: 228.66666666666666 }
 ```
 
 
@@ -470,6 +577,11 @@ that outcome, and the separation is worth exploring in its own right.
 <p>Expected number of red marbles in each set of 5 draws: $x.mean</p>
 ```
 
+```yaml expect
+expect:
+    shows: "An urn holds 20 marbles, 7 of which are red. Draw 5 marbles without replacement and count the red ones, repeated 10 times: «a» Get New Numbers Expected number of red marbles in each set of 5 draws: 1.75"
+```
+
 
 
 The `hypergeometric` type counts the successes obtained when drawing `numDraws` 
@@ -510,6 +622,11 @@ sample is `NaN`, as are the reported `mean`, `variance`, and `standardDeviation`
 <p>Expected number of heads per sample: $x.mean</p>
 ```
 
+```yaml expect
+expect:
+    shows: "Flip a biased coin 10 times and count the heads, repeated 10 times: «a» Get New Numbers Expected number of heads per sample: 3"
+```
+
 
 
 The `binomial` type counts the successes in `numTrials` independent trials that 
@@ -539,6 +656,13 @@ reported as 0 or 1.
 </callAction>
 
 <p>Variance of the distribution: $x.variance</p>
+```
+
+```yaml expect
+expect:
+    shows: "Number of calls arriving each hour, averaging 4 per hour: «a» Get New Numbers Variance of the distribution: 4"
+    references:
+        - { ref: $x.mean, value: 4 }
 ```
 
 

@@ -367,6 +367,11 @@ The features of the case format a row may name, as `open: needs a format feature
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
+- `statistics over draws`: a check of the distribution of a sampler's draws (their frequencies,
+  or moments computed from many draws), over variants or within one document, rather than of each
+  draw's range or of the moments a sampler reports.
+- `a value changed`: a check that a value differs from what a `«name»` bound before stands for (after
+  a resample, or in another variant), where a chance repeat is negligible.
 
 ### The check
 
