@@ -338,6 +338,36 @@ expectedFailures:
             - 'after the load (variant 3): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
 ```
 
+```yaml case
+name: each parameter of a selection that reads an input is an error, at that parameter
+doenetML: |
+    <mathInput name="n" prefill="2"/><mathInput name="m" prefill="3"/>
+    <p>a<selectFromSequence withReplacement length="$m" numToSelect="$n"/>b</p>
+    <p>c<selectPrimeNumbers to="$m" numToSelect="$n"/>d</p>
+expect:
+    shows: "[2] [3] a⟦e0070⟧b c⟦e0070⟧d"
+    diagnostics:
+        - { level: error, marks: length="$m", code: doenet-e0070 }
+        - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
+        - { level: error, marks: to="$m", code: doenet-e0070 }
+        - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
+expectedFailures:
+    js:
+        ref: "#3919"
+        reason: "an error at length and at to, none at numToSelect"
+        fails:
+            - 'after the load: no error at "numToSelect=\"$n\""'
+    cells:
+        ref: "#3896"
+        reason: "one error per selection, at the whole tag"
+        fails:
+            - 'after the load: no error at "length=\"$m\""'
+            - 'after the load: no error at "numToSelect=\"$n\""'
+            - 'after the load: no error at "to=\"$m\""'
+            - 'after the load: unexpected error cells-banned at "<selectFromSequence withReplacement length='
+            - 'after the load: unexpected error cells-banned at "<selectPrimeNumbers to='
+```
+
 ### CHOICES-2.2: whether a selection exists may depend on the reader
 
 **Rule.** A selection in a case whose condition reads an input, or in an iteration of a

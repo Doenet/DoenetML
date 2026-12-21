@@ -106,8 +106,9 @@ expect: { shows: "2 10, 20, 30 2 3.1 20 2 4" }
 ### selectFromSequence.num-to-select: `numToSelect` values, all different unless `withReplacement`
 
 **Statement.** A `<selectFromSequence>` draws `numToSelect` values. They are all different, unless
-`withReplacement` is written, when a value may be drawn again. A `numToSelect` of 0 draws nothing,
-with no diagnostic. Asking for more different values than its sequence has is an error at load
+`withReplacement` is written, when a value may be drawn again. A `numToSelect` of 0, or below 0, draws nothing,
+with no diagnostic (CHOICES-2.5), and one that isn't a whole number is rounded to the nearest
+(ATTRIBUTES-1.1). Asking for more different values than its sequence has is an error at load
 (CHOICES-2.5), and so is asking for any value from a sequence that has none (every value
 excluded), even with `withReplacement`. When `numToSelect` is computed (from another selection, or a repeat's index), an
 index past the picks is decided by the range of counts the load proves (CHOICES-2.5): past every
@@ -198,13 +199,33 @@ expect:
           code: doenet-e0036
 ```
 
+```yaml case
+principle: ATTRIBUTES-1.1
+name: a numToSelect below 0 draws nothing, and one that isn't whole is rounded to the nearest
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p>a<selectFromSequence name="s" from="1" to="5" numToSelect="-1"/>b $s.numItems</p>
+    <p>c<selectFromSequence name="t" from="1" to="1" withReplacement numToSelect="2.5"/>d $t.numItems</p>
+    <p>e<selectFromSequence name="u" from="1" to="1" withReplacement numToSelect="2.4"/>f $u.numItems</p>
+expect: { shows: "ab 0 c1, 1, 1d 3 e1, 1f 2" }
+expectedFailures:
+    cells:
+        ref: "#3921"
+        reason: "a numToSelect below 0 or not whole is refused: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-attribute-value at "<selectFromSequence name=\"s\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<selectFromSequence name=\"t\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<selectFromSequence name=\"u\"'
+```
+
 ## Leaving combinations out
 
 ### selectFromSequence.exclude-combinations: `excludeCombinations` leaves out combinations of picks
 
 **Statement.** `excludeCombinations` lists combinations of picks, each in parentheses, in the order
 they are picked, that are never drawn: `(-4 -2)` leaves out −4 then −2, not −2 then −4. A `_` in
-a combination matches any value. A combination is matched as the values of the sequence are, maths
+a combination matches any value, and a combination listed twice is left out as once. A combination is matched as the values of the sequence are, maths
 as maths and numbers within floating point, and one holding a value the sequence doesn't have
 leaves nothing out, as a value of `exclude` the sequence doesn't have does. When every combination is left out, the selection can't be made: an error at
 load (CHOICES-2.4, CHOICES-2.5).
@@ -220,10 +241,10 @@ expect:
 ```
 
 ```yaml case
-name: a _ in a combination matches any value
+name: a _ in a combination matches any value, and one listed twice is left out as once
 doenetML: |
     <variantControl uniqueVariants="false"/>
-    <p><selectFromSequence name="b" from="1" to="3" numToSelect="3" withReplacement excludeCombinations="(1 1 _) (1 _ 1) (_ 1 1)"/> <boolean>not (($b[1] = 1 and $b[2] = 1) or ($b[1] = 1 and $b[3] = 1) or ($b[2] = 1 and $b[3] = 1))</boolean></p>
+    <p><selectFromSequence name="b" from="1" to="3" numToSelect="3" withReplacement excludeCombinations="(1 1 _) (1 _ 1) (_ 1 1) (1 1 _) (_ 1 1)"/> <boolean>not (($b[1] = 1 and $b[2] = 1) or ($b[1] = 1 and $b[3] = 1) or ($b[2] = 1 and $b[3] = 1))</boolean></p>
     <p><selectFromSequence name="c" from="1" to="3" numToSelect="3" excludeCombinations="(1 _ _) (_ 2 _) (_ _ 3)"/> <boolean>$c[1] != 1 and $c[2] != 2 and $c[3] != 3</boolean></p>
 variants: [1, 2, 3, 4]
 expect:
@@ -288,15 +309,17 @@ selection isn't of numbers, or when `excludeCombinations` is written, which deci
 is a warning at `coprime` (DIAGNOSTICS-2.8).
 
 ```yaml case
-name: the numbers drawn have no common factor, though two may share one
+name: the numbers drawn have no common factor, though two may share one, with or without replacement
 doenetML: |
     <variantControl uniqueVariants="false"/>
     <p><selectFromSequence from="22" to="27" exclude="23 25" numToSelect="4" coprime sort/></p>
     <p><selectFromSequence from="1" to="1" numToSelect="2" withReplacement coprime/></p>
     <p><selectFromSequence name="a" from="1" to="4" numToSelect="2" coprime/> <boolean>not (($a[1] = 2 and $a[2] = 4) or ($a[1] = 4 and $a[2] = 2))</boolean></p>
-variants: [1, 2, 3, 4]
+    <p><selectFromSequence from="6" to="21" exclude="7 8 9 11 12 13 14 16 17 18 19 20" numToSelect="2" coprime sort/></p>
+    <p><selectFromSequence from="6" to="21" exclude="7 8 9 11 12 13 14 16 17 18 19 20" numToSelect="2" withReplacement coprime sort/></p>
+variants: [1, 2, 3, 4, 5, 6]
 expect:
-    shows: "22, 24, 26, 27 1, 1 «a» true"
+    shows: "22, 24, 26, 27 1, 1 «a» true 10, 21 10, 21"
 ```
 
 ```yaml case
@@ -362,6 +385,8 @@ in decreasing order, and `sort="unsorted"`, the default, leaves them in the orde
 written with no value, or `true`, is `increasing`, and `false` is `unsorted`, in any case
 (ATTRIBUTES-1.1). Letters are ordered as their sequence counts them, so `z` comes before `aa`.
 A value drawn more than once, with `withReplacement`, appears that many times, side by side.
+Maths have no order, so on a selection of maths `sort` does nothing, and is a warning at it
+(DIAGNOSTICS-2.8).
 
 ```yaml case
 name: sort puts the picks in increasing or decreasing order
@@ -393,6 +418,29 @@ name: sort false, in any case, is read with no diagnostic
 doenetML: <p><selectFromSequence name="s" from="1" to="2" numToSelect="2" sort="False"/> <boolean>$s[1] != $s[2]</boolean></p>
 variants: [1, 2, 3]
 expect: { shows: "«s» true" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: sort on a selection of maths does nothing, a warning at it
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><selectFromSequence type="math" from="x" step="x" length="3" numToSelect="3" sort/></p>
+expect:
+    shows: "«m»"
+    diagnostics:
+        - { level: warning, marks: sort }
+expectedFailures:
+    js:
+        ref: "#3922"
+        reason: "no warning at sort"
+        fails:
+            - 'after the load: no warning at "sort"'
+    cells:
+        ref: "#3922"
+        reason: "no warning at sort"
+        fails:
+            - 'after the load: no warning at "sort"'
 ```
 
 ## Its values
@@ -463,6 +511,45 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
             - "after step 4 (reload): shows"
+```
+
+```yaml case
+principle: INHERITANCE-2.3
+name: fixed read from an input refuses a write while true and takes one while false
+doenetML: |
+    <booleanInput name="f" prefill="true"/>
+    <p><selectFromSequence name="b" fixed="$f" from="6" to="6"/></p>
+    <mathInput name="mb">$b</mathInput>
+expect: { shows: "[true] 6 [6]" }
+steps:
+    - do: typeMath
+      name: mb
+      value: "8"
+      expect: { shows: "[true] 6 [6]" }
+    - do: setBoolean
+      name: f
+      value: false
+      expect: { shows: "[false] 6 [6]" }
+    - do: typeMath
+      name: mb
+      value: "9"
+      expect: { shows: "[false] 9 [9]" }
+    - do: setBoolean
+      name: f
+      value: true
+      expect: { shows: "[true] 9 [9]" }
+    - do: typeMath
+      name: mb
+      value: "3"
+      expect: { shows: "[true] 9 [9]" }
+expectedFailures:
+    cells:
+        ref: "#3892"
+        reason: "fixed false is ignored, so the write snaps back"
+        fails:
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (setBoolean): shows"
+            - "after step 5 (typeMath): shows"
 ```
 
 ### selectFromSequence.display: the display settings act on the values drawn

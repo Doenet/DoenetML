@@ -2688,6 +2688,10 @@ steps:
       name: h
       value: true
       expect: { shows: "[true] 6" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] 5 5 6" }
 expectedFailures:
     cells:
         ref: "#3015"
@@ -2697,6 +2701,8 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -2750,6 +2756,38 @@ expectedFailures:
             - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
             - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
             - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+```
+
+```yaml case
+name: a prime selection's hide may follow a value, and a reference to it is hidden with it
+doenetML: |
+    <booleanInput name="h"/>
+    <p><selectPrimeNumbers name="c" from="5" to="5" hide="$h"/> <selectPrimeNumbers name="d" from="7" to="7" hide/></p>
+    <p>$c $d</p>
+expect: { shows: "[false] 5 5" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true]" }
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] 5 5" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on <selectPrimeNumbers>: an error box after each"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
