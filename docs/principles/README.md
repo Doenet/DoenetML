@@ -698,9 +698,10 @@ The rendered document as one line of text, in document order:
   matches any graph**, whatever it draws: a case that doesn't check a graph's contents writes
   `[graph]`.
 - A button (`<updateValue>`, `<callAction>`, `<triggerSet>`) shows its label, as either core sends
-  it (a `<label>` child, or the cells core's `label` prop). A titled `<section>`, `<subsection>`,
-  `<problem>` or `<part>` shows its title first, as its renderer draws it, whether a core sends the
-  title among its children or apart from them (a `title` prop naming the title's element).
+  it (a `<label>` child, or the cells core's `label` prop). A titled division (a `<section>`, a
+  `<problem>`, an `<aside>`, a `<part>`, …) or `<table>` shows its title first, as its renderer draws
+  it, whether a core sends the title among its children or apart from them (a `title` prop naming
+  the title's element).
 - A blank in typeset math shows as `＿`, whether a core writes `＿` or the line the JavaScript core
   draws for an empty input written there (`\underline{\hspace{2em}}`).
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.

@@ -1317,7 +1317,7 @@ expect: { shows: B 1 B }
 expectedFailures:
     js:
         ref: "#3245"
-        reason: "draws B, but `$t.title` is A"
+        reason: "draws A, then the second title B, before its tabular; `$t.title` is A"
         fails:
             - "after the load: shows"
 ```
@@ -1329,7 +1329,7 @@ expect: { shows: Old 1 New 1 Old New }
 expectedFailures:
     js:
         ref: "#3245"
-        reason: "the source's title isn't drawn, the extend draws New after its tabular, and `$t2.title` is Old"
+        reason: "the extend draws the source's title Old, then New after its tabular, and `$t2.title` is Old"
         fails:
             - "after the load: shows"
 ```

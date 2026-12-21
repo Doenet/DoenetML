@@ -372,6 +372,20 @@ function renderer(flatDast: HeadlessFlatDast) {
                 continue;
             }
             if (element.data?.id === componentIdx) return child.id;
+            // A title drawn first though sent apart (`titleOf`).
+            const title = propsOf(element).title;
+            if (
+                typeof title === "number" &&
+                !(element.children ?? []).some(
+                    (c) => typeof c !== "string" && c.id === title,
+                )
+            ) {
+                const inTitle = drawnId(
+                    [{ id: title, annotation: "original" }],
+                    componentIdx,
+                );
+                if (inTitle !== null) return inTitle;
+            }
             const inside = drawnId(element.children ?? [], componentIdx);
             if (inside !== null) return inside;
         }

@@ -759,6 +759,22 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 }
             });
 
+            it("showsOf finds a component inside a section's title", async () => {
+                expect(
+                    await failures(
+                        {
+                            doenetML:
+                                '<section><title><text name="q">Q</text></title><p>a</p></section>',
+                            expect: {
+                                shows: "Q a",
+                                showsOf: [{ name: "q", shows: "Q" }],
+                            },
+                        },
+                        core,
+                    ),
+                ).eq("");
+            });
+
             it("a choice chosen in a shuffled input is the one drawn with that text", async () => {
                 // The place sent is the place the choice is drawn at: a
                 // reader's choice of `c` shows `[c]`, whatever the order.
