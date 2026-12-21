@@ -68,6 +68,9 @@ component! {
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { polylineClicked: super::point::nothing [Click], polylineFocused: super::point::nothing [Focus] }
     children: None,
     planner: Plan(plan),
 }

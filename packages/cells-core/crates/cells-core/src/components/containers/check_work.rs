@@ -367,9 +367,11 @@ scored_container! {
     }
 }
 
-/// What a renderer reads of a list: its marker, and its check work's.
-const LIST_PRESENTATION: [&str; 6] = [
+/// What a renderer reads of a list: its marker, its level (which marker
+/// it takes without one, #3350), and its check work's.
+const LIST_PRESENTATION: [&str; 7] = [
     "marker",
+    "level",
     PRESENTATION[0],
     PRESENTATION[1],
     PRESENTATION[2],

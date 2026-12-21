@@ -508,9 +508,21 @@ impl Outlining<'_> {
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
         let n = self.ar.refs.len();
-        let p = Reader::new(self.dast, &self.settled)
-            .plan_ref(&mut self.ar, t, scope, m)
-            .ok();
+        // Planned to find what it names, recording no error: one that
+        // names nothing is planned again once the repeats' items are
+        // typed, and reported then if it still names nothing.
+        let p = match Reader::new(self.dast, &self.settled).plan_ref_naming(
+            &mut self.ar,
+            t,
+            scope,
+            m,
+        ) {
+            Ok(p) => Some(p),
+            Err(_) => {
+                self.unnamed_refs.push((t, scope, m));
+                None
+            }
+        };
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if !plan.entries.is_empty() || plan.names_nothing() {
@@ -525,8 +537,11 @@ impl Outlining<'_> {
             // value is read, it stays a `$ref` child, a group of one
             // standing in as its component (ADR 0076 §5).
             let group_shown = matches!(el.body, Body::Plain)
-                && owner
-                    .is_none_or(|o| self.outlined(t).elems[o.index()].component_type.container());
+                && owner.is_none_or(|o| {
+                    let ty = self.outlined(t).elems[o.index()].component_type;
+                    // The document shows its children too (REFERENCES-1.2).
+                    ty.container() || ty.plays(Role::Root)
+                });
             (el.node != NodeId::NONE
                 && ty.container()
                 && !ty.copyable()

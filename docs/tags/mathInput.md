@@ -923,12 +923,10 @@ steps:
       expect: { shows: "[y + x] 2" }
 expectedFailures:
     cells:
-        ref: "#3014, #3627"
-        reason: "it fires once per action of the input: once for a keystroke, three times for a typed entry (#3014); the box shows the value while an edit is typed (#3627)"
+        ref: "#3627"
+        reason: "an edit typed and not entered is not shown in the input"
         fails:
-            - "after step 1 (editMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
+            - 'after step 1 (editMath): shows'
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit

@@ -40,9 +40,38 @@ impl Seal<'_> {
             let empty_branch = def.reactive && def.conditions.last().is_some_and(|c| c.is_some());
             let mut iface = HashMap::new();
             if !empty_branch && !def.branches.is_empty() {
-                // A name or path a reference uses (`$cc.x`, `$cc.h.P`): the
-                // element it names in each branch, all of one type. Only
-                // these are read (`used`).
+                let b0 = def.branches[0];
+                let first = self.view(b0);
+                // The names visible from the first branch's root that name
+                // one element each.
+                for (e0, el) in first.rows().enumerate() {
+                    if el.name == StrId::NONE {
+                        continue;
+                    }
+                    let name = self.dast.strings.get(el.name).trim();
+                    if !matches!(self.names.at(b0, ROOT_SCOPE, name), NameHit::One(e) if e == ElemId::from_index(e0))
+                    {
+                        continue;
+                    }
+                    let (_, first_x) = self.stands_for(b0, ElemId::from_index(e0));
+                    let component_type = first.row(first_x).component_type;
+                    let per_branch: Option<Vec<ElemId>> = def
+                        .branches
+                        .iter()
+                        .map(|&b| match self.names.at(b, ROOT_SCOPE, name) {
+                            NameHit::One(x) => {
+                                let (_, x) = self.stands_for(b, x);
+                                (self.view(b).row(x).component_type == component_type).then_some(x)
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    if let Some(per_branch) = per_branch {
+                        iface.insert(name.to_string(), (component_type, per_branch));
+                    }
+                }
+                // A path a reference uses (`$cc.h.P`): the element it names
+                // in each branch, all of one type.
                 #[allow(
                     clippy::iter_over_hash_type,
                     reason = "each inserts its own path's entry"
@@ -79,6 +108,9 @@ impl Seal<'_> {
                         }
                         continue;
                     }
+                    if path.len() < 2 {
+                        continue;
+                    }
                     let mut component_type = None;
                     let per_branch: Option<Vec<ElemId>> = def
                         .branches
@@ -110,11 +142,47 @@ impl Seal<'_> {
                     }
                     Some(_) => {}
                     None => {
-                        failure = Some(self.not_in_interface(
-                            ChoiceId::from_index(cid),
-                            name,
-                            empty_branch,
-                        ));
+                        let error =
+                            self.not_in_interface(ChoiceId::from_index(cid), name, empty_branch);
+                        // At a reference that uses the name, when one is
+                        // written: the error is the reference's, and the
+                        // choice shows what it shows (CHOICES-1.5,
+                        // DIAGNOSTICS-2.4).
+                        if let Some((mark, node)) = (!empty_branch)
+                            .then(|| self.reference_using(ChoiceId::from_index(cid), name))
+                            .flatten()
+                        {
+                            let error = match error {
+                                Error::NotInInterface {
+                                    choice,
+                                    name,
+                                    reason,
+                                } if !empty_branch && reason.contains(" but a <") => {
+                                    Error::NameTypeChangesWithBranch {
+                                        choice,
+                                        name,
+                                        reason,
+                                        mark,
+                                    }
+                                }
+                                Error::NotInInterface {
+                                    choice,
+                                    name,
+                                    reason,
+                                } => Error::NameMissingInBranch {
+                                    choice,
+                                    name,
+                                    reason,
+                                    mark,
+                                },
+                                other => other,
+                            };
+                            return Err(Failure {
+                                error,
+                                node: Some(node),
+                            });
+                        }
+                        failure = Some(error);
                         break;
                     }
                 }
@@ -131,6 +199,63 @@ impl Seal<'_> {
             self.choice_seals[cid].iface = iface;
         }
         Ok(())
+    }
+
+    /// The element of template `t` that element `x` stands for in a
+    /// branch interface (LISTS-2.4): a `<group>` holding one component
+    /// stands for it, through any number of such groups.
+    fn stands_for(&self, t: TemplateId, mut x: ElemId) -> (TemplateId, ElemId) {
+        loop {
+            let row = self.view(t).row(x);
+            if !(row.component_type.plays(Role::Group) && matches!(row.body, Body::Plain)) {
+                return (t, x);
+            }
+            let mut one = None;
+            for c in &self.templates[t.index()].elems[x.index()].children {
+                match *c {
+                    Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                    Child::Elem(y)
+                        if self.view(t).row(y).component_type.tag() == "setup"
+                            || self.view(t).row(y).node == NodeId::NONE => {}
+                    Child::Elem(y) if one.is_none() => one = Some(y),
+                    _ => return (t, x),
+                }
+            }
+            match one {
+                Some(y) => x = y,
+                None => return (t, x),
+            }
+        }
+    }
+
+    /// Where to report the error of a reference that uses interface name
+    /// `name` of choice `cid`: the first such reference written, marked
+    /// where it is written, and the node to box, the reference itself when
+    /// it is a child of a container, else the element holding it (in an
+    /// attribute, or among the children of a tag that reads a value).
+    fn reference_using(&self, cid: ChoiceId, name: &str) -> Option<(NodeId, NodeId)> {
+        let mark = self.ar.refs.iter().find_map(|r| {
+            let uses = r.steps.iter().any(|s| match s {
+                Step::Iface(c, id) => *c == cid && self.names.path_text(id) == name,
+                _ => false,
+            });
+            (uses && r.node != NodeId::NONE).then_some(r.node)
+        })?;
+        let d = self.dast;
+        for n in 0..d.len() {
+            let el = NodeId::from_index(n);
+            if d.kind(el) != NodeKind::Element {
+                continue;
+            }
+            if d.attrs(el).any(|a| d.attr_children(a).contains(&mark)) {
+                return Some((mark, el));
+            }
+            if d.children(el).contains(&mark) {
+                let container = ComponentType::from_tag(d.str(el)).is_none_or(|ty| ty.container());
+                return Some((mark, if container { mark } else { el }));
+            }
+        }
+        Some((mark, mark))
     }
 
     /// Why `name` is not in a choice's branch interface.

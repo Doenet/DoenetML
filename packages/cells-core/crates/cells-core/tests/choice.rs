@@ -87,10 +87,10 @@ fn a_select_inside_a_repeat_draws_per_iteration_and_keeps_its_draw_across_rebuil
     set(&mut doc, "n", "value", 8.0);
     assert_eq!(&draws(&doc, 8)[..6], &before[..]);
 }
-/// A path whose element is of another type in some branch is no
-/// interface name, said of the path.
+/// A path whose element is of another type in some branch is an error at
+/// the reference (`doenet-e0094`, CHOICES-1.5), said of the path.
 #[test]
-fn a_path_of_two_types_is_not_in_the_interface() {
+fn a_path_of_two_types_is_an_error_at_the_reference() {
     let (code, message) = load_error(
         r#"<boolean name="b">true</boolean>
 <conditionalContent name="cc">
@@ -99,7 +99,7 @@ fn a_path_of_two_types_is_not_in_the_interface() {
 </conditionalContent>
 <number name="x">$cc.h.k</number>"#,
     );
-    assert_eq!(code, "cells-not-in-interface");
+    assert_eq!(code, "doenet-e0094");
     assert!(message.contains("'h.k'"), "{message}");
 }
 

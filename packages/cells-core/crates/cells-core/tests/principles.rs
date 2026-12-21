@@ -1167,3 +1167,26 @@ fn names_1_2_the_nearest_of_two_nested_names_wins() {
     assert_eq!(doc.value("a", "value"), Some(1.0));
     assert_eq!(doc.value("b", "value"), Some(3.0));
 }
+
+/// NAMES-1.3 (#3078, decided on #2880): an index is rounded to an integer,
+/// read live or written as a literal, into a list, a point's coordinates
+/// and a repeat's iterations; one that rounds below 1 names nothing.
+#[test]
+fn names_1_3_an_index_is_rounded() {
+    let mut doc = load(
+        r#"<list name="l">10 20 30</list><mathInput name="i" prefill="2.4"/>
+           <number name="a">$l[$i]</number><number name="b">$l[2.6]</number>
+           <point name="P">(3,4)</point><number name="c">$P.coords[$i]</number>
+           <repeat name="r" for="1 2 3" valueName="v"><number name="n">$v</number></repeat>
+           <number name="d">$r[$i].n</number>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "a", "value"), 20.0);
+    assert_eq!(v(&doc, "b", "value"), 30.0);
+    assert_eq!(v(&doc, "c", "value"), 4.0);
+    assert_eq!(v(&doc, "d", "value"), 2.0);
+    type_into(&mut doc, "i", "1.5");
+    assert_eq!(v(&doc, "a", "value"), 20.0);
+    type_into(&mut doc, "i", "0.4");
+    assert!(v(&doc, "a", "value").is_nan());
+}

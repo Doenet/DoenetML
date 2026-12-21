@@ -4,7 +4,7 @@
 //! ([`refs`](super::refs)) takes by name, and plans nothing: where the walk
 //! would read a prop, an entry or a value, it stops and leaves the rest.
 
-use super::refs::{names_nothing, parse_index};
+use super::refs::{names_nothing, parse_index, rounded_index};
 use crate::api::{AnalysisResolution, FlatPathPart};
 use crate::compile::*;
 
@@ -170,10 +170,10 @@ impl SourceReader<'_> {
                 }
             }
             for (k, index) in part.index.iter().enumerate() {
-                // A literal below 1, or a number that is no integer, can
-                // never name anything (ADR 0041, decision 3).
+                // A literal below 1, rounded (NAMES-1.3), or a number that
+                // is not finite, can never name anything.
                 let text = index.trim();
-                if let Some(n) = parse_index(text.chars()) {
+                if let Some(n) = parse_index(text.chars()).or_else(|| rounded_index(text)) {
                     if n < 1 {
                         return NotFound;
                     }

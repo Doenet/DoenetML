@@ -249,11 +249,8 @@ fn error_cases() {
         "cells-path-too-deep"
     );
     // A bare reference to a composite is refused; to a container it is a
-    // copy of it, as an extend is.
-    assert_eq!(
-        code(r#"<group name="g"><number>1</number></group>$g"#),
-        "cells-uncopyable-type"
-    );
+    // copy of it, as an extend is, and so is one to a group where its
+    // owner shows its children, the document included (REFERENCES-1.2).
     assert_eq!(code(r#"<dataFrame/>"#), "doenet-e0002");
 }
 

@@ -7,7 +7,8 @@ import { Header } from "./_header";
 
 import classNames from "classnames";
 import type { Action } from "@doenet/doenetml-worker";
-import { useAppDispatch } from "../../state/hooks";
+import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { darkModeSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 
 import "./division.css";
@@ -34,6 +35,10 @@ type DivisionData = {
          * The open state.
          */
         open: boolean;
+        /** The heading's color when it is boxed or collapsible, by its
+         * progress (#3350), in the light theme and the dark one. */
+        titleColor?: string;
+        titleColorDarkMode?: string;
     };
 };
 
@@ -87,6 +92,12 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
         codeNumber ? ` ${codeNumber}.` : ""
     }`;
     const boxed = node.data.props.boxed || node.data.props.collapsible;
+    const darkMode = useAppSelector(darkModeSelector);
+    const { titleColor, titleColorDarkMode } = node.data.props;
+    const headingColor =
+        darkMode && titleColorDarkMode != null
+            ? titleColorDarkMode
+            : titleColor;
 
     const title =
         titleElmId != null ? (
@@ -139,6 +150,11 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
                     dispatch(coreActions.dispatchAction(action));
                 }}
                 className="summary"
+                style={
+                    boxed && headingColor
+                        ? { backgroundColor: headingColor }
+                        : undefined
+                }
             >
                 <Header depth={node.data.props.divisionDepth}>
                     <span className="title-prefix">{displayName}</span>{" "}

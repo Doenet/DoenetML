@@ -51,6 +51,9 @@ component! {
         through: Point,
         direction: Point,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { rayClicked: super::point::nothing [Click], rayFocused: super::point::nothing [Focus] }
     params {
         // The endpoint and direction when not given: (0, 0) and (1, 0).
         ENDPOINTX, ENDPOINTY, DIRECTIONX, DIRECTIONY,

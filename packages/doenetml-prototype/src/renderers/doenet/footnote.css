@@ -1,0 +1,11 @@
+.doenet-document {
+    .footnote-marker {
+        @apply p-0 border-0 bg-transparent cursor-pointer;
+        color: var(--whiteBlankLink, var(--mainBlue));
+    }
+    .footnote-text {
+        @apply block p-2 rounded;
+        background-color: var(--revealButtonSurface, var(--canvas));
+        color: var(--canvasText);
+    }
+}

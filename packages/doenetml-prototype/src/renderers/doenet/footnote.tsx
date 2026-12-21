@@ -1,5 +1,6 @@
 import React from "react";
 import { BasicComponent } from "../types";
+import "./footnote.css";
 
 type FootnoteData = {
     props: {
@@ -9,13 +10,31 @@ type FootnoteData = {
     };
 };
 
-/** Footnote: its number, with its text as the tooltip; a star when the
- * core sends no number. */
+/**
+ * Footnote: its number, a button that shows and hides its text below it
+ * (#3350), as `DoenetViewer`'s. The text is announced when it appears
+ * (`aria-live`), and the button says what a press does. A star when the
+ * core sends no number.
+ */
 export const Footnote: BasicComponent<FootnoteData> = ({ node, htmlId }) => {
     const { footnoteTag, text } = node.data.props;
+    const [open, setOpen] = React.useState(false);
     return (
-        <sup className="footnote" id={htmlId} title={text}>
-            [{footnoteTag || "*"}]
-        </sup>
+        <span className="footnote" id={htmlId}>
+            <sup>
+                <button
+                    type="button"
+                    className="footnote-marker"
+                    aria-expanded={open}
+                    title={open ? "Hide footnote" : "Show footnote"}
+                    onClick={() => setOpen((was) => !was)}
+                >
+                    [{footnoteTag || "*"}]
+                </button>
+            </sup>
+            <span aria-live="polite">
+                {open ? <span className="footnote-text">{text}</span> : null}
+            </span>
+        </span>
     );
 };
