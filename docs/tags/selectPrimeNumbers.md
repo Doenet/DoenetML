@@ -207,7 +207,7 @@ variants: [1, 2, 3]
 expect: { shows: "«s» «t» «u» 2, 2, 2 true true true 3 2" }
 expectedFailures:
     cells:
-        ref: "#3011"
+        ref: "#3908"
         reason: "a reload in a variant other than 1 brings back variant 1's draws"
         fails:
             - "after a save and reload (variant 2):"
@@ -289,7 +289,7 @@ steps:
       expect: { shows: "«a» «b»" }
 expectedFailures:
     cells:
-        ref: "#3011"
+        ref: "#3908"
         reason: "a reload in a variant other than 1 brings back variant 1's draws"
         fails:
             - "after step 1 (reload) (variant 2): shows"
@@ -324,8 +324,8 @@ steps:
       expect: { shows: "«b»" }
 expectedFailures:
     cells:
-        ref: "#3011"
-        reason: "a sampler draws from the variant: a new load in the same variant draws the same, and a reload in variant 2 brings back variant 1's draws"
+        ref: "#3011, #3908"
+        reason: "a sampler draws from the variant: a new load in the same variant draws the same (#3011); a reload in variant 2 brings back variant 1's draws (#3908)"
         fails:
             - "after step 1 (load) (variant 1): shows"
             - "after step 1 (load) (variant 2): shows"
