@@ -16,6 +16,7 @@ import type {
     GeneratedVariant,
     ScoreAndStateReport,
 } from "@doenet/doenetml-worker";
+import type { DiagnosticRecord } from "@doenet/utils";
 
 /** What `DoenetViewer`'s `reportScoreAndStateCallback` receives. */
 export type StateReport = {
@@ -37,6 +38,19 @@ export type HostSettings = {
     documentStructureCallback?: (data: DocumentStructure) => void;
     setIsInErrorState?: (isInErrorState: boolean) => void;
     initializedCallback?: (data: { activityId: string; docId: string }) => void;
+    /** Called after each load with all its diagnostics (`[]` for none)
+     * and the source loaded, and again when an action changes them. */
+    setDiagnosticsCallback?: (
+        diagnostics: DiagnosticRecord[],
+        source: string,
+    ) => void;
+    /** Called with `{ activityId, docId }`, at most once a load, when the
+     * load fails, so the document will not be initialized. `Function`,
+     * as `DocViewer` takes it. */
+    coreStartFailedCallback?: Function;
+    /** Called with the document's root element (`.doenet-document`) when
+     * it is mounted. */
+    onInit?: (element: HTMLElement) => void;
 };
 
 /** A host's settings before `DoenetML` gives its own: its defaults. */

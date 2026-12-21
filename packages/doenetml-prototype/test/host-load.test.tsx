@@ -3,8 +3,9 @@
  * What the prototype loads for a host, and what it tells the host of the
  * load: `PageViewer` reloads for a new attempt or locale but not for a new
  * `initialState` alone, as `DoenetViewer` does; and with the real cells
- * worker, `generatedVariantCallback` is called only when the core reports
- * the variant it loaded as (the README's host-API table).
+ * worker, `generatedVariantCallback` is called with the variant the load
+ * chose, its picks too where the core reports them (the README's host-API
+ * table).
  */
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
@@ -58,6 +59,8 @@ function fakeWorker() {
             errors: [],
         })),
         generatedVariant: vi.fn(async () => null),
+        variant: vi.fn(async () => null),
+        diagnostics: vi.fn(async () => []),
         documentStructure: vi.fn(async () => null),
         setCoreType: vi.fn(),
     };
@@ -185,18 +188,34 @@ describe("the variant a host gets from the cells core", () => {
     });
 
     // The README's `generatedVariantCallback` row.
-    it("does not call generatedVariantCallback when the core reports no variant", async () => {
-        // A load that names no variant loads the first, as every consumer
-        // of the core API does (ADR 0120, drift 3), so it reports one.
+    it("hands the host the variant's index and name when the core reports no picks", async () => {
+        // The cells core does not report what the variant components of
+        // these documents picked (ADR 0085), so `generatedVariant()` is
+        // `null`; the host still gets the variant the load chose, without
+        // its `subvariants`.
         for (const [source, index] of [
-            [`<problem><p>x</p></problem>${SELECT}`, 2],
+            [
+                `<section><selectFromSequence name="n" from="1" to="3"/><p>$n</p></section>`,
+                2,
+            ],
+            [`<problem><p>x</p></problem>${SELECT}`, 3],
             [
                 `<repeatForSequence length="2"><p>x</p></repeatForSequence>${SELECT}`,
                 2,
             ],
         ] as const) {
             const host = await loadWithCells(source, index);
-            expect(host.generatedVariantCallback).not.toHaveBeenCalled();
+            expect(host.generatedVariantCallback).toHaveBeenCalledTimes(1);
+            const reported = host.generatedVariantCallback.mock.calls[0][0];
+            expect(reported).toEqual({
+                variantInfo: {
+                    index,
+                    name: ["a", "b", "c"][index - 1],
+                },
+                allPossibleVariants: ["a", "b", "c"],
+                activityId: "act",
+                docId: "doc",
+            });
             // The structure and the load are still reported.
             expect(host.documentStructureCallback).toHaveBeenCalledTimes(1);
             expect(host.initializedCallback).toHaveBeenCalledTimes(1);

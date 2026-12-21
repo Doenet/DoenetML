@@ -5,16 +5,28 @@ import {
 } from "@doenet/parser";
 import { createLoggingAsyncThunk } from "../../hooks";
 import { _dastReducerActions } from "./slice";
-import { coreThunks, enterErrorState, leaveErrorState } from "../core/thunks";
+import { coreThunks, failLoad, leaveErrorState } from "../core/thunks";
 import type { Attempt } from "../core/thunks";
 import { DoenetMLFlags } from "../../../DoenetML";
-import { _coreReducerActions } from "../core";
+import { selfSelector as coreSelector } from "../core";
+import { isStaleLoad } from "../../instance";
 import { initMathWasm } from "math-expressions";
 
 export const dastThunks = {
     setSource: createLoggingAsyncThunk(
         "dast/setSource",
-        async (source: string, { dispatch, extra: instance }) => {
+        async (
+            {
+                source,
+                generation,
+            }: {
+                source: string;
+                /** The load's (`DoenetInstance.loadGeneration`). */
+                generation?: number;
+            },
+            { dispatch, extra: instance },
+        ) => {
+            if (isStaleLoad(instance, generation)) return;
             dispatch(_dastReducerActions._setSource(source));
 
             // `@doenet/math` cannot compile its WASM core synchronously on the
@@ -43,16 +55,18 @@ export const dastThunks = {
 
             const worker = instance.worker;
             if (worker == null) {
+                failLoad(dispatch, instance, generation);
                 throw new Error("No worker loaded");
             }
 
             await mathWasmReady;
+            if (isStaleLoad(instance, generation)) return;
 
             try {
                 await worker.setSource({ source, dast: newDast });
             } catch (e) {
                 console.error("Error when setting source in Core.", e);
-                enterErrorState(dispatch, instance);
+                failLoad(dispatch, instance, generation);
             }
         },
     ),
@@ -70,10 +84,22 @@ export const dastThunks = {
             },
             { dispatch, getState, extra: instance },
         ) => {
+            // A load started after this one makes this one stale: it calls
+            // the worker no more, and what it gets back is dropped
+            // (`DoenetInstance.loadGeneration`).
+            const generation = ++instance.loadGeneration;
+            instance.diagnosticsSent = undefined;
             leaveErrorState(dispatch, getState(), instance);
-            await dispatch(dastThunks.setSource(source));
-            await dispatch(coreThunks.setFlags({ flags, attempt }));
-            await dispatch(coreThunks.retrieveDast());
+            // Each step stops the load when it fails, or when another load
+            // has started.
+            const goOn = () =>
+                !isStaleLoad(instance, generation) &&
+                !coreSelector(getState()).inErrorState;
+            await dispatch(dastThunks.setSource({ source, generation }));
+            if (!goOn()) return;
+            await dispatch(coreThunks.setFlags({ flags, attempt, generation }));
+            if (!goOn()) return;
+            await dispatch(coreThunks.retrieveDast({ generation }));
         },
     ),
 };

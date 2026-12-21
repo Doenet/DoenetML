@@ -23,6 +23,7 @@ import { coreThunks } from "../src/state/redux-slices/core/thunks";
 import { _coreReducerActions } from "../src/state/redux-slices/core";
 import { defaultFlags } from "../src/DoenetML";
 import { dastActions } from "../src/state/redux-slices/dast";
+import { doenetGlobalConfig } from "../src/global-config";
 
 const HOST: HostSettings = {
     activityId: "act",
@@ -296,5 +297,182 @@ describe("the prototype's host API", () => {
         await load(1);
         expect(setIsInErrorState.mock.calls).toEqual([[true]]);
         expect(store.getState().core.inErrorState).toBe(true);
+    });
+
+    it("tells the host once a load when the load fails (coreStartFailedCallback)", async () => {
+        const fail = { setSource: false, returnDast: true };
+        failingWorker(fail);
+        const coreStartFailedCallback = vi.fn();
+        const initializedCallback = vi.fn();
+        store.instance.host = {
+            ...HOST,
+            coreStartFailedCallback,
+            initializedCallback,
+        };
+
+        await load(1);
+        expect(coreStartFailedCallback.mock.calls).toEqual([
+            [{ activityId: "act", docId: "doc" }],
+        ]);
+        expect(initializedCallback).not.toHaveBeenCalled();
+
+        // Another load that fails is another report; one that loads is not.
+        fail.setSource = true;
+        await load(2);
+        expect(coreStartFailedCallback).toHaveBeenCalledTimes(2);
+        fail.setSource = false;
+        fail.returnDast = false;
+        await load(3);
+        expect(coreStartFailedCallback).toHaveBeenCalledTimes(2);
+        expect(initializedCallback).toHaveBeenCalledTimes(1);
+    });
+
+    it("tells the host when the worker cannot be created", async () => {
+        const url = doenetGlobalConfig.doenetCellsWorkerUrl;
+        doenetGlobalConfig.doenetCellsWorkerUrl = null;
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const coreStartFailedCallback = vi.fn();
+        const setIsInErrorState = vi.fn();
+        store.instance.host = {
+            ...HOST,
+            coreStartFailedCallback,
+            setIsInErrorState,
+        };
+        try {
+            await load(1);
+        } finally {
+            doenetGlobalConfig.doenetCellsWorkerUrl = url;
+        }
+        expect(setIsInErrorState.mock.calls).toEqual([[true]]);
+        expect(coreStartFailedCallback.mock.calls).toEqual([
+            [{ activityId: "act", docId: "doc" }],
+        ]);
+    });
+
+    it("hands the host the diagnostics after a load, and after an action that changes them", async () => {
+        const loaded = [
+            {
+                type: "warning",
+                level: 1,
+                message: "careful",
+                position: {
+                    start: { line: 1, column: 1, offset: 0 },
+                    end: { line: 1, column: 9, offset: 8 },
+                },
+            },
+        ];
+        let now: unknown[] = loaded;
+        const worker = {
+            setSource: vi.fn(async () => {}),
+            initialize: vi.fn(async () => {}),
+            setStateReporter: vi.fn(),
+            setEventSender: vi.fn(),
+            setSolutionViewRequester: vi.fn(),
+            returnDast: vi.fn(async () => ({
+                type: "root",
+                children: [],
+                elements: [],
+                warnings: [],
+                diagnostics: loaded,
+            })),
+            dispatchAction: vi.fn(async () => ({ payload: {} })),
+            diagnostics: vi.fn(async () => now),
+            generatedVariant: vi.fn(async () => null),
+            variant: vi.fn(async () => null),
+            documentStructure: vi.fn(async () => null),
+            setCoreType: vi.fn(),
+        };
+        store.instance.worker = worker as any;
+        const setDiagnosticsCallback = vi.fn();
+        store.instance.host = { ...HOST, setDiagnosticsCallback };
+
+        await load(1);
+        expect(setDiagnosticsCallback.mock.calls).toEqual([
+            [loaded, "<p>a</p>"],
+        ]);
+
+        const action = {
+            component: "textInput",
+            actionName: "updateImmediateValue",
+            componentIdx: 1,
+        };
+        // An action that leaves them as they were: no call.
+        await store.dispatch(coreThunks.dispatchAction(action));
+        expect(setDiagnosticsCallback).toHaveBeenCalledTimes(1);
+        // One that clears them: the empty list.
+        now = [];
+        await store.dispatch(coreThunks.dispatchAction(action));
+        expect(setDiagnosticsCallback.mock.calls[1]).toEqual([[], "<p>a</p>"]);
+        expect(setDiagnosticsCallback).toHaveBeenCalledTimes(2);
+    });
+
+    it("drops what a load another has overtaken reports", async () => {
+        // The first load's `returnDast` waits until the second has loaded.
+        let finishFirst = () => {};
+        const firstDone = new Promise<void>((done) => {
+            finishFirst = done;
+        });
+        const dast = (text: string) => ({
+            type: "root",
+            children: [0],
+            elements: [
+                {
+                    type: "element",
+                    name: "p",
+                    attributes: {},
+                    children: [text],
+                    data: { id: 0 },
+                },
+            ],
+            warnings: [],
+            diagnostics: [],
+        });
+        const worker = {
+            setSource: vi.fn(async () => {}),
+            initialize: vi.fn(async () => {}),
+            setStateReporter: vi.fn(),
+            setEventSender: vi.fn(),
+            setSolutionViewRequester: vi.fn(),
+            returnDast: vi
+                .fn()
+                .mockImplementationOnce(async () => {
+                    await firstDone;
+                    return dast("first");
+                })
+                .mockImplementationOnce(async () => dast("second")),
+            generatedVariant: vi.fn(async () => null),
+            variant: vi.fn(async () => null),
+            documentStructure: vi.fn(async () => null),
+            setCoreType: vi.fn(),
+        };
+        store.instance.worker = worker as any;
+        const setDiagnosticsCallback = vi.fn();
+        const initializedCallback = vi.fn();
+        store.instance.host = {
+            ...HOST,
+            setDiagnosticsCallback,
+            initializedCallback,
+        };
+        const loadSource = (source: string) =>
+            store.dispatch(
+                dastActions.setSourceAndStartWorker({
+                    source,
+                    flags: defaultFlags,
+                }),
+            );
+
+        const first = loadSource("<p>first</p>");
+        await vi.waitFor(() => expect(worker.returnDast).toHaveBeenCalled());
+        await loadSource("<p>second</p>");
+        finishFirst();
+        await first;
+
+        expect(
+            (store.getState().dast.flatDastRoot.elements[0] as any).children,
+        ).toEqual(["second"]);
+        expect(setDiagnosticsCallback.mock.calls).toEqual([
+            [[], "<p>second</p>"],
+        ]);
+        expect(initializedCallback).toHaveBeenCalledTimes(1);
     });
 });

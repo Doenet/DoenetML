@@ -197,3 +197,73 @@ describe("two documents on one page", () => {
         ]);
     });
 });
+
+describe("what the editor's viewer is handed", () => {
+    /** Show `doenetML` in a `DoenetML` with `props`, until it has loaded. */
+    async function show(doenetML: string, props: Record<string, unknown>) {
+        const container = document.createElement("div");
+        const root = createRoot(container);
+        const initializedCallback = vi.fn();
+        await act(async () => {
+            root.render(
+                <DoenetML
+                    doenetML={doenetML}
+                    requestedVariantIndex={1}
+                    initializedCallback={initializedCallback}
+                    {...props}
+                />,
+            );
+        });
+        await vi.waitFor(() => expect(initializedCallback).toHaveBeenCalled(), {
+            timeout: 10000,
+        });
+        return { container, unmount: () => act(async () => root.unmount()) };
+    }
+
+    it("hands the host each load's diagnostics, with their positions, and [] for none", async () => {
+        const setDiagnosticsCallback = vi.fn();
+        const source = `<p>a</p>\n<notAComponent />`;
+        const shown = await show(source, { setDiagnosticsCallback });
+        try {
+            expect(setDiagnosticsCallback).toHaveBeenCalledTimes(1);
+            const [diagnostics, given] = setDiagnosticsCallback.mock.calls[0];
+            expect(given).toBe(source);
+            const found = diagnostics.find((d: any) =>
+                /notAComponent/.test(d.message),
+            );
+            expect(found).toMatchObject({
+                type: "error",
+                position: {
+                    start: { line: 2, column: expect.any(Number) },
+                    end: { line: 2 },
+                },
+            });
+            expect(found.position.start.offset).toBeGreaterThanOrEqual(9);
+        } finally {
+            await shown.unmount();
+        }
+
+        const clean = vi.fn();
+        const cleanShown = await show("<p>clean</p>", {
+            setDiagnosticsCallback: clean,
+        });
+        try {
+            expect(clean.mock.calls).toEqual([[[], "<p>clean</p>"]]);
+        } finally {
+            await cleanShown.unmount();
+        }
+    });
+
+    it("calls onInit with the document's root element", async () => {
+        const onInit = vi.fn();
+        const shown = await show("<p>root</p>", { onInit });
+        try {
+            expect(onInit).toHaveBeenCalledTimes(1);
+            const element = onInit.mock.calls[0][0] as HTMLElement;
+            expect(element.classList.contains("doenet-document")).toBe(true);
+            expect(shown.container.contains(element)).toBe(true);
+        } finally {
+            await shown.unmount();
+        }
+    });
+});

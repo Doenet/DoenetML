@@ -3,12 +3,15 @@ import { createLoggingAsyncThunk } from "../../hooks";
 import type {
     CoreAction,
     DoenetCoreWorker,
+    GeneratedVariant,
     ScoreAndStateReport,
 } from "@doenet/doenetml-worker";
 import type { LocaleData } from "@doenet/i18n";
+import type { DiagnosticRecord } from "@doenet/utils";
 import { doenetGlobalConfig } from "../../../global-config";
 import type { RootState } from "../../store";
 import type { CoreWorker, DoenetInstance } from "../../instance";
+import { isStaleLoad } from "../../instance";
 import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
@@ -38,6 +41,29 @@ export function enterErrorState(
 ) {
     dispatch(_coreReducerActions._setInErrorState(true));
     instance.host.setIsInErrorState?.(true);
+}
+
+/**
+ * A load failed: unless another load has overtaken it, mark the core as
+ * failed, and tell the host, as `DoenetViewer` does, that this load will
+ * not be initialized (`coreStartFailedCallback`), once a load. That is
+ * whatever failed: the worker could not be created, or would not take the
+ * source, the flags or the document. `DoenetViewer` reports a document its
+ * core cannot load the same way, since a host that waits for each
+ * document to start (`@doenet/standalone`'s boot slots) waits for either
+ * `initializedCallback` or this.
+ */
+export function failLoad(
+    dispatch: (action: unknown) => unknown,
+    instance: DoenetInstance,
+    generation?: number,
+) {
+    if (isStaleLoad(instance, generation)) return;
+    enterErrorState(dispatch, instance);
+    if (instance.startFailureReportedFor === instance.loadGeneration) return;
+    instance.startFailureReportedFor = instance.loadGeneration;
+    const { activityId, docId } = instance.host;
+    instance.host.coreStartFailedCallback?.({ activityId, docId });
 }
 
 /** Clear a failure as a reload starts, and tell the host, as `DoenetViewer`
@@ -106,15 +132,24 @@ export const coreThunks = {
             {
                 flags,
                 attempt = {},
-            }: { flags: DoenetMLFlags; attempt?: Attempt },
+                generation,
+            }: {
+                flags: DoenetMLFlags;
+                attempt?: Attempt;
+                /** The load's (`DoenetInstance.loadGeneration`). */
+                generation?: number;
+            },
             { dispatch, extra: instance },
         ) => {
+            if (isStaleLoad(instance, generation)) return;
             dispatch(_coreReducerActions._setFlags(flags));
 
             await dispatch(coreThunks._loadWorker());
+            if (isStaleLoad(instance, generation)) return;
 
             const worker = instance.worker;
             if (worker == null) {
+                failLoad(dispatch, instance, generation);
                 throw new Error("No worker loaded");
             }
 
@@ -136,65 +171,114 @@ export const coreThunks = {
                     ),
                 );
             } catch (e) {
-                enterErrorState(dispatch, instance);
+                failLoad(dispatch, instance, generation);
                 console.warn("Error while setting flags", e);
             }
         },
     ),
 
     /**
-     * Launch the DoenetCore webworker with the given source string and DAST tree.
+     * Load the document the worker was given and show it, then tell the
+     * host (`_reportLoad`). Nothing of a load another has overtaken is
+     * shown or reported.
      */
     retrieveDast: createLoggingAsyncThunk(
         "core/retrieveDast",
-        async (_, { dispatch, getState, extra: instance }) => {
+        async (
+            arg: { generation?: number } | void,
+            { dispatch, getState, extra: instance },
+        ) => {
+            const generation = (arg as { generation?: number } | undefined)
+                ?.generation;
             let { flags } = selfSelector(getState());
 
             if (!flags) {
-                await dispatch(coreThunks.setFlags({ flags: defaultFlags }));
+                await dispatch(
+                    coreThunks.setFlags({ flags: defaultFlags, generation }),
+                );
                 flags = defaultFlags;
             }
+            if (isStaleLoad(instance, generation)) return;
 
             const worker = instance.worker;
             if (worker == null) {
+                failLoad(dispatch, instance, generation);
                 throw new Error("No worker loaded");
             }
 
+            let flatDast;
             try {
-                const flatDast = await worker.returnDast();
-                dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
+                flatDast = await worker.returnDast();
             } catch (e) {
-                enterErrorState(dispatch, instance);
-                console.warn("Error while retrieving DAST", e);
+                failLoad(dispatch, instance, generation);
+                if (!isStaleLoad(instance, generation)) {
+                    console.warn("Error while retrieving DAST", e);
+                }
                 return;
             }
-            await dispatch(coreThunks._reportLoad());
+            if (isStaleLoad(instance, generation)) return;
+            dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
+            await dispatch(
+                coreThunks._reportLoad({
+                    diagnostics: flatDast.diagnostics ?? [],
+                    source: getState().dast.source,
+                    generation,
+                }),
+            );
         },
     ),
     /**
-     * Hand the host what the load reported, as `DoenetViewer` does: the
-     * variant it loaded as, its structure, and that it is ready.
+     * Hand the host what the load reported, as `DoenetViewer` does: its
+     * diagnostics, with the source they are of, its structure, the variant
+     * it loaded as, and that it is ready.
      */
     _reportLoad: createLoggingAsyncThunk(
         "core/reportLoad",
-        async (_: void, { extra: instance }) => {
+        async (
+            {
+                diagnostics = [],
+                source,
+                generation,
+            }: {
+                diagnostics?: DiagnosticRecord[];
+                /** The source loaded; the store's, when not given. */
+                source?: string;
+                generation?: number;
+            } = {},
+            { getState, extra: instance },
+        ) => {
             const worker = instance.worker;
-            if (worker == null) {
+            if (worker == null || isStaleLoad(instance, generation)) {
                 return;
             }
             const host = instance.host;
+            const loadedSource = source ?? getState().dast.source;
+            // Always, `[]` too: the editor replaces its list with each call,
+            // and shows its summary once it has had one.
+            instance.diagnosticsSent = {
+                json: JSON.stringify(diagnostics),
+                source: loadedSource,
+            };
+            try {
+                host.setDiagnosticsCallback?.(diagnostics, loadedSource);
+            } catch (e) {
+                console.warn("Error in the host's setDiagnosticsCallback", e);
+            }
             try {
                 if (host.documentStructureCallback) {
                     const structure = await worker.documentStructure();
+                    if (isStaleLoad(instance, generation)) return;
                     if (structure) host.documentStructureCallback(structure);
                 }
                 if (host.generatedVariantCallback) {
-                    const variant = await worker.generatedVariant();
+                    const variant = await loadedVariant(worker, host);
+                    if (isStaleLoad(instance, generation)) return;
                     if (variant) host.generatedVariantCallback(variant);
                 }
             } catch (e) {
                 console.warn("Error while reporting the load to the host", e);
             }
+            if (isStaleLoad(instance, generation)) return;
             host.initializedCallback?.({
                 activityId: host.activityId,
                 docId: host.docId,
@@ -218,7 +302,67 @@ export const coreThunks = {
             } catch (e) {
                 enterErrorState(dispatch, instance);
                 console.warn("Error while dispatching action", e);
+                return;
             }
+            await refreshDiagnostics(instance, worker);
         },
     ),
 };
+
+/**
+ * The variant the load chose, for `generatedVariantCallback`. The worker's
+ * `generatedVariant` is `null` for a document whose variant components the
+ * cells core does not report the picks of yet: one holding a section or
+ * problem, a group, a repeat, a `<conditionalContent>`, a `<choiceInput>`
+ * or a random number (ADR 0085 in `packages/cells-core/docs/adr/`). Then
+ * the host still gets the variant's index and name and every variant,
+ * which is all the editor's variant picker reads; `variantInfo` lacks the
+ * `subvariants` that `DoenetViewer` reports, since the core does not say
+ * what each component picked. `null` for a load at a seed.
+ */
+async function loadedVariant(
+    worker: CoreWorker,
+    host: DoenetInstance["host"],
+): Promise<GeneratedVariant | null> {
+    const generated = await worker.generatedVariant();
+    if (generated) return generated;
+    const variant = await worker.variant();
+    if (!variant) return null;
+    return {
+        variantInfo: { index: variant.index, name: variant.name },
+        allPossibleVariants: variant.allPossibleVariants,
+        activityId: host.activityId,
+        docId: host.docId,
+    };
+}
+
+/**
+ * After an action, hand the host the document's diagnostics again if they
+ * changed: a tick can add some (a rebuild it refused, an `<updateValue>`
+ * warning) or clear them, which the load's flat DAST does not show. Only
+ * for a host that takes them, after a load has reported its own.
+ */
+async function refreshDiagnostics(
+    instance: DoenetInstance,
+    worker: CoreWorker,
+) {
+    if (!instance.host.setDiagnosticsCallback || !instance.diagnosticsSent) {
+        return;
+    }
+    const generation = instance.loadGeneration;
+    let diagnostics: DiagnosticRecord[];
+    try {
+        diagnostics = await worker.diagnostics();
+    } catch (e) {
+        console.warn("Error while reading the diagnostics", e);
+        return;
+    }
+    // The worker answers in order, so these are at least as new as any
+    // sent since they were asked for.
+    const sent = instance.diagnosticsSent;
+    if (isStaleLoad(instance, generation) || !sent) return;
+    const json = JSON.stringify(diagnostics);
+    if (json === sent.json) return;
+    instance.diagnosticsSent = { json, source: sent.source };
+    instance.host.setDiagnosticsCallback?.(diagnostics, sent.source);
+}
