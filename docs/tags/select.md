@@ -875,6 +875,55 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: CHOICES-2.10
+# Two options and unique variants: the document's variants 1 and 2 are its two combinations, so
+# they pick differently, with no repeat by chance.
+name: options all written with copy are counted, so the document's two variants pick the two options
+variants: [1]
+doenetML: |
+    <setup><option name="o1"><math>x</math></option><option name="o2"><math>y</math></option></setup>
+    <select name="s"><option copy="$o1"/><option copy="$o2"/></select>
+    <p><boolean>$s = x or $s = y</boolean></p>
+expect: { shows: "«a» true" }
+steps:
+    - { do: load, variant: 2, expect: { shows: "«≠a» true" } }
+expectedFailures:
+    cells:
+        ref: "#3900"
+        reason: "an <option> in a <setup> is an unknown tag and <option copy> is refused, so the select picks nothing"
+        fails:
+            - "shows"
+            - 'unexpected error doenet-e0002 at "<option name=\"o1\"><math>x</math></option>"'
+            - 'unexpected error doenet-e0002 at "<option name=\"o2\"><math>y</math></option>"'
+            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
+            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o2\"/>"'
+            - 'unexpected error cells-bad-math at "<boolean>$s = x or $s = y</boolean>"'
+```
+
+```yaml case
+principle: CHOICES-2.10
+# Two options and unique variants: the document's variants 1 and 2 are its two combinations, so
+# they pick differently, with no repeat by chance.
+name: an option written with copy beside a written one is counted, so the document's two variants pick the two options
+variants: [1]
+doenetML: |
+    <setup><option name="o1"><math>x</math></option></setup>
+    <select name="s"><option copy="$o1"/><option><math>y</math></option></select>
+    <p><boolean>$s = x or $s = y</boolean></p>
+expect: { shows: "«a» true" }
+steps:
+    - { do: load, variant: 2, expect: { shows: "«≠a» true" } }
+expectedFailures:
+    cells:
+        ref: "#3900"
+        reason: "an <option> in a <setup> is an unknown tag and <option copy> is refused; in variant 2 the document does not load"
+        fails:
+            - 'unexpected error doenet-e0002 at "<option name=\"o1\"><math>x</math></option>"'
+            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
+            - "after step 1 (load) (variant 1): Error: a build after the load found an error the load did not report"
+```
+
+```yaml case
 name: options copied from another select's options
 variants: [1, 2, 3]
 doenetML: |
