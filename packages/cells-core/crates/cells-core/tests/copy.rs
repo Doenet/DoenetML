@@ -3,7 +3,7 @@
 //! starting from x's state.
 
 mod common;
-use common::{move_point, set, v};
+use common::{move_point, set, type_into, v};
 
 use cells_core::DiagnosticKind;
 use cells_core::testing::test_utils::{load, load_with_seed};
@@ -686,4 +686,19 @@ fn a_copy_of_an_extended_container_takes_the_chains_attributes() {
             "{kind}"
         );
     }
+}
+
+/// A list input bound by its content to one math sees a list of one
+/// entry (INTERACTION-1.7): typing two entries snaps back.
+#[test]
+fn a_list_input_bound_by_its_content_to_one_math_sees_one_entry() {
+    let mut doc = load(
+        r#"<math name="m">x</math><mathInput name="mi" list><label>l</label>$m</mathInput>
+<p>$m</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "mi", "y");
+    let y = doc.value("m", "expr").unwrap();
+    type_into(&mut doc, "mi", "y,z");
+    assert_eq!(doc.value("m", "expr").unwrap(), y);
 }

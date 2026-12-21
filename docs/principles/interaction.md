@@ -1331,11 +1331,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3610"
-        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
+        reason: "<mathInput list> bound by its content writes each entry, and keeps the list's count: typing a third entry snaps back"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1351,14 +1350,6 @@ steps:
       name: mi
       value: 7,8,9
       expect: { shows: "5 6 5, 6 [5, 6]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -1376,14 +1367,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -1557,12 +1540,6 @@ steps:
       name: mi
       value: y,z
       expect: { shows: "y [y]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "typing two entries makes the math a list of two"
-        fails:
-            - "after step 2 (typeMath): shows"
 ```
 
 ### INTERACTION-1.6: a change never changes an object's dimension

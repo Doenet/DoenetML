@@ -150,13 +150,6 @@ steps:
     - do: click
       name: free
       expect: { shows: "[graph] 0 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the click on the fixed point triggers the updateValue: 1"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case

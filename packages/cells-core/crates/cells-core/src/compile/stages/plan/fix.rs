@@ -168,7 +168,7 @@ impl<'a> Planning<'a> {
     fn plan_hold_flag(&mut self, t: TemplateId, e: ElemId, k: usize, pi: usize) -> Result<Source> {
         let name = HOLD_PROPS[k];
         let row = self.rd.own_row(t, e);
-        let (node, extend, cloned) = (row.node, row.extend, row.cloned);
+        let (node, extend, cloned, copy) = (row.node, row.extend, row.cloned, row.copy);
         if node != NodeId::NONE
             && let Some(attr) = self.rd.dast.attr(node, name)
         {
@@ -204,6 +204,21 @@ impl<'a> Planning<'a> {
             _ if !is_absent(&given) => Some(given),
             Some(p) => self.referent_flag(t, p, name)?,
             None => None,
+        };
+        // A copy is a new component with a flag of its own (ATTRIBUTES-2.4):
+        // what its source writes, a literal or a reference that stays live
+        // (LISTS-1.4), else a value of its own, which a copy with state
+        // starts at the source's.
+        let of_referent = match (of_referent, referent) {
+            (Some(Source::Flow(Flow::Alias(arg))), Some(p))
+                if copy.unlinked() && !self.referent_writes(t, p, name) =>
+            {
+                Some(match copy {
+                    CopyKind::CopyWithState => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg))),
+                    _ => Source::given(0.0),
+                })
+            }
+            (other, _) => other,
         };
         Ok(match (around, of_referent) {
             (Some(c), None) => c,
@@ -261,6 +276,21 @@ impl<'a> Planning<'a> {
         };
         self.ar.ref_mut(holder).prop = Some(named);
         Ok(Some(Source::reference(holder)))
+    }
+
+    /// Whether the element reference `p` names writes attribute `name`
+    /// itself; an entry, an item or a pick (`$c[1]`) is read through what
+    /// it names, as a list's entries are, so it counts as written.
+    fn referent_writes(&self, t: TemplateId, p: RefId, name: &str) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.steps.iter().any(|s| matches!(s, Step::Item(..))) {
+            return true;
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return true;
+        };
+        let node = self.rd.referent_row(rt, re).node;
+        node == NodeId::NONE || self.rd.dast.attr(node, name).is_some()
     }
 
     /// Flag `k` of element `e` of template `t` when the source decides it

@@ -316,14 +316,6 @@ steps:
     - do: click
       name: a
       expect: { shows: "[true] 24" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the action in the case not shown still fires: 23, not 13"
-        fails:
-            - "after step 3 (click): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 5 (click): shows"
 ```
 
 ```yaml case
