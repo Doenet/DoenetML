@@ -897,6 +897,40 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<repeat for=\"$g\"'
 ```
 
+```yaml case
+principle: CHOICES-1.5
+name: a name after the value that an item of a shuffle lacks is an error at load
+doenetML: <setup><shuffle name="sh"><group><point name="P">(1,0)</point><text>z</text></group><group><text name="Q">y</text><text>z</text></group></shuffle></setup><repeat for="$sh" valueName="d"><p>$d.P</p></repeat>
+expect:
+    shows: "⟦e0093⟧ ⟦e0093⟧"
+    diagnostics:
+        - { level: error, marks: $d.P, code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: "#3825"
+        reason: "a shuffle of groups is cells-no-default-prop, and a for of a shuffle cells-unsupported: error boxes, none at $d.P"
+        fails:
+            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$sh\"'
+```
+
+```yaml case
+principle: CHOICES-1.5
+name: a name after the value that a later item lacks is an error after the iterations of a repeat of one group too
+doenetML: <setup><repeat name="t" for="1 2" valueName="k"><group><point name="P">($k,0)</point><text>z</text></group></repeat><group name="b"><text name="Q">y</text><text>z</text></group></setup><repeat for="$t $b" valueName="d"><p>$d.P</p></repeat>
+expect:
+    shows: "⟦e0093⟧ ⟦e0093⟧ ⟦e0093⟧"
+    diagnostics:
+        - { level: error, marks: $d.P, code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: "#3825"
+        reason: "a for of several references is cells-unsupported: one error box at the repeat, none at $d.P"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$t $b\"'
+```
+
 ---
 
 ## Tier 3

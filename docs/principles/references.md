@@ -1793,6 +1793,28 @@ steps:
               - { ref: $g2.P.coords, value: "(-5,6)" }
 ```
 
+```yaml case
+name: an extend of a container holding a repeat shares its iterations' state
+doenetML: <p name="p"><repeatForSequence name="r" from="1" to="3"><math>x</math></repeatForSequence></p><p name="q" extend="$p" /><mathInput name="mi" bindValueTo="$q.r[3]" />
+expect: { shows: "x, x, x x, x, x [x]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "30"
+      expect: { shows: "x, x, 30 x, x, 30 [30]" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type, and $q.r[3] cells-unknown-prop: error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "<p name=\"q\" extend=\"$p\" />"'
+            - 'after the load: unexpected error cells-unknown-prop at "$q.r[3]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"q\"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$q.r[3]"'
+```
+
 ---
 
 ## Making another tag
@@ -2278,28 +2300,6 @@ steps:
     - do: click
       name: Q
       expect: { shows: "[graph] 1" }
-```
-
-```yaml case
-name: an extend of a container holding a repeat shares its iterations' state
-doenetML: <p name="p"><repeatForSequence name="r" from="1" to="3"><math>x</math></repeatForSequence></p><p name="q" extend="$p" /><mathInput name="mi" bindValueTo="$q.r[3]" />
-expect: { shows: "x, x, x x, x, x [x]" }
-steps:
-    - do: typeMath
-      name: mi
-      value: "30"
-      expect: { shows: "x, x, 30 x, x, 30 [30]" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type, and $q.r[3] cells-unknown-prop: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<p name=\"q\" extend=\"$p\" />"'
-            - 'after the load: unexpected error cells-unknown-prop at "$q.r[3]"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"q\"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$q.r[3]"'
 ```
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value

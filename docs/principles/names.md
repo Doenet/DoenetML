@@ -558,6 +558,13 @@ expectedFailures:
             - "after a save and reload: it saves"
 ```
 
+```yaml case
+name: a path walks through a group into a repeat's iteration
+principle: REPEATS-1.2
+doenetML: <group name="g"><repeatForSequence name="r" from="1" to="3" valueName="v"><number name="n">$v^2</number></repeatForSequence></group><p>$g.r[2].n</p>
+expect: { shows: "1, 4, 9 4" }
+```
+
 ---
 
 ## Names in copies and other documents
