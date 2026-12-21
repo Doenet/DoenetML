@@ -219,7 +219,8 @@ fn number_line(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             add_ind += 1;
         }
         points.push(json!({ "value": value, "inSubset": in_point }));
-        shown_intervals.push(json!({ "left": num(last_end), "right": num(value), "inSubset": in_subset }));
+        shown_intervals
+            .push(json!({ "left": num(last_end), "right": num(value), "inSubset": in_subset }));
         last_end = value;
         if in_subset {
             interval_ind += 1;
