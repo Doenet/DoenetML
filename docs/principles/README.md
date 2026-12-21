@@ -562,13 +562,51 @@ An `expect` has any of:
       when it has a label, `labelColor` and `labelColorDarkMode`, the label's text color (the
       line's color with `applyStyleToLabel`).
 
+  A line, a line segment, a ray, a circle, a polygon and a polyline each have `kind`, `label`,
+  `labelHasLatex` and `movable` (whether a reader can drag it whole: not when `draggable="false"`,
+  `fixLocation` or `fixed` holds it), and a `style`: its line's, as a vector's (`lineColor`,
+  `lineColorDarkMode`, `lineWidth`, `lineStyle`, `lineOpacity`, and `labelColor` and
+  `labelColorDarkMode` when it has a label), and, for a circle or a polygon that is filled, its
+  fill's (`fillColor`, `fillColorDarkMode`, `fillOpacity`; a fill named for one that isn't filled
+  fails the check, saying so). Then each its own fields:
+    - A `<line>`'s, `kind: line`: `points`, the two points it is drawn through, as the core
+      sends them (a list of points, each a list of numbers); `labelPosition` along it, `center` by
+      default. A line written as an equation is drawn through points a core picks: check its
+      `equation`, not its `points`.
+    - A `<lineSegment>`'s, `kind: lineSegment`: `endpoints`; `labelPosition`, as a line's;
+      `endpointsMovable`, whether a reader can drag an end alone: not when
+      `endpointsDraggable="false"`, `fixLocation` or `fixed` holds it.
+    - A `<ray>`'s, `kind: ray`: `endpoint`, and `through`, a point it passes through beyond its
+      endpoint (its endpoint plus its `direction`, when it is written so); `labelPosition`, as a
+      line's.
+    - A `<circle>`'s, `kind: circle`: `center`, `radius` (a number, `null` for one that isn't), and
+      `filled`. It has no `labelPosition`: its renderer reads none.
+    - A `<polygon>`'s, and a `<triangle>`'s, a `<rectangle>`'s and a `<regularPolygon>`'s (each
+      its own `kind`, drawn by the polygon's renderer): `vertices`, `filled`, and
+      `verticesMovable`, one entry per vertex, whether a reader can drag that vertex alone (it is
+      drawn with a handle): none when `verticesDraggable="false"`, `fixLocation` or `fixed` holds
+      it. Which vertices of a regular polygon offer a handle is an open question
+      (#3804): the JavaScript core sends one (`vertexIndicesDraggable`), the cells core sends none, so every vertex has one there, and no case checks
+      it. No `labelPosition`.
+    - A `<polyline>`'s, `kind: polyline`: `vertices` and `verticesMovable`, as a polygon's. No
+      fill and no `labelPosition`.
+
+  A circle's and a polygon's `filled` is a field of its own, not of its `style` as a point's
+  `filled` is: it says whether the shape is filled, which is written on it, not how a marker is
+  drawn. A shape is described even where the JavaScript renderer draws nothing (a circle whose
+  radius isn't more than 0, a polygon with fewer than two vertices, a line in three dimensions):
+  a case about such a shape checks its values, not what it `renders`.
+
   A component not drawn in a graph (hidden, or outside one) fails the check, and so does a style a
   core doesn't send (`style.markerColor is not sent, expected "#D4042D"`), and a field its kind
   doesn't have (`coords` of a vector): a mismatch names the field that differs. What else a core
   doesn't send is read as its renderer draws it without it: no label (`label: ""`), the default
-  `labelPosition` (a point's `upperright`, a vector's `center`), and `movable`, `headMovable` and
-  `tailMovable` from `draggable`, `headDraggable` and `tailDraggable`. Every other kind (a
-  `circle`, a `line`) has no description yet: `renders` can check only its `kind`.
+  `labelPosition` (a point's `upperright`, a vector's, a line's, a line segment's and a ray's
+  `center`), `movable`, `headMovable` and `tailMovable` from `draggable`, `headDraggable` and
+  `tailDraggable`, `endpointsMovable` and `verticesMovable` from `endpointsDraggable` and
+  `verticesDraggable`, and, for an object the cells core sends no `draggable` for (a line, a ray, a
+  circle), movable, as its renderer drags it. Every other kind (a `curve`, an `angle`) has no
+  description yet: `renders` can check only its `kind`.
 
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:
@@ -620,9 +658,12 @@ The rendered document as one line of text, in document order:
   part), and `[graph:]` when it draws nothing. What is hidden is left out; a list the JavaScript
   core sends as one element lists its items. A kind is the name of the element a core draws,
   but for what the point's renderer draws: a `<point>`, an `<endpoint>` and an
-  `<equilibriumPoint>` are each a `point` on both cores. A `<function>` is a `curve` on the
-  JavaScript core and a `polyline` on the cells core, so a case lists only kinds both cores agree
-  on. **`[graph]` written in a case
+  `<equilibriumPoint>` are each a `point` on both cores. A `<curve>` and a `<function>` are each
+  a `curve`: the JavaScript core sends a `curve`, and the cells core a `polyline` of points along
+  it with no `draggable`, which its renderer draws as a curve (a `<polyline>` it sends with
+  `draggable`). A `<triangle>`, a `<rectangle>` and a `<regularPolygon>` keep their own kinds. An
+  `<equilibriumLine>` is an `equilibriumLine` on the JavaScript core and a `line` on the cells
+  core, so a case lists only kinds both cores agree on. **`[graph]` written in a case
   matches any graph**, whatever it draws: a case that doesn't check a graph's contents writes
   `[graph]`.
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.
