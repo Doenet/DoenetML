@@ -211,6 +211,31 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     },
 };
 
+// A graph object's click and focus take no arguments (#3346).
+for (const [type, name] of [
+    ["line", "line"],
+    ["lineSegment", "lineSegment"],
+    ["ray", "ray"],
+    ["vector", "vector"],
+    ["circle", "circle"],
+    ["polygon", "polygon"],
+    ["triangle", "polygon"],
+    ["rectangle", "polygon"],
+    ["regularPolygon", "polygon"],
+    ["polyline", "polyline"],
+    ["curve", "curve"],
+    ["endpoint", "point"],
+    ["equilibriumPoint", "point"],
+    ["bestFitLine", "line"],
+    ["equilibriumLine", "line"],
+]) {
+    ARGS[type] = {
+        ...ARGS[type],
+        [`${name}Clicked`]: [{}],
+        [`${name}Focused`]: [{}],
+    };
+}
+
 /** A document with an element of every interactive kind (the removed cells
  * viewer's `interactive.test.tsx` document). */
 const DOC = `

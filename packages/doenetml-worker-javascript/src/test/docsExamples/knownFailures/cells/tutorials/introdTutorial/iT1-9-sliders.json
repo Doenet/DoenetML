@@ -1,6 +1,0 @@
-{
-    "tutorials/introdTutorial/iT1-9-sliders.mdx#96dd680786": {
-        "ref": "#2997",
-        "reason": "cells-unsupported-attribute: attribute 'showValue' is not supported on <slider> in this core: nothing reads it, so the tag is made without it"
-    }
-}

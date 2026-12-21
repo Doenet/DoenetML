@@ -1752,7 +1752,11 @@ describe("step 3 components", () => {
             { label: "1." },
             { label: "2." },
         ]);
-        expect(props("ol")).toEqual({ listDepth: { Ol: 1 } });
+        expect(props("ol")).toEqual({
+            listDepth: { Ol: 1 },
+            level: 1,
+            marker: "",
+        });
     });
 
     it("sends a spline's Bézier controls, which a drag and a direction change move (ADR 0091)", async () => {

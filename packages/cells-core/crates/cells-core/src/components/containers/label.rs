@@ -23,6 +23,11 @@ component! {
         value: by_planner { text },
     }
     presentation { asList }
+    // The input it names when written apart from it (`<label for="$mi">`,
+    // #2927): that input's accessible name is its text.
+    attributes {
+        r#for: Link,
+    }
     // A click or a focus: what waits on it acts (ADR 0092).
     actions {
         labelClicked: crate::components::geometry::point::nothing [Click],

@@ -14,6 +14,7 @@ import {
     setVisible,
     useGraphObjects,
     xy,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
@@ -79,6 +80,13 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
             );
             point1.on("drag", () => move({ point1coords: xy(point1) }));
             point2.on("drag", () => move({ point2coords: xy(point2) }));
+            sendClicked(
+                segment,
+                dispatch,
+                id,
+                "lineSegment",
+                "lineSegmentClicked",
+            );
             const objects = [segment, point1, point2];
             for (const o of objects) {
                 o.on("up", resync);

@@ -323,6 +323,8 @@ fn cobweb_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("draggable", r.bool(c, "draggable").into()),
         ("numericalCurve", curve),
         ("vertexLabels", labels.into()),
+        // Its style (#2922): its polyline's color, width and dash.
+        ("selectedStyle", Value::Object(super::graph::style_of(r, c))),
     ])
 }
 
@@ -403,6 +405,8 @@ fn field_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("markLength", r.num(c, "markLength").into()),
         ("maxMarks", r.num(c, "maxMarks").into()),
         ("normalize", r.bool(c, "normalize").into()),
+        // Its style (#2922): its marks' color, width and dash.
+        ("selectedStyle", Value::Object(super::graph::style_of(r, c))),
     ])
 }
 
@@ -548,7 +552,15 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .link_target(c)
         .and_then(|t| r.id_of(t))
         .map_or(Value::Null, Value::from);
-    props([("url", url), ("targetId", target)])
+    props([
+        ("url", url),
+        ("targetId", target),
+        // Drawn as a button (#3350).
+        (
+            "createButton",
+            super::graph::flag_or(r.doc, c, "createButton", false).into(),
+        ),
+    ])
 }
 
 /// The contracts of the rest of the types, by tag.

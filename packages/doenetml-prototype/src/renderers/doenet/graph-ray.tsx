@@ -13,6 +13,7 @@ import {
     setVisible,
     useGraphObjects,
     xy,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
@@ -58,6 +59,7 @@ export const RayInGraph: BasicComponent<RayData> = ({ node }) => {
                 dispatch(coreActions.dispatchAction(action));
             });
             ray.on("up", resync);
+            sendClicked(ray, dispatch, id, "ray", "rayClicked");
             return { objects: [ray], ray };
         },
         update: (
