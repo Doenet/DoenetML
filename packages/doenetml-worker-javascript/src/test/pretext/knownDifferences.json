@@ -1628,9 +1628,6 @@
     "reference/odeSystem.mdx#eb3c87e597": {
         "first": "the API's export throws"
     },
-    "reference/ol.mdx#c5977a886f": {
-        "first": "<ol>"
-    },
     "reference/option.mdx#420db51526": {
         "first": "<p>"
     },
@@ -1964,9 +1961,6 @@
     "reference/rectangle.mdx#ec48778da0": {
         "first": "<text>"
     },
-    "reference/ref.mdx#989fb296a7": {
-        "first": "<url>"
-    },
     "reference/regionBetweenCurves.mdx#c9b2efd474": {
         "first": "<p>"
     },
@@ -2288,12 +2282,6 @@
     "reference/slider.mdx#40b9f3cf53": {
         "first": "<slider>"
     },
-    "reference/slider.mdx#4fe1e91c88": {
-        "first": "<slider>"
-    },
-    "reference/slider.mdx#63af5e809a": {
-        "first": "<slider>"
-    },
     "reference/slider.mdx#6507a3c1fd": {
         "first": "<p>"
     },
@@ -2612,9 +2600,6 @@
     "reference/ul.mdx#df0aaf907c": {
         "first": "<p>"
     },
-    "reference/ul.mdx#e4c8bddeb9": {
-        "first": "<ul>"
-    },
     "reference/updateValue.mdx#14b019e0c6": {
         "first": "<p>"
     },
@@ -2782,9 +2767,6 @@
     },
     "tutorials/introdTutorial/iT1-8-domains.mdx#f30bfbc77f": {
         "first": "<p>"
-    },
-    "tutorials/introdTutorial/iT1-9-sliders.mdx#96dd680786": {
-        "first": "<slider>"
     },
     "tutorials/quickStart/quickStart-1.mdx#58a7e7550d": {
         "first": "<image>"
