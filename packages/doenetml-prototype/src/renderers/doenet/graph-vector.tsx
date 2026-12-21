@@ -14,6 +14,7 @@ import {
     setVisible,
     useGraphObjects,
     xy,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
@@ -73,6 +74,7 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
             );
             tail.on("drag", () => move({ tailcoords: xy(tail) }));
             head.on("drag", () => move({ headcoords: xy(head) }));
+            sendClicked(arrow, dispatch, id, "vector", "vectorClicked");
             const objects = [arrow, tail, head];
             for (const o of objects) {
                 o.on("up", resync);

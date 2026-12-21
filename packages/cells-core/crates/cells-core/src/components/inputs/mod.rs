@@ -327,6 +327,9 @@ pub(crate) mod slider {
             // A request on the value inverts onto `preliminaryValue`.
             value: computed(OpSpec::Add, [scaled, from]) { interactive, rendered },
         }
+        // How the renderer draws it (#3348): its ticks, its previous and
+        // next buttons, and its value beside it.
+        presentation { showTicks, showControls, showValue }
         planner: Props,
     }
 }

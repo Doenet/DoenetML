@@ -1,12 +1,17 @@
 import React from "react";
-import Select, { type MultiValue, type SingleValue } from "react-select";
+import Select, {
+    components,
+    type MultiValue,
+    type MultiValueRemoveProps,
+    type SingleValue,
+} from "react-select";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
-import { processLabelWithMath } from "./_labeled-input";
+import { accessibleName, processLabelWithMath } from "./_labeled-input";
 import { useInputCreditClass } from "./_input-credit";
 import { suffixedId } from "../utils";
 import "./choice-input.css";
@@ -14,6 +19,8 @@ import "./choice-input.css";
 type ChoiceInputData = {
     props: {
         shortDescription: string;
+        /** The text of a `<label for>` written apart from it (#2927). */
+        externalLabel?: string;
         label: string;
         labelHasLatex: boolean;
         /**
@@ -52,6 +59,21 @@ type Option = {
     content: React.ReactNode;
     isDisabled: boolean;
 };
+
+/** A chosen option's remove button, named by the choice's text (#3972):
+ * react-select names it from what it draws, here the choice's content, an
+ * element, which reads "Remove [object Object]". */
+function MultiValueRemove(props: MultiValueRemoveProps<Option, boolean>) {
+    return (
+        <components.MultiValueRemove
+            {...props}
+            innerProps={{
+                ...props.innerProps,
+                "aria-label": `Remove ${props.data.label}`,
+            }}
+        />
+    );
+}
 
 /** What a screen reader adds to an inline choice input's name for the
  * credit it shows, as `DoenetViewer`'s. */
@@ -168,6 +190,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 creditClass={creditClass}
                 label={displayLabel}
                 shortDescription={props.shortDescription}
+                externalLabel={props.externalLabel}
                 onSelect={sendSelected}
             />
         );
@@ -178,8 +201,16 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             className={`choice-input${creditClass ? ` ${creditClass}` : ""}`}
             id={htmlId}
             role={inputType === "radio" ? "radiogroup" : "group"}
-            aria-label={displayLabel ? undefined : props.shortDescription}
-            aria-describedby={displayLabel ? props.shortDescription : undefined}
+            aria-label={
+                displayLabel
+                    ? undefined
+                    : accessibleName({ ...props, label: "" }).name
+            }
+            aria-description={
+                displayLabel
+                    ? props.shortDescription?.trim() || undefined
+                    : accessibleName({ ...props, label: "" }).description
+            }
         >
             {displayLabel && (
                 <div className="choice-input-label">{displayLabel}</div>
@@ -188,6 +219,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 <label
                     key={choice.id}
                     className={choice.isDisabled ? "disabled" : undefined}
+                    onClick={keepNestedControlsApart}
                 >
                     <input
                         type={inputType}
@@ -211,6 +243,24 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
 };
 
 /**
+ * A click on a control inside a choice (an inline choice input in it, an
+ * input, a button) is that control's, not the choice's (#3972): the label
+ * would otherwise pass it on to its own radio or checkbox, choosing the
+ * outer choice too.
+ */
+function keepNestedControlsApart(e: React.MouseEvent<HTMLLabelElement>) {
+    const own = e.currentTarget.querySelector(":scope > input");
+    const target = e.target as Element;
+    if (target === own) return;
+    const control = target.closest(
+        "input, select, textarea, button, [role=combobox], [role=listbox], [role=option], .choice-input-select",
+    );
+    if (control && control !== own && e.currentTarget.contains(control)) {
+        e.preventDefault();
+    }
+}
+
+/**
  * An inline choice input, as `DoenetViewer`'s: a dropdown sized to its
  * widest choice, its choices drawn in it (math too), its placeholder shown
  * while none is chosen. Its border shows the credit of a just-submitted
@@ -226,6 +276,7 @@ function InlineChoiceInput({
     creditClass,
     label,
     shortDescription,
+    externalLabel,
     onSelect,
 }: {
     htmlId?: string;
@@ -237,14 +288,21 @@ function InlineChoiceInput({
     creditClass?: string;
     label: React.ReactNode;
     shortDescription: string;
+    externalLabel?: string;
     onSelect: (selectedIndices: number[]) => void;
 }) {
     const inputId = suffixedId(htmlId, "_input");
     const labelId = suffixedId(htmlId, "_label");
     const suffix = creditClass ? CREDIT_SUFFIX[creditClass] : undefined;
-    const description = suffix
-        ? (shortDescription ? shortDescription + " " : "") + suffix
-        : shortDescription;
+    // Its name without a label of its own: a `<label for>` written apart
+    // from it, else its short description (#2927), with the credit shown.
+    const named = accessibleName({
+        label: "",
+        shortDescription,
+        externalLabel,
+    });
+    const base = named.name ?? "";
+    const description = suffix ? (base ? base + " " : "") + suffix : base;
     // A selected choice now hidden has no option, so drops out.
     const value = selectedIndices
         .map((index) => options.find((option) => option.value === index))
@@ -281,13 +339,16 @@ function InlineChoiceInput({
                     value={value}
                     getOptionLabel={(option) => option.label}
                     formatOptionLabel={(option) => option.content}
+                    components={{ MultiValueRemove }}
                     placeholder={placeHolder}
                     isDisabled={disabled}
                     isOptionDisabled={(option) => option.isDisabled}
                     menuPlacement="auto"
                     aria-labelledby={label ? labelId : undefined}
-                    aria-label={label ? undefined : description}
-                    aria-description={label ? description : undefined}
+                    aria-label={label ? undefined : description || undefined}
+                    aria-description={
+                        label ? description || undefined : named.description
+                    }
                     onChange={(selected) => {
                         const chosen = Array.isArray(selected)
                             ? (selected as MultiValue<Option>)

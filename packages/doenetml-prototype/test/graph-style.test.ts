@@ -17,6 +17,7 @@ import {
     strokeAttributes,
     type SelectedStyle,
 } from "../src/renderers/doenet/jsxgraph/style";
+import { sendClicked } from "../src/renderers/doenet/jsxgraph/use-graph-objects";
 
 // jsdom has none; JSXGraph listens for printing through it.
 window.matchMedia ??= (() => ({
@@ -176,5 +177,24 @@ describe("a style drawn on a board", () => {
         applyStyle(targets, { fixLocation: true }, false);
         expect(head.getAttribute("fixed")).toBe(true);
         expect(tail.getAttribute("fixed")).toBe(true);
+    });
+
+    test("sends its click, not a drag, to the core (#3346)", () => {
+        const line = board.create("line", [
+            [0, 0],
+            [1, 1],
+        ]);
+        const sent: any[] = [];
+        sendClicked(line, (a) => sent.push(a), 7, "line", "lineClicked");
+        const fire = (e: string) =>
+            (line as any).triggerEventHandlers([e], [{}]);
+        fire("down");
+        fire("up");
+        // One request to the core (a thunk that dispatches `lineClicked`).
+        expect(sent).toHaveLength(1);
+        fire("down");
+        fire("drag");
+        fire("up");
+        expect(sent).toHaveLength(1);
     });
 });

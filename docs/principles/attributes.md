@@ -415,11 +415,11 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
     cells:
         ref: "#3208"
-        reason: "not in an attribute doesn't run backward: an info at the input, and it snaps back"
+        reason: "not in an attribute doesn't run backward: a warning at the input that it never writes, and it snaps back"
         fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>'
+            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>'
 ```
 
 ```yaml case
@@ -457,16 +457,6 @@ expectedFailures:
             - 'after the load: no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
             - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
             - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "an info at the bound input, not a warning"
-        fails:
-            - 'after the load: no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-            - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
-            - 'after step 2 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
 ```
 
 ```yaml case
@@ -478,11 +468,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "`disabled` on a `<booleanInput>` is unsupported, an error, and the binding is an info"
+        reason: "`disabled` on a `<booleanInput>` is unsupported, an error"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -494,11 +483,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "`disabled` on a `<p>` is unsupported, an error, and the binding is an info"
+        reason: "`disabled` on a `<p>` is unsupported, an error, so the inherited disabled is not seen and the binding is a warning"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<p disabled><booleanInput name=\"bi\"'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>'
 ```
 
 ```yaml case

@@ -15,7 +15,7 @@ spec! {
                   <not name="n">$bi</not>
                   <booleanInput name="bn" bindValueTo="$n"><label>n</label></booleanInput>"#;
         // The lint sees, at load, that the input bound to it cannot write.
-        diagnostics["cells-request-meets-no-inverse"]
+        diagnostics["cells-request-lands-nowhere"]
         expect { "n.value" = 1 }
         request { "bi.value" = 1 }
         expect { "n.value" = 0 }

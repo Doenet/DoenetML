@@ -122,7 +122,7 @@ fn point_label_position(r: &mut Reader<'_>, c: CompIdx) -> String {
 
 /// The style of `c` (`selectedStyle`, ADR 0084), every key, as the core
 /// resolves it, with the cells its style number reads recorded.
-fn style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
+pub(crate) fn style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
     let (json, reads) = r.doc.selected_style(c);
     for cell in reads {
         r.cell(cell);

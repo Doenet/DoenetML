@@ -68,6 +68,9 @@ component! {
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { polygonClicked: super::point::nothing [Click], polygonFocused: super::point::nothing [Focus] }
     params {
         // A missing vertex's coordinates.
         ESS1X, ESS1Y, ESS2X, ESS2Y, ESS3X, ESS3Y,

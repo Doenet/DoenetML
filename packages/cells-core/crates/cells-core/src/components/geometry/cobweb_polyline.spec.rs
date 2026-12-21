@@ -69,7 +69,7 @@ spec! {
                   </graph>"#;
         // A locked vertex is where it belongs whatever is asked: a request
         // on one is dropped.
-        diagnostics["cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse"]
+
         expect { "cw.numPoints" = 18, "cw.lockToSolution" = 1, "cw.fractionCorrectVertices" = 1,
                  "cw.vertex2" = (f64::NAN, f64::NAN), "cw.vertex18" = (f64::NAN, f64::NAN) }
         request { "x0.expr" = "0.9" }
@@ -89,7 +89,7 @@ spec! {
                     <cobwebPolyline name="cw" numPoints="100" function="$f"
                         initialPoint="(0.5, 0)" lockToSolution/>
                   </graph>"#;
-        diagnostics["cells-cobweb-too-many", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse", "cells-request-meets-no-inverse"]
+        diagnostics["cells-cobweb-too-many"]
         expect { "cw.numPoints" = 18, "cw.vertex2" = (0.5, 0.25) }
     }
 

@@ -1484,11 +1484,9 @@ expectedFailures:
             - 'no warning at "<mathInput name=\"msh\"'
     cells:
         ref: "#3178"
-        reason: "no warning at the sort's input, an info there; the shuffle's input has the warning twice, once for its value and once for its expression; the collect's bare reference is an error (#3015)"
+        reason: "the shuffle's input has the warning twice, once for its value and once for its expression; the collect's bare reference is an error (#3015)"
         fails:
-            - 'no warning at "<mathInput name=\"mso\"'
             - 'no warning at "<mathInput name=\"mc\"'
-            - 'unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mso\"'
             - 'unexpected error cells-no-default-prop at "<mathInput name=\"mc\"'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
             - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
@@ -2412,16 +2410,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "an info at the input, not a warning"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 2 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
@@ -2530,11 +2518,11 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
     cells:
         ref: "#3208"
-        reason: "not doesn't run backward: an info at the input, and it snaps back"
+        reason: "not doesn't run backward: a warning at the input that it never writes, and it snaps back"
         fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$nb</'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$nb</'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$nb</booleanInput>'
+            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$nb</booleanInput>'
 ```
 
 ```yaml case
@@ -2555,14 +2543,14 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
     cells:
         ref: "#3211, #3208"
-        reason: "xor in an expression isn't read as an operator (#3211): x is false, a warning at $b and an info at the input"
+        reason: "xor in an expression isn't read as an operator (#3211): x is false, a warning at $b and one at the input"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0203 at "$b"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$b"'
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$x</booleanInput>'
+            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$x</booleanInput>'
 ```
 
 ```yaml case
@@ -2602,17 +2590,11 @@ expectedFailures:
             - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
     cells:
         ref: "#3178, #3211"
-        reason: "an info at the input, not a warning; xor in an expression isn't read as an operator, a warning at $a"
+        reason: "xor in an expression isn't read as an operator, a warning at $a"
         fails:
-            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
             - 'after the load: unexpected warning doenet-w0203 at "$a"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</booleanInput>"'
-            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$a"'
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</booleanInput>"'
-            - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
             - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "$a"'
-            - 'after step 2 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</booleanInput>"'
 ```
 
 ```yaml case
@@ -2629,13 +2611,6 @@ steps:
           references:
               - { ref: $P.x, value: 3.6 }
               - { ref: $P.y, value: 6 }
-expectedFailures:
-    cells:
-        ref: "#3178"
-        reason: "an info at the point, at the load and at the drag: the request on x meets no inverse"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
-            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
 ```
 
 ```yaml case
@@ -2667,9 +2642,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3608"
-        reason: "the product of two inputs is written: a becomes 2.5; an info at the point that can't run backward"
+        reason: "the product of two inputs is written: a becomes 2.5"
         fails:
-            - 'unexpected info cells-request-meets-no-inverse at "<point name=\"P\">'
             - "after step 2 (drag): shows"
             - "after step 2 (drag): renders Q: coords"
 ```
@@ -2728,12 +2702,6 @@ expectedFailures:
         reason: "no warning: the input snaps back silently"
         fails:
             - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
-    cells:
-        ref: "#3178"
-        reason: "an info at the input, not a warning"
-        fails:
-            - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
-            - 'unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"ci\">$c</booleanInput>"'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins

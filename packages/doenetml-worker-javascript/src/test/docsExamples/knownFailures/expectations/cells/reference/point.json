@@ -86,10 +86,9 @@
         "fails": ["after the load: shows", "after step 1 (drag): shows"]
     },
     "reference/point.mdx#a1c297c023": {
-        "ref": "#3000, #2985, #3178",
-        "reason": "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors, and an info at load says a request on p.y is dropped",
+        "ref": "#3000, #2985",
+        "reason": "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors",
         "fails": [
-            "after the load: unexpected info cells-request-meets-no-inverse at \"<point name=\\\"p\\\" styleNumber=\\\"2\\\">",
             "after the load: unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"on\\\"",
             "after the load: unexpected error cells-unsupported-attribute at \"<graph size=\\\"small\\\" xMin=\\\"-5pi\\\""
         ]

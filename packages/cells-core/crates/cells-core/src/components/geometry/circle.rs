@@ -63,6 +63,9 @@ component! {
         radius: Scalar,
         through: Points(3),
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { circleClicked: super::point::nothing [Click], circleFocused: super::point::nothing [Focus] }
     children: None,
     planner: Plan(plan),
 }
