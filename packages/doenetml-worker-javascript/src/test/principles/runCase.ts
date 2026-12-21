@@ -270,8 +270,7 @@ export async function chosenPlaces(
 }
 
 /** `chosenPlaces`, read from the flat DAST `flatDast` a core sent: what a
- * test that drives the cells bridge itself (`viewParity.test.ts`,
- * `visibility.test.ts`) passes to `stepActions` for a `choose` step. */
+ * test that drives the cells bridge itself (`visibility.test.ts`) passes to `stepActions` for a `choose` step. */
 export function placesChosenIn(
     flatDast: { elements: unknown },
     componentIdx: number,

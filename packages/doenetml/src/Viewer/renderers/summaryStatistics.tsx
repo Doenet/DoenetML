@@ -9,13 +9,36 @@ interface SummaryStatisticsSVs {
     [key: string]: any;
     hidden: boolean;
     /**
-     * The statistics to display, keyed by statistic and already in the order
-     * the component declares them in. Each is a rounded string, except
+     * The statistics to display, keyed by statistic; drawn in the order the
+     * component declares them in (`STATISTIC_ORDER`). Each is a rounded string, except
      * `count`, which is an exact tally and stays a number; a statistic with no
      * value — every one but `count` when no values were given — is `null` and
      * leaves its cell empty.
      */
     summaryStatistics: Record<string, string | number | null>;
+}
+
+/** The statistics in their canonical order, the order `<summaryStatistics>`
+ * declares them in (`SummaryStatistics.js`'s `STATISTICS`). */
+const STATISTIC_ORDER = [
+    "mean",
+    "stdev",
+    "variance",
+    "stderr",
+    "count",
+    "minimum",
+    "quartile1",
+    "median",
+    "quartile3",
+    "maximum",
+    "range",
+    "sum",
+];
+
+/** A statistic's place in `STATISTIC_ORDER`; after them all if not there. */
+function statisticRank(statistic: string): number {
+    const k = STATISTIC_ORDER.indexOf(statistic);
+    return k < 0 ? STATISTIC_ORDER.length : k;
 }
 
 export default React.memo(function SummaryStatistics(
@@ -70,10 +93,13 @@ export default React.memo(function SummaryStatistics(
     };
 
     // The component puts only the statistics being displayed into
-    // `summaryStatistics`, already in its own canonical order, so the columns
-    // are its keys — there is no second list of statistics to keep in step
-    // with it here.
-    let columns = Object.keys(SVs.summaryStatistics);
+    // `summaryStatistics`; the columns are its keys, in the canonical order,
+    // whatever order a core's object holds them in (the cells core's view
+    // sends a JSON object, whose keys come sorted). A key not in the list
+    // keeps its place after them.
+    let columns = Object.keys(SVs.summaryStatistics).sort(
+        (a, b) => statisticRank(a) - statisticRank(b),
+    );
 
     let heading = (
         <tr>
