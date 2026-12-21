@@ -842,19 +842,6 @@ steps:
       name: free
       text: b
       expect: { shows: "[] [] [b]" }
-expectedFailures:
-    cells:
-        ref: "#3730"
-        reason: "disabled is an unsupported attribute on a choice input: an error box, and it takes the choice"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
-            - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
-            - "after step 2 (choose): shows"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
-            - "after step 3 (choose): shows"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
 ```
 
 ### INHERITANCE-1.12: `hide`: the component isn't drawn, and nothing else about it changes
@@ -951,10 +938,6 @@ expectedFailures:
         reason: "hide isn't supported on <interval> or <function>, false included: an error box after each, which is still drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<interval name=\"i\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<function name=\"f\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<interval hide=\"false\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<function hide=\"false\">'
 ```
 
 ```yaml case
@@ -994,20 +977,6 @@ expect:
         v2: { kind: vector }
         s2: { kind: lineSegment }
         pg2: { kind: polygon }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on a circle, vector, line segment or polygon, false included: an error box after each, which is still drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c\" hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<vector name=\"v\" hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment hide/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c2\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<vector name=\"v2\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"s2\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon name=\"pg2\" hide=\"false\"'
 ```
 
 ```yaml case
@@ -1072,14 +1041,6 @@ expectedFailures:
 name: a hidden group isn't drawn, nor what is in it, which is still computed
 doenetML: <p><group hide><text name="a">a</text></group><group hide="false"><text>b</text></group> c</p><p>$a.value</p>
 expect: { shows: "b c a" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <group>, false included: an error box after each, which is still drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide=\"false\">'
 ```
 
 ```yaml case
@@ -2652,13 +2613,6 @@ expect: { shows: a }
 name: a reference to a hidden group is hidden
 doenetML: <group name="g" hide><text>a</text></group><p>$g</p><p>b</p>
 expect: { shows: b }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <group>, and $g of a group can't be copied: errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"g\" hide><text>a</text></'
 ```
 
 ```yaml case
@@ -2829,31 +2783,6 @@ steps:
       name: g4.ti
       value: that
       expect: { shows: "[this] this [this] this [this] this [that] that" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <group>: errors, and typing into g2.ti goes through"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 3 (typeText): shows"
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 4 (typeText): shows"
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
 ```
 
 ```yaml case
@@ -2933,20 +2862,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] 5 5" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <selectPrimeNumbers>: an error box after each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits

@@ -7279,9 +7279,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"ans\" disableWrongChoices>'
-            - 'unexpected error cells-unknown-prop at "$cA.disabled"'
-            - 'unexpected error cells-unknown-prop at "$cB.disabled"'
-            - 'unexpected error cells-unknown-prop at "$cC.disabled"'
             - "after step 1 (submit): shows"
             - "after step 3 (submit): shows"
             - "after step 5 (submit): shows"
@@ -7325,8 +7322,6 @@ expectedFailures:
             - "after the load: shows"
             - 'no warning at "credit=\"abc\"'
             - 'unexpected error cells-bad-attribute-value at "<answer name=\"ans\" disableWrongChoices>'
-            - 'unexpected error cells-unknown-prop at "$cA.disabled"'
-            - 'unexpected error cells-unknown-prop at "$cB.disabled"'
             - 'after step 1 (choose): Error: "ans"'
 ```
 
@@ -8022,22 +8017,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1 2 true" } }
     - { do: typeMath, name: a, value: y, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1 2 true" } }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "disableAfterCorrect is cells-unsupported-attribute, and a later submission regrades"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - "after step 4 (submit): shows"
-            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - "after step 6 (submit): shows"
-            - 'after step 6 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
 ```
 
 ### answer.hand-graded: a hand-graded answer records what is submitted, for a person to grade
