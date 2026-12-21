@@ -1225,13 +1225,15 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/select.mdx#fa7e630101": {
-            ref: "#3015",
-            reason: "a bare $s of a select of several is refused: an error box",
+            ref: "#3015, #3852",
+            reason: "a bare $s of a select of several is refused: an error box; and $s.numItems is refused (cells-banned: it needs an index)",
             fails: [
                 "after the load (variant 1): shows",
                 'after the load (variant 1): unexpected error cells-banned at "$s"',
+                "after the load (variant 1): $s.numItems is",
                 "after the load (variant 2): shows",
                 'after the load (variant 2): unexpected error cells-banned at "$s"',
+                "after the load (variant 2): $s.numItems is",
             ],
         },
         "reference/repeat.mdx#eb17d9d0a8": {

@@ -733,7 +733,9 @@ The rendered document as one line of text, in document order:
   enough digits (a sampler shows three, so a single draw from 0 to 1 repeats about once in a
   thousand: compare several). The case says so, in its
   name or a comment. It is never used on a single draw from a small discrete set, such as one die
-  roll, which repeats by chance. No case pins what a draw is.
+  roll, which repeats by chance, unless unique variants rule the repeat out: a document whose
+  one selection has two combinations has two variants, one for each (CHOICES-2.10), so its
+  variants 1 and 2 differ. No case pins what a draw is.
 
 So `<p>a <bogus/> b</p><p>c</p>` shows `a ⟦e0002⟧ b c`, and
 `<math>1 + $nothing</math><p>c</p>` shows `1 + ＿ ⟦e0104⟧ c`.

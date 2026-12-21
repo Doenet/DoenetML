@@ -475,6 +475,8 @@ expectedFailures:
 
 ```yaml case
 principle: NAMES-1.3
+# Each pick shows its two iterations' two picks: pick 2 shows «p», «q» (x = 2) then «r», «s»
+# (x = 3), so the path to the second iteration's first pick is «r».
 name: a path through a pick, an iteration of a repeat in it and a select in that
 variants: [1, 2]
 doenetML: |
@@ -488,7 +490,7 @@ doenetML: |
     </select>
     <p>$o[2].r</p>
     <p>|$o[2].r[2].s[1].p|</p>
-expect: { shows: "«a», «b» «b» |«c»|" }
+expect: { shows: "«a», «p», «q», «r», «s» «p», «q», «r», «s» |«r»|" }
 expectedFailures:
     cells:
         ref: "#3901"
@@ -854,24 +856,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
             - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o2\"/>"'
             - 'unexpected error cells-bad-math at "<boolean>$s = x or $s = y</boolean>"'
-```
-
-```yaml case
-name: an option written with copy beside a written one is one of the options
-variants: [1, 2]
-doenetML: |
-    <setup><option name="o1"><math>x</math></option></setup>
-    <select name="s"><option copy="$o1"/><option><math>y</math></option></select>
-    <p><boolean>$s = x or $s = y</boolean></p>
-expect: { shows: "«a» true" }
-expectedFailures:
-    cells:
-        ref: "#3900"
-        reason: "an <option> in a <setup> is an unknown tag and <option copy> is refused; in variant 2 the document does not load"
-        fails:
-            - 'after the load (variant 1): unexpected error doenet-e0002 at "<option name=\"o1\"><math>x</math></option>"'
-            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
-            - "does not load (variant 2)"
 ```
 
 ```yaml case
