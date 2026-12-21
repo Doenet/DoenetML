@@ -1122,4 +1122,26 @@ spec! {
         act("b", "submitAnswer")
         expect { "a.credit" = 1, "b.credit" = 0 }
     }
+
+    // `caseInsensitiveMatch` on an answer of no `type` compares the texts
+    // of its conditions without regard to case (#3640).
+    case "caseInsensitiveMatch on an answer holding a text input" {
+        doenet r#"<answer name="a" caseInsensitiveMatch><textInput name="c1"/><award><when>$c1 = red</when></award></answer>
+                  <answer name="b"><textInput name="c2"/><award><when>$c2 = red</when></award></answer>"#;
+        request { "c1.value" = "RED", "c2.value" = "RED" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 0 }
+    }
+
+    // A unit in an answer's or award's content, `40%` or `$98.89`, is read
+    // as a `<math>` reads it, not refused: the answers load (#4015).
+    case "a unit in an answer's or an award's content" {
+        doenet r#"<answer name="a"><mathInput name="ma"/>40%</answer>
+                  <answer name="b"><mathInput name="mb"/><award>40%</award></answer>
+                  <answer name="c"><mathInput name="mc"/>&dollar;98.89</answer>"#;
+        expect { "a.credit" = 0, "b.credit" = 0, "c.credit" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.numSubmissions" = 1 }
+    }
 }

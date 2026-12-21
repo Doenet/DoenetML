@@ -84,3 +84,5 @@ an award of credit 0 that holds is awarded: cells 38 · essential 8 · constant 
 of two awards that hold, only the one used is awarded: cells 37 · essential 8 · constant 15 · instrs 13 · components 5
 simplifyOnCompare simplifies both sides of a content comparison: cells 94 · essential 32 · constant 20 · instrs 40 · components 10
 caseInsensitiveMatch on an answer holding a text input: cells 56 · essential 16 · constant 17 · instrs 21 · components 9
+caseInsensitiveMatch on an answer holding a text input: cells 56 · essential 16 · constant 17 · instrs 21 · components 9
+a unit in an answer's or an award's content: cells 75 · essential 24 · constant 18 · instrs 31 · components 8
