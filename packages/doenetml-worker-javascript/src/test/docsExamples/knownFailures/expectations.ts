@@ -41,7 +41,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "concepts/essentialConcepts.mdx#7c5aae89a4": {
             ref: "#3072, #4043",
-            reason: "a size written that can't be read is a warning, not an error (#3072); one from a reference to a value that can't change gets no warning, past 100% or unreadable (#4043)",
+            reason: "a size written that can't be read is a warning, not an error (#3072); one from a reference gets no diagnostic: no warning from a value that can't change, past 100% or unreadable, and no info from an input's value it can't read (#4043)",
             fails: [
                 'no error at "width=\\"300 furlongs\\""',
                 'no error at "width=\\"wide\\""',
@@ -49,6 +49,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'no error at "width=\\"huge\\""',
                 'no warning at "width=\\"$m\\""',
                 'no warning at "width=\\"$s\\""',
+                'no info at "width=\\"$w px\\""',
                 'unexpected warning doenet-w0218 at "width=\\"300 furlongs\\""',
                 'unexpected warning doenet-w0218 at "width=\\"wide\\""',
                 'unexpected warning doenet-w0218 at "width=\\"-50px\\""',
@@ -220,6 +221,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'no error at "width=\\"huge\\""',
                 'no warning at "width=\\"$m\\""',
                 'no warning at "width=\\"$s\\""',
+                'no info at "width=\\"$w px\\""',
                 'unexpected error cells-unsupported-attribute at "<textInput name=\\"far\\"',
                 'unexpected error cells-unsupported-attribute at "<textInput name=\\"word\\"',
                 'unexpected error cells-unsupported-attribute at "<textInput name=\\"neg\\"',

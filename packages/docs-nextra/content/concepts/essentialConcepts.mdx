@@ -282,6 +282,20 @@ expect:
 steps:
     - do: typeMath
       name: w
+      value: "abc"
+      expect:
+          renders:
+              r: { width: "100px" }
+          diagnostics:
+              - { level: error, marks: width="300 furlongs" }
+              - { level: error, marks: width="wide" }
+              - { level: error, marks: width="-50px" }
+              - { level: error, marks: width="huge" }
+              - { level: warning, marks: width="$m" }
+              - { level: warning, marks: width="$s" }
+              - { level: info, marks: width="$w px" }
+    - do: typeMath
+      name: w
       value: "200"
       expect:
           renders:
