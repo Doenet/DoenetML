@@ -19,7 +19,18 @@ impl Linking<'_, '_> {
     /// reported and the document goes on (DIAGNOSTICS-2.5).
     pub(super) fn box_unread_attributes(&mut self) -> Vec<Diagnostic> {
         let mut found = Vec::new();
-        let unread = unread_attributes(self.rd.dast, &self.boxes.all(), &mut found);
+        // An input written where a value is read is made as if not written,
+        // with its error (`doenet-e0100`, REFERENCES-1.11): its attributes
+        // are not read, and are not errors of their own.
+        let mut skipped = self.boxes.all();
+        skipped.extend(
+            self.ar
+                .warnings
+                .iter()
+                .filter(|d| d.code == "doenet-e0100")
+                .filter_map(|d| d.node),
+        );
+        let unread = unread_attributes(self.rd.dast, &skipped, &mut found);
         if unread.is_empty() {
             return found;
         }

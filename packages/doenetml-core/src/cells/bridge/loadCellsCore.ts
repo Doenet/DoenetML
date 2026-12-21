@@ -11,7 +11,7 @@ import init, {
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 import { encodeDast } from "@doenet/cells-core/cdast-encode";
 import type { DastRoot } from "@doenet/parser";
-import { resolveWasmInput } from "../wasmLoading";
+import { resolveWasmInput } from "../../../../doenetml-worker/src/wasmLoading";
 import { CellsBridge } from "./bridge";
 
 export const CELLS_WASM_FILE_NAME = "cells_wasm_bg.wasm";

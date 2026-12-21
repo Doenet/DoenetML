@@ -626,7 +626,9 @@ fn a_math_extend_chain_reads_the_nearest_text() {
             "x + x; x + x",
         ),
         (
-            r#"<math name="a">x</math><math extend="$a" name="b" simplify>y+y</math><math extend="$b" name="c" label="q"/>"#,
+            // A copy with its own text (an extend may have none,
+            // REFERENCES-1.9); an extend of it reads that text.
+            r#"<math name="a">x</math><math copy="$a" name="b" simplify>y+y</math><math extend="$b" name="c" label="q"/>"#,
             "2 y; 2 y",
         ),
         (
