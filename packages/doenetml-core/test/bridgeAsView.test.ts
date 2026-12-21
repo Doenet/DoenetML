@@ -18,7 +18,9 @@ const CELLS_CORE = path.resolve(__dirname, "../../cells-core");
 let core: DoenetCore;
 beforeAll(async () => {
     core = await loadCore({
-        wasm: fs.readFileSync(path.join(CELLS_CORE, "pkg-test/cells_wasm_bg.wasm")),
+        wasm: fs.readFileSync(
+            path.join(CELLS_CORE, "pkg-test/cells_wasm_bg.wasm"),
+        ),
     });
 });
 
@@ -1042,14 +1044,15 @@ describe("rebuilds", () => {
         const cell = bridge.table.cell(input, "value")!;
         // The request and its tick, as a renderer action's are, and the
         // view's diff as the worker sends it.
-        const result = bridge.doc._run(() => {
-            const changed = bridge.core.request(
-                Uint32Array.of(cell),
-                Float64Array.of(3),
-            );
-            expect(bridge.core.last_rebuilt()).toBe(true);
-            bridge.doc._tick(bridge, changed);
-        }) ?? bridge.doc._result({ stateChanged: true });
+        const result =
+            bridge.doc._run(() => {
+                const changed = bridge.core.request(
+                    Uint32Array.of(cell),
+                    Float64Array.of(3),
+                );
+                expect(bridge.core.last_rebuilt()).toBe(true);
+                bridge.doc._tick(bridge, changed);
+            }) ?? bridge.doc._result({ stateChanged: true });
         const { payload } = actionResponse(result);
 
         const children = payload[doc.data.id].newChildren!.filter(
@@ -3456,10 +3459,7 @@ describe("values, chemistry, markup and math operators", () => {
     /** What `root` shows under element `id`, compactly: an element as
      * `<name>` and what its props show, followed by its children, text
      * as written (blank text left out). */
-    function shown(
-        root: any,
-        id = 0,
-    ): unknown[] {
+    function shown(root: any, id = 0): unknown[] {
         const e = root.elements[id] as any;
         return (e.children ?? []).flatMap((c: any) => {
             if (typeof c === "string") return c.trim() ? [c.trim()] : [];
