@@ -35,10 +35,6 @@
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: '$curve1.controlPoints': both of a curve's control vectors or points at a through point, or all of them: name a side's (previousControlPoints, nextControlPoints)"
     },
-    "reference/curve.mdx#84a304c151": {
-        "ref": "#2985",
-        "reason": "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <curve> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/curve.mdx#90d75cc2a8": {
         "ref": "#2999",
         "reason": "cells-unsupported-attribute: attribute 'draggable' is not supported on <curve> in this core: nothing reads it, so the tag is made without it"

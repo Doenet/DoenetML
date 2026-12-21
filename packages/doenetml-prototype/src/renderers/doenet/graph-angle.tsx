@@ -12,21 +12,23 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
+import type { StyleProps } from "./jsxgraph/style";
 
 type AngleData = {
-    props: GraphLabelProps & {
-        /** A point on the ray it turns from. */
-        numericalFirstPoint: [number, number];
-        /** Its vertex. */
-        numericalVertex: [number, number];
-        /** Its measure, counterclockwise from the first ray. */
-        radians: number;
-        /** The arc's radius. */
-        radius: number;
-        /** Whether a right angle shows as a square, not an arc (ADR
-         * 0107); a square when not sent. */
-        emphasizeRightAngle?: boolean;
-    };
+    props: GraphLabelProps &
+        StyleProps & {
+            /** A point on the ray it turns from. */
+            numericalFirstPoint: [number, number];
+            /** Its vertex. */
+            numericalVertex: [number, number];
+            /** Its measure, counterclockwise from the first ray. */
+            radians: number;
+            /** The arc's radius. */
+            radius: number;
+            /** Whether a right angle shows as a square, not an arc (ADR
+             * 0107); a square when not sent. */
+            emphasizeRightAngle?: boolean;
+        };
 };
 
 /**
@@ -92,6 +94,11 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node }) => {
             );
             refresh(angle);
         },
+        style: ({ angle }) => ({
+            stroke: [angle],
+            fill: [angle],
+            filled: true,
+        }),
         label: { of: (made) => made.angle, kind: "shape", color: LINE_COLOR },
     });
     return null;
