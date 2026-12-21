@@ -1065,6 +1065,22 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$t $b\"'
 ```
 
+```yaml case
+name: a group of components of different types, and a group holding a group, are each one item
+doenetML: |
+    <setup><group name="h"><point>(1,2)</point><number>3</number></group><group name="nested"><group><math>1</math><math>2</math></group><math>5</math></group></setup>
+    <p><repeat for="$h" valueName="v" indexName="i">[$i: $v]</repeat></p>
+    <p><repeat for="$nested" valueName="v">[$v]</repeat></p>
+expect: { shows: "[1: (1,2)3] [125]" }
+expectedFailures:
+    cells:
+        ref: "#3825"
+        reason: "a group whose children are of two types in for is cells-unsupported, and a group holding a group is iterated child by child ([1], [2], [5])"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$h\" valueName=\"v\" indexName=\"i\">[$i: $v]</repeat>"'
+```
+
 ---
 
 ## Tier 3

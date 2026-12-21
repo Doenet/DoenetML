@@ -1177,18 +1177,19 @@ expectedFailures:
 ```
 
 ```yaml case
-name: for written on a copy of a repeat makes its iterations
+name: for written on a copy of a repeat makes its iterations, and a reference to the copy shows them
 doenetML: |
     <p><repeat for="x y" name="r" valueName="x" indexName="i"><math>$i$x</math></repeat></p>
-    <p><repeat copy="$r" for="q p" /></p>
-expect: { shows: "1x, 2y 1q, 2p" }
+    <p><repeat copy="$r" for="q p" name="r2" /></p>
+    <p>$r2</p>
+expect: { shows: "1x, 2y 1q, 2p 1q, 2p" }
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a copy of a repeat is cells-banned: an error box"
+        reason: "a copy of a repeat is cells-banned: an error box, and the reference to it a blank"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\" for=\"q p\" />"'
+            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\" for=\"q p\" name=\"r2\" />"'
 ```
 
 ```yaml case
