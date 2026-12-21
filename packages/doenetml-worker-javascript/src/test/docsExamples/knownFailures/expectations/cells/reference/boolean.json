@@ -10,11 +10,6 @@
             "unexpected error cells-unsupported at"
         ]
     },
-    "reference/boolean.mdx#45a013ba04": {
-        "ref": "#3544",
-        "reason": "the value property shows as 0 or 1",
-        "fails": ["after the load: shows", "after step 1 (typeMath): shows"]
-    },
     "reference/boolean.mdx#5075d916a1": {
         "ref": "#3535",
         "reason": "caseInsensitiveMatch is not read: an error, and TTKLP doesn't match",

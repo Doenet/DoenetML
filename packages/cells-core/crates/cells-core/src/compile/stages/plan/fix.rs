@@ -303,6 +303,8 @@ impl<'a> Planning<'a> {
         generated(row.component_type, k)
             && (row.node == NodeId::NONE || self.rd.dast.attr(row.node, HOLD_PROPS[k]).is_none())
             && self.rd.nearest_attr(t, e, HOLD_PROPS[k], true).is_none()
+    }
+
     /// Whether the element reference `p` names writes attribute `name`
     /// itself; an entry, an item or a pick (`$c[1]`) is read through what
     /// it names, as a list's entries are, so it counts as written.

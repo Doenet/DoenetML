@@ -3,7 +3,6 @@
         "ref": "#3011",
         "reason": "resample is refused, with a warning, and the button isn't drawn",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -11,7 +10,6 @@
         "ref": "#3011",
         "reason": "resample is refused, with a warning, and the button isn't drawn",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -24,7 +22,6 @@
         "ref": "#3011",
         "reason": "resample is refused, with a warning, and the button isn't drawn",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -32,9 +29,7 @@
         "ref": "#3011",
         "reason": "resample is refused, with a warning, and the button isn't drawn",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction",
-            "after step 1 (click): shows",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction"
         ]
     }

@@ -391,11 +391,9 @@ steps:
       expect: { shows: "10, 20, 30 [1.5] 20" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "an index that isn't an integer names nothing; and the info at an index from an input, decided at compile and kept (#3949)"
+        ref: "#3949"
+        reason: "the info at an index from an input, decided at compile and kept"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l[$i]'

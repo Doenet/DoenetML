@@ -734,6 +734,8 @@ fn a_copy_with_state_of_a_math_input_takes_what_was_typed() {
     assert_eq!(v(&doc, "m2", "value"), 5.0);
     type_into(&mut doc, "mi", "6");
     assert_eq!(v(&doc, "m2", "value"), 5.0);
+}
+
 /// A list input bound by its content to one math sees a list of one
 /// entry (INTERACTION-1.7): typing two entries snaps back.
 #[test]

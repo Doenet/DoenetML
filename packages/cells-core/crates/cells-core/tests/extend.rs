@@ -720,6 +720,8 @@ fn an_extend_of_an_action_takes_no_trigger() {
         doc.act(uv2, "trigger", &[]);
         assert_eq!(v(&doc, "n", "value"), 3.0, "{own}");
     }
+}
+
 /// An action in a case not shown doesn't act, though what it is chained to
 /// does (ACTIONS-1.1); and a click on a fixed component presses nothing
 /// (INHERITANCE-1.1). The flag is read as a renderer reads it, which keeps

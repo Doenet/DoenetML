@@ -3,7 +3,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -11,7 +10,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -19,7 +17,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -27,7 +24,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -35,7 +31,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -43,7 +38,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -51,7 +45,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -59,7 +52,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -72,8 +64,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
-            "after step 1 (click): shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"getNew\\\"",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"getNew\\\""
         ]
@@ -82,7 +72,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -90,7 +79,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -105,7 +93,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     },
@@ -113,7 +100,6 @@
         "ref": "#3011",
         "reason": "no resample action: the button isn't drawn and does nothing, with a warning",
         "fails": [
-            "after the load: shows",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction"
         ]
     }

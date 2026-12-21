@@ -359,6 +359,8 @@ fn an_extend_of_a_sequence_entry_is_fixed() {
     assert_eq!(v(&doc, "s", "fixed"), 0.0);
     assert_eq!(v(&doc, "n", "fixed"), 0.0);
     assert_eq!(v(&doc, "k", "fixed"), 0.0);
+}
+
 /// A copy is a new component with a `fixed` of its own (ATTRIBUTES-2.4): a
 /// change to it lands on the copy, not its source. What the source writes
 /// is the copy's too, a reference staying live (LISTS-1.4).
