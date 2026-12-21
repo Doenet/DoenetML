@@ -169,6 +169,24 @@ describe("shows", () => {
         expect(latexToText("1 + \\_\\_")).toBe("1 + ＿");
     });
 
+    it("reads the JavaScript core's blank in typeset math as ＿, of any width, alone or in \\text{}", () => {
+        // An empty input written in typeset math: the JavaScript core's
+        // LaTeX (`MATH_BLANK_LATEX`), where the cells core writes ＿.
+        expect(latexToText("x = \\underline{\\hspace{2em}} + 3")).toBe(
+            "x = ＿ + 3",
+        );
+        expect(latexToText("x = ＿ + 3")).toBe("x = ＿ + 3");
+        expect(latexToText("\\underline{\\hspace{3em}}")).toBe("＿");
+        expect(latexToText("\\underline{ \\hspace{1.5cm} }")).toBe("＿");
+        expect(latexToText("\\text{\\underline{\\hspace{2em}}}")).toBe("＿");
+        // A brace around it that isn't `\text{}`'s stays.
+        expect(latexToText("\\frac{\\underline{\\hspace{2em}}}{2}")).toBe(
+            "\\frac{＿}{2}",
+        );
+        // An underline of anything else is not a blank.
+        expect(latexToText("\\underline{x}")).toBe("\\underline{x}");
+    });
+
     it("drops \\left and \\right as delimiter sizing, and keeps the arrows", () => {
         expect(latexToText("\\left(x\\right) \\left\\{y\\right\\}")).toBe(
             "(x) \\{y\\}",

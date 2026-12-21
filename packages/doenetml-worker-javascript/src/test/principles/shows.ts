@@ -155,9 +155,18 @@ type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
 
 /** The text form of LaTeX a renderer typesets: its blank as `＿`, its
  * spacing and `\left`/`\right` dropped (only as delimiter sizing, so
- * `\rightarrow` and `\leftarrow` stay apart). */
+ * `\rightarrow` and `\leftarrow` stay apart). A blank is `＿`, or
+ * underscores (`\_\_`), or the line the JavaScript core draws for an empty
+ * input written in typeset math (`\underline{\hspace{2em}}`, `MATH_BLANK_LATEX`
+ * in `@doenet/utils`, which an author may also write, of any width, and
+ * inside `\text{}`), where the cells core writes `＿`. */
 export function latexToText(latex: string): string {
     return latex
+        .replace(
+            /\\text\{\s*(\\underline\{\s*\\hspace\{[^{}]*\}\s*\})\s*\}/g,
+            "$1",
+        )
+        .replace(/\\underline\{\s*\\hspace\{[^{}]*\}\s*\}/g, BLANK)
         .replace(/\\(?:left|right)(?![a-zA-Z])/g, "")
         .replace(/\\[,;: !]/g, " ")
         .replace(/\\_/g, "_")

@@ -708,6 +708,19 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("an empty input written in typeset math shows as ＿, as on the other core", async () => {
+                expect(
+                    await failures(
+                        {
+                            doenetML:
+                                '<p><m>x = <mathInput name="mi"/> + 3</m></p>',
+                            expect: { shows: "x = ＿ + 3" },
+                        },
+                        core,
+                    ),
+                ).eq("");
+            });
+
             it("a choice chosen in a shuffled input is the one drawn with that text", async () => {
                 // The place sent is the place the choice is drawn at: a
                 // reader's choice of `c` shows `[c]`, whatever the order.
