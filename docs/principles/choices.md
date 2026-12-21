@@ -865,32 +865,46 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a selectRandomNumbers whose parameters describe no distribution is an error, and selects nothing
-doenetML: <p><selectRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="11" numDraws="4" numToSelect="3"/></p>
+name: a selectRandomNumbers whose parameters describe no distribution is an error at the attribute, and its picks are blanks
+doenetML: |
+    <p><selectRandomNumbers name="a" type="hypergeometric" numTotal="10" numSuccesses="11" numDraws="4" numToSelect="3"/></p>
+    <p><selectRandomNumbers name="b" type="discreteUniform" from="5" to="-3" numToSelect="3"/></p>
+    <p>|$a.mean|$b.variance|</p>
 variants: [1, 2]
 expect:
-    shows: "⟦⟧"
+    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|"
     diagnostics:
-        - level: error
-          marks: <selectRandomNumbers type="hypergeometric" numTotal="10" numSuccesses="11" numDraws="4" numToSelect="3"/>
-          code: doenet-w0127
+        - { level: error, marks: numSuccesses="11" }
+        - { level: error, marks: to="-3" }
 expectedFailures:
     js:
-        ref: "#3918"
-        reason: "it shows NaN for each pick before the error box"
+        ref: "#3918, #NEW-unusable-parameters-literal-error"
+        reason: "the error marks the tag, and the picks and moments show NaN (or the box alone)"
         fails:
             - "after the load (variant 1): shows"
+            - 'after the load (variant 1): no error at "numSuccesses=\"11\""'
+            - 'after the load (variant 1): no error at "to=\"-3\""'
+            - 'after the load (variant 1): unexpected error doenet-w0127 at "<selectRandomNumbers name=\"a\"'
+            - 'after the load (variant 1): unexpected error doenet-e0036 at "<selectRandomNumbers name=\"b\"'
             - "after the load (variant 2): shows"
+            - 'after the load (variant 2): no error at "numSuccesses=\"11\""'
+            - 'after the load (variant 2): no error at "to=\"-3\""'
+            - 'after the load (variant 2): unexpected error doenet-w0127 at "<selectRandomNumbers name=\"a\"'
+            - 'after the load (variant 2): unexpected error doenet-e0036 at "<selectRandomNumbers name=\"b\"'
     cells:
-        ref: "#3918"
-        reason: "a warning, not an error, and it shows NaN for each pick"
+        ref: "#3918, #NEW-unusable-parameters-literal-error"
+        reason: "a warning or an error at the tag, not at the attribute, and the picks and moments show NaN (or the box alone)"
         fails:
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "<selectRandomNumbers type=\"hypergeometric\"'
-            - 'after the load (variant 1): unexpected warning doenet-w0127 at "<selectRandomNumbers type=\"hypergeometric\"'
+            - 'after the load (variant 1): no error at "numSuccesses=\"11\""'
+            - 'after the load (variant 1): no error at "to=\"-3\""'
+            - 'after the load (variant 1): unexpected warning doenet-w0127 at "<selectRandomNumbers name=\"a\"'
+            - 'after the load (variant 1): unexpected error cells-choice-domain at "<selectRandomNumbers name=\"b\"'
             - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "<selectRandomNumbers type=\"hypergeometric\"'
-            - 'after the load (variant 2): unexpected warning doenet-w0127 at "<selectRandomNumbers type=\"hypergeometric\"'
+            - 'after the load (variant 2): no error at "numSuccesses=\"11\""'
+            - 'after the load (variant 2): no error at "to=\"-3\""'
+            - 'after the load (variant 2): unexpected warning doenet-w0127 at "<selectRandomNumbers name=\"a\"'
+            - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectRandomNumbers name=\"b\"'
 ```
 
 ```yaml case

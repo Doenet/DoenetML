@@ -1182,6 +1182,13 @@ ACTIONS-1.3 reads `newValue`): `<callAction target="$g" actionName="deleteChildr
 A `value` given to an action that takes none, or missing where one is needed, is an error at load;
 a value of an unrelated type is REFERENCES-2.2's error.
 
+An `actionName` naming an action the target's tag doesn't have is, where the DoenetML decides the
+target's tag, an error at load, at `actionName`, as an attribute the tag doesn't have is
+(DIAGNOSTICS-2.8). That action does nothing when triggered, and the other actions the same trigger
+runs (the rest of a `<triggerSet>`, an action `triggerWith` it) still run (DIAGNOSTICS-2.5). Where a
+value that can change picks the target, it is an info instead (DIAGNOSTICS-2.2), given when the
+target picked lacks the action.
+
 A list has its own actions: `append` and `prepend`, each taking a list of the entry type, and
 `removeFirst`, `removeLast` and `clear`, taking none. Each is the `<updateValue>` write it stands
 for (`append` of `$x` is `newValue="$l $x"`, `prepend` is `"$x $l"`, `clear` is `""`, and a removal
@@ -1193,6 +1200,8 @@ changes the count is refused, naming the list of its own to add to.
 |---|---|
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1"/><callAction name="ca" target="$uv" actionName="updateValue"/>` | click `ca`: `2` |
 | `<list name="l">1 2 3</list><callAction name="ca" target="$l" actionName="append" value="4 5"/>` | click `ca`: `1, 2, 3, 4, 5` |
+| `<number name="n">1</number><callAction name="ca" target="$n" actionName="spin"/>` | an error at `actionName="spin"`, at load; clicking `ca` does nothing |
+| `<selectRandomNumbers name="s"/><callAction name="ca" target="$s" actionName="resample"/>` | an error at `actionName="resample"`, at load: a selection is made once, so it has no `resample` (`sampleRandomNumbers.select-no-resample`); clicking `ca` keeps its value |
 
 **Exceptions.** What a list write can and can't change: ACTIONS-1.4. An entry read in the same
 `<triggerSet>` after a removal: ACTIONS-2.1. `addChildren` and `deleteChildren` on a `fixed`
@@ -1201,10 +1210,13 @@ container, and the checks on the children added: INTERACTION-1.5.
 **Why.** A list's actions say what the author means directly, and avoid the spacing of
 `newValue="$l$x"`, which reads as one entry.
 
-**Related.** ACTIONS-1.3, ACTIONS-1.4, ACTIONS-2.1, REFERENCES-2.2, INTERACTION-1.5.
+**Related.** ACTIONS-1.3, ACTIONS-1.4, ACTIONS-2.1, REFERENCES-2.2, INTERACTION-1.5,
+DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #2690 (no `value`, and no list actions: `deleteChildren` takes
-`number` or `numbers`, which the converter, #2457, will rewrite).
+`number` or `numbers`, which the converter, #2457, will rewrite); #NEW-action-name-target-lacks (an
+action the target's tag doesn't have is a warning, given at the click by the JavaScript core and at
+load by the cells core).
 
 **Cases.**
 
@@ -1245,6 +1257,130 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.5
+name: an action the target's tag doesn't have is an error at actionName, does nothing, and the rest of the trigger still runs
+doenetML: |
+    <p name="pn"><number name="n">1</number></p>
+    <p name="pm"><number name="m">1</number></p>
+    <triggerSet name="ts">
+      <callAction name="ca" target="$n" actionName="spin"/>
+      <updateValue name="uv" target="$m" newValue="$m+1"/>
+    </triggerSet>
+expect:
+    showsOf:
+        - { name: pn, shows: "1" }
+        - { name: pm, shows: "1" }
+    diagnostics:
+        - { level: error, marks: actionName="spin" }
+steps:
+    - do: click
+      name: ts
+      expect:
+          showsOf:
+              - { name: pn, shows: "1" }
+              - { name: pm, shows: "2" }
+          diagnostics:
+              - { level: error, marks: actionName="spin" }
+expectedFailures:
+    js:
+        ref: "#NEW-action-name-target-lacks"
+        reason: "a warning at the callAction, given at the click, not an error at actionName at load"
+        fails:
+            - 'after the load: no error at "actionName=\"spin\""'
+            - 'after step 1 (click): no error at "actionName=\"spin\""'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+    cells:
+        ref: "#NEW-action-name-target-lacks"
+        reason: "a warning at the callAction, not an error at actionName"
+        fails:
+            - 'after the load: no error at "actionName=\"spin\""'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+            - 'after step 1 (click): no error at "actionName=\"spin\""'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.5
+name: resample on a selectRandomNumbers is an error at actionName; clicking keeps its values, and the actions beside it still run
+doenetML: |
+    <p name="ps"><selectRandomNumbers name="s" from="1" to="10" numToSelect="3"/></p>
+    <callAction name="again" target="$s" actionName="resample"><label>Resample</label></callAction>
+    <p name="pn"><number name="n">1</number></p>
+    <updateValue name="bump" target="$n" newValue="$n+1"><label>Bump</label></updateValue>
+    <p name="pi"><number name="inSet">1</number> <number name="chained">1</number></p>
+    <triggerSet name="ts"><label>Go</label>
+      <callAction name="again2" target="$s" actionName="resample"/>
+      <updateValue name="alongside" target="$inSet" newValue="5"/>
+    </triggerSet>
+    <updateValue name="after" target="$chained" newValue="7" triggerWith="$again2"/>
+expect:
+    showsOf:
+        - { name: ps, shows: "«a»" }
+        - { name: pn, shows: "1" }
+        - { name: pi, shows: "1 1" }
+    diagnostics:
+        - { level: error, marks: actionName="resample" }
+        - { level: error, marks: actionName="resample" }
+steps:
+    - do: click
+      name: again
+      expect:
+          showsOf:
+              - { name: ps, shows: "«a»" }
+              - { name: pn, shows: "1" }
+          diagnostics:
+              - { level: error, marks: actionName="resample" }
+              - { level: error, marks: actionName="resample" }
+    - do: click
+      name: bump
+      expect:
+          showsOf:
+              - { name: ps, shows: "«a»" }
+              - { name: pn, shows: "2" }
+          diagnostics:
+              - { level: error, marks: actionName="resample" }
+              - { level: error, marks: actionName="resample" }
+    - do: click
+      name: ts
+      expect:
+          showsOf:
+              - { name: ps, shows: "«a»" }
+              - { name: pi, shows: "5 7" }
+          diagnostics:
+              - { level: error, marks: actionName="resample" }
+              - { level: error, marks: actionName="resample" }
+expectedFailures:
+    js:
+        ref: "#NEW-action-name-target-lacks"
+        reason: "a warning at the callAction, given at the click, not an error at actionName at load"
+        fails:
+            - 'after the load: no error at "actionName=\"resample\""'
+            - 'after step 1 (click): no error at "actionName=\"resample\""'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\"'
+            - 'after step 2 (click): no error at "actionName=\"resample\""'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\"'
+            - 'after step 3 (click): no error at "actionName=\"resample\""'
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\"'
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\"'
+    cells:
+        ref: "#NEW-action-name-target-lacks, #3011"
+        reason: "no resample action at all: a warning at each callAction, not an error at actionName"
+        fails:
+            - 'after the load: no error at "actionName=\"resample\""'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 1 (click): no error at "actionName=\"resample\""'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 2 (click): no error at "actionName=\"resample\""'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 3 (click): no error at "actionName=\"resample\""'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
 ```
 
 ### ACTIONS-1.6: an action's target names one component

@@ -3,9 +3,9 @@
 What a `<sampleMultivariateRandomNumber>` does: it draws `numDraws` items without replacement from
 a population split into categories (`type="hypergeometric"`, the one distribution it has), and
 shows how many of the drawn items fall in each category, one number per category; the moments it
-reports (`means` and `variances`, with `numCategories`, `numTotal` and `numDraws`); the parameters
-that describe no population, and a draw too large to make; no categories at all; its `resample`
-action; and `variantDeterminesSeed`. This is a tag spec ([README](README.md)): each statement has
+reports (`means` and `variances`, with `numCategories`, `numTotal` and `numDraws`); its `type`,
+which must be written; the parameters that describe no population, and a draw too large to make;
+no categories at all; its `resample` action; and `variantDeterminesSeed`. This is a tag spec ([README](README.md)): each statement has
 an id from what it says, `sampleMultivariateRandomNumber.draw`, and under it the cases that check
 it, run on the JavaScript core and the cells core.
 
@@ -30,9 +30,10 @@ principle:
 - `means`, `variances`, `numCategories`, `numTotal`, `numDraws` and `type` describe it as a whole,
   so they are its own properties, and an index reaches one entry, `$s.means[2]` (LISTS-2.3);
 - `<callAction actionName="resample">` runs its `resample` action (ACTIONS-1.5);
-- a diagnostic about its parameters is a warning when the DoenetML decides them, and an info when
-  they read a value that can change (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2); nothing sampled is a blank,
-  `＿` (DIAGNOSTICS-2.2, #3074).
+- parameters it can't draw from are an error at load when the DoenetML writes them, since the draw
+  can't be honored as written (DIAGNOSTICS-1.1, DIAGNOSTICS-2.1), and an info when they read a
+  value that can change (DIAGNOSTICS-2.2); nothing sampled is a blank, `＿` (DIAGNOSTICS-2.2,
+  #3074).
 
 A result reads as the principle cases do: `shows` is what the document shows, `＿` a blank. A draw
 left to chance is written `«a»`, and its range is checked by a `<boolean>` written in the document,
@@ -151,81 +152,130 @@ expectedFailures:
 
 ## Parameters
 
-### sampleMultivariateRandomNumber.unusable-parameters: parameters that describe no population sample nothing, with a warning
+### sampleMultivariateRandomNumber.type: `type` must be written, and `hypergeometric` is the one it takes
+
+**Statement.** `type` names the distribution, and `type="hypergeometric"` is the only one. It has no
+default, on purpose, so a document keeps its meaning when other distributions are added. Without
+`type`, the DoenetML can't be honored as written: an error at the tag, as a `<collect>` with no
+`componentType` is (DIAGNOSTICS-2.1), and nothing is sampled, so it shows one blank per category,
+with an error box after it (DIAGNOSTICS-1.2), and its `means` and `variances` are blanks, while
+`numCategories` and `numTotal` still report the categories written. A `type`
+it doesn't take (`type="gaussian"`) is an invalid keyword: an error at `type` (DIAGNOSTICS-2.8),
+and the tag is made as if `type` weren't written, so it samples nothing in the same way; that
+error is the only one (DIAGNOSTICS-2.4).
+
+```yaml case
+name: no type, or one it doesn't take, is an error and samples nothing
+doenetML: |
+    <p><sampleMultivariateRandomNumber name="a" numInCategories="5 3 2" numDraws="4"/></p>
+    <p><sampleMultivariateRandomNumber name="b" type="gaussian" numInCategories="5 3 2" numDraws="4"/></p>
+    <p>|$a.means[1]|$a.variances[2]|$b.means[3]|$b.variances[1]|$a.numCategories|$a.numTotal|</p>
+expect:
+    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|＿|＿|3|10|"
+    diagnostics:
+        - { level: error, marks: '<sampleMultivariateRandomNumber name="a" numInCategories="5 3 2" numDraws="4"/>' }
+        - { level: error, marks: type="gaussian" }
+expectedFailures:
+    js:
+        ref: "#NEW-multivariate-type, #3072"
+        reason: "a warning at the tag with no type, and an info and a warning for an unknown type; NaN for each category"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"a\"'
+            - 'after the load: no error at "type=\"gaussian\""'
+            - 'after the load: unexpected warning doenet-w0137 at "<sampleMultivariateRandomNumber name=\"a\"'
+            - 'after the load: unexpected info doenet-i0051 at "<sampleMultivariateRandomNumber name=\"b\"'
+            - 'after the load: unexpected warning doenet-w0137 at "<sampleMultivariateRandomNumber name=\"b\"'
+    cells:
+        ref: "#NEW-multivariate-type"
+        reason: "an unknown type is an error at the tag, not at type; each sampler shows only an error box, and numCategories and numTotal are blanks"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "type=\"gaussian\""'
+            - 'after the load: unexpected error cells-unsupported at "<sampleMultivariateRandomNumber name=\"b\"'
+```
+
+### sampleMultivariateRandomNumber.unusable-parameters: parameters that describe no population sample nothing, an error at the attribute the DoenetML writes
 
 **Statement.** `numDraws` has no default. Where `numDraws` is missing, negative, not a whole number
 or more than the population holds, or a category's size is negative or not a whole number, the
 parameters describe no population that can be drawn from; so do a category, a population or a
 `numDraws` too large for whole numbers to be counted exactly (past 2⁵³), and a draw so large that
-making it would stop the page responding (more than about ten million random draws, counted as `sampleRandomNumbers.draw-limit` counts
-them, by whichever of the items taken and the items left is fewer). Then it
-samples nothing: it shows a blank for each category (DIAGNOSTICS-2.2), and gives a warning at the
-tag, since the DoenetML decides its parameters (an info where they read a value that can change,
-DIAGNOSTICS-2.2). A resample samples nothing again, and the warning stays, through a reload too
-(DIAGNOSTICS-2.6).
+making it would stop the page responding (more than about ten million random draws, counted as
+`sampleRandomNumbers.draw-limit` counts them, by whichever of the items taken and the items left is
+fewer). Then it samples nothing: it shows a blank for each category, and its `means` and
+`variances` are blanks too (DIAGNOSTICS-2.2, #3074). Where the DoenetML writes the parameters, it is
+an error at load (DIAGNOSTICS-1.1, DIAGNOSTICS-2.1), at the attribute that can't be drawn from:
+`numInCategories` for a category or a total that can't be counted, `numDraws` for a draw that
+can't be made from that population; with an error box after the tag (DIAGNOSTICS-1.2). A missing
+`numDraws` is an error at the tag. Where they read a value that can change, it is an info, never an
+error (DIAGNOSTICS-2.2). A resample samples nothing again, and the error stays, through a reload
+too (DIAGNOSTICS-2.6).
 
 ```yaml case
-name: each kind of unusable parameter samples nothing, with a warning at the tag
+name: each kind of unusable parameter samples nothing, with an error at the attribute
 doenetML: |
-    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2"/></p>
-    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="11"/></p>
-    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="-1"/></p>
-    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="2.5"/></p>
-    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5.5 3 2" numDraws="4"/></p>
-    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 -3 2" numDraws="4"/></p>
-    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="1e308 5e307" numDraws="10"/></p>
-    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="9007199254740991 9007199254740991" numDraws="10"/></p>
-    <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="1000000000 1000000000 1000000000" numDraws="1500000000"/></p>
+    <p><sampleMultivariateRandomNumber name="a" type="hypergeometric" numInCategories="5 3 2"/></p>
+    <p><sampleMultivariateRandomNumber name="b" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/></p>
+    <p><sampleMultivariateRandomNumber name="c" type="hypergeometric" numInCategories="5 3 2" numDraws="-1"/></p>
+    <p><sampleMultivariateRandomNumber name="d" type="hypergeometric" numInCategories="5 3 2" numDraws="2.5"/></p>
+    <p><sampleMultivariateRandomNumber name="e" type="hypergeometric" numInCategories="5.5 3 2" numDraws="4"/></p>
+    <p><sampleMultivariateRandomNumber name="f" type="hypergeometric" numInCategories="5 -3 2" numDraws="4"/></p>
+    <p><sampleMultivariateRandomNumber name="g" type="hypergeometric" numInCategories="1e308 5e307" numDraws="10"/></p>
+    <p><sampleMultivariateRandomNumber name="h" type="hypergeometric" numInCategories="9007199254740991 9007199254740991" numDraws="10"/></p>
+    <p><sampleMultivariateRandomNumber name="i" type="hypergeometric" numInCategories="1000000000 1000000000 1000000000" numDraws="1500000000"/></p>
+    <p>|$a.means[1]|$b.variances[2]|$c.means[3]|$d.variances[1]|$e.means[2]|$f.variances[3]|$g.means[1]|$h.variances[2]|$i.means[3]|</p>
 expect:
-    shows: "＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿, ＿ ＿, ＿ ＿, ＿ ＿, ＿, ＿"
+    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|"
     diagnostics:
-        - level: warning
-          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2"/>
-          code: doenet-w0135
-        - level: warning
-          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="11"/>
-          code: doenet-w0135
-        - level: warning
-          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="-1"/>
-          code: doenet-w0135
-        - level: warning
-          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="2.5"/>
-          code: doenet-w0135
-        - level: warning
-          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5.5 3 2" numDraws="4"/>
-          code: doenet-w0135
-        - level: warning
-          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 -3 2" numDraws="4"/>
-          code: doenet-w0135
-        - level: warning
-          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="1e308 5e307" numDraws="10"/>
-          code: doenet-w0135
-        - level: warning
-          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="9007199254740991 9007199254740991" numDraws="10"/>
-          code: doenet-w0135
-        - level: warning
-          marks: <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="1000000000 1000000000 1000000000" numDraws="1500000000"/>
-          code: doenet-w0136
+        - level: error
+          marks: <sampleMultivariateRandomNumber name="a" type="hypergeometric" numInCategories="5 3 2"/>
+        - { level: error, marks: numDraws="11" }
+        - { level: error, marks: numDraws="-1" }
+        - { level: error, marks: numDraws="2.5" }
+        - { level: error, marks: numInCategories="5.5 3 2" }
+        - { level: error, marks: numInCategories="5 -3 2" }
+        - { level: error, marks: numInCategories="1e308 5e307" }
+        - { level: error, marks: numInCategories="9007199254740991 9007199254740991" }
+        - { level: error, marks: numDraws="1500000000" }
 expectedFailures:
     js:
-        ref: "#3074"
-        reason: "shows NaN for each category"
+        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        reason: "a warning at the tag, not an error at the attribute, and NaN for each category and moment"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"a\"'
+            - 'after the load: no error at "numDraws=\"11\""'
+            - 'after the load: no error at "numDraws=\"-1\""'
+            - 'after the load: no error at "numDraws=\"2.5\""'
+            - 'after the load: no error at "numInCategories=\"5.5 3 2\""'
+            - 'after the load: no error at "numInCategories=\"5 -3 2\""'
+            - 'after the load: no error at "numInCategories=\"1e308 5e307\""'
+            - 'after the load: no error at "numInCategories=\"9007199254740991 9007199254740991\""'
+            - 'after the load: no error at "numDraws=\"1500000000\""'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"a\"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"b\"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"c\"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"d\"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"e\"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"f\"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"g\"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"h\"'
+            - 'after the load: unexpected warning doenet-w0136 at "<sampleMultivariateRandomNumber name=\"i\"'
     cells:
-        ref: "#3914"
-        reason: "no warning, and NaN for each category (#3074)"
+        ref: "#3914, #3074"
+        reason: "no diagnostic, and NaN for each category and moment"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\"/>"'
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"11\"/>"'
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"-1\"/>"'
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"2.5\"/>"'
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5.5 3 2\"'
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 -3 2\"'
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"1e308 5e307\"'
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"9007199254740991 9007199254740991\"'
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"1000000000 1000000000 1000000000\"'
+            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"a\"'
+            - 'after the load: no error at "numDraws=\"11\""'
+            - 'after the load: no error at "numDraws=\"-1\""'
+            - 'after the load: no error at "numDraws=\"2.5\""'
+            - 'after the load: no error at "numInCategories=\"5.5 3 2\""'
+            - 'after the load: no error at "numInCategories=\"5 -3 2\""'
+            - 'after the load: no error at "numInCategories=\"1e308 5e307\""'
+            - 'after the load: no error at "numInCategories=\"9007199254740991 9007199254740991\""'
+            - 'after the load: no error at "numDraws=\"1500000000\""'
 ```
 
 ```yaml case
@@ -243,52 +293,52 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a resample and a reload sample nothing again, and keep the warning
+name: a resample and a reload sample nothing again, and keep the error
 doenetML: |
     <p><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/></p>
     <callAction name="again" target="$s" actionName="resample"><label>Resample</label></callAction>
 expect:
-    shows: "＿, ＿, ＿ Resample"
+    shows: "＿, ＿, ＿ ⟦⟧ Resample"
     diagnostics:
-        - level: warning
-          marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/>
-          code: doenet-w0135
+        - { level: error, marks: numDraws="11" }
 steps:
     - do: click
       name: again
       expect:
-          shows: "＿, ＿, ＿ Resample"
+          shows: "＿, ＿, ＿ ⟦⟧ Resample"
           diagnostics:
-              - level: warning
-                marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/>
-                code: doenet-w0135
+              - { level: error, marks: numDraws="11" }
     - do: reload
       expect:
-          shows: "＿, ＿, ＿ Resample"
+          shows: "＿, ＿, ＿ ⟦⟧ Resample"
           diagnostics:
-              - level: warning
-                marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/>
-                code: doenet-w0135
+              - { level: error, marks: numDraws="11" }
 expectedFailures:
     js:
-        ref: "#3074"
-        reason: "shows NaN for each category"
+        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        reason: "a warning at the tag, not an error at the attribute, and NaN for each category"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "numDraws=\"11\""'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\"'
             - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "numDraws=\"11\""'
+            - 'after step 1 (click): unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\"'
             - "after step 2 (reload): shows"
+            - 'after step 2 (reload): no error at "numDraws=\"11\""'
+            - 'after step 2 (reload): unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\"'
     cells:
-        ref: "#3914"
-        reason: "no warning, NaN for each category (#3074), and no resample action (#3011)"
+        ref: "#3914, #3074, #3011"
+        reason: "no diagnostic, NaN for each category, and no resample action"
         fails:
             - "after the load: shows"
-            - "after step 1 (click): shows"
-            - "after step 2 (reload): shows"
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber name=\"s\"'
-            - 'after step 1 (click): no warning at "<sampleMultivariateRandomNumber name=\"s\"'
-            - 'after step 2 (reload): no warning at "<sampleMultivariateRandomNumber name=\"s\"'
+            - 'after the load: no error at "numDraws=\"11\""'
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "numDraws=\"11\""'
             - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): no error at "numDraws=\"11\""'
             - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
 ```
 
@@ -298,7 +348,8 @@ expectedFailures:
 many numbers there are. Without it there are no categories, so the sampler makes no numbers and
 shows nothing: `$s.numItems` and `$s.numCategories` are 0, and `$s.means` and `$s.variances` are
 empty lists. Since the DoenetML leaves the population out, this is a warning at the tag
-(DIAGNOSTICS-2.1), whether or not `numDraws` is written.
+(DIAGNOSTICS-2.1), whether or not `numDraws` is written; with no `numDraws` either, that is also
+`sampleMultivariateRandomNumber.unusable-parameters`' error at the tag, so the tag has both.
 
 ```yaml case
 name: no categories make no numbers and empty moments, with a warning
@@ -320,20 +371,30 @@ expectedFailures:
 ```
 
 ```yaml case
-name: no categories and no numDraws make no numbers either, with a warning
+name: no categories and no numDraws make no numbers either, with a warning, and the missing numDraws is an error
 doenetML: <p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric"/>b</p><p>|$s.numItems|</p>
 expect:
-    shows: "a b |0|"
+    shows: "a ⟦⟧ b |0|"
     diagnostics:
         - level: warning
           marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric"/>
           code: doenet-w0135
+        - level: error
+          marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric"/>
 expectedFailures:
+    js:
+        ref: "#NEW-unusable-parameters-literal-error"
+        reason: "no error for the missing numDraws"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\"'
     cells:
         ref: "#3914"
-        reason: "no warning"
+        reason: "no diagnostic"
         fails:
+            - "after the load: shows"
             - 'after the load: no warning at "<sampleMultivariateRandomNumber name=\"s\"'
+            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\"'
 ```
 
 ## Drawing again

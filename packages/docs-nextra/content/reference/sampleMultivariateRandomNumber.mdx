@@ -54,8 +54,8 @@ produced &mdash; comes from the length of `numInCategories`.
 `type`, `numInCategories`, and `numDraws` are all required, and the latter two must 
 describe a population that can actually be drawn from: `numInCategories` a list of 
 non-negative whole numbers and `numDraws` a non-negative whole number no larger than 
-their sum. Anything else samples `NaN` for every category, as do the `means` and 
-`variances` properties below.
+their sum. Anything else samples nothing: every category is blank, as are the 
+`means` and `variances` properties below, and the document reports an error.
 
 
 
@@ -206,15 +206,13 @@ one draw available always finds that item in the same category.
 Each category is drawn in turn, so a very large draw would take a long time and leave 
 the page unresponsive while it ran. Parameters that could need more than ten million 
 random draws for a single sample &mdash; counting each category at the most its draw 
-could cost &mdash; are therefore treated as unusable, giving `NaN` counts and 
-statistics along with a warning explaining what to change. The limit is far above the 
+could cost &mdash; are therefore treated as unusable, giving blank counts and 
+statistics along with an error explaining what to change. The limit is far above the 
 populations that arise in practice; it is there so that mistyping an extra digit 
-reports a problem instead of freezing the activity. An order of magnitude below that, 
-from a million draws for a single sample, the sample is still drawn as asked, but a 
-warning notes that sampling may be slow. The two figures are the same ones 
-`<sampleRandomNumbers/>{:dn}` applies to its discrete distributions, and the estimate 
-they are compared against counts each category at the most its draw could cost, so a 
-sample that turns out cheaper than feared can still be the one warned about.
+reports a problem instead of freezing the activity. Below the limit the sample is drawn 
+as asked, though a large one may take a moment, and the document may note that. The 
+limit is the same one `<sampleRandomNumbers/>{:dn}` applies to its discrete 
+distributions.
 
 Counts must also stay exact. Each category, the population they add up to, and 
 `numDraws` must all be below about nine quadrillion, past which neighboring whole 
@@ -224,7 +222,9 @@ the same way.
 `type` and `numDraws` have no defaults to fall back on. If either is omitted, if `type` 
 names a distribution that does not exist, or if the population is not one that can be 
 drawn from &mdash; a category that is not a whole number, or more draws than there are 
-items &mdash; every count is `NaN`, as are the reported `means` and `variances`.
+items &mdash; every count is blank, as are the reported `means` and `variances`, and 
+the document reports an error: at the tag for a missing `type` or `numDraws`, and at 
+the attribute for one that can't be used.
 
 Omitting `numInCategories` behaves differently, because the length of that list is what 
 decides how many numbers there are to report. With no categories given there is nothing 

@@ -422,7 +422,7 @@ display or rounding attribute, `hide` or `fixed` written with a changing value
 |---|---|
 | `<list name="l">1 2 3</list><number name="i">0</number><p>$l[$i]</p>` | shows `＿`; **warning** `w0104` at `$l[$i]` |
 | `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | shows `＿`; **info** `w0104` at `$l[$i]` |
-| `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>` | samples nothing, so shows `＿` (one `＿` for each of `numSamples`); **warning** `w0126` at the tag |
+| `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>` | samples nothing, so shows `＿` (one `＿` for each of `numSamples`) and an error box; **error** at `standardDeviation="-1"`: the draw can't be honored as written (DIAGNOSTICS-2.1) |
 | `<mathInput name="s"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>` | shows `＿`; **info** `w0126` at the tag |
 | `<math name="m">8/</math><updateValue target="$m" newValue="3"/>` | shows `\frac{8}{＿}`; **info** at the `<math>` (math.display-blanks: a warning when nothing writes to it); click the button: `3`, no diagnostic |
 
@@ -490,25 +490,27 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a sampler the DoenetML makes invalid is a warning, and its sample is a blank
+name: a sampler the DoenetML makes invalid is an error at the attribute, and its sample is a blank
 doenetML: <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
 expect:
-    shows: ＿
+    shows: ＿ ⟦⟧
     diagnostics:
-        - level: warning
-          marks: <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
-          code: doenet-w0126
+        - { level: error, marks: standardDeviation="-1" }
 expectedFailures:
     js:
-        ref: "#3074"
-        reason: "shows `NaN`"
+        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        reason: "a warning at the tag, not an error at the attribute, and the sample shows NaN"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "standardDeviation=\"-1\""'
+            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
     cells:
-        ref: "#3075"
-        reason: "shows `NaN`"
+        ref: "#NEW-unusable-parameters-literal-error, #3074"
+        reason: "a warning at the tag, not an error at the attribute, and the sample shows NaN"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "standardDeviation=\"-1\""'
+            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
 ```
 
 ```yaml case
