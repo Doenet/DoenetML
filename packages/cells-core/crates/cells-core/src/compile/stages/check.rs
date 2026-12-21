@@ -18,6 +18,8 @@ pub(in crate::compile) struct Checks {
     pub(in crate::compile) picks: Vec<(ChoiceId, u32)>,
     /// The repeats' counts' warnings and the refuse warnings.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// The `<math>`s an input or an action writes to, by node (#3509).
+    pub(in crate::compile) written_maths: HashSet<NodeId>,
 }
 
 /// The check of `compiled`: its template graph, whose stamping fails on an
@@ -48,10 +50,12 @@ pub(in crate::compile) fn check(
     let attrs = defined.attrs(&g, compiled, &constant);
     let mut warnings = cycles.warnings;
     warnings.extend(graph::refuse_warnings(&g, &defined, compiled));
+    let written_maths = graph::written_maths(&g, &defined, compiled);
     Ok(Checks {
         structural_depth: cycles.structural_depth,
         attrs,
         picks,
         warnings,
+        written_maths,
     })
 }
