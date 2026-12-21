@@ -324,11 +324,15 @@ impl ElemWiring {
     /// in its table, each set by its name (`Props::PORTS`).
     pub(crate) fn of(component_type: ComponentType) -> Self {
         // The flags that hold the element are the compile's to plan, after
-        // the planner (ADR 0087): absent until then.
+        // the planner (ADR 0087), and so is `hide`, a display setting
+        // (ADR 0071): absent until then.
         let props = component_type
             .prop_defs()
             .iter()
-            .map(|d| (d.from == PropFrom::Hold).then(Source::absent))
+            .map(|d| {
+                (d.from == PropFrom::Hold || (d.from == PropFrom::Display && d.name == "hide"))
+                    .then(Source::absent)
+            })
             .collect();
         ElemWiring {
             component_type,

@@ -136,3 +136,23 @@ against the missing value; `<text hide>` likewise.
   as `fixed` is (ADR 0087): a change through a bound input lands on the
   element that writes it, or on the referent an extend that writes none
   aliases (ATTRIBUTES-2.3, ATTRIBUTES-2.4).
+- *2026-12-17:* **every type a tag makes has `hide`** (#2982, the `hide`
+  half; INHERITANCE-1.5, INHERITANCE-2.4). A type that declares no `hide`
+  of its own gets one from `component!`: a display setting
+  (`define::AUTO_HIDE`), after its declared props and before the flags
+  that hold it (ADR 0087), planned like any declared one. Before this,
+  `hide` was an unread attribute (ADR 0021) on 229 types, among them
+  `<graph>`, `<group>`, `<answer>`, the shapes and the inline markup, so
+  `<line hide>` was an error. Left out: the document, which the schema
+  gives no `hide`, a type the builder makes, and a part its owner plans
+  (a `<case>`, an `<award>`, a constraint), whose ports are the owner's.
+  **An unwritten `hide` takes no slot.** It is not given (NaN), which the
+  dead cell holds too, so a renderer reading it is no reason to keep it:
+  the live walks (`define::live_nodes`, the build's `live_roots`) do not
+  root a rendered `hide` whose plan is a plain NaN constant, and it is
+  then elided (ADR 0123) unless something else reads it. Nor is it an
+  output (`output_bits`). This holds for the types that declare `hide`
+  too. Without it the slot cost the long session 3 pages over the 100
+  loads of `sir.doenet`; with it the session is as before, and one
+  snapshot (`check_work`) keeps a constant less. The `hidden` prop,
+  which ORs the containers' `hide`, is still open.

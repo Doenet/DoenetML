@@ -264,12 +264,20 @@ fn copied_row(doc: &Document, c: CompIdx) -> Option<CompIdx> {
 /// is (INHERITANCE-1.5). A collect's copy is hidden when the collect's
 /// `hide` is true; its `hide="false"` doesn't reveal a hidden source
 /// (INHERITANCE-1.5).
+/// `c`'s `hide`, read: None when it has no `hide` cell, NaN when it is
+/// the dead cell no element writes, which the core does not compute and is
+/// not given (ADR 0071's amendment of 2026-12-17).
+fn live_hide(r: &mut Reader<'_>, c: CompIdx) -> Option<f64> {
+    let cell = r.prop_cell(c, "hide")?;
+    Some(if r.doc.is_live(cell) { r.cell(cell) } else { f64::NAN })
+}
+
 pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let doc = r.doc;
     if let Some(p) = doc.parent(c)
         && is_tag(doc, p, "collect")
     {
-        let v = r.num(p, "hide");
+        let v = live_hide(r, p).unwrap_or(f64::NAN);
         if !v.is_nan() && v != 0.0 {
             return true;
         }
@@ -284,10 +292,9 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     }
     let mut k = Some(c);
     while let Some(at) = k {
-        let Some(cell) = r.prop_cell(at, "hide") else {
+        let Some(v) = live_hide(r, at) else {
             return false;
         };
-        let v = r.cell(cell);
         if !v.is_nan() {
             return v != 0.0;
         }

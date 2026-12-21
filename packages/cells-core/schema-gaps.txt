@@ -1314,7 +1314,6 @@ isInteger.text                     #2866
 isNumber.styleNumber               #2866
 isNumber.text                      #2866
 label@anchor                       #2866
-label@draggable                    #2866
 label@positionFromAnchor           #2866
 label.draggable                    #2866
 label.latex                        #2866
@@ -1616,7 +1615,6 @@ mod.x                              #2866
 mod.y                              #2866
 moduleAttributes.styleNumber       #2866
 mrow@anchor                        #2866
-mrow@draggable                     #2866
 mrow@positionFromAnchor            #2866
 mrow.draggable                     #2866
 mrow.latex                         #2866
@@ -2253,7 +2251,6 @@ triangle.numSides                  #2866
 triangle.padZeros                  #2866
 triangle.styleNumber               #2866
 triggerSet@anchor                  #2866
-triggerSet@draggable               #2866
 triggerSet@positionFromAnchor      #2866
 triggerSet.draggable               #2866
 triggerSet.styleNumber             #2866
@@ -2382,7 +2379,6 @@ wrapNumberPeriodic.unordered       #2866
 wrapNumberPeriodic.x               #2866
 wrapNumberPeriodic.y               #2866
 xLabel@anchor                      #2866
-xLabel@draggable                   #2866
 xLabel@positionFromAnchor          #2866
 xLabel.draggable                   #2866
 xLabel.latex                       #2866
@@ -2392,7 +2388,6 @@ xLabel.value                       #2866
 xor.styleNumber                    #2866
 xor.text                           #2866
 yLabel@anchor                      #2866
-yLabel@draggable                   #2866
 yLabel@positionFromAnchor          #2866
 yLabel.draggable                   #2866
 yLabel.latex                       #2866

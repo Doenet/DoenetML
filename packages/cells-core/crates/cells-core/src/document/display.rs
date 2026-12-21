@@ -267,6 +267,34 @@ mod tests {
     }
 
     #[test]
+    fn every_type_a_tag_makes_hides_by_its_own_hide() {
+        // INHERITANCE-1.5: a `<group>`, an `<em>`, an operator, a shape and
+        // a graph each take `hide`, which no type of theirs declares.
+        let src = r#"<p name="p">a <em hide>b</em><sum hide>1 2</sum> <group hide><text>c</text></group>d</p>
+<graph name="g" hide><circle name="c" hide="$h"/><line name="l"/></graph>
+<boolean name="h">true</boolean>
+<graph name="g2"><line name="l2" hide/></graph>"#;
+        assert_eq!(text(src, "p"), "a  d");
+        let doc = load(src).unwrap();
+        let errors: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == crate::DiagnosticKind::Error)
+            .collect();
+        assert!(errors.is_empty(), "{errors:?}");
+        for (name, hidden) in [
+            ("g", true),
+            ("c", true),
+            ("l", false),
+            ("l2", true),
+            ("g2", false),
+        ] {
+            let c = doc.resolve_path(name).unwrap();
+            assert_eq!(doc.hidden_value(c), hidden, "{name}");
+        }
+    }
+
+    #[test]
     fn a_missing_value_still_shows_the_blank() {
         let src = r#"<number name="n">$nothing</number>"#;
         assert_eq!(text(src, "n"), "\u{ff3f}");

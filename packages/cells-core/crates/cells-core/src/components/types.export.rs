@@ -319,6 +319,11 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
             }
         }
     }
+    // A container passes its `draggable` to what is inside it (ADR 0070,
+    // INHERITANCE-1.5).
+    if t.container() {
+        add("draggable", Some(AttrKind::Flag { default: true }));
+    }
     // Whether it is hidden: a type with a `hide` prop reads it from its
     // attribute, whatever its planner (`plan_display`).
     if t.prop_index("hide").is_some() {
