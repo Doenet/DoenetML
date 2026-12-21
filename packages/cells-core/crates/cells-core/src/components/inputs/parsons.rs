@@ -71,7 +71,7 @@ component! {
         disabled: by_planner { boolean, rendered, read_by_action },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094), and so does `updateArrangement`.
-        valueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
     }
     alternate_names {
         immediateValueChanged: valueChanged,

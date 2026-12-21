@@ -36,7 +36,7 @@ component! {
         denominator: by_planner { expr_of: denominator },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
-        valueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
     }
     alternate_names {
         immediateValueChanged: valueChanged,

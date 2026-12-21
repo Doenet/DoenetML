@@ -4380,7 +4380,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"ml\" parseScientificNotation=\"false\" />'
             - "after step 4 (submit): shows"
             - "after step 8 (submit): shows"
 ```
@@ -5020,7 +5019,6 @@ expectedFailures:
         reason: "a math input's y compared in the award is misread, so (3,1) earns 1; and the input's credit mark isn't kept through a save and reload (#3009)"
         fails:
             - "after step 5 (submit): shows"
-            - "after a save and reload: <document> (the document's child 1)'s child 1 is {"
 ```
 
 ```yaml case

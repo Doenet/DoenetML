@@ -1054,6 +1054,20 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_with(node, code, message, args)
     }
 
+    /// [`Self::warn_with`], about the element's attribute `attr`: a
+    /// viewer marks the attribute, not the element.
+    pub(crate) fn warn_at_attribute(
+        &mut self,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) -> Warned {
+        let node = self.node();
+        let args = args.iter().cloned().collect();
+        self.p.ar.warn_at_attribute(node, attr, code, message, args)
+    }
+
     /// Says the math text planned from here on binds `names` (a
     /// `<function>`'s variables; `None` for names given by reference), or
     /// with `None` nothing; returns what it bound before. An evaluation

@@ -41,7 +41,7 @@ component! {
         defaultEntry: by_planner { expr_of: defaultEntry },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
-        valueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
     }
     combined_props {
         matrixSize: [numRows, numColumns],
@@ -94,7 +94,7 @@ pub(crate) mod bound {
             bound: by_planner { expr_of: bound },
             // Whether a student changed it: the bridge writes 1 with a
             // student's write (ADR 0094).
-            valueChanged: by_planner { interactive },
+            valueChanged: by_planner { interactive, boolean },
         }
         combined_props {
             matrixSize: [numRows, numColumns],

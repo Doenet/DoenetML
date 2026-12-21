@@ -360,10 +360,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "functionSymbols is an unsupported attribute on <mathInput>, and a math read with it is read without it after a reload"
+        reason: "a saved expression is read back with the default reading after a reload, not with the input's functionSymbols"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"b\" functionSymbols'
             - "after a save and reload: <document> (the document's child 1)'s child 2 is"
             - "after a save and reload: it saves"
 ```
@@ -389,14 +387,6 @@ steps:
       expect:
           references:
               - { ref: $mi2, value: 2x-300 }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "parseScientificNotation is an unsupported attribute on <mathInput>"
-        fails:
-            - "after the load: shows"
-            - "after the load: $mi2 is"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" prefill=\"5E+1\" parseScientificNotation'
 ```
 
 ```yaml case
@@ -414,14 +404,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "unionFromU=\"$b\""'
             - 'after the load: no error at "splitSymbols=\"$b\""'
-    cells:
-        ref: "#3625"
-        reason: "splitSymbols written with a reference is an error at the whole input, and unionFromU is unsupported (#2996)"
-        fails:
-            - 'after the load: no error at "unionFromU=\"$b\""'
-            - 'after the load: no error at "splitSymbols=\"$b\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" unionFromU'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mj\" splitSymbols'
 ```
 
 ```yaml case
@@ -451,12 +433,10 @@ expectedFailures:
             - 'after step 1 (typeMath): no error at "unionFromU=\"$t\""'
     cells:
         ref: "#2996"
-        reason: "unionFromU is unsupported on <mathInput>: an error at the whole input"
+        reason: "a reading setting written with a reference makes the whole input an error box, where TYPES-2.5 makes the tag without it"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "unionFromU=\"$t\""'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" unionFromU'
-            - 'after step 1 (typeMath): no error at "unionFromU=\"$t\""'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
 ```
 
 ### mathInput.union-from-u: `unionFromU` reads a `U` standing apart as a union
@@ -494,13 +474,6 @@ steps:
       expect:
           references:
               - { ref: $mu, value: A union B }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "unionFromU is an unsupported attribute on <mathInput>"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mu\" unionFromU/>"'
 ```
 
 ### mathInput.remove-strings: `removeStrings` takes text out of an entry before it is read
@@ -551,15 +524,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "5" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "removeStrings is an unsupported attribute on <mathInput>"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi1\" removeStrings'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" removeStrings'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi3\" removeStrings'
 ```
 
 ```yaml case
@@ -592,13 +556,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "prefillLatex and removeStrings are unsupported attributes on <mathInput>"
+        reason: "the box shows \\$10,000 as written, where the case shows $ 10,000"
         fails:
             - "after the load: shows"
-            - "after the load: $mi1 is"
-            - "after the load: $mi3 is"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi1\" prefillLatex'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi3\" prefillLatex'
 ```
 
 ```yaml case
@@ -617,12 +577,10 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#2996"
-        reason: "removeStrings is an unsupported attribute on <mathInput>; a unit in a prefill is read, with a warning (#3639)"
+        reason: "removeStrings isn't applied to a prefill: a unit in it is read, with a warning (#3639)"
         fails:
             - "after the load: shows"
             - "after the load: p shows"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" prefill=\"$10\" removeStrings'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mj\" prefill=\"10%\" removeStrings'
             - 'unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\"$10\"'
             - 'unexpected warning cells-bad-math at "<mathInput name=\"mj\" prefill=\"10%\"'
 ```
@@ -861,10 +819,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input has no props vector and list; the box shows xyz in text notation (#3630)"
+        reason: "a math input has no prop list; its vector shows as ( 1, 2 )"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.vector"'
             - 'unexpected error cells-unknown-prop at "$mi.list"'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
@@ -892,10 +849,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input has no props vector, matrix, matrixSize, numRows, numColumns"
+        reason: "a math input has no props matrix, matrixSize, numRows, numColumns"
         fails:
             - "after the load: p shows"
-            - 'unexpected error cells-unknown-prop at "$mi.vector[$i]"'
             - 'unexpected error cells-unknown-prop at "$mi.matrix"'
             - 'unexpected error cells-unknown-prop at "$mi.matrixSize"'
             - 'unexpected error cells-unknown-prop at "$mi.numRows"'
@@ -1155,13 +1111,6 @@ unless `hideNaN="false"`, which shows `NaN`.
 name: NaN shows an empty box unless hideNaN is false
 doenetML: <number name="n">0/0</number><mathInput name="mi1">$n</mathInput><mathInput name="mi2" hideNaN="false">$n</mathInput>
 expect: { shows: "NaN [] [NaN]" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "hideNaN is an unsupported attribute on <mathInput>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" hideNaN'
 ```
 
 ## Prefill
@@ -1202,10 +1151,8 @@ expectedFailures:
         fails:
             - "after the load: $u1 is"
             - "after the load: $u4 is"
-            - "after the load: $u5 is"
             - 'unexpected error cells-unsupported at "<mathInput name=\"u1\" prefill=\"$u\"/>"'
             - 'unexpected error cells-bad-math at "<mathInput name=\"u4\"'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"u5\" prefillLatex'
 ```
 
 ```yaml case
@@ -1234,7 +1181,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'unexpected error cells-unsupported at "<mathInput name=\"a\" prefill=\"$h\"/>"'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"c\" prefill=\"h(x)\" functionSymbols'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
@@ -1259,15 +1205,6 @@ expect:
     shows: '[x^{^{2}}] [\bad{hello} (a)(b)] x^{2}|＿'
     references:
         - { ref: $mi, value: x^2 }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "prefillLatex is an unsupported attribute on <mathInput>"
-        fails:
-            - "after the load: shows"
-            - "after the load: $mi is"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" prefillLatex'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"bad\" prefillLatex'
 ```
 
 ```yaml case
@@ -1277,11 +1214,11 @@ expect: { shows: '[A \cup B] [A \cup B] A \cup B|A \cup B' }
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "prefillLatex is an unsupported attribute on <mathInput>"
+        reason: "prefillLatex is read as literal LaTeX: a reference is doenet-e0090"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"a\" prefillLatex'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"b\" prefillLatex'
+            - 'after the load: unexpected error doenet-e0090 at "prefillLatex=\"$u\""'
+            - 'after the load: unexpected error doenet-e0090 at "prefillLatex=\"$um\""'
 ```
 
 ```yaml case
@@ -1476,14 +1413,6 @@ steps:
       name: mi
       value: (1,2),x+1
       expect: { shows: "[(1, 2), x + 1] 2; (1, 2) | x + 1" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no prop numItems"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.numItems"'
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1561,15 +1490,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "4" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no prop numItems"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.numItems"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1637,15 +1557,6 @@ steps:
       name: mi3
       value: a
       expect: { shows: "[a] [a] true true true" }
-expectedFailures:
-    cells:
-        ref: "#3599"
-        reason: "valueChanged and immediateValueChanged are 0, and never change"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1678,10 +1589,7 @@ expectedFailures:
         ref: "#3599"
         reason: "valueChanged and immediateValueChanged are 0, and never change"
         fails:
-            - "after the load: shows"
             - "after step 1 (editMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (click): shows"
 ```
 
 ```yaml case
@@ -1698,14 +1606,6 @@ steps:
       name: mi
       value: 1+x
       expect: { shows: "[1+x] true 1 + x" }
-expectedFailures:
-    cells:
-        ref: "#3599"
-        reason: "valueChanged is 0, and never changes; the box shows the value in text notation (#3630)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1728,15 +1628,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "false 10" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "prefillLatex and removeStrings are unsupported attributes on <mathInput>; valueChanged is 0 (#3599)"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" prefillLatex'
-            - "after step 1 (submit): $ans.creditAchieved is"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ### mathInput.function-names: the editor's function names, with a warning at an entry that isn't one
@@ -1765,17 +1656,6 @@ expect:
               marks: resetFunctionNames="abc a x1",
               quotes: [a, x1],
           }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "the function-name attributes are unsupported on <mathInput>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "additionalFunctionNames=\"erf e f1\""'
-            - 'after the load: no warning at "resetFunctionNames=\"abc a x1\""'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" additionalFunctionNames'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput resetFunctionNames'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput additionalFunctionNames=\"erf\" removedFunctionNames'
 ```
 
 ```yaml case
@@ -1801,12 +1681,4 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: 'e r f(x)|e r f(x)|\sin(x)' }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "the function-name attributes are unsupported on <mathInput>"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"a\" additionalFunctionNames'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"c\" removedFunctionNames'
 ```

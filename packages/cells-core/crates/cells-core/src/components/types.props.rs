@@ -641,6 +641,10 @@ impl ComponentType {
             MathInput => &[
                 ("value", Is(Math)),
                 ("immediateValue", Is(Math)),
+                ("x", Is(Math)),
+                ("y", Is(Math)),
+                ("z", Is(Math)),
+                ("vector", Is(Math)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
             ],
@@ -665,6 +669,8 @@ impl ComponentType {
                 ("numSelectedIndices", Is(Integer)),
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
+                ("choiceTexts", ListOf(Text)),
+                ("numChoices", Is(Integer)),
             ],
             Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
             Angle => &[
