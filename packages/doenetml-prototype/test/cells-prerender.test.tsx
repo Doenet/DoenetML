@@ -59,6 +59,8 @@ const NOT_PLACED = new Set([
     "attractToGrid",
     "constrainToGraph",
     "constrainToInterior",
+    "constrainToAngles",
+    "attractToAngles",
     "attractToConstraint",
     "constraintUnion",
     "bezierControls",

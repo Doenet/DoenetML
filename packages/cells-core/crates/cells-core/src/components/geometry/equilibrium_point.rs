@@ -49,6 +49,8 @@ component! {
             AttractToGrid,
             ConstrainToGraph,
             ConstrainToInterior,
+            ConstrainToAngles,
+            AttractToAngles,
             // regions-geometry group
             AttractToConstraint,
             ConstraintUnion,

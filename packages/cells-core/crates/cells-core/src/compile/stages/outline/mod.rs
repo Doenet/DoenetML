@@ -788,9 +788,18 @@ impl<'a> Outlining<'a> {
                             || self.rd().is_spliced_element(component_type, n)
                     })
                     .collect();
-                if !presentational.is_empty() {
-                    let kids = self.add_children(t, Some(e), child_scope, &presentational, false);
-                    let values = self.value_kids(t, component_type, &kids);
+                // The elements a member of one of its groups reads as a
+                // value (a `<line>` in a point's `<constrainTo>`), built
+                // as the element's own, never drawn.
+                let mut member_values = Vec::new();
+                self.member_value_elements(component_type, el, &mut member_values);
+                if !presentational.is_empty() || !member_values.is_empty() {
+                    let mut kids =
+                        self.add_children(t, Some(e), child_scope, &presentational, false);
+                    let mut values = self.value_kids(t, component_type, &kids);
+                    let members = self.add_children(t, Some(e), child_scope, &member_values, false);
+                    values.extend(members.iter().cloned());
+                    kids.extend(members);
                     self.mark_values(t, &values);
                     self.outlined_mut(t).elems[e.index()].children = kids;
                 }
@@ -803,6 +812,57 @@ impl<'a> Outlining<'a> {
         }
         self.settle_outline(t, e, el)?;
         Ok(e)
+    }
+
+    /// The element children of the members of `owner`'s groups under
+    /// `node` (through a group's wrapper, as `<constraints>`, and through a
+    /// member's own groups, as a `<constraintUnion>`'s) that the member
+    /// reads as its content, its value or the entries of its list, in
+    /// document order.
+    fn member_value_elements(&self, owner: ComponentType, node: NodeId, out: &mut Vec<NodeId>) {
+        let d = self.dast;
+        let groups = owner.def().children.groups;
+        for &c in d.children(node) {
+            if d.kind(c) != NodeKind::Element {
+                continue;
+            }
+            let tag = d.str(c);
+            if groups.iter().any(|g| g.name == tag) {
+                self.member_value_elements(owner, c, out);
+                continue;
+            }
+            let Some(member) = groups
+                .iter()
+                .flat_map(|g| g.types.iter())
+                .find(|k| k.def().tags.contains(&tag))
+                .copied()
+            else {
+                continue;
+            };
+            let reads_content = matches!(
+                member.def().children.kind,
+                crate::components::ChildrenKind::List | crate::components::ChildrenKind::Value
+            );
+            let member_groups = member.def().children.groups;
+            for &g in d.children(c) {
+                let in_group = d.kind(g) == NodeKind::Element
+                    && member_groups.iter().any(|mg| {
+                        mg.name == d.str(g)
+                            || mg.types.iter().any(|k| k.def().tags.contains(&d.str(g)))
+                    });
+                if in_group {
+                    continue;
+                }
+                // What it is constrained to, or an angle: any element of
+                // its content.
+                if reads_content && d.kind(g) == NodeKind::Element && !self.rd().is_not_content(g) {
+                    out.push(g);
+                }
+            }
+            if !member_groups.is_empty() {
+                self.member_value_elements(member, c, out);
+            }
+        }
     }
 
     /// The elements among `kids`, children of an element of type `owner`,

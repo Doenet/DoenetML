@@ -66,6 +66,8 @@ component! {
             AttractToGrid,
             ConstrainToGraph,
             ConstrainToInterior,
+            ConstrainToAngles,
+            AttractToAngles,
             // regions-geometry group
             AttractToConstraint,
             ConstraintUnion,
@@ -364,6 +366,38 @@ impl Program {
                 self.scalar(wiring, a.threshold, default);
                 self.targets(ctx, wiring, &targets)?;
             }
+            ComponentType::ConstrainToAngles | ComponentType::AttractToAngles => {
+                let (center, children, threshold) =
+                    if c.component_type == ComponentType::ConstrainToAngles {
+                        let a = super::constrain_to_angles::Attrs::of(&c.record);
+                        (a.center, a.children, None)
+                    } else {
+                        let a = super::attract_to_angles::Attrs::of(&c.record);
+                        (a.center, a.children, Some(a.threshold))
+                    };
+                let angles = angles(ctx, wiring, children, c.component_type.tag())?;
+                self.code(code::ANGLES);
+                // The origin unless given; one that is no number holds
+                // nothing, as in the current core.
+                match center {
+                    Some(center) => {
+                        let center = center.point()?;
+                        for j in 0..2 {
+                            self.args.push(Arg::Own(wiring.hidden(center.coord(j))));
+                        }
+                    }
+                    None => {
+                        self.code(0.0);
+                        self.code(0.0);
+                    }
+                }
+                match threshold {
+                    Some(t) => self.scalar(wiring, t, 0.3),
+                    None => self.code(f64::INFINITY),
+                }
+                self.code(angles.len() as f64);
+                self.args.extend(angles);
+            }
             ComponentType::AttractToConstraint => {
                 let a = super::attract_to_constraint::Attrs::of(&c.record);
                 // It wraps one constraint, as the current core reads its
@@ -505,12 +539,73 @@ fn graph_props<const N: usize>(ctx: &mut PlanCtx<'_, '_>, names: [&str; N]) -> O
     out.try_into().ok()
 }
 
+/// The angles of a `<constrainToAngles>` or an `<attractToAngles>`, its
+/// children read as a list (LISTS-1.6), each an operand: a number, math
+/// text evaluated, or a reference read as a number (a list's, one per
+/// entry). A piece of text that is no math (the `/` of `3 pi / 4`, which
+/// is 3, π and 4) is dropped, with `doenet-w0222`; one with no numerical
+/// value is NaN, which the constraint skips.
+fn angles(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    children: Vec<ListPiece>,
+    tag: &str,
+) -> Result<Vec<Arg>> {
+    let mut out = Vec::new();
+    let mut dropped = Vec::new();
+    for entry in ctx.list_entries(children, f64::INFINITY)? {
+        let source = match &entry {
+            ListEntry::Ref(p) => ctx.entry_number(wiring, *p),
+            _ => match ctx.entry_math(&entry) {
+                Some(id) => ctx.plan_expr(id),
+                None => {
+                    if let ListEntry::Text(_, text) = &entry
+                        && !text.trim().is_empty()
+                    {
+                        dropped.push(format!("`{}`", text.trim()));
+                    }
+                    continue;
+                }
+            },
+        };
+        out.push(Arg::Own(wiring.hidden(source)));
+    }
+    if !dropped.is_empty() {
+        let (one, verb) = if dropped.len() == 1 {
+            ("it", "is not a number")
+        } else {
+            ("them", "are not numbers")
+        };
+        let message = format!(
+            "{} {verb}, so the `<{tag}>` ignores {one}. Angles written as text are separated by commas, or by spaces when there is no comma, so write one angle without spaces, such as `3pi/4` or `45deg`, separate angles with commas, or write an angle as an `<angle>` or a `<math>`.",
+            dropped.join(", ")
+        );
+        ctx.warn_with(
+            "doenet-w0222",
+            &message,
+            &[
+                ("componentType", tag.to_string()),
+                ("reason", "text".to_string()),
+                ("dropped", dropped.join(", ")),
+                ("droppedCount", dropped.len().to_string()),
+            ],
+        );
+    }
+    Ok(out)
+}
+
 /// What a constraint's children name: one reference, or several written
-/// apart (`<constrainTo>$l1 $l2</constrainTo>`).
+/// apart (`<constrainTo>$l1 $l2</constrainTo>`), or elements written in it
+/// (`<constrainTo><line>y=x</line></constrainTo>`), each read as a
+/// reference to it (ADR 0113).
 fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Result<Vec<RefId>> {
     let unsupported = || Error::Unsupported(format!("<{tag}> without a reference"));
     match children.value {
         ChildValue::Reference(p) => Ok(vec![p]),
+        // Elements alone, each a target, as the references would be.
+        ChildValue::Math if children.element.is_some() && children.references == 0 => {
+            ctx.element_refs(&children.nodes)
+        }
         ChildValue::Math if children.element.is_none() && children.references > 1 => {
             let (toks, _) = ctx.math_tokens(&children.nodes)?;
             toks.iter()

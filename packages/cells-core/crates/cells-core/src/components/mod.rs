@@ -408,6 +408,8 @@ component_types! {
     ConstrainToGraph => geometry::constrain_to_graph::DEFINITION,
     /// `<constrainToInterior>` among a point's constraints (ADR 0080).
     ConstrainToInterior => geometry::constrain_to_interior::DEFINITION,
+    ConstrainToAngles => geometry::constrain_to_angles::DEFINITION,
+    AttractToAngles => geometry::attract_to_angles::DEFINITION,
     /// `<styleDefinition>`: what a style number means in its scope,
     /// settled at load (ADR 0084).
     StyleDefinition => containers::style::style_definition::DEFINITION,
@@ -1858,7 +1860,10 @@ mod tests {
         // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4).
         // `error_not_boxing` reports an attribute in error on an element
         // made without it (DIAGNOSTICS-2.8: `<math simplify="banana">`).
-        const PLAN_CTX_METHODS: usize = 82;
+        // The constraints family (#2962) added `element_refs`: the
+        // elements written in a point's constraint (`<constrainTo><line/>`),
+        // each read as a reference to it.
+        const PLAN_CTX_METHODS: usize = 83;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

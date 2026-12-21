@@ -447,7 +447,8 @@ impl ComponentType {
             Circle | LineSegment | Polygon | Polyline | Ray | Parabola | Curve
             | Function | Answer | UpdateValue | CallAction | TriggerSet
             | Choice | ConstrainTo | ConstrainToGrid | AttractTo | AttractToGrid
-            | ConstrainToGraph | ConstrainToInterior | BezierControls | ControlVectors
+            | ConstrainToGraph | ConstrainToInterior | ConstrainToAngles | AttractToAngles
+            | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
             | SummaryStatistics => object(),
             // structure-pages group: a button the host presses on its clock.
