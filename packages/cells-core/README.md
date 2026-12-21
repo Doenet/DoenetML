@@ -218,7 +218,7 @@ The rest of the current core's tags:
   as an answer is, also under a section-wide check work.
 
 The prototype viewer draws these through the bridge
-(`packages/doenetml-worker/src/cells`): a `parsons` as the current viewer
+(`packages/doenetml-core/src/cells/bridge`): a `parsons` as the current viewer
 does (drag, keyboard, indentation); a `pretzel` from its `problemOrder` and
 `answerProblems`, each place a problem's statement and box beside another
 problem's given answer; a `paginator`'s current page and its
