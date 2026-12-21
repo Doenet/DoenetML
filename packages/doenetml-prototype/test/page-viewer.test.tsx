@@ -24,11 +24,14 @@ import {
     lezerToDast,
     normalizeDocumentDast,
 } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { PageViewer } from "../src/viewer/page-viewer";
 import { defaultFlags } from "../src/DoenetML";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 const packages = resolve(__dirname, "../..");
 

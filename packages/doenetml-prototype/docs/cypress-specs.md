@@ -295,6 +295,9 @@ reload/host cases, which move to family 7.
      preview, `minWidth`, a description, function names, the virtual keyboard (#2928), the
      given-bar cases, which read the LaTeX the input holds (#3359), and `prefillLatex`, which
      the cells core does not have yet (#2996).
+   - **Ported** in `prototype/mathInputUiTag.cy.js`: every `tagSpecific/mathinput.cy.js` case
+     that runs as written (preview, Escape, minWidth, descriptions, function names, a math input
+     in a graph), most as known failures; and `prototype/matrixInputTag.cy.js`.
    - Precondition: a MathQuill `mathInput` in the prototype (#2928), plus contract items 1
      to 3 (#3352). The prototype's `mathInput` is now a MathQuill field, and name-based ids are
      in (#3352); the preview and the virtual keyboard are not.
@@ -319,6 +322,9 @@ reload/host cases, which move to family 7.
      - `tagSpecific/fractioninput.cy.js`: the check-work case, if it was not done in family 1
      - `tagSpecific/codeeditor.cy.js`: later, once the prototype code editor is ready (about 6)
    - Needs contract item 4 (inputs an answer creates for itself).
+   - **Ported** in `prototype/textInputUiTag.cy.js` and `prototype/answerChecksTag.cy.js`: the
+     cases of `tagSpecific/textinput.cy.js` and `tagSpecific/answer.cy.js` that run as written,
+     with only the loader changed.
    - **Ported** in `prototype/answerTag.cy.js`: attempts and disable after correct for each
      kind of input, choices inline and in a block, submit labels, credit by attempt, and a
      press after validation. In `prototype/problemTag.cy.js`: section-, document- and outer
@@ -354,6 +360,10 @@ reload/host cases, which move to family 7.
    - Add a few new **real pointer drags of JSXGraph points**, because no existing spec covers
      them: the graph specs move objects with `win.callAction1`, not the pointer.
 5. **Accessibility (axe and aria)**, about 100 tests.
+   - **Ported**: `prototype/a11yBasicTests.cy.js`, `prototype/a11yMathInputAriaLabelledby.cy.js`
+     and `prototype/a11yGraphMathLabelTabOrder.cy.js`, whole files with each load sent to the
+     prototype and axe scoped to `.doenet-document`. `styleDefinitionAccessibility.cy.js` waits
+     on a diagnostics hook in the prototype harness (`returnDiagnostics1`).
    - Specs:
      - `accessibility/basicTests.cy.js`, about 35
      - `accessibility/mathInputAriaLabelledby.cy.js`, 5
