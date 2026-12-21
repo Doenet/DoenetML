@@ -354,6 +354,9 @@ reload/host cases, which move to family 7.
    - Add a few new **real pointer drags of JSXGraph points**, because no existing spec covers
      them: the graph specs move objects with `win.callAction1`, not the pointer.
 5. **Accessibility (axe and aria)**, about 100 tests.
+   - **Ported**: `prototype/a11yStyleDefinitionAccessibility.cy.js`, which reads the core's
+     diagnostics through `returnDiagnostics1`, given by the prototype's page viewer as
+     `DoenetViewer` gives it.
    - Specs:
      - `accessibility/basicTests.cy.js`, about 35
      - `accessibility/mathInputAriaLabelledby.cy.js`, 5
@@ -365,6 +368,16 @@ reload/host cases, which move to family 7.
      - `tagSpecific/matrixinput.cy.js`, 4
      - the a11y parts of `tagSpecific/spreadsheet.cy.js` (fixed and header cells, about 8)
 6. **Layout and rendering, per renderer as it reaches parity**, about 150 tests.
+   - **Ported**: `prototype/layoutParagraphmarkup.cy.js`, `layoutBlockquote.cy.js`,
+     `layoutSelect.cy.js` and `layoutRenderCommas.cy.js`, whole files.
+   - **Tried, not yet worth porting** (most cases fail on renderer parity, so they would be
+     almost all known failures):
+     - `tagSpecific/sectioning.cy.js`: titles have no `${id}_title` id;
+     - `tagSpecific/label.cy.js`: markup in a label keeps no ids;
+     - `tagSpecific/list.cy.js`: list numbers don't line up with the first row, and choice
+       inputs draw no label element;
+     - `tagSpecific/tabular.cy.js`: cell padding;
+     - `tagSpecific/mathdisplay.cy.js`.
    - MathJax:
      - `tagSpecific/mathdisplay.cy.js`
      - `tagSpecific/mathEmbeddedInputs.cy.js`
