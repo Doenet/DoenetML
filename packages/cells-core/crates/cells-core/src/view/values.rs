@@ -12,6 +12,22 @@ use super::kinds::{LIST_LIKE, is};
 use super::read::{BLANK, Reader, children_of_type, is_tag, prop_cell, string};
 use crate::document::Child;
 
+/// The key a prop's infinite number is sent under: JSON has no
+/// `Infinity`, so the view sends `{"$nonFinite": "-Infinity"}`, and the
+/// core API's document reads it back as the number when it parses the
+/// flat DAST (`parseView`, `doenetml-worker/src/cells/viewJson.ts`).
+pub(crate) const NON_FINITE: &str = "$nonFinite";
+
+/// A number as a prop sends it: as itself, or, infinite, tagged
+/// (`NON_FINITE`). NaN is `null`, as JSON writes it.
+pub(crate) fn num(v: f64) -> serde_json::Value {
+    if v.is_infinite() {
+        let text = if v > 0.0 { "Infinity" } else { "-Infinity" };
+        return serde_json::json!({ NON_FINITE: text });
+    }
+    serde_json::json!(v)
+}
+
 /// A number as JavaScript's `String` writes it: the shortest digits that
 /// read back as it, positional from 1e-6 up to 1e21, else with an
 /// exponent (`1e+21`, `1.5e-7`).

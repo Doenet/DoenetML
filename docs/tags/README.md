@@ -370,6 +370,8 @@ The features of the case format a row may name, as `open: needs a format feature
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
+- `a load from the variant a document reports`: a `load` step in the variant an earlier load
+  reported to its host (its `generatedVariantInfo`), not by index.
 
 ### The check
 

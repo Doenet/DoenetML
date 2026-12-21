@@ -93,9 +93,9 @@ views of the cells and the component table (ADR 0001). The renderers are
 the prototype's (`packages/doenetml-prototype/src/renderers/`), and they
 reach the core only through the bridge in
 `packages/doenetml-worker/src/cells/`, which runs in its own worker (ADR
-0020): a type's contract in `contracts.ts` says which props it reads and
-what element it sends, and `actions.ts` turns a renderer action into a
-request. A contract reads only outputs: a prop it starts reading is marked
+0020): a type's contract in the core's view (`crates/cells-core/src/view/`,
+ADR 0120) says which props it reads and what element it sends, and
+`actions.ts` turns a renderer action into a request. A contract reads only outputs: a prop it starts reading is marked
 `rendered` in its type's block in the same change, or the core does not
 compute it, and the bridge's tests, which check every read and request
 (`CellsBridge.strict`), fail first (ADR 0019).

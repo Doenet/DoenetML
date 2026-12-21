@@ -24,10 +24,7 @@ import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
 // source, as the worker's own tests do.
-import {
-    initCellsCore,
-    loadCellsDocument,
-} from "../../doenetml-worker/src/cells/loadCellsCore";
+import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
 const packages = resolve(__dirname, "../..");
 
