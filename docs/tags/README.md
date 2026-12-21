@@ -369,8 +369,6 @@ The features of the case format a row may name, as `open: needs a format feature
   apart (a number typed `math`), which a reference check compares by value.
 - `statistics over draws`: a check over many variants' draws (how often each value is drawn),
   which a case can't make.
-- `a value changed`: a check that a value differs from one bound before (after a resample, or in
-  another variant), where a chance repeat is negligible.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
 
