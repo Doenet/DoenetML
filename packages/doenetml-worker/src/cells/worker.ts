@@ -20,15 +20,15 @@ import type {
     CoreInitializeOptions,
     CoreType,
     DoenetCoreWorker,
-} from "../../../doenetml-worker/src/coreWorkerInterface";
+} from "../coreWorkerInterface";
 import { CellsSession } from "./session";
-import type { DisplayFlags } from "../../../doenetml-worker/src/cells/bridge";
+import type { DisplayFlags } from "../../../doenetml-core/src/cells/bridge/bridge";
 import {
     type CellsEvent,
     type EventBody,
     eventPayload,
     interactedEvent,
-} from "../../../doenetml-worker/src/cells/events";
+} from "../../../doenetml-core/src/cells/bridge/events";
 import type {
     CallResult,
     FlatDastDiff,
@@ -37,8 +37,8 @@ import type {
     HostRequest,
     LocaleData,
     PropChange,
-} from "../index";
-import type { CellsDocument } from "./document";
+} from "../../../doenetml-core/src/index";
+import type { CellsDocument } from "../../../doenetml-core/src/cells/document";
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import {
     type CellsAttempt,
@@ -47,7 +47,7 @@ import {
     type StateRefusal,
     readInitialState,
     stateReport,
-} from "../../../doenetml-worker/src/cells/stateReport";
+} from "../../../doenetml-core/src/cells/bridge/stateReport";
 
 /** How long after a tick its state is reported, unless another tick comes
  * first: as the JavaScript core debounces its saves. */

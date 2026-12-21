@@ -1712,22 +1712,19 @@ pub(crate) fn leaf_of(name: &str) -> Option<(u32, bool)> {
     }
 }
 
-/// The first word of `text` spelled as a cell leaf (`cellN3`, `cellM0`), as
-/// the engine would read it: `cellN` or `cellM` and a digit, not preceded by
-/// a letter. The core spells each reference inside math so, and reads such
-/// a symbol back as a reference, so an author's or a student's own word of
-/// that spelling is refused rather than read as a reference the math does
-/// not have. `xcellN0`, one word, is no leaf.
+/// The first spelling in `text` of a cell leaf (`cellN3`, `cellM0`), as the
+/// engine would read it: `cellN` or `cellM` and a digit, wherever it is.
+/// The core spells each reference inside math so, and reads such a symbol
+/// back as a reference, so an author's or a student's own word of that
+/// spelling is refused rather than read as a reference the math does not
+/// have. What comes before it does not save it: the parser splits a word
+/// where it will (`lωcellN1` is `l ω cellN1`), so `xcellN0` is refused too.
 pub(crate) fn reserved_leaf(text: &str) -> Option<&str> {
     let bytes = text.as_bytes();
     let mut from = 0;
     while let Some(at) = text[from..].find("cell").map(|i| i + from) {
         let rest = &bytes[at + 4..];
-        let word_start = text[..at]
-            .chars()
-            .next_back()
-            .is_none_or(|c| !c.is_alphabetic());
-        if word_start && matches!(rest, [b'N' | b'M', d, ..] if d.is_ascii_digit()) {
+        if matches!(rest, [b'N' | b'M', d, ..] if d.is_ascii_digit()) {
             let end = at
                 + 5
                 + rest[1..]

@@ -7,10 +7,10 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { CellsBridge } from "../../doenetml-worker/src/cells/bridge";
+import { CellsBridge } from "../src/cells/bridge/bridge";
 import { loadCore, type DoenetCore } from "../src";
 import { loadAsViewer } from "./viewerShim";
-import { actionResponse } from "../src/cells/session";
+import { actionResponse } from "../../doenetml-worker/src/cells/session";
 type ElementUpdate = any;
 
 const CELLS_CORE = path.resolve(__dirname, "../../cells-core");
