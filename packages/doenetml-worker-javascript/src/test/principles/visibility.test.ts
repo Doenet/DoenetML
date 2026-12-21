@@ -424,15 +424,58 @@ function reverseShuffled(dast: DastRoot): boolean {
     return any;
 }
 
+/** `dast` with each shuffled choice input and Parsons problem renamed
+ * (`name` + `suffix`, or `suffix` alone): a shuffle is seeded from where
+ * it stands, its name among it, so a renamed one shuffles afresh. */
+function renameShuffled(dast: DastRoot, suffix: string): DastRoot {
+    const visit = (node: DastNodes) => {
+        if (!isElement(node)) return;
+        if (node.name === "choiceInput" || node.name === "parsons") {
+            const attrs = node.attributes as Record<string, any>;
+            const name = attrText(node, "name") ?? "";
+            attrs.name = {
+                type: "attribute",
+                name: "name",
+                children: [{ type: "text", value: `${name}${suffix}` }],
+            };
+        }
+        for (const c of node.children) visit(c as DastNodes);
+    };
+    for (const c of dast.children) visit(c as DastNodes);
+    return dast;
+}
+
 /** Whether the order `source`'s author wrote its shuffled choices or
  * blocks in can be read off what is sent: whether reversing it in the
- * source reverses what is sent. `undefined` when it has none to check. */
+ * source reverses what is sent. `undefined` when it has none to check.
+ * A shuffle that happened to keep, or reverse, the order it was given
+ * reverses with it too, so an order that seems recoverable is checked
+ * again with the shuffled widgets renamed, each a shuffle of its own: an
+ * order sent as written is recoverable under every one. */
 async function orderRecoverable(source: Source): Promise<boolean | undefined> {
-    const reversedDast = lezerToDast(source.doenetML);
+    const first = await orderRecoverableAs(source, undefined);
+    if (first !== true) return first;
+    for (const suffix of ["Ⅱ", "Ⅲ"]) {
+        if ((await orderRecoverableAs(source, suffix)) === false) return false;
+    }
+    return true;
+}
+
+/** `orderRecoverable` for `source` as written, or with its shuffled
+ * widgets renamed (`renameShuffled`). */
+async function orderRecoverableAs(
+    source: Source,
+    suffix: string | undefined,
+): Promise<boolean | undefined> {
+    const parse = () => {
+        const dast = lezerToDast(source.doenetML);
+        return suffix === undefined ? dast : renameShuffled(dast, suffix);
+    };
+    const reversedDast = parse();
     if (!reverseShuffled(reversedDast)) return undefined;
     let a: any, b: any;
     try {
-        a = await loadUnder(lezerToDast(source.doenetML), source.variant);
+        a = await loadUnder(parse(), source.variant);
     } catch {
         return undefined;
     }

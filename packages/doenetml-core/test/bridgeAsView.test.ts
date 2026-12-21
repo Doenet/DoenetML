@@ -10,10 +10,8 @@ import path from "node:path";
 import { CellsBridge } from "../../doenetml-worker/src/cells/bridge";
 import { loadCore, type DoenetCore } from "../src";
 import { loadAsViewer } from "./viewerShim";
+import { actionResponse } from "../src/cells/session";
 type ElementUpdate = any;
-const lineEquationLatex: any = () => {
-    throw Error("contracts.ts is gone");
-};
 
 const CELLS_CORE = path.resolve(__dirname, "../../cells-core");
 
@@ -957,19 +955,29 @@ describe("renderer actions", () => {
         });
     });
 
-    it("throws on a renderer action it does not know", async () => {
+    // The document warns and changes nothing, as for an action on no
+    // element: a renderer may send one the cells core doesn't carry out.
+    it("warns on a renderer action it does not know, and changes nothing", async () => {
         const bridge = await load(`<text>a</text>`);
         const [text] = byName(bridge.flatDast(), "text");
-        expect(() =>
-            bridge.dispatch({
-                component: "text",
-                actionName: "explode",
-                componentIdx: text.data.id,
-            }),
-        ).toThrow(/no renderer action text.explode/);
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            expect(
+                bridge.dispatch({
+                    component: "text",
+                    actionName: "explode",
+                    componentIdx: text.data.id,
+                }),
+            ).toMatchObject({ ok: true, stateChanged: false, payload: {} });
+            expect(warn).toHaveBeenCalledWith(
+                expect.stringMatching(/no renderer action text.explode/),
+            );
+        } finally {
+            warn.mockRestore();
+        }
     });
 
-    it("warns on an action for no element (a rebuild removed it), and throws on one only when asked to be strict", async () => {
+    it("warns on an action for no element (a rebuild removed it), and changes nothing", async () => {
         const bridge = await load(`<text>a</text>`);
         bridge.flatDast();
         const action = {
@@ -979,17 +987,17 @@ describe("renderer actions", () => {
         };
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         try {
-            expect(CellsBridge.strict).toBe(true);
-            expect(bridge.dispatch(action)).toEqual({ payload: {} });
+            expect(bridge.dispatch(action)).toMatchObject({
+                ok: true,
+                stateChanged: false,
+                payload: {},
+            });
             expect(warn).toHaveBeenCalledWith(
                 expect.stringMatching(/no element 99999/),
             );
         } finally {
             warn.mockRestore();
         }
-        expect(() => bridge.dispatch(action, { strict: true })).toThrow(
-            /no element 99999/,
-        );
     });
 
     it("shows a case's children when it becomes active", async () => {
@@ -1032,12 +1040,17 @@ describe("rebuilds", () => {
             if (bridge.table.componentType(k) === "numberInput") input = k;
         }
         const cell = bridge.table.cell(input, "value")!;
-        const changed = bridge.core.request(
-            Uint32Array.of(cell),
-            Float64Array.of(3),
-        );
-        expect(bridge.core.last_rebuilt()).toBe(true);
-        const payload = bridge._afterTick(changed);
+        // The request and its tick, as a renderer action's are, and the
+        // view's diff as the worker sends it.
+        const result = bridge.doc._run(() => {
+            const changed = bridge.core.request(
+                Uint32Array.of(cell),
+                Float64Array.of(3),
+            );
+            expect(bridge.core.last_rebuilt()).toBe(true);
+            bridge.doc._tick(bridge, changed);
+        }) ?? bridge.doc._result({ stateChanged: true });
+        const { payload } = actionResponse(result);
 
         const children = payload[doc.data.id].newChildren!.filter(
             (c) => typeof c !== "string",
@@ -2732,20 +2745,24 @@ describe("derived geometry", () => {
 });
 
 describe("a line in text", () => {
-    it("is its equation, as the current core writes it from two points", () => {
-        const cases: [[number, number], [number, number], string][] = [
-            [[1, 2], [3, 5], "0 = -3 x + 2 y - 1"],
-            [[0, 0], [1, 1], "0 = -x + y"],
-            [[0, 1], [1, 0], "0 = x + y - 1"],
-            [[2, 0], [2, 5], "0 = -5 x + 10"],
-            [[0, 3], [4, 3], "0 = 4 y - 12"],
-            [[1.5, 2], [3, 5.25], "0 = -3.25 x + 1.5 y + 1.875"],
+    it("is its equation, as the current core writes it from two points", async () => {
+        const cases: [string, string][] = [
+            [`through="(1,2) (3,5)"`, "0 = -3 x + 2 y - 1"],
+            [`through="(0,0) (1,1)"`, "0 = -x + y"],
+            [`through="(0,1) (1,0)"`, "0 = x + y - 1"],
+            [`through="(2,0) (2,5)"`, "0 = -5 x + 10"],
+            [`through="(0,3) (4,3)"`, "0 = 4 y - 12"],
+            [`through="(1.5,2) (3,5.25)"`, "0 = -3.25 x + 1.5 y + 1.875"],
+            [`through="(0,0) (1,1)" variables="s t"`, "0 = -s + t"],
+            [`through="(1,1) (1,1)"`, "＿"],
         ];
-        for (const [p1, p2, latex] of cases) {
-            expect(lineEquationLatex(p1, p2, null)).toBe(latex);
-        }
-        expect(lineEquationLatex([0, 0], [1, 1], "(s, t)")).toBe("0 = -s + t");
-        expect(lineEquationLatex([1, 1], [1, 1], null)).toBe("＿");
+        const bridge = await load(
+            cases.map(([attrs]) => `<p><line ${attrs}/></p>`).join("\n"),
+        );
+        const lines = byName(bridge.flatDast(), "line");
+        expect(lines.map((e) => (e.data as any).props.latex)).toEqual(
+            cases.map(([, latex]) => latex),
+        );
     });
 
     it("sends its equation, which follows its points", async () => {

@@ -534,13 +534,11 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             const base = t.value(cellOf(t, c, "expr"));
             if (boundToNumber(t, c)) {
                 t._typedLatex.set(c, { latex, handle: NaN, base });
-                t._typedChanged.add(c);
                 t.core.view_type_latex(c, latex, NaN, base);
                 return { kind: "none" };
             }
             const handle = parseTypedLatex(t.core, c, latex);
             t._typedLatex.set(c, { latex, handle, base });
-            t._typedChanged.add(c);
             // The core's view shows it too (ADR 0120, step 5).
             t.core.view_type_latex(c, latex, handle, base);
             return {
@@ -559,7 +557,6 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
                 if (t.componentType(c) !== "mathInput") return { kind: "none" };
                 const typed = t._typedLatex.get(c);
                 t._typedLatex.delete(c);
-                t._typedChanged.add(c);
                 t.core.view_type_latex(c, undefined, NaN, NaN);
                 if (!boundToNumber(t, c)) {
                     return { kind: "act", component: c, action: "updateValue" };
