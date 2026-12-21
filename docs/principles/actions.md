@@ -703,12 +703,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "[bye now]" }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "newValue isn't read as a text: the text input is left empty, []"
-        fails:
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case

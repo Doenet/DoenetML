@@ -539,14 +539,6 @@ steps:
           references:
               - { ref: $t, value: hi }
               - { ref: $e, value: new }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "the updateValue empties the text: newValue isn't read as a text"
-        fails:
-            - "after step 3 (click): shows"
-            - "after step 4 (reload): shows"
-            - "after step 4 (reload): $t is"
 ```
 
 ```yaml case
