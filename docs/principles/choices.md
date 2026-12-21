@@ -111,6 +111,36 @@ steps:
       expect: { shows: «a» }
 ```
 
+```yaml case
+name: a resampled sampler draws again, and a reload brings back the new draws (five draws from a continuous range, so a repeat by chance is negligible)
+doenetML: |
+    <p name="p"><sampleRandomNumbers name="r" numSamples="5" from="0" to="1"/></p>
+    <callAction name="again" target="$r" actionName="resample"><label>Resample</label></callAction>
+expect:
+    showsOf:
+        - { name: p, shows: "«a»" }
+steps:
+    - do: click
+      name: again
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠a»" }
+              - { name: p, shows: "«b»" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "«b»" }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "a sampler's draws are fixed and resample() is refused, with a warning at the button"
+        fails:
+            - "after the load: unexpected warning cells-action-unsupported"
+            - 'after step 1 (click): p shows'
+            - "after step 1 (click): unexpected warning cells-action-unsupported"
+            - "after step 2 (reload): unexpected warning cells-action-unsupported"
+```
+
 ### CHOICES-1.2: the reader decides whether a selection appears, never what it chooses from, and every selection can be made
 
 **Rule.** What a selection chooses from comes from what the author wrote, never from what the
@@ -2720,4 +2750,6 @@ steps:
   inside a repeat inside a case.
 - Attributes on a copy of a choice (`condition`, `numToSelect`).
 - The extend warnings for `<selectFromSequence>` and `<conditionalContent>`.
-- Samplers and `resample()`: no case draws again, since a case can't state that two draws differ.
+- Samplers and `resample()`: a case states that draws changed with `«≠a»` (see the README),
+  only where a chance repeat of the text shown is negligible: several draws, or draws from a
+  continuous range shown to enough digits.

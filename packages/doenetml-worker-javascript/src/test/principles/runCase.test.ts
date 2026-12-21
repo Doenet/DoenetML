@@ -656,6 +656,58 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toMatch(/^after step 1 \(choose\): ci shows "\[bird, cat\]"/);
             });
 
+            it("«≠a» holds across a load in another variant, and fails across a load in the same one", async () => {
+                // Five draws from a million: a chance repeat is negligible.
+                // A selection, which the variant decides on both cores.
+                const reloaded = (variant: number | undefined) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<selectFromSequence numToSelect="5" from="1" to="1000000"/>',
+                            variants: [1],
+                            expect: { shows: "«a»" },
+                            steps: [
+                                {
+                                    do: "load",
+                                    ...(variant === undefined
+                                        ? {}
+                                        : { variant }),
+                                    expect: { shows: "«≠a»" },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(await reloaded(2)).eq("");
+                expect(await reloaded(undefined)).toMatch(
+                    /^after step 1 \(load\) \(variant 1\): shows /,
+                );
+            });
+
+            it("«≠a» whose «a» a failed check left unbound is a failure, not an error", async () => {
+                expect(
+                    await failures(
+                        {
+                            doenetML: '<p name="p">1</p>',
+                            expect: {
+                                showsOf: [{ name: "q", shows: "«a»" }],
+                            },
+                            steps: [
+                                {
+                                    do: "reload",
+                                    expect: {
+                                        showsOf: [{ name: "p", shows: "«≠a»" }],
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toMatch(
+                    /after step 1 \(reload\): p shows "1": «≠a» can't be checked, since the check that binds «a» failed/,
+                );
+            });
+
             it("a choice chosen in a shuffled input is the one drawn with that text", async () => {
                 // The place sent is the place the choice is drawn at: a
                 // reader's choice of `c` shows `[c]`, whatever the order.

@@ -507,6 +507,43 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("refuses a «≠a» whose «a» nothing before it writes", () => {
+        const problems = (c: Record<string, unknown>) =>
+            caseProblems({ name: "x", doenetML: "", ...c });
+        expect(
+            problems({
+                expect: { shows: "«a»" },
+                steps: [
+                    {
+                        do: "load",
+                        variant: 2,
+                        expect: { showsOf: [{ name: "p", shows: "«≠a»" }] },
+                    },
+                ],
+            }),
+        ).eqls([]);
+        expect(problems({ expect: { shows: "«a» |«≠a»|" } })).eqls([]);
+        // Whitespace aside, as the runner reads it.
+        expect(problems({ expect: { shows: "«a » |«≠ a»|" } })).eqls([]);
+        expect(problems({ expect: { shows: "«≠ a»" } })).eqls([
+            "expect: «≠a» names «a», which nothing before it binds",
+        ]);
+        expect(
+            problems({
+                expect: { shows: "«≠a»" },
+                steps: [{ do: "load", expect: { shows: "«a»" } }],
+            }),
+        ).eqls(["expect: «≠a» names «a», which nothing before it binds"]);
+        expect(
+            problems({
+                expect: { shows: "«b»" },
+                steps: [{ do: "load", expect: { shows: "«≠a» «a»" } }],
+            }),
+        ).eqls([
+            "step 1's expect: «≠a» names «a», which nothing before it binds",
+        ]);
+    });
+
     it("checks the form of renders", () => {
         const problems = (renders: unknown) =>
             caseProblems({ name: "x", doenetML: "", expect: { renders } });

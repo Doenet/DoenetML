@@ -346,6 +346,15 @@ export function canonicalShows(s: string): string {
     return s.replace(/\s+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
 }
 
+/** Thrown by `showsMatch` for a `«≠name»` whose `name` nothing has bound:
+ * a case that never writes `«name»` before it (which reading the case
+ * refuses), or one whose check that binds it failed. */
+export class UnboundDiffers extends Error {
+    constructor(readonly name: string) {
+        super(`«≠${name}» names «${name}», which nothing before it binds`);
+    }
+}
+
 /** A graph whose contents a case doesn't check, as it writes it. */
 const ANY_GRAPH = "[graph]";
 
@@ -353,8 +362,12 @@ const ANY_GRAPH = "[graph]";
  * for any text: the text bound to that name in `bound` if there is one, and
  * otherwise the same text wherever it appears, which is then bound. Both
  * are compared as `canonicalShows` gives them, so a bound text keeps its
- * commas, but it never starts or ends with one. A `[graph]` in `expected`
- * stands for any graph, whatever it draws (`[graph: point, circle]`). */
+ * commas, but it never starts or ends with one. A `«≠name»` stands for any
+ * text, under the same rules, but the one bound to `name`, and binds
+ * nothing: any split of `got` in which it differs from `name`'s text
+ * matches. Throws when `name` isn't bound
+ * (`bound`, or earlier in `expected`). A `[graph]` in `expected` stands for
+ * any graph, whatever it draws (`[graph: point, circle]`). */
 export function showsMatch(
     expected: string,
     got: string,
@@ -362,7 +375,7 @@ export function showsMatch(
 ): boolean {
     const want = canonicalShows(expected);
     const have = canonicalShows(got);
-    const parts = want.split(/«(\w+)»/);
+    const parts = want.split(/«(≠?\w+)»/u);
     if (parts.length === 1 && !want.includes(ANY_GRAPH)) return want === have;
     function escape(t: string) {
         return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -372,17 +385,37 @@ export function showsMatch(
         return t.split(ANY_GRAPH).map(escape).join("\\[graph(?::[^\\]]*)?\\]");
     }
     const seen = new Set<string>();
+    // What a «name» matches: never starting or ending with a comma, so a
+    // comma written next to it is checked, not absorbed into its value. It
+    // can still stand for several values and the commas between.
+    const ANY = "[^,](?:.*?[^,])?";
+    // How many `«≠name»` there are so far: each names a group of its own.
+    let differs = 0;
     let pattern = "";
     for (const [i, part] of parts.entries()) {
         if (i % 2 === 0) pattern += written(part);
-        else if (bound.has(part)) pattern += escape(bound.get(part)!);
+        else if (part.startsWith("≠")) {
+            const name = part.slice(1);
+            // What `name` stands for: bound before, or earlier in this
+            // text.
+            const other = bound.has(name)
+                ? escape(canonicalShows(bound.get(name)!))
+                : seen.has(name)
+                  ? `\\k<${name}>`
+                  : null;
+            if (other === null) throw new UnboundDiffers(name);
+            // Any text but `other`: one that doesn't start with it, or one
+            // that does and doesn't end where it does (the rest of the
+            // text after `other`, `rest`, isn't what follows it). Written
+            // in the pattern, so that any split of the text that makes it
+            // differ is found.
+            const rest = `$rest${differs++}`;
+            pattern += `(?:(?!${other})${ANY}|(?=${other}(?<${rest}>.*)$)${ANY}(?!\\k<${rest}>$))`;
+        } else if (bound.has(part)) pattern += escape(bound.get(part)!);
         else if (seen.has(part)) pattern += `\\k<${part}>`;
         else {
             seen.add(part);
-            // Never starting or ending with a comma, so a comma written
-            // next to a «name» is checked, not absorbed into its value. It
-            // can still stand for several values and the commas between.
-            pattern += `(?<${part}>[^,](?:.*?[^,])?)`;
+            pattern += `(?<${part}>${ANY})`;
         }
     }
     const match = new RegExp(`^${pattern}$`, "u").exec(have);
