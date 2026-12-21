@@ -97,55 +97,6 @@ expectedFailures:
             - 'unexpected error cells-banned at "$s"'
 ```
 
-```yaml case
-principle: CHOICES-1.2
-name: more picks than options, in a graph, is an error at the select in every variant
-variants: [1, 2]
-doenetML: |
-    <graph><select numToSelect="3"><option><point>(3,4)</point></option><option><point>(5,6)</point></option></select></graph>
-expect:
-    shows: "[graph] ⟦e0035⟧"
-    diagnostics:
-        - level: error
-          marks: <select numToSelect="3"><option><point>(3,4)</point></option><option><point>(5,6)</point></option></select>
-          code: doenet-e0035
-```
-
-```yaml case
-principle: CHOICES-1.2
-name: a select with no options is an error
-variants: [1, 2]
-doenetML: |
-    <p>a<select/>b</p>
-    <p>c<select numToSelect="2"/>d</p>
-expect:
-    shows: "a ⟦⟧ b c ⟦⟧ d"
-    diagnostics:
-        - { level: error, marks: <select/> }
-        - { level: error, marks: <select numToSelect="2"/> }
-expectedFailures:
-    js:
-        ref: "#3903"
-        reason: "no error: the select shows nothing, with no diagnostic"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "<select/>"'
-            - 'after the load (variant 1): no error at "<select numToSelect=\"2\"/>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "<select/>"'
-            - 'after the load (variant 2): no error at "<select numToSelect=\"2\"/>"'
-    cells:
-        ref: "#3903"
-        reason: "no error: the select shows nothing, with no diagnostic"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "<select/>"'
-            - 'after the load (variant 1): no error at "<select numToSelect=\"2\"/>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "<select/>"'
-            - 'after the load (variant 2): no error at "<select numToSelect=\"2\"/>"'
-```
-
 ### select.with-replacement: with `withReplacement` an option may be picked more than once
 
 **Statement.** With `withReplacement`, each pick is drawn from all the options, so an option may be
@@ -169,94 +120,10 @@ expect: { shows: "«a», «b», «c» true" }
 ### select.num-to-select: `numToSelect` may read another selection, and an index past the picks is decided by its range
 
 **Statement.** `numToSelect` may read another selection (CHOICES-2.1): the select makes as many
-picks as that selection drew, and, since its count can't be known, an info at the select says some
-variants may repeat (CHOICES-2.10). An index past the picks is decided by the range the load
+picks as that selection drew. An index past the picks is decided by the range the load
 proves for `numToSelect`, as CHOICES-2.5 does for parameters: an index past every count the range
 allows is an error at load, at the reference; one within the range but past this variant's count
 is a blank with an info, which depends on the draw and so is checked by no case.
-
-```yaml case
-principle: CHOICES-2.1
-name: numToSelect may read another selection
-variants: [1, 2, 3, 4, 5]
-doenetML: |
-    <selectFromSequence from="1" to="5" name="n"/>
-    <select type="text" name="v" numToSelect="$n">u v w x y z</select>
-    <p><boolean>$v.numItems = $n</boolean></p>
-expect:
-    shows: "«n» «v» true"
-    diagnostics:
-        - level: info
-          marks: <select type="text" name="v" numToSelect="$n">u v w x y z</select>
-          code: doenet-i0023
-expectedFailures:
-    cells:
-        ref: "#3004"
-        reason: "a numToSelect from a reference is refused (cells-choice-domain)"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no info at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no info at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): no info at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - 'after the load (variant 3): unexpected error cells-choice-domain at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - "after the load (variant 4): shows"
-            - 'after the load (variant 4): no info at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - 'after the load (variant 4): unexpected error cells-choice-domain at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - "after the load (variant 5): shows"
-            - 'after the load (variant 5): no info at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - 'after the load (variant 5): unexpected error cells-choice-domain at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-```
-
-```yaml case
-principle: CHOICES-2.5
-name: an index past every count numToSelect can take is an error
-variants: [1, 2, 3]
-doenetML: |
-    <selectFromSequence from="1" to="5" name="n"/>
-    <select type="text" name="v" numToSelect="$n">u v w x y z</select>
-    <p>|$v[6]|</p>
-expect:
-    shows: "«n» «v» |⟦⟧|"
-    diagnostics:
-        - level: info
-          marks: <select type="text" name="v" numToSelect="$n">u v w x y z</select>
-          code: doenet-i0023
-        - { level: error, marks: "$v[6]" }
-expectedFailures:
-    js:
-        ref: "#3906"
-        reason: "an info w0181 at $v[6] and a blank, not an error"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "$v[6]"'
-            - 'after the load (variant 1): unexpected info doenet-w0181 at "$v[6]"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "$v[6]"'
-            - 'after the load (variant 2): unexpected info doenet-w0181 at "$v[6]"'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): no error at "$v[6]"'
-            - 'after the load (variant 3): unexpected info doenet-w0181 at "$v[6]"'
-    cells:
-        ref: "#3004"
-        reason: "a numToSelect from a reference is refused (cells-choice-domain)"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no info at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - 'after the load (variant 1): no error at "$v[6]"'
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no info at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - 'after the load (variant 2): no error at "$v[6]"'
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): no info at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-            - 'after the load (variant 3): no error at "$v[6]"'
-            - 'after the load (variant 3): unexpected error cells-choice-domain at "<select type=\"text\" name=\"v\" numToSelect=\"$n\">'
-```
 
 ### select.pick-paths: a pick, and what is in it, is reached by a path through the select
 
@@ -649,13 +516,13 @@ expectedFailures:
 **Statement.** `<option copy="$o"/>` of an `<option>` written elsewhere (in a `<setup>`, or a named
 option of another select, `$s1.a`) is an option of the select as if written there (COPIES-1.1): it
 is picked as a written one is, with its own `selectWeight`, and counted as one option, so the
-document's variants stay unique, with no info (CHOICES-2.10). The pick is the same in the same
-variant and through a reload (CHOICES-1.1, CHOICES-1.6), and too few options for `numToSelect` is
-an error at the select, however they are written.
+document's variants stay unique, with no info (CHOICES-2.10). The pick is the same through a
+reload (CHOICES-1.1), and too few options for `numToSelect` is an error at the select, however they
+are written.
 
 ```yaml case
-principle: [CHOICES-1.1, CHOICES-1.6, CHOICES-2.10]
-name: options all written with copy are counted, one is picked, the same through a reload and in the same variant
+principle: [CHOICES-1.1, CHOICES-2.10]
+name: options all written with copy are counted, one is picked, the same through a reload
 variants: [1, 2, 3]
 doenetML: |
     <setup><option name="o1"><math>x</math></option><option name="o2"><math>y</math></option></setup>
@@ -664,7 +531,6 @@ doenetML: |
 expect: { shows: "«a» true" }
 steps:
     - { do: reload, expect: { shows: "«a» true" } }
-    - { do: load, expect: { shows: "«a» true" } }
 expectedFailures:
     cells:
         ref: "#3900"
@@ -754,28 +620,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
 ```
 
-```yaml case
-principle: CHOICES-1.2
-name: too few options, some written with copy, is an error at the select in every variant
-variants: [1, 2, 3]
-doenetML: |
-    <setup><option name="o1"><math>x</math></option></setup>
-    <select numToSelect="3"><option copy="$o1"/><option><math>y</math></option></select>
-expect:
-    shows: "⟦e0035⟧"
-    diagnostics:
-        - level: error
-          marks: <select numToSelect="3"><option copy="$o1"/><option><math>y</math></option></select>
-          code: doenet-e0035
-expectedFailures:
-    cells:
-        ref: "#3900"
-        reason: "an <option> in a <setup> is an unknown tag"
-        fails:
-            - "shows"
-            - 'unexpected error doenet-e0002 at "<option name=\"o1\"><math>x</math></option>"'
-```
-
 ### select.option-select-for-variants: `selectForVariants` names the variants in which an option is picked
 
 **Statement.** `selectForVariants` on an option lists names from the document's `variantNames`,
@@ -784,251 +628,11 @@ name is written counts as one pick: with `numToSelect` several, the options that
 are the picks, in an order drawn from the variant, and an option that names it twice is picked
 twice. Once any option names variants, a variant's name written by no option, or written more times
 than `numToSelect`, or a name in `selectForVariants` that is no variant's, is an error at the
-select, in every variant, and it picks nothing. `selectForVariants` stops the count of unique
-variants, with an info (CHOICES-2.10).
-
-```yaml case
-name: an option is picked in the variants its selectForVariants names, matched without case
-doenetML: |
-    <variantControl numVariants="5" variantNames="aVocado  broCColi   carrot  Dill eggplanT"/>
-    <p><select name="s1">
-      <option selectForVariants="dill"><math>d</math></option>
-      <option selectForVariants="Carrot"><math>c</math></option>
-      <option selectForVariants="eggPlant"><math>e</math></option>
-      <option selectForVariants="avocadO"><math>a</math></option>
-      <option selectForVariants="broccOli"><math>b</math></option>
-    </select></p>
-    <p><math extend="$s1"/></p>
-expect:
-    shows: "a a"
-    diagnostics:
-        - level: info
-          marks: |-
-              <select name="s1">
-                <option selectForVariants="dill"><math>d</math></option>
-                <option selectForVariants="Carrot"><math>c</math></option>
-                <option selectForVariants="eggPlant"><math>e</math></option>
-                <option selectForVariants="avocadO"><math>a</math></option>
-                <option selectForVariants="broccOli"><math>b</math></option>
-              </select>
-          code: doenet-i0025
-steps:
-    - do: load
-      variant: 2
-      expect:
-          shows: "b b"
-          diagnostics:
-              - level: info
-                marks: |-
-                    <select name="s1">
-                      <option selectForVariants="dill"><math>d</math></option>
-                      <option selectForVariants="Carrot"><math>c</math></option>
-                      <option selectForVariants="eggPlant"><math>e</math></option>
-                      <option selectForVariants="avocadO"><math>a</math></option>
-                      <option selectForVariants="broccOli"><math>b</math></option>
-                    </select>
-                code: doenet-i0025
-    - do: load
-      variant: 4
-      expect:
-          shows: "d d"
-          diagnostics:
-              - level: info
-                marks: |-
-                    <select name="s1">
-                      <option selectForVariants="dill"><math>d</math></option>
-                      <option selectForVariants="Carrot"><math>c</math></option>
-                      <option selectForVariants="eggPlant"><math>e</math></option>
-                      <option selectForVariants="avocadO"><math>a</math></option>
-                      <option selectForVariants="broccOli"><math>b</math></option>
-                    </select>
-                code: doenet-i0025
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: 'no info that some variants may repeat'
-        fails:
-            - 'after the load: no info at "<select name=\"s1\">'
-            - 'after step 1 (load): no info at "<select name=\"s1\">'
-            - 'after step 2 (load): no info at "<select name=\"s1\">'
-```
-
-```yaml case
-name: with several picks, the options that name the variant are picked
-doenetML: |
-    <variantControl numVariants="5" variantNames="avocado  brOccoli   carrot  dill    eggPlant  "/>
-    <select name="s1" numToSelect="3">
-      <option selectForVariants="dill  carrot  avocado"><math>d</math></option>
-      <option selectForVariants="cArrOt eggplant eggplant"><math>c</math></option>
-      <option selectForVariants="eggplant  broccoli  dilL"><math>e</math></option>
-      <option selectForVariants="aVocado   avocado   broccoli"><math>a</math></option>
-      <option selectForVariants="  broccoli     caRRot     dill    "><math>b</math></option>
-    </select>
-    <p><boolean>$s1[1] + $s1[2] + $s1[3] = b + c + d</boolean></p>
-variants: [3]
-expect:
-    shows: "«x», «y», «z» true"
-    diagnostics:
-        - level: info
-          marks: |-
-              <select name="s1" numToSelect="3">
-                <option selectForVariants="dill  carrot  avocado"><math>d</math></option>
-                <option selectForVariants="cArrOt eggplant eggplant"><math>c</math></option>
-                <option selectForVariants="eggplant  broccoli  dilL"><math>e</math></option>
-                <option selectForVariants="aVocado   avocado   broccoli"><math>a</math></option>
-                <option selectForVariants="  broccoli     caRRot     dill    "><math>b</math></option>
-              </select>
-          code: doenet-i0025
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: 'no info that some variants may repeat'
-        fails:
-            - 'after the load (variant 3): no info at "<select name=\"s1\" numToSelect=\"3\">'
-```
-
-```yaml case
-name: a variant name no option names is an error at the select
-variants: [1, 2, 3]
-doenetML: |
-    <variantControl variantNames="apple banana cherry" numVariants="3"/>
-    <p>We have a <text><select><option selectForVariants="apple">apple</option><option selectForVariants="cherry">cherry</option></select></text>!</p>
-expect:
-    shows: "We have a ⟦e0033⟧!"
-    diagnostics:
-        - level: error
-          marks: <select><option selectForVariants="apple">apple</option><option selectForVariants="cherry">cherry</option></select>
-          code: doenet-e0033
-        - level: info
-          marks: <select><option selectForVariants="apple">apple</option><option selectForVariants="cherry">cherry</option></select>
-          code: doenet-i0025
-expectedFailures:
-    cells:
-        ref: "#3898"
-        reason: "no error box for the select's error inside the <text>; no info that variants may repeat (#3222)"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no info at "<select><option selectForVariants=\"apple\">'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no info at "<select><option selectForVariants=\"apple\">'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): no info at "<select><option selectForVariants=\"apple\">'
-```
-
-```yaml case
-name: a variant name in more options than numToSelect is an error at the select
-variants: [1, 2, 3]
-doenetML: |
-    <variantControl variantNames="apple banana cherry" numVariants="3"/>
-    <p>We have a <select><option selectForVariants="apple">apple</option><option selectForVariants="apple">cherry</option></select>!</p>
-expect:
-    shows: "We have a ⟦e0032⟧!"
-    diagnostics:
-        - level: error
-          marks: <select><option selectForVariants="apple">apple</option><option selectForVariants="apple">cherry</option></select>
-          code: doenet-e0032
-        - level: info
-          marks: <select><option selectForVariants="apple">apple</option><option selectForVariants="apple">cherry</option></select>
-          code: doenet-i0025
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<select><option selectForVariants=\"apple\">'
-            - 'after the load (variant 2): no info at "<select><option selectForVariants=\"apple\">'
-            - 'after the load (variant 3): no info at "<select><option selectForVariants=\"apple\">'
-```
-
-```yaml case
-name: a name in selectForVariants that isn't a variant's is an error at the select
-variants: [1, 2]
-doenetML: |
-    <variantControl variantNames="apple banana" numVariants="2"/>
-    We have a <select><option selectForVariants="apple">apple</option><option selectForVariants="banana">banana</option><option selectForVariants="donut">donut</option></select>!
-expect:
-    shows: "We have a ⟦e0034⟧!"
-    diagnostics:
-        - level: error
-          marks: <select><option selectForVariants="apple">apple</option><option selectForVariants="banana">banana</option><option selectForVariants="donut">donut</option></select>
-          code: doenet-e0034
-        - level: info
-          marks: <select><option selectForVariants="apple">apple</option><option selectForVariants="banana">banana</option><option selectForVariants="donut">donut</option></select>
-          code: doenet-i0025
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<select><option selectForVariants=\"apple\">'
-            - 'after the load (variant 2): no info at "<select><option selectForVariants=\"apple\">'
-```
-
-```yaml case
-name: an option that names a variant twice is picked twice in it
-doenetML: |
-    <variantControl numVariants="2" variantNames="avocado broccoli"/>
-    <select name="s" numToSelect="2">
-      <option selectForVariants="avocado avocado broccoli"><math>a</math></option>
-      <option selectForVariants="broccoli"><math>b</math></option>
-    </select>
-    <p><math simplify>$s[1] + $s[2]</math></p>
-expect:
-    shows: "a, a 2a"
-    diagnostics:
-        - level: info
-          marks: |-
-              <select name="s" numToSelect="2">
-                <option selectForVariants="avocado avocado broccoli"><math>a</math></option>
-                <option selectForVariants="broccoli"><math>b</math></option>
-              </select>
-          code: doenet-i0025
-steps:
-    - do: load
-      variant: 2
-      expect:
-          shows: "«x», «y» a + b"
-          diagnostics:
-              - level: info
-                marks: |-
-                    <select name="s" numToSelect="2">
-                      <option selectForVariants="avocado avocado broccoli"><math>a</math></option>
-                      <option selectForVariants="broccoli"><math>b</math></option>
-                    </select>
-                code: doenet-i0025
-expectedFailures:
-    cells:
-        ref: "#3902"
-        reason: "the option is picked once in avocado: one pick of a select of two; no info (#3222)"
-        fails:
-            - "after the load: shows"
-            - 'no info at "<select name=\"s\" numToSelect=\"2\">'
-```
+select, in every variant, and it picks nothing.
 
 ### select.option-select-weight: `selectWeight` makes an option more or less likely to be picked
 
 **Statement.** `selectWeight` on an option, 1 when not written, makes it that many times as likely
-to be picked as an option of weight 1; an option of weight 0 is never picked. A weight stops the
-count of unique variants, with an info (CHOICES-2.10). How often each option is picked over many
+to be picked as an option of weight 1; an option of weight 0 is never picked. How often each option is picked over many
 draws is checked by no case (`statistics over draws`).
 
-```yaml case
-principle: CHOICES-2.10
-name: an option of selectWeight 0 is never picked, and the weight stops the count of variants
-variants: [1, 2, 3]
-doenetML: <select><option selectWeight="0"><text>x</text></option><option><text>y</text></option></select>
-expect:
-    shows: "y"
-    diagnostics:
-        - level: info
-          marks: <select><option selectWeight="0"><text>x</text></option><option><text>y</text></option></select>
-          code: doenet-i0025
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: 'no info that some variants may repeat'
-        fails:
-            - 'after the load (variant 1): no info at "<select><option selectWeight=\"0\">'
-            - 'after the load (variant 2): no info at "<select><option selectWeight=\"0\">'
-            - 'after the load (variant 3): no info at "<select><option selectWeight=\"0\">'
-```

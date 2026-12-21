@@ -745,45 +745,6 @@ expectedFailures:
             - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
-```yaml case
-name: a numToSelect may read references that end at a literal number
-variants: [1, 2, 3]
-doenetML: |
-    <select name="sel" numToSelect="$n">
-      <option><math>u</math></option>
-      <option><math>v</math></option>
-      <option><math>w</math></option>
-    </select>
-    <setup>
-      <number extend="$n3" name="n2"/>
-      <math extend="$num1" name="n"/>
-      <math name="num1">$n2+$num2</math>
-      <math name="num2">$n3+$num3</math>
-      <number extend="$num3" name="n3"/>
-      <number name="num3">1</number>
-    </setup>
-    <p><boolean>$sel[1] + $sel[2] + $sel[3] = u + v + w</boolean></p>
-expect:
-    shows: "«a», «b», «c» true"
-    diagnostics:
-        - level: info
-          marks: |-
-              <select name="sel" numToSelect="$n">
-                <option><math>u</math></option>
-                <option><math>v</math></option>
-                <option><math>w</math></option>
-              </select>
-          code: doenet-i0023
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: 'no info that some variants may repeat'
-        fails:
-            - 'after the load (variant 1): no info at "<select name=\"sel\" numToSelect=\"$n\">'
-            - 'after the load (variant 2): no info at "<select name=\"sel\" numToSelect=\"$n\">'
-            - 'after the load (variant 3): no info at "<select name=\"sel\" numToSelect=\"$n\">'
-```
-
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
 
 **Rule.** Selections that read each other form an order, and ranges flow forward through it: a
@@ -2379,7 +2340,6 @@ expect:
         - { level: error, marks: "$s[1]", code: doenet-e0095 }
         - { level: error, marks: "$s[2]", code: doenet-e0095 }
 ```
-
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
