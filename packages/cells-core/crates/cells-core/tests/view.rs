@@ -563,6 +563,23 @@ fn a_referenced_function_prop_and_a_copied_module_are_shown() {
 }
 
 #[test]
+fn an_image_names_its_doenet_media_id() {
+    let doc = load(
+        r#"<image name="a" source="doenet:abc123"><shortDescription>A</shortDescription></image>
+           <image name="b" source=" DOENET:Xy9 "><shortDescription>B</shortDescription></image>
+           <image name="c" source="doenet:cid=abc"><shortDescription>C</shortDescription></image>
+           <image name="d" source="https://example.com/x.png"><shortDescription>D</shortDescription></image>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |name| props(element(&root, &v, &doc, name))["imageId"].clone();
+    assert_eq!(id("a"), Value::from("abc123"));
+    assert_eq!(id("b"), Value::from("Xy9"));
+    assert_eq!(id("c"), Value::Null);
+    assert_eq!(id("d"), Value::Null);
+}
+
+#[test]
 fn two_ticks_taken_at_once_lose_nothing() {
     let mut doc = load(r#"<hint name="n"><p>N</p></hint><hint name="m"><p>M</p></hint>"#).unwrap();
     let (mut v, _) = view(&doc, DisplayFlags::default());

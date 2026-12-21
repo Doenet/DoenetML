@@ -76,6 +76,9 @@ export type DoenetMLProps = {
      * loads none of its own, so a language without its catalog here
      * shows English. */
     localeResources?: Record<string, string> | null;
+    /** Where the images of Doenet's media library are served, as
+     * `DoenetViewer` takes it. */
+    doenetImagesUrl?: string;
 };
 
 /**
@@ -109,6 +112,7 @@ export function DoenetML({
     darkMode,
     documentLocale,
     localeResources,
+    doenetImagesUrl,
 }: DoenetMLProps) {
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
 
@@ -141,6 +145,7 @@ export function DoenetML({
                         generatedVariantCallback,
                         documentStructureCallback,
                         initializedCallback,
+                        doenetImagesUrl,
                     }}
                 />
             </MathJaxContext>

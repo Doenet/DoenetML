@@ -36,6 +36,10 @@ export type HostSettings = {
     documentStructureCallback?: (data: DocumentStructure) => void;
     setIsInErrorState?: (isInErrorState: boolean) => void;
     initializedCallback?: (data: { activityId: string; docId: string }) => void;
+    /** Where the images of Doenet's media library are served, as
+     * `DoenetViewer`'s `doenetImagesUrl`; an image's `doenet:<id>`
+     * source is this and its id. */
+    doenetImagesUrl?: string;
 };
 
 let host: HostSettings = {
@@ -51,6 +55,15 @@ export function setHost(settings: HostSettings) {
 
 export function getHost(): HostSettings {
     return host;
+}
+
+/** `DoenetViewer`'s default for `doenetImagesUrl`. */
+export const DEFAULT_DOENET_IMAGES_URL = "https://doenet.org/api/media";
+
+/** The URL of the image of Doenet's media library with id `imageId`. */
+export function doenetImageUrl(imageId: string): string {
+    const base = host.doenetImagesUrl || DEFAULT_DOENET_IMAGES_URL;
+    return base + (base.endsWith("/") ? "" : "/") + imageId;
 }
 
 function messageId() {
