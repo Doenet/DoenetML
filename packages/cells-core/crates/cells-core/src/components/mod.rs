@@ -1905,8 +1905,10 @@ mod tests {
         // `supersedes` and `superseded_ref`, which a matrix reads its one
         // `<math>` through. REFERENCES-1.9 added `extend_shown` and
         // `writes_child`: what a choice input's extend can't write, choices
-        // of its own and `shuffleOrder`.
-        const PLAN_CTX_METHODS: usize = 83;
+        // of its own and `shuffleOrder`. `stand_in` plans a group or
+        // conditional content of one component, read for its text, as that
+        // component.
+        const PLAN_CTX_METHODS: usize = 84;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

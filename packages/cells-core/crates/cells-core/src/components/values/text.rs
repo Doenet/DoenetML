@@ -86,6 +86,20 @@ pub(crate) fn text_of_children(
     Ok(match children.value {
         ChildValue::Blank => literal(ctx.intern("")),
         ChildValue::Text { id: Some(id), .. } => literal(id),
+        // A reference to what has no value to alias (a `<group>`): what
+        // it stands in as, a group of one's component or a conditional's
+        // chosen one (ADR 0076 §5); else the reference, which linking
+        // refuses as a value that doesn't fit.
+        ChildValue::Reference(p)
+            if ctx
+                .reference_type(p)
+                .ok()
+                .flatten()
+                .is_some_and(|ty| ty.default_prop().is_none()) =>
+        {
+            let q = ctx.stand_in(p).unwrap_or(p);
+            of_reference(ctx, wiring, q)
+        }
         ChildValue::Reference(p) => of_reference(ctx, wiring, p),
         // Text, references and elements: their concatenation (ADR 0053),
         // as a text answer's content and a label's children are joined.
