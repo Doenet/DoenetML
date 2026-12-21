@@ -18,6 +18,7 @@ import { savedStateMismatch } from "@doenet/utils/saved-state";
 import { defaultFlags } from "../../../utils/src/flags/flags";
 import type { DiagnosticRecord as UtilsDiagnosticRecord } from "@doenet/utils";
 import { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
+import { parseView } from "../../../doenetml-worker/src/cells/viewJson";
 import { cellsDiagnosticRecords } from "../../../doenetml-worker/src/cells/diagnostics";
 import {
     loadCellsDocumentNow,
@@ -146,23 +147,6 @@ const CLICKED = new Set(["point", "text", "number", "label", "image"]);
 /** The types whose `open` only `revealSolution` sets: a request may close
  * them, never open them. */
 const SOLUTIONS = new Set(["solution", "givenAnswer"]);
-
-/** An element as the cells bridge sends it: what `showReference` builds
- * of a reference site (#3409), compiled apart from the document. */
-type BridgeElement =
-    | {
-          type: "element";
-          name: string;
-          children: FlatDastContent[];
-          data: { id: number; props?: Record<string, unknown> };
-      }
-    | {
-          type: "error";
-          message: string;
-          error_type?: "error" | "warning";
-          children?: FlatDastContent[];
-          data: { id: number };
-      };
 
 /** A call refused before it reached the core, with why. */
 function refused(message: string): CallResult {
@@ -719,6 +703,8 @@ export class CellsDocument implements DoenetDocument {
                     return;
                 case "request":
                 case "points": {
+                    if (CellsBridge.strict)
+                        bridge._checkInteractive(effect.pairs);
                     const cells = Uint32Array.from(effect.pairs, (p) => p[0]);
                     const values = Float64Array.from(effect.pairs, (p) => p[1]);
                     changed =
@@ -909,19 +895,8 @@ export class CellsDocument implements DoenetDocument {
             },
             this._parseText(),
         );
-        const elements: Record<ComponentIdx, FlatDastElement> = {};
-        shown.flatDast.elements.forEach((element, id) => {
-            if (element) {
-                elements[id] = toApiElement(
-                    element as unknown as BridgeElement,
-                );
-            }
-        });
         return {
-            flatDast: {
-                children: shown.flatDast.children as FlatDastContent[],
-                elements,
-            },
+            flatDast: shown.flatDast,
             value: shown.value,
             diagnostics:
                 shown.diagnostics as unknown as ReferenceShown["diagnostics"],
@@ -1244,7 +1219,7 @@ export class CellsDocument implements DoenetDocument {
         if (!this._render) throw new NotRenderedError();
         const json = bridge.core.view_flat_dast_json();
         if (!json) throw Error("The core's view is not enabled.");
-        return JSON.parse(json) as FlatDastRoot;
+        return parseView(json) as FlatDastRoot;
     }
 
     /** `e` with the props a request may change, which the core's view
@@ -1545,7 +1520,7 @@ export class CellsDocument implements DoenetDocument {
         if (this._wholeDiff) return this._wholeElementsDiff(bridge);
         const json = bridge.core.view_take_diff_json();
         const diff: FlatDastDiff = json
-            ? (JSON.parse(json) as FlatDastDiff)
+            ? (parseView(json) as FlatDastDiff)
             : { elements: {} };
         if (diff.root) {
             const root = JSON.stringify(diff.root);
@@ -1860,42 +1835,6 @@ function latexOf(value: unknown): string | undefined {
     const keys = Object.keys(value);
     const { latex } = value as { latex?: unknown };
     return keys.length === 1 && typeof latex === "string" ? latex : undefined;
-}
-
-/** An element as the API returns it: the bridge's, with no `attributes`
- * (always empty), its `writable` props set by the document. */
-function toApiElement(element: BridgeElement): FlatDastElement {
-    if (element.type === "error") {
-        return {
-            type: "error",
-            message: element.message,
-            ...(element.error_type ? { error_type: element.error_type } : {}),
-            ...(element.children && element.children.length > 0
-                ? { children: element.children }
-                : {}),
-            data: { id: element.data.id },
-        };
-    }
-    return {
-        type: "element",
-        name: element.name,
-        children: element.children,
-        data: {
-            id: element.data.id,
-            // The bridge's interim html id (#3354), until step 5 sends the
-            // core's own (ADR 0120).
-            ...(htmlIdOf(element) !== undefined
-                ? { htmlId: htmlIdOf(element) }
-                : {}),
-            props: element.data.props ?? {},
-            writable: [],
-        },
-    };
-}
-
-/** The html id the bridge gave an element, if any. */
-function htmlIdOf(element: BridgeElement): string | undefined {
-    return (element.data as { htmlId?: string }).htmlId;
 }
 
 /** A `@doenet/utils` record as the API's: the same fields. */
