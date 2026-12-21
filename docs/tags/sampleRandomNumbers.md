@@ -321,10 +321,9 @@ expect: { shows: "3, 3 3 0" }
 expectedFailures:
     cells:
         ref: "#3935"
-        reason: "an error at the tag: its step can be 0"
+        reason: "a step of 0 draws nothing (NaN), not from"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"a\"'
+            - 'after the load: shows'
 ```
 
 ### sampleRandomNumbers.hypergeometric: a hypergeometric counts the successes among items drawn without replacement
@@ -1040,15 +1039,12 @@ expectedFailures:
             - 'after the load: no error at "from=\"1/0\""'
     cells:
         ref: "#3938"
-        reason: "an error at the tag, an error box with no blanks, and NaN draws for an infinite from"
+        reason: "each draw and moment shows NaN, not a blank, with no error box and no error at the attribute"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no error at "to=\"-3\""'
             - 'after the load: no error at "step=\"0\""'
             - 'after the load: no error at "from=\"1/0\""'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"c\"'
 ```
 
 ```yaml case
@@ -1089,20 +1085,17 @@ expectedFailures:
             - 'after step 2 (reload): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\"'
     cells:
         ref: "#3938, #3074, #3011"
-        reason: "a warning at the tag, not an error at the attribute, NaN for each value, and no resample action"
+        reason: "each value shows NaN, not a blank, with no error box and no error at the attribute"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no error at "numTrials=\"-1\""'
-            - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - "after step 1 (click): shows"
+            - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\" type=\"binomial\" numTrials=\"-1\" probability=\"0.5\" numSamples=\"3\"/>"'
+            - 'after step 1 (click): shows'
             - 'after step 1 (click): no error at "numTrials=\"-1\""'
-            - 'after step 1 (click): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - "after step 2 (reload): shows"
+            - 'after step 1 (click): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\" type=\"binomial\" numTrials=\"-1\" probability=\"0.5\" numSamples=\"3\"/>"'
+            - 'after step 2 (reload): shows'
             - 'after step 2 (reload): no error at "numTrials=\"-1\""'
-            - 'after step 2 (reload): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\"'
-            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after step 2 (reload): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\" type=\"binomial\" numTrials=\"-1\" probability=\"0.5\" numSamples=\"3\"/>"'
 ```
 
 ```yaml case
@@ -1304,39 +1297,6 @@ steps:
               - { name: pp, shows: "«p2»" }
               - { name: pt, shows: "«t2»" }
               - { name: ok, shows: "true 10 10 10 5" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "resample is refused: a warning at each callAction, and the buttons draw nothing new"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 1 (click): ph shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 2 (click): pb shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 3 (click): pp shows"
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 4 (click): pt shows"
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
 ```
 
 ```yaml case
@@ -1368,19 +1328,6 @@ steps:
               - { name: pg, shows: "«g2»" }
               - { name: pl, shows: "«≠l»" }
               - { name: ok, shows: "true 5 5" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "resample is refused: a warning at each callAction, and the buttons draw nothing new"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rg\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rl\"'
-            - "after step 1 (click): pg shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rg\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rl\"'
-            - "after step 2 (click): pl shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rg\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rl\"'
 ```
 
 ### sampleRandomNumbers.variant-determines-seed: with `variantDeterminesSeed`, the variant decides a sampler's draws

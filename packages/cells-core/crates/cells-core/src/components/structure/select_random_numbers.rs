@@ -8,88 +8,7 @@ use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{Avoid, Dist, Order, VecOp};
 
-/// A random-number sampler's definition, planner and count: the
-/// `component!` block `<selectRandomNumbers>` and `<sampleRandomNumbers>`
-/// share, the attribute that counts its draws named by `$count`.
-macro_rules! random_numbers {
-    ($(#[$doc:meta])* $tag:literal, count: $count:ident) => {
-    component! {
-            $(#[$doc])*
-        tags: [$tag],
-        flags: [copyable],
-        default_prop: numbers,
-        props {
-            // How many it picks: `numItems`, the one name a collection's count
-            // has (LISTS-2.3).
-            numItems: list_len { rendered },
-            // The distribution's, from its parameters.
-            mean: by_planner,
-            variance: by_planner,
-            standardDeviation: by_planner,
-            // The parameters of a distribution that has them (ADR 0079).
-            logMean: by_planner,
-            logStandardDeviation: by_planner,
-            logVariance: by_planner,
-            numTotal: by_planner,
-            numSuccesses: by_planner,
-            numDraws: by_planner,
-            numTrials: by_planner,
-            probability: by_planner,
-        }
-        list {
-            names: [numbers, values],
-            item: number,
-            values: number of Number,
-            rendered: true,
-        }
-        // Whether a renderer shows the entries separated by commas.
-        presentation { asList }
-        attributes {
-            r#type: Text,
-            from: Scalar,
-            to: Scalar,
-            step: Scalar,
-            mean: Scalar,
-            standardDeviation: Scalar,
-            variance: Scalar,
-            exclude: Scalars,
-            $count: Literal(1.0),
-            logMean: Scalar,
-            logStandardDeviation: Scalar,
-            logVariance: Scalar,
-            means: Scalars,
-            standardDeviations: Scalars,
-            variances: Scalars,
-            weights: Scalars,
-            numTotal: Scalar,
-            numSuccesses: Scalar,
-            numDraws: Scalar,
-            numTrials: Scalar,
-            probability: Scalar,
-        }
-        static_count: count,
-        children: None,
-        planner: Plan(plan),
-    }
-
-        /// Its list: `$count` values from the distribution its `type`
-        /// names ([`plan_random`]).
-        pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-            let attrs = Attrs::of(ctx.record());
-            let n = draw_count(stringify!($count), attrs.$count)?;
-            plan_random_sampler!(ctx, attrs, n, $count)
-        }
-
-        /// How many numbers its record draws: a reference to it among a
-        /// list's children contributes as many (ADR 0041).
-        fn count(record: &Record) -> Option<usize> {
-            draw_count(stringify!($count), Attrs::of(record).$count).ok()
-        }
-    };
-}
-pub(super) use random_numbers;
-
-random_numbers! {
+component! {
     /// `<selectRandomNumbers type from to step mean standardDeviation
     /// exclude numToSelect>`: a list of numbers (`numbers`, `number1`, ...)
     /// drawn at load from the document seed: `uniform` between `from` and
@@ -101,7 +20,61 @@ random_numbers! {
     /// may read any value no student can change (ADR 0037), which the
     /// check makes sure of, with every draw possible. `numToSelect` is a
     /// literal: the list's length is a fact of the source.
-    "selectRandomNumbers", count: numToSelect
+    tags: ["selectRandomNumbers"],
+    flags: [copyable],
+    default_prop: numbers,
+    props {
+        // How many it picks: `numItems`, the one name a collection's count
+        // has (LISTS-2.3).
+        numItems: list_len { rendered },
+        // The distribution's, from its parameters.
+        mean: by_planner,
+        variance: by_planner,
+        standardDeviation: by_planner,
+        // The parameters of a distribution that has them (ADR 0079).
+        logMean: by_planner,
+        logStandardDeviation: by_planner,
+        logVariance: by_planner,
+        numTotal: by_planner,
+        numSuccesses: by_planner,
+        numDraws: by_planner,
+        numTrials: by_planner,
+        probability: by_planner,
+    }
+    list {
+        names: [numbers, values],
+        item: number,
+        values: number of Number,
+        rendered: true,
+    }
+    // Whether a renderer shows the entries separated by commas.
+    presentation { asList }
+    attributes {
+        r#type: Text,
+        from: Scalar,
+        to: Scalar,
+        step: Scalar,
+        mean: Scalar,
+        standardDeviation: Scalar,
+        variance: Scalar,
+        exclude: Scalars,
+        numToSelect: Literal(1.0),
+        logMean: Scalar,
+        logStandardDeviation: Scalar,
+        logVariance: Scalar,
+        means: Scalars,
+        standardDeviations: Scalars,
+        variances: Scalars,
+        weights: Scalars,
+        numTotal: Scalar,
+        numSuccesses: Scalar,
+        numDraws: Scalar,
+        numTrials: Scalar,
+        probability: Scalar,
+    }
+    static_count: count,
+    children: None,
+    planner: Plan(plan),
 }
 
 /// The distribution and parameters a random-number sampler's attributes
@@ -249,7 +222,10 @@ pub(super) fn plan_random(
                     )));
                 }
             };
-            let literal = Source::literal;
+            let literal = |s: &Source| match s {
+                Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+                _ => None,
+            };
             if let (Some(m), Some(d)) = (literal(&mean), literal(&sd))
                 && !crate::program::dists::valid_normal(m, d)
             {
@@ -329,7 +305,10 @@ fn discrete_bounds(
     to: Option<Source>,
     excludes: &[Source],
 ) -> Option<(Source, Source, Source)> {
-    let literal = Source::literal;
+    let literal = |s: &Source| match s {
+        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+        _ => None,
+    };
     let step = step.unwrap_or_else(|| Source::constant(1.0));
     let s = literal(&step);
     match (from, to) {
@@ -430,6 +409,12 @@ pub(super) fn plan_draws_avoiding(
             n: byte(n),
             n_exclude,
         };
+        // A sampler's draw drawn again as many times as it was resampled
+        // (#3011).
+        let draw = match on.resample {
+            Some(count) => wiring.hidden(Source::computed(OpSpec::Reseed, vec![draw, count])),
+            None => draw,
+        };
         let mut args = vec![draw];
         args.extend(&inputs);
         let head = wiring.entry(0);
@@ -453,7 +438,7 @@ fn moments(wiring: &mut ElemWiring, dist: Dist, inputs: Vec<Port>) -> [Port; 3] 
 /// props from what that reports. Each sampler's `Attrs`, `attr` and
 /// `Planned` are its own, so this is a macro over their names.
 macro_rules! plan_random_sampler {
-    ($ctx:ident, $attrs:ident, $n:ident, $count:ident) => {{
+    ($ctx:ident, $attrs:ident, $n:ident, $count:ident, $resample:expr $(, $extra:ident: $val:expr)*) => {{
         let more = $crate::components::structure::distributions::MoreParams {
             log_mean: $attrs.logMean,
             log_standard_deviation: $attrs.logStandardDeviation,
@@ -503,6 +488,7 @@ macro_rules! plan_random_sampler {
                     attr::probability,
                 ],
                 children: false,
+                resample: $resample,
             },
         };
         let (mut wiring, p) = plan_random($ctx, $n, params)?;
@@ -518,12 +504,27 @@ macro_rules! plan_random_sampler {
             numDraws: p.num_draws,
             numTrials: p.num_trials,
             probability: p.probability,
+            $($extra: $val,)*
         });
         Ok(wiring)
     }};
 }
 pub(super) use plan_random_sampler;
 
+/// Its list: `numToSelect` values from the distribution its `type`
+/// names ([`plan_random`]).
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let n = draw_count("numToSelect", attrs.numToSelect)?;
+    plan_random_sampler!(ctx, attrs, n, numToSelect, None)
+}
+
 #[cfg(test)]
 #[path = "select_random_numbers.spec.rs"]
 mod spec;
+
+/// How many numbers its record draws (`numToSelect`): a reference to it among
+/// a list's children contributes as many (ADR 0041).
+fn count(record: &Record) -> Option<usize> {
+    draw_count("numToSelect", Attrs::of(record).numToSelect).ok()
+}

@@ -105,6 +105,21 @@ pub enum Error {
         "{0} would make a list of lists, which aren't supported yet: each of its iterations holds a list. Write the values without the inner list."
     )]
     RepeatOfLists(String),
+    /// An extend of an `<answer>` writes an attribute that decides what it
+    /// records or how it grades (`doenet-e0083`, REFERENCES-1.9).
+    #[error(
+        "an extend of an <answer> is the same answer: it can't write '{attr}', which decides how it grades; use copy for an answer of its own"
+    )]
+    ExtendAnswerGrading {
+        /// The attribute written.
+        attr: String,
+    },
+    /// An extend of an `<answer>` writes children (`doenet-e0084`,
+    /// REFERENCES-1.9).
+    #[error(
+        "an extend of an <answer> is the same answer: it can't add children; use copy for an answer of its own"
+    )]
+    ExtendAnswerChildren,
     /// A `<repeat for>` whose items are of more than one type
     /// (`doenet-e0081`, REPEATS-2.1): the repeat has no items.
     #[error("the items of <repeat for> are of more than one type: {kinds}")]

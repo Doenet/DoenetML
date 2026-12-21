@@ -91,6 +91,9 @@ impl GivenId {
 pub(crate) struct DrawOn {
     pub(crate) attrs: &'static [Attr],
     pub(crate) children: bool,
+    /// A sampler's count of redraws (`resample`, #3011), which its draw is
+    /// drawn again by; none for a selection, which draws once.
+    pub(crate) resample: Option<Port>,
 }
 
 /// A point a planner uses when the author gives none: the parameters its

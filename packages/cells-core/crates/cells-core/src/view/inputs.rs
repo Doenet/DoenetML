@@ -339,7 +339,7 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
 }
 
 /// The text of a `<label>`: its text, and math in it as `\(…\)`.
-fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
+pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     let mut out = String::new();
     for child in doc.children(c) {
