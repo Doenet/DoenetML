@@ -1876,6 +1876,12 @@ steps:
       expect: { shows: "[0] (0,0), (1,5), (2,0), (3,0) [(1,5)]" }
     - do: reload
       expect: { shows: "[0] (0,0), (1,5), (2,0), (3,0) [(1,5)]" }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
+        fails:
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -1895,10 +1901,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3821"
-        reason: "no write reaches a math nested in another: both inputs snap back"
+        reason: "no write reaches a math nested in another: both inputs snap back; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -1946,9 +1953,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3795"
-        reason: "the iteration withheld at the reload comes back without the values written: (3, 0) and 7"
+        reason: "the iteration withheld at the reload comes back without the values written: (3, 0) and 7; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - "after step 5 (typeMath): shows"
+            - "unexpected info doenet-i0054"
 ```
 
 ## Responses

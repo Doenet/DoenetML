@@ -199,6 +199,19 @@ pub enum Error {
         /// Its text, or the value it came to.
         text: String,
     },
+    /// An attribute that takes one of a few keywords holds another: the
+    /// element is made as if it were not written (DIAGNOSTICS-2.8).
+    #[error(
+        "{attr}=\"{text}\" is not one of the values {attr} takes ({allowed}), so the tag is made as if {attr} were not written"
+    )]
+    BadKeyword {
+        /// The attribute.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+        /// The keywords it takes.
+        allowed: String,
+    },
     /// A `<constrainToGrid>` parameter that must be a literal number is not one.
     #[error("attribute '{0}' must be a literal number")]
     BadLiteralParam(String),

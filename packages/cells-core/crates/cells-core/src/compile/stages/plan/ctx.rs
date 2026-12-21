@@ -339,6 +339,15 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().node
     }
 
+    /// An error about the element that boxes nothing: it is made all the
+    /// same (DIAGNOSTICS-2.5, DIAGNOSTICS-2.8).
+    pub(crate) fn error_not_boxing(&mut self, error: &Error) {
+        let node = self.node();
+        if node != NodeId::NONE {
+            self.p.ar.error_at(node, error);
+        }
+    }
+
     /// The element's component type.
     pub(crate) fn component_type(&self) -> ComponentType {
         self.elem().component_type

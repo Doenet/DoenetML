@@ -1148,11 +1148,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3803"
-        reason: "the copy takes no change, with a warning that the input's change can never land, and follows from"
+        reason: "the copy takes no change, with a warning that the input's change can never land, and follows from; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"a\"><number copy=\"$s[1]\"/></mathInput>"'
+            - "unexpected info doenet-i0054"
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag

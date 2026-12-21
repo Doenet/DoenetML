@@ -2274,7 +2274,7 @@ expectedFailures:
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
     cells:
         ref: "#3178"
-        reason: "no warning at a binding that can never write"
+        reason: "no warning at a binding that can never write; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - 'after the load: no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after the load: no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
@@ -2284,6 +2284,7 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case

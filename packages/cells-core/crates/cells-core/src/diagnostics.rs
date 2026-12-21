@@ -222,7 +222,9 @@ impl Error {
     /// one: a viewer marks the attribute (DIAGNOSTICS-2.3).
     pub fn attribute(&self) -> Option<&str> {
         match self {
-            Error::AttributeWrittenAsReference { attr } => Some(attr),
+            Error::AttributeWrittenAsReference { attr } | Error::BadKeyword { attr, .. } => {
+                Some(attr)
+            }
             _ => None,
         }
     }
@@ -281,6 +283,7 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             BadValue { .. } => "cells-bad-attribute-value",
+            BadKeyword { .. } => "cells-bad-keyword",
             BadLiteralParam(_) => "cells-bad-literal-param",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",

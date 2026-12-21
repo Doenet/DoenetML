@@ -22,6 +22,8 @@ spec! {
         doenet r#"<numberInput name="k" value="2"><label>k</label></numberInput>
                   <list type="text" name="l">a b c</list>
                   <text name="first">$l[1]</text><text name="byK">$l[$k]</text>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect { "l.text3" = "c", "first.value" = "a", "byK.value" = "b" }
         request { "k.value" = 3 }
         expect { "byK.value" = "c" }

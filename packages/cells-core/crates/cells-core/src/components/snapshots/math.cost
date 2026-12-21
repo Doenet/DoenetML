@@ -20,7 +20,7 @@ a tuple's entries are read by index and follow what they read: cells 23 · essen
 display settings are values: cells 24 · essential 7 · constant 13 · instrs 4 · components 8
 constant math text is kept as written, its value the number: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 simplify takes the current core's levels short of full: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
-a simplify the current core does not name is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+a simplify keyword the math does not take is an error, and the math is made without it: cells 8 · essential 0 · constant 8 · instrs 0 · components 2
 parseScientificNotation reads numbers in scientific notation: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
 it simplifies under its assumptions: cells 25 · essential 0 · constant 25 · instrs 0 · components 9
 a point is a tuple that follows the point: cells 30 · essential 6 · constant 16 · instrs 8 · components 7
