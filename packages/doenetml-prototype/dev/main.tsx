@@ -1,14 +1,27 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { EditorViewer } from "../src/index";
+import { DoenetEditor, EditorViewer } from "../src/index";
 import { createDoenetStore } from "../src/state/store";
+// The legacy editor's stylesheet, which a host of `DoenetEditor` loads
+// itself (`src/doenet-editor.tsx`).
+import "@doenet/doenetml/style.css";
 import "./main.css";
 
 // @ts-ignore
 import doenetMLstring from "./testCode.doenet?raw";
 
-// The editor's store, made here so the state-variables panel can reach the
-// worker of the document on the page.
+// Which editor the page shows: by default `DoenetEditor`, the legacy
+// editor around the prototype's viewer (#3967); with `?editor=prototype`,
+// the prototype's own `EditorViewer`, with the state-variables panel.
+const EDITOR_MODE: "legacy" | "prototype" =
+    new URLSearchParams(window.location.search).get("editor") === "prototype"
+        ? "prototype"
+        : "legacy";
+
+type ThemeSetting = "system" | "light" | "dark";
+
+// The prototype editor's store, made here so the state-variables panel can
+// reach the worker of the document on the page.
 const store = createDoenetStore();
 
 const SOURCE_STORAGE_KEY = "doenetml-prototype-source";
@@ -95,15 +108,45 @@ root.render(<App />);
 function App() {
     const [initialSource] = React.useState(getInitialSource);
     const [resetKey, setResetKey] = React.useState(0);
+    const [darkMode, setDarkMode] = React.useState<ThemeSetting>("system");
 
     function handleReset() {
         resetSource();
         setResetKey((k) => k + 1);
     }
 
+    const doenetML = resetKey === 0 ? initialSource : doenetMLstring;
+    const otherMode =
+        EDITOR_MODE === "prototype"
+            ? { href: "?", label: "Legacy editor" }
+            : { href: "?editor=prototype", label: "Prototype editor" };
+
     return (
         <div className="dev-app">
             <div className="dev-core-toolbar">
+                <span className="dev-core-toolbar-label">
+                    {EDITOR_MODE === "prototype"
+                        ? "Prototype editor"
+                        : "Legacy editor (DoenetEditor)"}
+                </span>
+                <a className="dev-mode-link" href={otherMode.href}>
+                    Switch to: {otherMode.label}
+                </a>
+                {EDITOR_MODE === "legacy" ? (
+                    <label className="dev-core-option">
+                        Theme
+                        <select
+                            value={darkMode}
+                            onChange={(e) =>
+                                setDarkMode(e.target.value as ThemeSetting)
+                            }
+                        >
+                            <option value="system">system</option>
+                            <option value="light">light</option>
+                            <option value="dark">dark</option>
+                        </select>
+                    </label>
+                ) : null}
                 <span className="dev-core-status">The cells core</span>
                 <button
                     className="dev-reset-button"
@@ -114,14 +157,24 @@ function App() {
                 </button>
             </div>
             <div className="dev-viewer">
-                <EditorViewer
-                    key={resetKey}
-                    doenetML={resetKey === 0 ? initialSource : doenetMLstring}
-                    onChange={saveSource}
-                    store={store}
-                />
+                {EDITOR_MODE === "prototype" ? (
+                    <EditorViewer
+                        key={resetKey}
+                        doenetML={doenetML}
+                        onChange={saveSource}
+                        store={store}
+                    />
+                ) : (
+                    <DoenetEditor
+                        key={resetKey}
+                        doenetML={doenetML}
+                        height="100%"
+                        darkMode={darkMode}
+                        immediateDoenetmlChangeCallback={saveSource}
+                    />
+                )}
             </div>
-            <StateVariables />
+            {EDITOR_MODE === "prototype" ? <StateVariables /> : null}
         </div>
     );
 }

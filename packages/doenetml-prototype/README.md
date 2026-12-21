@@ -39,7 +39,7 @@ issue that tracks it.
 | `setErrorsAndWarningsCallback` (deprecated)                                             | No                 | #2918                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `onInit`                                                                                | Yes                | Called with the document's root element (`.doenet-document`) when it is mounted, which is once the first load has shown it; `DoenetViewer` calls it with its wrapper at once.                                                                                                                                                                                                                                                                                        |
 | `mathjaxUrl`, `useExistingMathjax`                                                      | Yes                | As in `DoenetViewer`: the prototype takes `@doenet/utils`' `MathJaxContext`, which uses a MathJax the page already has (the editor's, say) rather than loading a second.                                                                                                                                                                                                                                                                                             |
-| `darkMode`                                                                              | No                 | Taken but not read: the prototype follows the OS's preference whatever it says. #2929                                                                                                                                                                                                                                                                                                                                                                                |
+| `darkMode` | Yes | `"dark"` or `"light"` sets the theme (the editor passes the one it resolved); anything else (`"auto"`, `"system"`, none) follows the OS's preference. The theme is the `dark` class on `<html>`, so it is page-wide: two documents on a page with different themes take the last one set. #2929 |
 | `styleOverrides`                                                                        | Accepted, inactive | #2929                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `addVirtualKeyboard`                                                                    | Accepted, inactive | #2928                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `externalVirtualKeyboardProvided`                                                       | No                 | #2928                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -58,6 +58,32 @@ issue that tracks it.
 Events and requests to view a solution have no `DoenetViewer` prop: both go
 out as SPLICE messages (`SPLICE.sendEvent`, `SPLICE.requestSolutionView`),
 which the prototype posts as `DoenetViewer` does (`src/host.ts`).
+
+## `DoenetEditor`: the legacy editor around `DoenetML`
+
+`DoenetEditor` (`src/doenet-editor.tsx`) is `@doenet/doenetml`'s
+`DoenetEditor` with `viewerComponent={DoenetML}`: the legacy editor's full
+interface (diagnostics, responses and accessibility panels, context help,
+variant picker) around the prototype's viewer on the cells core. It takes
+every prop of the legacy `DoenetEditor` but `viewerComponent`, and its ref.
+It is the stopgap from #3967, in place of an editor of the prototype's own
+(`EditorViewer`, which stays).
+
+`@doenet/doenetml` is a dependency left external to this library's build,
+so the host resolves it. Its stylesheet is not imported by the prototype
+(an import from an external package stays a bare
+`import "@doenet/doenetml/style.css"` in the built JavaScript, which a
+consumer without CSS handling cannot load, and is not merged into this
+library's `style.css`): a host that shows `DoenetEditor` loads both
+
+```ts
+import "@doenet/doenetml/style.css";
+import "@doenet/doenetml-prototype/style.css";
+```
+
+The dev page (`npm run dev -w @doenet/doenetml-prototype`, at :8012) shows
+`DoenetEditor`; `?editor=prototype` shows `EditorViewer` with the
+state-variables panel.
 
 ## Renderers against DoenetViewer's
 
