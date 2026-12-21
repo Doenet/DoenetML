@@ -385,13 +385,6 @@ expect: { shows: "|«a»| |«b»|" }
 steps:
     - do: reload
       expect: { shows: "|«a»| |«b»|" }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload restores variant 1's draws, not the variant's"
-        fails:
-            - "after step 1 (reload) (variant 2): shows"
-            - "after step 1 (reload) (variant 3): shows"
 ```
 
 ```yaml case

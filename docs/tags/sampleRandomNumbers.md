@@ -60,13 +60,6 @@ expect:
         - { ref: $a.mean, value: 0.5 }
         - { ref: $b.mean, value: 4 }
         - { ref: $c.mean, value: -4.5 }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload in a variant other than 1 brings back variant 1's draw of a single sample"
-        fails:
-            - "after a save and reload (variant 2): <p>"
-            - "after a save and reload (variant 3): <p>"
 ```
 
 ```yaml case
@@ -360,13 +353,6 @@ expect:
         - { ref: $s.mean, value: 12 }
         - { ref: $s.variance, value: 0.631578947368421 }
         - { ref: $s.standardDeviation, value: 0.7947194142390263 }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload restores variant 1's draws, not the variant's"
-        fails:
-            - "after a save and reload (variant 2): <p>"
-            - "after a save and reload (variant 3): <p>"
 ```
 
 ```yaml case
@@ -475,13 +461,6 @@ expect:
         - { ref: $s.mean, value: 3 }
         - { ref: $s.variance, value: 2.1 }
         - { ref: $s.standardDeviation, value: 1.449137674618944 }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload restores variant 1's draws, not the variant's"
-        fails:
-            - "after a save and reload (variant 2): <p>"
-            - "after a save and reload (variant 3): <p>"
 ```
 
 ```yaml case
@@ -497,12 +476,6 @@ expect:
         - { ref: $s.variance, value: 0.25 }
         - { ref: $s.numTrials, value: 1 }
         - { ref: $s.probability, value: 0.5 }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload restores variant 1's draws, not the variant's"
-        fails:
-            - "after a save and reload (variant 2): <p>"
 ```
 
 ```yaml case
@@ -578,13 +551,6 @@ expect:
         - { ref: $s.mean, value: 4 }
         - { ref: $s.variance, value: 4 }
         - { ref: $s.standardDeviation, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload restores variant 1's draws, not the variant's"
-        fails:
-            - "after a save and reload (variant 2): <p>"
-            - "after a save and reload (variant 3): <p>"
 ```
 
 ```yaml case
@@ -1214,12 +1180,6 @@ expect:
     references:
         - { ref: $s.mean, value: 4 }
         - { ref: $t.mean, value: 399999996 }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload in a variant other than 1 brings back variant 1's draws"
-        fails:
-            - "after a save and reload (variant 2): <p>"
 ```
 
 ```yaml case
