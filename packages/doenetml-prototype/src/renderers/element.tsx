@@ -4,6 +4,7 @@ import { elementsArraySelector } from "../state/redux-slices/dast";
 import { DastErrorComponent } from "./error";
 import { ComponentConstraint, getComponent } from "./get-component";
 import { VisibilitySensor } from "./visibility-sensor";
+import { RendererErrorBoundary } from "./renderer-error-boundary";
 import type {
     ElementRefAnnotation,
     FlatDastElementContent,
@@ -136,27 +137,33 @@ export const Element = React.memo(
 
         if (Component.monitorVisibility) {
             return (
-                <VisibilitySensor
-                    component={Component.component}
-                    id={id}
+                <RendererErrorBoundary node={value}>
+                    <VisibilitySensor
+                        component={Component.component}
+                        id={id}
+                        node={value}
+                        children={children}
+                        annotation={annotation}
+                        ancestors={ancestors}
+                        htmlId={htmlId}
+                    />
+                </RendererErrorBoundary>
+            );
+        }
+
+        // If we make it here, the component will handle the rendering of its own children.
+        // A renderer that throws is shown as an error box in its place;
+        // the rest of the page is still drawn.
+        return (
+            <RendererErrorBoundary node={value}>
+                <Component.component
                     node={value}
                     children={children}
                     annotation={annotation}
                     ancestors={ancestors}
                     htmlId={htmlId}
                 />
-            );
-        }
-
-        // If we make it here, the component will handle the rendering of its own children.
-        return (
-            <Component.component
-                node={value}
-                children={children}
-                annotation={annotation}
-                ancestors={ancestors}
-                htmlId={htmlId}
-            />
+            </RendererErrorBoundary>
         );
     },
 );

@@ -243,10 +243,12 @@ impl Seal<'_> {
     }
 
     /// The type of the one component every option of select `cid` holds,
-    /// when it picks one; None otherwise.
+    /// when it picks one, or every case of conditional `cid` shows, when
+    /// it has an else; None otherwise.
     pub(super) fn one_pick_type(&self, cid: ChoiceId) -> Option<ComponentType> {
         let def = &self.choices[cid.index()];
-        if def.reactive || def.num_to_select != Some(1) {
+        let one_each = def.reactive || def.num_to_select == Some(1);
+        if !one_each {
             return None;
         }
         let mut ty = None;
@@ -259,6 +261,29 @@ impl Seal<'_> {
             }
         }
         ty
+    }
+
+    /// The components element `x` of template `t` stands for as a member
+    /// of a branch interface: the one component each option of a select
+    /// that picks one holds, or each case of a conditional shows, when
+    /// they share a type ([`Self::one_pick_type`]), each in turn what it
+    /// stands for; else `x` itself.
+    pub(super) fn shown_members(&self, t: TemplateId, x: ElemId) -> Vec<(TemplateId, ElemId)> {
+        if let Body::Choice(cid) = self.view(t).row(x).body
+            && self.one_pick_type(cid).is_some()
+        {
+            let def = &self.choices[cid.index()];
+            return def
+                .branches
+                .iter()
+                .flat_map(|&b| {
+                    let y = self.one_child(b).expect("a branch of one component");
+                    let (b, y) = self.stands_for(b, y);
+                    self.shown_members(b, y)
+                })
+                .collect();
+        }
+        vec![(t, x)]
     }
 
     /// The one component branch template `b` holds at its top, beside

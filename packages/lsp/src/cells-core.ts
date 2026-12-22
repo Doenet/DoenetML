@@ -1,7 +1,9 @@
 import { apiResolverCore } from "@doenet/lsp-tools";
 import type { DoenetCore } from "@doenet/doenetml-core";
-import { cellsCoreHandle } from "../../doenetml-core/src/cells/handle";
-import { CellsAnalysis } from "../../doenetml-core/src/cells/analysis";
+// The analysis alone: `loadCore` would bundle the cells documents'
+// renderer tables and words, which the server never uses, and put it over
+// its size budget (`server-budget.json`).
+import { loadAnalyzer } from "@doenet/doenetml-core/analyze";
 
 /**
  * The cells core behind the language server, through the core API (ADR
@@ -18,17 +20,6 @@ export type CellsResolver = ReturnType<typeof apiResolverCore> & {
 
 /** The part of the core API the server calls. */
 type Analyzer = Pick<DoenetCore, "analyze">;
-
-/**
- * `DoenetCore.analyze` of the cells core, made as `loadCore` makes it but
- * without the document side, which the server never calls: `loadCore`
- * would bundle the cells documents' renderer tables and words, and put the
- * server over its size budget (`server-budget.json`).
- */
-async function loadAnalyzer(wasm: ArrayBuffer): Promise<Analyzer> {
-    const handle = await cellsCoreHandle(wasm);
-    return { analyze: (source) => new CellsAnalysis(handle, source) };
-}
 
 let corePromise: Promise<Analyzer> | null = null;
 
@@ -66,7 +57,7 @@ export async function getCellsResolver(
         return null;
     }
     if (!corePromise) {
-        corePromise = wasmBytes(wasmUrl).then(loadAnalyzer);
+        corePromise = wasmBytes(wasmUrl).then((wasm) => loadAnalyzer({ wasm }));
         corePromise.catch(() => {
             corePromise = null;
         });
