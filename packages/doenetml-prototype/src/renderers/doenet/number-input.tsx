@@ -1,9 +1,7 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { CommitField, InputLabelProps } from "./_labeled-input";
+import { useCoreAction } from "./_core-action";
 
 type NumberInputData = {
     props: {
@@ -21,7 +19,7 @@ export const NumberInput: BasicComponent<NumberInputData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("numberInput", node.data.id);
     const { value, ...labelProps } = node.data.props;
     if (value === undefined) {
         return null;
@@ -38,13 +36,7 @@ export const NumberInput: BasicComponent<NumberInputData> = ({
                 if (n !== null && Number.isNaN(n)) {
                     return;
                 }
-                const action: Action = {
-                    component: "numberInput",
-                    componentIdx: node.data.id,
-                    actionName: "updateValue",
-                    args: { value: n },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("updateValue", { value: n });
             }}
         />
     );

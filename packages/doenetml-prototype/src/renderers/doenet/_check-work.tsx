@@ -1,5 +1,4 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 // The icons `DoenetViewer`'s check-work button draws, so the two look the
 // same (FontAwesome's own CSS keeps them inline beside the text).
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -11,13 +10,13 @@ import {
     faSpinner,
     faTimes,
 } from "@fortawesome/free-solid-svg-icons";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { suffixedId } from "../utils";
 import { useContentT, type Translator } from "../../i18n";
 // `DoenetViewer`'s own stylesheet for the button, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/utils/checkWork.css";
+import { useCoreAction } from "./_core-action";
 
 /** What the cells bridge sends of a container's section-wide check work
  * (ADR 0097), when it has any. */
@@ -285,7 +284,7 @@ export function SubmitAllButton({
     unwrapped?: boolean;
 }) {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(node.name, node.data.id);
     const tContent = useContentT();
     const {
         createSubmitAllButton,
@@ -297,15 +296,7 @@ export function SubmitAllButton({
         submitLabelNoCorrectness,
         showCorrectness = true,
     } = node.data.props;
-    const submit = React.useCallback(() => {
-        const action: Action = {
-            component: node.name,
-            componentIdx: node.data.id,
-            actionName: "submitAllAnswers",
-            args: {},
-        };
-        return dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, node.name, node.data.id]);
+    const submit = React.useCallback(() => send("submitAllAnswers"), [send]);
     const { pending, submitWithPending } = useSubmitWithPending(submit);
     if (!createSubmitAllButton || onServer) {
         return null;
