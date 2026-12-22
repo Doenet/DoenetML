@@ -2280,3 +2280,31 @@ fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
     );
     assert_eq!(children("c"), [ci]);
 }
+
+#[test]
+fn an_input_labelled_by_its_answer_names_the_answers_label_element() {
+    let doc = load(
+        r#"<p><answer name="a1"><label name="l1">Why <em>so</em>?</label><textInput name="t1" /><award><when>$t1 = "x"</when></award></answer></p>
+<p><answer name="a2" type="text"><label name="l2">Say hi:</label>hi</answer></p>
+<p><answer name="a3"><label name="l3">Own</label><mathInput name="m3" label="mine" /><award>1</award></answer></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id_of = |name: &str| Value::from(v.id_of(doc.resolve_path(name).unwrap()).unwrap());
+    let sent = |name: &str| {
+        props(element(&root, &v, &doc, name))
+            .get("labelElementId")
+            .cloned()
+    };
+    assert_eq!(sent("t1"), Some(id_of("l1")), "the one input written in it");
+    let made = match element(&root, &v, &doc, "a2") {
+        FlatDastElement::Element { children, .. } => match &children[0] {
+            FlatDastContent::Element(e) => e.id,
+            _ => panic!(),
+        },
+        _ => panic!(),
+    };
+    let made = props(&root.elements[&made]).get("labelElementId").cloned();
+    assert_eq!(made, Some(id_of("l2")), "the input it makes");
+    assert_eq!(sent("m3"), None, "a label attribute of its own");
+}
