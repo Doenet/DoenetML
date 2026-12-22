@@ -267,7 +267,8 @@ steps:
 The $y$-coordinate of two points are both animated with the `<animateFromSequence />{:dn}` component, 
 and the user must specify the input value for the `animationInterval` attribute for each point. 
 The length of the `animationInterval` governs the amount of time elapsed between successive steps 
-of the animation sequence. The default value is 1000 ms. 
+of the animation sequence. The default value is 1000 ms. The interval must be greater than 0: one of 0 or less is read as the default, 
+and is an error when it is written in the document. If the interval changes while the animation runs, the new one applies from the next step.
 
 
 ---

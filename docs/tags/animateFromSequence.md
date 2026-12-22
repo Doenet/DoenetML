@@ -451,12 +451,143 @@ expectedFailures:
             - 'after step 4 (wait): unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
 ```
 
+### animateFromSequence.interval: an `animationInterval` of 0 or less is read as not written, and a change of it applies from the next step
+
+**Statement.** `animationInterval` is a number of milliseconds above 0. One of 0 or less is read as
+not written, 1000: written in the DoenetML, it is an error at the attribute, and one that a value
+that can change gives is an info while it does (DIAGNOSTICS-2.8). `$a.animationInterval` is then
+1000 too. A change of `animationInterval` while it runs applies from the next step: the step under
+way is still taken when the interval it began with has passed.
+
+```yaml case
+name: an animationInterval of 0 or less written in the DoenetML is an error at it, and is read as not written
+doenetML: |
+    <p name="o"><number name="n">1</number> <number name="m">1</number></p>
+    <div name="dpa"><animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="0"/></div>
+    <div name="dpb"><animateFromSequence name="b" target="$m" from="1" to="9" animationInterval="-100"/></div>
+    <callAction name="s1" target="$a" actionName="startAnimation"/>
+    <callAction name="s2" target="$b" actionName="startAnimation"/>
+    <p name="i">$a.animationInterval $b.animationInterval</p>
+expect:
+    showsOf:
+        - { name: o, shows: "1 1" }
+        - { name: dpa, shows: "⟦⟧" }
+        - { name: dpb, shows: "⟦⟧" }
+        - { name: i, shows: "1000 1000" }
+    diagnostics:
+        - { level: error, marks: animationInterval="0" }
+        - { level: error, marks: animationInterval="-100" }
+steps:
+    - { do: click, name: s1, expect: {} }
+    - { do: click, name: s2, expect: {} }
+    - { do: wait, ms: 999, expect: { showsOf: [{ name: o, shows: "1 1" }] } }
+    - { do: wait, ms: 1, expect: { showsOf: [{ name: o, shows: "2 2" }] } }
+expectedFailures:
+    js:
+        ref: "#4173"
+        reason: "no error; the interval stays as written, and it steps every screen frame"
+        fails:
+            - 'after the load: dpa shows'
+            - 'after the load: dpb shows'
+            - 'after the load: i shows'
+            - 'after the load: no error at "animationInterval=\"0\""'
+            - 'after the load: no error at "animationInterval=\"-100\""'
+            - 'after step 3 (wait): o shows'
+            - 'after step 4 (wait): o shows'
+    cells:
+        ref: "#4173"
+        reason: "no error; the interval stays as written, and it never steps"
+        fails:
+            - 'after the load: dpa shows'
+            - 'after the load: dpb shows'
+            - 'after the load: i shows'
+            - 'after the load: no error at "animationInterval=\"0\""'
+            - 'after the load: no error at "animationInterval=\"-100\""'
+            - 'after step 4 (wait): o shows'
+```
+
+```yaml case
+name: an animationInterval that a value gives as 0 or less is read as not written, with an info while it is
+doenetML: |
+    <mathInput name="mi" prefill="0"/>
+    <p name="o"><number name="n">1</number></p>
+    <animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="$mi"/>
+    <callAction name="start" target="$a" actionName="startAnimation"/>
+    <p name="i">$a.animationInterval</p>
+expect:
+    showsOf:
+        - { name: o, shows: "1" }
+        - { name: i, shows: "1000" }
+    diagnostics:
+        - { level: info, marks: animationInterval="$mi" }
+steps:
+    - { do: click, name: start, expect: {} }
+    - { do: wait, ms: 999, expect: { showsOf: [{ name: o, shows: "1" }] } }
+    - { do: wait, ms: 1, expect: { showsOf: [{ name: o, shows: "2" }] } }
+    - do: typeMath
+      name: mi
+      value: "100"
+      expect:
+          showsOf:
+              - { name: i, shows: "100" }
+          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#4173"
+        reason: "no info; the interval is 0, and it steps every screen frame"
+        fails:
+            - 'after the load: i shows'
+            - 'after the load: no info at "animationInterval=\"$mi\""'
+            - 'after step 2 (wait): o shows'
+            - 'after step 3 (wait): o shows'
+    cells:
+        ref: "#4173"
+        reason: "no info; the interval is 0, and it never steps"
+        fails:
+            - 'after the load: i shows'
+            - 'after the load: no info at "animationInterval=\"$mi\""'
+            - 'after step 3 (wait): o shows'
+```
+
+```yaml case
+name: a change of animationInterval while it runs applies from the next step, not the one under way
+doenetML: |
+    <mathInput name="mi" prefill="1000"/>
+    <p name="o"><number name="n">1</number></p>
+    <animateFromSequence name="a" target="$n" from="1" to="99" animationInterval="$mi"/>
+    <callAction name="start" target="$a" actionName="startAnimation"/>
+expect: { showsOf: [{ name: o, shows: "1" }] }
+steps:
+    - { do: click, name: start, expect: {} }
+    - { do: wait, ms: 500, expect: { showsOf: [{ name: o, shows: "1" }] } }
+    - { do: typeMath, name: mi, value: "100", expect: {} }
+    - { do: wait, ms: 499, expect: { showsOf: [{ name: o, shows: "1" }] } }
+    - { do: wait, ms: 1, expect: { showsOf: [{ name: o, shows: "2" }] } }
+    - { do: wait, ms: 100, expect: { showsOf: [{ name: o, shows: "3" }] } }
+    - { do: typeMath, name: mi, value: "1000", expect: {} }
+    - { do: wait, ms: 100, expect: { showsOf: [{ name: o, shows: "4" }] } }
+    - { do: wait, ms: 999, expect: { showsOf: [{ name: o, shows: "4" }] } }
+    - { do: wait, ms: 1, expect: { showsOf: [{ name: o, shows: "5" }] } }
+expectedFailures:
+    cells:
+        ref: "#4174"
+        reason: "the change applies to the step under way: shortened, it takes several steps at once; lengthened, the step is late"
+        fails:
+            - 'after step 4 (wait): o shows'
+            - 'after step 5 (wait): o shows'
+            - 'after step 6 (wait): o shows'
+            - 'after step 8 (wait): o shows'
+            - 'after step 9 (wait): o shows'
+            - 'after step 10 (wait): o shows'
+```
+
 ## Its settings
 
 ### animateFromSequence.properties: `animationOn`, `animationMode` and `animationInterval` are reported as written, with their defaults
 
 **Statement.** `$a.animationOn`, `$a.animationMode` and `$a.animationInterval` report what is
-written, or the defaults: off, `increase` and 1000. `$a.currentAnimationDirection` is the
+written, or the defaults: off, `increase` and 1000 (an interval of 0 or less:
+`animateFromSequence.interval`). `$a.currentAnimationDirection` is the
 direction it runs in: `increase` for the default mode until it runs in a decreasing direction.
 
 ```yaml case
