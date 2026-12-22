@@ -255,6 +255,25 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("takes a drag's part as a vector's part or a vertex's number, from 1", () => {
+        const drag = (part: unknown, step: string = "drag") =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: step, name: "v", to: [1, 2], part, expect: {} }],
+            });
+        for (const part of ["head", "tail", "whole", 1, 2, 7]) {
+            expect(drag(part)).eqls([]);
+        }
+        for (const part of [0, -1, 1.5, "2", "vertex", [1]]) {
+            expect(drag(part)).eqls([
+                "step 1: part is not one of head, tail, whole or a vertex's number, from 1",
+            ]);
+        }
+        expect(drag(2, "click")).eqls(["step 1: only a drag has a part"]);
+    });
+
     it("refuses an expected failure that doesn't name what fails, naming its line", () => {
         const bad = (failure: string[]) =>
             casesFromMarkdown(

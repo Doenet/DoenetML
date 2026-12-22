@@ -143,7 +143,11 @@ README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`
 `label`, `labelHasLatex`, `labelPosition`, `movable`, `headMovable`, `tailMovable` and `style`
 (its line's resolved colors, width, dash and opacity, and its label's color). A `drag` step takes
 a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
-head (`to: [[1, 2], [3, 4]]`) that keep its displacement, as a reader's drag of the arrow does:
+head (`to: [[1, 2], [3, 4]]`) that keep its displacement, as a reader's drag of the arrow does;
+a polygon (and a triangle, a rectangle, a regular polygon), a polyline, a segment or a line
+whole, to every vertex or endpoint (a line's two points; `to: [[0, 0], [2, 0], [0, 2]]`), each
+moved as the first is, as a reader's drag of the shape moves them, or by its `part` a number, from 1,
+that vertex or endpoint alone (`part: 2`, `to: [3, 1]`). For example, a point's fields:
 
 ```yaml
 expect:
@@ -292,6 +296,9 @@ source.
   angle, a label) has no description yet, and an off-graph indicator isn't described; of the graph
   itself, only its `description` is read. Grading isn't
   checked yet.
+- `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
+  (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
+  case checks such a vertex's value, with a reference check, not what it `renders`.
 
 ## Running them
 
@@ -424,8 +431,9 @@ The features of the case format a row may name, as `open: needs a format feature
   variants or many draws, which a case can't make: it checks only that each draw is one the
   statement allows.
 - `a drag of one vertex of a polygon or an endpoint of a segment`: a drag step that moves one
-  vertex of a `<polygon>` or `<polyline>`, or one endpoint of a `<lineSegment>`, which today
-  drags only a whole polygon, line or segment.
+  vertex of a `<polygon>` or `<polyline>`, or one endpoint of a `<lineSegment>`. The `drag` step
+  now has it (`part` a vertex's number, from 1); it stays listed while screening records name it,
+  until they are screened again.
 - `a path to an unnamed list entry`: a step's or a check's `name` that reaches an entry a list
   made without a name (an entry of a `<collect>` or `<sort>` holding a point), to drag it or read
   what it renders.
