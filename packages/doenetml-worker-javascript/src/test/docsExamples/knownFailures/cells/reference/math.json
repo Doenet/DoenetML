@@ -11,10 +11,6 @@
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'math1' has no prop 'format'"
     },
-    "reference/math.mdx#2dfcb6559f": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'math1' has no prop 'text'"
-    },
     "reference/math.mdx#30927d1c83": {
         "ref": "#3163",
         "reason": "cells-duplicate-name: duplicate name 'm1'"
@@ -30,10 +26,6 @@
     "reference/math.mdx#91e908aec8": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'math2' has no prop 'matrix'"
-    },
-    "reference/math.mdx#ae2e912a99": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'math1' has no prop 'latex'"
     },
     "reference/math.mdx#bfb1295b50": {
         "ref": "#3163",
