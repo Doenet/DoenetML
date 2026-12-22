@@ -10,9 +10,9 @@ use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::SAMPLES;
 
 use super::elements::{Contract, Props};
-use super::inputs::{description_element, label, label_has_latex};
+use super::inputs::{description_element, label, label_has_latex, label_value};
 use super::kinds::{TRANSPARENT, is};
-use super::read::{BLANK, Reader, children_of_type, flag, kept_child, prop_cell};
+use super::read::{BLANK, Reader, flag, hidden_by_hide, kept_child, prop_cell};
 use super::rest::short_description;
 use super::values::{format_number_decimals, js_number, number_latex};
 
@@ -243,6 +243,22 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         out.insert("labelTextStyle".into(), Value::Object(text_style));
     }
     out
+}
+
+/// A legend's labels: its own, and those of what stands as its children
+/// (a repeat's), in order.
+fn labels_under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
+    for child in doc.children(c) {
+        let Child::Component(k) = child else {
+            continue;
+        };
+        let ty = doc.component_type(k);
+        if ty.tag() == "label" {
+            out.push(k);
+        } else if is(ty, TRANSPARENT) {
+            labels_under(doc, k, out);
+        }
+    }
 }
 
 /// The points under `c`, through components that stand as their children
@@ -638,6 +654,11 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         "shortDescription".into(),
                         short_description(r.doc, c).into(),
                     );
+                    // Leading a list item, beside its number, it has no top
+                    // margin, as DoenetViewer's (`renderInlineForListItem`).
+                    out.extend(
+                        super::layout::list_item_lead(r.doc, c).map(|(k, v)| (k.to_string(), v)),
+                    );
                     description_element(r, c, &mut out);
                     out
                 }),
@@ -705,18 +726,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // Its labels, in order, beside the graph's curves in order.
         (
             "legend",
-            bare_with(|r, c| {
-                let elements: Vec<Value> = children_of_type(r.doc, c, "label")
-                    .into_iter()
-                    .map(|l| {
-                        json!({
-                            "swatchType": "line",
-                            "label": { "value": r.doc.rendered_text(l), "hasLatex": false },
-                        })
-                    })
-                    .collect();
-                props([("legendElements", elements.into())])
-            }),
+            bare_with(|r, c| props([("legendElements", legend_elements(r, c).into())])),
         ),
         ("function", curve()),
         ("derivative", curve()),
@@ -863,6 +873,111 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     }
 }
 
+/// A legend's entries (`legendElements`), as DoenetViewer's core pairs
+/// them (`Legend.js`): each `<label>` in order takes the next object drawn
+/// shown in its graph, in document order, whose style number no entry of its
+/// kind has taken yet: a point a marker swatch, anything else a line
+/// swatch, each with the colors and widths of the object's style.
+/// (`forObject` and `displayClosedSwatches` are not yet attributes of the
+/// cells core, so a label names no object and no swatch is a rectangle.)
+fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
+    let doc = r.doc;
+    let Some(graph) = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+        .find(|&p| doc.component_type(p).tag() == "graph")
+    else {
+        return Vec::new();
+    };
+    // The objects drawn in the graph, in document order: a container's
+    // are its own, an object's parts are not.
+    let mut objects = Vec::new();
+    let mut todo: Vec<CompIdx> = doc
+        .children(graph)
+        .filter_map(|ch| match ch {
+            Child::Component(k) => Some(k),
+            Child::Text(_) => None,
+        })
+        .collect();
+    todo.reverse();
+    while let Some(k) = todo.pop() {
+        let ty = doc.component_type(k);
+        // Nor is what is hidden, or held in what is (a hidden repeat's).
+        if ty.tag() == "legend" || ty.tag() == "setup" || hidden_by_hide(r, k) {
+            continue;
+        }
+        if ty.is_graphical() {
+            objects.push(k);
+            continue;
+        }
+        let mut kids: Vec<CompIdx> = doc
+            .children(k)
+            .filter_map(|ch| match ch {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            })
+            .collect();
+        kids.reverse();
+        todo.extend(kids);
+    }
+    let is_point = |k: CompIdx| {
+        matches!(
+            doc.component_type(k).tag(),
+            "point" | "equilibriumPoint" | "endpoint"
+        )
+    };
+    let mut taken: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+    let mut elements = Vec::new();
+    let mut labels = Vec::new();
+    labels_under(doc, c, &mut labels);
+    for l in labels {
+        let value = label_value(r, l);
+        let found = objects.iter().position(|&k| {
+            let (n, reads) = doc.style_number(k);
+            for cell in reads {
+                r.cell(cell);
+            }
+            !taken[usize::from(is_point(k))].contains(&n)
+        });
+        let Some(i) = found else { continue };
+        let k = objects.remove(i);
+        let (n, _) = doc.style_number(k);
+        let point = is_point(k);
+        taken[usize::from(point)].push(n);
+        let style = style_of(r, k);
+        let pick = |keys: &[&str]| -> Map<String, Value> {
+            keys.iter()
+                .filter_map(|&key| Some((key.to_string(), style.get(key)?.clone())))
+                .collect()
+        };
+        let mut element = if point {
+            let mut e = pick(&[
+                "markerStyle",
+                "markerColor",
+                "markerColorDarkMode",
+                "markerSize",
+                "lineOpacity",
+            ]);
+            e.insert("swatchType".into(), "marker".into());
+            e
+        } else {
+            let mut e = pick(&[
+                "lineStyle",
+                "lineColor",
+                "lineColorDarkMode",
+                "lineWidth",
+                "lineOpacity",
+            ]);
+            e.insert("swatchType".into(), "line".into());
+            e
+        };
+        element.insert(
+            "label".into(),
+            json!({ "hasLatex": label_has_latex(&value), "value": value }),
+        );
+        elements.push(Value::Object(element));
+    }
+    elements
+}
+
 /// The graphical types whose label is drawn in a graph (#3344), as the
 /// bridge sends it beside each one's own props; a point sends its own.
 pub(crate) const GRAPH_LABELED: &[&str] = &[
@@ -919,6 +1034,19 @@ pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("selectedStyle".into(), Value::Object(style_of(r, c)));
     hold_props(r, c, &mut out);
     out
+}
+
+/// The layer an object is drawn on (`layer`), as written: a presentation
+/// attribute the core keeps for the renderer (`PRESENTATION_ATTRS`). None
+/// when it writes none, or one that is not a number.
+pub(crate) fn layer_prop(doc: &Document, c: CompIdx, out: &mut Props) {
+    if let Some(layer) = doc
+        .attr_through(c, "layer")
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .filter(|l| l.is_finite())
+    {
+        out.insert("layer".into(), layer.into());
+    }
 }
 
 #[cfg(test)]

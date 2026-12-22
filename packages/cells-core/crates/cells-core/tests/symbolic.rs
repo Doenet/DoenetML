@@ -213,3 +213,41 @@ fn a_lookahead_writes_no_cell_and_the_tick_after_it_agrees() {
     assert_eq!(runs(&doc) - ran - looked, runs(&fresh) - ran_fresh);
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A comparison with an integer power past what the engine folds exactly
+/// (`(71930001+71930002)^71930003`, an author's exponent, or a viewer's
+/// marked text) is compared by value, and returns: the engine's exact
+/// equality would multiply it out, one ever larger rational at a time,
+/// and hang the tick (exit criterion 5). A value past a float equals no
+/// number, only the same infinity.
+#[test]
+fn a_huge_integer_power_compares_without_hanging() {
+    for (src, want) in [
+        (
+            r#"<boolean name="b">(71930001+71930002)^71930003 = 71930004</boolean>"#,
+            0.0,
+        ),
+        (
+            r#"<boolean name="b">(2+3)^5000 = (2+3)^5000</boolean>"#,
+            1.0,
+        ),
+        (r#"<boolean name="b">(1+1)^5000 = 1</boolean>"#, 0.0),
+        (r#"<boolean name="b">(1/2+1/2)^5000 = 1</boolean>"#, 1.0),
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert_eq!(doc.value("b", "value"), Some(want), "{src}");
+    }
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="mi1"/><mathInput name="mi2"/>
+        <answer name="o" matchPartial allowedErrorInNumbers="0.001"><award><when><list>$mi1 $mi2</list> = <list>(71930001+71930002)^71930003 71930004</list></when></award></answer>"#,
+    )
+    .unwrap();
+    for (name, typed) in [("mi1", "(32x+c)^3"), ("mi2", "42")] {
+        let input = doc.resolve_path(name).unwrap();
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        let value = doc.parse_math_for(input, typed).unwrap();
+        doc.request(&[cells_core::Request { cell, value }]);
+    }
+    doc.submit(doc.resolve_path("o").unwrap());
+    assert_eq!(doc.value("o", "creditAchieved"), Some(0.0));
+}

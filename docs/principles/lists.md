@@ -867,12 +867,17 @@ an author, never on how it is built or on how many items it holds as the documen
 - **One thing** (a point, a vector, a matrix, a math holding a tuple, a math or matrix input,
   `<solveEquations>`) has its own properties. An index reaches an entry of its value.
 - **Many things**, a collection (a `<list>`, a `<sequence>`, a `<collect>`, a `<sort>` or
-  `<shuffle>`, a `<repeat>` or `<repeatForSequence>`, `<functionIterates>`, the list operators, a
-  selection or sampler of several): an index picks an item; a name or a property after it is the
+  `<shuffle>`, a `<repeat>` or `<repeatForSequence>`, `<functionIterates>`, the list operators
+  (`<indexOf>` and `<searchSorted>` as below), a selection or sampler of several): an index picks an item; a name or a property after it is the
   tag's own (LISTS-2.3). To reach into an item, index it: `$r[2].P`, `$l[1].x`. This holds even
   when it holds one item.
 - **One shown thing** (a `<conditionalContent>`, and a selection that picks one) stands for what it
   shows: CHOICES-1.8.
+- **`<indexOf>` and `<searchSorted>`** follow how their `target` is written, as a selection follows
+  `numToSelect`: a `target` written as one value (`target="20"`, or a reference to one value) gives
+  one number, which a math or a boolean reads, and after which an index or `numItems` names
+  nothing; a `target` of several values, or a reference to a collection, gives a list, whatever its
+  count, and an empty `target=""` an empty list.
 - **A `<group>`** holding one component stands for it; holding several, it only holds them
   (LISTS-2.4).
 
@@ -890,16 +895,17 @@ a `<matrix>` behave the same.
 
 **Examples.**
 
-| Written                                                                                                                                                                                                                               | Result                                                                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `<point name="P">(1,2)</point><p>$P[2] $P.x</p>`                                                                                                                                                                                      | shows `(1, 2) 2 1`                                                                                                                                     |
-| `<list name="l" type="point">(1,2) (3,4)</list><p>$l[2].x $l.numItems</p>`                                                                                                                                                            | shows `(1, 2), (3, 4) 3 2`                                                                                                                             |
-| `<list name="l" type="point">(1,2)</list><p>$l.x</p>`                                                                                                                                                                                 | shows `(1, 2)` and an error box; an error at `$l.x` (today `w0200`, suggesting `$l[1].x`)                                                              |
-| `<solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>`                                                                                                                                                                         | shows `＿`, with a warning at `$s[1]` (today `w0182`, suggesting `$s.solutions[1]`)                                                                    |
-| `<math name="m">x+1</math><p>$m.x</p>`                                                                                                                                                                                                | shows `x + 1` and an error box; an error at `$m.x`                                                                                                     |
-| `<math name="v">(1,2)</math><p>$v.z</p>`                                                                                                                                                                                              | shows `(1, 2)` and an error box; an error at `$v.z`                                                                                                    |
-| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean> <boolean>$M[1] = $i</boolean></p>`                            | shows the matrix, `(1, 2)`, an error box, then `true false`: its first row is the vector `⟨1, 2⟩`, which doesn't equal an interval; an error at `$M.x` |
-| `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean> <boolean>$M[1] = $i</boolean></p>` | the same                                                                                                                                               |
+| Written                                                                                                                           | Result                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `<point name="P">(1,2)</point><p>$P[2] $P.x</p>`                                                                                  | shows `(1, 2) 2 1`                                                                                    |
+| `<list name="l" type="point">(1,2) (3,4)</list><p>$l[2].x $l.numItems</p>`                                                        | shows `(1, 2), (3, 4) 3 2`                                                                            |
+| `<list name="l" type="point">(1,2)</list><p>$l.x</p>`                                                                             | shows `(1, 2)` and an error box; an error at `$l.x` (today `w0200`, suggesting `$l[1].x`)                    |
+| `<setup><indexOf name="i" target="20">10 20 30</indexOf></setup><p>$i[1]</p><p>$i.numItems</p>` | shows two error boxes; an error at `$i[1]` and at `$i.numItems`: one target gives one number |
+| `<solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>`                                                                     | shows `＿`, with a warning at `$s[1]` (today `w0182`, suggesting `$s.solutions[1]`)                   |
+| `<math name="m">x+1</math><p>$m.x</p>`                                                                                            | shows `x + 1` and an error box; an error at `$m.x`                                                           |
+| `<math name="v">(1,2)</math><p>$v.z</p>`                                                                                          | shows `(1, 2)` and an error box; an error at `$v.z`                                                          |
+| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean> <boolean>$M[1] = $i</boolean></p>` | shows the matrix, `(1, 2)`, an error box, then `true false`: its first row is the vector `⟨1, 2⟩`, which doesn't equal an interval; an error at `$M.x` |
+| `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean> <boolean>$M[1] = $i</boolean></p>` | the same |
 
 **Exceptions.** A one-shown thing: CHOICES-1.8. A tag made from a collection keeps its kind:
 REFERENCES-2.2.
@@ -913,11 +919,61 @@ everywhere.
 **Related.** LISTS-2.3, LISTS-2.4, CHOICES-1.8, NAMES-1.3, DIAGNOSTICS-2.7.
 
 **Status.** Known violations: #2674 (a name or property after a collection is a warning, or an
-error with no error box), #3241 (`.x` of a scalar or a matrix is the whole value, or a matrix's first row,
+error with no error box), #4191 (an `<indexOf>` or `<searchSorted>` of one target is a list of one on
+the JavaScript core), #3984 (one of a list target is one number on the cells core), #3241 (`.x` of a scalar or a matrix is the whole value, or a matrix's first row,
 with no error; `.z` past the last coordinate is a silent blank; a matrix's row is a 1×n matrix in JavaScript,
 not a vector, and a `<matrix>` of `<row>`s fails to load on cells).
 
 **Cases.**
+
+```yaml case
+name: an indexOf or searchSorted of one target is one number, read by a math, a boolean and an index
+doenetML: |
+    <list type="number" name="l">10 20 30</list>
+    <setup><indexOf name="i" target="20">$l</indexOf><searchSorted name="s" target="25">$l</searchSorted></setup>
+    <p><number>$i + 1</number> <number>$s * 2</number> <boolean>$i = 2</boolean> $l[$i]</p>
+expect: { shows: "10, 20, 30 3 6 true 20" }
+expectedFailures:
+    js:
+        ref: "#4191"
+        reason: "the result is a list of one: a blank in a math, with w0203"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$i"'
+            - 'after the load: unexpected warning doenet-w0203 at "$s"'
+```
+
+```yaml case
+name: after an indexOf of one target, an index or numItems names nothing
+doenetML: <setup><indexOf name="i" target="20">10 20 30</indexOf></setup><p>$i[1]</p><p>$i.numItems</p>
+expect:
+    shows: "⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: "$i[1]" }
+        - { level: error, marks: $i.numItems }
+expectedFailures:
+    js:
+        ref: "#4191"
+        reason: "the result is a list of one: $i[1] is 2 and $i.numItems 1"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$i[1]"'
+            - 'after the load: no error at "$i.numItems"'
+```
+
+```yaml case
+name: an indexOf of a list target is a list, whatever its count
+doenetML: <list name="t">20</list><setup><indexOf name="i" target="$t">10 20 30</indexOf></setup><p>$i[1] $i.numItems</p>
+expect: { shows: "20 2 1" }
+expectedFailures:
+    cells:
+        ref: "#3984"
+        reason: "a list target of one is read as one value: an index or numItems is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-indexable at "$i[1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$i.numItems"'
+```
 
 ```yaml case
 name: "a point is one thing: an index reaches an entry, a property is its own"
@@ -1571,7 +1627,8 @@ wrapper of what it holds.
   content again. "One component" ignores blank text, comments and a `<setup>`, and is decided at
   load.
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
-  nothing: an error, which says to name the component.
+  nothing: an error, which says to name the component. Among the items of a list, or of a tag that computes over
+  one, it is one item (LISTS-2.5).
 - **None:** the wrapper shows nothing, bare or by reference (VALUES-1.2).
 - **Its own settings** are its own either way: `$g.hide` is the group's.
 
@@ -1851,15 +1908,20 @@ expectedFailures:
 
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 
-**Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and a `<sortIndices>`, and a
-repeat's `for`, REPEATS-2.1) are found the same way:
+**Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and of every tag that computes
+over a list: `<sortIndices>`, `<count>`, `<indexOf>`, `<searchSorted>`, `<tally>`, `<sum>`,
+`<mean>`, `<min>`, `<max>` and the rest; and a repeat's `for`, REPEATS-2.1) are found the same way:
 
 - a list or collection among them is its items, so several lists sort together;
 - a wrapper of one component is that component; a wrapper of several is one item, moved whole by a
-  `<shuffle>`.
+  `<shuffle>`. So is an iteration of a repeat that makes several components. `<count>` counts it
+  once; a tag that compares or combines values (`<sort>`, `<sortIndices>`, `<indexOf>`,
+  `<searchSorted>`, `<tally>`, `<sum>`, `<mean>`, `<min>`, `<max>`, …) can't use it: an error at
+  load, at the tag.
 
-They have one type, decided at load from what is written. Items of more than one type are an
-error at load, at the tag, and it shows an error box. An index into a selection of several whose
+The items of a list, a sort, a shuffle and a tag that compares or combines values have one type,
+decided at load from what is written; `<count>` counts items of any type. Items of more than one
+type are an error at load, at the tag, and it shows an error box. An index into a selection of several whose
 options differ in type (`$sel[1]`) has no one type, so among these items it is an error at the
 reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). The types are:
 
@@ -1897,6 +1959,8 @@ tag that reads its children rather than showing them (REFERENCES-1.3).
 | `<list name="a">5 1</list><list name="b">3</list><sort>$a $b</sort>`                                                                                   | shows `5, 1 3 1, 3, 5`                                                                       |
 | `<shuffle><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group></shuffle>` | shows `1 2, 1 2, 1 2`, in every variant                                                      |
 | `<sort><group><math>1</math><math>2</math></group><math>3</math></sort>`                                                                               | shows an error box; an error at the `<sort>` (today `e0077`)                                 |
+| `<count><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></count>`                                               | shows `2`                                                                             |
+| `<sum><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></sum>`                                                   | shows an error box; an error at the `<sum>`                                                  |
 | `<sort><p>b</p><p>a</p></sort>`                                                                                                                        | shows an error box; an error at the `<sort>` (today `e0080`, suggesting `sortByProp="text"`) |
 | `<sort sortByProp="text"><p>b</p><p>a</p></sort>`                                                                                                      | shows `a b`                                                                                  |
 | `<sort>$nothing 3 1</sort>`                                                                                                                            | shows `1, 3, ＿` and an error box; an error at `$nothing`                                    |
@@ -1914,12 +1978,42 @@ one type is what makes an index, a property after an item and a sort mean one th
 
 **Status.** Known violations: #2569 (a `copy` with another `type` and a wrapper of several the
 DoenetML doesn't reveal are not checked at load; text beside a reference isn't read as its type;
-`e0077`'s suggested `<collect>` names one tag), #2581 (a `<math>` whose content doesn't parse is a
+`e0077`'s suggested `<collect>` names one tag), #4190 (the JavaScript core reads a wrapper of several, and an iteration
+of several, as its components in `<count>`, `<indexOf>`, `<searchSorted>`, `<tally>`, `<sum>` and
+the other operators that compute over a list), #2581 (a `<math>` whose content doesn't parse is a
 blank with no diagnostic), #2857 (the JavaScript core: an input written as an item shows its error
 box in the item's place, not `＿` with the box after the list), #3312 (a list of groups of several
 shows no commas between its items).
 
 **Cases.**
+
+```yaml case
+name: a count counts a group of several once
+doenetML: <count><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></count>
+expect: { shows: "2" }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the group's components are counted: 4"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a sum can't add a group of several, an error at the sum
+doenetML: <sum><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></sum>
+expect:
+    shows: "⟦⟧"
+    diagnostics:
+        - { level: error, marks: <sum><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></sum> }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the groups' maths are added: 10, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<sum><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></sum>"'
+```
 
 ```yaml case
 name: integer, number and math are one type
@@ -4415,13 +4509,6 @@ doenetML: |
     <p>B: <collect name="c" componentType="text" from="$p1" hide="false"/></p>
     <p>C: <text extend="$c[1]" hide="false"/>|$c[1]|</p>
 expect: { shows: "public A: public B: public C: secret||" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a collect's entry with an attribute written on it is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<text extend=\"$c[1]\" hide=\"false\"/>"'
 ```
 
 ```yaml case

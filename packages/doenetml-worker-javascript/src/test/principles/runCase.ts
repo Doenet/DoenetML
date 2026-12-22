@@ -840,8 +840,15 @@ export async function roundTrip(
     const [was, now] = [drawnTree(before), drawnTree(after)];
     const difference = firstDifference(was, now, "the document");
     if (difference) failures.push(`${when}: ${difference}`);
+    // Whether the save was made by a submission (`onSubmission`) says what
+    // made the report, not what the document holds: a reload made by no
+    // submission saves it false.
+    const state = (s: unknown) =>
+        s && typeof s === "object"
+            ? JSON.stringify({ ...(s as object), onSubmission: undefined })
+            : JSON.stringify(s);
     const again = await core.serializeState();
-    if (JSON.stringify(again) !== JSON.stringify(savedState)) {
+    if (state(again) !== state(savedState)) {
         failures.push(
             `${when}: it saves ${JSON.stringify(again)}, was saved as ${JSON.stringify(savedState)}`,
         );

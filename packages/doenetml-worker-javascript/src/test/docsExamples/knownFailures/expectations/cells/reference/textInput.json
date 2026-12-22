@@ -30,11 +30,10 @@
         ]
     },
     "reference/textInput.mdx#56c274d99f": {
-        "ref": "#2984",
-        "reason": "no label property from labelIsName",
+        "ref": "#3616",
+        "reason": "filled on a regular polygon is an unsupported attribute",
         "fails": [
-            "after the load: $shape.label is",
-            "after the load: $Hi.label is"
+            "after the load: unexpected error cells-unsupported-attribute at \"<regularPolygon numSides=\\\"3\\\""
         ]
     },
     "reference/textInput.mdx#6cc66ec05f": {

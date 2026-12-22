@@ -27,6 +27,33 @@ import {
     useVirtualKeyboard,
     useVirtualKeyboardFocus,
 } from "../../viewer/virtual-keyboard";
+import * as Ariakit from "@ariakit/react";
+import {
+    MathInputPreviewPopover,
+    useMathInputPreview,
+    type MathInputPreviewState,
+} from "./_math-input-preview";
+
+/** The field's wrapper: the preview's anchor when it has one, else the
+ * plain div `DoenetViewer` draws. */
+function PreviewAnchor({
+    preview,
+    children,
+    ...rest
+}: React.PropsWithChildren<
+    {
+        preview: MathInputPreviewState | null;
+    } & React.HTMLAttributes<HTMLDivElement>
+>) {
+    if (!preview) {
+        return <div {...rest}>{children}</div>;
+    }
+    return (
+        <Ariakit.PopoverAnchor store={preview.previewPopover} {...rest}>
+            {children}
+        </Ariakit.PopoverAnchor>
+    );
+}
 
 type MathInputData = {
     props: {
@@ -38,6 +65,14 @@ type MathInputData = {
         disabled?: boolean;
         /** Its least width in px; `DoenetViewer`'s default is 50. */
         minWidth?: number;
+        /** Whether a preview of the parsed expression shows beside the
+         * field; the cells core does not send it yet (#2928). */
+        showPreview?: boolean;
+        /** The expression being typed, parsed, as LaTeX. */
+        immediateValueLatex?: string;
+        /** Why what is typed could not be parsed, for the preview; the
+         * cells core does not send it yet (#2928). */
+        errorMessageRawRenderer?: string | null;
     } & InputLabelProps;
 };
 
@@ -194,6 +229,22 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     );
     const focusHandlers = useVirtualKeyboardFocus(getElement, commit);
 
+    // The preview of the parsed expression (`showPreview`), as
+    // `DoenetViewer`'s: it follows what the field holds while focused.
+    const [focused, setFocused] = React.useState(false);
+    const [typedLatex, setTypedLatex] = React.useState(fromCore);
+    const showPreview = Boolean(node.data.props.showPreview);
+    const preview = useMathInputPreview({
+        id: htmlId ?? String(node.data.id),
+        showPreview,
+        rawRendererValue: typedLatex,
+        immediateValueLatex: node.data.props.immediateValueLatex ?? fromCore,
+        errorMessageRawRenderer:
+            node.data.props.errorMessageRawRenderer ?? null,
+        focused,
+        onEscapeFromPreview: () => textareaRef.current?.focus(),
+    });
+
     const state = useInputValidationState(labelProps.creditAchieved);
     if (text === undefined) {
         return null;
@@ -254,7 +305,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                     {shortDescription}
                 </span>
             )}
-            <div
+            <PreviewAnchor
+                preview={showPreview ? preview : null}
                 className="mathInputWrapper"
                 style={{
                     cursor: disabled ? "not-allowed" : "allowed",
@@ -297,21 +349,52 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                         },
                     }}
                     aria-description={aria["aria-description"]}
-                    aria-details={descriptionId}
+                    aria-details={
+                        [
+                            descriptionId,
+                            preview.isPreviewOpen
+                                ? preview.previewId
+                                : undefined,
+                        ]
+                            .filter(Boolean)
+                            .join(" ") || undefined
+                    }
                     labelIds={
                         labelProps.label?.trim()
                             ? [inputLabelId(htmlId)]
                             : undefined
                     }
                     shortDescriptionId={shortDescriptionId}
-                    onChange={undefined}
+                    onChange={
+                        showPreview
+                            ? (field: MathField) => setTypedLatex(field.latex())
+                            : undefined
+                    }
                     mathquillDidMount={(field: MathField) => {
                         mathField.current = field;
                     }}
-                    onFocus={focusHandlers.onFocus}
-                    onBlur={focusHandlers.onBlur}
+                    onFocus={(e: React.FocusEvent<HTMLElement>) => {
+                        setFocused(true);
+                        focusHandlers.onFocus(e);
+                    }}
+                    onBlur={(e: React.FocusEvent<HTMLElement>) => {
+                        setFocused(false);
+                        // Tabbing into the preview keeps it open.
+                        const next = e.relatedTarget;
+                        if (
+                            next instanceof Node &&
+                            preview.previewRef.current?.contains(next)
+                        ) {
+                            preview.setInteractingWithPreview(true);
+                        }
+                        focusHandlers.onBlur(e);
+                    }}
                 />
-            </div>
+            </PreviewAnchor>
+            <MathInputPreviewPopover
+                preview={preview}
+                showPreview={showPreview}
+            />
         </LabeledInput>
     );
 };

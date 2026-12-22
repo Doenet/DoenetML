@@ -30,6 +30,12 @@ are in total, `<tally>{:dn}` reports how many there are of each kind.
 <p>Counts: $t</p>
 ```
 
+```yaml expect
+expect:
+    shows: "Fruit: apple, fig, apple, pear, fig, apple Categories: apple, fig, pear Counts: 3, 2, 1"
+```
+
+
 
 
 With no `categories` attribute, the categories are whatever distinct values turned up,
@@ -67,6 +73,12 @@ in sorted order.
 </callAction>
 ```
 
+```yaml expect
+expect:
+    shows: "Subpopulation sizes: 30, 45, 12, 60 (total 147) Regions: North, South, East, West Sampled counts: «a» Total sampled: 60 Draw again"
+```
+
+
 
 
 Three tags do the whole simulation:
@@ -88,6 +100,14 @@ subpopulation, the counts always sum to the number of samples.
 <p>Counts: <tally categories="1 2">$scores</tally></p>
 ```
 
+```yaml expect
+expect:
+    shows: "1, 2, 9, 9 Counts: 1, 1"
+    diagnostics:
+        - { level: info, marks: '<tally categories="1 2">$scores</tally>' }
+```
+
+
 
 
 A value matching none of the declared categories is not counted anywhere, so the counts
@@ -106,6 +126,12 @@ message.
 <p>Rolls: $rolls</p>
 <p>Counts: <tally categories="1 2 3 4 5 6">$rolls</tally></p>
 ```
+
+```yaml expect
+expect:
+    shows: "3, 1, 6, 3, 3, 5, 1 Rolls: 3, 1, 6, 3, 3, 5, 1 Counts: 2, 0, 3, 0, 1, 1"
+```
+
 
 
 
@@ -135,6 +161,12 @@ one math twice).
 <tally name="words" type="text">apple fig apple</tally>
 <p>Words, with <c>type="text"</c>: $words.categories — $words</p>
 ```
+
+```yaml expect
+expect:
+    shows: '3 As maths: 2 x — 3 1, 2 With type="text": 2*x, 2x — 1, 2 2, 1 Words, with type="text": apple, fig — 2, 1'
+```
+
 
 
 
@@ -169,6 +201,12 @@ no value (`NaN`) equal nothing, not even another blank, so it is counted in no c
   $t
 </chart>
 ```
+
+```yaml expect
+expect:
+    shows: "apple, fig, apple, pear, fig, apple 3, 2, 1 Categories: apple, fig, pear Counts: 3, 2, 1"
+```
+
 
 
 

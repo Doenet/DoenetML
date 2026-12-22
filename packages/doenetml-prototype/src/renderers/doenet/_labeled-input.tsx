@@ -1,4 +1,5 @@
 import React from "react";
+import { Element } from "../element";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { _ServerSafeMath } from "./_server-safe-math";
@@ -17,6 +18,9 @@ export type InputLabelProps = {
     externalLabel?: string;
     /** The credit it shows once its answer is submitted (ADR 0077). */
     creditAchieved?: number;
+    /** Its own `<label>` child, as an element the view sends apart, with
+     * its markup; drawn by the label renderer, as `DoenetViewer` draws it. */
+    labelElementId?: number;
     /** Its own `<description>`, an element no element lists as a child,
      * drawn behind an info button (`useDescription`, #2927). */
     descriptionElementId?: number;
@@ -70,6 +74,7 @@ export function LabeledInput({
     bare = false,
     wrapTrailing = false,
     stacked = false,
+    stretch = false,
     htmlId,
     labelProps,
     server,
@@ -87,6 +92,10 @@ export function LabeledInput({
     /** The control and its check-work button in a column, capped at the
      * text's width, as `DoenetViewer` stacks an expanded text input's. */
     stacked?: boolean;
+    /** Stacked, the row stretched to the column, as `DoenetViewer`'s is
+     * for an expanded input of a relative width, so it measures against
+     * it; one of an absolute width keeps the shrink-to-fit row. */
+    stretch?: boolean;
     htmlId?: string;
     labelProps: InputLabelProps;
     server: React.ReactNode;
@@ -118,18 +127,11 @@ export function LabeledInput({
                 style={{
                     display: "inline-flex",
                     ...(stacked
-                        ? // Stretched to the column, as `DoenetViewer`'s
-                          // is for a relative width (the only kind the
-                          // prototype draws), so a 100% field measures
-                          // against it.
-                          {
-                              flexDirection: "column",
-                              maxWidth: "100%",
-                              width: "100%",
-                          }
+                        ? { flexDirection: "column", maxWidth: "100%" }
                         : {}),
                     alignItems: "flex-start",
                     verticalAlign: "baseline",
+                    ...(stacked && stretch ? { width: "100%" } : {}),
                 }}
             >
                 {children}
@@ -173,12 +175,16 @@ function inputLabel(htmlId: string | undefined, labelProps: InputLabelProps) {
             }
         >
             {/* `DoenetViewer`'s `<label>` component draws its own span. */}
-            <span>
-                {processLabelWithMath(
-                    labelProps.label,
-                    labelProps.labelHasLatex,
-                )}
-            </span>
+            {labelProps.labelElementId != null ? (
+                <Element id={labelProps.labelElementId} />
+            ) : (
+                <span>
+                    {processLabelWithMath(
+                        labelProps.label,
+                        labelProps.labelHasLatex,
+                    )}
+                </span>
+            )}
         </label>
     );
 }

@@ -33,7 +33,6 @@ expectedFailures:
         ref: "#3000"
         reason: "a graph has no axis labels: none is drawn, and $g.yLabel is an unknown property"
         fails:
-            - "after the load: renders g: yLabel is"
             - "after the load: $g.yLabel is"
 ```
 
@@ -43,13 +42,6 @@ doenetML: <graph name="g"><yLabel>the <math>y/2</math></yLabel></graph>
 expect:
     renders:
         g: { yLabel: 'the \(\frac{y}{2}\)', yLabelHasLatex: true }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn"
-        fails:
-            - "after the load: renders g: yLabel is"
-            - "after the load: renders g: yLabelHasLatex"
 ```
 
 ```yaml case
@@ -74,8 +66,6 @@ expectedFailures:
         ref: "#3000"
         reason: "a graph has no axis labels: none is drawn, and $g.yLabel is an unknown property"
         fails:
-            - "after the load: renders g: yLabel is"
-            - "after step 1 (typeText): renders g: yLabel is"
             - "after step 1 (typeText): $g.yLabel is"
 ```
 
@@ -86,12 +76,6 @@ doenetML: <graph name="g"><yLabel>a</yLabel><yLabel>b</yLabel></graph>
 expect:
     renders:
         g: { yLabel: b }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn"
-        fails:
-            - "after the load: renders g: yLabel is"
 ```
 
 ```yaml case
@@ -100,14 +84,6 @@ doenetML: <graph name="g"><xLabel>t</xLabel><yLabel><m>v</m></yLabel></graph>
 expect:
     renders:
         g: { xLabel: t, xLabelHasLatex: false, yLabel: '\(v\)', yLabelHasLatex: true }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn"
-        fails:
-            - "after the load: renders g: xLabel is"
-            - "after the load: renders g: yLabel is"
-            - "after the load: renders g: yLabelHasLatex"
 ```
 
 ## Outside a graph

@@ -37,7 +37,8 @@ fn three_cells_for_three_coordinates_plus_one_hide_per_point() {
     // a text (ADR 0089), and the two its `numDimensions` and `z` share
     // (#2989). A graph has four such settings.
     let doc = load_ok(r#"<point name="p1" x="1" y="2"/><point name="p2" x="5" y="$p1.y"/>"#);
-    assert_eq!(doc.cells.len(), 13);
+    // One more: the empty label its points share (INHERITANCE-1.9).
+    assert_eq!(doc.cells.len(), 14);
     // The coordinates a drag writes; each point's `hide` is a constant, since
     // nothing a student does writes it (ADR 0018), and a document constant,
     // so both points' share one pooled cell (ADR 0028).
@@ -57,7 +58,8 @@ fn bare_component_reference_shares_every_cell() {
     // the document's two constant credit cells, and the pooled constants
     // the graph's layout and display settings read, which its renderer
     // draws (#3345); the copy adds none
-    assert_eq!(doc.cells.len(), 24);
+    // One more: the empty label its points share (INHERITANCE-1.9).
+    assert_eq!(doc.cells.len(), 25);
     let g = doc.resolve_path("g").unwrap();
     let kids: Vec<_> = doc
         .children(g)
@@ -81,7 +83,8 @@ fn bare_component_reference_shares_every_cell() {
 #[test]
 fn extend_with_override_shares_only_unoverridden_props() {
     let doc = load_ok(r#"<point name="p1" x="1" y="2"/><point name="p2" extend="$p1" y="3"/>"#);
-    assert_eq!(doc.cells.len(), 13);
+    // One more: the empty label its points share (INHERITANCE-1.9).
+    assert_eq!(doc.cells.len(), 14);
     assert_eq!(doc.cell("p1", "x"), doc.cell("p2", "x"));
     assert_ne!(doc.cell("p1", "y"), doc.cell("p2", "y"));
     assert_eq!(doc.value("p2", "y"), Some(3.0));
@@ -94,7 +97,8 @@ fn coords_attribute_aliases_both_cells() {
     );
     // Two coordinates, the credit's two constants, and one pooled `hide`
     // and `draggable` for the three points (ADR 0028).
-    assert_eq!(doc.cells.len(), 12);
+    // One more: the empty label its points share (INHERITANCE-1.9).
+    assert_eq!(doc.cells.len(), 13);
     assert_eq!(doc.cell("q", "x"), doc.cell("p1", "x"));
     assert_eq!(doc.cell("r", "y"), doc.cell("p1", "y"));
 }
@@ -102,7 +106,8 @@ fn coords_attribute_aliases_both_cells() {
 #[test]
 fn number_input_feeds_point_through_default_prop() {
     let mut doc = load_ok(r#"<numberInput name="n" value="4"/><point name="p" x="$n"/>"#);
-    assert_eq!(doc.cells.len(), 12);
+    // One more: the empty label its points share (INHERITANCE-1.9).
+    assert_eq!(doc.cells.len(), 13);
     assert_eq!(doc.cell("n", "value"), doc.cell("p", "x"));
     assert_eq!(doc.value("p", "x"), Some(4.0));
     let c = doc.cell("n", "value").unwrap();
@@ -135,7 +140,8 @@ fn number_children_literal_reference_and_bare_text_reference() {
     assert_eq!(doc.comp_cells(anon)[0], doc.cell("p1", "y").unwrap());
     // p1.x, p1.y, p1's hide and draggable, a, c, the document's two credit
     // cells, and the value the numbers' anchors share outside a graph
-    assert_eq!(doc.cells.len(), 13);
+    // One more: the empty label its points share (INHERITANCE-1.9).
+    assert_eq!(doc.cells.len(), 14);
 }
 
 #[test]
@@ -155,7 +161,8 @@ fn operators_compute_and_propagate() {
     // and the 0 share one (ADR 0028); and the missing value the numbers'
     // anchors share, outside a graph.
     assert_eq!(doc.n_essential, 2);
-    assert_eq!(doc.cells.len(), 22);
+    // One more: the empty label its points share (INHERITANCE-1.9).
+    assert_eq!(doc.cells.len(), 23);
     assert_eq!(doc.value("s", "value"), Some(7.0));
     assert_eq!(doc.value("t", "value"), Some(70.0));
     assert_eq!(doc.value("u", "value"), Some(50.0));
@@ -192,7 +199,8 @@ fn graph_defaults_and_tree() {
     assert_eq!(doc.parent(p), doc.resolve_path("g"));
     // With the pooled constants of the graph's layout and display
     // settings, which its renderer draws (#3345).
-    assert_eq!(doc.cells.len(), 24);
+    // One more: the empty label its points share (INHERITANCE-1.9).
+    assert_eq!(doc.cells.len(), 25);
 }
 
 #[test]

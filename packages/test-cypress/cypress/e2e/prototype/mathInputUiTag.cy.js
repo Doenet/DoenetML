@@ -275,7 +275,7 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2928",
-        "the prototype math input has no preview",
+        "the cells core sends no showPreview, and the field sends no edit as typed",
         "preview lifecycle with showPreview",
         () => {
             postDoenetMLWithMathJaxPrimed(`
