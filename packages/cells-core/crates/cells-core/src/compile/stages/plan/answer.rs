@@ -31,10 +31,8 @@ use crate::components::prop::{
 use crate::limits::{MAX_CHOICES, MAX_VEC_IN};
 
 /// The most awards that may show feedback an answer joins the feedback of
-/// (`Planning::answer_feedback`); past it, the answer shows none. Sized so
-/// the answer, with its attributes read back as props (ADR 0124), keeps
-/// within the ports an element holds.
-const MAX_FEEDBACK_AWARDS: usize = 32;
+/// (`Planning::answer_feedback`); past it, the answer shows none.
+const MAX_FEEDBACK_AWARDS: usize = 40;
 
 /// Planning, `<answer>`: its response, awards and credit. Reads the record and
 /// what outlining settled, never another element's plan (ADR 0029).
