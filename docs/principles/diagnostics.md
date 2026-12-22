@@ -73,6 +73,31 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.5
+name: an error in a case not shown, among text, shows its box at the case's place, the text around it shown
+doenetML: |
+    <section><mathInput name="n" /> before <conditionalContent><case condition="$n = 1">nothing: $nada</case></conditionalContent> after</section>
+expect:
+    shows: "[] before ⟦e0104⟧ after"
+    diagnostics:
+        - { level: error, marks: $nada, code: doenet-e0104 }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1] before nothing: ⟦e0104⟧ after"
+          diagnostics:
+              - { level: error, marks: $nada, code: doenet-e0104 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box at the place of a case not shown"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 name: a selection that can never select is an error in every variant
 doenetML: <selectFromSequence from="1" to="2" numToSelect="3"/>
 variants: [1, 2, 3]
@@ -2415,6 +2440,7 @@ steps:
       name: uv3
       expect:
           showsOf: [ { name: p, shows: "1" } ]
+          references: [ { ref: "$r[1].k", value: 1 } ]
           diagnostics:
               - { level: error, marks: $n.invalid }
               - { level: error, marks: "$l.points[1].bad" }
@@ -3019,6 +3045,23 @@ expectedFailures:
             - "after the load: $Q.styleNumber is"
             - "after the load: $t.styleNumber is"
             - 'after the load: no error at "styleNumber=\"two\""'
+```
+
+```yaml case
+name: renameTo on a section or a problem is an error at the attribute
+doenetML: <section renameTo="L"><p>a</p></section><problem renameTo="L"><p>b</p></problem>
+expect:
+    diagnostics:
+        - { level: error, marks: renameTo="L" }
+        - { level: error, marks: renameTo="L" }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "the error is at the whole tag"
+        fails:
+            - 'after the load: no error at "renameTo=\"L\""'
+            - 'after the load: unexpected error cells-unsupported at "<section renameTo=\"L\"><p>a</p></section>"'
+            - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
 ```
 
 ---

@@ -1231,6 +1231,19 @@ expectedFailures:
             - "after step 1 (typeText): $g.size is"
 ```
 
+```yaml case
+name: a yScale changed on a range off center keeps its center, on the graph and through a graph in it, and a scale of 0 is refused
+principle: graph.children
+doenetML: |
+    <graph name="g" yMin="-3" yMax="7"/><mathInput name="ys" bindValueTo="$g.yScale"/>
+    <graph name="o" yMin="-5" yMax="3"><graph name="i"/></graph><mathInput name="yi" bindValueTo="$i.yScale"/><p name="p">$i.yMin $i.yMax $i.yScale</p>
+expect: { renders: { g: { yMin: -3, yMax: 7 }, o: { yMin: -5, yMax: 3 } } }
+steps:
+    - { do: typeMath, name: ys, value: "20", expect: { renders: { g: { yMin: -8, yMax: 12 } } } }
+    - { do: typeMath, name: ys, value: "0", expect: { showsOf: [{ name: ys, shows: "[20]" }], renders: { g: { yMin: -8, yMax: 12 } } } }
+    - { do: typeMath, name: yi, value: "2", expect: { showsOf: [{ name: p, shows: "-2 0 2" }], renders: { o: { yMin: -2, yMax: 0 } } } }
+```
+
 ## What is drawn around the objects
 
 ### graph.display: axes, ticks, tick labels, a border and a navigation bar are drawn unless turned off
@@ -1324,6 +1337,17 @@ expectedFailures:
             - "after the load: $g.displayXAxisTickLabels is"
             - "after the load: $g.showBorder is"
             - "after the load: $g.showNavigation is"
+```
+
+```yaml case
+name: ticks from a reference follow it, and so do tick labels not written; labels written follow their own reference
+principle: ATTRIBUTES-1.2
+doenetML: <booleanInput name="t" prefill="true"/><booleanInput name="l" prefill="true"/><graph name="g" displayXAxisTicks="$t" displayYAxisTicks="$t" displayXAxisTickLabels="$l" displayYAxis="$l"/>
+expect: { renders: { g: { xTicks: true, yTicks: true, xTickLabels: true, yTickLabels: true, yAxis: true } } }
+steps:
+    - { do: setBoolean, name: t, value: false, expect: { renders: { g: { xTicks: false, yTicks: false, xTickLabels: true, yTickLabels: false } } } }
+    - { do: setBoolean, name: t, value: true, expect: { renders: { g: { xTicks: true, yTicks: true, xTickLabels: true, yTickLabels: true } } } }
+    - { do: setBoolean, name: l, value: false, expect: { renders: { g: { xTicks: true, xTickLabels: false, yTickLabels: true, yAxis: false } } } }
 ```
 
 ### graph.grid: `grid` draws grid lines, `medium` or `dense`, or at the spacings written
@@ -1536,6 +1560,102 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$g.grid"'
+```
+
+```yaml case
+name: a grid of two spacings written as products, read from inputs, is an info while they are empty or one isn't positive
+principle: [ATTRIBUTES-1.3, LISTS-1.6, DIAGNOSTICS-2.2]
+doenetML: |
+    <mathInput name="a"/><mathInput name="b"/><number name="n">$b</number>
+    <graph name="g" grid="$a $b"/><graph name="h" grid="2$a 3$n"/>
+expect:
+    renders: { g: { grid: none }, h: { grid: none } }
+    diagnostics: [{ level: info, marks: grid="$a $b" }, { level: info, marks: grid="2$a 3$n" }]
+steps:
+    - do: typeMath
+      name: a
+      value: "3"
+      expect:
+          renders: { g: { grid: none }, h: { grid: none } }
+          diagnostics: [{ level: info, marks: grid="$a $b" }, { level: info, marks: grid="2$a 3$n" }]
+    - { do: typeMath, name: b, value: "1.5", expect: { renders: { g: { grid: [3, 1.5] }, h: { grid: [6, 4.5] } } } }
+    - do: typeMath
+      name: a
+      value: "-1"
+      expect:
+          renders: { g: { grid: none }, h: { grid: none } }
+          diagnostics: [{ level: info, marks: grid="$a $b" }, { level: info, marks: grid="2$a 3$n" }]
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the info is at the whole graph"
+        fails:
+            - 'after the load: no info at "grid=\"$a $b\""'
+            - 'after the load: no info at "grid=\"2$a 3$n\""'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
+            - 'after step 1 (typeMath): no info at "grid=\"$a $b\""'
+            - 'after step 1 (typeMath): no info at "grid=\"2$a 3$n\""'
+            - 'after step 1 (typeMath): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
+            - 'after step 3 (typeMath): no info at "grid=\"$a $b\""'
+            - 'after step 3 (typeMath): no info at "grid=\"2$a 3$n\""'
+            - 'after step 3 (typeMath): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "grid=\"$a $b\""'
+            - 'after the load: no info at "grid=\"2$a 3$n\""'
+            - 'after step 1 (typeMath): no info at "grid=\"$a $b\""'
+            - 'after step 1 (typeMath): no info at "grid=\"2$a 3$n\""'
+            - 'after step 3 (typeMath): no info at "grid=\"$a $b\""'
+            - 'after step 3 (typeMath): no info at "grid=\"2$a 3$n\""'
+```
+
+```yaml case
+name: a grid follows a boolean, or a text that is true, false or none, and spaces stay inside a spacing beside a comma
+principle: [ATTRIBUTES-1.2, LISTS-1.6]
+doenetML: <booleanInput name="b"/><graph name="g" grid="$b"/><textInput name="t" prefill="true"/><graph name="h" grid="$t"/><graph name="k" grid="pi / 2, 1"/>
+expect: { renders: { g: { grid: none }, h: { grid: medium }, k: { grid: [1.5707963267948966, 1] } } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { renders: { g: { grid: medium } } } }
+    - { do: typeText, name: t, value: "false", expect: { renders: { h: { grid: none } } } }
+    - { do: typeText, name: t, value: "none", expect: { renders: { h: { grid: none } } } }
+expectedFailures:
+    cells:
+        ref: "#4069"
+        reason: "a grid with a comma is not read"
+        fails:
+            - "after the load: renders k: grid"
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
+            - 'after step 2 (typeText): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
+            - 'after step 3 (typeText): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
+```
+
+```yaml case
+name: spaces around a grid's spacings don't count, and a grid from an empty text is an info
+principle: [LISTS-1.6, DIAGNOSTICS-2.2]
+doenetML: <graph name="g" grid="  2   3  "/><textInput name="t"/><graph name="h" grid="$t"/>
+expect:
+    renders: { g: { grid: [2, 3] }, h: { grid: none } }
+    diagnostics: [{ level: info, marks: grid="$t" }]
+steps:
+    - { do: typeText, name: t, value: dense, expect: { renders: { h: { grid: dense } } } }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the info is at the whole graph"
+        fails:
+            - 'after the load: no info at "grid=\"$t\""'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "grid=\"$t\""'
 ```
 
 ## Size
@@ -1963,6 +2083,33 @@ expectedFailures:
             - "after the load: $g2.identicalAxisScales is"
 ```
 
+```yaml case
+name: whichever bounds are written are kept, and the others follow from the aspect ratio
+doenetML: |
+    <graph name="a" identicalAxisScales aspectRatio="2" xMax="5"/><graph name="b" identicalAxisScales aspectRatio="2" yMin="-4"/><graph name="c" identicalAxisScales aspectRatio="2" yMax="4"/>
+    <graph name="d" identicalAxisScales aspectRatio="2" yMin="-20" yMax="40"/><graph name="e" identicalAxisScales aspectRatio="2" xMax="30" yMin="-20" yMax="40"/>
+    <graph name="f" identicalAxisScales aspectRatio="2" xMin="-50" xMax="30" yMax="40"/><graph name="h" identicalAxisScales aspectRatio="2" xMin="-50" xMax="30" yMin="-40"/>
+expect:
+    renders:
+        a: { xMin: -15, xMax: 5, yMin: -5, yMax: 5 }
+        b: { xMin: -10, xMax: 10, yMin: -4, yMax: 6 }
+        c: { xMin: -10, xMax: 10, yMin: -6, yMax: 4 }
+        d: { xMin: -60, xMax: 60, yMin: -20, yMax: 40 }
+        e: { xMin: -90, xMax: 30, yMin: -20, yMax: 40 }
+        f: { xMin: -50, xMax: 30, yMin: 0, yMax: 40 }
+        h: { xMin: -50, xMax: 30, yMin: -40, yMax: 0 }
+```
+
+```yaml case
+name: a bound changed through an input on a graph with identicalAxisScales changes alone, and its aspect ratio with it
+principle: graph.bound-input
+doenetML: <graph name="g" identicalAxisScales/><mathInput name="mi" bindValueTo="$g.xMin"/><mathInput name="ma" bindValueTo="$g.yMax"/>
+expect: { renders: { g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 } } }
+steps:
+    - { do: typeMath, name: mi, value: "-5", expect: { renders: { g: { xMin: -5, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 0.75 } } } }
+    - { do: typeMath, name: ma, value: "0", expect: { renders: { g: { xMin: -5, xMax: 10, yMin: -10, yMax: 0, aspectRatio: 1.5 } } } }
+```
+
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
 
 **Statement.** A graph is a block of its own, centered, unless written otherwise: `displayMode`
@@ -2014,6 +2161,12 @@ expectedFailures:
             - 'after the load: no error at "displayMode=\"sideways\""'
             - 'after the load: no error at "horizontalAlign=\"middle\""'
             - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" displayMode=\"sideways\" horizontalAlign=\"middle\"/>"'
+```
+
+```yaml case
+name: a graph aligned right
+doenetML: <graph name="g" horizontalAlign="right"/>
+expect: { renders: { g: { horizontalAlign: right } } }
 ```
 
 ## Axis labels
@@ -3223,6 +3376,624 @@ expectedFailures:
             - "after step 3 (drag): renders ts: it is"
             - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
             - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+```
+
+```yaml case
+name: an update-value button's anchor, position, draggable, disabled, fixed and fixLocation from inputs, and inputs bound to them
+principle: [INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <number name="n">1</number>
+    <graph>
+        <updateValue name="item1" anchor="$a1" positionFromAnchor="$pos1" draggable="$d1" disabled="$dis1" fixed="$f1" fixLocation="$fl1" target="$n" newValue="$n+1"><label>increment</label></updateValue>
+        <updateValue name="item2" target="$n" newValue="$n-1"><label>decrement</label></updateValue>
+    </graph>
+    <mathInput name="a1" prefill="(1,3)"/><mathInput name="a2" bindValueTo="$item2.anchor"/>
+    <textInput name="pos1" prefill="upperRight"/><textInput name="pos2" bindValueTo="$item2.positionFromAnchor"/>
+    <booleanInput name="d1" prefill="true"/><booleanInput name="d2" bindValueTo="$item2.draggable"/>
+    <booleanInput name="dis1" prefill="true"/><booleanInput name="dis2" bindValueTo="$item2.disabled"/>
+    <booleanInput name="f1"/><booleanInput name="f2" bindValueTo="$item2.fixed"/>
+    <booleanInput name="fl1"/><booleanInput name="fl2" bindValueTo="$item2.fixLocation"/>
+expect:
+    renders:
+        item1: { anchor: [1, 3], positionFromAnchor: upperright, movable: true }
+        item2: { anchor: [0, 0], positionFromAnchor: center, movable: true }
+    references:
+        - { ref: $item1.disabled, value: true }
+        - { ref: $item2.disabled, value: false }
+steps:
+    - { do: drag, name: item1, to: [-2, 3], expect: { showsOf: [ { name: a1, shows: "[(-2, 3)]" } ], renders: { item1: { anchor: [-2, 3] } } } }
+    - { do: drag, name: item2, to: [4, -5], expect: { showsOf: [ { name: a2, shows: "[(4, -5)]" } ], renders: { item2: { anchor: [4, -5] } } } }
+    - { do: typeMath, name: a1, value: "(6,7)", expect: { renders: { item1: { anchor: [6, 7] } } } }
+    - { do: typeMath, name: a2, value: "(8,9)", expect: { renders: { item2: { anchor: [8, 9] } } } }
+    - { do: typeText, name: pos1, value: lowerLeft, expect: { renders: { item1: { positionFromAnchor: lowerleft } } } }
+    - { do: typeText, name: pos2, value: lowerRight, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: d1, value: false, expect: { renders: { item1: { movable: false } } } }
+    - { do: setBoolean, name: d2, value: false, expect: { renders: { item2: { movable: false } } } }
+    - { do: drag, name: item1, to: [-10, -9], expect: { renders: { item1: { anchor: [6, 7] } } } }
+    - { do: drag, name: item2, to: [-8, -7], expect: { renders: { item2: { anchor: [8, 9] } } } }
+    - { do: setBoolean, name: d1, value: true, expect: { renders: { item1: { movable: true } } } }
+    - { do: setBoolean, name: d2, value: true, expect: { renders: { item2: { movable: true } } } }
+    - { do: drag, name: item1, to: [-10, -9], expect: { renders: { item1: { anchor: [-10, -9] } } } }
+    - { do: drag, name: item2, to: [-8, -7], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: setBoolean, name: fl1, value: true, expect: { renders: { item1: { movable: false } } } }
+    - { do: setBoolean, name: fl2, value: true, expect: { renders: { item2: { movable: false } } } }
+    - { do: typeMath, name: a1, value: "(1,2)", expect: { renders: { item1: { anchor: [1, 2] } } } }
+    - { do: typeMath, name: a2, value: "(3,4)", expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: drag, name: item1, to: [4, 6], expect: { renders: { item1: { anchor: [1, 2] } } } }
+    - { do: drag, name: item2, to: [7, 8], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: typeText, name: pos1, value: top, expect: { renders: { item1: { positionFromAnchor: top } } } }
+    - { do: typeText, name: pos2, value: bottom, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: dis1, value: false, expect: { references: [ { ref: $item1.disabled, value: false } ] } }
+    - { do: setBoolean, name: dis2, value: true, expect: { references: [ { ref: $item2.disabled, value: true } ] } }
+    - { do: setBoolean, name: f1, value: true, expect: { renders: { item1: { movable: false } } } }
+    - { do: setBoolean, name: f2, value: true, expect: { renders: { item2: { movable: false } } } }
+    - { do: typeMath, name: a1, value: "(5,6)", expect: { renders: { item1: { anchor: [5, 6] } } } }
+    - { do: typeMath, name: a2, value: "(7,8)", expect: { renders: { item2: { anchor: [-8, -7] } } } }
+    - { do: typeText, name: pos1, value: right, expect: { renders: { item1: { positionFromAnchor: right } } } }
+    - { do: typeText, name: pos2, value: left, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: dis1, value: true, expect: { references: [ { ref: $item1.disabled, value: true } ] } }
+    - { do: setBoolean, name: dis2, value: false, expect: { references: [ { ref: $item2.disabled, value: true } ] } }
+expectedFailures:
+    cells:
+        ref: "#4110, #4252"
+        reason: "a button in a graph takes no anchor, positionFromAnchor, draggable or disabled, and has none of them as a property"
+        fails:
+            - "renders item1: it is"
+            - "renders item2: it is"
+            - "$item1.disabled is"
+            - "$item2.disabled is"
+            - "after step 1 (drag): a1 shows"
+            - "after step 2 (drag): a2 shows"
+            - 'unexpected error cells-unsupported-attribute at "<updateValue name=\"item1\"'
+            - 'unexpected error cells-unknown-prop at "$item2.anchor"'
+            - 'unexpected error cells-unknown-prop at "$item2.positionFromAnchor"'
+            - 'unexpected error cells-unknown-prop at "$item2.draggable"'
+            - 'unexpected error cells-unknown-prop at "$item2.disabled"'
+```
+
+```yaml case
+name: a text input's anchor, position, draggable, disabled, fixed and fixLocation from inputs, and inputs bound to each of them
+doenetML: |
+    <graph>
+        <textInput name="ti" anchor="$a" positionFromAnchor="$pos" draggable="$d" disabled="$dis" fixed="$f" fixLocation="$fl"><label>one</label></textInput>
+        <textInput name="u"><label>two</label></textInput>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="upperRight"/>
+    <booleanInput name="d" prefill="true"/><booleanInput name="dis" prefill="true"/><booleanInput name="f"/><booleanInput name="fl"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><textInput name="bpos" bindValueTo="$u.positionFromAnchor"/>
+    <booleanInput name="bd" bindValueTo="$u.draggable"/><booleanInput name="bdis" bindValueTo="$u.disabled"/>
+    <booleanInput name="bf" bindValueTo="$u.fixed"/><booleanInput name="bfl" bindValueTo="$u.fixLocation"/>
+expect:
+    renders:
+        ti: { anchor: [1, 3], positionFromAnchor: upperright, movable: true }
+        u: { anchor: [0, 0], positionFromAnchor: center, movable: true }
+    references:
+        - { ref: $ti.disabled, value: true }
+        - { ref: $u.disabled, value: false }
+steps:
+    - do: drag
+      name: ti
+      to: [-2, 3]
+      expect:
+          showsOf: [{ name: a, shows: "[(-2, 3)]" }]
+          renders:
+              ti: { anchor: [-2, 3] }
+    - do: drag
+      name: u
+      to: [4, -5]
+      expect:
+          showsOf: [{ name: ba, shows: "[(4, -5)]" }]
+          renders:
+              u: { anchor: [4, -5] }
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              ti: { anchor: [6, 7] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [8, 9] }
+    - do: typeText
+      name: pos
+      value: lowerLeft
+      expect:
+          renders:
+              ti: { positionFromAnchor: lowerleft }
+    - do: typeText
+      name: bpos
+      value: lowerRight
+      expect:
+          renders:
+              u: { positionFromAnchor: lowerright }
+    - do: setBoolean
+      name: d
+      value: false
+      expect:
+          renders:
+              ti: { movable: false }
+    - do: setBoolean
+      name: bd
+      value: false
+      expect:
+          renders:
+              u: { movable: false }
+    - do: drag
+      name: ti
+      to: [-10, -9]
+      expect:
+          renders:
+              ti: { anchor: [6, 7] }
+    - do: drag
+      name: u
+      to: [-8, -7]
+      expect:
+          renders:
+              u: { anchor: [8, 9] }
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          renders:
+              ti: { movable: true }
+    - do: setBoolean
+      name: bd
+      value: true
+      expect:
+          renders:
+              u: { movable: true }
+    - do: drag
+      name: ti
+      to: [-10, -9]
+      expect:
+          renders:
+              ti: { anchor: [-10, -9] }
+    - do: drag
+      name: u
+      to: [-8, -7]
+      expect:
+          renders:
+              u: { anchor: [-8, -7] }
+    - do: setBoolean
+      name: fl
+      value: true
+      expect:
+          renders:
+              ti: { movable: false }
+    - do: setBoolean
+      name: bfl
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+    - do: typeMath
+      name: a
+      value: "(1,2)"
+      expect:
+          renders:
+              ti: { anchor: [1, 2] }
+    - do: typeMath
+      name: ba
+      value: "(3,4)"
+      expect:
+          renders:
+              u: { anchor: [-8, -7] }
+    - do: drag
+      name: ti
+      to: [4, 6]
+      expect:
+          renders:
+              ti: { anchor: [1, 2] }
+    - do: drag
+      name: u
+      to: [7, 8]
+      expect:
+          renders:
+              u: { anchor: [-8, -7] }
+    - do: typeText
+      name: pos
+      value: top
+      expect:
+          renders:
+              ti: { positionFromAnchor: top }
+    - do: typeText
+      name: bpos
+      value: bottom
+      expect:
+          renders:
+              u: { positionFromAnchor: lowerright }
+    - do: setBoolean
+      name: dis
+      value: false
+      expect:
+          references: [{ ref: $ti.disabled, value: false }]
+    - do: setBoolean
+      name: bdis
+      value: true
+      expect:
+          references: [{ ref: $u.disabled, value: true }]
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              ti: { movable: false }
+    - do: setBoolean
+      name: bf
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+    - do: typeMath
+      name: a
+      value: "(5,6)"
+      expect:
+          renders:
+              ti: { anchor: [5, 6] }
+    - do: typeMath
+      name: ba
+      value: "(7,8)"
+      expect:
+          renders:
+              u: { anchor: [-8, -7] }
+    - do: typeText
+      name: pos
+      value: right
+      expect:
+          renders:
+              ti: { positionFromAnchor: right }
+    - do: typeText
+      name: bpos
+      value: left
+      expect:
+          renders:
+              u: { positionFromAnchor: lowerright }
+    - do: setBoolean
+      name: dis
+      value: true
+      expect:
+          references: [{ ref: $ti.disabled, value: true }]
+    - do: setBoolean
+      name: bdis
+      value: false
+      expect:
+          references: [{ ref: $u.disabled, value: true }]
+expectedFailures:
+    cells:
+        ref: "#2985, #4153, #4252"
+        reason: "a text input takes no anchor, positionFromAnchor, draggable or disabled, and has none of them as a property"
+        fails:
+            - "renders ti"
+            - "renders u"
+            - "$ti.disabled is"
+            - "$u.disabled is"
+            - "after step 1 (drag): a shows"
+            - "after step 2 (drag): ba shows"
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - 'unexpected error cells-unknown-prop at "$u.draggable"'
+            - 'unexpected error cells-unknown-prop at "$u.disabled"'
+```
+
+```yaml case
+name: a boolean input's anchor, position, draggable, disabled, fixed and fixLocation from inputs, and inputs bound to each of them
+doenetML: |
+    <graph>
+        <booleanInput name="ti" anchor="$a" positionFromAnchor="$pos" draggable="$d" disabled="$dis" fixed="$f" fixLocation="$fl"><label>one</label></booleanInput>
+        <booleanInput name="u"><label>two</label></booleanInput>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="upperRight"/>
+    <booleanInput name="d" prefill="true"/><booleanInput name="dis" prefill="true"/><booleanInput name="f"/><booleanInput name="fl"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><textInput name="bpos" bindValueTo="$u.positionFromAnchor"/>
+    <booleanInput name="bd" bindValueTo="$u.draggable"/><booleanInput name="bdis" bindValueTo="$u.disabled"/>
+    <booleanInput name="bf" bindValueTo="$u.fixed"/><booleanInput name="bfl" bindValueTo="$u.fixLocation"/>
+expect:
+    renders:
+        ti: { anchor: [1, 3], positionFromAnchor: upperright, movable: true }
+        u: { anchor: [0, 0], positionFromAnchor: center, movable: true }
+    references:
+        - { ref: $ti.disabled, value: true }
+        - { ref: $u.disabled, value: false }
+steps:
+    - do: drag
+      name: ti
+      to: [-2, 3]
+      expect:
+          showsOf: [{ name: a, shows: "[(-2, 3)]" }]
+          renders:
+              ti: { anchor: [-2, 3] }
+    - do: drag
+      name: u
+      to: [4, -5]
+      expect:
+          showsOf: [{ name: ba, shows: "[(4, -5)]" }]
+          renders:
+              u: { anchor: [4, -5] }
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              ti: { anchor: [6, 7] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [8, 9] }
+    - do: typeText
+      name: pos
+      value: lowerLeft
+      expect:
+          renders:
+              ti: { positionFromAnchor: lowerleft }
+    - do: typeText
+      name: bpos
+      value: lowerRight
+      expect:
+          renders:
+              u: { positionFromAnchor: lowerright }
+    - do: setBoolean
+      name: d
+      value: false
+      expect:
+          renders:
+              ti: { movable: false }
+    - do: setBoolean
+      name: bd
+      value: false
+      expect:
+          renders:
+              u: { movable: false }
+    - do: drag
+      name: ti
+      to: [-10, -9]
+      expect:
+          renders:
+              ti: { anchor: [6, 7] }
+    - do: drag
+      name: u
+      to: [-8, -7]
+      expect:
+          renders:
+              u: { anchor: [8, 9] }
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          renders:
+              ti: { movable: true }
+    - do: setBoolean
+      name: bd
+      value: true
+      expect:
+          renders:
+              u: { movable: true }
+    - do: drag
+      name: ti
+      to: [-10, -9]
+      expect:
+          renders:
+              ti: { anchor: [-10, -9] }
+    - do: drag
+      name: u
+      to: [-8, -7]
+      expect:
+          renders:
+              u: { anchor: [-8, -7] }
+    - do: setBoolean
+      name: fl
+      value: true
+      expect:
+          renders:
+              ti: { movable: false }
+    - do: setBoolean
+      name: bfl
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+    - do: typeMath
+      name: a
+      value: "(1,2)"
+      expect:
+          renders:
+              ti: { anchor: [1, 2] }
+    - do: typeMath
+      name: ba
+      value: "(3,4)"
+      expect:
+          renders:
+              u: { anchor: [-8, -7] }
+    - do: drag
+      name: ti
+      to: [4, 6]
+      expect:
+          renders:
+              ti: { anchor: [1, 2] }
+    - do: drag
+      name: u
+      to: [7, 8]
+      expect:
+          renders:
+              u: { anchor: [-8, -7] }
+    - do: typeText
+      name: pos
+      value: top
+      expect:
+          renders:
+              ti: { positionFromAnchor: top }
+    - do: typeText
+      name: bpos
+      value: bottom
+      expect:
+          renders:
+              u: { positionFromAnchor: lowerright }
+    - do: setBoolean
+      name: dis
+      value: false
+      expect:
+          references: [{ ref: $ti.disabled, value: false }]
+    - do: setBoolean
+      name: bdis
+      value: true
+      expect:
+          references: [{ ref: $u.disabled, value: true }]
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              ti: { movable: false }
+    - do: setBoolean
+      name: bf
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+    - do: typeMath
+      name: a
+      value: "(5,6)"
+      expect:
+          renders:
+              ti: { anchor: [5, 6] }
+    - do: typeMath
+      name: ba
+      value: "(7,8)"
+      expect:
+          renders:
+              u: { anchor: [-8, -7] }
+    - do: typeText
+      name: pos
+      value: right
+      expect:
+          renders:
+              ti: { positionFromAnchor: right }
+    - do: typeText
+      name: bpos
+      value: left
+      expect:
+          renders:
+              u: { positionFromAnchor: lowerright }
+    - do: setBoolean
+      name: dis
+      value: true
+      expect:
+          references: [{ ref: $ti.disabled, value: true }]
+    - do: setBoolean
+      name: bdis
+      value: false
+      expect:
+          references: [{ ref: $u.disabled, value: true }]
+expectedFailures:
+    cells:
+        ref: "#2985, #4153, #4252"
+        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them, nor disabled, as a property"
+        fails:
+            - "renders ti"
+            - "renders u"
+            - "$ti.disabled is"
+            - "$u.disabled is"
+            - "after step 1 (drag): a shows"
+            - "after step 2 (drag): ba shows"
+            - 'unexpected error cells-unsupported-attribute at "<booleanInput name=\"ti\"'
+            - 'unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - 'unexpected error cells-unknown-prop at "$u.draggable"'
+            - 'unexpected error cells-unknown-prop at "$u.disabled"'
+```
+
+```yaml case
+principle: [ATTRIBUTES-1.2, INTERACTION-1.1, INHERITANCE-1.1, INHERITANCE-1.2]
+name: a callAction and a triggerSet take their anchor, position and draggable from inputs or bound to inputs, and fixLocation and fixed hold them as they hold a text
+doenetML: |
+    <number name="n">1</number>
+    <setup><updateValue name="uv" target="$n" newValue="$n+1"/></setup>
+    <graph>
+        <callAction name="c1" target="$uv" actionName="updateValue" anchor="$a" positionFromAnchor="$pos" draggable="$d" fixLocation="$fl" fixed="$f"><label>c1</label></callAction>
+        <triggerSet name="t1" anchor="$a" positionFromAnchor="$pos" draggable="$d" fixLocation="$fl" fixed="$f"><label>t1</label><updateValue target="$n" newValue="$n+1"/></triggerSet>
+        <callAction name="c2" target="$uv" actionName="updateValue"><label>c2</label></callAction>
+        <triggerSet name="t2"><label>t2</label><updateValue target="$n" newValue="$n+1"/></triggerSet>
+    </graph>
+    <p name="p1"><mathInput name="a" prefill="(1,3)"/> <textInput name="pos" prefill="upperRight"/> <booleanInput name="d" prefill="true"/></p>
+    <p name="pc2"><mathInput name="ba" bindValueTo="$c2.anchor"/> <textInput name="bpos" bindValueTo="$c2.positionFromAnchor"/> <booleanInput name="bd" bindValueTo="$c2.draggable"/> <booleanInput name="bdis" bindValueTo="$c2.disabled"/> <booleanInput name="bfl" bindValueTo="$c2.fixLocation"/> <booleanInput name="bf" bindValueTo="$c2.fixed"/></p>
+    <p name="pt2"><mathInput name="tba" bindValueTo="$t2.anchor"/> <textInput name="tbpos" bindValueTo="$t2.positionFromAnchor"/> <booleanInput name="tbd" bindValueTo="$t2.draggable"/> <booleanInput name="tbdis" bindValueTo="$t2.disabled"/> <booleanInput name="tbfl" bindValueTo="$t2.fixLocation"/> <booleanInput name="tbf" bindValueTo="$t2.fixed"/></p>
+    <booleanInput name="fl"/><booleanInput name="f"/>
+expect:
+    renders:
+        c1: { anchor: [1, 3], positionFromAnchor: upperright, movable: true }
+        t1: { anchor: [1, 3], positionFromAnchor: upperright, movable: true }
+        c2: { anchor: [0, 0], positionFromAnchor: center, movable: true }
+        t2: { anchor: [0, 0], positionFromAnchor: center, movable: true }
+    references:
+        - { ref: $c2.disabled, value: false }
+        - { ref: $t2.disabled, value: false }
+steps:
+    - { do: drag, name: c1, to: [-2, 3], expect: { showsOf: [{ name: p1, shows: "[(-2, 3)] [upperRight] [true]" }], renders: { c1: { anchor: [-2, 3] }, t1: { anchor: [-2, 3] } } } }
+    - { do: drag, name: t1, to: [-1, 4], expect: { showsOf: [{ name: p1, shows: "[(-1, 4)] [upperRight] [true]" }], renders: { c1: { anchor: [-1, 4] }, t1: { anchor: [-1, 4] } } } }
+    - { do: drag, name: c2, to: [4, -5], expect: { showsOf: [{ name: pc2, shows: "[(4, -5)] [center] [true] [false] [false] [false]" }], renders: { c2: { anchor: [4, -5] } } } }
+    - { do: drag, name: t2, to: [3, -2], expect: { showsOf: [{ name: pt2, shows: "[(3, -2)] [center] [true] [false] [false] [false]" }], renders: { t2: { anchor: [3, -2] } } } }
+    - { do: typeMath, name: a, value: "(6,7)", expect: { renders: { c1: { anchor: [6, 7] }, t1: { anchor: [6, 7] } } } }
+    - { do: typeMath, name: ba, value: "(8,9)", expect: { renders: { c2: { anchor: [8, 9] } } } }
+    - { do: typeMath, name: tba, value: "(7,7)", expect: { renders: { t2: { anchor: [7, 7] } } } }
+    - { do: typeText, name: pos, value: lowerLeft, expect: { renders: { c1: { positionFromAnchor: lowerleft }, t1: { positionFromAnchor: lowerleft } } } }
+    - { do: typeText, name: bpos, value: lowerRight, expect: { renders: { c2: { positionFromAnchor: lowerright } } } }
+    - { do: typeText, name: tbpos, value: lowerRight, expect: { renders: { t2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: d, value: false, expect: { renders: { c1: { movable: false }, t1: { movable: false } } } }
+    - { do: setBoolean, name: bd, value: false, expect: { renders: { c2: { movable: false } } } }
+    - { do: setBoolean, name: tbd, value: false, expect: { renders: { t2: { movable: false } } } }
+    - { do: drag, name: c1, to: [-10, -9], expect: { renders: { c1: { anchor: [6, 7] } } } }
+    - { do: drag, name: t2, to: [-10, -9], expect: { renders: { t2: { anchor: [7, 7] } } } }
+    - { do: setBoolean, name: d, value: true, expect: { renders: { c1: { movable: true }, t1: { movable: true } } } }
+    - { do: setBoolean, name: bd, value: true, expect: { renders: { c2: { movable: true } } } }
+    - { do: setBoolean, name: tbd, value: true, expect: { renders: { t2: { movable: true } } } }
+    - { do: setBoolean, name: fl, value: true, expect: { renders: { c1: { movable: false }, t1: { movable: false } } } }
+    - { do: setBoolean, name: bfl, value: true, expect: { renders: { c2: { movable: false } } } }
+    - { do: setBoolean, name: tbfl, value: true, expect: { renders: { t2: { movable: false } } } }
+    - { do: typeMath, name: a, value: "(1,2)", expect: { renders: { c1: { anchor: [1, 2] }, t1: { anchor: [1, 2] } } } }
+    - { do: typeMath, name: ba, value: "(3,4)", expect: { renders: { c2: { anchor: [8, 9] } } } }
+    - { do: typeMath, name: tba, value: "(3,4)", expect: { renders: { t2: { anchor: [7, 7] } } } }
+    - { do: drag, name: t1, to: [4, 6], expect: { renders: { c1: { anchor: [1, 2] }, t1: { anchor: [1, 2] } } } }
+    - { do: typeText, name: pos, value: top, expect: { renders: { c1: { positionFromAnchor: top }, t1: { positionFromAnchor: top } } } }
+    - { do: typeText, name: bpos, value: top, expect: { renders: { c2: { positionFromAnchor: lowerright } } } }
+    - { do: typeText, name: tbpos, value: top, expect: { renders: { t2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: bdis, value: true, expect: { references: [{ ref: $c2.disabled, value: true }] } }
+    - { do: setBoolean, name: tbdis, value: true, expect: { references: [{ ref: $t2.disabled, value: true }] } }
+    - { do: setBoolean, name: f, value: true, expect: { references: [{ ref: $c1.fixed, value: true }, { ref: $t1.fixed, value: true }] } }
+    - { do: setBoolean, name: bf, value: true, expect: { references: [{ ref: $c2.fixed, value: true }] } }
+    - { do: setBoolean, name: tbf, value: true, expect: { references: [{ ref: $t2.fixed, value: true }] } }
+    - { do: typeMath, name: a, value: "(5,6)", expect: { renders: { c1: { anchor: [5, 6] }, t1: { anchor: [5, 6] } } } }
+    - { do: typeText, name: pos, value: right, expect: { renders: { c1: { positionFromAnchor: right }, t1: { positionFromAnchor: right } } } }
+    - { do: setBoolean, name: bdis, value: false, expect: { references: [{ ref: $c2.disabled, value: true }] } }
+    - { do: setBoolean, name: tbdis, value: false, expect: { references: [{ ref: $t2.disabled, value: true }] } }
+expectedFailures:
+    cells:
+        ref: "#4110, #4252"
+        reason: "a button in a graph takes no anchor, positionFromAnchor or draggable, and has none of them, nor disabled, as a property"
+        fails:
+            - "renders c1: it is"
+            - "renders t1: it is"
+            - "renders c2: it is"
+            - "renders t2: it is"
+            - "$c2.disabled is"
+            - "$t2.disabled is"
+            - 'unexpected error cells-unsupported-attribute at "<callAction name=\"c1\"'
+            - 'unexpected error cells-unsupported-attribute at "<triggerSet name=\"t1\"'
+            - 'unexpected error cells-unknown-prop at "$c2.anchor'
+            - 'unexpected error cells-unknown-prop at "$c2.positionFromAnchor'
+            - 'unexpected error cells-unknown-prop at "$c2.draggable'
+            - 'unexpected error cells-unknown-prop at "$c2.disabled'
+            - 'unexpected error cells-unknown-prop at "$t2.anchor'
+            - 'unexpected error cells-unknown-prop at "$t2.positionFromAnchor'
+            - 'unexpected error cells-unknown-prop at "$t2.draggable'
+            - 'unexpected error cells-unknown-prop at "$t2.disabled'
+            - "p1 shows"
+            - "pc2 shows"
+            - "pt2 shows"
 ```
 
 ```yaml case

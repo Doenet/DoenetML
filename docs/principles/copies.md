@@ -554,26 +554,26 @@ name: a group copied with state from a conditional keeps the case it was made fr
 doenetML: |
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">
-        <case condition="$b"><mathInput name="a" prefill="1" /></case>
-        <else><textInput name="t" prefill="hi" /></else>
+        <case condition="$b">m: <mathInput name="a" prefill="1" /></case>
+        <else>t: <textInput name="t" prefill="hi" /></else>
     </conditionalContent>
     <group copyWithState="$cc" name="c" />
-expect: { shows: "[true] [1] [1]" }
+expect: { shows: "[true] m: [1] m: [1]" }
 steps:
     - do: typeMath
       name: c.a
       value: "7"
-      expect: { shows: "[true] [1] [7]" }
+      expect: { shows: "[true] m: [1] m: [7]" }
     - do: setBoolean
       name: b
       value: false
-      expect: { shows: "[false] [hi] [7]" }
+      expect: { shows: "[false] t: [hi] m: [7]" }
     - do: reload
-      expect: { shows: "[false] [hi] [7]" }
+      expect: { shows: "[false] t: [hi] m: [7]" }
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] [1] [7]" }
+      expect: { shows: "[true] m: [1] m: [7]" }
 expectedFailures:
     cells:
         ref: "#3841"

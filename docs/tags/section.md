@@ -117,6 +117,24 @@ steps:
     - { do: reload, expect: { shows: "[true] c d 2" } }
 ```
 
+```yaml case
+name: a section inside one with includeParentNumber off takes its shortened number, and ownNumber is the place among all the sections beside it
+principle: [PROPERTIES-1.4, PROPERTIES-2.2]
+doenetML: |
+    <section/><section><subsection/><subsection name="b" includeParentNumber="false" includeAutoName includeAutoNumber><title>B</title><subsubsection name="c" includeAutoName includeAutoNumber><title>C</title></subsubsection></subsection></section><example name="e"/>
+    <p name="p">$b.sectionNumber $b.ownNumber $c.sectionNumber $e.ownNumber</p>
+expect:
+    showsOf: [{ name: p, shows: "2 2 2.1 1" }]
+    renders: { b: { heading: "Section 2: B" }, c: { heading: "Section 2.1: C" } }
+expectedFailures:
+    cells:
+        ref: "#4090"
+        reason: "the heading always puts a period after the number"
+        fails:
+            - "after the load: renders b: heading"
+            - "after the load: renders c: heading"
+```
+
 ## Title
 
 ### section.title: a section's title is its `<title>`, else "Section" and its number
@@ -405,6 +423,12 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (open): Error: the cells bridge has no renderer action"
+```
+
+```yaml case
+name: a collapsible example starts open, as a section does
+doenetML: <example name="e" collapsible><title>E</title><p>a</p></example>
+expect: { shows: "E a", renders: { e: { collapsible: true, open: true } } }
 ```
 
 ### section.extend: a collapsible section made by `extend` opens and closes on its own, sharing its content
