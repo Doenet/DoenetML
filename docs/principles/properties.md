@@ -333,6 +333,24 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
 ```
 
+```yaml case
+name: a change to a cell's math changes what the cell holds
+doenetML: |
+    <tabular><row><cell name="c"><math>3</math></cell><cell name="d">5</cell></row></tabular>
+    <mathInput name="mi" bindValueTo="$c.math"/><mathInput name="mj" bindValueTo="$d.math"/>
+expect: { shows: "3 5 [3] [5]" }
+steps:
+    - { do: typeMath, name: mi, value: "4", expect: { shows: "4 5 [4] [5]" } }
+    - { do: typeMath, name: mj, value: "6", expect: { shows: "4 6 [4] [6]" } }
+expectedFailures:
+    cells:
+        ref: "#4026"
+        reason: "a change to a cell's math lands nowhere, and the input goes back"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
 
 **Rule.** Each step after a property reads a property of the value the reference has reached:
