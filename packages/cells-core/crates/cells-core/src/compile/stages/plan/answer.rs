@@ -816,7 +816,9 @@ impl<'a> Planning<'a> {
             response,
             correct,
             submitted,
-            credit,
+            // Recorded at a submission, from `creditLive` (#3009).
+            credit: Source::given(0.0),
+            creditLive: credit,
             weight,
             handGraded: Source::constant(if hand { 1.0 } else { 0.0 }),
             responded,

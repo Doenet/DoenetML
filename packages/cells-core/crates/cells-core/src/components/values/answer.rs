@@ -32,7 +32,13 @@ component! {
         correct: children { expr_when: submitted },
         // A submit writes these (`Document::submit`).
         submitted: attr(NO_VALUE) { written_by_action, expr_when: submitted },
-        credit: by_planner { rendered, score },
+        // Its credit, recorded at each submission (#3009): what
+        // `creditLive` was once the submission's tick settled, which a
+        // tick after it writes (`Document::store_credits`); 0 before any.
+        credit: by_planner { rendered, score, written_by_action },
+        // The credit its submitted responses earn now, which a submission
+        // records.
+        creditLive: by_planner { private, score },
         weight: attr(1.0),
         numSubmissions: attr(0.0) { written_by_action, rendered },
         // `creditByAttempt` (#3760): how many submissions before the last

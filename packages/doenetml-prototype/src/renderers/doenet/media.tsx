@@ -147,6 +147,7 @@ export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
             id={node.data.id}
             clickTarget={props.clickTarget && !!alt}
             block={!inline}
+            ariaDetails={descriptionId}
         >
             {img}
         </ClickTarget>

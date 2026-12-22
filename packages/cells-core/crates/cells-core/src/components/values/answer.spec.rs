@@ -13,6 +13,21 @@ const M: f64 = crate::program::MISSING;
 spec! {
     answer;
 
+    // ANSWERS-1.2, #2982: a value marked isResponse is the answer's one
+    // response, and the singular names it; a function's is its formula.
+    case "a designated value is the singular response, a function by its formula" {
+        doenet r#"<mathInput name="mi" prefill="1"/><number name="n">3</number>
+                  <answer name="a"><award><when>$mi &lt; <math isResponse>$n</math></when></award></answer>
+                  <setup><function name="uf">x^2</function></setup>
+                  <answer name="b"><award><when><function extend="$uf" isResponse/> = <function>x^2</function></when></award></answer>
+                  <number name="cn">$a.currentResponse</number><number name="sn">$a.submittedResponse</number>
+                  <math name="fb">$b.submittedResponse</math>"#;
+        expect { "cn.value" = 3 }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1, "sn.value" = 3, "fb.expr" = "x^2" }
+    }
+
     case "response names the input; a submit checks it" {
         doenet r#"<mathInput name="mi"/><answer name="a" response="$mi">x+1</answer>"#;
         expect { "a.credit" = 0, "a.numSubmissions" = 0 }
@@ -136,6 +151,8 @@ spec! {
         expect { "a.credit" = 0, "b.credit" = 1 }
     }
 
+    // The credit is recorded at the submission (#3009): a live value it
+    // was compared with changing after it changes nothing until the next.
     case "a numeric when compares the submitted value with a live one" {
         doenet r#"<mathInput name="mi"/><numberInput name="n" value="3"/>
                   <answer name="a"><award><when>$mi > $n</when></award></answer>"#;
@@ -144,6 +161,8 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.credit" = 1 }
         request { "n.value" = 7 }
+        expect { "a.credit" = 1 }
+        act("a", "submitAnswer")
         expect { "a.credit" = 0 }
     }
 
