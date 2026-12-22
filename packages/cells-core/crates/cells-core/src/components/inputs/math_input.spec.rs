@@ -10,6 +10,15 @@ spec! {
 
     // Its text and LaTeX are its value, rounded by its display settings,
     // as a math's (#2996).
+    // Its size read as a matrix's (#2996): a tuple is a column.
+    case "numRows and numColumns read its value as a matrix" {
+        doenet r#"<mathInput name="mi" prefill="(1,2)"/>
+                  <number name="r" extend="$mi.numRows"/><number name="c" extend="$mi.numColumns"/>"#;
+        expect { "r.value" = 2, "c.value" = 1 }
+        request { "mi.expr" = "(5,4,3)" }
+        expect { "r.value" = 3, "c.value" = 1 }
+    }
+
     case "text and latex are the value, rounded by the input's settings" {
         doenet r#"<mathInput name="mi" displayDigits="3" prefill="2.4295639461593x"/>
                   <mathInput name="mj" padZeros avoidScientificNotation/>

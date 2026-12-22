@@ -803,7 +803,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "with autoSubmit, answers still draw their check-work buttons",
+        "with autoSubmit, answers still draw their check-work buttons: the answer view sends no prop to hide them",
         "auto submit",
         () => {
             const doenetML = `<document name="doc">
@@ -1038,18 +1038,13 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         shows("#ans_button", "incorrect");
     });
 
-    knownFailure(
-        "#2934",
-        "the cells core refuses the document's automatic name, $_document1 (CORE-REQUESTS row 51)",
-        "the document's automatic name gives its credit",
-        () => {
-            loadPrototype(`
+    it("the document's automatic name gives its credit", () => {
+        loadPrototype(`
   <p>Enter x: <answer name="x">x</answer></p>
   <p>Document credit achieved: <number name="ca" extend="$_document1.creditAchieved" /></p>
   `);
-            cy.get("#ca").should("have.text", "0");
-            cy.get("#x textarea").type("x{enter}", { force: true });
-            cy.get("#ca").should("have.text", "1");
-        },
-    );
+        cy.get("#ca").should("have.text", "0");
+        cy.get("#x textarea").type("x{enter}", { force: true });
+        cy.get("#ca").should("have.text", "1");
+    });
 });

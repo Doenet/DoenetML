@@ -9,10 +9,7 @@ use common::*;
 use cells_core::Document;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+use common::text;
 
 fn warned(doc: &Document, code: &str) -> bool {
     doc.diagnostics().iter().any(|d| d.code == code)

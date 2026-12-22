@@ -4,12 +4,11 @@
 //! value type its cell holds in the loaded document, in a build at every
 //! count from 0 to 4 of every repeat, and in the abstract build.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use cells_core::build::{ScopeId, TemplateSlot, build};
 use cells_core::session::{Counts, MathStore, Session};
-use cells_core::testing::test_utils::{dast_json, repo_root};
+use cells_core::testing::test_utils::{dast_json, golden_paths, repo_root, stem};
 use cells_core::{Compiled, Document, LoadOptions, ValueType};
 
 const COUNTS: std::ops::RangeInclusive<u32> = 0..=4;
@@ -124,9 +123,7 @@ fn build_at(compiled: &Arc<Compiled>, session: &mut Session, c: u32) -> Option<D
 /// (name, DAST bytes) of every document under test.
 fn documents() -> Vec<(String, Vec<u8>)> {
     let root = repo_root();
-    let mut sources = doenet_files(&root.join("crates/cells-bench/golden"));
-    sources.push(root.join("fixtures/sir.doenet"));
-    let mut out: Vec<(String, Vec<u8>)> = sources
+    let mut out: Vec<(String, Vec<u8>)> = golden_paths()
         .iter()
         .map(|p| {
             let src = std::fs::read_to_string(p).unwrap();
@@ -145,19 +142,4 @@ fn documents() -> Vec<(String, Vec<u8>)> {
         out.push((stem(&p), std::fs::read(&p).unwrap()));
     }
     out
-}
-
-fn doenet_files(dir: &Path) -> Vec<std::path::PathBuf> {
-    let mut v: Vec<_> = std::fs::read_dir(dir)
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "doenet"))
-        .collect();
-    v.sort();
-    v
-}
-
-fn stem(p: &Path) -> String {
-    p.file_stem().unwrap().to_string_lossy().into_owned()
 }

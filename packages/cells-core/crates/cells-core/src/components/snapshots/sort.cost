@@ -1,7 +1,7 @@
 numbers in increasing order: cells 44 · essential 0 · constant 44 · instrs 0 · components 9
 an operand from an input moves in the order: cells 28 · essential 1 · constant 18 · instrs 6 · components 9
-a write to a sorted entry is dropped: it would move the entry: cells 32 · essential 4 · constant 25 · instrs 3 · components 7
-a write to a shuffled entry lands on the operand it shows: cells 45 · essential 7 · constant 23 · instrs 13 · components 11
+a write to a sorted entry is dropped: it would move the entry: cells 33 · essential 4 · constant 26 · instrs 3 · components 7
+a write to a shuffled entry lands on the operand it shows: cells 46 · essential 7 · constant 24 · instrs 13 · components 11
 a shuffle holds every operand once, in the order the seed drew: cells 48 · essential 0 · constant 48 · instrs 0 · components 13
 a shuffled value follows its operand, in the place drawn: cells 35 · essential 1 · constant 22 · instrs 10 · components 11
 an invalid type is reported and dropped: cells 22 · essential 0 · constant 22 · instrs 0 · components 5

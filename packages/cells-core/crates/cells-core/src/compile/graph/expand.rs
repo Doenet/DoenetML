@@ -98,10 +98,18 @@ impl<'c> Stamp<'c> {
             }
             // A list prop of one cell an entry (`$s.values`) shows as a
             // list of its entries, as the build places it.
-            (at @ At::Comp(c), Some(prop))
-                if !entries && self.value_list_width(c, prop.sel) == Some(1) =>
+            // So does a point's `xs`, its coordinates as a list (#2989).
+            (at, Some(prop))
+                if !entries
+                    && (prop.sel.is_list_parts()
+                        || matches!(at, At::Comp(c)
+                            if self.value_list_width(c, prop.sel) == Some(1))) =>
             {
-                let live = self.shape(c).live_of(prop.sel);
+                let comp = match &at {
+                    At::Comp(c) => Some(*c),
+                    _ => None,
+                };
+                let live = comp.and_then(|c| self.shape(c).live_of(prop.sel));
                 let (mut targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
                 // A counted list of none is one missing entry, as the build
                 // places it.
@@ -112,7 +120,7 @@ impl<'c> Stamp<'c> {
                     targets.push(Some(missing));
                 }
                 let live = match live {
-                    Some(crate::components::Live::Prop(i)) => Some(self.slot(c, i)),
+                    Some(crate::components::Live::Prop(i)) => comp.map(|c| self.slot(c, i)),
                     // How many of its entries hold a value, as the build
                     // counts them.
                     Some(crate::components::Live::Counted { unsubmitted }) => {
@@ -128,7 +136,7 @@ impl<'c> Stamp<'c> {
                         // A blank until the first submission, as the build
                         // counts it.
                         match (count, unsubmitted) {
-                            (Some(n), Some(pi)) => {
+                            (Some(n), Some(pi)) if let Some(c) = comp => {
                                 let one = self.constant(1.0);
                                 let subs = self.slot(c, pi);
                                 // None yet, the count missing before any.
@@ -199,6 +207,40 @@ impl<'c> Stamp<'c> {
                 if !rows.is_empty() {
                     self.g.made[m as usize].children = rows;
                 }
+            }
+            // A list of points whole (`$pg.vertices`) shows as a list of
+            // its points, as the build places it (#3447).
+            (at @ At::Comp(c), Some(prop))
+                if !entries
+                    && prop.sel == PropSel::At(PropAt::List)
+                    && self.shape(c).lists_points() =>
+            {
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                self.place_point_list(m, t, &targets, &label);
+            }
+            // A table's points whole (a segment's `endpoints`) shows as a
+            // list of them (#3447).
+            (At::Comp(c), Some(prop)) if !entries && prop.sel == PropSel::TableList => {
+                let ty = self.component_type(c);
+                let targets: Vec<Option<GraphNode>> = ty
+                    .table_point_positions()
+                    .iter()
+                    .flatten()
+                    .map(|&pi| Some(self.slot(c, pi as usize)))
+                    .collect();
+                self.place_point_list(m, t, &targets, &label);
+            }
+            // One point of a list of points (`$pg.vertices[2]`) shows as
+            // that point (#3447).
+            (at, Some(prop))
+                if !entries
+                    && matches!(prop.sel, PropSel::At(PropAt::Item(_)))
+                    && (prop.of.lists_points()
+                        || matches!(at, At::Comp(c) if self.shape(c).lists_points())) =>
+            {
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
+                self.place_value(m, Role::ListPoint.ty());
+                self.made_point(m, &targets, &label);
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (at, Some(prop)) if !entries && prop.is_pair() => {
@@ -722,6 +764,45 @@ impl<'c> Stamp<'c> {
 }
 
 impl Stamp<'_> {
+    /// Make `m`, a `$ref` child naming a list of points whole, a
+    /// `<pointList>` of them, each entry's two cells aliasing two of
+    /// `targets`, with rows of its own, as the build makes it.
+    fn place_point_list(
+        &mut self,
+        m: u32,
+        t: TemplateId,
+        targets: &[Option<GraphNode>],
+        label: &[Coord],
+    ) {
+        let ty = Role::PointValues.ty();
+        let shape = crate::components::ListShape::new(ty, None);
+        let n = ty.prop_defs().len() + shape.list_props(targets.len() / 2);
+        self.place_as(m, ty, n);
+        let missing = self.missing();
+        for pi in 0..n {
+            let s = self.slot(Comp::Made(m), pi);
+            self.set(s, Def::Alias(missing));
+        }
+        for (k, pair) in targets.chunks(2).enumerate() {
+            for (j, &target) in pair.iter().enumerate() {
+                if let Some(pi) = shape.list_slot(n, k + 1, j) {
+                    let s = self.slot(Comp::Made(m), pi);
+                    let target = self.or_missing(target);
+                    self.set(s, Def::Alias(target));
+                    self.label(s, target, label);
+                }
+            }
+        }
+        for pi in shape.hide_slots(n) {
+            let s = self.slot(Comp::Made(m), pi);
+            self.set(s, Def::Const(Some(0.0)));
+        }
+        let rows = self.rows_of(Comp::Made(m), t, &[]);
+        if !rows.is_empty() {
+            self.g.made[m as usize].children = rows;
+        }
+    }
+
     /// How many cells an entry of list prop `sel` of `c` is (a list's, a
     /// named sequence's); None for a prop that is no list.
     fn value_list_width(&self, c: Comp, sel: crate::components::PropSel) -> Option<usize> {

@@ -1262,8 +1262,8 @@ expectedFailures:
             - "after step 1 (drag): renders r[1].P: coords"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 1 (drag): renders r[3].P: coords"
-            - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1341,8 +1341,8 @@ expectedFailures:
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 2 (drag): shows"
-            - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1382,8 +1382,8 @@ expectedFailures:
         ref: "#3462"
         reason: "the list entries written are lost at the save-and-reload round trip"
         fails:
-            - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1500,8 +1500,8 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
-            - "after a save and reload: <p>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -1537,8 +1537,8 @@ expectedFailures:
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
-            - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ### repeat.literal-per-iteration: a literal in the template is each iteration's own

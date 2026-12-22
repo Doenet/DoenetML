@@ -5,10 +5,8 @@
 
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+mod common;
+use common::text;
 
 fn unknown(doc: &Document) -> bool {
     doc.diagnostics()

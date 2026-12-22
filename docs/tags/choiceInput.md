@@ -109,7 +109,6 @@ expectedFailures:
         reason: "with nothing chosen, $ci and selectedValue are an empty text, not a blank, and selectedValues and selectedIndices a blank (#3691); inline is not a property (#2995), nor are shuffleOrder and preserveLastChoice (#3690)"
         fails:
             - "after the load: shows"
-            - "after the load: $ci.inline is"
 ```
 
 ### choiceInput.select-multiple: with `selectMultiple` the reader chooses several
@@ -228,13 +227,7 @@ expectedFailures:
         reason: "the extend draws no choices, so nothing can be chosen in it; inline is not a property (#2995); nothing chosen is an empty text (#3722)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$ci.inline"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cb.inline"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc.inline"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$ci.inline"'
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$cb.inline"'
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$cc.inline"'
             - 'after step 2 (choose): Error: no choice of "cb" shows "cat": it shows []'
 ```
 
@@ -256,9 +249,6 @@ expectedFailures:
         reason: "inline is not supported on a choice input or an answer, and is not a property: no error at the inline extend"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<choiceInput name=\"lx\" extend=\"$l\" inline/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ci.inline"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cx.inline"'
 ```
 
 ## The order of the choices
@@ -514,12 +504,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "preselectChoice=\"1\""'
             - 'after the load: no warning at "preSelect=\"true\""'
-    cells:
-        ref: "#3693"
-        reason: "preSelect is an unsupported attribute, and so is preselectChoice (#2995): nothing starts chosen, and no warning"
-        fails:
-            - 'after the load: no warning at "preselectChoice=\"1\""'
-            - 'after the load: no warning at "preSelect=\"true\""'
 ```
 
 ```yaml case
@@ -578,12 +562,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "preselectChoice=\"5\""'
             - 'after step 1 (choose): no warning at "preselectChoice=\"5\""'
-    cells:
-        ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute: an error box, and no warning"
-        fails:
-            - 'after the load: no warning at "preselectChoice=\"5\""'
-            - 'after step 1 (choose): no warning at "preselectChoice=\"5\""'
 ```
 
 ```yaml case
@@ -639,16 +617,6 @@ expectedFailures:
         fails:
             - 'no warning at "preselectChoice=\"1\"'
             - 'no warning at "preSelect"'
-    cells:
-        ref: "#2995"
-        reason: "bindValueTo and preselectChoice are unsupported attributes, and preSelect too (#3693)"
-        fails:
-            - "after the load: shows"
-            - 'no warning at "preselectChoice=\"1\"'
-            - 'no warning at "preSelect"'
-            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"e\" bindValueTo=\"$t\" preselectChoice='
-            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"f\" bindValueTo=\"$t\"><choice '
-            - "after step 1 (choose): shows"
 ```
 
 ```yaml case
@@ -777,21 +745,10 @@ steps:
       expect: { shows: "[Monkey] [  monKey   ] Monkey" }
 expectedFailures:
     cells:
-        ref: "#2995"
-        reason: "bindValueTo is an unsupported attribute: the input is bound to nothing"
+        ref: "#3722"
+        reason: "with nothing chosen, $ci is an empty text, not a blank"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\">'
-            - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\">'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\">'
             - "after step 3 (typeText): shows"
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\">'
-            - "after step 4 (typeText): shows"
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\">'
-            - "after step 5 (reload): shows"
-            - 'after step 5 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\">'
 ```
 
 ```yaml case
@@ -825,18 +782,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#2995"
-        reason: "bindValueTo is an unsupported attribute: the input is bound to nothing"
+        reason: "bindValueTo with selectMultiple is refused: an error in the choice input's place"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" selectMultiple>'
-            - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" selectMultiple>'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" selectMultiple>'
-            - "after step 3 (typeText): shows"
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" selectMultiple>'
-            - "after step 4 (typeText): shows"
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" selectMultiple>'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" selectMultiple>'
+            - 'after step 1 (choose): Error: "ci" is a <_error>'
 ```
 
 ```yaml case
@@ -891,23 +841,13 @@ steps:
               - { ref: $mi, value: y }
 expectedFailures:
     cells:
-        ref: "#2995"
-        reason: "bindValueTo is an unsupported attribute: the input is bound to nothing"
+        ref: "#3693"
+        reason: "a choice holding an <m> has no text and no math, so no math names it, and choosing it writes nothing"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
-            - "after step 1 (choose): $mi is"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
-            - "after step 3 (typeMath): ci shows"
-            - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
-            - "after step 4 (typeMath): ci shows"
-            - "after step 4 (typeMath): p shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
+            - "after step 5 (choose): ci shows"
+            - "after step 5 (choose): p shows"
             - "after step 5 (choose): $mi is"
-            - 'after step 5 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
 ```
 
 ```yaml case
@@ -951,15 +891,9 @@ expectedFailures:
         ref: "#2995"
         reason: "bindValueTo is an unsupported attribute: the input is bound to nothing, and takes the choice"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "bindValueTo=\"$t\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$t\">'
-            - "after step 1 (choose): shows"
             - 'after step 1 (choose): no warning at "bindValueTo=\"$t\""'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$t\">'
-            - "after step 2 (choose): shows"
             - 'after step 2 (choose): no warning at "bindValueTo=\"$t\""'
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$t\">'
 ```
 
 ### choiceInput.write: a value written to a choice input from elsewhere chooses the choice it names
@@ -1183,9 +1117,7 @@ expectedFailures:
         reason: "numChoices, choiceTexts and inline are not properties; values shows only the first chosen (#3691)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$ci.inline"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$ci.inline"'
 ```
 
 ### choiceInput.label-position: `labelPosition` places the label of a dropdown, and is a warning on a list of buttons

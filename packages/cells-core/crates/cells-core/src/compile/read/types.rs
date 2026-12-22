@@ -172,6 +172,32 @@ impl SourceReader<'_> {
         }
     }
 
+    /// The kind of the value response `r` of template `t` records (ADR
+    /// 0098), when it is one: a text a when reads by name as no text is a
+    /// math, as the condition reads it there.
+    fn value_response_kind(&self, ar: &Arenas, t: TemplateId, r: ElemId) -> Option<ValueKind> {
+        let (p, _) = self
+            .settled
+            .value_responses
+            .iter()
+            .filter(|((at, _), _)| *at == t)
+            .flat_map(|(_, made)| made.iter())
+            .find(|&&(_, x)| x == r)?;
+        let mut reads = self
+            .settled
+            .submitted
+            .iter()
+            .filter(|&(&(at, _, _), &x)| at == t && x == r)
+            .map(|(&key, _)| key)
+            .peekable();
+        let read_as_math = reads.peek().is_some()
+            && !reads.any(|(at, scope, m)| self.node_reads_text(at, scope, m));
+        match self.ref_value_kind(ar, t, *p)? {
+            ValueKind::Text if read_as_math => Some(ValueKind::Math),
+            kind => Some(kind),
+        }
+    }
+
     /// The type of reference `p`, planned from template `t`, walked along
     /// its path (ADR 0076 §8).
     pub(in crate::compile) fn ref_type(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Typed {
@@ -319,6 +345,18 @@ impl SourceReader<'_> {
                         Some(Some(ResponseKind::Math(_))) => {
                             Some(PropType::Is(Role::MathValue.ty()))
                         }
+                        // A value it records (ADR 0098), of its value's
+                        // kind: a text a text, as it holds it (#3680).
+                        None => match self.value_response_kind(ar, t, c) {
+                            Some(ValueKind::Text) => Some(PropType::Is(Role::TextValue.ty())),
+                            Some(ValueKind::Boolean) => Some(PropType::Is(Role::BooleanValue.ty())),
+                            Some(ValueKind::Number) => Some(PropType::Is(Role::Value.ty())),
+                            Some(ValueKind::Math) => Some(PropType::Is(Role::MathValue.ty())),
+                            // A point (`$c.center`), which a text can't be
+                            // made from (TYPES-2.1).
+                            Some(ValueKind::Point) => Some(PropType::Is(Role::ListPoint.ty())),
+                            _ => read,
+                        },
                         _ => read,
                     };
                     let Some(mut typed) = typed else {

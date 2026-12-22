@@ -314,7 +314,8 @@ impl<'a> Remap<'a> {
                 | Flow::MathHandle(id, _)
                 | Flow::MathEntry(id)
                 | Flow::MathValue(id)
-                | Flow::SymExpr(id, _) => *id = self.expr(ar, *id),
+                | Flow::SymExpr(id, _)
+                | Flow::MathWritten(id, _) => *id = self.expr(ar, *id),
                 Flow::VecOut(..)
                 | Flow::ValueOf(..)
                 | Flow::HeldOf(..)

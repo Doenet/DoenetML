@@ -1,10 +1,8 @@
 import React from "react";
 import { useDescription } from "./_description";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import {
     AnswerJustSubmittedContext,
@@ -21,6 +19,7 @@ import { defaultHtmlId, IdPrefixContext, suffixedId } from "../utils";
 import { ownLabel } from "./_labeled-input";
 import { useContentT } from "../../i18n";
 import { AnswerResponseButton } from "./_answer-responses";
+import { useCoreAction } from "./_core-action";
 
 type AnswerData = {
     props: {
@@ -45,6 +44,10 @@ type AnswerData = {
         submitLabelNoCorrectness?: string;
         forceFullCheckWorkButton?: boolean;
         forceSmallCheckWorkButton?: boolean;
+        /** False when the document submits each entry itself
+         * (`autoSubmit`): no check-work button then. Shown when a core
+         * doesn't say. */
+        showCheckWork?: boolean;
         /** False when the host hides correctness. */
         showCorrectness?: boolean;
         /** Its own label's text, drawn beside the button it draws itself. */
@@ -182,19 +185,11 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         forceFullCheckWorkButton,
         forceSmallCheckWorkButton,
         showCorrectness = true,
+        showCheckWork = true,
     } = node.data.props;
 
-    const dispatch = useAppDispatch();
-
-    const submitAnswer = React.useCallback(() => {
-        const action: Action = {
-            component: "answer",
-            componentIdx: id,
-            actionName: "submitAnswer",
-            args: {},
-        };
-        return dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, id]);
+    const send = useCoreAction("answer", id);
+    const submitAnswer = React.useCallback(() => send("submitAnswer"), [send]);
     const { pending, submitWithPending } = useSubmitWithPending(submitAnswer);
 
     const toInput = Boolean(delegateCheckWorkToInput);
@@ -228,6 +223,19 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
             <span id={htmlId} style={answerStyle(stacked)}>
                 {inputs}
                 {onServer ? null : responses}
+            </span>
+        );
+    }
+
+    // A document that submits each entry itself (`autoSubmit`) draws no
+    // check-work button, its own or its input's, and Enter in an input
+    // submits nothing more, as in `DoenetViewer`.
+    if (!showCheckWork) {
+        return (
+            <span id={htmlId} style={answerStyle(stacked)}>
+                {inputs}
+                {responses}
+                {description}
             </span>
         );
     }

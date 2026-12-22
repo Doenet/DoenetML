@@ -108,12 +108,6 @@ expect: { shows: "( 1, 2 ) ( 2, 4 )|( 1, 2 ) + 1" }
 name: a number reference in a math is one operand, not added up
 doenetML: <number name="n">3</number><p><math>$n+1</math></p>
 expect: { shows: "3 3 + 1" }
-expectedFailures:
-    cells:
-        ref: "#3471"
-        reason: "a math of numbers is added up, as a number would be"
-        fails:
-            - "after the load: shows"
 ```
 
 ### VALUES-1.5: what is written inside a value component is part of its value
@@ -166,11 +160,6 @@ expectedFailures:
         reason: "the collect walks into the <math> and finds 3 4 7"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3471"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -181,11 +170,6 @@ expectedFailures:
     js:
         ref: "#3219"
         reason: "the collect also finds a math inside the <number>, 6 + 1"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3471"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
 ```
@@ -212,23 +196,12 @@ expectedFailures:
         reason: "the collect finds the number 3 inside the <math>"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3471"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a name inside a value component still works
 doenetML: <math><number name="k">3</number>+1</math><p>$k</p>
 expect: { shows: 3 + 1 3 }
-expectedFailures:
-    cells:
-        ref: "#3471"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -419,6 +392,33 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<list>$r $r4</list>"'
 ```
 
+```yaml case
+name: a math or number written as a math's whole content gives it its rounding, padding and small-as-zero settings; a math beside others, none
+doenetML: |
+    <p><math name="a"><math displayDigits="5">8.5203845251</math></math>|<math extend="$a.value"/>|<math><number displayDigits="5" padZeros>8</number></math>|<math><math displaySmallAsZero="false">0.000000000000000015382487</math></math>|<math><math displayDecimals="4">8.5203845251</math></math></p>
+    <p><math><math displayDigits="5">8.5203845251</math>x+1</math>|<math padZeros="false"><math displayDigits="5" padZeros>8</math></math>|<math displayDecimals="4"><math displayDigits="8">8.5203845251+582342.423835237238</math></math></p>
+expect: { shows: "8.5204|8.5204|8.0000|1.54 10^{-17}|8.5204 8.52 x + 1|8|8.5204 + 582342.4238" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "a math doesn't take the display settings of the one math or number written in it"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a math or number beside others in a math gives it no rounding, padding or small-as-zero setting, and the outer math's setting wins over that of the one math written in it
+doenetML: |
+    <p><math><math displayDigits="5" padZeros>8</math>x+1</math>|<math><number displayDigits="5" padZeros>8</number>x+1</math>|<math><math displaySmallAsZero="false">0.000000000000000015382487</math>x+1</math>|<math><number displaySmallAsZero="false">0.000000000000000015382487</number>x+1</math>|<math><number displayDigits="5">8.5203845251</number>x+1</math>|<math displaySmallAsZero="true"><math displaySmallAsZero="false">0.000000000000000015382487</math></math>|<math displayDigits="8"><math displayDecimals="4">8.5203845251+582342.423835237238</math></math>|<math><math avoidScientificNotation>0.000000000007</math></math></p>
+expect: { shows: "8 x + 1|8 x + 1|0 x + 1|0 x + 1|8.52 x + 1|0|8.5203845 + 582342.42|0.000000000007" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "a math doesn't take the display settings of the one math written in it"
+        fails:
+            - "after the load: shows"
+```
+
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
 
 **Rule.** `hide` applies to what is drawn. A value read inside a `<math>`, `<text>`, `<number>`, an
@@ -515,6 +515,13 @@ it reads).
 name: a text with isLatex is read as LaTeX in a math of format text
 doenetML: <text name="tl" isLatex>\frac{x+1}{2}</text><math format="text">$tl</math>
 expect: { shows: "\\frac{x+1}{2} \\frac{x + 1}{2}" }
+expectedFailures:
+    cells:
+        ref: "#4336"
+        reason: "isLatex is unsupported on a <text>: an error, and the math is ＿"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"tl\" isLatex>\\frac{x+1}{2'
 ```
 
 ```yaml case
@@ -1614,6 +1621,41 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: INTERACTION-2.2
+name: a word beside texts in a boolean is a type mix, and an input bound to it snaps back
+doenetML: <boolean name="b1">can't <text>update</text> <text>me</text></boolean><booleanInput name="bi" bindValueTo="$b1"/>
+expect:
+    shows: "false [false]"
+    diagnostics:
+        - { level: warning, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          shows: "false [false]"
+          diagnostics:
+              - { level: warning, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+expectedFailures:
+    js:
+        ref: "#3540"
+        reason: "no warning: the content is read as a math, with no diagnostic"
+        fails:
+            - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+    cells:
+        ref: "#3540"
+        reason: "a text in the boolean's content is refused (cells-unsupported): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after the load: unexpected error cells-unsupported at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+```
+
+```yaml case
 name: a number written as an expression in a boolean is a type mix
 doenetML: <p><boolean>abs(-2)</boolean>|<boolean>sqrt(4)</boolean>|<boolean>2*3</boolean>|<boolean>not abs(-2)</boolean>|<boolean>abs(-2) and true</boolean></p>
 expect:
@@ -1747,6 +1789,13 @@ steps:
           shows: "[3] false true"
           diagnostics:
               - { level: warning, marks: $mi, code: doenet-w0203 }
+    - do: typeMath
+      name: mi
+      value: "2x"
+      expect:
+          shows: "[2x] false true"
+          diagnostics:
+              - { level: warning, marks: $mi, code: doenet-w0203 }
 expectedFailures:
     js:
         ref: "#3210"
@@ -1849,7 +1898,6 @@ expectedFailures:
         reason: "$n + 0 is read as true, with no warning; a6 shows credit before a submission (#3009) and reads $b = 1 as true (#3539)"
         fails:
             - 'no warning at "$n'
-            - 'no warning at "$b'
             - "after step 9 (submit): shows"
             - "after step 17 (submit): shows"
 ```
@@ -1896,6 +1944,75 @@ expectedFailures:
             - 'no warning at "$b'
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><booleanInput name=\"bi\"/'
             - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
+```
+
+```yaml case
+name: a boolean in a number test, a count, an operator, an interval, a matrix or a function is a type mix
+doenetML: |
+    <setup><boolean name="b">true</boolean><boolean name="f">false</boolean><function name="fn">$b x</function></setup>
+    <p><isNumber>$b</isNumber>|<count>$b $f</count>|<max>$b 3</max>|<mean>$b 3</mean>|<interval>($f, $b)</interval>|<matrix><row>$b $f</row></matrix>|$fn.formula</p>
+expect:
+    shows: 'false|2|\operatorname{max}(＿, 3)|\frac{＿ + 3}{2}|(＿, ＿)|\begin{bmatrix} ＿ & ＿ \end{bmatrix}|＿ x'
+    diagnostics:
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $f, code: doenet-w0203 }
+        - { level: warning, marks: $f, code: doenet-w0203 }
+        - { level: warning, marks: $f, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4317"
+        reason: "an isNumber is true and a max and a mean are NaN, with no warning, as in a count; a function has no formula"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$f"'
+```
+
+```yaml case
+name: an entry of a list of booleans in a math is a type mix, and a math input bound to one changes nothing
+principle: INTERACTION-1.1
+doenetML: <p name="q"><list name="bl" type="boolean">true false true</list></p><p name="p"><math>$bl[1]</math></p><mathInput name="i" bindValueTo="$bl[1]"/><mathInput name="free"/>
+expect:
+    showsOf: [{ name: q, shows: "true, false, true" }, { name: p, shows: ＿ }]
+    diagnostics:
+        - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+        - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+steps:
+    - do: typeMath
+      name: i
+      value: "0"
+      expect:
+          showsOf: [{ name: q, shows: "true, false, true" }]
+          diagnostics:
+              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+    - do: typeMath
+      name: free
+      value: "5"
+      expect:
+          references: [{ ref: $free, value: 5 }]
+          showsOf: [{ name: q, shows: "true, false, true" }]
+          diagnostics:
+              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4317"
+        reason: "no warning at the input, which writes the entry"
+        fails:
+            - 'after the load: no warning at "$bl[1]"'
+            - "after step 1 (typeMath): q shows"
+            - 'after step 1 (typeMath): no warning at "$bl[1]"'
+            - "after step 2 (typeMath): q shows"
+            - 'after step 2 (typeMath): no warning at "$bl[1]"'
+            - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ---
@@ -1974,7 +2091,9 @@ expectedFailures:
 **Rule.** A `<number>` reads what is written in it, and a text it reads, as a `<math>` reads it,
 and takes the numeric value: `1/2` is 0.5 and `pi` is π. There are no other number spellings:
 `0x10` and `0b101` aren't numbers, and `1E3` is a number only with `parseScientificNotation`, as
-in a `<math>`. A value that isn't a number is `NaN` (VALUES-1.1).
+in a `<math>`. A value that isn't a number is `NaN` (VALUES-1.1), with no diagnostic, whether it
+is written in the `<number>` or is a text it reads, as `<number>$t</number>` reads a text or a text
+input `t` holding `xy`.
 
 **Examples.**
 | Written | Result |
@@ -1982,14 +2101,18 @@ in a `<math>`. A value that isn't a number is `NaN` (VALUES-1.1).
 | `<p><number>1/2</number> <number>pi</number></p>` | shows `0.5 3.14` |
 | `<p><number>0x10</number> <number>0b101</number> <number>1E3</number></p>` | shows `NaN NaN NaN` |
 | `<p><number parseScientificNotation>1E3</number></p>` | shows `1000` |
+| `<text name="t">hello</text><p><number>$t</number> <number><text>xy</text></number></p>` | shows `hello NaN NaN`, with no diagnostic |
 
 **Why.** One type, one reading: what a `<number>` holds is the number the same text would be in a
 `<math>`.
 
+**Exceptions.** A `<number>` made from a text by `extend`: REFERENCES-2.2.
+
 **Related.** VALUES-1.1, TYPES-1.1, ATTRIBUTES-1.1.
 
 **Status.** Known violations: #1849 (`<number>` reads JavaScript number literals, so `0x10` is 16
-and `1E3` is 1000, and takes no `parseScientificNotation`).
+and `1E3` is 1000, and takes no `parseScientificNotation`); #4365 (the JavaScript core gives an
+info at a `<number>` reading a text that isn't a number); #4335 (the cells core makes it a blank).
 
 **Cases.**
 
@@ -2003,6 +2126,24 @@ expect: { shows: 0.5 3.14 }
 name: a number reads a text, written in it or a reference, as math does
 doenetML: <text name="t">1/2</text><p><number><text>4/2</text></number> <number>$t</number> <number><text>pi</text></number></p>
 expect: { shows: 1/2 2 0.5 3.14 }
+```
+
+```yaml case
+name: a number reading a text that isn't a number is NaN, with no diagnostic
+doenetML: <text name="t">hello</text><p><number>$t</number> <number><text>xy</text></number></p>
+expect: { shows: hello NaN NaN }
+expectedFailures:
+    js:
+        ref: "#4365"
+        reason: "NaN, with an info i0053 at each <number>"
+        fails:
+            - 'after the load: unexpected info doenet-i0053 at "<number>$t</number>"'
+            - 'after the load: unexpected info doenet-i0053 at "<number><text>xy</text></number>"'
+    cells:
+        ref: "#4335"
+        reason: "a blank, not NaN: hello ＿ ＿"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

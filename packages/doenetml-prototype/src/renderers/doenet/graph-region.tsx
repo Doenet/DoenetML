@@ -29,6 +29,7 @@ export const RegionInGraph: BasicComponent<RegionData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalOutline }) => isPoints(numericalOutline),
         create: (board) => {
             const region: JSG.Curve = board.create("curve", [[], []], {

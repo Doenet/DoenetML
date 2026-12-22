@@ -149,6 +149,13 @@ impl Graph for Cells<'_> {
 
     /// A flag that is a constant and set holds the cell for good, as the
     /// program has it: a given value no input writes among them.
+    fn joint(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op, _) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. })))
+        )
+    }
+
     fn held_always(&self, cell: GraphNode) -> bool {
         self.d
             .flags(cell)
@@ -260,6 +267,12 @@ pub(crate) fn refuse_warnings(
             }
             None => (format!("<{}>", ty.tag()), None),
         };
+        // A choice input's place chosen: what its binding writes
+        // (choiceInput.bind), warned at its `bindValueTo`.
+        let on_index = matches!(
+            ty.response(),
+            Some(crate::components::ResponseKind::Index(i)) if i == pi
+        );
         // Only an input is bound by the author to what it changes (#3178).
         // One held by its own `fixed` or `fixLocation`, written on it or
         // on a container around it, or written `disabled`, takes nothing a
@@ -284,7 +297,7 @@ pub(crate) fn refuse_warnings(
             let on_value = ty
                 .default_prop()
                 .is_some_and(|name| comp.prop_name(pi).as_deref() == Some(name));
-            if ty.response().is_none() || !on_value || own_hold || disabled {
+            if ty.response().is_none() || !(on_value || on_index) || own_hold || disabled {
                 continue;
             }
         }
@@ -323,13 +336,17 @@ pub(crate) fn refuse_warnings(
                         }
                     })
                     .unwrap_or_default();
-                Diagnostic::warning(
+                let mut warning = Diagnostic::warning(
                     "cells-request-lands-nowhere",
                     node,
                     format!(
                         "a change to '{prop}' can never land: what it is bound to, {quoted}reaches only values that are fixed or computed with no way back (a power, a comparison), so a change is undone; to change the value, bind to something that can change, and to only show it, make '{who}' disabled or fixed"
                     ),
-                )
+                );
+                if on_index && node.is_some_and(|n| c.dast.attr_peek(n, "bindValueTo").is_some()) {
+                    warning.attribute = Some("bindValueTo".to_string());
+                }
+                warning
             }
             // Nothing written and nothing dropped: no inverse to report.
             Finding::Unwritable { drops: false } => continue,

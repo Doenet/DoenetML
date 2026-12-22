@@ -15,6 +15,7 @@ import React from "react";
 import { dastNodes } from "@doenet/doenetml-core/dast-nodes";
 import {
     clickedSourcePosition,
+    containsRange,
     hasNavigationModifier,
     mappedPositionForDomId,
     scrollSourceTargetIntoView,
@@ -44,6 +45,91 @@ export function recordSourceNode(
     if (nodes && htmlId && typeof node === "number") {
         nodes.set(htmlId, node);
     }
+}
+
+/** A JSXGraph object drawn on a board: its id and its label's, and what
+ * JSXGraph's own hit test asks of it. */
+type BoardObject = {
+    id?: unknown;
+    label?: { id?: unknown } | null;
+    elType?: string;
+    visProp?: { visible?: unknown };
+    hasPoint?: (x: number, y: number) => boolean;
+    board?: { getMousePosition?: (e: Event) => number[] };
+};
+
+/** What each board draws, by graph element: the element's source node and
+ * the JSXGraph objects it made. */
+const boardObjects = new WeakMap<Element, Map<BoardObject[], number>>();
+
+/**
+ * Note that the JSXGraph `objects` drawn on the board in `box` (its
+ * `containerObj`) were made by the graph element built from source node
+ * `node`, when it was. JSXGraph draws them into the board's shared SVG
+ * with no html id of their own, only `<board id>_<object id>`, so a
+ * Cmd/Ctrl+click on one finds its element here (`DoenetViewer`'s graph
+ * objects report themselves from their `up` handler). Returns what takes
+ * the note out again.
+ */
+export function recordBoardObjectsSource(
+    box: Element | null | undefined,
+    objects: BoardObject[],
+    node: unknown,
+): () => void {
+    if (!box || typeof node !== "number") return () => {};
+    let drawn = boardObjects.get(box);
+    if (!drawn) {
+        drawn = new Map();
+        boardObjects.set(box, drawn);
+    }
+    drawn.set(objects, node);
+    return () => {
+        drawn.delete(objects);
+    };
+}
+
+/** The source node of the graph element whose JSXGraph object (or its
+ * label) was clicked, inside `root`; else undefined. First the object
+ * whose own node the click is on; else, as JSXGraph's hit test takes
+ * a press near a point (`DoenetViewer`'s objects report from their `up`
+ * handler), the one within its reach, a point before the rest. */
+export function clickedBoardObjectNode(
+    event: MouseEvent,
+    root: Element,
+): number | undefined {
+    const target = event.target as Element | null;
+    let box: Element | null = target;
+    while (box && box !== root && !boardObjects.has(box)) {
+        box = box.parentElement;
+    }
+    const drawn = box && box !== root ? boardObjects.get(box) : undefined;
+    if (!box || !drawn) return undefined;
+    const prefix = `${box.id}_`;
+    for (let el = target; el && el !== box; el = el.parentElement) {
+        if (!el.id.startsWith(prefix)) continue;
+        const id = el.id.slice(prefix.length);
+        for (const [objects, node] of drawn) {
+            if (objects.some((o) => o.id === id || o.label?.id === id)) {
+                return node;
+            }
+        }
+    }
+    const entries = [...drawn].reverse();
+    const board = entries.find(([objects]) => objects[0]?.board)?.[0][0]?.board;
+    const at = board?.getMousePosition?.(event);
+    if (!at) return undefined;
+    const hit = (o: BoardObject) =>
+        o.visProp?.visible !== false && o.hasPoint?.(at[0], at[1]) === true;
+    for (const points of [true, false]) {
+        for (const [objects, node] of entries) {
+            if (
+                objects.some((o) => (o.elType === "point") === points && hit(o))
+            ) {
+                return node;
+            }
+        }
+    }
+    return undefined;
 }
 
 const nodeLists = new WeakMap<object, unknown[]>();
@@ -118,11 +204,22 @@ export function useSourceNavigation({
                 nodes,
                 latest.current.nodePosition,
             );
-            const chosen = clickedSourcePosition(
+            let chosen = clickedSourcePosition(
                 event.target as Element,
                 element,
                 (domId) => mappedPositionForDomId(positions, domId),
             );
+            // An object drawn on a board reports its own range, unless the
+            // graph around it wasn't written there to hold it (a copy like
+            // `$g`), as `DoenetViewer`'s `reportGraphElementUp` decides.
+            const objectNode = clickedBoardObjectNode(event, element);
+            const own =
+                objectNode === undefined
+                    ? undefined
+                    : checkedPosition(latest.current.nodePosition(objectNode));
+            if (own && (!chosen || containsRange(chosen, own))) {
+                chosen = own;
+            }
             if (chosen) report(chosen);
         }
         // In the capture phase, as `DocViewer`'s, so a renderer that stops

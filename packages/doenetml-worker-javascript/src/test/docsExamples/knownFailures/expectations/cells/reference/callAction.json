@@ -15,9 +15,8 @@
     },
     "reference/callAction.mdx#a34a4cff1d": {
         "ref": "#2984, #4110, #3013",
-        "reason": "no label property from labelIsName, anchor is an unsupported attribute on a button, and addChildren is refused",
+        "reason": "anchor is an unsupported attribute on a button, and addChildren is refused",
         "fails": [
-            "after the load: $AddPoint.label is",
             "after the load: $AddPoint.anchor is",
             "after the load: unexpected error cells-unsupported-attribute at \"<callAction name=\\\"AddPoint\\\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"AddPoint\\\"",

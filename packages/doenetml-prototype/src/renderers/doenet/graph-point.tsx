@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action, PointPropsInGraph } from "@doenet/doenetml-worker";
+import { PointPropsInGraph } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { numberFromSerializedAst } from "../../utils/math/math-expression-utils";
 import {
     finite,
@@ -24,6 +22,7 @@ import {
     type Sides,
     useRedrawOnBoxChange,
 } from "./jsxgraph/off-graph";
+import { useCoreAction } from "./_core-action";
 
 type PointData = {
     props: GraphLabelProps &
@@ -46,7 +45,7 @@ type PointData = {
  * went (#2921), as in `DoenetViewer`. */
 export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("point", node.data.id);
     const id = node.data.id;
     // Read when the point is clicked, after the props it was made with.
     const latest = React.useRef(node.data.props);
@@ -60,6 +59,7 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
     });
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ x, y }) => x != null && y != null,
         create: (board, _props, resync) => {
             const point: JSG.Point = board.create(
@@ -70,28 +70,16 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
             point.on("drag", () => {
                 const [x, y] = clampToBoard(point.X(), point.Y(), board);
                 if (x !== point.X() || y !== point.Y()) setCoords(point, x, y);
-                const action: Action = {
-                    component: "point",
-                    actionName: "move",
-                    componentIdx: id,
-                    args: { x, y },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("move", { x, y });
             });
             point.on("up", resync);
             onClick(point, () => {
                 if (!latest.current.switchable) {
                     return;
                 }
-                const action: Action = {
-                    component: "point",
-                    actionName: "switchPoint",
-                    componentIdx: id,
-                    args: {},
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("switchPoint");
             });
-            sendClicked(point, dispatch, id, "point", "pointClicked");
+            sendClicked(point, send, "pointClicked");
             return {
                 objects: [point],
                 point,

@@ -121,7 +121,13 @@ impl View {
             // A list or a composite drawn in a span of its own shows what
             // it would splice in: its items, comma-separated where it is
             // a list.
-            let wrapped = is(ty, WRAPPED) && !in_graph && !is_feedback(doc, c);
+            let wrapped =
+                is(ty, WRAPPED) && !in_graph && !is_feedback(doc, c) && author_named(doc, c);
+            // It says what it wraps, which no renderer puts on the page,
+            // so a reader of the view tells it from an author's `<span>`.
+            if wrapped {
+                props.insert("wraps".into(), tag.into());
+            }
             if wrapped && self.is_list(doc, c, c) {
                 self.list_items(&mut r, c, &mut children, c);
             } else {
@@ -436,6 +442,7 @@ impl View {
         // A list or a composite in text is a span of its own (#4042).
         if is(ty, WRAPPED)
             && !feedback
+            && author_named(doc, k)
             && wraps_in(doc, owner)
             && let Some(id) = self.id_of(k)
         {
@@ -847,6 +854,17 @@ fn lead_props(r: &mut Reader<'_>, c: CompIdx, props: &mut Props) {
     for (key, value) in super::layout::list_item_lead(doc, c) {
         props.entry(key.to_string()).or_insert(value);
     }
+}
+
+/// Whether the author named `c` (`name="..."` as written): a list or a
+/// composite is a span of its own only then, which gives a reference its
+/// anchor; an unnamed one stands as its children (the user's decision on
+/// #4042, 18:17).
+fn author_named(doc: &Document, c: CompIdx) -> bool {
+    doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE
+        && doc
+            .attr_text(c, "name")
+            .is_some_and(|n| !n.trim().is_empty())
 }
 
 /// Whether a list or a composite shown in `owner`'s element is a span of

@@ -492,3 +492,118 @@ fn a_list_entry_considered_as_a_response_is_recorded() {
         assert_eq!(doc.value(a, "numSubmittedResponses"), Some(1.0), "{a}");
     }
 }
+
+/// A response read from its answer, by reference or in a math made from
+/// it, shows the digits the answer's `displayDigitsForResponses` asks, 10
+/// without it (#2991).
+#[test]
+fn a_response_shows_the_digits_its_answer_asks() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<answer name="d"><mathInput name="md"/>1.23456789</answer>
+        <answer name="s" displayDigitsForResponses="3"><mathInput name="ms"/>1.23456789</answer>
+        <p name="p"><math extend="$d.currentResponse"/> | <math extend="$s.currentResponse"/> $s.submittedResponse</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    common::type_into(&mut doc, "md", "1.23456789");
+    common::type_into(&mut doc, "ms", "1.23456789");
+    let s = doc.resolve_path("s").unwrap();
+    doc.submit(s);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1.23456789 | 1.23 1.23");
+}
+
+/// The response of an answer recording a choice input of its own that
+/// selects one is the choice's text, blank until one is chosen and
+/// submitted: what a reference shows, and what a `<text>` made from it
+/// holds (a text, never the place chosen, a number).
+#[test]
+fn a_choice_answers_response_is_the_choice_text() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="ci"><choice credit="1">dog</choice><choice>cat</choice></choiceInput></answer>
+        <p name="p"><text extend="$a.submittedResponse"/>|<text extend="$a.currentResponse"/>|$a.submittedResponse</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿|＿|＿");
+    let cell = doc.cell("ci", "selectedIndex").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 2.0 }]);
+    assert_eq!(doc.rendered_text(p), "＿|cat|＿");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat|cat|cat");
+}
+
+/// A response of an answer is held, and typed, as what it records (ADR
+/// 0132): an outside input's text, a choice's text and a recorded value
+/// a `<text>` can be made from; a point it records can't make one
+/// (TYPES-2.1).
+#[test]
+fn a_response_is_typed_as_what_it_records() {
+    let mut doc = load(
+        r#"<textInput name="ti"/><choiceInput name="ci"><choice>dog</choice><choice>cat</choice></choiceInput>
+        <text name="t0">q</text>
+        <answer name="a1"><award><when>$ti = dog</when></award></answer>
+        <answer name="a2"><award><when>$ci = cat</when></award></answer>
+        <answer name="a3"><award><when>true</when></award><considerAsResponses>$t0</considerAsResponses></answer>
+        <p name="p"><text extend="$a1.submittedResponse"/>|<text extend="$a2.submittedResponse"/>|<text extend="$a3.submittedResponse"/></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let ti = doc.resolve_path("ti").unwrap();
+    let id = doc.typed_text("dog");
+    doc.act(ti, "updateImmediateValue", &[id]);
+    doc.act(ti, "updateValue", &[]);
+    let cell = doc.cell("ci", "selectedIndex").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 2.0 }]);
+    for a in ["a1", "a2", "a3"] {
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+    }
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "dog|cat|q");
+    let doc = load(
+        r#"<circle name="c"/><answer name="a"><award><when>$c.center = (0,0)</when></award></answer>
+        <p><text extend="$a.currentResponse"/></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0065"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// The response of an answer whose one input is a choice input that
+/// selects several is the chosen choices' texts, joined by commas: blank
+/// before the first submission, the current ones as chosen (#3762).
+#[test]
+fn a_select_multiple_answers_response_is_the_chosen_texts() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></choiceInput></answer>
+        <p name="p">$a.currentResponse|$a.submittedResponse|$a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "|＿|0");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat, monkey|cat, monkey|0");
+    doc.act(ci, "updateSelectedIndices", &[1.0, 2.0]);
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat, dog|cat, dog|1");
+}

@@ -169,6 +169,7 @@ component_types! {
     Number => values::number::DEFINITION,
     NumberInput => inputs::number_input::DEFINITION,
     Slider => inputs::slider::DEFINITION,
+    ItemSlider => inputs::item_slider::DEFINITION,
     RepeatForSequence => structure::repeat_for_sequence::DEFINITION,
     Collect => structure::collect::DEFINITION,
     BooleanInput => inputs::boolean_input::DEFINITION,
@@ -211,7 +212,7 @@ component_types! {
     Title => containers::title::DEFINITION,
     Ref => containers::reference::DEFINITION,
     List => containers::check_work::block::TAGS["ul"],
-    ListItem => containers::check_work::block::TAGS["li"],
+    ListItem => containers::check_work::list_item::TAGS["li"],
     InlineMath => containers::inline_math::DEFINITION,
     DisplayMath => containers::display_math::DEFINITION,
     MathRow => containers::math_row::DEFINITION,
@@ -1058,7 +1059,13 @@ impl ComponentType {
             return None;
         }
         if let Some(parts) = self.combined_prop(name) {
-            return Some(self.parts_sel(parts));
+            // A combined prop typed as a list is read as a list of its
+            // parts (a point's `xs`, #2989).
+            let mut sel = self.parts_sel(parts);
+            if let PropSel::Parts { list, .. } = &mut sel {
+                *list = matches!(self.prop_type(name), Some(PropType::ListOf(_)));
+            }
+            return Some(sel);
         }
         if let Some(at) = self.prop_at(name) {
             return Some(PropSel::At(at));
@@ -1082,6 +1089,7 @@ impl ComponentType {
         PropSel::Parts {
             idx,
             len: parts.len() as u8,
+            list: false,
         }
     }
 
@@ -1143,8 +1151,13 @@ impl ComponentType {
             PropSel::Derived { op, .. } => derived::DERIVED[op as usize].name.into(),
             PropSel::At(PropAt::Sequence(i)) => self.shape().sequence_name(i).unwrap_or("").into(),
             PropSel::Parts { .. } => {
-                let named = |parts: &[&str]| self.parts_sel(parts) == sel;
-                if let Some((name, _)) = self.def().combined_props.iter().find(|(_, p)| named(p)) {
+                let named = |parts: &[&str]| self.parts_sel(parts).parts() == sel.parts();
+                if let Some((name, _)) = self
+                    .def()
+                    .combined_props
+                    .iter()
+                    .find(|(name, p)| named(p) && self.resolve_prop(name) == Some(sel))
+                {
                     return (*name).into();
                 }
                 match self
@@ -1631,7 +1644,10 @@ impl ComponentType {
     /// a reference to it is its value (REFERENCES-1.3).
     pub fn is_input(self) -> bool {
         self.response().is_some()
-            || matches!(self, ComponentType::NumberInput | ComponentType::Slider)
+            || matches!(
+                self,
+                ComponentType::NumberInput | ComponentType::Slider | ComponentType::ItemSlider
+            )
     }
 
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).
@@ -2151,11 +2167,30 @@ mod tests {
         // #2984) one more.
         // `shows_correctness` reads whether an element writing no
         // `showCorrectness` shows it, a matching's item feedback (#3349).
+        // `ref_list_parts` says a reference names a point's `xs`, which an
+        // `<updateValue>` writes as the point (#2989).
         // `object_refs` reads a constraint's objects through a `<group>`
         // (PLACEMENT-1.2).
         // `element_refs` was dropped again (object_refs replaced it,
         // 852498180).
-        const PLAN_CTX_METHODS: usize = 102;
+        // `rendered_text` is a `<p>`'s or an `<li>`'s content as it shows
+        // in text (#3837). `ref_written_tag` and `ref_written_text` read the
+        // tag and the heading flags written on a ref's target (#4150).
+        // `error_at_member`: a point's constraint it can't plan is an
+        // error at the constraint, and the point is made without it
+        // (#4240).
+        // `warn_at_member` marks a constraint's own warning at it
+        // (`doenet-w0222` at a `<constrainToAngles>`, #2962).
+        // `warn_at_child_attribute` marks a child's attribute, a choice's
+        // ignored `preSelect` (choiceInput.preselect).
+        // `extend_input_in` finds an input in a referent's choice, which
+        // an inline extend can't show (choiceInput.inline), and
+        // `extend_attr_text` the `inline` its referent writes.
+        // `notation_latex` is math notation's LaTeX, an `<m>`'s and an
+        // `<md>`'s `latex` (#4266).
+        // `answer_list_entry`: a choice input that selects several reads
+        // each place its answer submitted, its response's texts (#3762).
+        const PLAN_CTX_METHODS: usize = 113;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

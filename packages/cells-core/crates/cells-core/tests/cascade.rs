@@ -319,3 +319,27 @@ fn a_step_in_an_inactive_case_holds_nothing_back() {
     assert_eq!(revealed(&doc, "z"), Revealed::Heading);
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A revealed step's message, which the cascade hides though no `hide`
+/// does, is not the step's lead: what follows it is (CORE-REQUESTS row
+/// 58).
+#[test]
+fn a_revealed_steps_hidden_message_does_not_lead() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<problems name="problems"><cascade name="cascade">
+          <problem name="problem1"><cascadeMessage name="msg1">Finish the previous problem first</cascadeMessage>
+            <answer name="ans1"><choiceInput name="ci1"><label>L</label><choice credit="1">A</choice><choice>B</choice></choiceInput></answer></problem>
+          <problem name="problem2"><cascadeMessage name="msg2">Finish the previous problem first</cascadeMessage><p name="lead2">Later step</p></problem>
+        </cascade></problems>"#,
+    )
+    .unwrap();
+    let lead = |name: &str| {
+        let c = doc.resolve_path(name).unwrap();
+        match doc.first_visible_child(c) {
+            Some(cells_core::LeadChild::Component(k)) => doc.name(k).map(str::to_string),
+            other => Some(format!("{other:?}")),
+        }
+    };
+    assert_eq!(lead("problem1").as_deref(), Some("ans1"));
+    assert_eq!(lead("problem2").as_deref(), Some("msg2"));
+}

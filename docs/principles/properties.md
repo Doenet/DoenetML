@@ -82,14 +82,6 @@ expectedFailures:
 name: a property of several values is one list
 doenetML: <point name="P">(1,2)</point><p>$P.xs</p><p>$P.xs[2]</p>
 expect: { shows: "(1, 2) 1, 2 2" }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §6.3"
-        reason: "$P.xs names nothing (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ```yaml case
@@ -115,8 +107,6 @@ expectedFailures:
         reason: "a slider has no items property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
 ```
 
 ```yaml case
@@ -136,7 +126,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.numItems"'
 ```
 
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
@@ -350,6 +339,60 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
 ```
 
+```yaml case
+name: a change to an entry of a math reaches the input the math reads, a tuple or a vector
+principle: INTERACTION-1.2
+doenetML: <mathInput name="m" prefill="(a,b,c)"/><math name="m2">$m</math><mathInput name="i" bindValueTo="$m2.z"/><p name="p">$m; $m2.z</p>
+expect: { showsOf: [{ name: p, shows: "(a, b, c); c" }] }
+steps:
+    - { do: typeMath, name: i, value: "f", expect: { showsOf: [{ name: p, shows: "(a, b, f); f" }] } }
+    - do: typeMath
+      name: m
+      value: '\langle a,b,c\rangle'
+      expect: { showsOf: [{ name: p, shows: '\langle a, b, c \rangle; c' }] }
+    - do: typeMath
+      name: i
+      value: "g"
+      expect: { showsOf: [{ name: p, shows: '\langle a, b, g \rangle; g' }] }
+```
+
+```yaml case
+name: an input bound to the fourth entry of a math, by its entry name, or to an extend of an entry, changes that entry
+principle: PROPERTIES-1.5
+doenetML: <p name="p"><math name="m">(a,b,c,d)</math></p><math name="e" extend="$m[1]"/><mathInput name="i4" bindValueTo="$m.x4"/><mathInput name="i1" bindValueTo="$e"/>
+expect:
+    showsOf: [{ name: p, shows: "(a, b, c, d)" }]
+    diagnostics: [{ level: warning, marks: $m.x4 }]
+steps:
+    - do: typeMath
+      name: i4
+      value: "q"
+      expect:
+          showsOf: [{ name: p, shows: "(a, b, c, q)" }]
+          diagnostics: [{ level: warning, marks: $m.x4 }]
+    - do: typeMath
+      name: i1
+      value: "r"
+      expect:
+          showsOf: [{ name: p, shows: "(r, b, c, q)" }]
+          diagnostics: [{ level: warning, marks: $m.x4 }]
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "an entry name is read with no warning"
+        fails:
+            - 'after the load: no warning at "$m.x4"'
+            - 'after step 1 (typeMath): no warning at "$m.x4"'
+            - 'after step 2 (typeMath): no warning at "$m.x4"'
+    cells:
+        ref: "#3448"
+        reason: "an entry name is read with no warning"
+        fails:
+            - 'after the load: no warning at "$m.x4"'
+            - 'after step 1 (typeMath): no warning at "$m.x4"'
+            - 'after step 2 (typeMath): no warning at "$m.x4"'
+```
+
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
 
 **Rule.** Each step after a property reads a property of the value the reference has reached:
@@ -523,14 +566,6 @@ expect:
         - { ref: "$P.xs[1]", value: 2 }
         - { ref: "$P[1]", value: 2 }
         - { ref: $P.x, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: an error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: $P.xs[1] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ```yaml case
@@ -541,13 +576,6 @@ expect:
     shows: "[graph] (3, 4)"
     references:
         - { ref: "$g.vertices[3]", value: "(5,0)" }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "an indexed vertex is its first coordinate: 3, and 5"
-        fails:
-            - "after the load: shows"
-            - 'after the load: $g.vertices[3] is'
 ```
 
 ```yaml case
@@ -579,6 +607,29 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$P.x1"'
             - 'after the load: no warning at "$P.x2"'
+```
+
+```yaml case
+name: a math's entry name is still read, with a warning
+doenetML: <setup><math name="m">(a,b,c,d)</math></setup><p>$m.x1 $m.x4</p>
+expect:
+    shows: "a d"
+    diagnostics:
+        - { level: warning, marks: $m.x1 }
+        - { level: warning, marks: $m.x4 }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$m.x1"'
+            - 'after the load: no warning at "$m.x4"'
+    cells:
+        ref: "#3448"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$m.x1"'
+            - 'after the load: no warning at "$m.x4"'
 ```
 
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value

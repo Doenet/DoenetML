@@ -193,8 +193,6 @@ premise.text                       #3349
 *.extremumValues                   #2866
 *.f                                #2866
 *.feedbackCodes                    #2866
-*.figureEnumeration                #2866
-*.figureName                       #2866
 *.fillStyleDescription             #2866
 *.fixedColumnsLeft                 #2866
 *.fixedRowsTop                     #2866
@@ -217,7 +215,6 @@ premise.text                       #3349
 *.hideOffGraphIndicator            #2866
 *.includeErrorInNumberExponents    #2866
 *.includeGridlines                 #2866
-*.inline                           #2866
 *.inRadius                         #2866
 *.isNumber                         #2866
 *.isNumeric                        #2866
@@ -300,8 +297,6 @@ premise.text                       #3349
 *.submitLabel                      #2866
 *.submittedResponse                #2866
 *.symbolicEquality                 #2866
-*.tableEnumeration                 #2866
-*.tableName                        #2866
 *.textColor                        #2866
 *.textStyleDescription             #2866
 *.time                             #2866
@@ -605,7 +600,6 @@ chart.yMax                         #2866
 chart.yMin                         #2866
 choice.math                        #2866
 choice.styleNumber                 #2866
-choiceInput@bindValueTo            #2866
 choiceInput.styleNumber            #2866
 choiceInput.values                 #2866
 circle@flipFunction                #2866
@@ -1020,7 +1014,6 @@ footnote.styleNumber               #2866
 footnote.text                      #2866
 fractionInput@format               #2866
 fractionInput@functionSymbols      #2866
-fractionInput@minComponentWidth    #2866
 fractionInput@parseScientificNotation #2866
 fractionInput@splitSymbols         #2866
 fractionInput.avoidScientificNotation #2866
@@ -1201,7 +1194,6 @@ legend@applyStyleToLabel           #2866
 legend@boxed                       #2866
 legend.styleNumber                 #2866
 li.styleNumber                     #2866
-li.text                            #2866
 line@draggable                     #2866
 line.avoidScientificNotation       #2866
 line.displayDecimals               #2866
@@ -1218,7 +1210,6 @@ lineSegment.avoidScientificNotation #2866
 lineSegment.displayDecimals        #2866
 lineSegment.displayDigits          #2866
 lineSegment.displaySmallAsZero     #2866
-lineSegment.numDimensions          #2866
 lineSegment.padZeros               #2866
 lineSegment.styleNumber            #2866
 list@functionSymbols               #2866
@@ -1232,10 +1223,8 @@ lq.text                            #2866
 lsq.styleNumber                    #2866
 lsq.text                           #2866
 m.draggable                        #2866
-m.latex                            #2866
 m.math                             #2866
 m.styleNumber                      #2866
-m.text                             #2866
 matchesPattern.styleNumber         #2866
 matchesPattern.text                #2866
 math.draggable                     #2866
@@ -1250,8 +1239,6 @@ mathInput@format                   #2866
 mathInput@positionFromAnchor       #2866
 mathInput.draggable                #2866
 mathInput.matrixSize               #2866
-mathInput.numColumns               #2866
-mathInput.numRows                  #2866
 mathInput.prefill                  #2866
 mathInput.rows                     #2866
 mathInput.styleNumber              #2866
@@ -1310,20 +1297,14 @@ max.unordered                      #2866
 max.x                              #2866
 max.y                              #2866
 md.draggable                       #2866
-md.latex                           #2866
 md.styleNumber                     #2866
-md.text                            #2866
 mdash.styleNumber                  #2866
 mdash.text                         #2866
 mdn.draggable                      #2866
-mdn.latex                          #2866
 mdn.styleNumber                    #2866
-mdn.text                           #2866
 me.draggable                       #2866
-me.latex                           #2866
 me.math                            #2866
 me.styleNumber                     #2866
-me.text                            #2866
 mean@assumptions                   #2866
 mean@createIntervals               #2866
 mean@createVectors                 #2866
@@ -1365,10 +1346,8 @@ median.unordered                   #2866
 median.x                           #2866
 median.y                           #2866
 men.draggable                      #2866
-men.latex                          #2866
 men.math                           #2866
 men.styleNumber                    #2866
-men.text                           #2866
 min@assumptions                    #2866
 min@createIntervals                #2866
 min@createVectors                  #2866
@@ -1414,10 +1393,8 @@ mrow@anchor                        #2866
 mrow@draggable                     #2866
 mrow@positionFromAnchor            #2866
 mrow.draggable                     #2866
-mrow.latex                         #2866
 mrow.math                          #2866
 mrow.styleNumber                   #2866
-mrow.text                          #2866
 nbsp.styleNumber                   #2866
 nbsp.text                          #2866
 ndash.styleNumber                  #2866
@@ -1442,7 +1419,6 @@ or.text                            #2866
 orbitalDiagram.styleNumber         #2866
 orbitalDiagramInput.styleNumber    #2866
 p.styleNumber                      #2866
-p.text                             #2866
 page.asList                        #2866
 page.styleNumber                   #2866
 paginator.styleNumber              #2866
@@ -1815,18 +1791,8 @@ sign.text                          #2866
 sign.unordered                     #2866
 sign.x                             #2866
 sign.y                             #2866
-slider@height                      #2866
 slider@type                        #2866
-slider@width                       #2866
-slider.avoidScientificNotation     #2866
-slider.displayDecimals             #2866
-slider.displayDigits               #2866
-slider.displaySmallAsZero          #2866
-slider.height                      #2866
-slider.numItems                    #2866
-slider.padZeros                    #2866
 slider.styleNumber                 #2866
-slider.width                       #2866
 slopeField.styleNumber             #2866
 slopeField.xOffset                 #2866
 slopeField.yOffset                 #2866
@@ -1947,7 +1913,6 @@ sum.x                              #2866
 sum.y                              #2866
 summaryStatistics.styleNumber      #2866
 table.styleNumber                  #2866
-table.title                        #2866
 tabular.height                     #2866
 tabular.styleNumber                #2866
 tabular.width                      #2866
@@ -1971,7 +1936,6 @@ text.draggable                     #2866
 text.styleNumber                   #2866
 textInput@anchor                   #2866
 textInput@draggable                #2866
-textInput@forAnswer                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
 textInput.prefill                  #2866

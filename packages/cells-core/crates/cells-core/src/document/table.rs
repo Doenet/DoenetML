@@ -52,6 +52,11 @@ pub struct ComponentTable {
     /// in what the copy does not write, as the current core's prop copies
     /// shadow their owner's (ADR 0107).
     pub settings_from: std::collections::HashMap<CompIdx, CompIdx>,
+    /// Each copy of an answer's response (`$a.submittedResponse`,
+    /// `<math extend="$a.currentResponses.mi"/>`), with the answer, or the
+    /// `response` it records, whose `displayDigitsForResponses` it shows
+    /// its digits by where nothing nearer writes them (#2991).
+    pub response_digits: std::collections::HashMap<CompIdx, CompIdx>,
 }
 
 impl ComponentTable {
@@ -207,6 +212,7 @@ impl ComponentTable {
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
+            + self.response_digits.capacity() * 8
     }
 }
 
@@ -366,6 +372,23 @@ impl Built {
         points && matches!(component_type.prop_at(prop), Some(PropAt::Item(_)))
     }
 
+    /// Whether prop `prop` of `comp` is a point's or a vector's own
+    /// coordinates, as many as it has (`coords`, `head`, `displacement`,
+    /// #2989), which a write of a point in the plane moves.
+    pub fn is_coords_prop(&self, comp: CompIdx, prop: &str) -> bool {
+        let component_type = self.component_type(comp);
+        component_type.combined_prop(prop).is_some_and(|parts| {
+            parts.len() == crate::limits::MAX_POINT_DIMS
+                && !component_type
+                    .resolve_prop(prop)
+                    .is_some_and(|sel| sel.is_list_parts())
+                && matches!(
+                    component_type.text_kind(),
+                    Some(crate::components::TextKind::Coords(..))
+                )
+        })
+    }
+
     /// The name of item `k` (1-based) of list prop `prop` of `comp`
     /// (`vertex2` of `vertices`), when it has one: how the core API writes
     /// one item of a list (`PropChange.index`, ADR 0120).
@@ -522,6 +545,21 @@ impl Document {
         } else {
             self.text_of(v).unwrap_or_default().to_string()
         }
+    }
+
+    /// The math cell component `c` shows, of its prop `expr` (port
+    /// index): that cell where it holds an expression, else, for a math
+    /// lowered to numbers, its text as written with its leaves' values in
+    /// it (`written`, #3471); none where it shows its number.
+    pub(crate) fn shown_expr(&self, c: CompIdx, expr: usize) -> Option<CellIdx> {
+        let cells = self.comp_cells(c);
+        let held = |pi: usize| {
+            cells
+                .get(pi)
+                .copied()
+                .filter(|cell| !self.cells[cell.index()].is_nan())
+        };
+        held(expr).or_else(|| held(self.component_type(c).prop_index("written")?))
     }
 
     /// The text a component shows, as the current core's `text` state
@@ -688,10 +726,8 @@ impl Document {
             }
             Some(TextKind::Math(expr, pi)) if self.has_display_settings(c) => {
                 let (display, _) = self.display_settings(c);
-                match cells.get(expr) {
-                    Some(&e) if !self.cells[e.index()].is_nan() => {
-                        out.push_str(&self.display_text(e, &display))
-                    }
+                match self.shown_expr(c, expr) {
+                    Some(e) => out.push_str(&self.display_text(e, &display)),
                     _ => {
                         let v = value(pi).unwrap_or(f64::NAN);
                         if crate::program::is_missing(v) {
@@ -714,9 +750,9 @@ impl Document {
                     out.push_str(&self.held_display_text(cell, &self.display_settings(c).0));
                 }
             }
-            Some(TextKind::Math(expr, pi)) => match cells.get(expr) {
-                Some(&e) if !self.cells[e.index()].is_nan() => out.push_str(&self.math_text(e)),
-                _ => out.push_str(&format_number(value(pi).unwrap_or(f64::NAN))),
+            Some(TextKind::Math(expr, pi)) => match self.shown_expr(c, expr) {
+                Some(e) => out.push_str(&self.math_text(e)),
+                None => out.push_str(&format_number(value(pi).unwrap_or(f64::NAN))),
             },
             // Rounded by its settings, as a math value (ADR 0071): a
             // point's or a vector's coordinates (ADR 0107).

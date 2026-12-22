@@ -2,7 +2,7 @@
 #![allow(dead_code)]
 
 use cells_core::testing::reference;
-use cells_core::{Document, PointRequest, Request, TickOutcome};
+use cells_core::{CellIdx, Document, PointRequest, Request, TickOutcome};
 
 pub fn req(doc: &Document, name: &str, prop: &str, value: f64) -> Request {
     Request {
@@ -81,4 +81,18 @@ pub fn move_point(doc: &mut Document, name: &str, x: f64, y: f64) {
     let t = doc.request(&[req(doc, name, "x", x), req(doc, name, "y", y)]);
     assert!(t.dropped.is_empty(), "dropped {:?}", t.dropped);
     assert_eq!(reference::check(doc), None);
+}
+
+/// What component `name` shows, as text.
+pub fn text(doc: &Document, name: &str) -> String {
+    doc.rendered_text(doc.resolve_path(name).unwrap())
+}
+
+/// The cells of `name.prop`, one per entry of a list prop.
+pub fn cells(doc: &Document, name: &str, prop: &str) -> Vec<CellIdx> {
+    let c = doc
+        .resolve_path(name)
+        .unwrap_or_else(|| panic!("no {name}"));
+    doc.prop_cells(c, prop)
+        .unwrap_or_else(|| panic!("no {name}.{prop}"))
 }
