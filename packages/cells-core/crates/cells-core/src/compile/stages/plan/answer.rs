@@ -37,6 +37,34 @@ const MAX_FEEDBACK_AWARDS: usize = 40;
 /// Planning, `<answer>`: its response, awards and credit. Reads the record and
 /// what outlining settled, never another element's plan (ADR 0029).
 impl<'a> Planning<'a> {
+    /// What a bare reference to answer `e` reads as (#4016): its submitted
+    /// response, a text, a boolean or a math by the answer's kind, as the
+    /// type pass types its `submitted`; refused for an answer of several
+    /// responses (`doenet-e0102`). A choice answer's submitted response is
+    /// the place chosen, not its text: none, and `$a` stays a copy.
+    pub(super) fn plan_answer_reads_as(&mut self, t: TemplateId, e: ElemId) {
+        let el = self.rd.own_row(t, e).node;
+        let children = self.rd.elem_children(t, e);
+        let responses = self.rd.answer_responses_of(t, e).len();
+        let choice = children.iter().any(|&k| {
+            let ty = self.rd.owned_row(t, e, k).component_type;
+            matches!(ty.response(), Some(ResponseKind::Index(_)))
+                || ty.plays(Role::ImplicitChoiceInput)
+        });
+        let reads_as = if matches!(self.rd.answer_is_text(t, e, el), Ok(true)) {
+            Some(Role::TextValue.ty())
+        } else if self.rd.answer_is_boolean(t, e, el) {
+            Some(Role::BooleanValue.ty())
+        } else if choice {
+            None
+        } else {
+            Some(Role::MathValue.ty())
+        };
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.reads_as = reads_as;
+        plan.several_responses = responses > 1;
+    }
+
     pub(super) fn plan_answer(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let d = self.rd.dast;
         let Elem {

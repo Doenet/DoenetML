@@ -255,14 +255,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] x" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $a is a copy of the answer, not its response"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
