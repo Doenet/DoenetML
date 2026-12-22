@@ -4,7 +4,7 @@
  * read as the prototype's `.doenet-document`. A case that fails for a
  * recorded reason is a known failure naming its issue.
  */
-import { knownFailure } from "./prototype";
+import { loadPrototype } from "./prototype";
 import { getDiagnosticsByType } from "../../support/diagnostics";
 
 describe(
@@ -20,12 +20,6 @@ describe(
             cy.visit("/");
             cy.injectAxe();
         });
-
-        function postDoenetML(doenetML) {
-            cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, doenetML }, "*");
-            });
-        }
 
         function postDoenetMLDarkMode(doenetML, settleSelector) {
             cy.window().then((win) => {
@@ -110,7 +104,7 @@ describe(
         }
 
         it("passes accessibility checks for sufficient text contrast", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="31" textColor="#111111" />
 <p name="p1" styleNumber="31">Readable contrast text</p>
 `);
@@ -123,7 +117,7 @@ describe(
         });
 
         it("fails accessibility checks for insufficient text contrast", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="32" textColor="#ff9900" />
 <p name="p2" styleNumber="32">Low contrast text</p>
 `);
@@ -139,7 +133,7 @@ describe(
         });
 
         it("renders graph styles with sufficient contrast without level 1 accessibility issues", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="33" lineColor="#111111" markerColor="#111111" lineOpacity="1" markerOpacity="1" />
 <graph name="g1">
     <shortDescription>High contrast graph</shortDescription>
@@ -156,7 +150,7 @@ describe(
         });
 
         it("reports a level 1 accessibility issue for insufficient graphical contrast", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="34" lineColor="#000000" markerColor="#000000" lineOpacity="0.2" markerOpacity="0.2" />
 <graph name="g2">
     <shortDescription>Low contrast graph</shortDescription>
@@ -176,7 +170,7 @@ describe(
         });
 
         it("text near 4.5:1 above threshold passes scanner", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="35" textColor="#767676" />
 <p name="tpass" styleNumber="35">Text should pass near 4.5:1</p>
 `);
@@ -189,7 +183,7 @@ describe(
         });
 
         it("text near 4.5:1 below threshold fails scanner", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="36" textColor="#777777" />
 <p name="tfail" styleNumber="36">Text should fail near 4.5:1</p>
 `);
@@ -205,7 +199,7 @@ describe(
         });
 
         it("line near 3:1 above threshold passes scanner", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="37" lineColor="#949494" lineOpacity="1" />
 <graph name="gLineBoundary">
     <shortDescription>Line boundary contrast checks</shortDescription>
@@ -221,7 +215,7 @@ describe(
         });
 
         it("line near 3:1 below threshold fails scanner", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="38" lineColor="#959595" lineOpacity="1" />
 <graph name="gLineBoundaryFail">
     <shortDescription>Line boundary fail contrast check</shortDescription>
@@ -240,7 +234,7 @@ describe(
         });
 
         it("point near 3:1 above threshold passes scanner", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="39" markerColor="#949494" markerOpacity="1" />
 <graph name="gPointBoundary">
     <shortDescription>Point boundary contrast checks</shortDescription>
@@ -256,7 +250,7 @@ describe(
         });
 
         it("point near 3:1 below threshold fails scanner", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="40" markerColor="#959595" markerOpacity="1" />
 <graph name="gPointBoundaryFail">
     <shortDescription>Point boundary fail contrast check</shortDescription>
@@ -275,7 +269,7 @@ describe(
         });
 
         it("line opacity near 3:1 above threshold passes scanner", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="41" lineColor="#000000" lineOpacity="0.418" />
 <graph name="gOpacityBoundary">
     <shortDescription>Line opacity boundary contrast checks</shortDescription>
@@ -291,7 +285,7 @@ describe(
         });
 
         it("line opacity near 3:1 below threshold fails scanner", () => {
-            postDoenetML(`
+            loadPrototype(`
 <styleDefinition styleNumber="42" lineColor="#000000" lineOpacity="0.415" />
 <graph name="gOpacityBoundaryFail">
     <shortDescription>Line opacity boundary fail contrast check</shortDescription>

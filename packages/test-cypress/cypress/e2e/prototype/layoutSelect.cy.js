@@ -4,7 +4,7 @@
  * read as the prototype's `.doenet-document`. A case that fails for a
  * recorded reason is a known failure naming its issue.
  */
-import { knownFailure } from "./prototype";
+
 describe("Prototype layout select Tests", { tags: ["@group5"] }, function () {
     beforeEach(() => {
         cy.clearIndexedDB();
