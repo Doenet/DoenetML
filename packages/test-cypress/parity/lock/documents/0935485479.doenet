@@ -1,0 +1,16 @@
+<!-- from cypress/tagSpecific/answer.cy.js:3921 -->
+
+        <text name="a">a</text>
+        <p>
+            <answer name="answerClickValidated" symbolicEquality expandOnCompare>
+                <mathInput name="miClickValidated" prefill="x+1" />
+                <math>x+1</math>
+            </answer>
+        </p>
+        <p>
+            <answer name="answerEnterValidated" symbolicEquality expandOnCompare>
+                <mathInput name="miEnterValidated" prefill="y+2" />
+                <math>y+2</math>
+            </answer>
+        </p>
+        

@@ -118,6 +118,10 @@ export type CellsLoadOptions = {
     /** The words of the document's language, by `@doenet/i18n` message
      * id (`CellsWords.core`); the core shows English without them. */
     words?: Record<string, string>;
+    /** The host's `showCorrectness` flag: false, no answer shows whether a
+     * response is correct, and a reference to `showCorrectness` reads
+     * false (true by default). */
+    showCorrectness?: boolean;
     /** References to show apart from the document (a core API
      * `showReference`, ADR 0120): each its reference and the path to where
      * it stands, as DAST macro nodes (`./showReference.ts`), the path none
@@ -151,6 +155,7 @@ export function loadCellsDocumentNow(
         prune,
         words,
         sites,
+        showCorrectness,
     }: CellsLoadOptions = {},
 ): CellsBridge {
     const start = performance.now();
@@ -175,6 +180,7 @@ export function loadCellsDocumentNow(
             ? JSON.stringify(words)
             : undefined,
         sites && sites.length > 0 ? JSON.stringify(sites) : undefined,
+        showCorrectness,
     );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);

@@ -1,0 +1,2480 @@
+{
+    "documents": {
+        "lock-07086bbcfd": {
+            "origin": "cypress/tagSpecific/mathinput.cy.js:766",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-0760a3bc96": {
+            "origin": "cypress/accessibility/basicTests.cy.js:36",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:division",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:title",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-089a6f3eb8": {
+            "origin": "docs/reference/textInput.mdx:195",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:regularPolygon",
+                    "issue": 2921
+                },
+                {
+                    "diff": "dom:tage",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:textInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-0935485479": {
+            "origin": "cypress/tagSpecific/answer.cy.js:3921",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-09670caad5": {
+            "origin": "docs/reference/text.mdx:155",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:boolean",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:text",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:margin-top",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-0a315d9b5a": {
+            "origin": "docs/reference/title.mdx:101",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:hint",
+                    "issue": 3350
+                },
+                {
+                    "diff": "dom:title",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-0edc1aab2b": {
+            "origin": "cypress/accessibility/darkModeRendererAccessibility.cy.js:109",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:slider",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:slider:margin-bottom",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:slider:margin-left",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:slider:margin-right",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:slider:margin-top",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-105c8196df": {
+            "origin": "principles/lists.md:4518",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:boolean",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-10a1145285": {
+            "origin": "cypress/accessibility/darkModeVisibilityRegressions.cy.js:38",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-1374d712c5": {
+            "origin": "tags/point.md:203",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-155ef1d918": {
+            "origin": "cypress/tagSpecific/image.cy.js:598",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:image",
+                    "issue": 2920
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-1ac4f79547": {
+            "origin": "tags/vector.md:296",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "dom:vector",
+                    "issue": 2921
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-1c43fb3aa4": {
+            "origin": "tags/answer.md:4578",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-1c652337f5": {
+            "origin": "principles/types.md:730",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:math",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-1cb3dd2489": {
+            "origin": "principles/lists.md:3991",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:math",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-1f6aaf7271": {
+            "origin": "principles/values.md:1628",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-242f28f3f4": {
+            "origin": "docs/reference/description.mdx:62",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:description",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:image",
+                    "issue": 2920
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-2c1cdbb92f": {
+            "origin": "cypress/prototype/layoutParagraphmarkup.cy.js:56",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-30f5a15fb6": {
+            "origin": "cypress/tagSpecific/image.cy.js:832",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "dom:image",
+                    "issue": 2920
+                },
+                {
+                    "diff": "dom:textInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-35b80c39f5": {
+            "origin": "cypress/tagSpecific/mathinput.cy.js:232",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-37e787138b": {
+            "origin": "cypress/accessibility/listItemParagraphRoles.cy.js:57",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ol:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ol:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ol:padding-left",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ol:position",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-3cbab03d40": {
+            "origin": "docs/reference/lineSegment.mdx:181",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:booleanInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:circle",
+                    "issue": 2921
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:lineSegment",
+                    "issue": 2921
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:attr:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:attr:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ul:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ul:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ul:padding-left",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ul:position",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-469731a48b": {
+            "origin": "tags/mathInput.md:1588",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:math",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-477ba17dc5": {
+            "origin": "docs/reference/answer.mdx:303",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:choice",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:choiceInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:m",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:answer:margin-bottom",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-4b2825cd46": {
+            "origin": "tags/math.md:334",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-500548360c": {
+            "origin": "tags/answer.md:5918",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-5130c08456": {
+            "origin": "cypress/tagSpecific/booleaninput.cy.js:502",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:booleanInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-52d4d97725": {
+            "origin": "docs/reference/image.mdx:355",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:componentSize",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:image",
+                    "issue": 2920
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:margin-top",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-53401da9ea": {
+            "origin": "principles/types.md:566",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:booleanInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:booleanInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:booleanInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:booleanInput:border-radius",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:booleanInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:booleanInput:border-top-style",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:booleanInput:border-top-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:booleanInput:padding-bottom",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:booleanInput:padding-left",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:booleanInput:padding-right",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:booleanInput:padding-top",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:booleanInput:position",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-548a9c967b": {
+            "origin": "cypress/accessibility/basicTests.cy.js:1303",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:sideBySide",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:stack",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:textInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:sideBySide:display",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:sideBySide:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:sideBySide:margin-top",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-5759415e99": {
+            "origin": "docs/reference/pluralize.mdx:55",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-587ada930e": {
+            "origin": "docs/reference/callAction.mdx:492",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:callAction",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:div",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:slider",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:slider:margin-bottom",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:slider:margin-left",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:slider:margin-right",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:slider:margin-top",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-5a4e2fa472": {
+            "origin": "cypress/tagSpecific/legend.cy.js:1036",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:curve",
+                    "issue": 2922
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "dom:legend",
+                    "issue": 2921
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-5aaba79f75": {
+            "origin": "principles/answers.md:465",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:choice",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:choiceInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:text",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-5d149a4f67": {
+            "origin": "tags/text.md:132",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-5f9749096f": {
+            "origin": "docs/reference/group.mdx:62",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:booleanInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:circle",
+                    "issue": 2921
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:line",
+                    "issue": 2921
+                },
+                {
+                    "diff": "dom:rectangle",
+                    "issue": 2921
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-629d0cf3c2": {
+            "origin": "principles/interaction.md:2427",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-63aafaa512": {
+            "origin": "tags/repeat.md:350",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:_missing",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:textInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-655a0b12b3": {
+            "origin": "principles/lists.md:3422",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-66c81c4964": {
+            "origin": "cypress/tagSpecific/codeeditor.cy.js:353",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:codeEditor",
+                    "issue": 2923
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-6727007f90": {
+            "origin": "tags/answer.md:7365",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-6c1c922a0b": {
+            "origin": "principles/actions.md:487",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:updateValue",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-7518c5dae1": {
+            "origin": "cypress/tagSpecific/problem.cy.js:1455",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:choice",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:choiceInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:division",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:math",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:title",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:choice:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choice:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choice:border-top-style",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choice:border-top-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choice:display",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choice:padding-bottom",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choice:padding-left",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choice:padding-right",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choice:padding-top",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choiceInput:color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choiceInput:font-family",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choiceInput:line-height",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choiceInput:text-align",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:division:display",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-76db0aaf82": {
+            "origin": "docs/reference/cascadeMessage.mdx:32",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:cascade",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:cascadeMessage",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:division",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:em",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:m",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:title",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:answer:margin-bottom",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:division:border-left-width",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:border-radius",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:border-top-color",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:border-top-style",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:border-top-width",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-7eb798992f": {
+            "origin": "docs/reference/ion.mdx:179",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:ion",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:margin-top",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-8d180df6e5": {
+            "origin": "docs/reference/problem.mdx:115",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:division",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-9160cd0e78": {
+            "origin": "docs/reference/product.mdx:81",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:math",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-97ceee16ee": {
+            "origin": "cypress/baseComponent/renderCommas.cy.js:297",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:alert",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:blockQuote",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:c",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:caption",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:cell",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:choice",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:choiceInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:division",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:em",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:feedback",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:footnote",
+                    "issue": 3350
+                },
+                {
+                    "diff": "dom:hint",
+                    "issue": 3350
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:li",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:pre",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:q",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:solution",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:sq",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:text",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:title",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:blockQuote:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:blockQuote:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:font-family",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:font-size",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ol:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ol:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ol:padding-left",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ol:position",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:pre:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:pre:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ul:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ul:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ul:padding-left",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:ul:position",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-a010f00b59": {
+            "origin": "cypress/tagSpecific/ref.cy.js:329",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:aside",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:callAction",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:lorem",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:ref",
+                    "issue": 3350
+                },
+                {
+                    "diff": "dom:text",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:title",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:aside:border-left-width",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:aside:border-radius",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:aside:border-top-color",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:aside:border-top-style",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:aside:border-top-width",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:aside:margin-top",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-b25302c6d2": {
+            "origin": "cypress/tagSpecific/matrixinput.cy.js:10",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:_matrixComponentInput",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:math",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:matrixInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:_matrixComponentInput:background-color",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:_matrixComponentInput:border-left-width",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:_matrixComponentInput:border-top-color",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:_matrixComponentInput:border-top-width",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:matrixInput:display",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:matrixInput:margin-bottom",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:matrixInput:margin-right",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-b770a95efd": {
+            "origin": "docs/guides/accessible-activities.mdx:179",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:cell",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:row",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:tabular",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:tabular:border-radius",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:tabular:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:tabular:margin-top",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-b84aeeabbc": {
+            "origin": "tags/answer.md:7743",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:answer",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:mathInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:updateValue",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:mathInput:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-left-width",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:mathInput:border-top-width",
+                    "issue": 3348
+                }
+            ]
+        },
+        "lock-ba7f4cd260": {
+            "origin": "docs/reference/column_matrix.mdx:70",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:math",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:matrix",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:attr:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:attr:margin-top",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-ca714701f7": {
+            "origin": "docs/reference/tally.mdx:160",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:chart",
+                    "issue": 2922
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:text",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-d06ca38859": {
+            "origin": "docs/reference/equilibriumCurve.mdx:23",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:equilibriumCurve",
+                    "issue": 2921
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-e6bfd15899": {
+            "origin": "docs/reference/group.mdx:21",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:coords",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:polygon",
+                    "issue": 2921
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:c:margin-top",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-eeb4a11fe0": {
+            "origin": "cypress/EditorViewer/editorViewer.cy.js:238",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-f1597c66a7": {
+            "origin": "docs/reference/equilibriumLine.mdx:63",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:booleanInput",
+                    "issue": 3348
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:equilibriumLine",
+                    "issue": 2921
+                },
+                {
+                    "diff": "dom:graph",
+                    "issue": 3345
+                },
+                {
+                    "diff": "dom:label",
+                    "issue": 3348
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-f9cc28ccd2": {
+            "origin": "principles/names.md:82",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-fcf82a62c3": {
+            "origin": "cypress/tagSpecific/paginator.cy.js:1061",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:paginator",
+                    "issue": 2924
+                },
+                {
+                    "diff": "dom:paginatorControls",
+                    "issue": 2924
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        }
+    }
+}
