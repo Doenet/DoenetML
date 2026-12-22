@@ -5466,7 +5466,6 @@ expectedFailures:
         ref: "#3683"
         reason: "the label's field reads nothing, and the angle's a blank"
         fails:
-            - "after the load: shows"
             - "after step 1 (submit): shows"
             - "after step 2 (reload): shows"
     cells:

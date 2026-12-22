@@ -685,7 +685,7 @@ describe("Spec-file cases", () => {
         ]);
     });
 
-    it("refuses a navigate step with no name, or not to four numbers", () => {
+    it("refuses a navigate step with no name, or not to four finite numbers", () => {
         const navigate = (step: Record<string, unknown>) =>
             caseProblems({
                 name: "x",
@@ -702,9 +702,13 @@ describe("Spec-file cases", () => {
             [-5, 15, -8],
             [-5, 15, -8, "12"],
             "-5 15 -8 12",
+            // A renderer sends the bounds a reader sees, never NaN or
+            // infinite ones.
+            [-Infinity, 15, -8, 12],
+            [-5, 15, NaN, 12],
         ]) {
             expect(navigate({ name: "g", to })).eqls([
-                "step 1 (navigate): to is not four numbers, [xMin, xMax, yMin, yMax]",
+                "step 1 (navigate): to is not four finite numbers, [xMin, xMax, yMin, yMax]",
             ]);
         }
     });

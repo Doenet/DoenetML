@@ -372,7 +372,7 @@ export function caseProblems(c: any): string[] {
 
 /** What is wrong with the `navigate` step `step`, the `i`-th (from 0): it
  * names a graph and the bounds it is panned or zoomed to, `to`, four
- * numbers, `[xMin, xMax, yMin, yMax]`. */
+ * finite numbers, `[xMin, xMax, yMin, yMax]`, as a renderer sends them. */
 function navigateProblems(step: any, i: number): string[] {
     const where = `step ${i + 1} (navigate)`;
     const problems: string[] = [];
@@ -382,10 +382,12 @@ function navigateProblems(step: any, i: number): string[] {
     if (!(
         Array.isArray(step.to) &&
         step.to.length === 4 &&
-        step.to.every((n: unknown) => typeof n === "number")
+        step.to.every(
+            (n: unknown) => typeof n === "number" && Number.isFinite(n),
+        )
     )) {
         problems.push(
-            `${where}: to is not four numbers, [xMin, xMax, yMin, yMax]`,
+            `${where}: to is not four finite numbers, [xMin, xMax, yMin, yMax]`,
         );
     }
     return problems;

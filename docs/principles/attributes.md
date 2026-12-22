@@ -163,7 +163,10 @@ not one that writes the attribute itself (ATTRIBUTES-2.4).
 
 **Related.** ATTRIBUTES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.7, SAVING-2.1.
 
-**Status.** Holds.
+**Status.** Known violations: #4075 (the JavaScript core refuses a change to a graph's
+`fixAxes`, `displayXAxisTickLabels` or `displayYAxisTickLabels` through a bound input), #4076 (the
+cells core refuses a change to any of a graph's on/off display settings through a bound input, and
+takes one to its `size` without redrawing it).
 
 **Cases.**
 

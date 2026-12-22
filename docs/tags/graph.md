@@ -26,7 +26,8 @@ to `yMax` up, each −10 or 10 unless written. Writing some of them leaves the o
 defaults. Each is a number, written as a math is (`-pi`, `2pi`), or from a reference or an
 expression that a change to what it references changes (ATTRIBUTES-1.2, ATTRIBUTES-1.3). Text that
 isn't a number is an error at the attribute, and the graph is drawn as if it weren't written
-(ATTRIBUTES-1.1, DIAGNOSTICS-2.8). Each bound is a property of the graph (PROPERTIES-2.1), and so
+(ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a value that can change, it is an info while the value
+isn't a number, and the bound is drawn as if it weren't written (DIAGNOSTICS-2.2). Each bound is a property of the graph (PROPERTIES-2.1), and so
 are `xScale` and `yScale`, the width `xMax − xMin` and the height `yMax − yMin` of the region.
 
 ```yaml case
@@ -120,6 +121,49 @@ expectedFailures:
             - "after the load: $g.xMin is"
             - 'after the load: no error at "xMin=\"abc\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "<graph name=\"g\" xMin=\"abc\"/>"'
+```
+
+```yaml case
+name: a bound from an input that isn't a number is an info while it isn't, and the bound keeps its default
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <mathInput name="n" prefill="-3"/>
+    <graph name="g" xMin="$n"/>
+expect:
+    renders:
+        g: { xMin: -3, xMax: 10 }
+steps:
+    - do: typeMath
+      name: n
+      value: x
+      expect:
+          renders:
+              g: { xMin: -10, xMax: 10 }
+          references:
+              - { ref: $g.xMin, value: -10 }
+          diagnostics:
+              - { level: info, marks: 'xMin="$n"' }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          renders:
+              g: { xMin: 2, xMax: 10 }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the bound is NaN, with no info"
+        fails:
+            - "after step 1 (typeMath): renders g: xMin"
+            - "after step 1 (typeMath): $g.xMin is"
+            - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
+    cells:
+        ref: "#3072"
+        reason: "the bound is NaN, with no info"
+        fails:
+            - "after step 1 (typeMath): renders g: xMin"
+            - "after step 1 (typeMath): $g.xMin is"
+            - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
 ```
 
 ### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
@@ -606,10 +650,12 @@ its `xScale` and `yScale` (the range keeps its center), its on/off display setti
 `displayXAxisTickLabels`, `displayYAxisTickLabels`, `showBorder`, `showNavigation` and `fixAxes`)
 and its axis labels (`xLabel`, `yLabel`). The change replaces what is written as plain text, or
 not written, the graph is drawn with it, and it is kept on reload (ATTRIBUTES-2.1,
-PROPERTIES-1.2). A value the setting can't take (a bound that isn't a number, a scale that isn't
-positive) is refused, and the input snaps back (INTERACTION-1.1). The graph's layout, its `size`,
-`width` and `aspectRatio`, isn't changed by a reader: a change to it through a bound input is
-refused (ATTRIBUTES-2.1's exception, as decided on #3250).
+PROPERTIES-1.2). An `<updateValue>` aimed at one of them changes it as the input does
+(ACTIONS-1.2). A value the setting can't take (a bound that isn't a number, a scale that isn't a
+positive finite number, such as `-2` or `∞`) is refused, and the input snaps back
+(INTERACTION-1.1). The graph's layout, its `size`, `width` and `aspectRatio`, isn't changed by a
+reader: a change to it through a bound input is refused (ATTRIBUTES-2.1's exception, as decided on
+#3250).
 
 ```yaml case
 name: a bound and a scale changed through inputs, kept on reload
@@ -909,6 +955,48 @@ expectedFailures:
             - "after step 3 (reload): renders g: yLabel"
             - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.xLabel"'
             - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.yLabel"'
+```
+
+```yaml case
+name: an updateValue changes the axis labels as an input does, kept on reload
+principle: ACTIONS-1.2
+doenetML: |
+    <graph name="g"/>
+    <updateValue name="uvx" target="$g.xLabel" type="text" newValue="s"><label>x-label</label></updateValue>
+    <updateValue name="uvy" target="$g.yLabel" type="text" newValue="t"><label>y-label</label></updateValue>
+expect:
+    renders:
+        g: { xLabel: "", yLabel: "" }
+steps:
+    - do: click
+      name: uvx
+      expect:
+          renders:
+              g: { xLabel: s, yLabel: "" }
+          references:
+              - { ref: $g.xLabel, value: s }
+    - do: click
+      name: uvy
+      expect:
+          renders:
+              g: { xLabel: s, yLabel: t }
+          references:
+              - { ref: $g.yLabel, value: t }
+    - do: reload
+      expect:
+          renders:
+              g: { xLabel: s, yLabel: t }
+expectedFailures:
+    cells:
+        ref: "#3000"
+        reason: "a graph has no axis labels: $g.xLabel and $g.yLabel are unknown properties, and each updateValue changes nothing, with a warning"
+        fails:
+            - "renders g: xLabel"
+            - "renders g: yLabel"
+            - "$g.xLabel is"
+            - "$g.yLabel is"
+            - "unexpected error cells-unknown-prop"
+            - "unexpected warning doenet-w0223"
 ```
 
 ```yaml case
@@ -1529,7 +1617,8 @@ expectedFailures:
 graph's aspect ratio is its `xScale` over its `yScale`. When `aspectRatio` is written too, the
 bounds not written follow from it: with `xMin` and `xMax` written, the y range is centered where
 it would be and as tall as the ratio says; with none written, x runs from −10 to 10. When a reader
-navigates, the aspect ratio follows the new bounds unless `aspectRatio` is written. With
+navigates, or changes a scale through an input bound to it (which changes only that range, around
+its center), the aspect ratio follows the new bounds unless `aspectRatio` is written. With
 `aspectRatio` and all four bounds written, and the ratio not what the bounds give, the range too
 short for the ratio is lengthened past its `xMax` (or `yMax`), keeping its `xMin` (or `yMin`): that
 max is ignored, with a warning at it (DIAGNOSTICS-2.8). It is a property of the graph
@@ -1648,6 +1737,34 @@ steps:
 ```
 
 ```yaml case
+name: a scale changed through an input changes only its range, and the aspect ratio follows
+doenetML: |
+    <graph name="g" identicalAxisScales/>
+    <mathInput name="xs" bindValueTo="$g.xScale"/>
+    <mathInput name="ys" bindValueTo="$g.yScale"/>
+expect:
+    renders:
+        g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 1 }
+steps:
+    - do: typeMath
+      name: xs
+      value: "10"
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 5, yMin: -10, yMax: 10, aspectRatio: 0.5 }
+    - do: typeMath
+      name: ys
+      value: "8"
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 5, yMin: -4, yMax: 4, aspectRatio: 1.25 }
+    - do: reload
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 5, yMin: -4, yMax: 4, aspectRatio: 1.25 }
+```
+
+```yaml case
 name: identicalAxisScales is a property
 principle: PROPERTIES-2.1
 doenetML: <graph name="g1"/><graph name="g2" identicalAxisScales/>
@@ -1668,7 +1785,8 @@ expectedFailures:
 
 **Statement.** A graph is a block of its own, centered, unless written otherwise: `displayMode`
 is `block` or `inline`, and `horizontalAlign` is `center`, `left` or `right`. Each is a property of
-the graph (PROPERTIES-2.1).
+the graph (PROPERTIES-2.1). Another value (`displayMode="sideways"`) is an error at the attribute,
+and the graph is placed as if it weren't written (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: a centered block by default, and as written
@@ -1855,7 +1973,8 @@ those in a `<group>` in it (PLACEMENT-1.2), and what it can place at an anchor (
 `<math>`, a `<number>`, an `<image>`), its axis labels and its legend. Other content (text, a
 `<p>`, a `<section>`) isn't drawn, with a warning at the graph. A graph written inside a graph is
 drawn in the outer graph, in the outer graph's region: its objects are drawn there, and
-navigating it navigates the outer graph.
+navigating it, or changing its bounds or scales through an input bound to them, changes the outer
+graph's.
 
 ```yaml case
 name: the objects in it, in a group, and what it places at an anchor
@@ -1913,6 +2032,26 @@ steps:
               g: { xMin: -6, xMax: 6, yMin: -7, yMax: 7 }
           references:
               - { ref: $g2.xMin, value: -6 }
+```
+
+```yaml case
+name: a scale of a graph in a graph changed through an input changes the outer graph's region
+doenetML: |
+    <graph name="g" xMin="2" xMax="8"><graph name="g2"/></graph>
+    <mathInput name="xs" bindValueTo="$g2.xScale"/>
+expect:
+    renders:
+        g: { xMin: 2, xMax: 8 }
+steps:
+    - do: typeMath
+      name: xs
+      value: "10"
+      expect:
+          renders:
+              g: { xMin: 0, xMax: 10 }
+          references:
+              - { ref: $g2.xMin, value: 0 }
+              - { ref: $g2.xScale, value: 10 }
 ```
 
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item

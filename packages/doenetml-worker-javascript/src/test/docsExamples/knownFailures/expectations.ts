@@ -2126,6 +2126,14 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unknown-prop at "$label1.latex"',
             ],
         },
+        "reference/label.mdx#4fc520f34f": {
+            ref: "#3293",
+            reason: "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
+            ],
+        },
         "reference/yLabel.mdx#903d7fc1a4": {
             ref: "#3000, #3294",
             reason: "the y-axis label isn't drawn (#3000), and its alignment isn't sent to the renderer (#3294)",

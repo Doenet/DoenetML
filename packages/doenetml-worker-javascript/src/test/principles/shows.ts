@@ -318,6 +318,8 @@ function renderer(flatDast: HeadlessFlatDast) {
         if (el.name === "feedback" && typeof props.feedbackText === "string") {
             return props.feedbackText + el.children.map(render).join("");
         }
+        const fromValue = labelValue(el);
+        if (fromValue !== null) return fromValue;
         return titleOf(el) + buttonLabel(el) + el.children.map(render).join("");
     }
 
@@ -345,14 +347,31 @@ function renderer(flatDast: HeadlessFlatDast) {
             return child?.type === "element" && child.name === "label";
         });
         if (hasLabelChild) return "";
-        return props.labelHasLatex === true
-            ? props.label
+        return typesetText(props.label, props.labelHasLatex === true);
+    }
+
+    /** A text as its renderer draws it: with `hasLatex`, its math between
+     * `\(` and `\)` read as math. */
+    function typesetText(text: string, hasLatex: boolean): string {
+        return hasLatex
+            ? text
                   .split(/\\\(|\\\)/)
                   .map((part: string, i: number) =>
                       i % 2 === 1 ? latexToText(part) : part,
                   )
                   .join("")
-            : props.label;
+            : text;
+    }
+
+    /** A `<label>` with nothing to draw in its children (the JavaScript
+     * core's `$l.value` in a `<p>`, a new label made from the text) is
+     * drawn from its `value`, as `label.tsx` draws it, math in `\(` `\)`
+     * when `hasLatex` holds; `null` for one whose children are drawn. */
+    function labelValue(el: HeadlessFlatDastElement): string | null {
+        const props = propsOf(el);
+        if (el.name !== "label" || typeof props.value !== "string") return null;
+        if (el.children.some((c) => c !== "")) return null;
+        return typesetText(props.value, props.hasLatex === true);
     }
 
     /** The id in `elements` of the element drawn for `componentIdx`,
