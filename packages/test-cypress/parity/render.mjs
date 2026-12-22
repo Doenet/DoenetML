@@ -149,7 +149,7 @@ export async function renderOne(context, base, doc, viewer) {
         );
         await settle(page, viewer);
         const extracted = await page.evaluate(
-            `(${extractSource.replace(/^[\s\S]*?(function extractDocument)/, "$1")})(${JSON.stringify({ unwrapComposites: viewer === "js" })})`,
+            `(${extractSource.replace(/^[\s\S]*?(function extractDocument)/, "$1")})(${JSON.stringify({ unwrapComposites: true })})`,
         );
         // a clip of the full page rather than an element screenshot, which
         // waits for the element to be stable and visible and can time out

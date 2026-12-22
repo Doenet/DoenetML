@@ -328,7 +328,10 @@ reload/host cases, which move to family 7.
      - `tagSpecific/answer.cy.js`, about 25
      - `tagSpecific/problem.cy.js`, about 15: section- and document-wide check work
      - `tagSpecific/fractioninput.cy.js`: ported whole in `prototype/fractionInputTag.cy.js`
-     - `tagSpecific/codeeditor.cy.js`: later, once the prototype code editor is ready (about 6)
+     - `tagSpecific/codeeditor.cy.js`: **ported** in `prototype/codeeditorTag.cy.js`. The
+       results viewer's state is checked on what it draws (`#editor::p1`). Not ported: the
+       two cases skipped in the original, and the Comlink keystroke race. A self-reference
+       shows "Error: error", not a circular dependency: a known failure.
    - Needs contract item 4 (inputs an answer creates for itself).
    - **Ported** in `prototype/textInputUiTag.cy.js` and `prototype/answerChecksTag.cy.js`: the
      cases of `tagSpecific/textinput.cy.js` and `tagSpecific/answer.cy.js` that run as written,
@@ -449,8 +452,13 @@ reload/host cases, which move to family 7.
      - `tagSpecific/tabular.cy.js`
      - `tagSpecific/textinput.cy.js` (sizing)
      - `tagSpecific/updatevalue.cy.js`
-     - `tagSpecific/image.cy.js`
-     - `tagSpecific/ref.cy.js`
+     - `tagSpecific/image.cy.js`: **ported** whole in `prototype/imageTag.cy.js`, its reads
+       of the internal `widthForGraph` left out. Known failures: an image in a graph (no
+       `anchor`, and a width written with a reference reads ＿), attribution (CORE-REQUESTS
+       row 5) and a source written with a reference (row 24).
+     - `tagSpecific/ref.cy.js`: **ported** in `prototype/refTag.cy.js`, but for the five
+       cases skipped in the original. Clicking a ref to a section doesn't set the URL's hash,
+       a known failure.
      - `tagSpecific/blockquote.cy.js`
      - `chemistry/atom.cy.js`
    - JSXGraph. **Ported** whole, in `prototype/`: `graphTag`, `legendTag`, `labelMaskTag`,
@@ -458,8 +466,9 @@ reload/host cases, which move to family 7.
      `lineSegmentTag` (`.cy.js`). `pointTag` and `circleTag` are ported whole (but a case
      skipped in the original): their reload cases move the object with a real pointer drag,
      `dragInGraph` in `prototype/prototype.js`, and reload from the local store
-     (`allowLocalState`). `pointvectorlists.cy.js` moves every list with `callAction1`, so it
-     waits too. `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
+     (`allowLocalState`). `prototype/pointvectorlistsTag.cy.js` drags the list entries with
+     `dragInGraph` where the original called `callAction1`; the vector list's case is a known
+     failure (a vector list's copy draws as ＿). `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
      - `tagSpecific/graph.cy.js`
      - `tagSpecific/legend.cy.js`
      - `tagSpecific/labelMask.cy.js`
@@ -475,7 +484,13 @@ reload/host cases, which move to family 7.
      - `tagSpecific/vennMeasure.cy.js`
    - Colors:
      - `accessibility/darkModeVisibilityRegressions.cy.js`
-     - `tagSpecific/math.cy.js` and `tagSpecific/text.cy.js` (style parts)
+     - `tagSpecific/math.cy.js` and `tagSpecific/text.cy.js` (style parts). **Ported** whole
+       in `prototype/mathTag.cy.js` and `prototype/textTag.cy.js`. A copy made by a macro is
+       found by the id the prototype gives it, its parent's name and its place (`p1:1`), an
+       author-visible difference from `DoenetViewer`. The texts and maths are dragged with
+       `dragInGraph`. Known failures: a text has no style or anchor props, a math has no
+       `textStyleDescription`, and a math's value copied into a graph isn't drawn there. The
+       math reload case passes.
    - Errors: `errorsAndWarnings/errors.cy.js`
    - Text-only rendering specs (port only as smoke tests, since Vitest covers them):
      - `baseComponent/renderCommas.cy.js`
@@ -528,6 +543,11 @@ reload/host cases, which move to family 7.
      - `tagSpecific/samplerandomnumbers.cy.js`
      - `tagSpecific/selectfromsequence.cy.js`
      - `tagSpecific/pretzel.cy.js`
+   - **Ported** whole in `prototype/`: `pretzelTag.cy.js` (the problem order the original
+     read from state variables is read from the statements drawn), `sampleprimenumbersTag`
+     and `samplerandomnumbersTag` (`.cy.js`; the samples are read from the numbers drawn, the
+     random ones with `displayDigits="15"`). The reload without saved state is a known failure
+     in both: the prototype draws the same variant on every load.
      - `answerValidation/pointlocation.cy.js`
      - reload cases from mathinput, textinput and matrixinput
      - `tagSpecific/video.cy.js` and `answerValidation/videoProgress.cy.js` (YouTube API)
@@ -542,12 +562,14 @@ reload/host cases, which move to family 7.
 `tagSpecific/paginator.cy.js` that aren't skipped. Its reads of state variables became
 checks on the page, and `$_document1` became `$doc` on a named `<document>`. With several
 sections the document's credit is a known failure (each section counts as one item).
+`prototype/lineTag.cy.js` holds `tagSpecific/line.cy.js`: the points are dragged with
+`dragInGraph` and read from the page, and the line reloads from the local store.
 
 **Do not port**:
 
 - core-state (53 tests): `tagSpecific/animatefromsequence.cy.js`,
   `tagSpecific/spreadsheet.cy.js` (the propIndex tests),
-  `dynamicalsystem/cobwebpolyline.cy.js`, `tagSpecific/line.cy.js`, and
+  `dynamicalsystem/cobwebpolyline.cy.js`, and
   `tagSpecific/componentsize.cy.js` and `tagSpecific/curve.bezier.cy.js` (all skipped).
 - docviewer-dom (11 tests): `DocViewer/offscreenUpdates.cy.js`,
   `DocViewer/documentStopped.cy.js`, `DocViewer/actionResults.cy.js`,
