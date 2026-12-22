@@ -866,9 +866,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = inputs.solution(engine, k as usize);
         }
-        SymKind::OdeLatex { .. } | SymKind::TextLength => {
-            unreachable!("text runs in step_sym")
-        }
+        SymKind::OdeLatex { .. } | SymKind::TextLength => unreachable!("text runs in step_sym"),
         SymKind::Join { .. }
         | SymKind::JoinWith { .. }
         | SymKind::Order { .. }
@@ -881,7 +879,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
-        | SymKind::TextAsLatex
+        | SymKind::LatexAsMath
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
@@ -1226,16 +1224,20 @@ fn run_text(
                 engine.number_of_text(text)
             };
         }
-        SymKind::TextAsMath | SymKind::TextAsLatex => {
+        SymKind::TextAsMath => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                match kind {
-                    SymKind::TextAsLatex => engine.math_of_latex(text),
-                    _ => engine.math_of_text(text),
-                }
-                .to_value()
+                engine.math_of_text(text).to_value()
+            };
+        }
+        SymKind::LatexAsMath => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                engine.math_of_latex(text).to_value()
             };
         }
         SymKind::LetterNumber => {

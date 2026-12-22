@@ -337,7 +337,7 @@ impl<'c> Stamp<'c> {
                 // reads the text through the reference's label.
                 if self.value_type(target) == PortType::Text {
                     let parse = match self.c.plans.latex_texts.contains(&p) {
-                        true => SymKind::TextAsLatex,
+                        true => SymKind::LatexAsMath,
                         false => SymKind::TextAsMath,
                     };
                     let parsed = self.op(t, OpSpec::Sym(parse), vec![target]);

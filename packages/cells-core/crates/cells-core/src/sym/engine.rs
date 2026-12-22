@@ -188,8 +188,9 @@ impl Engine {
         self.push(e)
     }
 
-    /// [`Engine::math_of_text`] of a text in LaTeX (VALUES-2.7): `\frac{x}{2}`
-    /// is `x/2`. LaTeX that is no math is the blank expression.
+    /// The expression `latex` is, read as LaTeX, stored once: a `<text
+    /// isLatex>`'s `math` (#2988). LaTeX that is no math is the blank
+    /// expression, as [`Engine::math_of_text`]'s text is.
     pub fn math_of_latex(&mut self, latex: &str) -> Handle {
         let e = if latex.trim().is_empty() {
             Expr::Blank

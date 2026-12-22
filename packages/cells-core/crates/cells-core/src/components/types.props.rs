@@ -543,7 +543,16 @@ impl ComponentType {
                 ("initialConditions", ListOf(Math)),
                 ("variables", ListOf(Math)),
             ],
-            Text => &[("value", Is(Text))],
+            Text => &[
+                ("value", Is(Text)),
+                // What it reads as (#2988): its characters, words and list
+                // items counted, and the math it is.
+                ("numWords", Is(Integer)),
+                ("numListItems", Is(Integer)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+                ("isLatex", Is(Boolean)),
+            ],
             Boolean | When => &[("value", Is(Boolean))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
             // A part of a math and its top operator (ADR 0104).
@@ -673,6 +682,9 @@ impl ComponentType {
                 ("immediateValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
+                // What its value reads as (#2988).
+                ("numWords", Is(Integer)),
+                ("numListItems", Is(Integer)),
             ],
             MathInput => &[
                 ("value", Is(Math)),

@@ -266,7 +266,7 @@ impl<'c> Builder<'c> {
         let slot = self.one_ref(plan, scope)?;
         if self.value_type(slot) == ValueType::Text {
             let parse = match self.compiled.plans.latex_texts.contains(&plan) {
-                true => SymKind::TextAsLatex,
+                true => SymKind::LatexAsMath,
                 false => SymKind::TextAsMath,
             };
             let parsed = self.op_slot(OpSpec::Sym(parse), &[slot], scope);
