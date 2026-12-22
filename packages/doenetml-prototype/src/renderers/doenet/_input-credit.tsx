@@ -1,5 +1,6 @@
 import React from "react";
 import "./_input-credit.css";
+import type { Translator } from "../../i18n";
 
 /**
  * Whether the answer an input sits in was just submitted: it has been
@@ -84,4 +85,24 @@ export function useInputValidationState(creditAchieved: number | undefined) {
         : creditAchieved > 0
           ? "partialcorrect"
           : "incorrect";
+}
+
+/** What an input's credit adds to its short description once its answer is
+ * checked, as `DoenetViewer`'s `addValidationStateToShortDescription`:
+ * "(Correct)", "(Incorrect)" or "(Partially correct)", by its credit
+ * class (`useInputCreditClass`). */
+const CREDIT_SUFFIX: Record<string, (t: Translator) => string> = {
+    "input-credit-correct": (t) =>
+        t("validation-correct", undefined, "(Correct)"),
+    "input-credit-incorrect": (t) =>
+        t("validation-incorrect", undefined, "(Incorrect)"),
+    "input-credit-partial": (t) =>
+        t("validation-partially-correct", undefined, "(Partially correct)"),
+};
+
+export function creditSuffix(
+    creditClass: string | undefined,
+    t: Translator,
+): string | undefined {
+    return creditClass ? CREDIT_SUFFIX[creditClass]?.(t) : undefined;
 }

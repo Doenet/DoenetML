@@ -577,12 +577,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#ci input").should("not.have.attr", "aria-details");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no labelPosition",
-        "inline labelPosition start and end",
-        () => {
-            loadPrototype(`
+    it("inline labelPosition start and end", () => {
+        loadPrototype(`
     <p>Start label:
     <choiceInput name="cil" inline labelPosition="start">
       <label>start</label>
@@ -600,16 +596,17 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </p>
     `);
 
-            cy.get("#cil")
-                .children()
-                .first()
-                .should("have.attr", "id", "cil_label");
-            cy.get("#cir")
-                .children()
-                .last()
-                .should("have.attr", "id", "cir_label");
-        },
-    );
+        // As DoenetViewer's spec (tagSpecific/choiceinput.cy.js): the
+        // label, `<id>-label`, before the input row, or after it.
+        cy.get("#cil-container")
+            .children()
+            .eq(0)
+            .should("have.attr", "id", "cil-label");
+        cy.get("#cir-container")
+            .children()
+            .last()
+            .should("have.attr", "id", "cir-label");
+    });
 
     knownFailure(
         "#3677",
