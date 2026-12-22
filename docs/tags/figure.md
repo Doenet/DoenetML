@@ -12,14 +12,20 @@ and then its caption.
 
 ### figure.caption: figures are numbered in order, and the caption follows the content
 
-**Statement.** The figures of a document are numbered 1, 2, 3, … in the order shown, on a counter of
-their own, not the sections'. A figure draws its content, then its caption: "Figure 1: " and its `<caption>`, or "Figure
+**Statement.** The figures of a document are numbered 1, 2, 3, … in the order shown, on one counter
+shared with the tables, not the sections'. A figure draws its content, then its caption: "Figure 1: " and its `<caption>`, or "Figure
 2" when it has none.
 
 ```yaml case
 name: a figure draws its content and then its caption
 doenetML: <figure><p>content</p><caption>Cap</caption></figure><figure><p>x</p></figure>
 expect: { shows: "content Figure 1: Cap x Figure 2" }
+```
+
+```yaml case
+name: figures share their counter with tables, not with sections
+doenetML: <figure><p>a</p></figure><table><title>t</title><tabular><row><cell>1</cell></row></tabular></table><section><figure><p>b</p></figure></section>
+expect: { shows: "a Figure 1 t 1 b Figure 3" }
 ```
 
 ### figure.name: a figure's number and name are its `figureEnumeration` and `figureName`

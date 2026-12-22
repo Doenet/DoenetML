@@ -14,8 +14,9 @@ without changing how the document is scored (ANSWERS-1.5); a reload restores wha
 ### cascade.steps: a cascade shows its next section once the reader completes the one before
 
 **Statement.** A `<cascade>` shows its first section, and each next section once the one before is
-complete: its answers' credit, as last submitted, is full, or it has no answers to weigh. Sections
-of prose are complete when shown, so all of them show. A reload keeps what was shown.
+complete: its answers' credit, as last submitted, is full, or it has no answers to weigh. Until
+then, a section not yet reached shows only its heading. Sections of prose are complete when shown,
+so all of them show. A reload keeps what was shown.
 
 ```yaml case
 name: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one
@@ -29,6 +30,15 @@ steps:
     - { do: reload, expect: { shows: "first [answer] second" } }
     - { do: typeMath, name: mi, value: y, expect: { shows: "first [answer] second" } }
     - { do: submit, name: q1, expect: { shows: "first [answer]" } }
+```
+
+```yaml case
+name: a step not yet reached shows only its heading
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><section><title>Two</title><p>second</p></section></cascade>
+expect: { shows: "first [answer] Two" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] Two" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] Two second" } }
 ```
 
 ```yaml case

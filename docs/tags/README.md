@@ -211,8 +211,8 @@ renders:
     mi: { minWidth: "120px" }
 ```
 
-A `<sideBySide>` is described by its layout, as percentages of the width: `widths` and `margins`
-(each a list, one per panel; the margin is on each side of a panel), `valigns` (`top`, `middle` or
+A `<sideBySide>` is described by its layout, as percentages of the width: `widths` (one per
+panel) and `margins` (the margin before and after each panel), `valigns` (`top`, `middle` or
 `bottom`, one per panel) and `gapWidth`, the space left between the panels. An `<image>` and a
 `<video>` are described by the CSS length they are drawn at, `width` (`425px`), their `source`
 (`null` with none), a video's `youtube`, and their `shortDescription`
