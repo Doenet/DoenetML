@@ -2606,9 +2606,16 @@ impl SourceReader<'_> {
                 .ok_or_else(|| Error::Internal(format!("<{}> has no `{name}`", ty.tag())))
         };
         let Some((&first, rest)) = field.split_first() else {
-            return match made {
-                [] => prop_of(e),
-                [(_, r)] => prop_of(*r),
+            // Its one response: an input's, else a value's it records
+            // (ADR 0098), else its own.
+            let values: &[(RefId, ElemId)] = self
+                .settled
+                .value_responses
+                .get(&(t, e))
+                .map_or(&[], Vec::as_slice);
+            return match (made, values) {
+                ([], []) => prop_of(e),
+                ([(_, r)], []) | ([], [(_, r)]) => prop_of(*r),
                 _ => Err(Error::SeveralResponses(display.to_string())),
             };
         };

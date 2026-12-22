@@ -591,13 +591,12 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </p>
     `);
 
-        cy.log("Start inline choiceInput: label before input row");
+        // As DoenetViewer's spec (tagSpecific/choiceinput.cy.js): the
+        // label, `<id>-label`, before the input row, or after it.
         cy.get("#cil-container")
             .children()
             .eq(0)
             .should("have.attr", "id", "cil-label");
-
-        cy.log("End inline choiceInput: label after input row");
         cy.get("#cir-container")
             .children()
             .last()
