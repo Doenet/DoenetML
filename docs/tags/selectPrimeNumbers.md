@@ -259,14 +259,6 @@ steps:
       expect: { shows: "«s2»|«t» new true" }
     - do: reload
       expect: { shows: "«s2»|«t» new true" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a callAction's label is not in the text"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (click): shows'
-            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
