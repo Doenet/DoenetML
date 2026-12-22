@@ -327,7 +327,21 @@ async function createCore(
                 );
             }
             const result = runAction(doc, type, action, typedLatex);
-            if (result && !result.ok) throw failed(result);
+            if (result && !result.ok) {
+                const error = failed(result);
+                // A component with nothing to submit refuses the check-work
+                // button's action: the headless contract's error for an
+                // action a component does not have.
+                if (
+                    action.actionName === "submitAllAnswers" &&
+                    !(error instanceof WebAssembly.RuntimeError)
+                ) {
+                    throw Error(
+                        `A <${type}> has no action "submitAllAnswers". ${error.message}`,
+                    );
+                }
+                throw error;
+            }
             if (result?.stateChanged) {
                 onSubmission = (result.answers ?? []).some(
                     (answer) => answer.submitted !== undefined,

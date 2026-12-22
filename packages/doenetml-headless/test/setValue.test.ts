@@ -251,10 +251,7 @@ describe("setValue and submit", () => {
         );
     });
 
-    failsOnCells(
-        "#3163",
-        "a choice value no reader could make is refused as targetDisabled, not invalidValue",
-    )("refuses what it does not know or cannot set", async () => {
+    it("refuses what it does not know or cannot set", async () => {
         await withCore(
             `<subsetOfRealsInput name="s" />
             <mathInput name="m" disabled />
