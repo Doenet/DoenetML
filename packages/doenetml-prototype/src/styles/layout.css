@@ -4,6 +4,9 @@
    styles, so the document is drawn on the same base as in `DoenetViewer` and
    the old renderers' CSS files (scoped `.doenet-viewer …`) apply unchanged. */
 @import "../../../doenetml/src/viewer.css";
+/* `<delete>` and `<insert>`: their line drawn through math, as in
+   `DoenetViewer`. */
+@import "../../../doenetml/src/Viewer/renderers/editMarkup.css";
 
 /* The frame, as `DoenetViewer` draws it: `div.doenet-viewer` with the
    document inside, 12px above and below it. The page's own line height
