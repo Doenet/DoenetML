@@ -1457,3 +1457,171 @@ describe("the core API's calls", () => {
         await end(worker);
     });
 });
+
+/**
+ * A student's work round-trips (criterion 4): what each input kind holds
+ * after an edit and a submission is reported, and a new viewer loaded
+ * from the report shows the same, with the same credit and attempts.
+ */
+describe("a student's work through a save and a reload", () => {
+    type Step = [element: string, action: string, args: object, nth?: number];
+    const CASES: {
+        kind: string;
+        source: string;
+        steps: Step[];
+        /** The core's gap that keeps it from round-tripping, if any: the
+         * case is expected to fail until it is fixed. */
+        knownFailure?: string;
+        /** The variant both loads ask for, in a document that has several. */
+        variant?: number;
+        /** The steps, from what the first load sends, where they depend
+         * on it (a choice shown in a shuffled order). */
+        stepsFrom?: (root: any) => Step[];
+    }[] = [
+        {
+            kind: "math",
+            source: `<answer><mathInput/><award>x+1</award></answer>`,
+            steps: [["mathInput", "updateValue", { text: "x+1" }]],
+        },
+        {
+            kind: "text",
+            source: `<answer><textInput/><award>hi</award></answer>`,
+            steps: [
+                ["textInput", "updateImmediateValue", { text: "hi" }],
+                ["textInput", "updateValue", {}],
+            ],
+        },
+        {
+            kind: "boolean",
+            source: `<booleanInput name="b"/><answer><award><when>$b</when></award></answer>`,
+            steps: [["booleanInput", "updateBoolean", { boolean: true }]],
+        },
+        {
+            kind: "choice",
+            source: `<answer><choiceInput shuffleOrder="false"><choice>a</choice><choice credit="1">b</choice></choiceInput></answer>`,
+            steps: [
+                [
+                    "choiceInput",
+                    "updateSelectedIndices",
+                    { selectedIndices: [2] },
+                ],
+            ],
+        },
+        {
+            kind: "matrix",
+            // The core saves the matrix's value as `[[1, 2]]` and reads it
+            // back as the list `[1, 2]`: the restored answer's credit is 0
+            // (https://github.com/Doenet/DoenetML/pull/4042#issuecomment-7950717344).
+            knownFailure: "a 1×2 matrix's value restored as a list",
+            source: `<matrixInput name="m" numRows="1" numColumns="2"/><answer><award><when>$m = <matrix><row><cell>1</cell><cell>2</cell></row></matrix></when></award></answer>`,
+            steps: [
+                // Its boxes are sent as math inputs.
+                ["mathInput", "updateValue", { text: "1" }, 0],
+                ["mathInput", "updateValue", { text: "2" }, 1],
+            ],
+        },
+        {
+            kind: "slider",
+            source: `<slider name="s" from="0" to="10"/><answer><award><when>$s = 4</when></award></answer>`,
+            steps: [["slider", "changeValue", { value: 4 }]],
+        },
+        {
+            // A shuffled choice in a document with variants: the second
+            // variant, its order shown, and the reload asks for it again.
+            kind: "choice in a variant",
+            source: `<select name="s"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select>
+<answer><choiceInput><choice credit="1">right</choice><choice>wrong</choice><choice>also wrong</choice></choiceInput></answer>`,
+            variant: 2,
+            steps: [],
+            stepsFrom: (root) => {
+                const elements = root.elements as any[];
+                const input = elements.find((e) => e?.name === "choiceInput");
+                const shown = (input.children as any[]).flatMap((c) =>
+                    typeof c === "object" && elements[c.id]?.name === "choice"
+                        ? [elements[c.id]]
+                        : [],
+                );
+                const at = shown.findIndex((choice) =>
+                    JSON.stringify(choice.children).includes('"right"'),
+                );
+                return [
+                    [
+                        "choiceInput",
+                        "updateSelectedIndices",
+                        { selectedIndices: [at + 1] },
+                    ],
+                ];
+            },
+        },
+        {
+            kind: "graph point drag",
+            source: `<graph><point name="P">(0,0)</point></graph><answer><award><when>$P = (2,3)</when></award></answer>`,
+            steps: [["point", "move", { x: 2, y: 3 }]],
+        },
+    ];
+
+    for (const { kind, source, knownFailure, variant, ...rest } of CASES) {
+        (knownFailure ? it.fails : it)(
+            `keeps a ${kind} input's value, credit and attempts`,
+            async () => {
+                const worker = await start(source);
+                const reports: CellsScoreAndState[] = [];
+                worker.setStateReporter((r) => reports.push(r));
+                const asked = variant ? { requestedVariantIndex: variant } : {};
+                await worker.initialize({ flags: FLAGS, ...asked });
+                const root = await worker.returnDast();
+                const steps = rest.stepsFrom
+                    ? rest.stepsFrom(root)
+                    : rest.steps;
+                const nth = (name: string, i = 0) =>
+                    (root.elements as any[]).filter((e) => e?.name === name)[i];
+                for (const [element, actionName, args, i] of steps) {
+                    await worker.dispatchAction({
+                        component: element,
+                        actionName,
+                        componentIdx: nth(element, i).data.id,
+                        args,
+                    });
+                }
+                await worker.dispatchAction({
+                    component: "answer",
+                    actionName: "submitAnswer",
+                    componentIdx: nth("answer").data.id,
+                    args: {},
+                });
+                const report = reports[reports.length - 1];
+                expect(report?.state.onSubmission, kind).toBe(true);
+                expect(report.answerCredits, kind).toEqual([1]);
+
+                const other = await start(source);
+                await other.initialize({
+                    flags: FLAGS,
+                    initialState: report.state,
+                    ...asked,
+                });
+                const restored = await other.returnDast();
+                expect(await other.stateRestore()).toBe("restored");
+                expect(other._cells.saveState(), kind).toBe(
+                    worker._cells.saveState(),
+                );
+                expect(other._cells.credits(), kind).toEqual(
+                    worker._cells.credits(),
+                );
+                const answers = (w: any) =>
+                    w._cells.doc
+                        .getAnswers()
+                        .map((a: any) => [a.creditAchieved, a.numSubmissions]);
+                expect(answers(other), kind).toEqual([[1, 1]]);
+                // What the student sees of the input, as before the reload.
+                const input = steps[0][0];
+                const props = (w: any) =>
+                    Object.values(w._cells.doc.getFlatDast().elements as any[])
+                        .filter((e) => e?.name === input)
+                        .map((e) => e.data.props);
+                expect(props(other), kind).toEqual(props(worker));
+                expect(props(other).length, kind).toBeGreaterThan(0);
+                void restored;
+            },
+        );
+    }
+});

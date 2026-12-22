@@ -39,15 +39,24 @@ export function accessibleName({
     label,
     shortDescription,
     externalLabel,
-}: Pick<InputLabelProps, "label" | "shortDescription" | "externalLabel">) {
+    externalLabelElementId,
+}: Pick<
+    InputLabelProps,
+    "label" | "shortDescription" | "externalLabel" | "externalLabelElementId"
+>) {
     const hasLabel = !!label?.trim();
-    const external = externalLabel?.trim() || undefined;
+    // A `<label for>` drawn as an element names the control natively, as
+    // DoenetViewer's does; only a label not drawn needs its text here.
+    const external =
+        externalLabelElementId != null
+            ? undefined
+            : externalLabel?.trim() || undefined;
     const description = shortDescription?.trim() || undefined;
     // As `DoenetViewer`'s inputs: with no label of its own, the short
     // description names the control, and with one it describes it. A
-    // `<label for>` written apart names it natively there; the core doesn't
-    // send that label yet (#4019), so its text names a control that has no
-    // short description.
+    // `<label for>` written apart names it natively there; one the view
+    // sends no element for names, by its text, a control that has no short
+    // description.
     const name = hasLabel ? undefined : (description ?? external);
     return {
         name,

@@ -1,6 +1,10 @@
 import React from "react";
 import type { Action } from "@doenet/doenetml-worker";
-import { BasicComponent } from "../types";
+import {
+    BasicComponent,
+    BasicComponentWithPassthroughChildren,
+} from "../types";
+import { Tabular, type TabularData } from "./tabular";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import {
@@ -33,8 +37,8 @@ type SpreadsheetData = {
  * formulas. Each edit is the core's `onChange`, with Handsontable's
  * changes. Not drawn on a server.
  *
- * The cells core sends a spreadsheet as a `tabular` for now; what it would
- * need to send to reach this is on #2923.
+ * The cells core sends a spreadsheet as a `tabular` with its grid of cells
+ * (#2923); `TabularOrSpreadsheet` brings that one here.
  */
 export const Spreadsheet: BasicComponent<SpreadsheetData> = ({
     node,
@@ -79,3 +83,18 @@ export const Spreadsheet: BasicComponent<SpreadsheetData> = ({
         </div>
     );
 };
+
+/**
+ * A `tabular`, or the spreadsheet the cells core sends as one: a
+ * spreadsheet is the `tabular` that carries its grid of `cells`, which it
+ * draws as the current viewer's Handsontable grid, not as a table of its
+ * rows (whose cells would show their formulas as written).
+ */
+export const TabularOrSpreadsheet: BasicComponentWithPassthroughChildren<
+    TabularData | SpreadsheetData
+> = (props) =>
+    "cells" in (props.node.data.props ?? {}) ? (
+        <Spreadsheet {...(props as Parameters<typeof Spreadsheet>[0])} />
+    ) : (
+        <Tabular {...(props as Parameters<typeof Tabular>[0])} />
+    );

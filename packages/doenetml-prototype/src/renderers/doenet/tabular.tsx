@@ -22,7 +22,7 @@ export function borderWidth(weight: BorderStyle) {
     return "thick";
 }
 
-type TabularData = {
+export type TabularData = {
     props: {
         width?: Size;
         height?: Size;
