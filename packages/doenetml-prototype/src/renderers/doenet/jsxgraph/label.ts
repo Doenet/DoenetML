@@ -18,8 +18,11 @@ export type GraphLabelProps = {
 
 /** How a kind of object places its label: a point beside itself, a line
  * (a segment, a ray, a vector) beside itself by JSXGraph's position, a
- * shape where JSXGraph puts a shape's label. */
-export type LabelKind = "point" | "line" | "shape";
+ * curve (a function's, one through points, an equilibrium curve) by
+ * JSXGraph's position too, a shape (a polygon, an angle) where JSXGraph
+ * puts a shape's label, and an outline (a circle, a region) there too, but
+ * at JSXGraph's default label offset, which those keep. */
+export type LabelKind = "point" | "line" | "curve" | "shape" | "outline";
 
 type Placement = {
     position?: string;
@@ -99,6 +102,59 @@ const LINE: Record<string, Placement> = {
     },
 };
 
+/** A curve's label by its `labelPosition`, as DoenetViewer's `curve`
+ * renderer places it; `upperRight` its default. */
+const CURVE: Record<string, Placement> = {
+    upperright: {
+        position: "urt",
+        offset: [-5, -10],
+        anchorX: "right",
+        anchorY: "middle",
+    },
+    upperleft: {
+        position: "ulft",
+        offset: [5, -10],
+        anchorX: "left",
+        anchorY: "middle",
+    },
+    lowerright: {
+        position: "lrt",
+        offset: [-5, 10],
+        anchorX: "right",
+        anchorY: "middle",
+    },
+    lowerleft: {
+        position: "llft",
+        offset: [5, 10],
+        anchorX: "left",
+        anchorY: "middle",
+    },
+    top: {
+        position: "top",
+        offset: [0, -10],
+        anchorX: "left",
+        anchorY: "middle",
+    },
+    bottom: {
+        position: "bot",
+        offset: [0, 10],
+        anchorX: "left",
+        anchorY: "middle",
+    },
+    left: {
+        position: "lft",
+        offset: [10, 0],
+        anchorX: "left",
+        anchorY: "middle",
+    },
+    right: {
+        position: "rt",
+        offset: [-10, 0],
+        anchorX: "right",
+        anchorY: "middle",
+    },
+};
+
 /** Where a label of `kind` sits for `labelPosition`. */
 export function labelPlacement(
     kind: LabelKind,
@@ -112,6 +168,15 @@ export function labelPlacement(
     if (kind === "line") {
         return LINE[position] ?? LINE.upperright;
     }
+    if (kind === "curve") {
+        return CURVE[position] ?? CURVE.upperright;
+    }
+    if (kind === "outline") {
+        // JSXGraph's label offset, which a circle and a curve keep (and
+        // DoenetViewer's circle and region renderers leave as is).
+        return { offset: [10, 10], anchorX: "left", anchorY: "middle" };
+    }
+    // A polygon's and an angle's label: JSXGraph sets their offset to 0.
     return { offset: [0, 0], anchorX: "left", anchorY: "middle" };
 }
 

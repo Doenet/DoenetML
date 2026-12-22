@@ -1101,6 +1101,41 @@ describe("events for a host", () => {
         });
     });
 
+    it("records a matrix or a fraction input's box answered, as the JavaScript core does, and a number input not", async () => {
+        const { worker, id, parsed } = await recording(
+            `<answer name="a"><matrixInput name="m" numRows="1" numColumns="1"/><award>[[1]]</award></answer><fractionInput name="f"/><numberInput name="n"/>`,
+        );
+        // The boxes are rendered as math inputs, and their actions name that.
+        const root = await worker.returnDast();
+        const boxes = (root.elements as any[])
+            .filter((e) => e?.name === "mathInput")
+            .map((e) => e.data.id);
+        const enter = (component: string, componentIdx: number, args: object) =>
+            worker.dispatchAction({
+                component,
+                actionName: "updateValue",
+                componentIdx,
+                args,
+            });
+        await enter("mathInput", boxes[0], { text: "1" });
+        await enter("mathInput", boxes[1], { text: "3" });
+        await enter("numberInput", id("numberInput"), { value: 4 });
+        const recorded = parsed().filter((e) => e.verb === "answered");
+        expect(recorded.map((e) => e.object)).toEqual([
+            {
+                componentIdx: boxes[0],
+                componentType: "_matrixComponentInput",
+            },
+            {
+                componentIdx: boxes[1],
+                componentType: "_fractionInputComponent",
+            },
+        ]);
+        expect(recorded[0].context).toEqual({ answerAncestor: id("answer") });
+        expect(recorded[1].context).toEqual({});
+        expect(recorded.map((e) => e.result.responseText)).toEqual(["1", "3"]);
+    });
+
     it("records the document experienced when it is loaded", async () => {
         const worker = await start(`<p>one</p>`);
         const events: CellsEvent[] = [];

@@ -184,7 +184,6 @@ const OMITTED_TAGS: &[&str] = &[
     "setup",
     "label",
     "shortDescription",
-    "mrow",
     // The prototype's graph draws no axis labels.
     "xLabel",
     // The values an answer records as responses (ADR 0098).

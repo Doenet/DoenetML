@@ -125,7 +125,10 @@ fn census() {
     // student's action writes: the golden set's nine math inputs and
     // `sir.doenet`'s ten count one each here.
     assert_eq!(golden.0, 531, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1952, "sir.doenet as Context counted it");
+    // A label drawn where it is written has an anchor (a label in a
+    // graph), two author's values at their defaults: `sir.doenet`'s three
+    // legend labels count two each here.
+    assert_eq!(sir.0, 1958, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed
@@ -133,5 +136,7 @@ fn census() {
     // each, the golden set's nine and `sir.doenet`'s ten. An answer's
     // `numIncorrectSubmissions` (#3760): one each.
     assert!(golden.1 > 0 && golden.1 <= 218, "golden set: {golden:?}");
-    assert!(sir.1 > 0 && sir.1 <= 58, "sir.doenet: {sir:?}");
+    // A label's anchor, which a drag of a label drawn in a graph writes:
+    // `sir.doenet`'s three legend labels count two each.
+    assert!(sir.1 > 0 && sir.1 <= 64, "sir.doenet: {sir:?}");
 }

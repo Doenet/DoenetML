@@ -212,7 +212,7 @@ describe(
 
         knownFailure(
             "#3350",
-            "a section heading has no `.section-heading-p`",
+            "a section that tracks no progress has full credit on the cells core, so its heading is completedColor, not notStartedColor",
             "insufficient notStartedColor in light mode emits diagnostic and fails axe",
             () => {
                 // #444444 against black text is 2.16:1, which fails WCAG AA.
@@ -268,7 +268,7 @@ describe(
 
         knownFailure(
             "#3350",
-            "a section heading has no `.section-heading-p`",
+            "a section that tracks no progress has full credit on the cells core, so its heading is completedColor, not notStartedColor",
             "insufficient notStartedColorDarkMode emits diagnostic and fails axe",
             () => {
                 // #a9a9a9 against white text is 2.35:1, which fails WCAG AA.
@@ -297,7 +297,7 @@ describe(
 
         knownFailure(
             "#3350",
-            "a section heading has no `.section-heading-p`",
+            "a section that tracks no progress has full credit on the cells core, so its heading is completedColor, not notStartedColor",
             "sufficient custom notStartedColorDarkMode passes axe and has no diagnostic",
             () => {
                 // #1c1c1c against white text is 17.04:1, which passes WCAG AAA.

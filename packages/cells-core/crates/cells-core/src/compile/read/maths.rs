@@ -638,7 +638,7 @@ impl SourceReader<'_> {
                     Some(_) => {
                         !(latex && !constant)
                             && !numeric_call
-                            && engine.reads(&spelled, text.opts(), constant)
+                            && engine.reads(&spelled, text.opts().as_deref(), constant)
                     }
                     None => constant && engine.is_written(&spelled),
                 };
