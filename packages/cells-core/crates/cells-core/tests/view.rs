@@ -119,9 +119,9 @@ fn a_feedback_is_a_box_with_a_heading_while_its_condition_holds() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     // A feedback that holds is its own element; one that does not is
-    // nothing; a conditional content is a span of what it shows, as
-    // DoenetViewer draws a composite (#4042).
-    assert_eq!(shown(&root), ["document", "feedback", "p", "span", "p"]);
+    // nothing; a conditional content no author named stands as what it
+    // shows (#4042).
+    assert_eq!(shown(&root), ["document", "feedback", "p", "p"]);
     let yes = element(&root, &v, &doc, "yes");
     assert_eq!(props(yes)["heading"], Value::from("Feedback"));
 }
@@ -401,6 +401,23 @@ fn check_work_turned_off_takes_the_sections_button_away() {
     assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
 }
 
+/// A spreadsheet's row written `fixed` fixes its cells (INHERITANCE-1.1).
+#[test]
+fn a_spreadsheets_fixed_row_fixes_its_cells() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+  <row fixed><cell>a</cell><cell>b</cell></row>
+  <row><cell>c</cell><cell fixed="false">d</cell></row>
+</spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "s"))["cellsFixed"],
+        serde_json::json!([[true, true], [false, false]])
+    );
+}
+
 /// A label outside a graph is a click target when an action waits on a
 /// click on it, as the current core's label is (#4019).
 #[test]
@@ -500,10 +517,11 @@ fn markup(root: &FlatDastRoot, id: u32) -> String {
     )
 }
 
-/// A list or a composite in text is a span of its own carrying its id,
-/// its items and their commas inside it, as DoenetViewer draws it
-/// (`<span id="nl"><span id="nl:1">…</span>, …</span>`, #4042), in a
-/// paragraph, an item and a cell alike; one with no name has an id too.
+/// A list or a composite an author named is, in text, a span of its own
+/// carrying its id, its items and their commas inside it, as DoenetViewer
+/// draws it (`<span id="nl"><span id="nl:1">…</span>, …</span>`, #4042),
+/// in a paragraph, an item and a cell alike; one no author named stands
+/// as its items.
 #[test]
 fn a_list_or_a_composite_in_text_is_a_span_of_its_own() {
     let doc = load(
@@ -521,10 +539,8 @@ fn a_list_or_a_composite_in_text_is_a_span_of_its_own() {
         "<p#p1><span#nl><number#nl:1></>, <number#nl:2></></></>"
     );
     assert_eq!(of("p2"), "<p#p2><span#g>a <text#t></></></>");
-    assert_eq!(
-        of("p3"),
-        "<p#p3><span#p3:1><number#p3:1:1></>, <number#p3:1:2></></></>"
-    );
+    // One no author named stands as its items (the user's decision).
+    assert_eq!(of("p3"), "<p#p3><number#p3:1:1></>, <number#p3:1:2></></>");
     assert_eq!(
         of("li"),
         "<li#li><span#tl><text#tl:1></>, <text#tl:2></></></>"
@@ -582,6 +598,25 @@ fn a_list_in_a_graph_or_a_tables_rows_has_no_span() {
     assert!(!names.iter().any(|n| n == "span"), "{names:?}");
 }
 
+/// A problem its cascade holds back shows none of its children, so in a
+/// `<problems>` it is a list item led by nothing, drawn without the
+/// grid that hangs a number beside a lead, as the current core draws it.
+#[test]
+fn a_held_step_in_problems_is_led_by_nothing() {
+    let doc = load(
+        r#"<problems><cascade><problem name="p1"><p><answer>1</answer></p></problem><problem name="p2"><p>Second</p></problem></cascade></problems>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p1 = props(element(&root, &v, &doc, "p1"));
+    assert_eq!(p1["useListItemGridLayout"], true);
+    let p2 = props(element(&root, &v, &doc, "p2"));
+    assert_eq!(p2["isListItem"], true);
+    assert_eq!(p2["useListItemGridLayout"], false);
+    assert_eq!(p2["firstVisibleChildAdjustedForListItem"], false);
+    assert_eq!(p2["firstChildListItemAlignment"], "none");
+}
+
 #[test]
 fn a_list_is_separated_by_commas() {
     let doc =
@@ -591,15 +626,6 @@ fn a_list_is_separated_by_commas() {
     let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "p") else {
         panic!("a paragraph");
     };
-    // The group is a span of its own in the paragraph (#4042), holding
-    // the items and their commas.
-    let [FlatDastContent::Element(group)] = children.as_slice() else {
-        panic!("the group's span alone: {children:?}");
-    };
-    let FlatDastElement::Element { name, children, .. } = &root.elements[&group.id] else {
-        panic!("the group");
-    };
-    assert_eq!(name, "span");
     let texts: Vec<&str> = children
         .iter()
         .filter_map(|c| match c {
