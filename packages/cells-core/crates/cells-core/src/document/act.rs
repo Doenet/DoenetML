@@ -767,6 +767,11 @@ impl Document {
         let mut out = HashSet::new();
         for &(c, e) in fired {
             out.insert((self.key(c), e));
+            // An event on a reference is one on what it refers to (a
+            // click on `$t` shown in a span is a click on `t`).
+            for r in self.referents(c) {
+                out.insert((self.key(r), e));
+            }
             if let Some(list) = self.parent(c)
                 && self.component_type(list).entry_row().is_some()
             {
@@ -1029,14 +1034,24 @@ impl Document {
             return false;
         }
         let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
+        let refers: Vec<CompIdx> = self.referents(comp).collect();
         self.components.links.iter().any(|&(c, attr, named)| {
-            named == comp
+            (named == comp || refers.contains(&named))
                 && pressed.contains(&c)
                 && matches!(
                     self.component_type(c).def().attributes[attr as usize].kind,
                     AttrKind::After(Event::Click)
                 )
         })
+    }
+}
+
+impl Document {
+    /// What `c` refers to, and what that refers to in turn: a click on a
+    /// reference is a click on each.
+    fn referents(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        std::iter::successors(self.components.referent(c), |&r| self.components.referent(r))
+            .take(64)
     }
 }
 

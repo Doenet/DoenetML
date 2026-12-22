@@ -52,12 +52,15 @@ fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
 }
 
 /// A short description: the text of the last `<shortDescription>` child,
-/// else the `shortDescription` attribute.
+/// else the `shortDescription` attribute; trimmed, as the current core's
+/// graph, chart and image trim it, so one written across lines doesn't
+/// start with a newline (CORE-REQUESTS 46).
 pub(crate) fn short_description(doc: &Document, c: CompIdx) -> String {
-    match children_of_type(doc, c, "shortDescription").last() {
+    let text = match children_of_type(doc, c, "shortDescription").last() {
         Some(&k) => doc.rendered_text(k),
         None => doc.attr_text(c, "shortDescription").unwrap_or_default(),
-    }
+    };
+    text.trim().to_string()
 }
 
 /// An image's and a video's place in the flow (ADR 0078): their width in
@@ -1067,21 +1070,22 @@ pub(crate) fn doenet_image_id(source: &str) -> Option<String> {
 }
 
 /// The licenses an image's `licenseCodes` may name, as the current core's
-/// `mediaLicenses` codes (`Image.js`).
-const LICENSE_CODES: &[&str] = &[
-    "cc-by",
-    "cc-by-sa",
-    "cc-by-nd",
-    "cc-by-nc",
-    "cc-by-nc-sa",
-    "cc-by-nc-nd",
-    "cc0",
-    "pdm",
-    "gfdl",
-    "fal",
-    "ogl",
-    "mit",
-    "apache-2.0",
+/// `mediaLicenses` (`@doenet/utils`): each code, its name, and its URL, in
+/// which a Creative Commons license's `{v}` is its version.
+const LICENSES: &[(&str, &str, &str)] = &[
+    ("cc-by", "Creative Commons Attribution", "https://creativecommons.org/licenses/by/{v}/"),
+    ("cc-by-sa", "Creative Commons Attribution-ShareAlike", "https://creativecommons.org/licenses/by-sa/{v}/"),
+    ("cc-by-nd", "Creative Commons Attribution-NoDerivatives", "https://creativecommons.org/licenses/by-nd/{v}/"),
+    ("cc-by-nc", "Creative Commons Attribution-NonCommercial", "https://creativecommons.org/licenses/by-nc/{v}/"),
+    ("cc-by-nc-sa", "Creative Commons Attribution-NonCommercial-ShareAlike", "https://creativecommons.org/licenses/by-nc-sa/{v}/"),
+    ("cc-by-nc-nd", "Creative Commons Attribution-NonCommercial-NoDerivatives", "https://creativecommons.org/licenses/by-nc-nd/{v}/"),
+    ("cc0", "CC0 1.0 Public Domain Dedication", "https://creativecommons.org/publicdomain/zero/1.0/"),
+    ("pdm", "Public Domain Mark 1.0", "https://creativecommons.org/publicdomain/mark/1.0/"),
+    ("gfdl", "GNU Free Documentation License", "https://www.gnu.org/licenses/fdl-1.3.html"),
+    ("fal", "Free Art License 1.3", "https://artlibre.org/licence/lal/en/"),
+    ("ogl", "Open Government Licence v3.0 (UK)", "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"),
+    ("mit", "MIT License", "https://opensource.org/license/mit"),
+    ("apache-2.0", "Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
 ];
 
 /// The versions a Creative Commons `licenseVersion` may be, the first its
@@ -1093,7 +1097,9 @@ const LICENSE_VERSIONS: &[&str] = &["4.0", "1.0", "2.0", "2.5", "3.0"];
 /// `authorUrl`, `imageName` and `originalUrl` as text, null when not
 /// written; `licenseCodes` the codes it names, lower-cased, those it can't
 /// read left out, null when none is written; `licenseVersion` lower-cased,
-/// `4.0` when not written or not a version.
+/// `4.0` when not written or not a version; and `licenseNames` and
+/// `licenseUrls`, side by side, as `Image.js` derives them: of the codes,
+/// else of `licenseName` (with `licenseUrl`, or `""`), else empty.
 fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
     for name in ["authorName", "authorUrl", "imageName", "originalUrl"] {
         let value = doc
@@ -1104,21 +1110,39 @@ fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
     }
     let codes = doc.attr_text(c, "licenseCodes").map(|t| {
         t.split_whitespace()
-            .map(str::to_lowercase)
-            .filter(|code| LICENSE_CODES.contains(&code.as_str()))
-            .map(Value::from)
+            .filter_map(|code| {
+                let code = code.to_lowercase();
+                LICENSES.iter().find(|l| l.0 == code)
+            })
             .collect::<Vec<_>>()
     });
     out.insert(
         "licenseCodes".into(),
-        codes.map_or(Value::Null, Value::from),
+        codes.as_ref().map_or(Value::Null, |ls| {
+            ls.iter().map(|l| Value::from(l.0)).collect::<Vec<_>>().into()
+        }),
     );
     let version = doc
         .attr_text(c, "licenseVersion")
         .map(|t| t.trim().to_lowercase())
         .filter(|v| LICENSE_VERSIONS.contains(&v.as_str()))
         .unwrap_or_else(|| LICENSE_VERSIONS[0].to_string());
+    let (names, urls): (Vec<Value>, Vec<Value>) = match codes.filter(|ls| !ls.is_empty()) {
+        Some(ls) => ls
+            .iter()
+            .map(|l| (l.1.into(), l.2.replace("{v}", &version).into()))
+            .unzip(),
+        None => match doc.attr_text(c, "licenseName") {
+            Some(name) => {
+                let url = doc.attr_text(c, "licenseUrl").unwrap_or_default();
+                (vec![name.into()], vec![url.into()])
+            }
+            None => (Vec::new(), Vec::new()),
+        },
+    };
     out.insert("licenseVersion".into(), version.into());
+    out.insert("licenseNames".into(), names.into());
+    out.insert("licenseUrls".into(), urls.into());
 }
 
 #[cfg(test)]
