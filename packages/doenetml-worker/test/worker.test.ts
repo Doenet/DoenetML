@@ -1518,6 +1518,14 @@ describe("the force flags", () => {
         expect(errors).toEqual(plain.errors);
     });
 
+    it("readOnly draws every input disabled, as forceDisable does", async () => {
+        const plain = await drawn({});
+        const { props, errors } = await drawn({ readOnly: true });
+        expect(props("textInput").disabled).toBe(true);
+        expect(props("mathInput").disabled).toBe(true);
+        expect(errors).toEqual(plain.errors);
+    });
+
     it("forceShowCorrectness shows correctness, over an answer's and the host's", async () => {
         expect(
             (await drawn({ forceShowCorrectness: true })).props("answer")

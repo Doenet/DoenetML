@@ -1588,7 +1588,11 @@ export class CellsDocument implements DoenetDocument {
         return {
             graphRenderer: this._flags.graphRenderer ?? null,
             revealCascades: this._flags.revealCascades ?? false,
-            forceDisable: this._force.forceDisable ?? false,
+            // `readOnly` draws everything disabled (INHERITANCE, the
+            // implementation notes), as the JavaScript viewer does.
+            forceDisable:
+                this._force.forceDisable === true ||
+                (this._flags.readOnly ?? DEFAULT_FLAGS.readOnly),
             forceShowCorrectness: this._force.forceShowCorrectness ?? false,
         };
     }
