@@ -694,14 +694,18 @@ The same holds for a `prefill`, read as the box shows it: `prefill="$10" removeS
 ```yaml expect
 expect:
     references:
-        - { ref: $mi1.minWidth, value: 50 }
-        - { ref: $mi2.minWidth, value: 100 }
-        - { ref: $mi3.minWidth, value: 20 }
+        - { ref: $mi1.minWidth, value: 50px }
+        - { ref: $mi2.minWidth, value: 100px }
+        - { ref: $mi3.minWidth, value: 20px }
+    renders:
+        mi1: { minWidth: "50px" }
+        mi2: { minWidth: "100px" }
+        mi3: { minWidth: "20px" }
 ```
 
 
 
-The `minWidth` attribute is set to 50 by default. Adjust this value for a longer or shorter input box.
+The `minWidth` attribute is set to 50 pixels by default. Adjust this value for a longer or shorter input box.
 
 
 
@@ -765,7 +769,7 @@ The `draggable` attribute can be set to false to prevent users from moving the `
 
 ```yaml expect
 expect:
-    shows: '[\frac{3}{4} x] prefill = \frac{3}{4} x format = text functionSymbols = f, g splitSymbols = true unionFromU = false hideNaN = true minWidth = 50 [( \frac{3}{4} ) x] prefillLatex = \left( \frac{3}{4} \right) x format = text'
+    shows: '[\frac{3}{4} x] prefill = \frac{3}{4} x format = text functionSymbols = f, g splitSymbols = true unionFromU = false hideNaN = true minWidth = 50px [( \frac{3}{4} ) x] prefillLatex = \left( \frac{3}{4} \right) x format = text'
 ```
 
 

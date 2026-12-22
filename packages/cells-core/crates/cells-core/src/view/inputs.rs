@@ -233,7 +233,10 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         "creditAchieved".into(),
         (if credit.is_nan() { 0.0 } else { credit }).into(),
     );
-    out.insert("answerJustSubmitted".into(), r.bool(a, "justSubmitted").into());
+    out.insert(
+        "answerJustSubmitted".into(),
+        r.bool(a, "justSubmitted").into(),
+    );
 }
 
 /// An input's label, where it sits, and its short description.

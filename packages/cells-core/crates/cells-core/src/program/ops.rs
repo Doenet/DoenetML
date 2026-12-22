@@ -36,7 +36,6 @@
 /// See the module documentation.
 macro_rules! scalar_ops {
     (@cell $x:ident) => { CellIdx };
-    (@zero $x:ident) => { CellIdx::new(0) };
     // The inverse's body, and its kind.
     (@inverse drops $desired:ident) => { None };
     (@inverse $kind:ident $desired:ident |$d:ident| $inv:expr) => {{
@@ -154,17 +153,6 @@ macro_rules! scalar_ops {
                     $(Op::$name(..) => scalar_ops!(@writes $kind),)*
                     Op::Vec(_, _, v, _) => vecs[v.index()].writes(),
                     Op::Sym(_, _, s, _) => syms[s.index()].kind.writes(),
-                }
-            }
-
-            /// A scalar operator with its inputs left out: what it computes,
-            /// whatever cells it reads. None for a vector or symbolic one,
-            /// which says what it computes through the program's tables.
-            #[allow(unused_variables)]
-            pub fn unbound(&self) -> Option<Op> {
-                match *self {
-                    $(Op::$name($($in),+) => Some(Op::$name($(scalar_ops!(@zero $in)),+)),)*
-                    Op::Sym(..) | Op::Vec(..) => None,
                 }
             }
 

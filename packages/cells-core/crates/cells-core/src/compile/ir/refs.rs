@@ -180,6 +180,24 @@ pub(crate) struct RefPlan {
 }
 
 impl RefPlan {
+    /// A plan the compile makes itself, from no macro: `steps` from `hops`
+    /// templates up, ending on `prop`, shown as `display` in an error.
+    pub(crate) fn made(
+        hops: u32,
+        steps: Vec<Step>,
+        prop: Option<RefProp>,
+        display: RefDisplay,
+    ) -> Self {
+        RefPlan {
+            hops,
+            steps,
+            prop,
+            entries: Vec::new(),
+            display,
+            node: NodeId::NONE,
+        }
+    }
+
     /// Whether the plan names nothing (an unknown name or prop, ADR
     /// 0046): an `extend` of it extends nothing (ADR 0073).
     pub(crate) fn names_nothing(&self) -> bool {

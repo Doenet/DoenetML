@@ -137,45 +137,33 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let hull = wiring.hidden_vector(VecOp::DomainHull { n: n as u8 }, hull_inputs);
         [hull[0], hull[1], hull[2], hull[3]].map(Wire::own)
     };
-    if n == 0 {
+    // With no pieces, the graph's range and no samples.
+    let (xmin, xmax, samples) = if n == 0 {
         let [xmin, xmax] = graph_range(ctx);
-        wiring.set_planned(Planned {
-            expr: expr.clone(),
-            variable: variable.clone(),
-            domainMin: d0,
-            domainMax: d1,
-            domainMinClosed: d2,
-            domainMaxClosed: d3,
-            xmin,
-            xmax,
-            curve: Wire::constant(1.0),
-            samples: Wire::absent(),
-            xscale,
-            minima: extrema.minima,
-            maxima: extrema.maxima,
-            globalMinimum: extrema.global_minimum,
-            globalInfimum: extrema.global_infimum,
-            globalMaximum: extrema.global_maximum,
-            globalSupremum: extrema.global_supremum,
-        });
-        return Ok(wiring);
-    }
-    let [gxmin, gxmax] = graph_range(ctx);
-    let gxmin = wiring.hidden_wire(gxmin);
-    let gxmax = wiring.hidden_wire(gxmax);
-    let range = wiring.hidden_vector(
-        VecOp::DomainRange,
-        vec![gxmin, gxmax, at.domainMin, at.domainMax],
-    );
-    let mut inputs = vec![
-        at.xmin,
-        at.xmax,
-        at.domainMin,
-        at.domainMax,
-        at.domainMinClosed,
-        at.domainMaxClosed,
-    ];
-    inputs.extend(pieces);
+        (xmin, xmax, Wire::absent())
+    } else {
+        let [gxmin, gxmax] = graph_range(ctx);
+        let gxmin = wiring.hidden_wire(gxmin);
+        let gxmax = wiring.hidden_wire(gxmax);
+        let range = wiring.hidden_vector(
+            VecOp::DomainRange,
+            vec![gxmin, gxmax, at.domainMin, at.domainMax],
+        );
+        let mut inputs = vec![
+            at.xmin,
+            at.xmax,
+            at.domainMin,
+            at.domainMax,
+            at.domainMinClosed,
+            at.domainMaxClosed,
+        ];
+        inputs.extend(pieces);
+        (
+            Wire::own(range[0]),
+            Wire::own(range[1]),
+            Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs),
+        )
+    };
     wiring.set_planned(Planned {
         expr,
         variable,
@@ -183,10 +171,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         domainMax: d1,
         domainMinClosed: d2,
         domainMaxClosed: d3,
-        xmin: Wire::own(range[0]),
-        xmax: Wire::own(range[1]),
+        xmin,
+        xmax,
         curve: Wire::constant(1.0),
-        samples: Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs),
+        samples,
         xscale,
         minima: extrema.minima,
         maxima: extrema.maxima,
