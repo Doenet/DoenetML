@@ -144,7 +144,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4028"
-        reason: "number with no value is refused as a number, at the whole table; a table has no tableName property (#3001)"
+        reason: "number with no value is refused as a number, an error at the attribute; a table has no tableName property (#3001)"
         fails:
             - "after the load: $t.tableName is"
             - "after the load: $u.tableName is"
@@ -171,7 +171,7 @@ expectedFailures:
             - 'after the load: no error at "number=\"maybe\""'
     cells:
         ref: "#4028"
-        reason: "refused as a number, at the whole table; a table has no tableName property (#3001)"
+        reason: "a table has no tableName property (#3001)"
         fails:
             - "after the load: $t.tableName is"
             - "after the load: $u.tableName is"
@@ -656,12 +656,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[true]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the change lands on the source"
-        fails:
-            - "after step 1 (setBoolean): shows"
 ```
 
 ---

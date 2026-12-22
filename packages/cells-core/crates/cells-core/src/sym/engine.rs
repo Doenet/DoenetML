@@ -188,6 +188,21 @@ impl Engine {
         self.push(e)
     }
 
+    /// The expression `latex` is, read as LaTeX, stored once: a `<text
+    /// isLatex>`'s `math` (#2988). LaTeX that is no math is the blank
+    /// expression, as [`Engine::math_of_text`]'s text is.
+    pub fn math_of_latex(&mut self, latex: &str) -> Handle {
+        let e = if latex.trim().is_empty() {
+            Expr::Blank
+        } else {
+            let mut p = me::LatexToAst::new(latex_options());
+            p.convert(latex)
+                .map(me::expr::flatten)
+                .unwrap_or(Expr::Blank)
+        };
+        self.push(e)
+    }
+
     fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
@@ -1451,11 +1466,27 @@ impl Engine {
         matches!(&self.exprs[h.index()], Expr::Blank)
     }
 
-    /// Whether `a` stands in relation `rel` to `b` (ANSWERS-1.6).
-    pub fn set_relation(&self, a: Handle, b: Handle, rel: super::SetRel) -> bool {
+    /// Whether `a` stands in relation `rel` to `b` (ANSWERS-1.6), each
+    /// side whose bit of `lists` is set a list's entries, as a set.
+    pub fn set_relation(&self, a: Handle, b: Handle, rel: super::SetRel, lists: u8) -> bool {
+        use me::expr::SeqKind;
+        let as_set = |e: &Expr, list: bool| match e {
+            _ if !list => e.clone(),
+            Expr::Seq(SeqKind::List | SeqKind::Tuple, xs) => Expr::Seq(SeqKind::Set, xs.clone()),
+            Expr::Seq(SeqKind::Set, _) => e.clone(),
+            one => Expr::Seq(SeqKind::Set, vec![one.clone()]),
+        };
+        // Only a side that must be a set is read as one: the element of a
+        // membership is a list's one entry, or the list itself.
+        let lists = lists
+            & match rel {
+                super::SetRel::ElementOf => 2,
+                super::SetRel::Contains => 1,
+                super::SetRel::Subset | super::SetRel::Superset => 3,
+            };
         super::compare::set_relation(
-            &self.exprs[a.index()],
-            &self.exprs[b.index()],
+            &as_set(&self.exprs[a.index()], lists & 1 != 0),
+            &as_set(&self.exprs[b.index()], lists & 2 != 0),
             rel,
             &self.eq,
         )

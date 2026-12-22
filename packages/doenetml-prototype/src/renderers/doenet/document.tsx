@@ -5,7 +5,7 @@ import { Element } from "../element";
 import { useAppSelector, useAppStore } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { flatDastSelector } from "../../state/redux-slices/dast";
-import { useT } from "./_english";
+import { useT } from "../../i18n";
 
 type DocumentData = {
     props: {
@@ -75,7 +75,7 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
                 ) : null}
                 <div className="doenet-document" id={htmlId} ref={onMount}>
                     {titleId != null ? (
-                        <h1 className="heading document-title">
+                        <h1 id={htmlId ? `${htmlId}_title` : undefined}>
                             <Element id={titleId} ancestors={ancestors} />
                         </h1>
                     ) : null}

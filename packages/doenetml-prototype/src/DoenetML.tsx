@@ -8,6 +8,7 @@ import { mathjaxConfig } from "@doenet/utils";
 import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
 import { IdPrefixContext } from "./renderers/utils";
+import { AnswerResponsesContext } from "./renderers/doenet/_answer-responses";
 import { Provider } from "react-redux";
 import type { DoenetStore } from "./state/store";
 import { useDoenetStore } from "./state/use-doenet-store";
@@ -17,6 +18,21 @@ import type {
 } from "@doenet/doenetml-worker";
 import type { StateReport } from "./host";
 import type { LocaleData } from "@doenet/i18n";
+import { WithVirtualKeyboard } from "./viewer/virtual-keyboard";
+import {
+    DocumentI18nProvider,
+    I18nProvider,
+    resolveHostUiLocale,
+    useLocaleCatalogs,
+    useT,
+    useUiLocale,
+} from "./i18n";
+import { useAppSelector } from "./state/hooks";
+import {
+    DEFAULT_DOENET_VIEWER_URL,
+    HostUrlsProvider,
+} from "./viewer/host-urls";
+import { darkModeSelector } from "./state/redux-slices/global/slice";
 
 export type DoenetMLFlags = {
     showCorrectness: boolean;
@@ -112,6 +128,32 @@ export type DoenetMLProps = {
      * wait for the page's own, as `DoenetViewer`'s. */
     mathjaxUrl?: string;
     useExistingMathjax?: boolean;
+    /** The language of the viewer's own words (buttons, messages), as in
+     * `DoenetViewer`; without one, the document's (`documentLocale`). */
+    uiLocale?: string | null;
+    /** Whether to mount the Doenet virtual keyboard's tray for math inputs
+     * (the default), as `DoenetViewer` does. */
+    addVirtualKeyboard?: boolean;
+    /** Whether the embedding page provides the keyboard, posting its keys
+     * to this window as `keyboard` messages (`@doenet/doenetml-iframe`). */
+    externalVirtualKeyboardProvided?: boolean;
+    /** Where a link to another activity (`<ref to="doenet:…">`) goes, as
+     * in `DoenetViewer`: `https://doenet.org/activityViewer` by default. */
+    doenetViewerUrl?: string;
+
+    /** Called with the language the viewer's own words are in, once
+     * resolved and after each change, as in `DoenetViewer`. */
+    resolvedUiLocaleCallback?: (uiLocale: string) => void;
+    /** Asked to scroll the document's pane to an offset when a link
+     * within the document is followed, as in `DoenetViewer`. */
+    requestScrollTo?: (offset: number) => void;
+    /** The DoenetML a `copy="doenet:…"` names, as in `DoenetViewer`. */
+    fetchExternalDoenetML?: (arg: string) => Promise<string>;
+    /** Whether each answer shows a button with the count of responses
+     * to it the host gives in `answerResponseCounts`, by the answer's
+     * name, as in `DoenetViewer`; a click posts `requestAnswerResponses`. */
+    showAnswerResponseButton?: boolean;
+    answerResponseCounts?: Record<string, number>;
     /** What the document's html ids start with, as `DoenetViewer`'s: for a
      * document drawn inside another (a code editor's results), whose ids
      * would else repeat its host's. */
@@ -122,17 +164,9 @@ export type DoenetMLProps = {
     doenetImagesUrl?: string;
 
     // Accepted, inactive (the README's table).
-    doenetViewerUrl?: string;
-    uiLocale?: string | null;
-    resolvedUiLocaleCallback?: (uiLocale: string) => void;
     styleOverrides?: ReaderStyleOverrides | null;
-    showAnswerResponseButton?: boolean;
-    answerResponseCounts?: Record<string, number>;
-    fetchExternalDoenetML?: (arg: string) => Promise<string>;
-    requestScrollTo?: (offset: number) => void;
     onSourcePositionClick?: (position: SourcePosition) => void;
     scrollToSourceOffset?: number | null;
-    addVirtualKeyboard?: boolean;
 };
 
 /**
@@ -186,55 +220,125 @@ export function DoenetMLWithStore({
     darkMode,
     documentLocale,
     localeResources,
+    uiLocale,
+    addVirtualKeyboard = true,
+    externalVirtualKeyboardProvided = false,
+    doenetViewerUrl = DEFAULT_DOENET_VIEWER_URL,
     prefixForIds = "",
     doenetImagesUrl,
+    requestScrollTo,
+    resolvedUiLocaleCallback,
+    fetchExternalDoenetML,
+    showAnswerResponseButton = false,
+    answerResponseCounts,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
+    const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
+    const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
+    const answerResponses = React.useMemo(
+        () => ({
+            showAnswerResponseButton,
+            answerResponseCounts: answerResponseCounts ?? {},
+        }),
+        [showAnswerResponseButton, answerResponseCounts],
+    );
+    const hostUrls = React.useMemo(
+        () => ({ doenetViewerUrl, requestScrollTo }),
+        [doenetViewerUrl, requestScrollTo],
+    );
 
     return (
         <Provider store={store}>
-            <IdPrefixContext.Provider value={prefixForIds}>
-                <MathJaxContext
-                    config={mathjaxConfig}
-                    version={4}
-                    src={mathjaxUrl}
-                    useExistingMathJax={useExistingMathjax}
+            <I18nProvider locale={hostUiLocale} resources={chromeCatalogs}>
+                <Keyboard
+                    addVirtualKeyboard={addVirtualKeyboard}
+                    externalVirtualKeyboardProvided={
+                        externalVirtualKeyboardProvided
+                    }
                 >
-                    <PageViewer
-                        source={doenetML}
-                        flags={flags}
-                        darkMode={darkMode || "system"}
-                        attempt={{
-                            activityId,
-                            docId,
-                            attemptNumber,
-                            requestedVariantIndex,
-                            initialState,
-                            localeData: localeDataFor(
-                                documentLocale,
-                                localeResources,
-                            ),
-                        }}
-                        host={{
-                            activityId,
-                            docId,
-                            attemptNumber,
-                            userId,
-                            messageParent: flags.messageParent,
-                            reportScoreAndStateCallback,
-                            setIsInErrorState,
-                            generatedVariantCallback,
-                            documentStructureCallback,
-                            initializedCallback,
-                            setDiagnosticsCallback,
-                            coreStartFailedCallback,
-                            onInit,
-                            doenetImagesUrl,
-                        }}
-                    />
-                </MathJaxContext>
-            </IdPrefixContext.Provider>
+                    <DocumentI18nProvider
+                        uiLocale={uiLocale}
+                        documentLocale={documentLocale}
+                        localeResources={localeResources}
+                        resolvedUiLocaleCallback={resolvedUiLocaleCallback}
+                    >
+                        {/* `DoenetViewer`'s MathJax, configured as it is: the
+                            keyboard's tray typesets its keys with the same
+                            one, and MathJax is the page's, so the two must
+                            agree. */}
+                        <MathJaxContext
+                            config={mathjaxConfig}
+                            version={4}
+                            src={mathjaxUrl}
+                            useExistingMathJax={useExistingMathjax}
+                        >
+                            <HostUrlsProvider value={hostUrls}>
+                                <IdPrefixContext.Provider value={prefixForIds}>
+                                    <AnswerResponsesContext.Provider
+                                        value={answerResponses}
+                                    >
+                                        <PageViewer
+                                            source={doenetML}
+                                            flags={flags}
+                                            darkMode={darkMode || "system"}
+                                            attempt={{
+                                                activityId,
+                                                docId,
+                                                attemptNumber,
+                                                requestedVariantIndex,
+                                                initialState,
+                                                localeData: localeDataFor(
+                                                    documentLocale,
+                                                    localeResources,
+                                                ),
+                                            }}
+                                            host={{
+                                                activityId,
+                                                docId,
+                                                attemptNumber,
+                                                userId,
+                                                messageParent:
+                                                    flags.messageParent,
+                                                reportScoreAndStateCallback,
+                                                setIsInErrorState,
+                                                generatedVariantCallback,
+                                                documentStructureCallback,
+                                                initializedCallback,
+                                                setDiagnosticsCallback,
+                                                coreStartFailedCallback,
+                                                onInit,
+                                                fetchExternalDoenetML,
+                                                doenetImagesUrl,
+                                            }}
+                                        />
+                                    </AnswerResponsesContext.Provider>
+                                </IdPrefixContext.Provider>
+                            </HostUrlsProvider>
+                        </MathJaxContext>
+                    </DocumentI18nProvider>
+                </Keyboard>
+            </I18nProvider>
         </Provider>
+    );
+}
+
+/** The virtual keyboard, in the viewer's theme and UI language. */
+function Keyboard(
+    props: React.PropsWithChildren<{
+        addVirtualKeyboard: boolean;
+        externalVirtualKeyboardProvided: boolean;
+    }>,
+) {
+    const darkMode = useAppSelector(darkModeSelector);
+    const translate = useT();
+    const { dir } = useUiLocale();
+    return (
+        <WithVirtualKeyboard
+            {...props}
+            theme={darkMode ? "dark" : "light"}
+            translate={translate}
+            direction={dir}
+        />
     );
 }

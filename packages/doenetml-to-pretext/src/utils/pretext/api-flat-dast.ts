@@ -96,6 +96,24 @@ export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
             };
         }
     }
+    // A document's title, which the cells view sends as a prop and leaves
+    // out of the children (as a section's, since 471f025e1), goes back to
+    // the front of its children, where the export reads it as the current
+    // core sends it.
+    for (const element of elements as any[]) {
+        const title =
+            element?.name === "document" && element.data?.props?.title;
+        if (typeof title !== "number") continue;
+        const has = element.children.some(
+            (c: unknown) => typeof c === "object" && (c as any)?.id === title,
+        );
+        if (!has) {
+            element.children = [
+                { id: title, annotation: "original" },
+                ...element.children,
+            ];
+        }
+    }
     return {
         type: "root",
         children: flat.children,

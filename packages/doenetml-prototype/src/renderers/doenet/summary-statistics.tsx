@@ -1,5 +1,6 @@
 import React from "react";
 import { BasicComponent } from "../types";
+import { useT } from "../../i18n";
 
 type SummaryStatisticsData = {
     props: {
@@ -16,11 +17,18 @@ export const SummaryStatistics: BasicComponent<SummaryStatisticsData> = ({
     node,
     htmlId,
 }) => {
+    const t = useT();
     const statistics = Object.entries(node.data.props.summaryStatistics ?? {});
     return (
         <div className="summary-statistics">
             <table id={htmlId}>
-                <caption>Summary statistics</caption>
+                <caption>
+                    {t(
+                        "summary-statistics-caption",
+                        undefined,
+                        "Summary statistics",
+                    )}
+                </caption>
                 <thead>
                     <tr>
                         {statistics.map(([name]) => (

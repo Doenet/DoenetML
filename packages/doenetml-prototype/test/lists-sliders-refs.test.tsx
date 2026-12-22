@@ -195,22 +195,38 @@ describe("a ref with createButton", () => {
 });
 
 describe("a footnote", () => {
-    it("shows its text on a press, announced, and hides it on the next", async () => {
+    it("shows its text on a press, announced, and hides it on the next, in DoenetViewer's markup", async () => {
         const container = await draw([
             {
                 name: "footnote",
                 props: { footnoteTag: "1", text: "A note." },
             },
         ]);
+        // `DoenetViewer`'s markup: a bare button in a superscript, then
+        // the live region its text is shown in.
         const button = container.querySelector(
-            "button.footnote-marker",
+            "sup > button[type=button]",
         ) as HTMLButtonElement;
+        expect(button.className).toBe("");
+        expect(button.style.backgroundColor).toBe("var(--canvas)");
         expect(button.textContent).toBe("[1]");
+        // Hovered, a tooltip says what a press does, and describes it.
+        await act(async () => {
+            button.dispatchEvent(
+                new MouseEvent("mouseover", { bubbles: true }),
+            );
+        });
+        const tip = container.querySelector("[role=tooltip]")!;
+        expect(tip.textContent).toBe("Show footnote");
+        expect(button.getAttribute("aria-describedby")).toBe(tip.id);
         const live = container.querySelector("[aria-live=polite]")!;
         expect(live.textContent).toBe("");
         await act(async () => button.click());
         expect(live.textContent).toBe("A note.");
         expect(button.getAttribute("aria-expanded")).toBe("true");
+        expect(container.querySelector("[role=tooltip]")?.textContent).toBe(
+            "Hide footnote",
+        );
         await act(async () => button.click());
         expect(live.textContent).toBe("");
     });

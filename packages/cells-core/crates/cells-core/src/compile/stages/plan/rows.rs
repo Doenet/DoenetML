@@ -61,6 +61,12 @@ impl<'a> Rows<'a> {
         self.whole.settled().records.contains_key(&sub)
     }
 
+    /// The items of the repeat whose body is `sub` when they are several
+    /// references' records (CHOICES-1.5), as outlining settled them.
+    pub(super) fn record_set(&self, sub: TemplateId) -> Option<&'a RecordSet> {
+        self.whole.settled().record_sets.get(&sub)
+    }
+
     // structure-pages group
     /// The `<module>` attribute that is element `e`'s content (ADR 0117):
     /// the module is an ancestor of `e`, or the copy that cloned it, so a

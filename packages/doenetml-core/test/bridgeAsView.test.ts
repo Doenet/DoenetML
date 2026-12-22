@@ -275,22 +275,20 @@ showBorder="false" displayMode="inline" />`),
             expect.objectContaining({ id: title.data.id }),
         );
 
+        // What each draws, without the style a selection is drawn in (#3348),
+        // which these don't test.
         const props = (name: string) =>
-            byName(root, name).map((e) => (e.data as any).props);
+            byName(root, name).map((e) => {
+                const { selectedStyle: _style, ...p } = (e.data as any).props;
+                return p;
+            });
         expect(props("text")).toEqual([
             {
                 value: "hello",
                 clickTarget: false,
-                selectedStyle: expect.any(Object),
             },
         ]);
-        expect(props("number")).toEqual([
-            {
-                text: "3.25",
-                clickTarget: false,
-                selectedStyle: expect.any(Object),
-            },
-        ]);
+        expect(props("number")).toEqual([{ text: "3.25", clickTarget: false }]);
         expect(props("math")).toEqual([
             {
                 latex: "x + 1",
@@ -306,7 +304,6 @@ showBorder="false" displayMode="inline" />`),
             {
                 x: { math_object: "3" },
                 y: { math_object: "4" },
-                selectedStyle: expect.any(Object),
             },
         ]);
         expect(props("graph")[0]).toMatchObject({ xMin: -5 });
@@ -1552,6 +1549,7 @@ describe("step 3 components", () => {
             clickAction: "callAction",
             label: "Check it",
             labelHasLatex: false,
+            selectedStyle: expect.any(Object),
             disabled: false,
             // The style DoenetViewer fills it with (#3348).
             selectedStyle: expect.objectContaining({
@@ -1614,6 +1612,7 @@ describe("step 3 components", () => {
             clickAction: "updateValue",
             label: "Add",
             labelHasLatex: false,
+            selectedStyle: expect.any(Object),
             disabled: false,
             // The style DoenetViewer fills it with (#3348).
             selectedStyle: expect.objectContaining({
@@ -1687,7 +1686,7 @@ describe("step 3 components", () => {
         const { all, props } = await open(`<number name="n">3</number>
 <m>x^{$n}</m><md><mrow>a</mrow><mrow>b</mrow></md>
 <math>(1, 2, 3)</math>`);
-        // Its pieces joined by spaces, each row of a display after
+        // As written, a value in place of its reference (#4048), each row of a display after
         // `\\notag`, as the current core writes them.
         expect(props("m").latex).toBe("x^{3}");
         expect(all("m")[0].children).toEqual([]);
@@ -2033,6 +2032,8 @@ describe("sectioning and document-structure blocks", () => {
 <p>Claim.<footnote>See page 3.</footnote></p>`);
         const [caption] = ids("caption");
         expect(props("figure")).toEqual({
+            listItemInlineAlignment: "none",
+            renderInlineForListItem: false,
             caption: "",
             captionChild: caption,
             figureName: "Figure 1",
@@ -2111,8 +2112,13 @@ describe("the layout containers and the formatted values", () => {
         const bridge = await load(source);
         const root = bridge.flatDast();
         const all = (name: string) => byName(root, name);
+        // What each draws, without the style a selection is drawn in (#3348),
+        // which these don't test.
         const props = (name: string) =>
-            all(name).map((e) => (e.data as any).props);
+            all(name).map((e) => {
+                const { selectedStyle: _style, ...p } = (e.data as any).props;
+                return p;
+            });
         /** An element's children: text as written, an element as
          * `<name>` and its text or value prop. */
         const children = (e: any) =>
@@ -2198,8 +2204,8 @@ describe("the layout containers and the formatted values", () => {
         expect(all("sbsGroup")).toEqual([]);
         expect(all("stack")).toHaveLength(1);
         const top = ["top", "top"];
-        // Neither leads a list item.
-        const block = {
+        // Not the lead of a list item (#3348).
+        const lead = {
             listItemInlineAlignment: "none",
             renderInlineForListItem: false,
         };
@@ -2209,14 +2215,14 @@ describe("the layout containers and the formatted values", () => {
                 margins: [0, 0],
                 gapWidth: 0,
                 valigns: top,
-                ...block,
+                ...lead,
             },
             {
                 widths: [50, 50],
                 margins: [0, 0],
                 gapWidth: 0,
                 valigns: top,
-                ...block,
+                ...lead,
             },
         ]);
     });
@@ -2253,6 +2259,8 @@ describe("the layout containers and the formatted values", () => {
 </tabular>`);
         expect(props("tabular")).toEqual([
             {
+                listItemInlineAlignment: "none",
+                renderInlineForListItem: false,
                 width: { size: 80, isAbsolute: false },
                 height: null,
                 topBorder: "minor",
@@ -2805,6 +2813,10 @@ describe("derived geometry", () => {
         // Named for its own type, as DoenetViewer's renderer is.
         const [line] = all("equilibriumLine");
         expect(props(line)).toEqual({
+            labelForGraph: "",
+            labelHasLatex: false,
+            movable: true,
+            selectedStyle: expect.any(Object),
             numericalPoints: [
                 [0, 1],
                 [1, 2],

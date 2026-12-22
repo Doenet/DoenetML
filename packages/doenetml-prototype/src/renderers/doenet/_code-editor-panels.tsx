@@ -6,6 +6,13 @@
  * current viewer's English.
  */
 import React, { ReactElement, ReactNode } from "react";
+import { useT } from "../../i18n";
+import { fillSlots, slot } from "./_slots";
+
+/** Written as code in context help's placeholder, in every language. */
+const REF_PROPERTY = "$ref.property";
+/** The standard's name, in every language. */
+const WCAG_AA = "WCAG AA";
 import {
     Menu,
     MenuButton,
@@ -147,11 +154,20 @@ function TabTrigger({
     iconClassName?: string;
     onActivate: (tabId: CodeEditorTabId) => void;
 }) {
+    const t = useT();
     return (
         <Tab
             id={id}
             title={label}
-            aria-label={count === undefined ? label : `${label}: ${count}`}
+            aria-label={
+                count === undefined
+                    ? label
+                    : t(
+                          "editor-tab-with-count",
+                          { label, count },
+                          `${label}: ${count}`,
+                      )
+            }
             className="diagnostic-tab-trigger"
             data-test={`footer-tab-${id}`}
             onClick={() => onActivate(id)}
@@ -190,6 +206,7 @@ export function CodeEditorFooter({
     submittedResponsesCount: number;
     onFormat: (asDoenetML: boolean) => void;
 }) {
+    const t = useT();
     const errorsCount = diagnostics.errors.length;
     const warningsCount = diagnostics.warnings.length;
     const infosCount = diagnostics.infos.length;
@@ -200,7 +217,11 @@ export function CodeEditorFooter({
         <div className="editor-footer">
             <div
                 className="doenetml-version"
-                title={`DoenetML version ${DOENETML_VERSION}`}
+                title={t(
+                    "editor-version-title",
+                    { version: DOENETML_VERSION },
+                    `DoenetML version ${DOENETML_VERSION}`,
+                )}
             >
                 v{DOENETML_VERSION}
             </div>
@@ -215,7 +236,11 @@ export function CodeEditorFooter({
                         id="help"
                         icon={<BsCodeSlash />}
                         iconClassName="is-help"
-                        label="Context-sensitive help"
+                        label={t(
+                            "editor-tab-help",
+                            undefined,
+                            "Context-sensitive help",
+                        )}
                         inlineLabel="Context"
                         onActivate={activateTab}
                     />
@@ -233,7 +258,7 @@ export function CodeEditorFooter({
                             )
                         }
                         iconClassName={errorsCount > 0 ? "is-error" : undefined}
-                        label="Errors"
+                        label={t("editor-tab-errors", undefined, "Errors")}
                         count={errorsCount}
                         onActivate={activateTab}
                     />
@@ -249,7 +274,7 @@ export function CodeEditorFooter({
                         iconClassName={
                             warningsCount > 0 ? "is-warning" : undefined
                         }
-                        label="Warnings"
+                        label={t("editor-tab-warnings", undefined, "Warnings")}
                         count={warningsCount}
                         onActivate={activateTab}
                     />
@@ -263,7 +288,7 @@ export function CodeEditorFooter({
                             )
                         }
                         iconClassName={infosCount > 0 ? "is-info" : undefined}
-                        label="Info"
+                        label={t("editor-tab-info", undefined, "Info")}
                         count={infosCount}
                         onActivate={activateTab}
                     />
@@ -283,7 +308,11 @@ export function CodeEditorFooter({
                                   ? "is-accessibility-advisory"
                                   : undefined
                         }
-                        label="Accessibility"
+                        label={t(
+                            "editor-tab-accessibility",
+                            undefined,
+                            "Accessibility",
+                        )}
                         count={accessibilityCount}
                         onActivate={activateTab}
                     />
@@ -308,7 +337,11 @@ export function CodeEditorFooter({
                                     ? "is-responses"
                                     : undefined
                             }
-                            label="Submitted responses"
+                            label={t(
+                                "editor-tab-responses",
+                                undefined,
+                                "Submitted responses",
+                            )}
                             count={submittedResponsesCount}
                             onActivate={activateTab}
                         />
@@ -319,8 +352,12 @@ export function CodeEditorFooter({
                 <MenuProvider>
                     <MenuButton
                         className="footer-menu-button"
-                        title="Editor options"
-                        aria-label="Editor options"
+                        title={t("editor-options", undefined, "Editor options")}
+                        aria-label={t(
+                            "editor-options",
+                            undefined,
+                            "Editor options",
+                        )}
                         data-test="footer-menu-button"
                     >
                         <BsThreeDotsVertical />
@@ -331,14 +368,22 @@ export function CodeEditorFooter({
                             onClick={() => onFormat(true)}
                             data-test="footer-menu-format-doenetml"
                         >
-                            Format as DoenetML
+                            {t(
+                                "editor-format-as-doenetml",
+                                undefined,
+                                "Format as DoenetML",
+                            )}
                         </MenuItem>
                         <MenuItem
                             className="footer-menu-item"
                             onClick={() => onFormat(false)}
                             data-test="footer-menu-format-xml"
                         >
-                            Format as XML
+                            {t(
+                                "editor-format-as-xml",
+                                undefined,
+                                "Format as XML",
+                            )}
                         </MenuItem>
                     </Menu>
                 </MenuProvider>
@@ -360,6 +405,7 @@ function DiagnosticList({
     icon: ReactElement;
     iconClassName: string;
 }) {
+    const t = useT();
     if (diagnostics.length === 0) {
         return <>{emptyMessage}</>;
     }
@@ -382,7 +428,15 @@ function DiagnosticList({
                     <div>
                         {diagnostic.position ? (
                             <span className="diagnostic-entry-location">
-                                Line #{diagnostic.position.start.line}
+                                {t(
+                                    "editor-diagnostic-line",
+                                    {
+                                        line: String(
+                                            diagnostic.position.start.line,
+                                        ),
+                                    },
+                                    `Line #${diagnostic.position.start.line}`,
+                                )}
                             </span>
                         ) : null}
                         <div
@@ -424,11 +478,18 @@ function AnnotationToggle({
 /** Context help's panel before its content has loaded, as it draws with
  * none. */
 export function EmptyHelpPanel() {
+    const t = useT();
     return (
         <div className="help-panel help-panel-empty">
             <p className="help-placeholder">
-                Place cursor on a tag name, attribute, or{" "}
-                <code>$ref.property</code> for documentation.
+                {fillSlots(
+                    t(
+                        "help-placeholder",
+                        { ref: slot(0) },
+                        `Place cursor on a tag name, attribute, or ${slot(0)} for documentation.`,
+                    ),
+                    [<code key="ref">{REF_PROPERTY}</code>],
+                )}
             </p>
         </div>
     );
@@ -459,6 +520,7 @@ export function CodeEditorTabPanels({
     showAccessibilityAnnotations: boolean;
     setShowAccessibilityAnnotations: (checked: boolean) => void;
 }) {
+    const t = useT();
     const level = (n: 1 | 2) =>
         diagnostics.accessibility.filter(
             (d: AccessibilityRecord) => d.level === n,
@@ -479,7 +541,15 @@ export function CodeEditorTabPanels({
                         >
                             <DiagnosticList
                                 diagnostics={diagnostics.errors}
-                                emptyMessage={<h3>No Errors</h3>}
+                                emptyMessage={
+                                    <h3>
+                                        {t(
+                                            "editor-no-errors",
+                                            undefined,
+                                            "No Errors",
+                                        )}
+                                    </h3>
+                                }
                                 testPrefix="Error"
                                 icon={<BsXOctagonFill />}
                                 iconClassName="is-error"
@@ -492,7 +562,15 @@ export function CodeEditorTabPanels({
                         >
                             <DiagnosticList
                                 diagnostics={diagnostics.warnings}
-                                emptyMessage={<h3>No Warnings</h3>}
+                                emptyMessage={
+                                    <h3>
+                                        {t(
+                                            "editor-no-warnings",
+                                            undefined,
+                                            "No Warnings",
+                                        )}
+                                    </h3>
+                                }
                                 testPrefix="Warning"
                                 icon={<BsExclamationTriangleFill />}
                                 iconClassName="is-warning"
@@ -505,12 +583,24 @@ export function CodeEditorTabPanels({
                         >
                             <AnnotationToggle
                                 checked={showInfoAnnotations}
-                                label="Show info diagnostics in editor"
+                                label={t(
+                                    "editor-show-info-annotations",
+                                    undefined,
+                                    "Show info diagnostics in editor",
+                                )}
                                 onChange={setShowInfoAnnotations}
                             />
                             <DiagnosticList
                                 diagnostics={diagnostics.infos}
-                                emptyMessage={<h3>No Info Diagnostics</h3>}
+                                emptyMessage={
+                                    <h3>
+                                        {t(
+                                            "editor-no-info",
+                                            undefined,
+                                            "No Info Diagnostics",
+                                        )}
+                                    </h3>
+                                }
                                 testPrefix="Info"
                                 icon={<BsInfoCircleFill />}
                                 iconClassName="is-info"
@@ -523,7 +613,11 @@ export function CodeEditorTabPanels({
                         >
                             <AnnotationToggle
                                 checked={showAccessibilityAnnotations}
-                                label="Show accessibility diagnostics in editor"
+                                label={t(
+                                    "editor-show-accessibility-annotations",
+                                    undefined,
+                                    "Show accessibility diagnostics in editor",
+                                )}
                                 onChange={setShowAccessibilityAnnotations}
                             />
                             <p className="accessibility-report-intro">
@@ -532,22 +626,45 @@ export function CodeEditorTabPanels({
                                     target="_blank"
                                     rel="noreferrer"
                                 >
-                                    Learn how Doenet approaches accessibility
+                                    {t(
+                                        "editor-accessibility-learn-more",
+                                        undefined,
+                                        "Learn how Doenet approaches accessibility",
+                                    )}
                                 </a>
                             </p>
                             <section className="accessibility-report-section">
                                 <div className="accessibility-report-heading critical">
                                     <h3>
-                                        Accessibility violations (
-                                        <a href={WCAG_URL} target="_blank">
-                                            WCAG AA
-                                        </a>
-                                        )
+                                        {fillSlots(
+                                            t(
+                                                "editor-accessibility-violations-heading",
+                                                { standard: slot(0) },
+                                                `Accessibility violations (${slot(0)})`,
+                                            ),
+                                            [
+                                                <a
+                                                    key="wcag"
+                                                    href={WCAG_URL}
+                                                    target="_blank"
+                                                >
+                                                    {WCAG_AA}
+                                                </a>,
+                                            ],
+                                        )}
                                     </h3>
                                 </div>
                                 <DiagnosticList
                                     diagnostics={level(1)}
-                                    emptyMessage={<p>None found</p>}
+                                    emptyMessage={
+                                        <p>
+                                            {t(
+                                                "editor-none-found",
+                                                undefined,
+                                                "None found",
+                                            )}
+                                        </p>
+                                    }
                                     testPrefix="WCAG AA Accessibility Violation"
                                     icon={<IoAccessibility />}
                                     iconClassName="is-accessibility-critical"
@@ -555,11 +672,25 @@ export function CodeEditorTabPanels({
                             </section>
                             <section className="accessibility-report-section">
                                 <div className="accessibility-report-heading advisory">
-                                    <h3>Other accessibility issues</h3>
+                                    <h3>
+                                        {t(
+                                            "editor-accessibility-other-heading",
+                                            undefined,
+                                            "Other accessibility issues",
+                                        )}
+                                    </h3>
                                 </div>
                                 <DiagnosticList
                                     diagnostics={level(2)}
-                                    emptyMessage={<p>None found</p>}
+                                    emptyMessage={
+                                        <p>
+                                            {t(
+                                                "editor-none-found",
+                                                undefined,
+                                                "None found",
+                                            )}
+                                        </p>
+                                    }
                                     testPrefix="Accessibility alert"
                                     icon={<IoAccessibility />}
                                     iconClassName="is-accessibility-advisory"
@@ -573,21 +704,45 @@ export function CodeEditorTabPanels({
                                 className="diagnostic-panel"
                             >
                                 {submittedResponses.length === 0 ? (
-                                    <h3>No submitted responses yet</h3>
+                                    <h3>
+                                        {t(
+                                            "editor-no-responses",
+                                            undefined,
+                                            "No submitted responses yet",
+                                        )}
+                                    </h3>
                                 ) : (
                                     <div style={{ minWidth: "fit-content" }}>
                                         <table>
                                             <thead>
                                                 <tr>
                                                     <th scope="col">
-                                                        Answer Id
+                                                        {t(
+                                                            "editor-response-answer-id",
+                                                            undefined,
+                                                            "Answer Id",
+                                                        )}
                                                     </th>
                                                     <th scope="col">
-                                                        Response
+                                                        {t(
+                                                            "editor-response-response",
+                                                            undefined,
+                                                            "Response",
+                                                        )}
                                                     </th>
-                                                    <th scope="col">Credit</th>
                                                     <th scope="col">
-                                                        Submitted
+                                                        {t(
+                                                            "editor-response-credit",
+                                                            undefined,
+                                                            "Credit",
+                                                        )}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {t(
+                                                            "editor-response-submitted",
+                                                            undefined,
+                                                            "Submitted",
+                                                        )}
                                                     </th>
                                                 </tr>
                                             </thead>
@@ -648,21 +803,35 @@ export function AccessibilityStatusButton({
     isReportOpen: boolean;
     onToggle: () => void;
 }) {
+    const t = useT();
     const level1 = diagnostics.accessibilityLevel1Count;
     const level2 = diagnostics.accessibilityLevel2Count;
     const action = isReportOpen ? "close" : "open";
-    let title: string;
-    let label: string;
+    const status =
+        level1 > 0 ? "violations" : level2 > 0 ? "advisories" : "clean";
+    const count = level1 > 0 ? level1 : level2;
+    let englishTitle: string;
+    let englishLabel: string;
     if (level1 > 0) {
-        title = `WCAG AA accessibility violation identified. Click to ${action} accessibility report.`;
-        label = `WCAG AA accessibility violation identified. ${level1} WCAG AA violation${level1 === 1 ? "" : "s"} found. Click to ${action} accessibility report.`;
+        englishTitle = `WCAG AA accessibility violation identified. Click to ${action} accessibility report.`;
+        englishLabel = `WCAG AA accessibility violation identified. ${level1} WCAG AA violation${level1 === 1 ? "" : "s"} found. Click to ${action} accessibility report.`;
     } else if (level2 > 0) {
-        title = `Click to ${action} accessibility report. No WCAG AA violations were found, but additional accessibility recommendations are available.`;
-        label = `No WCAG AA violations identified. ${level2} additional accessibility recommendation${level2 === 1 ? "" : "s"} found. Click to ${action} accessibility report.`;
+        englishTitle = `Click to ${action} accessibility report. No WCAG AA violations were found, but additional accessibility recommendations are available.`;
+        englishLabel = `No WCAG AA violations identified. ${level2} additional accessibility recommendation${level2 === 1 ? "" : "s"} found. Click to ${action} accessibility report.`;
     } else {
-        title = `Click to ${action} accessibility report. No accessibility issues were found.`;
-        label = `No WCAG AA violations identified. Click to ${action} accessibility report.`;
+        englishTitle = `Click to ${action} accessibility report. No accessibility issues were found.`;
+        englishLabel = `No WCAG AA violations identified. Click to ${action} accessibility report.`;
     }
+    const title = t(
+        "editor-accessibility-title",
+        { status, action },
+        englishTitle,
+    );
+    const label = t(
+        "editor-accessibility-label",
+        { status, action, count },
+        englishLabel,
+    );
     return (
         <button
             type="button"
@@ -676,7 +845,9 @@ export function AccessibilityStatusButton({
             {level1 > 0 ? (
                 <>
                     <IoAccessibility />
-                    <span>WCAG</span>
+                    <span>
+                        {t("editor-accessibility-badge", undefined, "WCAG")}
+                    </span>
                 </>
             ) : (
                 <IoAccessibility />
