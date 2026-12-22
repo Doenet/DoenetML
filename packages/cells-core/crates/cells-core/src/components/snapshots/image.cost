@@ -6,3 +6,4 @@ an invalid size or width is medium: cells 11 · essential 0 · constant 11 · in
 a width that is no size warns, as an invalid size does: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
 alignment and display take their defaults when invalid: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
 its alignment may follow a text: cells 26 · essential 5 · constant 17 · instrs 4 · components 4
+its source may follow a text: cells 23 · essential 5 · constant 15 · instrs 3 · components 5

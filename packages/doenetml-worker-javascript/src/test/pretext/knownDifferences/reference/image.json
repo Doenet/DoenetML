@@ -1,10 +1,4 @@
 {
-    "reference/image.mdx#2a57edead7": {
-        "first": "<image>"
-    },
-    "reference/image.mdx#3f83c89ee4": {
-        "first": "<image>"
-    },
     "reference/image.mdx#4ba21d1e51": {
         "first": "<text>"
     },
@@ -14,9 +8,6 @@
     "reference/image.mdx#52d4d97725": {
         "first": "<image>"
     },
-    "reference/image.mdx#71f4aabe3a": {
-        "first": "<image>"
-    },
     "reference/image.mdx#7c267ce597": {
         "first": "<text>"
     },
@@ -24,18 +15,9 @@
         "first": "<text>"
     },
     "reference/image.mdx#9e9e00c76e": {
-        "first": "<image>"
+        "first": "<p>"
     },
     "reference/image.mdx#a8c0fe9881": {
         "first": "<text>"
-    },
-    "reference/image.mdx#aeecc67eef": {
-        "first": "<image>"
-    },
-    "reference/image.mdx#e013ea9b32": {
-        "first": "<image>"
-    },
-    "reference/image.mdx#f50c28ebc3": {
-        "first": "<image>"
     }
 }

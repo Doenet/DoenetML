@@ -50,8 +50,6 @@ premise.text                       #3349
 *@alwaysVisible                    #2866
 *@angleThreshold                   #2866
 *@asFileName                       #2866
-*@authorName                       #2866
-*@authorUrl                        #2866
 *@barWidth                         #2866
 *@caseInsensitiveMatch             #2866
 *@componentType                    #2866
@@ -76,7 +74,6 @@ premise.text                       #3349
 *@forObject                        #2866
 *@hideOffGraphIndicator            #2866
 *@hideOffGraphIndicators           #2866
-*@imageName                        #2866
 *@includeErrorInNumberExponents    #2866
 *@isDistractor                     #2866
 *@isLatex                          #2866
@@ -84,10 +81,6 @@ premise.text                       #3349
 *@legend                           #2866
 *@legendPosition                   #2866
 *@level                            #2866
-*@licenseCodes                     #2866
-*@licenseName                      #2866
-*@licenseUrl                       #2866
-*@licenseVersion                   #2866
 *@markers                          #2866
 *@maskLabel                        #2866
 *@matchBlanks                      #2866
@@ -100,7 +93,6 @@ premise.text                       #3349
 *@numbers                          #2866
 *@numPeriodicSetMatchesRequired    #2866
 *@numSignErrorsMatched             #2866
-*@originalUrl                      #2866
 *@periodic                         #2866
 *@position                         #2866
 *@preserveCase                     #2866
@@ -111,7 +103,6 @@ premise.text                       #3349
 *@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
 *@showCoordsWhenDragging           #2866
-*@showPreview                      #2866
 *@simplifyOnCompare                #2866
 *@symbolicEquality                 #2866
 *@textType                         #2866
@@ -284,7 +275,6 @@ premise.text                       #3349
 *.shortDescription                 #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866
-*.showPreview                      #2866
 *.simplify                         #2866
 *.simplifyOnCompare                #2866
 *.splitSymbols                     #2866
