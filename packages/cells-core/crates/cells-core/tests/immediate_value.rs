@@ -247,3 +247,28 @@ fn a_keystroke_after_a_submit_makes_an_answer_not_just_submitted() {
     assert_eq!(v(&doc, "a", "credit"), 1.0);
     assert_eq!(v(&doc, "b", "credit"), 1.0);
 }
+
+/// A keystroke in an input outside the answer that its awards read, by
+/// `<math isResponse extend>` or by reference, makes it not just submitted
+/// too, and it stays so when the edit is typed back to what was submitted,
+/// as the current core does (CORE-REQUESTS row 41).
+#[test]
+fn a_keystroke_in_an_input_outside_the_answer_makes_it_not_just_submitted() {
+    let mut doc = load(
+        r#"<p><mathInput name="mi1"/> <mathInput name="mi2"/><answer name="a"><award><when><math><math isResponse extend="$mi1"/>+<math isResponse extend="$mi2"/></math> = <math>3x</math></when></award><award credit="0.5"><when><math>$mi1+$mi2</math> = <math>3</math></when></award></answer></p>"#,
+    )
+    .unwrap();
+    type_math(&mut doc, "mi1", "x+y");
+    enter(&mut doc, "mi1");
+    type_math(&mut doc, "mi2", "2x-y");
+    enter(&mut doc, "mi2");
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "a", "justSubmitted"), 1.0);
+    assert_eq!(v(&doc, "a", "credit"), 1.0);
+    type_math(&mut doc, "mi1", "z");
+    assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
+    type_math(&mut doc, "mi1", "x+y");
+    assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
+    assert_eq!(v(&doc, "a", "credit"), 1.0);
+}

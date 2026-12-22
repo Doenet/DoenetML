@@ -65,7 +65,7 @@ describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "opening a hint opens its copy too",
+        "opening a hint opens its copy too (CORE-REQUESTS row 49)",
         "copy and overwrite title",
         () => {
             cy.window().then(async (win) => {
