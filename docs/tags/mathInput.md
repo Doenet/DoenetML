@@ -46,7 +46,8 @@ LaTeX read as one math, as `<math format="latex">` reads its content (math.forma
 braces takes the one character after it (`3^25` is `3^2 · 5`), and with braces the group
 (`3^{25}`). A part left empty is a blank in its place (`a^{ }` is `a^＿`), as in a math
 (math.display-blanks), with no diagnostic: the reader's entry decided it. The words `and` and `or`
-written apart are the logical operators (`x=1 or u=x`), and inside a word they are letters. A
+written apart, or beside a bracket, are the logical operators (`x=1 or u=x`), `and` joining before
+`or`, and inside a word they are letters. A
 character typed in Unicode is read as the symbol it is: a Greek letter (`α` is `alpha`), `−` as a
 minus, `·`, `⋅` and `×` as a product, `∪` a union and `∩` an intersection, `µ` and `μ` mu, `∞` infinity, and `′` a prime. The input's own
 reading settings apply (mathInput.reading-settings).
@@ -1874,6 +1875,81 @@ expectedFailures:
         reason: "an entry that is a formula is refused"
         fails:
             - "after step 1 (typeMath): $mi is"
+```
+
+```yaml case
+name: a clamped integer written as the content takes an entry rounded and clamped, and refuses one that isn't a number
+principle: [INTERACTION-1.1, INTERACTION-2.4]
+doenetML: <mathInput name="mi"><clampNumber lowerValue="1" upperValue="Infinity"><integer/></clampNumber></mathInput><p name="p">$mi</p>
+expect: { showsOf: [{ name: mi, shows: "[]" }] }
+steps:
+    - { do: typeMath, name: mi, value: '\pi', expect: { showsOf: [{ name: mi, shows: "[3]" }, { name: p, shows: "3" }] } }
+    - { do: typeMath, name: mi, value: "-4", expect: { showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1" }] } }
+    - { do: typeMath, name: mi, value: "x", expect: { showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#3202"
+        reason: "the entry isn't refused: the integer is NaN"
+        fails:
+            - "after step 3 (typeMath): mi shows"
+            - "after step 3 (typeMath): p shows"
+    cells:
+        ref: "#3600"
+        reason: "an entry that is a formula, or \pi, is refused"
+        fails:
+            - "after step 1 (typeMath): mi shows"
+            - "after step 1 (typeMath): p shows"
+```
+
+```yaml case
+name: an empty number written as the content takes an entry evaluated, and refuses one that isn't a number
+principle: [INTERACTION-1.1, mathInput.hide-nan, number.value-on-nan]
+doenetML: <mathInput name="a"><number/></mathInput><mathInput name="b" hideNaN="false"><number/></mathInput><mathInput name="c"><number valueOnNaN="0"/></mathInput><p name="p">$a</p>
+expect: { showsOf: [{ name: a, shows: "[]" }, { name: b, shows: "[NaN]" }, { name: c, shows: "[0]" }] }
+steps:
+    - { do: typeMath, name: a, value: "2/4", expect: { showsOf: [{ name: a, shows: "[0.5]" }, { name: p, shows: "0.5" }] } }
+    - { do: typeMath, name: b, value: "2/4", expect: { showsOf: [{ name: b, shows: "[0.5]" }] } }
+    - { do: typeMath, name: c, value: "2/4", expect: { showsOf: [{ name: c, shows: "[0.5]" }] } }
+    - { do: typeMath, name: a, value: "x", expect: { showsOf: [{ name: a, shows: "[0.5]" }, { name: p, shows: "0.5" }] } }
+    - { do: typeMath, name: b, value: "x", expect: { showsOf: [{ name: b, shows: "[0.5]" }] } }
+    - { do: typeMath, name: c, value: "x", expect: { showsOf: [{ name: c, shows: "[0.5]" }] } }
+expectedFailures:
+    js:
+        ref: "#3202"
+        reason: "the entry isn't refused: the number is NaN"
+        fails:
+            - "after step 4 (typeMath): a shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 5 (typeMath): b shows"
+            - "after step 6 (typeMath): c shows"
+    cells:
+        ref: "#3600, #2996, #2987"
+        reason: "an entry that is a formula is refused, and hideNaN and valueOnNaN are unsupported attributes"
+        fails:
+            - "after the load: b shows"
+            - "after the load: c shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
+            - "after step 1 (typeMath): a shows"
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
+            - "after step 2 (typeMath): b shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
+            - "after step 3 (typeMath): c shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
+            - "after step 4 (typeMath): a shows"
+            - "after step 4 (typeMath): p shows"
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
+            - "after step 5 (typeMath): b shows"
+            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
+            - "after step 6 (typeMath): c shows"
+            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
 ```
 
 ### mathInput.child-formula: content mixing text and references is a formula the input is bound to
