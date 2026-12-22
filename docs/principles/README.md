@@ -464,7 +464,8 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment, polyline, line or circle `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
-| `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
+| `drag` | `name`, `to`, `part` (optional), `path` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`, and with `path`, `[[x1, y1], [x2, y2], …]`, in one drag that passes through those places on the way, from press to release (the moves each core's renderer sends while the pointer moves, transient on the JavaScript core; the step fails for a `path` on anything but a point; without `path`, each drag step is a drag of its own, sending only its end); a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
+| `typeCell` | `name`, `cell`, `value` (text) | types `value` into the cell at `cell`, an address (`B3`, column letters then a row from 1), of the spreadsheet `name`, and leaves the cell: a cell a `<cell>` is written at or a place none fills; `value: ""` clears it. It edits one cell, as a reader typing does (not a paste over a range). The step fails, unless a check has failed before it, on what isn't a spreadsheet's grid drawn now, and on a cell outside the grid or in a hidden row or column, which no reader can reach. An edit the core refuses (a fixed cell or spreadsheet) leaves the cell as it was; the step itself doesn't fail, so the case checks what is drawn after it |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
 | `wait` | `ms` (a number above 0) | waits `ms` milliseconds: each running animation (`<animateFromSequence>`) takes the steps due in that time, in the order they are due; steps due at the same time run in an order that differs between the cores. The time is the core's own clock, not the test's: it passes only in a `wait`, so between waits an animation stands still however long the case takes |
@@ -509,7 +510,10 @@ both for an answer, a pretzel, a matching or a card sort (and for a component a 
 `submitAllAnswers` for any other component, a container's check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center` (the JavaScript renderer sends the radius and the angles of the points the circle passes through as they were when the drag began too, which the core reads from its state when they aren't sent, and finds the same there; the cells prototype's renderer sends the center alone), `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords` (one of them alone for one endpoint), `movePolygon` (a polygon, a triangle, a rectangle, a regular polygon) or `movePolyline` with `pointCoords`, every vertex, or for one vertex that vertex alone keyed by its index from 0 with `sourceDetails: { vertex }`, as a renderer sends at the
-end of a drag, and for what is placed at an anchor, `moveText`, `moveMath`, `moveNumber`, `moveLabel`, `moveInput`, `moveButton` or `moveImage` with `x` and `y`; for `navigate`, the graph's `changeAxisLimits` (the cells core's
+end of a drag, and for what is placed at an anchor, `moveText`, `moveMath`, `moveNumber`, `moveLabel`, `moveInput`, `moveButton` or `moveImage` with `x` and `y`; for `typeCell`, the spreadsheet's `onChange` with `changes: [[row, column, previous,
+value]]`, row and column from 0, `previous` sent as `null` (the core doesn't read it) and `value`
+`null` for a cleared cell, as the JavaScript viewer's grid sends it when a reader leaves an edited
+cell (the cells core has no such action, #4286); for `navigate`, the graph's `changeAxisLimits` (the cells core's
 `changeBoundingBox`) with `xMin`, `xMax`, `yMin` and `yMax`, as a renderer sends when a pan or a
 zoom changes the bounds; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
 `revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
@@ -649,6 +653,17 @@ An `expect` has any of:
       it. No `labelPosition`.
     - A `<polyline>`'s, `kind: polyline`: `vertices` and `verticesMovable`, as a polygon's. No
       fill and no `labelPosition`.
+  - A `<function>`'s, `kind: curve`, drawn as the curve of its values: `label`, `labelHasLatex`,
+    `labelPosition` (`upperright` by default) and `style` (its line's, as a line's), with no
+    `movable`; `extent`, `[a, b]`, the `x` range it is drawn over, its domain within the graph,
+    `null` for an end at or past the graph's edge (so `[null, null]` with no domain, whatever the
+    graph's bounds), and `null` itself when it is drawn over no `x` range within the graph (its
+    domain empty, or past an edge of the graph); and `passesThrough`, points `[x, y]` it is drawn through, compared to within
+    1e-2 (1e-2 of `y`'s size, for a `y` larger than 1), `y` `null` where it isn't drawn at `x`.
+    The JavaScript core draws a function through a curve of its own, with its formula; the cells
+    core sends 200 points along it (#3292), read between them on a line. On the JavaScript core,
+    a function's curve is the element its flat DAST records as adapted from the function
+    (`adapted_from`).
 
   A circle's and a polygon's `filled` is a field of its own, not of its `style` as a point's
   `filled` is: it says whether the shape is filled, which is written on it, not how a marker is
@@ -731,8 +746,8 @@ An `expect` has any of:
     - `movable`: whether a reader can drag it: not when `draggable="false"`, `fixLocation` or
       `fixed` holds it.
 
-  Every other kind (a `curve`, an `angle`) has no description yet: `renders` can check only its
-  `kind`.
+  Every other kind (a `<curve>` not drawn from a function, an `angle`) has no description yet:
+  `renders` can check only its `kind`, and a curve's label and style.
 
   Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
   presented, and what a division, a solution and a hint draw, as the renderers draw it from what
