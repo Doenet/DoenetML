@@ -1176,6 +1176,11 @@ impl PropType {
         matches!(self, Is(t) if super::is_a(t, C::Number))
     }
 
+    /// Whether a value of this type is true or false.
+    pub(crate) fn is_boolean(self) -> bool {
+        matches!(self, Is(t) if super::is_a(t, C::Boolean))
+    }
+
     /// The type of `[k]` on a value of this type (ADR 0076 §6): an entry of
     /// a list; a coordinate of a point or a vector; an entry of a math,
     /// itself a math. `None` for a type with no entries (a scalar index is

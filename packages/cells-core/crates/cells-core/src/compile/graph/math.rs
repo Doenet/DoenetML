@@ -74,6 +74,12 @@ impl<'c> Stamp<'c> {
             self.label(number, target, &label);
             return (number, Label::new());
         }
+        // A math cell is the number its expression evaluates to (#3818).
+        if self.value_type(target) == PortType::Math {
+            let number = self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![target]);
+            self.label(number, target, &label);
+            return (number, Label::new());
+        }
         (target, label)
     }
 

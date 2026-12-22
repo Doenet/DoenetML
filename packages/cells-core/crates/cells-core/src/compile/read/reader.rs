@@ -74,6 +74,10 @@ pub(in crate::compile) struct Arenas {
     /// text binds nothing, `Some(None)` where it binds names the compile
     /// does not know (variables given by reference).
     pub(in crate::compile) formula_binds: Option<Option<Vec<String>>>,
+    /// Where each reference written in math text sits among brackets,
+    /// when directly inside a pair (LISTS-2.9): read where the reference
+    /// names a list.
+    pub(in crate::compile) list_brackets: HashMap<RefId, Bracketed>,
     /// Every string's canonical id, over the DAST table and then
     /// `extra_strings`; built when first needed. A cache.
     string_ids: Option<HashMap<String, StrId>>,

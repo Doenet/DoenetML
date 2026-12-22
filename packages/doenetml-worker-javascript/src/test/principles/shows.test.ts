@@ -169,6 +169,99 @@ describe("shows", () => {
         expect(latexToText("1 + \\_\\_")).toBe("1 + ＿");
     });
 
+    it("reads the JavaScript core's blank in typeset math as ＿, of any width, alone or in \\text{}", () => {
+        // An empty input written in typeset math: the JavaScript core's
+        // LaTeX (`MATH_BLANK_LATEX`), where the cells core writes ＿.
+        expect(latexToText("x = \\underline{\\hspace{2em}} + 3")).toBe(
+            "x = ＿ + 3",
+        );
+        expect(latexToText("x = ＿ + 3")).toBe("x = ＿ + 3");
+        expect(latexToText("\\underline{\\hspace{3em}}")).toBe("＿");
+        expect(latexToText("\\underline{ \\hspace{1.5cm} }")).toBe("＿");
+        // Alone in \\text{}: the JavaScript core's form and the cells
+        // core's both read ＿.
+        expect(latexToText("\\text{ \\underline{\\hspace{2em}} }")).toBe("＿");
+        expect(latexToText("\\text{ ＿ }")).toBe("＿");
+        // A brace around it that isn't `\text{}`'s stays.
+        expect(latexToText("\\frac{\\underline{\\hspace{2em}}}{2}")).toBe(
+            "\\frac{＿}{2}",
+        );
+        // An underline of anything else is not a blank.
+        expect(latexToText("\\underline{x}")).toBe("\\underline{x}");
+    });
+
+    it("shows a button's label: its label child, or, with none, its label prop, math in \\( \\) read as math", () => {
+        // The JavaScript core's form: a `<label>` child.
+        expect(
+            shows(
+                flat({
+                    name: "updateValue",
+                    props: { label: "Go", labelHasLatex: false },
+                    children: [{ name: "label", children: ["Go"] }],
+                }),
+            ),
+        ).toBe("Go");
+        // The cells core's form: a prop only.
+        expect(
+            shows(
+                flat({
+                    name: "callAction",
+                    props: { label: "Adjust graph axes to fit" },
+                }),
+            ),
+        ).toBe("Adjust graph axes to fit");
+        expect(
+            shows(
+                flat({
+                    name: "triggerSet",
+                    props: { label: "Go \\(x^2\\) now", labelHasLatex: true },
+                }),
+            ),
+        ).toBe("Go x^2 now");
+        // Drawn as written when it isn't said to hold math.
+        expect(
+            shows(
+                flat({
+                    name: "callAction",
+                    props: { label: "Go \\(x^2\\) now", labelHasLatex: false },
+                }),
+            ),
+        ).toBe("Go \\(x^2\\) now");
+        // No label; and a label prop on what isn't a button isn't drawn.
+        expect(shows(flat({ name: "updateValue", props: { label: "" } }))).toBe(
+            "",
+        );
+        expect(shows(flat({ name: "p", props: { label: "x" } }))).toBe("");
+    });
+
+    it("shows a title an element names by its id first, unless it is a child", () => {
+        // The title element (0), then a division naming it (1), with a
+        // paragraph (2).
+        const d = flat(
+            { name: "title", children: ["Intro"] },
+            {
+                name: "division",
+                props: { title: 0 },
+                children: [{ name: "p", children: ["a"] }],
+            },
+        );
+        expect(showsOf(d, 1)).toBe("Introa");
+        // A title among the children (the JavaScript core's `<part>`) is
+        // drawn once, where it is.
+        const part = flat({
+            name: "part",
+            props: { title: "Part" },
+            children: [{ name: "title", children: ["Part"] }, "a"],
+        });
+        expect(shows(part)).toBe("Parta");
+        const child = flat({
+            name: "division",
+            props: { title: 1 },
+            children: [{ name: "title", children: ["T"] }, "a"],
+        });
+        expect(shows(child)).toBe("Ta");
+    });
+
     it("drops \\left and \\right as delimiter sizing, and keeps the arrows", () => {
         expect(latexToText("\\left(x\\right) \\left\\{y\\right\\}")).toBe(
             "(x) \\{y\\}",
