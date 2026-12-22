@@ -22,9 +22,9 @@ principle:
   and without it two fresh loads in the same variant, with no saved state, draw differently;
   either way, once its state is saved, a reload restores its draws (CHOICES-1.1, CHOICES-2.1,
   SAVING-2.1);
-- its numbers are a list: shown separated by commas, or by spaces with `displayWithCommas="false"`,
-  which was written `asList` (LISTS-1.1); `$s[2]` is the second category's number and `$s.numItems`
-  how many categories there are (LISTS-1.2);
+- its numbers are a list: shown separated by commas, or with nothing between them with
+  `displayWithCommas="false"`, which was written `asList` (LISTS-1.1); `$s[2]` is the second
+  category's number and `$s.numItems` how many categories there are (LISTS-1.2);
 - display settings written on it (`displayDecimals`, `padZeros`) act on the numbers it makes, as a
   list's own attributes act on its entries (LISTS-1.5, INHERITANCE-1.8);
 - `means`, `variances`, `numCategories`, `numTotal`, `numDraws` and `type` describe it as a whole,
