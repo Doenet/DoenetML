@@ -1073,12 +1073,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3799"
-        reason: "an entry of a math sequence read through a reference has no value, and the last value of from 0 to 0.3 by 0.1 is 0.3 plus round-off, not 0.3"
+        reason: "the last value of from 0 to 0.3 by 0.1 is 0.3 plus round-off, not 0.3"
         fails:
             - "after the load: shows"
-            - "after the load: $b[4] is"
-            - "after the load: $d[1] is"
-            - "after the load: $d[5] is"
 ```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check

@@ -192,6 +192,11 @@ impl Wire {
     pub(crate) fn from_table(component_type: ComponentType, port: Port) -> Self {
         let i = port.index();
         match component_type.prop_defs()[i].from {
+            PropFrom::Computed { .. }
+                if crate::compile::unread_derived(&component_type.prop_defs()[i]) =>
+            {
+                Source::absent().into()
+            }
             PropFrom::Computed { op, args } => Source::from_def(op, &args).into(),
             PropFrom::Aggregate(a) => Source::aggregate(a).into(),
             _ => unreachable!(

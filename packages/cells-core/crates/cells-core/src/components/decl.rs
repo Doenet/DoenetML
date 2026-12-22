@@ -1706,6 +1706,10 @@ pub struct PropDef {
     /// saved state and the core itself read and write it by position (a
     /// typed input's `immediateEdit` and `immediateBase`, #3277).
     pub private: bool,
+    /// A value derived from the element's other props (a math's `text`),
+    /// planned only in a document that reads a prop of its name: elsewhere
+    /// it is the missing value, so no element pays for it (ADR 0127).
+    pub derived: bool,
     /// Whether the prop stands for an expression, read in math as the
     /// expression rather than its value: where the expression is, and the
     /// prop whose port says, by being math, that there is one.

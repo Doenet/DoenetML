@@ -678,15 +678,6 @@ steps:
       value: ""
       expect:
           shows: "[] ＿"
-expectedFailures:
-    cells:
-        ref: "#3474"
-        reason: "a reference check of $mi.value or $mi.immediateValue reads no value"
-        fails:
-            - "after the load: $mi.value is"
-            - "after the load: $mi.immediateValue is"
-            - "after step 1 (typeMath): $mi.value is"
-            - "after step 1 (typeMath): $mi.immediateValue is"
 ```
 
 ```yaml case
@@ -1460,17 +1451,6 @@ steps:
       expect:
           references:
               - { ref: "$mi[3]", value: "..." }
-expectedFailures:
-    cells:
-        ref: "#3474"
-        reason: "a reference check of an item of a list input reads no value"
-        fails:
-            - "after step 1 (typeMath): $mi[1] is"
-            - "after step 1 (typeMath): $mi[2] is"
-            - "after step 1 (typeMath): $mi[5] is"
-            - "after step 2 (typeMath): $mi[1] is"
-            - "after step 2 (typeMath): $mi[2] is"
-            - "after step 3 (typeMath): $mi[3] is"
 ```
 
 ```yaml case

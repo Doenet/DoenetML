@@ -65,6 +65,7 @@ const BLANK: PropDef = PropDef {
     span_when: None,
     infinite: false,
     private: false,
+    derived: false,
     expr: None,
     choices: None,
 };
@@ -246,6 +247,12 @@ impl Prop {
     /// ([`PropDef::private`]).
     pub(super) const fn private(mut self) -> Self {
         self.def.private = true;
+        self
+    }
+    /// A value derived from the other props, planned only in a document
+    /// that reads a prop of its name ([`PropDef::derived`]).
+    pub(super) const fn derived(mut self) -> Self {
+        self.def.derived = true;
         self
     }
     /// A renderer reads this prop: an output when its component is
