@@ -1302,3 +1302,67 @@ fn values_in_text_send_their_text_colors() {
         );
     }
 }
+
+#[test]
+fn a_legend_pairs_its_labels_with_what_the_graph_draws() {
+    let doc = load(
+        r#"<graph>
+<point name="p" styleNumber="2">(1,2)</point>
+<point name="q" styleNumber="2">(2,2)</point>
+<repeat hide for="1"><line through="(0,0) (1,3)" styleNumber="4"/></repeat>
+<line name="l1" through="(0,0) (1,1)" />
+<line name="l2" through="(0,1) (1,2)" styleNumber="3" />
+<circle name="c" styleNumber="3"/>
+<legend name="lg"><label>A</label><label>B \(x^2\)</label><label>C</label><label>D</label></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &view, &doc, "lg"));
+    let elements = lg["legendElements"].as_array().expect("legend elements");
+    let style = |name: &str| props(element(&root, &view, &doc, name))["selectedStyle"].clone();
+    // A, the first point; B and C, the lines of styles 1 and 3 (the
+    // second point and the circle share a style already taken, the hidden
+    // line is not drawn); D, nothing left.
+    assert_eq!(elements.len(), 3, "{elements:?}");
+    assert_eq!(elements[0]["swatchType"], "marker");
+    assert_eq!(elements[0]["markerColor"], style("p")["markerColor"]);
+    assert_eq!(elements[0]["markerStyle"], style("p")["markerStyle"]);
+    assert_eq!(
+        elements[0]["label"],
+        serde_json::json!({ "value": "A", "hasLatex": false })
+    );
+    assert_eq!(elements[1]["swatchType"], "line");
+    assert_eq!(elements[1]["lineColor"], style("l1")["lineColor"]);
+    assert_eq!(elements[1]["lineWidth"], style("l1")["lineWidth"]);
+    assert_eq!(
+        elements[1]["label"],
+        serde_json::json!({ "value": "B \\(x^2\\)", "hasLatex": true })
+    );
+    assert_eq!(elements[2]["lineColor"], style("l2")["lineColor"]);
+    assert_eq!(
+        elements[2]["lineColorDarkMode"],
+        style("l2")["lineColorDarkMode"]
+    );
+}
+
+#[test]
+fn a_legend_takes_the_labels_a_repeat_makes() {
+    let doc = load(
+        r#"<graph>
+<function styleNumber="1">x</function>
+<function styleNumber="2">x^2</function>
+<legend name="lg"><repeatForSequence length="2" indexName="i"><label>curve $i</label></repeatForSequence></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &view, &doc, "lg"));
+    let labels: Vec<&Value> = lg["legendElements"]
+        .as_array()
+        .expect("legend elements")
+        .iter()
+        .map(|e| &e["label"]["value"])
+        .collect();
+    assert_eq!(labels, ["curve 1", "curve 2"]);
+}

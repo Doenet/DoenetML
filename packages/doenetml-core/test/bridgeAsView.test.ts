@@ -1283,8 +1283,19 @@ describe("step 3 components", () => {
         expect(all("polyline")[0].children).toEqual([]);
         // The repeat is hidden; its points are drawn only as the vertices.
         expect(all("point")).toHaveLength(0);
+        // Its label stands for the polyline, the one object drawn: a line
+        // swatch in the polyline's style.
         expect(props("legend").legendElements).toEqual([
-            { swatchType: "line", label: { value: "Path", hasLatex: false } },
+            {
+                swatchType: "line",
+                label: { value: "Path", hasLatex: false },
+                lineColor: props("polyline").selectedStyle.lineColor,
+                lineColorDarkMode:
+                    props("polyline").selectedStyle.lineColorDarkMode,
+                lineWidth: props("polyline").selectedStyle.lineWidth,
+                lineStyle: props("polyline").selectedStyle.lineStyle,
+                lineOpacity: props("polyline").selectedStyle.lineOpacity,
+            },
         ]);
         // A vertex's drag writes the point it is.
         const payload = send("polyline", "movePolyline", {
