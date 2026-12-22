@@ -1,6 +1,6 @@
 # `<list>`
 
-The typed list tags, written in place of a `<list>`. This is a tag spec
+A list's `maxNumber`, and the typed list tags written in place of a `<list>`. This is a tag spec
 ([README](README.md)): each statement has an id from what it says, and under it the cases that
 check it, run on the JavaScript core and the cells core.
 
@@ -8,7 +8,7 @@ Almost everything a list does is the principles': `<list>` is the one tag for a 
 is decided at load (LISTS-1.8, LISTS-2.8); its items are found, typed and compared by one rule
 (LISTS-2.5); it shows, is read and is indexed as its entries (LISTS-1.1, LISTS-1.2); `numItems` is
 its own (LISTS-1.3, LISTS-2.3); its display settings reach its entries (INHERITANCE-1.8); a copy
-of it follows COPIES. This spec states only what the typed list tags add.
+of it follows COPIES. This spec states what `maxNumber` does, and what the typed list tags add.
 
 ## The typed list tags
 
@@ -21,10 +21,12 @@ written in it, or the values an operator, a sampler or a repeat makes; its entri
 index, a computed one included, in a formula; `displayDecimals` and the other display settings reach
 its entries, and an entry's own win (LISTS-1.5); a `<math>` with a comma among its items is an error
 there, and the list shows the rest (LISTS-1.7, LISTS-2.1); a `<conditionalContent>` among its items
-stands for the case it shows, and one around whole lists shows the list of the case it shows
-(CHOICES-1.8); `copy` and `copyWithState` copy it as they copy a list. LISTS's Tier 3 keeps two
-differences until the converter (#2457): `numComponents` beside `numItems`, and a `<group>`'s
-components read as its items.
+stands for the case it shows (CHOICES-1.8), but one with a case of several components is one item
+that isn't of the list's type, an error at load at the `<conditionalContent>`: the item shows `＿`
+and the box follows the list (LISTS-2.5, LISTS-2.11). Written instead around whole lists, a
+`<conditionalContent>` shows the list of the case it shows. `copy` and `copyWithState` copy a typed
+list as they copy a list. LISTS's Tier 3 keeps two differences until the converter (#2457):
+`numComponents` beside `numItems`, and a `<group>`'s components read as its items.
 
 ```yaml case
 name: a numberList's items are references and values, read by a computed index in a formula
@@ -222,6 +224,51 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: [LISTS-2.5, LISTS-2.11]
+name: a conditional with a case of several among the items is an error at it
+doenetML: |
+    <booleanInput name="b"/>
+    <textList><conditionalContent><case condition="$b"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent></textList><p>f</p>
+expect:
+    shows: "[false] ＿ ⟦⟧ f"
+    diagnostics:
+        - level: warning
+          marks: <textList><conditionalContent><case condition="$b"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent></textList>
+        - level: error
+          marks: <conditionalContent><case condition="$b"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] ＿ ⟦⟧ f"
+          diagnostics:
+              - level: warning
+                marks: <textList><conditionalContent><case condition="$b"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent></textList>
+              - level: error
+                marks: <conditionalContent><case condition="$b"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>
+expectedFailures:
+    js:
+        ref: "#4305"
+        reason: "the shown case is spread into entries, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
+    cells:
+        ref: "#4273"
+        reason: "an error at the list for another reason, cells-no-default-prop: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<textList><conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent></textList>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
+            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<textList><conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent></textList>"'
+```
+
+```yaml case
 principle: CHOICES-1.8
 name: a conditional around whole lists shows the list of the case it shows
 doenetML: |
@@ -370,4 +417,61 @@ expect:
     diagnostics:
         - { level: warning, marks: <numberList maxNumber="3" name="nl">$m 6 7 8</numberList> }
         - { level: warning, marks: <mathList maxNumber="3" name="ml">$m x y z</mathList> }
+```
+
+## How many entries
+
+### list.max-number: `maxNumber` keeps the first that many entries, and may follow a value that changes
+
+**Statement.** With `maxNumber`, a list keeps its first that many entries; with no `maxNumber`,
+there is no limit, and a `maxNumber` larger than the entries there are keeps them all. A list
+written in a list is joined with the entries it keeps by its own `maxNumber`. `maxNumber` may come
+from a value that can change, such as an input: the list follows it, keeping more entries or fewer,
+and so does an extend of it and what reads it (`numItems`).
+
+```yaml case
+name: maxNumber keeps the first entries, and a list written in it is joined with those it keeps
+doenetML: |
+    <p><list maxNumber="2">1 2 3</list>|<list maxNumber="5"><list maxNumber="2">1 2 3</list> 4 <list maxNumber="1">5 6</list> 7 8</list>|<list maxNumber="9">1 2</list></p>
+expect:
+    shows: "1, 2|1, 2, 4, 5, 7|1, 2"
+```
+
+```yaml case
+name: a maxNumber from an input is followed as it grows and shrinks
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <p><list name="l" maxNumber="$n">1 2 3 4</list>|<list extend="$l"/>|$l.numItems</p>
+expect:
+    shows: "[2] 1, 2|1, 2|2"
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] 1, 2, 3|1, 2, 3|3" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] 1|1|1" }
+    - do: typeMath
+      name: n
+      value: "6"
+      expect: { shows: "[6] 1, 2, 3, 4|1, 2, 3, 4|4" }
+expectedFailures:
+    cells:
+        ref: "#4284"
+        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in the list's place and its extend's"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
 ```

@@ -3658,7 +3658,10 @@ the item. The item shows `＿`, and the error box follows the list (DIAGNOSTICS-
 - a `<group>` of several components as an item of a list whose `type` converts its entries (a
   value type, `point`, `vector` or `interval`: LISTS-2.8). Read as one entry or as several, its
   meaning would change once a group is kept whole. In a list with no `type`, or with
-  `type="content"`, a group of several stays one content item.
+  `type="content"`, a group of several stays one content item. The same holds for a
+  `<conditionalContent>`, or a selection that picks one, with a case or option of several
+  components: it is one item too (LISTS-2.5), whichever case is shown, and the way to write it is
+  a `<conditionalContent>` around whole lists.
 
 The message says lists of lists aren't supported yet, and to write the list, or the values,
 without the `<group>`.
@@ -3681,16 +3684,17 @@ as one item would decide a question not decided yet. As errors, nothing relies o
 
 **Related.** LISTS-2.3, LISTS-2.4, LISTS-2.5, LISTS-2.8, LISTS-1.8, DIAGNOSTICS-2.5.
 
-**Status.** Known violations: #2847 (these forms are joined, with no error, in a `<list>`, a
-`<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as separate entries,
-also through a list that holds it), #3163 (the cells core: a group holding a collection, a group of
-several in a list with a value type, a list holding a group of several in a list with a value
-type, and a reference to a group, a repeat or a selection of several in a list, are an error for
-another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the reference, not at each item; a
-group of text that would split is joined, and a repeat of repeats written in a list is one item,
-with no error; an index into, a repeat over, or a shuffle of a list holding a group of several is
-an error), #3309 (the cells core: the items after a group that expands to several values are
-dropped, with no diagnostic). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one
+**Status.** Known violations: #4305 (the JavaScript core spreads a `<conditionalContent>` with a
+case of several into entries of a typed list), #2847 (these forms are joined, with no error, in a
+`<list>`, a `<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as
+separate entries, also through a list that holds it), #3163 (the cells core: a group holding a
+collection, a group of several in a list with a value type, a list holding a group of several in a
+list with a value type, and a reference to a group, a repeat or a selection of several in a list,
+are an error for another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the reference, not
+at each item; a group of text that would split is joined, and a repeat of repeats written in a list
+is one item, with no error; an index into, a repeat over, or a shuffle of a list holding a group of
+several is an error), #3309 (the cells core: the items after a group that expands to several values
+are dropped, with no diagnostic). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one
 item).
 
 **Cases.**
