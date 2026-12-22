@@ -1,6 +1,8 @@
 //! `<cell>`: a cell of a `<row>`, in a `<tabular>` or a `<spreadsheet>`,
 //! with its content read as text, math and a number.
 
+use super::table_layout;
+use super::tabular::given_text;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
@@ -11,8 +13,10 @@ component! {
     /// text joined, as a `<title>`'s is; `math` its content read as math
     /// text, an element child its value, and `number` that math's value;
     /// `inHeader` whether its row is a header. A cell that holds nothing
-    /// reads its `prefill` as its content. Where it lands (`rowNum`,
-    /// `colNum`), its alignment, borders, span and `prefill` are
+    /// reads its `prefill` as its content. Its alignment and borders are
+    /// its own words, else what its row, its column and its tabular write
+    /// (`docs/tags/tabular.md`, #4023); its `colSpan` the columns it
+    /// covers, rounded. Where it lands (`rowNum`, `colNum`) is
     /// presentation, as written (ADR 0089).
     tags: ["cell"],
     flags: [container],
@@ -21,10 +25,18 @@ component! {
         math: by_planner,
         number: by_planner,
         inHeader: by_planner { boolean },
+        hAlign: by_planner { text, derived },
+        bottomBorder: by_planner { text, derived },
+        endBorder: by_planner { text, derived },
+        // Its `colSpan` as written, rounded to a whole number, a half up.
+        colSpan: by_planner { derived },
+        // How many columns it covers, which its tabular's `numColumns`
+        // counts: its `colSpan`, from 1 to 1000.
+        span: by_planner { private },
         // Attributes read back as the current core shows them (ADR 0124).
         rowNum: echo(""),
         colNum: echo(""),
-        colSpan: echo("1"),
+        prefill: echo(""),
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
     }
@@ -67,13 +79,67 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => (Wire::absent(), Wire::absent()),
     };
     let in_header = if ctx.parent_flag("header") { 1.0 } else { 0.0 };
+    let col_span = ctx.written_attr_text("colSpan");
+    let span = table_layout::col_span_value(col_span.as_deref());
+    let covers = table_layout::col_span(col_span.as_deref());
+    let h_align = layout_setting(ctx, "hAlign", false)?;
+    let bottom_border = layout_setting(ctx, "bottomBorder", false)?;
+    let end_border = layout_setting(ctx, "endBorder", true)?;
     wiring.set_planned(Planned {
         text: Wire::from(text),
         math,
         number,
         inHeader: Wire::from(Source::constant(in_header)),
+        hAlign: h_align,
+        bottomBorder: bottom_border,
+        endBorder: end_border,
+        colSpan: Wire::from(Source::constant(span)),
+        span: Wire::from(Source::constant(covers as f64)),
     });
     Ok(wiring)
+}
+
+/// Its layout setting `name`, in PreTeXt's order (`tabular.cell-halign`,
+/// `tabular.borders`): its own word, else its row's (not for the end
+/// border, which a row has none of), else the `<column>`'s at the column
+/// it starts in (at the last it covers for the end border; none for the
+/// bottom border), else its tabular's, else the default.
+///
+/// Where only a build knows the column (a repeat or a choice among the
+/// cells before it) and a `<column>` writes the setting, the property is
+/// not made, with a warning where the document reads it: no wrong value.
+fn layout_setting(ctx: &mut PlanCtx<'_, '_>, name: &str, last: bool) -> Result<Wire> {
+    let values = table_layout::setting_words(name).unwrap_or(&[""]);
+    if let Some(word) = ctx.own_layout_setting(name) {
+        return Ok(given_text(ctx, word));
+    }
+    let row = match name {
+        "endBorder" => None,
+        _ => ctx.row_layout_setting(name),
+    };
+    if let Some(word) = row {
+        return Ok(given_text(ctx, word));
+    }
+    let column = match name {
+        "bottomBorder" => ColumnSetting::Unset,
+        _ => ctx.cell_column_setting(name, last),
+    };
+    let word = match column {
+        ColumnSetting::Set(word) => word,
+        ColumnSetting::Unset => ctx.tabular_layout_setting(name).unwrap_or(values[0]),
+        ColumnSetting::Varies => {
+            if ctx.reads_prop(name) {
+                ctx.warn(
+                    "cells-unsupported",
+                    &format!(
+                        "this <cell>'s {name} is not known: which <column> it is in depends on a repeat or a choice before it in its row, or on a <column> inside one"
+                    ),
+                );
+            }
+            return Ok(Wire::absent());
+        }
+    };
+    Ok(given_text(ctx, word))
 }
 
 #[cfg(all(test, feature = "testing"))]
