@@ -1129,8 +1129,9 @@ export async function answersOwnInput(
     return inputs[0];
 }
 
-/** Throw unless `componentIdx` is a spreadsheet drawn now, whose cells a
- * reader could type into. Whether the core takes an edit to a cell drawn
+/** Throw unless `componentIdx` is a spreadsheet drawn now as a grid, and
+ * `cell` is a cell of it drawn (in the grid, not in a hidden row or
+ * column), one a reader could click into. Whether the core takes an edit to a cell drawn
  * fixed is the core's to decide, as a drag of a fixed point is: the step
  * sends it, and the case checks what is drawn after it. */
 async function checkTypeable(
@@ -1138,6 +1139,7 @@ async function checkTypeable(
     componentIdx: number,
     componentType: string,
     name: string,
+    cell: string,
 ): Promise<void> {
     if (componentType !== "spreadsheet") {
         throw Error(
@@ -1149,9 +1151,24 @@ async function checkTypeable(
     if (element === null) {
         throw Error(`can't type into "${name}": it isn't drawn`);
     }
-    if (describeSpreadsheet(flatDast, element) === null) {
+    const drawn =
+        element.name === "spreadsheet"
+            ? describeSpreadsheet(flatDast, element)
+            : null;
+    if (drawn === null) {
         throw Error(
-            `can't type into "${name}": it isn't drawn as a spreadsheet`,
+            `can't type into "${name}": it isn't drawn as a spreadsheet's grid`,
+        );
+    }
+    const { row, col } = cellPlace(cell);
+    if (
+        row > drawn.numRows ||
+        col > drawn.numColumns ||
+        drawn.hiddenRows.includes(row) ||
+        drawn.hiddenColumns.includes(col)
+    ) {
+        throw Error(
+            `can't type into ${cell} of "${name}": the cell isn't drawn`,
         );
     }
 }
@@ -1248,7 +1265,7 @@ export async function takeStep(
         await checkDisclosable(core, idx, step.do, step.name);
     }
     if (checkDrag && step.do === "typeCell") {
-        await checkTypeable(core, idx, componentType, step.name);
+        await checkTypeable(core, idx, componentType, step.name, step.cell);
     }
     const places =
         step.do === "choose"

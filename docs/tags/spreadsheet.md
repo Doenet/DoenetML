@@ -1800,14 +1800,13 @@ expect:
     renders:
         d: { kind: spreadsheet, rows: [[q, ""]] }
 steps:
-    - { do: typeCell, name: d, cell: A1, value: "5", expect: { renders: { d: { kind: spreadsheet, rows: [[q, ""]] } } } }
     - { do: typeCell, name: d, cell: B1, value: "6", expect: { renders: { d: { kind: spreadsheet, rows: [[q, "6"]] } } } }
+    - { do: typeCell, name: d, cell: A1, value: "5", expect: { renders: { d: { kind: spreadsheet, rows: [[q, "6"]] } } } }
 expectedFailures:
     js:
         ref: "#4156"
         reason: "disabled on a cell doesn't keep the reader from typing into it"
         fails:
-            - "after step 1 (typeCell): renders d"
             - "after step 2 (typeCell): renders d"
     cells:
         ref: "#4286, #2970"

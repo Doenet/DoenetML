@@ -2243,6 +2243,26 @@ describe("a typeCell step", () => {
         expect(got).toBe("");
     });
 
+    it("refuses a cell outside the grid drawn, or in a hidden row or column", async () => {
+        const run = (cell: string) =>
+            failures(
+                {
+                    doenetML:
+                        '<spreadsheet name="s" minNumRows="2" minNumColumns="2" hiddenColumns="2"/>',
+                    expect: {},
+                    steps: [step(cell, "h")],
+                },
+                "js",
+            );
+        expect(await run("E9")).toMatch(
+            /can't type into E9 of "s": the cell isn't drawn/,
+        );
+        expect(await run("B1")).toMatch(
+            /can't type into B1 of "s": the cell isn't drawn/,
+        );
+        expect(await run("A2")).toBe("");
+    });
+
     it("refuses what isn't a spreadsheet, and sends an edit to a fixed cell, which the core refuses", async () => {
         const run = (doenetML: string, steps: Step[]) =>
             failures({ doenetML, expect: {}, steps }, "js");
