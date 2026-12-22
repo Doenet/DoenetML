@@ -232,11 +232,17 @@ expectedFailures:
 
 A document with a warning has something to fix. A document waiting for its reader has none.
 
-A tag placed where no parent uses it does nothing, so it is a warning, whether it is written there
-or put there by a `<group>` or a `<repeat>`; the editor's schema check is a hint, and the core's
-warning is what decides. A `<cell>` outside a `<row>` and a `<row>` outside a `<tabular>` (a
-`<spreadsheet>` and a `<matrix>` aside) are such tags. So are a `<table>` and a `<tabular>` in a
-`<p>`: a paragraph holds what is drawn within its lines, and a table is a block of its own (#3250).
+A tag placed where no parent uses it is a warning, whether it is written there or put there by a
+`<group>` or a `<repeat>`; the editor's schema check is a hint, and the core's warning is what
+decides. A `<cell>` outside a `<row>` and a `<row>` outside a `<tabular>` (a `<spreadsheet>` and a
+`<matrix>` aside) are warnings too. So are a `<table>` and a `<tabular>` in a `<p>`: a paragraph
+holds what is drawn within its lines, and a table is a block of its own (#3250).
+
+Whether such a tag is still drawn depends on the tag: one that means something on its own is drawn
+where it is (a `<p>` written directly in an `<ol>`, a `<section>` in a `<p>`, a `<table>` or a
+`<tabular>` in a `<p>`, a `<label>` that labels nothing), and one that exists only to serve its
+parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a `<yLabel>`, a
+`<constrainToGrid>`). A value tag leaving out a child it can't use is not covered here.
 
 **Examples.**
 | Written | Result |
@@ -245,7 +251,8 @@ warning is what decides. A `<cell>` outside a `<row>` and a `<row>` outside a `<
 | `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | error `e0056` at the second `<repeat>`, an error box in its place |
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; warning `w0007` at `head="(3,4)"`: "The `head` attribute is ignored" |
 | `<math simplify simplify="none">x+x</math>` | shows `2 x`; warning `w0201` at `simplify="none"` |
-| `<section><constrainToGrid/></section><p>a</p>` | shows `a`; warning `w0107` at the `<section>`: a `<constrainToGrid>` does nothing there |
+| `<section><constrainToGrid/></section><p>a</p>` | shows `a`; warning `w0107` at the `<section>`: a `<constrainToGrid>` serves only its parent, so it does nothing there |
+| `<ol><li>a</li><p>b</p></ol>` | shows `a b`; warning `w0107` at the `<ol>`: the `<p>` means something on its own, so it is still drawn (`ol.content`) |
 | `<p>a <tabular><row><cell>1</cell></row></tabular> b</p>` | warning `w0107` at the `<p>`: a paragraph doesn't hold a tabular |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |

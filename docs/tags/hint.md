@@ -67,3 +67,38 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (open): shows"
 ```
+
+## Extending
+
+### hint.extend: a hint made by `extend` opens and closes on its own, and shows the same content
+
+**Statement.** A `<hint>` made by `extend` shows its source's content again, but is opened and
+closed on its own: opening it doesn't open its source, nor the other way, and a reload keeps each as
+the reader left it (REFERENCES-1.9, SAVING-2.2). So does a hint shown again inside an extended
+container. A title written in the extend replaces the source's for it (REFERENCES-1.7).
+
+```yaml case
+name: opening an extended hint leaves its source closed, and a reload keeps each
+doenetML: <hint name="h"><title>A</title><p>x</p></hint><hint name="g" extend="$h"><title>B</title></hint>
+expect:
+    shows: A B
+    renders:
+        h: { heading: A, open: false }
+        g: { heading: B, open: false }
+steps:
+    - { do: open, name: g, expect: { shows: A B x, renders: { h: { open: false }, g: { open: true } } } }
+    - { do: reload, expect: { shows: A B x, renders: { h: { open: false }, g: { open: true } } } }
+    - { do: close, name: g, expect: { shows: A B, renders: { h: { open: false }, g: { open: false } } } }
+    - { do: open, name: h, expect: { shows: A x B, renders: { h: { open: true }, g: { open: false } } } }
+expectedFailures:
+    cells:
+        ref: "#4133"
+        reason: "the extend shares its source's open: opening g opens h"
+        fails:
+            - "after step 1 (open): shows"
+            - "after step 1 (open): renders h: open"
+            - "after step 2 (reload): shows"
+            - "after step 2 (reload): renders h: open"
+            - "after step 4 (open): shows"
+            - "after step 4 (open): renders g: open"
+```
