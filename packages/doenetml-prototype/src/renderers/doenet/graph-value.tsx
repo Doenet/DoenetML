@@ -9,6 +9,7 @@ import {
     finite,
     isPoints,
     setTextCoords,
+    sendClicked,
     setVisible,
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
@@ -65,6 +66,14 @@ export function moveActionOf(name: string): string {
     if (NUMBER_VALUES.has(name)) return "moveNumber";
     return "moveMath";
 }
+
+/** The core's click action of each value drawn in a graph that has one
+ * (#3346); math has none. */
+const CLICKED: Record<string, string> = {
+    label: "labelClicked",
+    text: "textClicked",
+    number: "numberClicked",
+};
 
 /** What a value shows: its LaTeX, typeset, or its text. */
 function content({
@@ -153,6 +162,9 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                 dispatch(coreActions.dispatchAction(action));
             });
             label.on("up", resync);
+            if (CLICKED[name]) {
+                sendClicked(label, dispatch, id, name, CLICKED[name]);
+            }
             return { objects: [label], label, shown: content(props) };
         },
         update: (made, props) => {
