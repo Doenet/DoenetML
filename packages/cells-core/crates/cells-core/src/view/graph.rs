@@ -797,6 +797,15 @@ pub(crate) const GRAPH_LABELED: &[&str] = &[
     "function",
     "regionBetweenCurves",
     "regionBetweenCurveXAxis",
+    "bestFitLine",
+    "equilibriumLine",
+    "equilibriumCurve",
+    "derivative",
+    "clampFunction",
+    "wrapFunctionPeriodic",
+    "parabola",
+    "piecewiseFunction",
+    "cobwebPolyline",
 ];
 
 /// What a graphical object sends of its label and its look in a graph, as
