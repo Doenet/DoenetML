@@ -651,6 +651,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     },
                 );
                 out.insert("clickTarget".into(), r.doc.click_target(c).into());
+                image_attribution(r.doc, c, &mut out);
                 out
             }),
         ),
@@ -1042,6 +1043,61 @@ pub(crate) fn doenet_image_id(source: &str) -> Option<String> {
         && !id.is_empty()
         && id.chars().all(|ch| ch.is_ascii_alphanumeric()))
     .then(|| id.to_string())
+}
+
+/// The licenses an image's `licenseCodes` may name, as the current core's
+/// `mediaLicenses` codes (`Image.js`).
+const LICENSE_CODES: &[&str] = &[
+    "cc-by",
+    "cc-by-sa",
+    "cc-by-nd",
+    "cc-by-nc",
+    "cc-by-nc-sa",
+    "cc-by-nc-nd",
+    "cc0",
+    "pdm",
+    "gfdl",
+    "fal",
+    "ogl",
+    "mit",
+    "apache-2.0",
+];
+
+/// The versions a Creative Commons `licenseVersion` may be, the first its
+/// default (`Image.js`).
+const LICENSE_VERSIONS: &[&str] = &["4.0", "1.0", "2.0", "2.5", "3.0"];
+
+/// What an image says of where it came from (#2920), its attributes as
+/// written, as the current core sends them to its renderer: `authorName`,
+/// `authorUrl`, `imageName` and `originalUrl` as text, null when not
+/// written; `licenseCodes` the codes it names, lower-cased, those it can't
+/// read left out, null when none is written; `licenseVersion` lower-cased,
+/// `4.0` when not written or not a version.
+fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
+    for name in ["authorName", "authorUrl", "imageName", "originalUrl"] {
+        let value = doc
+            .attr_text(c, name)
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
+        out.insert(name.into(), value.map_or(Value::Null, Value::from));
+    }
+    let codes = doc.attr_text(c, "licenseCodes").map(|t| {
+        t.split_whitespace()
+            .map(str::to_lowercase)
+            .filter(|code| LICENSE_CODES.contains(&code.as_str()))
+            .map(Value::from)
+            .collect::<Vec<_>>()
+    });
+    out.insert(
+        "licenseCodes".into(),
+        codes.map_or(Value::Null, Value::from),
+    );
+    let version = doc
+        .attr_text(c, "licenseVersion")
+        .map(|t| t.trim().to_lowercase())
+        .filter(|v| LICENSE_VERSIONS.contains(&v.as_str()))
+        .unwrap_or_else(|| LICENSE_VERSIONS[0].to_string());
+    out.insert("licenseVersion".into(), version.into());
 }
 
 #[cfg(test)]

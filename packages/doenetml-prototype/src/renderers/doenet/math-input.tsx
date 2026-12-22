@@ -8,7 +8,12 @@ import {
 import "@doenet/ui-components/mathquill.css";
 import me from "math-expressions";
 import { BasicComponent } from "../types";
-import { AnswerSubmitContext, useInputValidationState } from "./_input-credit";
+import {
+    AnswerSubmitContext,
+    useInputValidationState,
+    withValidationState,
+} from "./_input-credit";
+import { useT } from "../../i18n";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import {
@@ -294,6 +299,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     });
 
     const state = useInputValidationState(labelProps.creditAchieved);
+    const t = useT();
     // A `<label for>` written apart from it, as the element it is drawn
     // as: MathQuill's textarea names it after its own label, as
     // `DoenetViewer`'s (#2927).
@@ -318,11 +324,16 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // describes it: by the expression it is a gap in ("x = blank + 3"). (A
     // matrix input's boxes get "row r, column c" from the core.)
     const slotDescription = usePlacementDescription();
-    const shortDescription =
+    // With the credit its answer shows appended, as `DoenetViewer`'s
+    // ("What is x? (Correct)").
+    const shortDescription = withValidationState(
         labelProps.shortDescription?.trim() ||
-        (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
-            ? slotDescription
-            : undefined);
+            (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
+                ? slotDescription
+                : undefined),
+        state,
+        t,
+    );
     const shortDescriptionId =
         !labelProps.label?.trim() &&
         !labelProps.externalLabel?.trim() &&
@@ -417,7 +428,14 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             return textarea;
                         },
                     }}
-                    aria-description={aria["aria-description"]}
+                    aria-description={
+                        // Labelled, it is described by its short description
+                        // and the credit it shows, as `DoenetViewer`'s.
+                        labelProps.label?.trim() ||
+                        labelProps.externalLabel?.trim()
+                            ? shortDescription
+                            : aria["aria-description"]
+                    }
                     aria-details={
                         [
                             descriptionId,

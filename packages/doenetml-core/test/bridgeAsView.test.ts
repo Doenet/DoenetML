@@ -2504,6 +2504,13 @@ describe("random selections, sequences, reordering and list operators", () => {
             rotate: 1,
             source: "a.png",
             aspectRatio: null,
+            // Where it came from, none written (#2920).
+            authorName: null,
+            authorUrl: null,
+            imageName: null,
+            originalUrl: null,
+            licenseCodes: null,
+            licenseVersion: "4.0",
         });
         expect((all("video")[0].data as any).props).toMatchObject({
             width: { size: 850, isAbsolute: true },

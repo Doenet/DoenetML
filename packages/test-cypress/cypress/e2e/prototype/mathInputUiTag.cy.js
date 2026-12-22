@@ -152,8 +152,8 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     });
 
     knownFailure(
-        "#3960",
-        "a math input ignores minWidth",
+        "#2995",
+        "a negative minWidth is an error drawn at the default 50px (mathInput.min-width), where the JS viewer draws 0px",
         "minWidth attribute",
         () => {
             loadPrototype(`
