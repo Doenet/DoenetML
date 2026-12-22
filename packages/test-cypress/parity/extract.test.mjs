@@ -132,3 +132,36 @@ test("an author's own span in the prototype is kept", () => {
         ["section ", "span One more"],
     );
 });
+
+test("the view's marked wrapper is unwrapped whatever its id", () => {
+    const nodes = extractIn(
+        `<p id="p"><span id="_id_2">a</span></p>`,
+        (doc) => {
+            fiber(doc.getElementById("p"), {
+                node: { type: "element", name: "p", data: { props: {} } },
+            });
+            doc.getElementById("_id_2")["__reactFiber$test"] = {
+                type: "span",
+                key: null,
+                memoizedProps: { id: "_id_2" },
+                return: {
+                    type: () => null,
+                    memoizedProps: {
+                        node: {
+                            type: "element",
+                            name: "span",
+                            children: ["a"],
+                            data: { props: { wraps: "group" } },
+                        },
+                    },
+                    return: null,
+                },
+            };
+        },
+        { unwrapComposites: true },
+    );
+    assert.deepEqual(
+        [...nodes].map((n) => `${n.sig} ${n.text}`),
+        ["p a"],
+    );
+});
