@@ -154,13 +154,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3868"
-        reason: 'an extend of a <p> holding a repeat is refused (cells-uncopyable-type)'
+        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128)"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\"/>"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
 ```
 
 ```yaml case
@@ -180,7 +183,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a bare reference to a repeat whose iterations draw is refused (cells-unsupported): rebuilt, it would draw again"
+        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128); an extend of an extend of what holds it is cells-uncopyable-type"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "$r"'
@@ -796,27 +799,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: reload, expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a repeat whose iterations draw is refused (cells-unsupported): rebuilt, it would draw again"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$r"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 5 (typeMath): shows'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 6 (typeMath): shows'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 7 (reload): shows'
-            - 'after step 7 (reload): unexpected error cells-unsupported at "$r"'
 ```
 
 ```yaml case
@@ -835,27 +817,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: reload, expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a repeat whose iterations draw is refused (cells-unsupported): rebuilt, it would draw again"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$r"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 5 (typeMath): shows'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 6 (typeMath): shows'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 7 (reload): shows'
-            - 'after step 7 (reload): unexpected error cells-unsupported at "$r"'
 ```
 
 ```yaml case

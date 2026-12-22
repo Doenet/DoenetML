@@ -299,11 +299,10 @@ expect:
         - { ref: $b.tableName, value: Table 2 }
 expectedFailures:
     cells:
-        ref: "#2982, #3001"
-        reason: "hide is cells-unsupported-attribute on a table; a table has no tableName property"
+        ref: "#3001"
+        reason: "a table has no tableName property"
         fails:
             - "after the load: $b.tableName is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<table name=\"a\" hide>'
 ```
 
 ```yaml case
