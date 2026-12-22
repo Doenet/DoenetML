@@ -11,7 +11,7 @@ on:
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
-    cancel-in-progress: ${{ github.head_ref != 'claude/cells-exit' }}
+    cancel-in-progress: ${{ github.head_ref != 'claude/cells-exit-ci' }}
 
 # `npm ci` runs the install scripts of two Cypress versions and of
 # Playwright's Chromium (through @vscode/test-web), which download about

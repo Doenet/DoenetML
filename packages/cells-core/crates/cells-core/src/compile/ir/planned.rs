@@ -18,6 +18,14 @@ pub(in crate::compile) struct Planned {
     pub(in crate::compile) reads: Vec<Read>,
     /// The extends whose referent is in another template.
     pub(in crate::compile) paths: Vec<PathExtend>,
+    /// The echoes an element writes (ADR 0124, 0127), by its DAST node and
+    /// the echo's row in `components::derived::DERIVED`: the hidden port
+    /// holding what it writes. An echo it does not write is its extend's
+    /// referent's, else the row's default, read where a reference names it.
+    pub(in crate::compile) echoes: HashMap<(crate::dast::NodeId, u8), Port>,
+    /// Each echo row's default, as a value (a text's string id), for the
+    /// rows the document reads.
+    pub(in crate::compile) echo_defaults: HashMap<u8, f64>,
 }
 
 /// A given leaf copy `e` shares with its referent: port `port` of the copy

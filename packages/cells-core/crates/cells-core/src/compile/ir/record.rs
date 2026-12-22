@@ -1702,6 +1702,11 @@ impl SourceReader<'_> {
                     if ComponentType::from_tag(owner)
                         .is_some_and(crate::components::values::list::is_list)
                         && crate::components::values::list::leaves_out(d.str(n)) => {}
+                // Only its owner reads it (a point's constraint): outlining
+                // left it out, with `doenet-w0107` (DIAGNOSTICS-2.1).
+                NodeKind::Element
+                    if ComponentType::from_tag(d.str(n))
+                        .is_some_and(ComponentType::only_in_owner) => {}
                 NodeKind::Element if depth <= 0 => {
                     end(&mut frags, &mut piece, &mut pieces, false);
                     pieces.push(element(ar, n)?);

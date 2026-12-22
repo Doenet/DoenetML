@@ -87,6 +87,26 @@ export function useInputValidationState(creditAchieved: number | undefined) {
           : "incorrect";
 }
 
+/** What an input's credit adds to its short description once its answer is
+ * checked, as `DoenetViewer`'s `addValidationStateToShortDescription`:
+ * "(Correct)", "(Incorrect)" or "(Partially correct)", by its credit
+ * class (`useInputCreditClass`). */
+const CREDIT_SUFFIX: Record<string, (t: Translator) => string> = {
+    "input-credit-correct": (t) =>
+        t("validation-correct", undefined, "(Correct)"),
+    "input-credit-incorrect": (t) =>
+        t("validation-incorrect", undefined, "(Incorrect)"),
+    "input-credit-partial": (t) =>
+        t("validation-partially-correct", undefined, "(Partially correct)"),
+};
+
+export function creditSuffix(
+    creditClass: string | undefined,
+    t: Translator,
+): string | undefined {
+    return creditClass ? CREDIT_SUFFIX[creditClass]?.(t) : undefined;
+}
+
 /**
  * A short description with the credit an input shows appended, as
  * `DoenetViewer`'s `addValidationStateToShortDescription`: "(Correct)",
