@@ -99,3 +99,35 @@ refused and listed at the end of the report, so a run doesn't depend on the netw
 
 `PARITY_CHROMIUM=/path/to/chrome` launches that Chromium instead of the one
 Playwright downloaded (a container that pre-installs another revision).
+
+## Crash scan
+
+`crash.mjs` renders documents in the prototype viewer alone and lists the
+ones that look like a crash, for "no crash from author input". It isn't run
+in CI.
+
+```bash
+# every document of the three sources, loaded
+npm run parity:crash -w @doenet/test-cypress
+# a sample with inputs or graphs, acted on, plus the dropdown fixtures
+npm run parity:crash -w @doenet/test-cypress -- --interact --sample 100 --fixtures
+# the same with malformed typing (unbalanced brackets, `1/0`, markup, `\`)
+npm run parity:crash -w @doenet/test-cypress -- --interact --harsh --sample 100 --seed 11
+```
+
+A document is **flagged** when it does not load in 20 s, or shows the
+prototype's "could not load" pane. It is also flagged when the page or the
+worker logs an uncaught error, a renderer error boundary's message, a panic
+or a wasm `unreachable`. `--interact` then acts on what loaded: it types into
+text inputs and MathQuill fields and presses Enter, toggles checkboxes,
+clicks radios, opens dropdowns and picks a choice, steps sliders, drags graph
+points 12 px, and clicks buttons. It flags any of the above after an action,
+an action that fails other than for being hidden or covered, a page that
+doesn't answer within 8 s, and a document that disappears. Each issue names
+the step it followed (`math#0`, `drag#3`). A document that draws nothing is
+listed under `blank`, not flagged: an invalid `<sequence>` draws nothing and
+gives a diagnostic. `--fixtures` adds small documents for paths the corpus
+rarely reaches: the inline `<choiceInput>` dropdown. The result is
+`out/crash.json` (`--out`). The exit code is 1 when anything is flagged.
+`--sources`, `--sample`, `--seed`, `--only`, `--jobs`, `--url` and `--dist`
+are as above.

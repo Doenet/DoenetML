@@ -15,7 +15,18 @@ export type { DastError, FlatDastElementContent };
 
 /** An element, with the state values its renderer draws as `props`. */
 export type FlatDastElement = Omit<RustFlatDastElement, "data"> & {
-    data: ElementData & { props?: Record<string, any> };
+    data: ElementData & {
+        props?: Record<string, any>;
+        /**
+         * The component this element draws for, when that is not the element
+         * itself: a component adapted from another (a `<function>` in a graph
+         * is drawn by a `<curve>` adapted from it) records the `componentIdx`
+         * of the component it was adapted from (the JavaScript core's
+         * `effectiveIdx`). Absent for a component drawn as itself. Only the
+         * JavaScript core sets it.
+         */
+        adapted_from?: number;
+    };
 };
 
 /** A flat DAST whose elements may be errors as well as elements. */
