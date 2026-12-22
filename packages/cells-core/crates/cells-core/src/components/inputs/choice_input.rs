@@ -121,15 +121,30 @@ component! {
 /// so none is.
 fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let changed = view.request(Props::AT.valueChanged, 1.0);
-    if view.value(Props::AT.selectMultiple) != 1.0 {
-        let first = args.first().copied().unwrap_or(0.0);
-        return vec![view.request(Props::AT.selectedIndex, first), changed];
-    }
     let choices: Vec<CompIdx> = view
         .children()
         .filter(|&k| view.type_of(k) == ComponentType::Choice)
         .collect();
     let order = view.sequence(0);
+    // A disabled choice can't be chosen (choiceInput.choice-disabled,
+    // #3760): its place is passed over.
+    let disabled = |place: f64| {
+        place.fract() == 0.0
+            && place >= 1.0
+            && order
+                .get(place as usize - 1)
+                .and_then(|&j| choices.get((j as usize).wrapping_sub(1)))
+                .is_some_and(|&k| view.value_of(k, super::choice::Props::AT.disabled) == 1.0)
+    };
+    if view.value(Props::AT.selectMultiple) != 1.0 {
+        let first = args.first().copied().unwrap_or(0.0);
+        if disabled(first) {
+            return Vec::new();
+        }
+        return vec![view.request(Props::AT.selectedIndex, first), changed];
+    }
+    let args: Vec<f64> = args.iter().copied().filter(|&p| !disabled(p)).collect();
+    let args = &args[..];
     let mut rank = vec![0.0; choices.len()];
     let mut next = 1.0;
     for &place in args {

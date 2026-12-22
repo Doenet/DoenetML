@@ -272,7 +272,14 @@ impl ActionView<'_> {
     /// when its type lists no such action.
     pub fn act(&self, comp: CompIdx, name: &str) -> Vec<Request> {
         self.doc
-            .run_action(comp, name, &[], self.depth + 1, (self.fired, self.math))
+            .run_action(
+                comp,
+                name,
+                &[],
+                self.depth + 1,
+                true,
+                (self.fired, self.math),
+            )
             .unwrap_or_default()
     }
 
@@ -293,7 +300,14 @@ impl ActionView<'_> {
     /// paginator's page): none when its type lists no such action.
     pub fn act_with(&self, comp: CompIdx, name: &str, args: &[f64]) -> Vec<Request> {
         self.doc
-            .run_action(comp, name, args, self.depth + 1, (self.fired, self.math))
+            .run_action(
+                comp,
+                name,
+                args,
+                self.depth + 1,
+                true,
+                (self.fired, self.math),
+            )
             .unwrap_or_default()
     }
 
@@ -321,13 +335,22 @@ impl Document {
     /// any cell an action may write. Nothing happens when its type lists
     /// no such action.
     pub fn act(&mut self, comp: CompIdx, name: &str, args: &[f64]) -> TickOutcome {
-        self.act_at(comp, name, args, 0)
+        self.act_at(comp, name, args, 0, true)
     }
 
     /// [`Self::act`], the action run at `depth`: 0 for what a reader does,
     /// which a disabled component refuses; 1 for the document's own act
-    /// on it (entering an edit, SAVING-2.4), which it doesn't.
-    fn act_at(&mut self, comp: CompIdx, name: &str, args: &[f64], depth: u32) -> TickOutcome {
+    /// on it (entering an edit, SAVING-2.4), which it doesn't. Without
+    /// `checked`, whether it is disabled was decided before (a child of a
+    /// `<triggerSet>`, ACTIONS-2.1), and isn't asked again.
+    fn act_at(
+        &mut self,
+        comp: CompIdx,
+        name: &str,
+        args: &[f64],
+        depth: u32,
+        checked: bool,
+    ) -> TickOutcome {
         if comp.index() >= self.n_components() {
             return TickOutcome::default();
         }
@@ -335,7 +358,8 @@ impl Document {
             return self.press_in_turn(comp, children);
         }
         let (fired, math): Collected = Default::default();
-        let Some(requests) = self.run_action(comp, name, args, depth, (&fired, &math)) else {
+        let Some(requests) = self.run_action(comp, name, args, depth, checked, (&fired, &math))
+        else {
             return TickOutcome::default();
         };
         let requests = self.with_math(requests, math);
@@ -520,7 +544,8 @@ impl Document {
             }
             let before = self.conditions();
             let (acted, math): Collected = Default::default();
-            let Some(requests) = self.run_action(c, "trigger", &[], 0, (&acted, &math)) else {
+            let Some(requests) = self.run_action(c, "trigger", &[], 0, true, (&acted, &math))
+            else {
                 continue;
             };
             let requests = self.with_math(requests, math);
@@ -560,18 +585,28 @@ impl Document {
 
     /// Press `<triggerSet>` `comp`: each of `children` in turn, as a tick
     /// of its own with its follow-ups, found again by key after the one
-    /// before (which may rebuild); then what waits on the set itself.
+    /// before (which may rebuild); then what waits on the set itself. A
+    /// disabled set presses nothing, and fires nothing that waits on it;
+    /// which children are disabled is decided before any runs, so one
+    /// that a child before it disables still runs (ACTIONS-2.1, ADR 0122).
     fn press_in_turn(&mut self, comp: CompIdx, children: Vec<Key>) -> TickOutcome {
         let own = self.key(comp);
         let mut out = TickOutcome::default();
-        for key in children {
+        if self.comp_disabled(comp) {
+            return out;
+        }
+        let enabled: Vec<Key> = children
+            .into_iter()
+            .filter(|&key| self.find_key(key).is_some_and(|c| !self.comp_disabled(c)))
+            .collect();
+        for key in enabled {
             let Some(c) = self.find_key(key) else {
                 continue;
             };
             if self.action(c, "trigger").is_none() {
                 continue;
             }
-            let tick = self.act(c, "trigger", &[]);
+            let tick = self.act_at(c, "trigger", &[], 0, false);
             out.follow_ups += tick.follow_ups;
             fold(&mut out, tick);
         }
@@ -769,13 +804,15 @@ impl Document {
 
     /// The requests `comp`'s action `name` makes, recording it and every
     /// action it calls in `fired`; none when its type lists no such
-    /// action, or the chain of calls is too deep.
+    /// action, or the chain of calls is too deep. Without `checked`,
+    /// whether it is disabled was decided before, and isn't asked.
     fn run_action(
         &self,
         comp: CompIdx,
         name: &str,
         args: &[f64],
         depth: u32,
+        checked: bool,
         (fired, math): Sinks<'_>,
     ) -> Option<Vec<Request>> {
         if depth > MAX_ACTION_DEPTH || comp.index() >= self.n_components() {
@@ -787,7 +824,10 @@ impl Document {
         // of an answer from anywhere. An input's part in its answer's
         // submit (`submit`) is the answer's act, not the input's.
         let ty = self.component_type(comp);
-        if self.comp_disabled(comp) && (depth == 0 || ty.is_button() || ty.takes_submissions()) {
+        if checked
+            && self.comp_disabled(comp)
+            && (depth == 0 || ty.is_button() || ty.takes_submissions())
+        {
             return None;
         }
         fired.borrow_mut().push((comp, action.event));
@@ -850,7 +890,7 @@ impl Document {
         for c in pending {
             // The document enters it, not the reader: a disabled input
             // takes it.
-            let entered = self.act_at(c, "updateValue", &[], 1);
+            let entered = self.act_at(c, "updateValue", &[], 1, true);
             fold(out, entered);
         }
     }
