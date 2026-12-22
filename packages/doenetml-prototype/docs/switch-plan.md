@@ -362,7 +362,8 @@ built with `VITE_DOENET_VIEWER=prototype`; `test-cypress` built with it.
 | Item                                                                                                                                                                   | Owner                   |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | **Size.** `@doenet/standalone`'s `check:size` budgets fail on the prototype's bundle (the math core is eager, not code-split). Either split it or set new budgets.     | The user decides        |
-| **Coordinated mode and the shared core pool** for the cells core (`sharedCoreWorker`, the standalone coordinator specs, §2 "the standalone API").                      | Unowned                 |
+| **Coordinated mode and the shared core pool** for the cells core (`sharedCoreWorker`, the standalone coordinator specs, §2 "the standalone API").                      | M                       |
+| **Compile the wasm once**: compile the cells core's `WebAssembly.Module` once and post it to each worker, for memory.                                                  | A                       |
 | **Host flushes**: `SPLICE.flushState` and page-hide pushing throttled work through `reportScoreAndState` (`flushState`, `pageHideFlush`).                              | Unowned                 |
 | **Boot failure**: `coreStartFailedCallback` when the cells worker can't start (`windowedBootFailure`).                                                                 | Y2                      |
 | **`styleOverrides`** (#2929).                                                                                                                                          | Y2                      |
