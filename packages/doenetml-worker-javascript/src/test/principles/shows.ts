@@ -26,6 +26,9 @@
  *   flat DAST does not name it; `canonicalShows` compares every box as `⟦⟧`.
  * - A box drawn inside a value, an input, a graph or an answer shows right
  *   after it, since none of them shows a box among its own content.
+ * - A `<table>` whose `title` prop names an element (the cells core's: its
+ *   renderer draws that element in its heading) shows it first, then its
+ *   content.
  * - A `<feedback>` shows its own text, the `feedbackText` its renderer
  *   draws before its children (a feedback made from an award's or a
  *   choice's `feedbackText` or `feedbackCodes`), then its children.
@@ -154,6 +157,41 @@ const BUTTONS = new Set(["callAction", "triggerSet", "updateValue"]);
 /** Elements that draw nothing. */
 const NOT_DRAWN = new Set(["setup"]);
 
+/** The characters both viewers draw for an element with no content of its
+ * own (the JavaScript viewer's `mdash.tsx`, …; the prototype's
+ * `renderAs` in `renderers.ts`). A line break is a line break, which a
+ * comparison of what shows ignores as it ignores spaces. */
+const CHARACTERS = new Map<string, string>([
+    ["mdash", "—"],
+    ["ndash", "–"],
+    ["nbsp", "\u00a0"],
+    ["ellipsis", "…"],
+    ["lq", "“"],
+    ["rq", "”"],
+    ["lsq", "‘"],
+    ["rsq", "’"],
+    ["br", "\n"],
+]);
+
+/** The components drawn through this reading's own path (not as a value,
+ * an input or a graph) that take a `<description>`, which they draw
+ * closed. */
+const TAKES_DESCRIPTION = new Set([
+    "image",
+    "video",
+    "chart",
+    "cardSort",
+    "matching",
+    "parsons",
+]);
+
+/** The marks both viewers draw around an element's content (`q.tsx`,
+ * `sq.tsx` in each). */
+const QUOTES = new Map<string, [string, string]>([
+    ["q", ["“", "”"]],
+    ["sq", ["‘", "’"]],
+]);
+
 type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
 
 /** The text form of LaTeX a renderer typesets: its blank as `＿`, its
@@ -202,8 +240,15 @@ export function showsOf(
     return renderer(flatDast).component(componentIdx);
 }
 
-/** The `shows` of a flat DAST: of the whole document, or of one drawn
- * component. */
+/** What the element `id` of `flatDast` (its id in `elements`, not its
+ * component's) shows, read as the whole document is: what a tabular's
+ * cell or a table's title draws (`./tables.ts`). */
+export function showsOfElement(flatDast: HeadlessFlatDast, id: number): string {
+    return renderer(flatDast).element(id);
+}
+
+/** The `shows` of a flat DAST: of the whole document, of one drawn
+ * component, or of one element. */
 function renderer(flatDast: HeadlessFlatDast) {
     const elementOf = (child: HeadlessFlatDastContent): Element | null =>
         typeof child === "string"
@@ -300,7 +345,11 @@ function renderer(flatDast: HeadlessFlatDast) {
         // `_missing`), drawn as a blank.
         if (el.name === "_missing") return BLANK;
         if (el.name === "graph") {
-            const kinds = drawnInGraph(flatDast, el).map(kindOf);
+            // A graph's description is drawn closed, apart from what it
+            // draws (`GraphFrame.tsx`): not one of its kinds.
+            const kinds = drawnInGraph(flatDast, el)
+                .map(kindOf)
+                .filter((k) => k !== "description");
             const listed = kinds.length > 0 ? ` ${kinds.join(", ")}` : "";
             return `[graph:${listed}]${boxesInside(el)}`;
         }
@@ -314,6 +363,87 @@ function renderer(flatDast: HeadlessFlatDast) {
         // The prototype's `as-list.tsx` puts `, ` between every two
         // children, whatever each draws.
         if (el.name === "asList") return el.children.map(render).join(", ");
+        // A component that takes a description draws it closed, a
+        // disclosure the reader opens (the JavaScript viewer's
+        // `utils/Description.tsx`; the prototype draws none): its content
+        // isn't shown. A description anywhere else is drawn as written.
+        if (TAKES_DESCRIPTION.has(el.name)) {
+            return (
+                titleOf(el) +
+                el.children
+                    .filter(
+                        (c) =>
+                            typeof c === "string" ||
+                            elementOf(c)?.type !== "element" ||
+                            (elementOf(c) as HeadlessFlatDastElement).name !==
+                                "description",
+                    )
+                    .map(render)
+                    .join("")
+            );
+        }
+        const character = CHARACTERS.get(el.name);
+        if (character !== undefined) return character;
+        const quotes = QUOTES.get(el.name);
+        if (quotes !== undefined) {
+            return quotes[0] + el.children.map(render).join("") + quotes[1];
+        }
+        // A hint draws its title in its heading, and its content only
+        // while it is open (`hint.tsx`, in both viewers): closed, only its
+        // title, which both cores send as a child (the cells core names it
+        // by `title`, the JavaScript core by `titleChildName`).
+        if (el.name === "hint") {
+            // Drawn by neither viewer when the host hides hints.
+            if (props.showHints === false) return "";
+            const titleId =
+                typeof props.title === "number"
+                    ? props.title
+                    : typeof props.titleChildName === "number"
+                      ? props.titleChildName
+                      : null;
+            const title =
+                titleId === null
+                    ? ""
+                    : render({ id: titleId, annotation: "original" });
+            if (props.open !== true) return title;
+            // Open, its title in its heading first, then the rest.
+            return (
+                title +
+                el.children
+                    .filter((c) => typeof c === "string" || c.id !== titleId)
+                    .map(render)
+                    .join("")
+            );
+        }
+        // A solution draws its content only while it is open
+        // (`solution.tsx`, in both viewers), though a core may still send
+        // it after a close.
+        if (el.name === "solution" && props.open !== true) return "";
+        // A collapsible division draws its content only while it is open
+        // (`section.tsx`; the prototype's `division.tsx`, a `<details>`):
+        // closed, only its title.
+        if (props.collapsible === true && props.open === false) {
+            const titleId =
+                typeof props.title === "number"
+                    ? props.title
+                    : typeof props.titleChildName === "number"
+                      ? props.titleChildName
+                      : null;
+            return titleId === null
+                ? ""
+                : render({ id: titleId, annotation: "original" });
+        }
+        // A table's renderer draws the title element its `title` prop names
+        // in its heading, before its content.
+        if (
+            el.name === "table" &&
+            typeof props.title === "number" &&
+            flatDast.elements[props.title]
+        ) {
+            return (
+                render({ id: props.title }) + el.children.map(render).join("")
+            );
+        }
         // A feedback's renderer draws its `feedbackText` before its children.
         if (el.name === "feedback" && typeof props.feedbackText === "string") {
             return props.feedbackText + el.children.map(render).join("");
@@ -394,6 +524,7 @@ function renderer(flatDast: HeadlessFlatDast) {
 
     return {
         document: () => flatDast.children.map(render).join(""),
+        element: (id: number) => render({ id, annotation: "original" }),
         component(componentIdx: number): string | null {
             const id = drawnId(flatDast.children, componentIdx);
             return id === null ? null : render({ id });
@@ -401,10 +532,12 @@ function renderer(flatDast: HeadlessFlatDast) {
     };
 }
 
-/** What `shows` compares: whitespace aside, commas kept, and a box as
- * `⟦⟧`, whatever code it names. */
+/** What `shows` compares: whitespace aside (but a no-break space, which
+ * `<nbsp/>` draws), commas kept, and a box as `⟦⟧`, whatever code it
+ * names. */
 export function canonicalShows(s: string): string {
-    return s.replace(/\s+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
+    // A no-break space is drawn as one: kept, unlike other whitespace.
+    return s.replace(/[^\S\u00a0]+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
 }
 
 /** Thrown by `showsMatch` for a `«≠name»` whose `name` nothing has bound:

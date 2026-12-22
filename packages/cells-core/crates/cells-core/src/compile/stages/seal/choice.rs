@@ -10,7 +10,16 @@ impl Seal<'_> {
     /// Every choice's `used`: the interface names reference plans step
     /// into, in the order the plans first name them, and where each is.
     pub(super) fn gather_used_names(&mut self) {
+        // A boxed element's attributes are still read, so its references
+        // stay in the plans though nothing of it is built: they use nothing.
+        let boxed = self.boxed_holders();
         for r in &self.ar.refs {
+            if r.node != NodeId::NONE
+                && r.steps.iter().any(|s| matches!(s, Step::Iface(..)))
+                && boxed.contains(&self.holder(r.node).1)
+            {
+                continue;
+            }
             for step in &r.steps {
                 if let Step::Iface(cid, id) = step {
                     let def = &mut self.choice_seals[cid.index()];
@@ -36,10 +45,12 @@ impl Seal<'_> {
                 continue;
             }
             // A conditional content without an else has an implicit empty
-            // branch, so nothing in it is reachable from outside.
+            // branch: a name every case declares is the missing value while
+            // it is active (CHOICES-1.5), but the choice itself holds no
+            // one component an extend of it could be.
             let empty_branch = def.reactive && def.conditions.last().is_some_and(|c| c.is_some());
             let mut iface = HashMap::new();
-            if !empty_branch && !def.branches.is_empty() {
+            if !def.branches.is_empty() {
                 let b0 = def.branches[0];
                 let first = self.view(b0);
                 // The names visible from the first branch's root that name
@@ -53,21 +64,36 @@ impl Seal<'_> {
                     {
                         continue;
                     }
-                    let (_, first_x) = self.stands_for(b0, ElemId::from_index(e0));
-                    let component_type = self.stand_type(b0, first_x);
+                    // Of one type in every branch: the type they join at,
+                    // a number beside a math a math (CHOICES-1.5, ADR 0076
+                    // §5).
                     let per_branch: Option<Vec<ElemId>> = def
                         .branches
                         .iter()
                         .map(|&b| match self.names.at(b, ROOT_SCOPE, name) {
-                            NameHit::One(x) => {
-                                let (_, x) = self.stands_for(b, x);
-                                (self.stand_type(b, x) == component_type).then_some(x)
-                            }
+                            NameHit::One(x) => Some(self.stands_for(b, x).1),
                             _ => None,
                         })
                         .collect();
-                    if let Some(per_branch) = per_branch {
-                        iface.insert(name.to_string(), (component_type, per_branch));
+                    // A group that stands for no one component (a group of
+                    // two) joins nothing of another type (CHOICES-1.5).
+                    let joined = per_branch.as_ref().and_then(|elems| {
+                        let types: Vec<ComponentType> = def
+                            .branches
+                            .iter()
+                            .zip(elems)
+                            .map(|(&b, &x)| self.stand_type(b, x))
+                            .collect();
+                        if types.iter().all(|&ty| ty == types[0]) {
+                            return Some(types[0]);
+                        }
+                        if types.iter().any(|ty| ty.plays(Role::Group)) {
+                            return None;
+                        }
+                        crate::components::types::join(&types)
+                    });
+                    if let (Some(per_branch), Some(ty)) = (per_branch, joined) {
+                        iface.insert(name.to_string(), (ty, per_branch));
                     }
                 }
                 // A path a reference uses (`$cc.h.P`): the element it names
@@ -80,6 +106,9 @@ impl Seal<'_> {
                     // The empty path: each case's one element, of the type
                     // theirs join at (an extend of the choice, ADR 0076 §5).
                     if path.is_empty() {
+                        if empty_branch {
+                            continue;
+                        }
                         let per_branch: Option<Vec<ElemId>> = def
                             .branches
                             .iter()
@@ -142,8 +171,11 @@ impl Seal<'_> {
                     }
                     Some(_) => {}
                     None => {
-                        let error =
-                            self.not_in_interface(ChoiceId::from_index(cid), name, empty_branch);
+                        let error = self.not_in_interface(
+                            ChoiceId::from_index(cid),
+                            name,
+                            empty_branch && name.is_empty(),
+                        );
                         // At a reference that uses the name, when one is
                         // written: the error is the reference's, and the
                         // choice shows what it shows (CHOICES-1.5,
@@ -157,18 +189,18 @@ impl Seal<'_> {
                                     choice,
                                     name,
                                     reason,
-                                } if !empty_branch && reason.contains(" but a <") => {
-                                    Error::NameTypeChangesWithBranch {
-                                        choice,
-                                        name,
-                                        reason,
-                                        mark,
-                                    }
-                                }
+                                    types_differ: true,
+                                } => Error::NameTypeChangesWithBranch {
+                                    choice,
+                                    name,
+                                    reason,
+                                    mark,
+                                },
                                 Error::NotInInterface {
                                     choice,
                                     name,
                                     reason,
+                                    ..
                                 } => Error::NameMissingInBranch {
                                     choice,
                                     name,
@@ -309,13 +341,49 @@ impl Seal<'_> {
     /// it is a child of a container, else the element holding it (in an
     /// attribute, or among the children of a tag that reads a value).
     fn reference_using(&self, cid: ChoiceId, name: &str) -> Option<(NodeId, NodeId)> {
-        let mark = self.ar.refs.iter().find_map(|r| {
-            let uses = r.steps.iter().any(|s| match s {
-                Step::Iface(c, id) => *c == cid && self.names.path_text(id) == name,
-                _ => false,
-            });
-            (uses && r.node != NodeId::NONE).then_some(r.node)
-        })?;
+        self.references_using(cid, name).into_iter().next()
+    }
+
+    /// Every reference written that uses interface name `name` of choice
+    /// `cid`, with what its error boxes ([`Self::reference_using`]), but
+    /// those held by an element boxed already: a boxed element's
+    /// attributes are still read, so its references stay in the plans,
+    /// though nothing of it is built.
+    fn references_using(&self, cid: ChoiceId, name: &str) -> Vec<(NodeId, NodeId)> {
+        let boxed = self.boxed_holders();
+        self.ar
+            .refs
+            .iter()
+            .filter(|r| {
+                r.node != NodeId::NONE
+                    && r.steps.iter().any(|s| match s {
+                        Step::Iface(c, id) => *c == cid && self.names.path_text(id) == name,
+                        _ => false,
+                    })
+            })
+            .map(|r| self.holder(r.node))
+            .filter(|&(_, at)| !boxed.contains(&at))
+            .collect()
+    }
+
+    /// The nodes of the elements boxed already.
+    fn boxed_holders(&self) -> std::collections::HashSet<NodeId> {
+        (0..self.templates.len())
+            .flat_map(|t| {
+                let view = self.view(TemplateId::from_index(t));
+                view.rows()
+                    .enumerate()
+                    .filter(move |&(e, _)| view.is_box(ElemId::from_index(e)))
+                    .map(|(_, row)| row.node)
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
+    /// Reference `mark` as written, and what its error boxes: the element
+    /// whose attribute holds it, or that holds it as a child (itself, in a
+    /// container).
+    fn holder(&self, mark: NodeId) -> (NodeId, NodeId) {
         let d = self.dast;
         for n in 0..d.len() {
             let el = NodeId::from_index(n);
@@ -323,14 +391,14 @@ impl Seal<'_> {
                 continue;
             }
             if d.attrs(el).any(|a| d.attr_children(a).contains(&mark)) {
-                return Some((mark, el));
+                return (mark, el);
             }
             if d.children(el).contains(&mark) {
                 let container = ComponentType::from_tag(d.str(el)).is_none_or(|ty| ty.container());
-                return Some((mark, if container { mark } else { el }));
+                return (mark, if container { mark } else { el });
             }
         }
-        Some((mark, mark))
+        (mark, mark)
     }
 
     /// Why `name` is not in a choice's branch interface.
@@ -341,6 +409,7 @@ impl Seal<'_> {
             &self.templates[def.at.0.index()].elems[def.at.1.index()],
         );
         let what = if def.reactive { "case" } else { "option" };
+        let mut types_differ = false;
         let reason = if empty_branch {
             "it has no <else>, so no branch is active when every condition fails".to_string()
         } else {
@@ -370,6 +439,7 @@ impl Seal<'_> {
                                     component_type.tag(),
                                     b + 1
                                 );
+                                types_differ = true;
                                 break;
                             }
                             _ => {}
@@ -391,6 +461,7 @@ impl Seal<'_> {
             choice,
             name: name.to_string(),
             reason,
+            types_differ,
         }
     }
 }

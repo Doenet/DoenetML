@@ -126,10 +126,18 @@ function scopeSelector(s, documentCss, roots = WHERE_ROOTS) {
     if (s === "*") {
         return [roots, `${roots} *`];
     }
-    // A pseudo-element, or DoenetML.css's theme (`[data-theme="dark"]`,
-    // which `.doenet-viewer` carries): on the roots themselves and in them.
-    if (s.startsWith("::") || s.startsWith("[data-theme")) {
+    // A pseudo-element: on the roots themselves and in them.
+    if (s.startsWith("::")) {
         return [`${roots}${s}`, `${roots} ${s}`];
+    }
+    // DoenetML.css's theme (`[data-theme="dark"]`, on the div around
+    // `.doenet-viewer`, as `DoenetViewer` draws it): on the roots inside a
+    // themed element, and on and in a root that is themed itself.
+    if (s.startsWith("[data-theme")) {
+        const end = s.indexOf("]") + 1;
+        const theme = s.slice(0, end);
+        const rest = s.slice(end);
+        return [`${theme} ${roots}${rest}`, `${roots}${s}`, `${roots} ${s}`];
     }
     return [`${roots} ${s}`];
 }

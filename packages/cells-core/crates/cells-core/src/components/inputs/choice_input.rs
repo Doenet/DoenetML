@@ -71,6 +71,10 @@ component! {
         numSelectedIndices: by_planner { rendered },
         // How many choices it has (#2995).
         numChoices: by_planner,
+        // Its choices' feedbacks, of the one submitted (#2993), joined by
+        // spaces, and how many.
+        feedbacks: by_planner { text },
+        numFeedbacks: by_planner,
     }
     alternate_names {
         immediateValueChanged: valueChanged,
@@ -154,11 +158,28 @@ pub(crate) fn matches_partial(record: &Record) -> bool {
     Attrs::of(record).matchPartial
 }
 
+/// What an `extend` of a choice input can't write (REFERENCES-1.9): it
+/// shares its selection with its referent, so it takes neither choices
+/// of its own (`doenet-e0058`) nor `shuffleOrder` (`doenet-e0059`).
+fn extend_errors(ctx: &PlanCtx<'_, '_>) -> Result<()> {
+    let Some(referent) = ctx.extend_shown() else {
+        return Ok(());
+    };
+    if ctx.written_attr_nodes("shuffleOrder").is_some() {
+        return Err(Error::ExtendChoiceInputShuffleOrder { referent });
+    }
+    if ctx.writes_child("choice") {
+        return Err(Error::ExtendChoiceInputChoices { referent });
+    }
+    Ok(())
+}
+
 /// Its choices must be `<choice>` elements. `choiceOrder` is the
 /// positions in order, or a shuffle of them by a draw (of all but the
 /// last, with `preserveLastChoice`). With `selectMultiple`, what is
 /// chosen is its choices' flags.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    extend_errors(ctx)?;
     let attrs = Attrs::of(ctx.record());
     let multiple = attrs.selectMultiple;
     if multiple && attrs.selectedIndex.is_some() {
@@ -434,7 +455,40 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         texts.iter().map(|&t| Wire::own(t)).collect()
     };
     wiring.set_sequence("choiceTexts", shown_texts);
+    // Its choices' feedbacks: each empty, and none counted, but the
+    // submitted one's (#2993). A copy whose choices are its referent's
+    // has none to read; past what a join reads, none either.
+    let (feedbacks, num_feedbacks) = if own_choices && n <= 64 {
+        let each: Vec<Port> = choices
+            .iter()
+            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbacks)))
+            .collect();
+        let counts: Vec<Port> = choices
+            .iter()
+            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.numFeedbacks)))
+            .collect();
+        (
+            Wire::from(Source::computed(
+                crate::program::texts::words_joined(n),
+                each,
+            )),
+            Wire::from(Source::vector(
+                VecOp::Reduce {
+                    op: crate::program::Reduction::Sum,
+                    n: byte(n),
+                },
+                counts,
+            )),
+        )
+    } else {
+        (
+            Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
+            Wire::constant(0.0),
+        )
+    };
     wiring.set_planned(Planned {
+        feedbacks,
+        numFeedbacks: num_feedbacks,
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         preliminaryIndex: if multiple { Wire::constant(0.0) } else { start },
         selectedIndex: first,

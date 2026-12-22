@@ -3007,13 +3007,6 @@ steps:
     - { do: typeMath, name: u, value: "(42.03, (32.01x+c)^3)", expect: {} }
     - { do: submit, name: o, expect: {} }
     - { do: submit, name: u, expect: { shows: "[answer] [answer] 0.5 1" } }
-expectedFailures:
-    cells:
-        ref: "#3713"
-        reason: "a <math unordered> as an answer's content is compared in order"
-        fails:
-            - "after step 24 (submit): shows"
-            - "after step 32 (submit): shows"
 ```
 
 ```yaml case
@@ -5204,7 +5197,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"m1\"/><'
-            - 'unexpected error doenet-w0104 at "$m2'
             - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
             - "after step 1 (setBoolean): shows"
             - "after step 2 (typeMath): shows"
@@ -7681,8 +7673,6 @@ expectedFailures:
         reason: "the unreadable value boxes the whole answer"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "maxNumAttempts=\"x\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<answer name=\"a\" maxNumAttempts=\"x\">'
 ```
 
 ```yaml case

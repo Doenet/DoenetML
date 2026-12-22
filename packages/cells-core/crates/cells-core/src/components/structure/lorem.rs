@@ -182,6 +182,9 @@ fn item(ctx: &mut ItemCtx<'_>) -> prop::text::Planned {
     let value = ctx.computed(OpSpec::Sym(SymKind::Lorem), args);
     prop::text::Planned {
         value: Wire::own(value),
+        numCharacters: crate::components::values::text::num_characters(
+            prop::text::Props::PORTS.value,
+        ),
     }
 }
 

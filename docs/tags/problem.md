@@ -1,0 +1,154 @@
+# `<problem>`
+
+What a `<problem>` does, with an `<exercise>` and an `<example>`, the titled blocks a document's
+work is written in: its number, its title, the credit it holds, and the `<part>`s and `<task>`s it
+is divided into. This is a tag spec ([README](README.md)): each statement has an id from what it
+says, `problem.credit`, and under it the cases that check it, run on the JavaScript core and the
+cells core. An `<exercise>` and an `<example>` are numbered and titled as a problem is, so their
+statements are here.
+
+What problems share with other tags is stated by the principles, and checked there; a statement
+here names the principle:
+
+- titled blocks (a problem, an exercise, an example, a theorem, …) share one counter within their
+  section, apart from the sections (PROPERTIES-2.2); `sectionNumber` is the number shown
+  (PROPERTIES-1.4);
+- a problem's credit is the weighted mean of what it holds, and a part with nothing to weigh
+  carries no weight (ANSWERS-1.5); its check work is the `<answer>` spec's;
+- a section's heading, depth, box and collapsing are the `<section>` spec's
+  ([section.md](section.md)), and hold for a problem too.
+
+A result reads as the principle cases do: `shows` is what the document shows, where an answer shows
+as `[answer]`. A step that types into an answer's input names the input.
+
+## Number and title
+
+### problem.number: problems, exercises and examples share one counter
+
+**Statement.** The problems, exercises and examples of a section are numbered on one counter, 1,
+2, 3, … in the order shown, with the other titled blocks and apart from the sections, which have
+their own (PROPERTIES-2.2). A problem in a `<problems>` is numbered among the problems there.
+
+```yaml case
+name: problems, exercises and examples share a counter, apart from sections
+doenetML: |
+    <problem name="a"><p>q</p></problem><exercise name="b"><p>e</p></exercise><example name="c"><p>x</p></example>
+    <section name="s"><p>s</p></section><problem name="d"><p>q2</p></problem>
+    <p>$a.sectionNumber $b.sectionNumber $c.sectionNumber $s.sectionNumber $d.sectionNumber</p>
+expect: { shows: q e x s q2 1 2 3 1 4 }
+```
+
+```yaml case
+name: problems in a problems are numbered among themselves
+doenetML: <example><p>e</p></example><problems><problem name="a"><p>a</p></problem><problem name="b"><p>b</p></problem></problems><p>$a.sectionNumber $b.sectionNumber</p>
+expect: { shows: e a b 1 2 }
+```
+
+### problem.title: a problem's title is its `<title>`, else its kind and number
+
+**Statement.** As a section's title is (`section.title`): the text of its `<title>`, else the word
+for its kind and its number, "Problem 1", "Exercise 2", "Example 3". `$p.title` is the title.
+
+```yaml case
+name: a problem is headed as a section is, by its title or its kind and number
+doenetML: <problem name="a"><title>X</title><p>q</p></problem><exercise name="b"><p>e</p></exercise>
+expect:
+    shows: X q e
+    renders:
+        a: { division: problem, heading: X, depth: 1 }
+        b: { division: exercise, heading: Exercise 2, depth: 1 }
+expectedFailures:
+    cells:
+        ref: "#4090"
+        reason: "the heading always shows the word and number with a period: Problem 1. X, Exercise 2."
+        fails:
+            - "after the load: renders a: heading"
+            - "after the load: renders b: heading"
+```
+
+```yaml case
+name: an untitled problem, exercise and example are titled by their kind and number
+doenetML: |
+    <problem name="a"><title>X</title><p>q</p></problem><exercise name="b"><p>e</p></exercise><example name="c"><p>x</p></example>
+    <p>[$a.title] [$b.title] [$c.title]</p>
+expect: { shows: "X q e x [X] [Exercise 2] [Example 3]" }
+```
+
+## Credit
+
+### problem.credit: a problem holds the weighted credit of the answers in it, and counts as one part of the score around it
+
+**Statement.** A problem's `creditAchieved` is the weighted mean of the credit of the answers in it,
+each weighted by its `weight` (1 by default), as last submitted (ANSWERS-1.1, ANSWERS-1.5). A
+problem aggregates its scores: it counts as one part of the score around it, with a `weight` of its
+own. A `<section>` counts as a part only when it aggregates (`aggregateScores`); otherwise its
+answers count individually (ANSWERS-1.5, which checks it).
+
+```yaml case
+name: a problem's credit is the weighted mean of its answers' credit
+doenetML: |
+    <problem name="pr">
+        <answer name="a"><mathInput name="mi"/><award>x</award></answer>
+        <answer name="b" weight="3"><mathInput name="mj"/><award>y</award></answer>
+    </problem>
+    <p>[$pr.creditAchieved]</p>
+expect: { shows: "[answer] [answer] [0]" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "[answer] [answer] [0]" } }
+    - { do: submit, name: a, expect: { shows: "[answer] [answer] [0.25]" } }
+    - { do: typeMath, name: mj, value: y, expect: { shows: "[answer] [answer] [0.25]" } }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] [1]" } }
+```
+
+```yaml case
+name: a problem counts as one part of the document's score, with its weight
+doenetML: |
+    <document name="d">
+    <problem name="p"><answer name="a"><mathInput name="mi"/><award>x</award></answer><answer name="b"><mathInput name="mj"/><award>y</award></answer></problem>
+    <problem name="q" weight="3"><answer name="c"><mathInput name="mk"/><award>z</award></answer></problem>
+    <p>[$p.creditAchieved] [$d.creditAchieved]</p>
+    </document>
+expect: { shows: "[answer] [answer] [answer] [0] [0]" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "[answer] [answer] [answer] [0] [0]" } }
+    - { do: submit, name: a, expect: { shows: "[answer] [answer] [answer] [0.5] [0.125]" } }
+    - { do: typeMath, name: mk, value: z, expect: { shows: "[answer] [answer] [answer] [0.5] [0.125]" } }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] [0.5] [0.875]" } }
+```
+
+## Parts
+
+### problem.parts: a problem's `<part>`s and `<task>`s are numbered from 1 within it
+
+**Statement.** The `<part>`s and `<task>`s of a problem are numbered 1, 2, 3, … within it, on one
+counter, starting again in each problem. Each is an item of a numbered list: drawn with its number as its marker, "1.", then its
+title if it has one. A part's automatic title, `$pa.title`, is "Part" and its number, a task's
+"Task" and its number; `$pa.sectionNumber` is its number within the problem.
+
+```yaml case
+name: a part is a numbered item, its marker and then its title
+doenetML: <problem><part name="pa"><p>a</p></part><part name="pb"><title>Second</title><p>b</p></part></problem><problem><task name="ta"><p>t</p></task></problem>
+expect:
+    shows: a Second b t
+    renders:
+        pa: { division: part, heading: "1." }
+        pb: { division: part, heading: 2. Second }
+        ta: { division: task, heading: "1." }
+expectedFailures:
+    cells:
+        ref: "#4091"
+        reason: "a part is a division headed Part 1. and Part 2. Second"
+        fails:
+            - "after the load: renders pa: heading"
+            - "after the load: renders pb: heading"
+            - "after the load: renders ta: heading"
+```
+
+```yaml case
+name: parts and tasks are numbered within their problem
+doenetML: |
+    <problem name="p"><part name="pa"><p>a</p></part><part name="pb"><p>b</p></part></problem>
+    <problem name="q"><task name="ta"><p>t</p></task><part name="pc"><p>c</p></part></problem>
+    <p>[$p.title] [$pa.title] [$pa.sectionNumber] [$pb.sectionNumber] [$ta.title] [$pc.sectionNumber]</p>
+expect: { shows: "a b t c [Problem 1] [Part 1] [1] [2] [Task 1] [2]" }
+```

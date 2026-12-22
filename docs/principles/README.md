@@ -406,7 +406,7 @@ variants), then the check:
 |---|---|
 | `shows` | `after the load: shows` |
 | `showsOf` | `after the load: p shows`, or `after the load: showsOf p:` when nothing is drawn for it |
-| `renders` | `after the load: renders P: movable`, the field after the name (`style.markerColor`) |
+| `renders` | `after the load: renders P: movable`, the field after the name (`style.markerColor`); in a tabular, its path (`renders t: rows[2].cells[1].hAlign`), or `renders t: rows:` for a list's length |
 | a reference | `after step 1 (drag): $P.x is` (`$P.x at $sec is` for one written elsewhere) |
 | a diagnostic missing | `after the load: no warning at "<point name=\"P\">[5,6]</point>"`, its marks as JSON |
 | a diagnostic not expected | `after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"` |
@@ -417,6 +417,8 @@ goes on with a letter, digit, `_` or `-`, or with `.` and one of them, or `[`: `
 shows` names `after the load: shows "…"` but not `after the load: showsOf p: …`; `renders P:
 style.markerColor` names neither `renders P2: …`, `renders P-2: …` nor `renders P:
 style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`, nor `$P` `$P.x is`.
+An entry ending in an index ends mid-path where the line goes on with `.` and a letter, digit or
+`_`, or with `[`: `renders t: rows[1]` doesn't name `renders t: rows[1].cells[2].hAlign …`.
 The test of a listed case fails when no entry of `fails` names a failure line (a check that passed
 and now fails, or a new reason to fail: the message prints those lines), and when an entry names
 no failure line (fixed: remove the entry, or the whole expected failure when nothing fails; or,
@@ -446,6 +448,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
 | `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
+| `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same, or, with `«≠name»`, what changes |
 
@@ -481,7 +484,9 @@ both for an answer, a pretzel, a matching or a card sort (and for a component a 
 `submitAllAnswers` for any other component, a container's check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the
-end of a drag. On the cells core, the core API's `HeadlessCore` turns each action into the
+end of a drag; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
+`revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
+core's `toggle` with `open`). On the cells core, the core API's `HeadlessCore` turns each action into the
 request or the call it means. `reload` is `serializeState`, then a new core created with that as its
 `savedState`; `load` is a new core created with no `savedState`. Each core is created with the
 case's `flags`.
@@ -515,8 +520,9 @@ An `expect` has any of:
   sent with, which the cores don't send alike: check its value, or what it `renders`, instead.
 
 - `renders`: what components render, by name: what a graph draws, and, outside a graph, how an
-  answer, an input or a container shows a submission's correctness, and how an input is presented
-  (below). Each name, a path from the root as a step's name is, maps to the fields of its
+  answer, an input or a container shows a submission's correctness, how an input is presented,
+  what a division, a solution and a hint draw around their content, and what a tabular and a table
+  draw (below). Each name, a path from the root as a step's name is, maps to the fields of its
   description that the case checks. **Only the fields written are compared**; the others aren't
   checked, so a case names what it is about:
 
@@ -611,8 +617,9 @@ An `expect` has any of:
   circle), movable, as its renderer drags it. Every other kind (a `curve`, an `angle`) has no
   description yet: `renders` can check only its `kind`.
 
-  Outside a graph, `renders` describes how a submission's correctness is shown, as the renderers
-  draw it from what each core sends (`correctness.ts`, beside `graphics.ts`):
+  Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
+  presented, and what a division, a solution and a hint draw, as the renderers draw it from what
+  each core sends (`correctness.ts` and `divisions.ts`, beside `graphics.ts`):
     - An `<answer>`'s, `kind: answer`, and a container's with section-wide check work (`kind` its
       element's name, a sectioning tag's `division` (a `<section>`, a `<problem>`, a `<subsection>`, …); a `p`, a `document`): `checkWork`, the
       check-work button it draws, or `null` when it draws none (an answer whose container's check
@@ -637,11 +644,74 @@ An `expect` has any of:
       line tall: a check of its `height` fails saying so). A `<mathInput>`'s `minWidth`, the least
       width of its box. A size a core doesn't send fails the check as not sent
       (`width is not sent, expected "300px"`).
+    - An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's)
+      `description`, the text of the `<description>` it is drawn with (`descriptions.ts`); an input or
+      an answer with none has no such field.
+    - A list item's (`kind: li`) `marker`, the text before it: `1.`, `b.`, `ii.` in an `<ol>`, by
+      its style and its place among the items drawn; `•`, `◦`, `▪` in a `<ul>` (`listItems.ts`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
       `titleColorDarkMode`, the bar's color in the light and dark themes, which shows the progress
       of a container that tracks it (`var(--mainGray)` until it is complete, then
       `var(--lightGreen)`, by default). A title not drawn in a bar has none, and a check of one fails
       saying so.
+    - A division's heading and frame (`divisions.ts`): `division`, its kind (`section`,
+      `subsection`, `problem`, `part`); `heading`, the words of its heading, read as `shows` reads
+      text (its title, with its name and number where they are drawn; a list item's marker, `1.`,
+      then its title); `depth`, its heading's level; `boxed` (a collapsible division is drawn in a
+      box too); `collapsible`; and `open` (a division that isn't collapsible is always open). A
+      `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (a solution's
+      "Solution", a hint's title, else "Hint") and `open`.
+
+  Outside a graph, `renders` also describes what a `<tabular>` and a `<table>` draw, as their
+  renderers draw it from what each core sends (`tables.ts`, beside `graphics.ts`):
+    - A `<tabular>`'s, `kind: tabular`: `width` and `height`, as CSS draws them (`100%`, `300px`;
+      `null` when unset); `topBorder`, the line drawn over it; `numColumns`, how many columns are
+      drawn (the furthest a row reaches, or the number of columns the core sends, whichever is
+      larger); `columns`, one entry per column, each with `width` and `topBorder` (`none` when it
+      draws none; a column's alignment and end border are drawn on its cells), and no entry when no
+      `<column>` lands at a column; and `rows`, in the order drawn, leaving out a hidden row or cell. A row has `vAlign` (`top`, `middle`, `bottom`; the
+      cells core's `center` is drawn as `middle`), `startBorder` and `cells`. A cell has `text`,
+      what it draws as `shows` reads it (an empty cell draws the text its core sends for it, as the
+      JavaScript core's renderer does with a `prefill`); `col`, the column it starts in, counted
+      from 1, one past the last column the cell before it covers; `span`, the columns it covers,
+      from 1 to 1000 as HTML draws a `colspan`; `header`, whether it is drawn as a header cell; and
+      `hAlign`, `bottomBorder` and `endBorder`. A border is `none`, `minor`, `medium` or `major`.
+    - `rows`, `cells` and `columns` are lists, compared entry by entry: **their length is always
+      compared**, and each entry in the fields it names (`{}` checks only that it is there).
+      Anything drawn in a tabular or a row that isn't a row or a cell (the commas of a list between
+      rows, an element, an error box) is an entry of its own in its place, with `kind` (`text`,
+      `error`, or the element's name) and `text`; an entry written with no `kind` is a row, a cell
+      or a column.
+    - A `<table>`'s, `kind: table`: `heading`, what it draws above its content (its name and
+      number with the separator before a title, as the core composes them, then the title:
+      `Table 2: Results`; `Table 2` with no title; the title alone, or `""`, with
+      `suppressTableNameInTitle`); `title`, the title drawn, `null` with none; `tabular`, the
+      tabular drawn in its content, described as a named tabular is and compared field by field
+      the same way, `null` when it draws none; and `caption`, the text of the `<caption>` drawn in
+      its content, outside any tabular, `null` with none. (Its content is drawn below the heading,
+      its children in the order written; no renderer draws a table's caption anywhere but in its
+      place there.) A table whose content draws no tabular (rows drawn bare, a graph) or several,
+      or no caption or several, fails a check expecting one, saying what its content draws:
+      `renders t: tabular: no tabular drawn, expected one (it draws a row, a row)`; one expecting
+      `null` fails when one is drawn.
+
+    A text (`text`, `heading`, `title`, `caption`) is compared as `shows` compares it, spaces aside:
+
+    ```yaml
+    renders:
+        t:
+            numColumns: 3
+            rows:
+                - cells: [{ text: A, col: 1, span: 2, header: true, hAlign: center }, { col: 3 }]
+                - { vAlign: top, cells: [{ text: "7", bottomBorder: minor }] }
+        tb: { heading: "Table 1: Data", title: Data, caption: Totals, tabular: { numColumns: 2 } }
+    ```
+
+    A mismatch names the path to what differs, its indices counted from 1: `renders t:
+    rows[2].cells[1].text is "", expected "7"`; a list of another length says what is drawn there:
+    `renders t: rows: 3 drawn (a row, the text ",", a row), expected 2`; in a table's tabular,
+    the path starts `tabular.`: `renders tb: tabular.rows[1].cells[2].text is "E", expected
+    "F"`.
 
   A name drawn outside a graph that is none of these (a `<text>`, and today a `<matching>`, a
   `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
@@ -678,7 +748,7 @@ An `expect` has any of:
 
 The rendered document as one line of text, in document order:
 
-- Text is as written. **Whitespace is ignored** when comparing, so `1, 2, 3 [0] ＿` is
+- Text is as written. **Whitespace is ignored** when comparing (but a no-break space), so `1, 2, 3 [0] ＿` is
   `1,2,3[0]＿`: how a math spaces its terms is not what these cases check. **Commas are
   compared**: the commas between a list's entries are part of what it shows, so `1, 2, 3` is not
   `1 2 3`, and `(1, 23)` is not `(12, 3)`. A list the JavaScript core sends as one element, around
@@ -709,7 +779,16 @@ The rendered document as one line of text, in document order:
   it (a `<label>` child, or the cells core's `label` prop). A titled division (a `<section>`, a
   `<problem>`, an `<aside>`, a `<part>`, …) or `<table>` shows its title first, as its renderer draws
   it, whether a core sends the title among its children or apart from them (a `title` prop naming
-  the title's element).
+  the title's element). A collapsible division that is closed shows its `<title>` only, if it has one. A
+  `<hint>` shows its `<title>`, if it has one, and its content after it only while it is open; a
+  hint the host hides shows nothing. (The "Section 2" or "Hint" heading drawn for an untitled one
+  isn't read by `shows`; `renders` reads it.) A
+  `<solution>` shows its content only while it is open, its heading not at all.
+- A character entity shows the character both viewers draw: `<mdash/>` `—`, `<ndash/>` `–`,
+  `<ellipsis/>` `…`, `<lq/>` `“`, `<rq/>` `”`, `<lsq/>` `‘`, `<rsq/>` `’`, `<nbsp/>` a no-break
+  space (kept when compared, unlike other whitespace), `<br/>` a line break (compared as
+  whitespace is). A `<q>` shows its content between
+  `“` and `”`, an `<sq>` between `‘` and `’`.
 - A blank in typeset math shows as `＿`, whether a core writes `＿` or the line the JavaScript core
   draws for an empty input written there (`\underline{\hspace{2em}}`).
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.

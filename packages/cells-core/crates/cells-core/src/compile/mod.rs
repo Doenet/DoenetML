@@ -129,6 +129,9 @@ pub(crate) struct HostSettings {
     /// or container shows correctness, whatever its author writes, and
     /// `$a.showCorrectness` reads false (answer.show-correctness).
     pub(crate) show_correctness: bool,
+    /// The host's `showFeedback` flag (`LoadOptions`): false, no award,
+    /// choice, choice input or answer gives feedback (#2993).
+    pub(crate) show_feedback: bool,
 }
 
 impl Default for HostSettings {
@@ -138,6 +141,7 @@ impl Default for HostSettings {
             max_num_attempts: None,
             words: Default::default(),
             show_correctness: true,
+            show_feedback: true,
         }
     }
 }
@@ -530,6 +534,7 @@ impl Compiler {
             sym_text,
             extra_strings,
             warnings,
+            list_answers,
             ..
         } = ar;
         let Settled {
@@ -560,6 +565,7 @@ impl Compiler {
             fold: false,
             expr_class: Vec::new(),
             variants: Arc::new(variants),
+            list_answers: list_answers.into(),
         };
         // Equal computations share one cell (ADR 0033), once every port's
         // type is known.

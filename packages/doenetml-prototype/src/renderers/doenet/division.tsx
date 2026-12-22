@@ -39,6 +39,8 @@ type DivisionData = {
          * progress (#3350), in the light theme and the dark one. */
         titleColor?: string;
         titleColorDarkMode?: string;
+        /** The element `DoenetViewer` draws it in. */
+        containerTag?: "section" | "article" | "aside" | "div";
     };
 };
 
@@ -125,6 +127,38 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
         },
         [collapsible, elmType],
     );
+
+    // Neither boxed nor collapsible: as `DoenetViewer` draws it, its
+    // container (the view's `containerTag`) holding its heading, then its
+    // content. The heading is its title, or else its name and number
+    // ("Section 1").
+    if (!boxed) {
+        const Container = node.data.props.containerTag ?? "section";
+        const headingText =
+            titleElmId != null
+                ? title
+                : `${xrefLabel?.label ?? ""} ${codeNumber ?? ""}`.trim();
+        const level = Math.min(
+            Math.max(node.data.props.divisionDepth ?? 1, 0),
+            5,
+        );
+        const Heading = `h${level + 1}` as "h1";
+        return (
+            <Container
+                id={htmlId}
+                ref={visibilityRef as any}
+                style={{ margin: "12px 0" }}
+            >
+                {headingText !== "" ? (
+                    <Heading id={htmlId ? `${htmlId}_title` : undefined}>
+                        {headingText}
+                    </Heading>
+                ) : null}
+                {children}
+                <SubmitAllButton node={node as any} htmlId={htmlId} />
+            </Container>
+        );
+    }
 
     return (
         <ContainerElement

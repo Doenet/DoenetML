@@ -4,6 +4,8 @@ import { SubmitAllButton } from "./_check-work";
 import { Element } from "../element";
 import { useAppSelector, useAppStore } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
+import { flatDastSelector } from "../../state/redux-slices/dast";
+import { useT } from "./_english";
 
 type DocumentData = {
     props: {
@@ -30,30 +32,58 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
         },
         [store],
     );
-    // The frame, as `DoenetViewer` draws it: `div.doenet-viewer` (whose
-    // styles the old renderers' CSS is scoped to) around the document. It
-    // names the theme as `DoenetViewer`'s host does, so the document's
-    // colors follow the `darkMode` setting. The document names it too: as
-    // a root of the prototype's CSS (postcss.config.js), it takes the
-    // theme's variables itself rather than inheriting them.
+    // The frame, as `DoenetViewer` draws it: a `div[data-theme]` naming
+    // the theme (so the document's colors follow the `darkMode` setting),
+    // holding `div.doenet-viewer` (whose styles the old renderers' CSS is
+    // scoped to) and then `div.before-keyboard`. Inside the viewer, first
+    // the `role="status"` region where `DoenetViewer` reports saved work it
+    // could not load (the prototype has no such report yet, so it is
+    // empty), then the document.
     const theme = useAppSelector(darkModeSelector) ? "dark" : "light";
     const titleId = node.data.props?.title;
+    // `DoenetViewer`'s banner over a document whose source has an error.
+    const hasError = useAppSelector(
+        (state) =>
+            flatDastSelector(state).diagnostics?.some(
+                (d) => d.type === "error",
+            ) ?? false,
+    );
+    const t = useT();
     return (
-        <div className="doenet-viewer" data-theme={theme}>
-            <div
-                className="doenet-document"
-                id={htmlId}
-                data-theme={theme}
-                ref={onMount}
-            >
-                {titleId != null ? (
-                    <h1 className="heading document-title">
-                        <Element id={titleId} ancestors={ancestors} />
-                    </h1>
+        <div data-theme={theme}>
+            <div className="doenet-viewer">
+                <div role="status" />
+                {hasError ? (
+                    <div
+                        style={{
+                            backgroundColor: "var(--lightRed)",
+                            color: "var(--canvasText)",
+                            textAlign: "center",
+                            borderWidth: 3,
+                            borderStyle: "solid",
+                            borderColor: "var(--mainRed)",
+                        }}
+                    >
+                        <b>
+                            {t(
+                                "document-contains-errors",
+                                undefined,
+                                "This document contains errors!",
+                            )}
+                        </b>
+                    </div>
                 ) : null}
-                {children}
-                <SubmitAllButton node={node as any} htmlId={htmlId} />
+                <div className="doenet-document" id={htmlId} ref={onMount}>
+                    {titleId != null ? (
+                        <h1 className="heading document-title">
+                            <Element id={titleId} ancestors={ancestors} />
+                        </h1>
+                    ) : null}
+                    {children}
+                    <SubmitAllButton node={node as any} htmlId={htmlId} />
+                </div>
             </div>
+            <div className="before-keyboard" />
         </div>
     );
 };

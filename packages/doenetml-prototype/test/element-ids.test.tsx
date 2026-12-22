@@ -15,7 +15,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element } from "../src/renderers";
+import { Element, loadGraphRenderers } from "../src/renderers";
 import { generateHtmlId } from "../src/renderers/utils";
 import { TextInput } from "../src/renderers/doenet/text-input";
 import { BooleanInput } from "../src/renderers/doenet/boolean-input";
@@ -74,6 +74,9 @@ const NO_ELEMENT_OF_THEIR_OWN = new Set([
 ]);
 
 beforeAll(async () => {
+    // The graph renderers load when a graph is first drawn; this test
+    // draws at once, so it loads them first.
+    await loadGraphRenderers();
     await initCellsCore(
         readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
     );
@@ -240,7 +243,8 @@ describe("element ids", () => {
         ]) {
             expect(container.querySelector(`#${id}`)?.tagName).toBe(tag);
         }
-        expect(container.querySelector("#b")?.tagName).toBe("SPAN");
+        // DoenetViewer's inline-block wrapper.
+        expect(container.querySelector("#b")?.tagName).toBe("DIV");
         await act(() => root.unmount());
     });
 });

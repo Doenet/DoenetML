@@ -128,7 +128,8 @@ impl Core {
     /// the words of the document's language as JSON, an object from
     /// `@doenet/i18n` message id to the rendered message
     /// (`cells_core::words`); without it the document shows English.
-    /// `show_correctness` is the host's flag, true without it.
+    /// `show_correctness` and `show_feedback` are the host's flags, true
+    /// without them.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -142,6 +143,7 @@ impl Core {
         words: Option<String>,
         sites: Option<String>,
         show_correctness: Option<bool>,
+        show_feedback: Option<bool>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -174,6 +176,7 @@ impl Core {
                 words,
                 sites,
                 show_correctness: show_correctness.unwrap_or(true),
+                show_feedback: show_feedback.unwrap_or(true),
                 ..Default::default()
             },
         )
@@ -380,6 +383,25 @@ impl Core {
         .unwrap_or_else(|_| "[]".into())
     }
 
+    /// Per type, in the order of `type_tags()`, the types of child it uses
+    /// only one of (REFERENCES-1.7, `ComponentDef::read_once`), by
+    /// discriminant: JSON array of arrays.
+    pub fn type_read_once(&self) -> String {
+        serde_json::to_string(
+            &cells_core::components::ComponentType::ALL
+                .iter()
+                .map(|k| {
+                    k.def()
+                        .read_once
+                        .iter()
+                        .map(|&t| t as u16)
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>(),
+        )
+        .unwrap_or_else(|_| "[]".into())
+    }
+
     /// Prop names per type, JSON array of arrays, in the order of `type_tags()`.
     pub fn type_props(&self) -> String {
         serde_json::to_string(
@@ -392,16 +414,16 @@ impl Core {
     }
 
     pub fn comp_name_ptr(&self) -> *const u32 {
-        StrId::as_u32s(&self.doc.components.name).as_ptr()
+        StrId::u32_ptr(&self.doc.components.name)
     }
     pub fn comp_parent_ptr(&self) -> *const u32 {
-        CompIdx::as_u32s(&self.doc.components.parent).as_ptr()
+        CompIdx::u32_ptr(&self.doc.components.parent)
     }
     pub fn comp_prop_base_ptr(&self) -> *const u32 {
         self.doc.components.prop_base.as_ptr()
     }
     pub fn prop_cells_ptr(&self) -> *const u32 {
-        CellIdx::as_u32s(&self.doc.components.prop_cells).as_ptr()
+        CellIdx::u32_ptr(&self.doc.components.prop_cells)
     }
     pub fn prop_cells_len(&self) -> usize {
         self.doc.components.prop_cells.len()
@@ -422,14 +444,14 @@ impl Core {
     }
     /// Stable identity across rebuilds: DAST node (NONE if synthesized) and scope.
     pub fn comp_node_ptr(&self) -> *const u32 {
-        NodeId::as_u32s(&self.doc.components.dast_node).as_ptr()
+        NodeId::u32_ptr(&self.doc.components.dast_node)
     }
     pub fn comp_scope_ptr(&self) -> *const u32 {
-        ScopeId::as_u32s(&self.doc.components.scope).as_ptr()
+        ScopeId::u32_ptr(&self.doc.components.scope)
     }
     /// The component each one is a reference to, or `u32::MAX`.
     pub fn comp_referent_ptr(&self) -> *const u32 {
-        CompIdx::as_u32s(&self.doc.components.referent).as_ptr()
+        CompIdx::u32_ptr(&self.doc.components.referent)
     }
     /// String table: `n_strings + 1` offsets into the UTF-8 byte blob.
     pub fn string_offsets_ptr(&self) -> *const u32 {

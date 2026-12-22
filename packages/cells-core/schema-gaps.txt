@@ -212,7 +212,6 @@
 *.extremumValues                   #2866
 *.f                                #2866
 *.feedbackCodes                    #2866
-*.feedbacks                        #2866
 *.figureEnumeration                #2866
 *.figureName                       #2866
 *.filled                           #2866
@@ -688,12 +687,10 @@ chart.xMax                         #2866
 chart.xMin                         #2866
 chart.yMax                         #2866
 chart.yMin                         #2866
-choice.feedbackText                #2866
 choice.math                        #2866
 choice.styleNumber                 #2866
 choiceInput@bindValueTo            #2866
 choiceInput@forAnswer              #2866
-choiceInput.numFeedbacks           #2866
 choiceInput.styleNumber            #2866
 choiceInput.values                 #2866
 circle@draggable                   #2866
@@ -2194,7 +2191,6 @@ term.text                          #2866
 text.draggable                     #2866
 text.math                          #2866
 text.styleNumber                   #2866
-text.text                          #2866
 textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@forAnswer                #2866

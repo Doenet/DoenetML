@@ -94,9 +94,11 @@ function useInputChild(
                 const props = element.data?.props ?? {};
                 return {
                     htmlId: element.data?.htmlId ?? `doenet-id-${id}`,
+                    // A choice input draws it too, inline or not, as
+                    // `DoenetViewer`'s.
                     drawsButton:
                         DRAWS_BUTTON.has(element.name) ||
-                        (element.name === "choiceInput" && !props.inline),
+                        element.name === "choiceInput",
                     block:
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&

@@ -14,9 +14,12 @@
  * - An input shows the correctness of what was submitted (`correctness`:
  *   `correct`, `incorrect`, `partial`, or `none`) as the core tells its
  *   renderer, whether or not that renderer draws a color for it.
+ * - A list item's description has its `marker` too (`./listItems.ts`).
  * - A container whose title is drawn in a colored bar (a boxed or
  *   collapsible section) draws its title in a color that shows its progress
  *   (`titleColor`, `titleColorDarkMode`).
+ * - A division's description also has its heading and frame, and a
+ *   solution and a hint have one of their own (`./divisions.ts`).
  *
  * The same description of an input says how it is presented: a text
  * input's box (`expanded`, `width`, and `height` when expanded) and a math
@@ -50,6 +53,18 @@ import type {
     HeadlessFlatDastElement,
     HeadlessFlatDastError,
 } from "@doenet/utils";
+import { LIST_ITEM_FIELDS, describeListItem } from "./listItems";
+import { DESCRIBED, DESCRIPTION_FIELDS, descriptionOf } from "./descriptions";
+import {
+    DIVISION_FIELDS,
+    SECTIONING,
+    describeDisclosure,
+    describeDivision,
+    plainText,
+    type DisclosureDescription,
+    type TextOf,
+    type DivisionDescription,
+} from "./divisions";
 
 /** What a check-work button says. */
 export type CheckWorkState =
@@ -83,10 +98,18 @@ export const INPUT_CORRECTNESS = new Set<string>([
     "none",
 ]);
 
-export type AnswerDescription = { kind: "answer"; checkWork: CheckWork | null };
+export type AnswerDescription = {
+    kind: "answer";
+    checkWork: CheckWork | null;
+    /** The text of its `<description>`, or its input's
+     * (`./descriptions.ts`); no field when it has none. */
+    description?: string;
+};
 export type InputDescription = {
     kind: string;
     correctness: InputCorrectness;
+    /** The text of its `<description>` (`./descriptions.ts`). */
+    description?: string;
     /** A text input's: whether it is a box of several lines. */
     expanded?: boolean;
     /** A text input's width, and an expanded one's height, as CSS lengths
@@ -97,17 +120,29 @@ export type InputDescription = {
      * where the core sends none. */
     minWidth?: string;
 };
-export type ContainerDescription = {
+export type ContainerDescription = Partial<
+    Omit<DivisionDescription, "kind">
+> & {
     kind: string;
     checkWork: CheckWork | null;
+    /** A list item's marker (`./listItems.ts`). */
+    marker?: string;
     /** Its title's color, light and dark, when it is drawn in a colored
      * bar. */
     titleColor?: string;
     titleColorDarkMode?: string;
 };
 
+/** An image's, a video's, a graph's or a chart's description
+ * (`./descriptions.ts`). */
+export type DescribedDescription = { kind: string; description: string };
+
 export type CorrectnessDescription =
-    AnswerDescription | InputDescription | ContainerDescription;
+    | AnswerDescription
+    | InputDescription
+    | ContainerDescription
+    | DisclosureDescription
+    | DescribedDescription;
 
 /** The fields a `renders` check may name for these, and in a `checkWork`. */
 export const CORRECTNESS_FIELDS = new Set([
@@ -116,6 +151,13 @@ export const CORRECTNESS_FIELDS = new Set([
     "correctness",
     "titleColor",
     "titleColorDarkMode",
+    // A list item's marker (`./listItems.ts`).
+    ...LIST_ITEM_FIELDS,
+    // The description a component is drawn with (`./descriptions.ts`).
+    ...DESCRIPTION_FIELDS,
+    // A division's heading and frame, a solution's and a hint's
+    // (`./divisions.ts`).
+    ...DIVISION_FIELDS,
 ]);
 /** The fields of how an input is presented, in an input's description. */
 export const PRESENTATION_FIELDS = new Set([
@@ -149,32 +191,6 @@ export const INPUTS = new Set([
 function inputKind(name: string): string {
     return name === "_mathListInput" ? "mathInput" : name;
 }
-
-/** The sectioning elements, each drawn by the section's renderer: the
- * cells core sends each as a `division`, the JavaScript core under its own
- * name but a `<section>`'s. Each is described as a `division`. */
-const SECTIONING = new Set([
-    "division",
-    "aside",
-    "article",
-    "subsection",
-    "subsubsection",
-    "problem",
-    "exercise",
-    "example",
-    "theorem",
-    "note",
-    "proof",
-    "question",
-    "activity",
-    "paragraphs",
-    "definition",
-    "part",
-    "task",
-    "objectives",
-    "problems",
-    "exercises",
-]);
 
 /** The elements that hold a check-work button for what is inside them,
  * with section-wide check work. */
@@ -440,12 +456,30 @@ function inputPresentation(
 export function describeCorrectness(
     flatDast: HeadlessFlatDast,
     element: HeadlessFlatDastElement,
+    /** How a division's or a hint's title is read (`./divisions.ts`). */
+    textOf: TextOf = plainText,
 ): CorrectnessDescription | null {
     const props = propsOf(element);
     if (element.name === "answer") {
+        // An answer's description is drawn with the input it makes or
+        // holds (the JavaScript core moves it there): read there first,
+        // else on the answer itself.
+        let description = "";
+        for (const child of element.children ?? []) {
+            if (typeof child === "string") continue;
+            const inner = (flatDast.elements as any)[child.id];
+            if (inner?.type === "element" && INPUTS.has(inner.name)) {
+                description = descriptionOf(flatDast, inner, textOf);
+                if (description !== "") break;
+            }
+        }
+        if (description === "") {
+            description = descriptionOf(flatDast, element, textOf);
+        }
         return {
             kind: "answer",
             checkWork: answerCheckWork(flatDast, element),
+            ...(description === "" ? {} : { description }),
         };
     }
     if (INPUTS.has(element.name)) {
@@ -453,8 +487,22 @@ export function describeCorrectness(
             kind: inputKind(element.name),
             correctness: inputCorrectness(flatDast, element),
             ...inputPresentation(element),
+            // Only when it has one, so the description stays out of the
+            // rest of an input's checks.
+            ...(descriptionOf(flatDast, element, textOf) === ""
+                ? {}
+                : { description: descriptionOf(flatDast, element, textOf) }),
         };
     }
+    if (DESCRIBED.has(element.name)) {
+        return {
+            kind: element.name,
+            description: descriptionOf(flatDast, element, textOf),
+        };
+    }
+    // A solution and a hint: a disclosure (`./divisions.ts`).
+    const disclosure = describeDisclosure(flatDast, element, textOf);
+    if (disclosure) return disclosure;
     // A container: one of those above, or any element that sends whether
     // it draws a button for the answers in it (`createSubmitAllButton`), as
     // a `<statement>`, an `<introduction>` and a `<conclusion>` do on the
@@ -471,7 +519,13 @@ export function describeCorrectness(
         const description: ContainerDescription = {
             kind: SECTIONING.has(element.name) ? "division" : element.name,
             checkWork,
+            // A division's heading and frame (`./divisions.ts`).
+            ...(SECTIONING.has(element.name)
+                ? describeDivision(flatDast, element, textOf)
+                : {}),
         };
+        const item = describeListItem(flatDast, element);
+        if (item) description.marker = item.marker;
         // A title is drawn in its color only in a bar: boxed or
         // collapsible (`section.tsx`).
         if (props.boxed === true || props.collapsible === true) {

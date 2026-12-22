@@ -223,6 +223,25 @@ steps:
               free: { center: [4, 4], radius: 1 }
 ```
 
+```yaml case
+name: a fixed cell refuses a change written to its math
+principle: PROPERTIES-1.2
+doenetML: |
+    <tabular><row><cell name="c" fixed>5</cell><cell name="d">6</cell></row></tabular>
+    <mathInput name="mi" bindValueTo="$c.math"/><mathInput name="free" bindValueTo="$d.math"/>
+expect: { shows: "5 6 [5] [6]" }
+steps:
+    - { do: typeMath, name: mi, value: "4", expect: { shows: "5 6 [5] [6]" } }
+    - { do: typeMath, name: free, value: "7", expect: { shows: "5 7 [5] [7]" } }
+expectedFailures:
+    cells:
+        ref: "#4026, #3178"
+        reason: "a change to a cell's math lands nowhere: the free cell doesn't change either, and the binding to the fixed one warns"
+        fails:
+            - "after step 2 (typeMath): shows"
+            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
+```
+
 ### INHERITANCE-1.2: `fixLocation`: it can't move, by a drag or by any other change
 
 **Rule.** `fixLocation` is `fixed` for an object's location only (INHERITANCE-2.1): no drag and no
@@ -887,7 +906,9 @@ Nothing else about it changes:
 **Exceptions.** `hide="false"` inside a hidden container: INHERITANCE-1.5. Through a reference:
 INHERITANCE-2.4. Read inside a value: VALUES-2.2. A list's entries: LISTS-1.5, LISTS-2.7. A
 `hide` that reads a value: ATTRIBUTES-1.2, ATTRIBUTES-1.3. A reader's change to `hide`:
-ATTRIBUTES-2.1 to ATTRIBUTES-2.4.
+ATTRIBUTES-2.1 to ATTRIBUTES-2.4. A hidden section or table keeps its number, but a hidden `<li>`
+takes none: an item's marker is only its place among the items drawn, so the items after it are
+numbered as if it weren't there (`ol.marker`).
 
 **Why.** An author hides something to keep it off the page, not to change what it is: a hidden
 value still feeds what reads it, and hiding a part of an activity for a while shouldn't cost the
@@ -897,7 +918,7 @@ author never has to ask which tags can be hidden.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
 SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
-**Status.** Known violations: #2982 (on the cells core, many tags refuse `hide`, `false` included,
+**Status.** Known violations: #4126 (on the cells core, a hidden `<li>` keeps a number), #2982 (on the cells core, many tags refuse `hide`, `false` included,
 with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
 objects such as a circle, a line segment, a vector and a polygon among them), #3944 (on the cells
 core, `$P.coords` of a hidden point is hidden with it), #3946 (on the cells core, a `<text>`,
@@ -995,10 +1016,9 @@ expect: { shows: "c y 4 a, x + 1, 3" }
 expectedFailures:
     cells:
         ref: "#3946"
-        reason: "a <text>, <math> or <number> has no text property: an error at each reference"
+        reason: "a <math> or <number> has no text property: an error at each reference"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$m.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$n.text"'
 ```
@@ -1093,6 +1113,21 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] c" } }
     - { do: reload, expect: { shows: "[true] c" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] «a» c" } }
+```
+
+```yaml case
+name: hide on a row hides its cells, and on a cell hides the cell
+doenetML: |
+    <tabular><row hide><cell>a</cell></row><row><cell hide>b</cell><cell>c</cell></row></tabular>
+expect: { shows: "c" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide on a row or a cell is cells-unsupported-attribute, and both are drawn"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<row hide>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<cell hide>'
 ```
 
 ---
@@ -1927,6 +1962,38 @@ steps:
     - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [3] r: hi1, hi2, hi3" } }
 ```
 
+```yaml case
+name: fixed on a tabular, a row or a cell fixes the inputs inside
+principle: INHERITANCE-1.1
+doenetML: |
+    <tabular fixed><row><cell><mathInput name="mi" prefill="1"/></cell></row></tabular>
+    <tabular><row fixed><cell><mathInput name="mj" prefill="2"/></cell></row></tabular>
+    <tabular><row><cell fixed><mathInput name="mk" prefill="3"/></cell></row></tabular>
+    <mathInput name="free" prefill="4"/>
+expect: { shows: "[1] [2] [3] [4]" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: mj, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: mk, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: free, value: "5", expect: { shows: "[1] [2] [3] [5]" } }
+```
+
+```yaml case
+name: disabled on a tabular, a row or a cell disables the inputs inside
+principle: INHERITANCE-1.4
+doenetML: |
+    <tabular disabled><row><cell><mathInput name="mi" prefill="1"/></cell></row></tabular>
+    <tabular><row disabled><cell><mathInput name="mj" prefill="2"/></cell></row></tabular>
+    <tabular><row><cell disabled><mathInput name="mk" prefill="3"/></cell></row></tabular>
+    <mathInput name="free" prefill="4"/>
+expect: { shows: "[1] [2] [3] [4]" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: mj, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: mk, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
+    - { do: typeMath, name: free, value: "5", expect: { shows: "[1] [2] [3] [5]" } }
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -2337,12 +2404,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (drag): shows"
-    cells:
-        ref: "#3204"
-        reason: "$Q.fixed reports false; the drag is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -2372,14 +2433,6 @@ expectedFailures:
     js:
         ref: "#3204"
         reason: "typing 5 changes m and r, with no warning"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-    cells:
-        ref: "#3204"
-        reason: "typing 5 changes r, not m, with no warning"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$r</mathInput>"'
             - "after step 1 (typeMath): shows"
@@ -2906,12 +2959,6 @@ steps:
       name: Q
       to: [3, 4]
       expect: { shows: "[graph] [graph] (1,2) (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the copy is fixed by its source's graph: the drag is refused"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -3015,12 +3062,6 @@ steps:
               XH: { coords: [2, 2] }
 expectedFailures:
     js:
-        ref: "#3204"
-        reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
-        fails:
-            - "after the load: renders XF: movable"
-            - "after the load: $XF.fixLocation is"
-    cells:
         ref: "#3204"
         reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
         fails:

@@ -1,14 +1,18 @@
 import React from "react";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
+import { ActionButton, ActionButtonGroup } from "@doenet/ui-components";
+// Its buttons' own styles, which a host page may not load.
+import "@doenet/ui-components/style.css";
+import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import {
     ariaProps,
     InputLabelProps,
-    WrappedLabeledInput,
+    processLabelWithMath,
 } from "./_labeled-input";
-import "./slider.css";
+import { sliderLabels } from "./_slider-labels";
 import { suffixedId } from "../utils";
 import { useT } from "../../i18n";
 
@@ -26,35 +30,14 @@ type SliderData = {
         showControls?: boolean;
         /** Its value beside it; shown when a core doesn't say. */
         showValue?: boolean;
+        /** Whether it takes no change (#3305). */
+        disabled?: boolean;
     } & InputLabelProps;
 };
 
-/** At most this many tick labels are drawn; a longer run labels every
- * k-th tick, its ends always. */
-const MAX_TICK_LABELS = 11;
-
-/** The slider's ticks: every step from `from` to `to`, none when there
- * are no steps or too many to draw. */
-export function sliderTicks(from: number, to: number, step: number) {
-    if (!(step > 0) || !Number.isFinite(from) || !Number.isFinite(to)) {
-        return [];
-    }
-    const n = Math.floor((to - from) / step + 1e-10);
-    if (n < 0 || n > 200) return [];
-    return Array.from({ length: n + 1 }, (_, i) =>
-        Number((from + i * step).toPrecision(12)),
-    );
-}
-
-/** Which of `count` ticks are labeled: every one, or every k-th and the
- * last. */
-export function labeledTicks(count: number): boolean[] {
-    const every = Math.max(1, Math.ceil((count - 1) / (MAX_TICK_LABELS - 1)));
-    return Array.from(
-        { length: count },
-        (_, i) => i % every === 0 || i === count - 1,
-    );
-}
+/** The track's width when the document doesn't give one, as
+ * `DoenetViewer`'s slider (300px). */
+const DEFAULT_WIDTH = 300;
 
 /** A number as the slider writes it: six significant digits. */
 function written(v: number) {
@@ -90,8 +73,24 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         showTicks,
         showControls,
         showValue,
+        disabled = false,
         ...labelProps
     } = node.data.props;
+    const onServer = useAppSelector(renderingOnServerSelector);
+    const inputRef = React.useRef<HTMLInputElement>(null);
+    // The track's width, which decides how many tick labels it holds, as
+    // `DoenetViewer` measures it.
+    const [inputWidth, setInputWidth] = React.useState(0);
+    React.useEffect(() => {
+        const measure = () => {
+            if (inputRef.current) {
+                setInputWidth(inputRef.current.offsetWidth);
+            }
+        };
+        measure();
+        window.addEventListener("resize", measure);
+        return () => window.removeEventListener("resize", measure);
+    }, []);
     if (value === undefined) {
         return null;
     }
@@ -120,85 +119,130 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         setPending(v);
         send(v).catch((e) => console.warn("Slider action failed", e));
     }
-    const ticks = showTicks === false ? [] : sliderTicks(from, to, step);
-    const labeled = labeledTicks(ticks.length);
-    // Ids as `DoenetViewer` names them: `-datalist`, `-prevbutton`,
-    // `-nextbutton`.
+    // Ids as `DoenetViewer` names them: `-label`, `-datalist`,
+    // `-prevbutton`, `-nextbutton`; the range input keeps the prototype's
+    // `_input`, which its tests and the editor address.
     const ticksId = suffixedId(htmlId, "-datalist");
+    const inputId = suffixedId(htmlId, "_input");
+    const numItems =
+        step > 0 && Number.isFinite(from) && Number.isFinite(to)
+            ? Math.floor((to - from) / step + 1e-10) + 1
+            : 0;
+    const index = numItems > 0 ? Math.round((shown - from) / step) : 0;
+    const valueOf = (i: number) => Number((from + i * step).toPrecision(12));
+    // The labels the track's width holds, as `DoenetViewer` picks them;
+    // until the track is measured (or where it can't be, as on a server),
+    // at its default width.
+    const labels =
+        showTicks === false
+            ? []
+            : sliderLabels(from, to, step, inputWidth || DEFAULT_WIDTH);
+
+    // The label: the author's, then ` = value` when the value is shown;
+    // the value alone without a label.
+    const hasLabel = !!labelProps.label?.trim();
+    const label = hasLabel
+        ? processLabelWithMath(labelProps.label, labelProps.labelHasLatex)
+        : null;
+    const labelText =
+        hasLabel && showValue !== false ? (
+            <>
+                {label}
+                {" = " + shownText}
+            </>
+        ) : hasLabel ? (
+            label
+        ) : showValue !== false ? (
+            shownText
+        ) : null;
+
+    if (onServer) {
+        return <div id={htmlId}>{labelText ?? shownText}</div>;
+    }
+
+    const lastLabelIndex = labels[labels.length - 1]?.index ?? 0;
+    const trackWidth = inputWidth || DEFAULT_WIDTH;
+    const dataWidth =
+        numItems > 1 ? (trackWidth * lastLabelIndex) / (numItems - 1) : 0;
 
     return (
-        <WrappedLabeledInput
-            className="slider"
-            htmlId={htmlId}
-            labelProps={labelProps}
-            server={shownText}
-        >
-            {showControls ? (
-                <button
-                    type="button"
-                    className="slider-control"
-                    id={suffixedId(htmlId, "-prevbutton")}
-                    aria-label={t("slider-previous", undefined, "Prev")}
-                    disabled={shown <= from}
-                    onClick={() => change(Math.max(from, shown - step))}
-                >
-                    ‹
-                </button>
+        // `DoenetViewer`'s markup: the label above, then the track, pinned
+        // left to right (so its numbers read as notation), with its tick
+        // labels and its previous and next buttons.
+        <div id={htmlId}>
+            {labelText != null ? (
+                <div id={suffixedId(htmlId, "-label")}>
+                    <label htmlFor={inputId}>{labelText}</label>
+                </div>
             ) : null}
-            <span className="slider-track">
+            <div
+                dir="ltr"
+                style={{ width: `${DEFAULT_WIDTH}px`, maxWidth: "100%" }}
+            >
                 <input
+                    ref={inputRef}
+                    id={inputId}
                     type="range"
-                    id={suffixedId(htmlId, "_input")}
+                    style={{ width: "100%", margin: 0 }}
                     min={from}
                     max={to}
                     step={step > 0 ? step : "any"}
                     value={shown}
-                    list={ticks.length > 0 ? ticksId : undefined}
+                    list={labels.length > 0 ? ticksId : undefined}
+                    disabled={disabled}
                     {...ariaProps(labelProps)}
                     onChange={(e) => change(Number(e.target.value))}
                 />
-                {ticks.length > 0 ? (
-                    // The ticks under the track, as `DoenetViewer` draws
-                    // them: a datalist shown as a row of its options, each
-                    // labeled (or not, past eleven) and a click sets the
-                    // value to it.
-                    <datalist id={ticksId} className="slider-ticks">
-                        {ticks.map((t, i) => (
+                {labels.length > 0 ? (
+                    <datalist
+                        id={ticksId}
+                        style={{
+                            display: "flex",
+                            flexDirection: "row",
+                            justifyContent: "space-between",
+                            width: dataWidth,
+                        }}
+                    >
+                        {labels.map(({ index: i, label: text }) => (
                             <option
-                                key={t}
-                                value={t}
-                                label={labeled[i] ? written(t) : ""}
-                                className="slider-tick-label"
+                                key={i}
+                                value={valueOf(i)}
+                                label={text}
                                 style={{
-                                    left: `${
-                                        ticks.length === 1
-                                            ? 0
-                                            : (i / (ticks.length - 1)) * 100
-                                    }%`,
+                                    padding: "0",
+                                    width: "20px",
+                                    textAlign: "center",
                                 }}
-                                onClick={() => change(t)}
-                            >
-                                {labeled[i] ? written(t) : ""}
-                            </option>
+                                onClick={() => change(valueOf(i))}
+                            ></option>
                         ))}
                     </datalist>
                 ) : null}
-            </span>
-            {showControls ? (
-                <button
-                    type="button"
-                    className="slider-control"
-                    id={suffixedId(htmlId, "-nextbutton")}
-                    aria-label={t("slider-next", undefined, "Next")}
-                    disabled={shown >= to}
-                    onClick={() => change(Math.min(to, shown + step))}
-                >
-                    ›
-                </button>
-            ) : null}
-            {showValue === false ? null : (
-                <span className="slider-value">{shownText}</span>
-            )}
-        </WrappedLabeledInput>
+                {showControls ? (
+                    <ActionButtonGroup
+                        style={{ marginBottom: "12px", marginTop: "5px" }}
+                    >
+                        <ActionButton
+                            value={t("slider-previous", undefined, "Prev")}
+                            id={suffixedId(htmlId, "-prevbutton")}
+                            disabled={disabled || index <= 0}
+                            onClick={() =>
+                                change(valueOf(Math.max(0, index - 1)))
+                            }
+                        ></ActionButton>
+                        <ActionButton
+                            value={t("slider-next", undefined, "Next")}
+                            id={suffixedId(htmlId, "-nextbutton")}
+                            disabled={disabled || index >= numItems - 1}
+                            onClick={() =>
+                                change(
+                                    valueOf(Math.min(numItems - 1, index + 1)),
+                                )
+                            }
+                        ></ActionButton>
+                    </ActionButtonGroup>
+                ) : null}
+            </div>
+        </div>
     );
 };

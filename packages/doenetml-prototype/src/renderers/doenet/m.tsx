@@ -3,6 +3,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { _ServerSafeMath } from "./_server-safe-math";
 import { ResolvedStyleDefinition } from "@doenet/utils";
 import { useTextRendererStyle } from "../../utils/use-renderer-style";
+import "../../../../doenetml/src/Viewer/renderers/math.css";
 
 /**
  * `<m>` and the math-valued types: the LaTeX the core sends in `latex`,

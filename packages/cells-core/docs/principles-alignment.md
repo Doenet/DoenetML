@@ -131,7 +131,7 @@ answer. "Departs" means a different answer.
 | REFERENCES-1.9 | **Departs** for values and objects (§2.8). For containers, `<p extend="$p"> there</p>` appends, and a section extend's `<title>` is a second title, which the bridge reads last-wins (REFERENCES-1.7) |
 | CHOICES-1.8 | `$cc[2]` is refused (`cells-not-indexable`, a warning and a blank); `$s[k]` is wrong (§2.7); `$cc.numItems` names nothing, as CHOICES-1.8 says |
 | VALUES-1.2 | `$cc` and `$g` written bare are refused (`cells-banned`, `cells-uncopyable-type`): REFERENCES-1.2's gap. `<math extend="$cc"/>` is refused |
-| CHOICES-1.5 | **Holds** for names: a name some branch lacks and a name with two types are errors at load at the reference (`e0093`, `e0094`), which is boxed while the choice shows what it shows (2026-12-21, #3840); a `<group>` of one component stands for it. A choice with no `<else>` still fails at the choice (`cells-not-in-interface`), and a `<select>` or `<conditionalContent>` of one component in a branch is not compared as that component. An index into branches is refused as a warning, where CHOICES-1.5 reaches in when the branches qualify and is `e0095` when not |
+| CHOICES-1.5 | **Holds** for names, bare (`$x`, CHOICES-1.5) or through the choice (`$cc.x`): a name some branch lacks (`e0093`) and a name whose types don't join (`e0094`) are errors at the reference, decided at load. **Departs** for a longer path (`$cc.h.k`): the choice is replaced by an error box, not the reader; and a `<group>` of one component doesn't match that component. An index into branches is refused as a warning, where CHOICES-1.5 reaches in when the branches qualify and is `e0095` when not |
 | DIAGNOSTICS-2.7 | **Departs by ADR 0046**: a typo (`w0104`), an ambiguous name (`w0105`), a missing property (`cells-unknown-prop`), an index into a group of several (`cells-not-indexable`) and `$n.value[1]` (`cells-path-too-deep`) are warnings with a blank. A literal index that names nothing is silent (§2.11). The blank in the reference's place is what DIAGNOSTICS-2.7 asks (DIAGNOSTICS-2.5); the level is not |
 | DIAGNOSTICS-2.8 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it replaces the element with an error box: `<math foo="1">x</math>` shows nothing, where DIAGNOSTICS-2.8 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
 | REFERENCES-2.2 | `<group extend="$m"/>` is refused, with two errors (type mismatch, "cannot copy a `<group>`"); REFERENCES-2.2 wants one `e0065` naming `<group>$m</group>` |
@@ -190,12 +190,11 @@ Sizes are estimates: S is under about 50 lines, M a few files.
    refuse `$s[k]` until then.
 8. **The carried defects:** ANSWERS-1.2, VALUES-1.1, PROPERTIES-1.1, PLACEMENT-1.1 and ACTIONS-2.1, as the
    earlier review sized them.
-9. **CHOICES-1.5 at the reader (S then M).** Replace the reader with an error box, not the choice; then
-   index into branches that qualify.
+9. **CHOICES-1.5 at the reader (S then M).** A name is an error at the reader; a longer path
+   (`$cc.h.k`) still replaces the choice with an error box. Then index into branches that qualify.
 10. **Messages:** one error for REFERENCES-2.2 and for `<label extend="$m"/>`; say
     "a list" where `cells-bad-math` refuses one in math; drop the load-time
-    `cells-request-meets-no-inverse` infos; split
-    `cells-not-in-interface` into `e0093` and `e0094`.
+    `cells-request-meets-no-inverse` infos.
 
 ### 4.2 Coverage, refused today
 

@@ -540,12 +540,17 @@ fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
 
 /// The element a ref's `to` names: the component the core resolved where
 /// the ref is written (#2947); none for a web address, or a reference
-/// that names nothing. A `doenet:` address sends its activity and what
-/// follows it (`activityId`, `activityUrlPostfix`, the core's own split),
-/// which the viewer links to the host's activity viewer by (#3996); none
-/// for any other address.
+/// that names nothing.
 fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let to = r.doc.attr_text(c, "to");
+    // A link to another activity, `doenet:<id>` and what follows it (a
+    // query or a fragment), as the current core sends it: the host turns
+    // it into an address (its `doenetViewerUrl`), so no `url` is sent.
+    let activity = to
+        .as_deref()
+        .and_then(|t| t.strip_prefix("doenet:"))
+        .map(|rest| rest.split_at(rest.find(['?', '#']).unwrap_or(rest.len())))
+        .map(|(id, postfix)| (id.to_string(), postfix.to_string()));
     let url = to
         .filter(|t| t.starts_with("http:") || t.starts_with("https:"))
         .map_or(Value::Null, Value::from);
@@ -555,23 +560,20 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .link_target(c)
         .and_then(|t| r.id_of(t))
         .map_or(Value::Null, Value::from);
-    let activity_id = r.text(c, "activityId");
-    let (activity_id, postfix) = if activity_id.is_empty() {
-        (Value::Null, Value::Null)
-    } else {
-        (activity_id.into(), r.text(c, "activityUrlPostfix").into())
-    };
-    props([
+    let mut out = props([
         ("url", url),
         ("targetId", target),
-        ("activityId", activity_id),
-        ("activityUrlPostfix", postfix),
         // Drawn as a button (#3350).
         (
             "createButton",
             super::graph::flag_or(r.doc, c, "createButton", false).into(),
         ),
-    ])
+    ]);
+    if let Some((id, postfix)) = activity {
+        out.insert("activityId".into(), id.into());
+        out.insert("activityUrlPostfix".into(), postfix.into());
+    }
+    out
 }
 
 /// The contracts of the rest of the types, by tag.
@@ -794,6 +796,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     ("showResults", flag(doc, c, "showResults").into()),
                     ("showFormatter", flag(doc, c, "showFormatter").into()),
                     ("resultsLocation", r.text(c, "resultsLocation").into()),
+                    ("initialOpenTab", r.text(c, "initialOpenTab").into()),
                 ])
             }),
         ),

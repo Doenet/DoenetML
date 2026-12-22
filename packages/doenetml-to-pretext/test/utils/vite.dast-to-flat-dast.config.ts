@@ -1,9 +1,12 @@
 import { defineConfig } from "vite";
+import { cellsWasmNotInlinedPlugin } from "../../../../scripts/vite-plugins";
 
 // https://vitejs.dev/config/
 export default defineConfig({
     base: "./",
-    plugins: [],
+    // The converter inlines the cells WASM itself (`src/cells-core.ts`); the
+    // glue's own default URL would inline it a second time.
+    plugins: [cellsWasmNotInlinedPlugin()],
     define: {
         // 2025-07-11: Needed to prevent React import errors for some reason...
         "process.env": "{}",

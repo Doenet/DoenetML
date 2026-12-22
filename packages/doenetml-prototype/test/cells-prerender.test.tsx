@@ -22,7 +22,7 @@ import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { IdPrefixContext } from "../src/renderers/utils";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element } from "../src/renderers";
+import { Element, loadGraphRenderers } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
 // source, as the worker's own tests do.
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
@@ -106,6 +106,9 @@ async function renderSource(source: string) {
 }
 
 beforeAll(async () => {
+    // The graph renderers load when a graph is first drawn; this test
+    // draws at once, so it loads them first.
+    await loadGraphRenderers();
     vi.spyOn(console, "warn").mockImplementation((message: unknown) => {
         const m = String(message).match(
             /^No component for element <(.+?)>(?: satisfying constraint "(\w+)")?/,
@@ -124,7 +127,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         const html = await renderDocument(path);
         // React may hoist a resource hint (an image's preload) before it.
         expect(html).toMatch(
-            /^(<link [^>]*>)*<div class="doenet-viewer" data-theme="(light|dark)"><div class="doenet-document" id="[^"]+" data-theme="(light|dark)">/,
+            /^(<link [^>]*>)*<div data-theme="(light|dark)"><div class="doenet-viewer"><div role="status"><\/div><div class="doenet-document" id="[^"]+">/,
         );
     });
 
@@ -164,7 +167,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         );
         const boxes = [
             ...html.matchAll(
-                /<span class="dast-error" role="alert">(.*?)<\/span>/g,
+                /<div class="dast-error" style="[^"]*"><b>Error<\/b>: (?:<!-- -->)?(.*?)(?:<br\/>|<\/div>)/g,
             ),
         ].map((m) => m[1]);
         expect(boxes).toEqual([
@@ -175,7 +178,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         ]);
         // The reference's box stands in its place in the paragraph.
         expect(html).toMatch(
-            /<div class="para" id="[^"]+" role="paragraph">a <span class="dast-error"[^>]*>[^<]*<\/span> b<\/div>/,
+            /<div class="para" id="[^"]+" role="paragraph">a <div><div class="dast-error"[^>]*>.*?<\/div><\/div> b<\/div>/,
         );
     });
 
