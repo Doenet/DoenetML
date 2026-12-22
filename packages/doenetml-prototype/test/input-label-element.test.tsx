@@ -57,3 +57,64 @@ it("draws an input's own label with its markup, in DoenetViewer's span", async (
     expect(span.querySelector("em")?.textContent).toBe("y");
     await act(() => root.unmount());
 });
+
+/**
+ * A `<label for>` written apart from its input is drawn where it is
+ * written as `DoenetViewer`'s: a `<label>` whose `htmlFor` is the input's
+ * field; and a math input's MathQuill textarea names it first in its
+ * `aria-labelledby`, before its own math description (#2927).
+ */
+it("draws a <label for> written apart as DoenetViewer's, naming a math input's textarea", async () => {
+    (process.env as any).browser = "1";
+    await import("../src/index");
+    const { createDoenetStore } = await import("../src/state/store");
+    const { _dastReducerActions } =
+        await import("../src/state/redux-slices/dast");
+    const { Element } = await import("../src/renderers");
+    await initCellsCore(
+        readFileSync(
+            resolve(__dirname, "../../cells-core/pkg/cells_wasm_bg.wasm"),
+        ),
+    );
+    const b = await loadCellsDocument(
+        normalizeDocumentDast(
+            lezerToDast(
+                `<p name="p2a"><label for="$mi2">External label for math:</label></p>
+<p name="p2b"><mathInput name="mi2" prefill="y^3" /></p>`,
+            ),
+        ) as any,
+    );
+    const r = b.flatDast();
+    const store = createDoenetStore();
+    store.dispatch(_dastReducerActions._setFlatDastRoot(r as any));
+    const c = document.createElement("div");
+    const root = createRoot(c);
+    await act(() =>
+        root.render(
+            <Provider store={store}>
+                {r.children
+                    .filter((ch: any) => typeof ch !== "string")
+                    .map((ch: any) => (
+                        <Element
+                            key={ch.id}
+                            id={ch.id}
+                            ancestors=""
+                            annotation="original"
+                        />
+                    ))}
+            </Provider>,
+        ),
+    );
+    await act(() => new Promise((res) => setTimeout(res, 50)));
+    const label = c.querySelector("label[for='mi2_input']")!;
+    expect(label).not.toBeNull();
+    expect(label.textContent).toBe("External label for math:");
+    expect(label.id).not.toBe("");
+    const ids = (
+        c.querySelector("#mi2 textarea")?.getAttribute("aria-labelledby") ?? ""
+    ).split(" ");
+    expect(ids[0]).toBe(label.id);
+    expect(ids.length).toBeGreaterThan(1);
+    expect(new Set(ids).size).toBe(ids.length);
+    await act(() => root.unmount());
+});

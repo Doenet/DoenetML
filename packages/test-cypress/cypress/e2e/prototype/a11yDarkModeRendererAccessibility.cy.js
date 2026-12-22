@@ -348,77 +348,79 @@ and <tagc>section</tagc> to close one.</p>`,
             });
         }
 
+        // Dark mode's still fails as recorded (#3349); light mode's passes.
         for (const mode of ["dark", "light"]) {
-            knownFailure(
-                "#3349",
-                "the prototype's matching has no focus ring or drop-target outline as DoenetViewer's",
-                `${mode} mode: matching focus ring and drop-target outline reach 3:1`,
-                () => {
-                    waitForCypressHarness();
-                    cy.window().then((win) => {
-                        win.postMessage(
-                            {
-                                usePrototype: true,
-                                doenetML: `
+            const test =
+                mode === "dark"
+                    ? (title, fn) =>
+                          knownFailure(
+                              "#3349",
+                              "the prototype's matching has no focus ring or drop-target outline as DoenetViewer's",
+                              title,
+                              fn,
+                          )
+                    : it;
+            test(`${mode} mode: matching focus ring and drop-target outline reach 3:1`, () => {
+                waitForCypressHarness();
+                cy.window().then((win) => {
+                    win.postMessage(
+                        {
+                            usePrototype: true,
+                            doenetML: `
 <matching name="m">
   <label>Match each event with its year</label>
   <match><premise>Louisiana Purchase</premise><response>1803</response></match>
   <match><premise>Battle of Gettysburg</premise><response>1863</response></match>
 </matching>`,
-                                darkMode: mode,
-                            },
-                            "*",
-                        );
-                    });
-                    cy.get(`[data-theme="${mode}"]`).should("exist");
-                    cy.get("#m").should("exist");
-                    canvasColor().then((canvas) => {
-                        // A real Tab from the select reaches its Match button
-                        // with :focus-visible.
-                        cy.get('#m [data-test="matching-select"]')
-                            .first()
-                            .focus();
-                        cy.press(Cypress.Keyboard.Keys.TAB);
-                        cy.focused()
-                            .should("have.attr", "data-test", "matching-apply")
-                            .then(($button) => {
-                                // jQuery has no :focus-visible; ask the element
-                                expect(
-                                    $button[0].matches(":focus-visible"),
-                                ).to.equal(true);
-                                const style = getComputedStyle($button[0]);
-                                expect(style.outlineStyle).to.equal("solid");
-                                expect(
-                                    contrast(style.outlineColor, canvas),
-                                    `focus ring ${style.outlineColor} on ${canvas}`,
-                                ).to.be.at.least(3);
-                            });
-                        cy.get('#m [data-test="matching-response"]')
-                            .first()
-                            .then(($response) => {
-                                $response.addClass("matching-drop-target");
-                                const style = getComputedStyle($response[0]);
-                                expect(
-                                    contrast(style.outlineColor, canvas),
-                                    `drop target ${style.outlineColor} on ${canvas}`,
-                                ).to.be.at.least(3);
-                                $response.removeClass("matching-drop-target");
-                            });
-                    });
-                    // the pending cue and the Check Work refusal pass axe too
-                    cy.get('#m [data-test="matching-select"]')
+                            darkMode: mode,
+                        },
+                        "*",
+                    );
+                });
+                cy.get(`[data-theme="${mode}"]`).should("exist");
+                cy.get("#m").should("exist");
+                canvasColor().then((canvas) => {
+                    // A real Tab from the select reaches its Match button
+                    // with :focus-visible.
+                    cy.get('#m [data-test="matching-select"]').first().focus();
+                    cy.press(Cypress.Keyboard.Keys.TAB);
+                    cy.focused()
+                        .should("have.attr", "data-test", "matching-apply")
+                        .then(($button) => {
+                            // jQuery has no :focus-visible; ask the element
+                            expect(
+                                $button[0].matches(":focus-visible"),
+                            ).to.equal(true);
+                            const style = getComputedStyle($button[0]);
+                            expect(style.outlineStyle).to.equal("solid");
+                            expect(
+                                contrast(style.outlineColor, canvas),
+                                `focus ring ${style.outlineColor} on ${canvas}`,
+                            ).to.be.at.least(3);
+                        });
+                    cy.get('#m [data-test="matching-response"]')
                         .first()
-                        .select(1);
-                    cy.get('#m [data-test="matching-pending-note"]').should(
-                        "exist",
-                    );
-                    cy.get("#m_button").click();
-                    cy.get('#m [data-test="matching-check-blocked"]').should(
-                        "exist",
-                    );
-                    expectNoColorContrastViolations(".doenet-document");
-                },
-            );
+                        .then(($response) => {
+                            $response.addClass("matching-drop-target");
+                            const style = getComputedStyle($response[0]);
+                            expect(
+                                contrast(style.outlineColor, canvas),
+                                `drop target ${style.outlineColor} on ${canvas}`,
+                            ).to.be.at.least(3);
+                            $response.removeClass("matching-drop-target");
+                        });
+                });
+                // the pending cue and the Check Work refusal pass axe too
+                cy.get('#m [data-test="matching-select"]').first().select(1);
+                cy.get('#m [data-test="matching-pending-note"]').should(
+                    "exist",
+                );
+                cy.get("#m_button").click();
+                cy.get('#m [data-test="matching-check-blocked"]').should(
+                    "exist",
+                );
+                expectNoColorContrastViolations(".doenet-document");
+            });
         }
     },
 );

@@ -343,6 +343,35 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     }
 }
 
+/// What a `<label for>` names, as the element its `htmlFor` points at
+/// (#2927): the input, or for an answer the input it makes (ADR 0077),
+/// and whether that is a group of fields.
+pub(crate) fn label_for(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    let Some(target) = doc.components.link_target(c) else {
+        return;
+    };
+    let target = if is_tag(doc, target, "answer") {
+        doc.children(target)
+            .find_map(|ch| match ch {
+                Child::Component(k) if made_by_answer(doc, k) == Some(target) => Some(k),
+                _ => None,
+            })
+            .unwrap_or(target)
+    } else {
+        target
+    };
+    if let Some(id) = r.id_of(target) {
+        out.insert("forTargetElementId".into(), id.into());
+        // A control drawn as a group of fields has no one field to point
+        // at: the label is a span, as DoenetViewer's `forTargetIsGroup`.
+        let tag = doc.component_type(target).tag();
+        let group = matches!(tag, "matrixInput" | "fractionInput")
+            || (tag == "choiceInput" && !flag(doc, target, "inline"));
+        out.insert("forTargetIsGroup".into(), group.into());
+    }
+}
+
 /// The answer that made `c`, its input when none is written in it (ADR
 /// 0077): an input with no element of its own whose parent is an answer.
 fn made_by_answer(doc: &Document, c: CompIdx) -> Option<CompIdx> {

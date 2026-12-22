@@ -15,7 +15,13 @@ impl View {
     /// Describe an element and every element under it.
     pub(super) fn describe_tree(&mut self, doc: &Document, c: CompIdx, in_graph: bool) {
         let mut stack = vec![(c, in_graph)];
+        // Each element once: two elements may name each other in their
+        // props (a `<label for>` and the input it names, #2927).
+        let mut seen = std::collections::HashSet::new();
         while let Some((c, in_graph)) = stack.pop() {
+            if !seen.insert(c) {
+                continue;
+            }
             let under = self.describe(doc, c, in_graph);
             let child_in_graph = child_in_graph(doc, c, in_graph);
             for id in under.into_iter().rev() {
@@ -104,6 +110,12 @@ impl View {
                 super::graph::layer_prop(doc, c, &mut props);
             }
             self.children(&mut r, c, &mut children, c);
+            if tag == "label" {
+                // Its text with the white space at either end trimmed, as
+                // its value is; and what a `<label for>` names.
+                trim_ends(&mut children, 0);
+                super::inputs::label_for(&mut r, c, &mut props);
+            }
             FlatDastElement::Element {
                 name: contract
                     .and_then(|k| k.name_of.and_then(|f| f(doc, c, in_graph)).or(k.name))
@@ -359,6 +371,16 @@ impl View {
         // box of its own; otherwise nothing.
         let feedback = is_feedback(doc, k);
         if feedback && r.num(k, "choice") == 0.0 {
+            return;
+        }
+        // A label that labels nothing where it is written is an element
+        // of its own, as DoenetViewer's label renderer draws it (#4019):
+        // a `<label for>` there is the `<label>` of what it names (#2927).
+        if tag == "label"
+            && labels_nothing(doc, owner)
+            && let Some(id) = self.id_of(k)
+        {
+            out.push(element_ref(id));
             return;
         }
         if is(ty, TRANSPARENT) && !feedback {

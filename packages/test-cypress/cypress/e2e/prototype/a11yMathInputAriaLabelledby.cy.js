@@ -5,7 +5,6 @@
  * `.doenet-document`, where `DoenetViewer`'s is `.doenet-viewer`. A case
  * that fails for a recorded reason is a known failure naming its issue.
  */
-import { knownFailure } from "./prototype";
 /**
  * Regression tests for mathInput aria-labelledby accessibility fix.
  *
@@ -228,51 +227,46 @@ describe("Prototype accessibility mathInputAriaLabelledby Tests", () => {
     // it still shows up in the aria-labelledby.
     // This is because we are not checking for isInactiveCompositeReplacement
     // If we address that issue, we should change this test to toggle the label off
-    knownFailure(
-        "#2927",
-        "a label in a paragraph isn't drawn",
-        "textarea aria-labelledby updates when external label appears dynamically",
-        () => {
-            let dynamicLabelId;
+    it("textarea aria-labelledby updates when external label appears dynamically", () => {
+        let dynamicLabelId;
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
         <p><booleanInput name="showLabel"><label>Show label</label></booleanInput></p>
         <conditionalContent condition="$showLabel">
           <label name="dynamicExternalLabel" for="$miDynamic">Dynamic external label</label>
         </conditionalContent>
         <p><mathInput name="miDynamic" prefill="x" /></p>
     `,
-                    },
-                    "*",
-                );
+                },
+                "*",
+            );
+        });
+
+        cy.get("#miDynamic").should("be.visible");
+
+        cy.get("#miDynamic textarea")
+            .invoke("attr", "aria-labelledby")
+            .should("be.a", "string");
+
+        // Toggle label on.
+        cy.contains("label", "Show label").click();
+
+        cy.contains("label", "Dynamic external label")
+            .should("be.visible")
+            .invoke("attr", "id")
+            .then((id) => {
+                dynamicLabelId = id;
+                expect(dynamicLabelId).to.be.a("string").and.not.be.empty;
             });
 
-            cy.get("#miDynamic").should("be.visible");
-
-            cy.get("#miDynamic textarea")
-                .invoke("attr", "aria-labelledby")
-                .should("be.a", "string");
-
-            // Toggle label on.
-            cy.contains("label", "Show label").click();
-
-            cy.contains("label", "Dynamic external label")
-                .should("be.visible")
-                .invoke("attr", "id")
-                .then((id) => {
-                    dynamicLabelId = id;
-                    expect(dynamicLabelId).to.be.a("string").and.not.be.empty;
-                });
-
-            cy.get("#miDynamic textarea")
-                .invoke("attr", "aria-labelledby")
-                .should((ariaLabelledByAfterShow) => {
-                    expect(ariaLabelledByAfterShow).to.include(dynamicLabelId);
-                });
-        },
-    );
+        cy.get("#miDynamic textarea")
+            .invoke("attr", "aria-labelledby")
+            .should((ariaLabelledByAfterShow) => {
+                expect(ariaLabelledByAfterShow).to.include(dynamicLabelId);
+            });
+    });
 });
