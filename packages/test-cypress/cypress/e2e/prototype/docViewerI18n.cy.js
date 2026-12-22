@@ -283,7 +283,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2983",
-            "the cells core has no prop styleDescriptionWithNoun",
+            "the cells core has no prop styleDescriptionWithNoun (CORE-REQUESTS row 10)",
             "describes graphics in English by default",
             () => {
                 render({ doenetML: styled });
@@ -295,7 +295,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2983",
-            "the cells core has no prop styleDescriptionWithNoun",
+            "the cells core has no prop styleDescriptionWithNoun (CORE-REQUESTS row 10)",
             "describes graphics in the content's language",
             () => {
                 render({ doenetML: styled, documentLocale: "es" });
@@ -313,7 +313,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2983",
-            "the cells core has no prop styleDescriptionWithNoun",
+            "the cells core has no prop styleDescriptionWithNoun (CORE-REQUESTS row 10)",
             "follows the content's language, not the reader's",
             () => {
                 // A Spanish-speaking student working a French activity reads the
@@ -341,7 +341,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2983",
-            "the cells core has no prop styleDescriptionWithNoun",
+            "the cells core has no prop styleDescriptionWithNoun (CORE-REQUESTS row 10)",
             "puts the noun first where the language does",
             () => {
                 // Arabic's adjectives follow their noun instead of preceding it,
@@ -382,7 +382,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2930",
-            "the cells core refuses a nested <document>",
+            "the cells core refuses a nested <document> (CORE-REQUESTS row 54)",
             "labels a nested document with its own language",
             () => {
                 render({ doenetML: nested("es") });
@@ -400,7 +400,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2930",
-            "the cells core refuses a nested <document>",
+            "the cells core refuses a nested <document> (CORE-REQUESTS row 54)",
             "says nothing where a nested document inherits",
             () => {
                 // The wrapper already declares this subtree's language; repeating
@@ -741,7 +741,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2930",
-            "the cells core refuses a nested <document>",
+            "the cells core refuses a nested <document> (CORE-REQUESTS row 54)",
             "republishes the direction at every level of nesting",
             () => {
                 // Doubly nested: the middle document turns the subtree around and

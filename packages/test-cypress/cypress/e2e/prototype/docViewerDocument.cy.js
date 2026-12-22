@@ -89,7 +89,7 @@ describe("Prototype document frame Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2930",
-            "the cells core's <document> has no prop locale",
+            "the cells core's <document> has no prop locale (CORE-REQUESTS row 55)",
             "exposes the language in effect as the document's locale property",
             () => {
                 renderDoenetML(

@@ -12,7 +12,7 @@ describe("Prototype Video progress tests", { tags: ["@group3"] }, function () {
     if (!Cypress.env("SKIP_YOUTUBE_TESTS")) {
         knownFailure(
             "#3002",
-            "the cells core's <video> has no props duration, time, state, secondsWatched, fractionWatched",
+            "the cells core's <video> has no props duration, time, state, secondsWatched, fractionWatched (CORE-REQUESTS row 66)",
             "Credit for watching video",
             () => {
                 cy.window().then(async (win) => {
