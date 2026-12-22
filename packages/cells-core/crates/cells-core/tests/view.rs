@@ -119,7 +119,8 @@ fn a_feedback_is_a_box_with_a_heading_while_its_condition_holds() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     // A feedback that holds is its own element; one that does not is
-    // nothing; a conditional content stands as what it shows.
+    // nothing; a conditional content no author named stands as what it
+    // shows (#4042).
     assert_eq!(shown(&root), ["document", "feedback", "p", "p"]);
     let yes = element(&root, &v, &doc, "yes");
     assert_eq!(props(yes)["heading"], Value::from("Feedback"));
@@ -400,6 +401,23 @@ fn check_work_turned_off_takes_the_sections_button_away() {
     assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
 }
 
+/// A spreadsheet's row written `fixed` fixes its cells (INHERITANCE-1.1).
+#[test]
+fn a_spreadsheets_fixed_row_fixes_its_cells() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+  <row fixed><cell>a</cell><cell>b</cell></row>
+  <row><cell>c</cell><cell fixed="false">d</cell></row>
+</spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "s"))["cellsFixed"],
+        serde_json::json!([[true, true], [false, false]])
+    );
+}
+
 /// A label outside a graph is a click target when an action waits on a
 /// click on it, as the current core's label is (#4019).
 #[test]
@@ -473,6 +491,130 @@ fn an_inline_answer_says_it_is_inline() {
     let (v, root) = view(&doc, DisplayFlags::default());
     assert_eq!(props(element(&root, &v, &doc, "a"))["inline"], true);
     assert_eq!(props(element(&root, &v, &doc, "b"))["inline"], false);
+}
+
+/// The html ids and text of an element's content, an element as
+/// `<name#htmlId>`, the way DoenetViewer's markup reads.
+fn markup(root: &FlatDastRoot, id: u32) -> String {
+    let FlatDastElement::Element {
+        name,
+        children,
+        data,
+    } = &root.elements[&id]
+    else {
+        return "error".into();
+    };
+    let inner: String = children
+        .iter()
+        .map(|c| match c {
+            FlatDastContent::Text(t) => t.clone(),
+            FlatDastContent::Element(e) => markup(root, e.id),
+        })
+        .collect();
+    format!(
+        "<{name}#{}>{inner}</>",
+        data.html_id.clone().unwrap_or_default()
+    )
+}
+
+/// A list or a composite an author named is, in text, a span of its own
+/// carrying its id, its items and their commas inside it, as DoenetViewer
+/// draws it (`<span id="nl"><span id="nl:1">…</span>, …</span>`, #4042),
+/// in a paragraph, an item and a cell alike; one no author named stands
+/// as its items.
+#[test]
+fn a_list_or_a_composite_in_text_is_a_span_of_its_own() {
+    let doc = load(
+        r#"<p name="p1"><numberList name="nl">1 2</numberList></p>
+           <p name="p2"><group name="g">a <text name="t">b</text></group></p>
+           <p name="p3"><sequence length="2"/></p>
+           <ul><li name="li"><textList name="tl">x y</textList></li></ul>
+           <tabular><row><cell name="c"><group name="gc">a <text name="t2">b</text></group></cell></row></tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let of = |name: &str| markup(&root, element_id(&root, &v, &doc, name));
+    assert_eq!(
+        of("p1"),
+        "<p#p1><span#nl><number#nl:1></>, <number#nl:2></></></>"
+    );
+    assert_eq!(of("p2"), "<p#p2><span#g>a <text#t></></></>");
+    // One no author named stands as its items (the user's decision).
+    assert_eq!(of("p3"), "<p#p3><number#p3:1:1></>, <number#p3:1:2></></>");
+    assert_eq!(
+        of("li"),
+        "<li#li><span#tl><text#tl:1></>, <text#tl:2></></></>"
+    );
+    assert_eq!(of("c"), "<cell#c><span#gc>a <text#t2></></></>");
+}
+
+/// A label written apart in a composite, which labels nothing, is a label
+/// element of its own, as it is where the composite stands (#4042).
+#[test]
+fn a_label_in_a_composite_is_drawn_where_it_is_written() {
+    let doc = load(
+        r#"<conditionalContent condition="true"><label name="l" for="$mi">L</label></conditionalContent><mathInput name="mi"/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "l") else {
+        panic!("the label");
+    };
+    assert_eq!(name, "label");
+    assert!(shown(&root).contains(&"label".to_string()));
+}
+
+/// A list that shows nothing is no item of the list it is in: its span
+/// stays, with no comma of its own (LISTS-1.1), as DoenetViewer draws it.
+#[test]
+fn an_empty_list_in_a_list_takes_no_comma() {
+    let doc = load(
+        r#"<p name="m"><group asList><number>1</number><sequence length="0"/><number>2</number></group></p>
+           <p name="s"><group asList><sequence length="0"/><number>1</number><number>2</number></group></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let commas = |name: &str| {
+        markup(&root, element_id(&root, &v, &doc, name))
+            .matches(", ")
+            .count()
+    };
+    assert_eq!(commas("m"), 1);
+    assert_eq!(commas("s"), 1);
+}
+
+/// In a graph a list is drawn as its items, each at its place; a table's
+/// rows made by a repeat are its rows, with no span between: as
+/// DoenetViewer draws them.
+#[test]
+fn a_list_in_a_graph_or_a_tables_rows_has_no_span() {
+    let doc = load(
+        r#"<graph name="gr"><group name="g"><point name="P">(1,2)</point></group></graph>
+           <tabular name="tb"><repeat for="1 2" valueName="v"><row><cell>$v</cell></row></repeat></tabular>"#,
+    )
+    .unwrap();
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    assert!(!names.iter().any(|n| n == "span"), "{names:?}");
+}
+
+/// A problem its cascade holds back shows none of its children, so in a
+/// `<problems>` it is a list item led by nothing, drawn without the
+/// grid that hangs a number beside a lead, as the current core draws it.
+#[test]
+fn a_held_step_in_problems_is_led_by_nothing() {
+    let doc = load(
+        r#"<problems><cascade><problem name="p1"><p><answer>1</answer></p></problem><problem name="p2"><p>Second</p></problem></cascade></problems>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p1 = props(element(&root, &v, &doc, "p1"));
+    assert_eq!(p1["useListItemGridLayout"], true);
+    let p2 = props(element(&root, &v, &doc, "p2"));
+    assert_eq!(p2["isListItem"], true);
+    assert_eq!(p2["useListItemGridLayout"], false);
+    assert_eq!(p2["firstVisibleChildAdjustedForListItem"], false);
+    assert_eq!(p2["firstChildListItemAlignment"], "none");
 }
 
 #[test]
@@ -2831,4 +2973,30 @@ fn a_label_for_an_object_is_its_label() {
         "{:?}",
         shown(&root)
     );
+}
+
+/// A matrix's named row or column shown in text is its entries,
+/// comma-separated, as a `<mathList>`'s are, and as DoenetViewer draws a
+/// `$col3` (`0, 0, 1`); the matrix itself is unchanged.
+#[test]
+fn a_matrix_row_or_column_in_text_is_its_entries() {
+    let doc = load(
+        r#"<matrix name="I3"><column>1 0 0</column><column>0 1 0</column><column name="col3">0 0 1</column></matrix>
+<matrix name="B"><row name="r1">1 2</row><row>3 4</row></matrix>
+<p name="pc">$col3</p><p name="pr">$r1</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let of = |name: &str| markup(&root, element_id(&root, &v, &doc, name));
+    for p in ["pc", "pr"] {
+        let shown = of(p);
+        assert!(!shown.contains("matrix"), "{p}: {shown}");
+        assert!(shown.contains("<math"), "{p}: {shown}");
+    }
+    assert_eq!(of("pc").matches(", ").count(), 2, "{}", of("pc"));
+    assert_eq!(of("pr").matches(", ").count(), 1, "{}", of("pr"));
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "I3") else {
+        panic!("the matrix");
+    };
+    assert_eq!(name, "math");
 }

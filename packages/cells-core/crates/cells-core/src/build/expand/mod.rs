@@ -513,16 +513,17 @@ impl Slots<'_> {
         if mask == 0 {
             return r;
         }
-        let mut left = r;
-        for pi in 0..64 {
-            if mask >> pi & 1 == 0 {
-                if left == 0 {
-                    return pi;
-                }
-                left -= 1;
-            }
+        // The `r`th port with a slot: the `r`th zero bit of the mask, else
+        // past the 64 the mask covers.
+        let mut kept = !mask;
+        let n_kept = kept.count_ones() as usize;
+        if r >= n_kept {
+            return 64 + (r - n_kept);
         }
-        64 + left
+        for _ in 0..r {
+            kept &= kept - 1;
+        }
+        kept.trailing_zeros() as usize
     }
 
     /// How many public props component `comp` has: its type table's, then
@@ -679,6 +680,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
             elided_ports: Vec::with_capacity(guess),
@@ -1563,8 +1565,9 @@ impl<'c> Builder<'c> {
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         // A prop shows by its owner's display settings where it writes
         // none (ADR 0107).
-        if let (Resolved::Comp(owner), Some(_)) = (&target, &prop) {
+        if let (Resolved::Comp(owner), Some(rp)) = (&target, &prop) {
             self.components.settings_from.insert(idx, *owner);
+            self.note_response_copy(idx, *owner, rp.sel);
         }
         match (target, prop) {
             (Resolved::Missing, _) => {
@@ -2058,9 +2061,12 @@ impl<'c> Builder<'c> {
             .plan(inst.elem)
             .settings_from;
         if let Some(p) = settings_from
-            && let Ok((Resolved::Comp(owner), _)) = self.resolve(p, inst.scope)
+            && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
         {
             self.components.settings_from.insert(comp, owner);
+            if let Some(rp) = prop {
+                self.note_response_copy(comp, owner, rp.sel);
+            }
         }
         // A copy of a type with a list was made whole by `place_list_copy`.
         if extend.is_some()
@@ -2522,5 +2528,33 @@ mod tests {
         request(&mut doc, "f.value", 0.0);
         assert!(request(&mut doc, "w.value", 9.0).dropped.is_empty());
         assert_eq!(value(&doc, "v.value"), 9.0);
+    }
+}
+
+impl Builder<'_> {
+    /// Record `copy`, a copy of prop `sel` of `owner`, as a copy of an
+    /// answer's response when it is one: an answer's own `response` or
+    /// `submitted`, or any prop of a `response` it records (kept as the
+    /// response, whose answer is its parent). It then shows the digits the answer's
+    /// `displayDigitsForResponses` asks (#2991).
+    fn note_response_copy(&mut self, copy: CompIdx, owner: CompIdx, sel: PropSel) {
+        use crate::components::{Machinery, Role};
+        let ty = self.components.component_type[owner.index()];
+        let answer = if ty.def().machinery == Some(Machinery::Answer) {
+            let response = ["response", "submitted"]
+                .iter()
+                .filter_map(|name| ty.prop_index(name))
+                .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
+            response.then_some(owner)
+        } else if ty.plays(Role::Response) {
+            // Its answer, its parent, is found where it is shown: the
+            // response may be placed after the copy.
+            Some(owner)
+        } else {
+            None
+        };
+        if let Some(answer) = answer {
+            self.components.response_digits.insert(copy, answer);
+        }
     }
 }

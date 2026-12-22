@@ -25,7 +25,7 @@ import {
 import { useDescription } from "./_description";
 // `DoenetViewer`'s own stylesheet for the field, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/mathInput.css";
-import { suffixedId } from "../utils";
+import { suffixedId, useElementId } from "../utils";
 import { useElementHtmlId } from "./ref";
 import {
     applyKeys,
@@ -190,9 +190,12 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // typed), and its `rawRendererValue` is then what was sent: such a
     // change is the field's own typing coming back, not a value to show.
     const sentTyped = React.useRef(new Set<string>());
-    const echoed = sentTyped.current.has(
-        node.data.props.rawRendererValue ?? "",
-    );
+    const rawFromCore = node.data.props.rawRendererValue ?? "";
+    const echoed = sentTyped.current.has(rawFromCore);
+    // The core's raw value as of the latest render, which tells, once the
+    // core has answered an entry, whether it took it (below).
+    const lastRawFromCore = React.useRef(rawFromCore);
+    lastRawFromCore.current = rawFromCore;
     React.useLayoutEffect(() => {
         if (fromCore === lastFromCore.current) return;
         lastFromCore.current = fromCore;
@@ -239,6 +242,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         typedKnown.current = entered;
         setFieldLatex(entered);
         awaiting.current = { entered };
+        const rawAtEntry = lastRawFromCore.current;
         const action: Action = {
             component: "mathInput",
             componentIdx: node.data.id,
@@ -248,7 +252,10 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         // An entry the core refuses (a math input bound to a slider, given
         // what the slider can't take, #3972) leaves the core's value as it
         // was: once the core has answered, the field still holding the
-        // entry shows the core's value again.
+        // entry shows the core's value again. An entry it takes, the core
+        // writes back as its own LaTeX (its `rawRendererValue` becomes its
+        // `latex`), and the field keeps what was typed; its `latex` may
+        // not have changed at all, having followed the typing.
         Promise.resolve(dispatch(coreActions.dispatchAction(action))).then(() =>
             setTimeout(() => {
                 const pending = awaiting.current;
@@ -257,6 +264,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                 // The core has answered the typing before it too.
                 sentTyped.current.clear();
                 const core = lastFromCore.current;
+                const raw = lastRawFromCore.current;
+                if (raw !== rawAtEntry && raw === core) {
+                    // Taken: the field keeps the entry.
+                    return;
+                }
                 agreed.current = core;
                 typedKnown.current = core;
                 setFieldLatex(core);
@@ -330,8 +342,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const [focused, setFocused] = React.useState(false);
     const [typedLatex, setTypedLatex] = React.useState(fromCore);
     const showPreview = Boolean(node.data.props.showPreview);
+    // The preview's id: the htmlId, else this instance's own, which no
+    // other instance on the page repeats.
+    const previewId = useElementId(htmlId);
     const preview = useMathInputPreview({
-        id: htmlId ?? String(node.data.id),
+        id: previewId,
         showPreview,
         rawRendererValue: typedLatex,
         immediateValueLatex: node.data.props.immediateValueLatex ?? fromCore,

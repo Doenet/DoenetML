@@ -15,19 +15,27 @@
  * before the button is read. A spec case for the keystroke is proposed in
  * the PR.
  *
- * Not ported here, each with its reason:
- * - The math-answer cases ("integrated submit buttons", "submit buttons
- *   with two answer blanks", "immediate value used for submit button"):
- *   the prototype's math input sends what is typed only when it is
- *   committed, so a keystroke does not yet turn the button back to "Check
- *   Work" (#2928, #2996).
- * - Auto submit and the submit label without correctness: these are
- *   flags of the host, family 7.
- * - Reload: family 7 (host). The pending cases are `it.skip` in the
- *   original.
+ * The graph's point is moved by a pointer drag (`dragInGraph`), as the
+ * prototype has no `callAction1`; a reload keeps the state in the local
+ * store (`allowLocalState`), as in the original.
+ *
+ * The cells core doesn't give the document its automatic name
+ * (`$_document1`), so "auto submit" names the document,
+ * `<document name="doc">`, to read its credit; the automatic name is a known
+ * failure of its own, "the document's automatic name gives its credit".
+ *
+ * Not ported here: the two pending cases, `it.skip` in the original
+ * ("shows pending message during slow submit before correct", "suppresses
+ * duplicate submits while pending").
  */
 
-import { knownFailure, loadPrototype, openInlineChoiceMenu } from "./prototype";
+import {
+    dragInGraph,
+    knownFailure,
+    loadPrototype,
+    openInlineChoiceMenu,
+    setRunnerFlag,
+} from "./prototype";
 
 /** The button `selector` shows `kind`: `correct`, `incorrect`,
  * `partialcorrect` or `unvalidated` ("Check Work"). */
@@ -620,4 +628,428 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         cy.get(enterButton).should("not.contain.text", "Checking");
         cy.get(enterButton).should("not.have.attr", "aria-disabled");
     });
+
+    knownFailure(
+        "#2991",
+        "a keystroke in the math input doesn't turn the button back to Check Work (CORE-REQUESTS row 41)",
+        "integrated submit buttons",
+        () => {
+            loadPrototype(`
+  <text name="a">a</text>
+  <p><answer name="answer1">
+    <award><math>x+y</math></award>
+    <award credit="0.3215"><math>x+z</math></award>
+  </answer></p>
+  `);
+
+            cy.get("#a").should("have.text", "a"); // loaded
+            // The answer's own math input, found inside it.
+            const input = "#answer1 textarea";
+            const button = "#answer1 button.check-work";
+            const editable = "#answer1 .mq-editable-field";
+
+            shows(button, "unvalidated");
+
+            cy.log("Type correct answer in");
+            cy.get(input).type(`x+y`, { force: true });
+            cy.get(editable).should("contain.text", "x+y");
+            shows(button, "unvalidated");
+
+            cy.log("Press enter");
+            cy.get(input).type(`{enter}`, { force: true });
+            shows(button, "correct");
+
+            cy.log("Add space");
+            cy.get(input).type(`{end} `, { force: true });
+            shows(button, "unvalidated");
+
+            cy.log("Press enter");
+            cy.get(input).type(`{enter}`, { force: true });
+            shows(button, "correct");
+
+            cy.log("Delete space");
+            cy.get(input).type(`{end}{backspace}`, { force: true });
+            shows(button, "unvalidated");
+
+            cy.log("Press enter");
+            cy.get(input).type(`{enter}`, { force: true });
+            shows(button, "correct");
+
+            cy.log("Add letter");
+            cy.get(input).type(`{end}z`, { force: true });
+            cy.get(editable).should("contain.text", "x+yz");
+            shows(button, "unvalidated");
+
+            cy.log("Delete letter (no longer goes back to saying correct)");
+            cy.get(input).type(`{end}{backspace}`, { force: true });
+            cy.get(editable).should("not.contain.text", "x+yz");
+            shows(button, "unvalidated");
+
+            cy.log("Delete more");
+            cy.get(input).type(`{end}{backspace}{backspace}`, {
+                force: true,
+            });
+            cy.get(editable).should("not.contain.text", "x+");
+            cy.get(editable).should("contain.text", "x");
+            shows(button, "unvalidated");
+
+            cy.log("Back to correct (no longer goes back to saying correct)");
+            cy.get(input).type(`{end}+y`, { force: true });
+            cy.get(editable).should("contain.text", "x+y");
+            shows(button, "unvalidated");
+
+            cy.log("Press enter");
+            cy.get(input).type(`{enter}`, { force: true });
+            shows(button, "correct");
+
+            cy.log("Delete again");
+            cy.get(input).type(`{end}{backspace}{backspace}`, {
+                force: true,
+            });
+            cy.get(editable).should("not.contain.text", "x+");
+            cy.get(editable).should("contain.text", "x");
+            shows(button, "unvalidated");
+
+            cy.log("Press enter on submit button");
+            cy.get(button).type(`{enter}`, { force: true });
+            shows(button, "incorrect");
+
+            cy.log("Add letter");
+            cy.get(input).type(`{end}a`, { force: true });
+            cy.get(editable).should("contain.text", "xa");
+            shows(button, "unvalidated");
+
+            cy.log("Delete letter (no longer goes back to saying incorrect)");
+            cy.get(input).type(`{end}{backspace}`, { force: true });
+            cy.get(editable).should("not.contain.text", "xa");
+            cy.get(editable).should("contain.text", "x");
+            shows(button, "unvalidated");
+
+            cy.log("Delete all");
+            cy.get(input).type(`{end}{backspace}`, { force: true });
+            shows(button, "unvalidated");
+
+            cy.log(
+                "Restore incorrect submitted answer (no longer goes back to saying incorrect)",
+            );
+            cy.get(input).type(`x`, { force: true });
+            cy.get(editable).should("contain.text", "x");
+            shows(button, "unvalidated");
+
+            cy.log("Click submit button");
+            cy.get(button).click();
+            shows(button, "incorrect");
+
+            cy.log("Enter partially correct answer");
+            cy.get(input).type(`{end}+z`, { force: true });
+            cy.get(editable).should("contain.text", "x+z");
+            shows(button, "unvalidated");
+
+            cy.log("Click submit button");
+            cy.get(button).click();
+            shows(button, "partialcorrect");
+            cy.get(button).should("contain.text", "32% Correct");
+
+            cy.log("Add letter");
+            cy.get(input).type(`{end}z`, { force: true });
+            cy.get(editable).should("contain.text", "x+zz");
+            shows(button, "unvalidated");
+
+            cy.log(
+                "Delete letter (no longer goes back to saying partially correct)",
+            );
+            cy.get(input).type(`{end}{backspace}`, { force: true });
+            cy.get(editable).should("not.contain.text", "x+zz");
+            cy.get(editable).should("contain.text", "x+z");
+            shows(button, "unvalidated");
+
+            cy.log("Delete more");
+            cy.get(input).type(`{end}{backspace}{backspace}`, {
+                force: true,
+            });
+            cy.get(editable).should("not.contain.text", "x+");
+            cy.get(editable).should("contain.text", "x");
+            shows(button, "unvalidated");
+
+            cy.log(
+                "Back to partial (no longer goes back to saying partially correct)",
+            );
+            cy.get(input).type(`{end}+z`, { force: true });
+            cy.get(editable).should("contain.text", "x+z");
+            shows(button, "unvalidated");
+
+            cy.log("Click submit button");
+            cy.get(button).click();
+            shows(button, "partialcorrect");
+            cy.get(button).should("contain.text", "32% Correct");
+
+            cy.log("Enter invalid answer");
+            cy.get(input).type(`{end}/`, { force: true });
+            shows(button, "unvalidated");
+
+            cy.log("Click submit button");
+            cy.get(button).click();
+            shows(button, "incorrect");
+
+            cy.log("Another invalid answer shows submit button again");
+            cy.get(input).type(`{end}^`, { force: true });
+            shows(button, "unvalidated");
+
+            cy.log("Click submit button");
+            cy.get(button).click();
+            shows(button, "incorrect");
+        },
+    );
+
+    knownFailure(
+        "#2934",
+        "with autoSubmit, answers still draw their check-work buttons: the answer view sends no prop to hide them",
+        "auto submit",
+        () => {
+            const doenetML = `<document name="doc">
+  <text name="a">a</text>
+  <p>Enter x: <answer name="x">x</answer></p>
+  <p name="pSubX">Submitted response: $x</p>
+  <p name="pCreditX">Credit for this answer: $x.creditAchieved</p>
+
+  <p>Select the correct answer:
+  <answer name="correct">
+    <choice name="choice1" credit="1">correct</choice>
+    <choice name="choice2">incorrect</choice>
+  </answer></p>
+  <p name="pSubCorrect">Submitted response: $correct</p>
+  <p name="pCreditCorrect">Credit for this answer: $correct.creditAchieved</p>
+
+  <graph size="small" name="g">
+    <point name="P" labelIsName />
+  </graph>
+
+  <p>Move point P into first quadrant
+    <answer name="firstQuad"><award><when>$P.x > 0 and $P.y > 0</when></award></answer>
+  </p>
+
+  <p name="pSubFirstQuad">Submitted response: $firstQuad.submittedResponses</p>
+  <p name="pCreditFirstQuad">Credit for this answer: $firstQuad.creditAchieved</p>
+
+  <p name="pCreditDoc">Document credit achieved: $doc.creditAchieved</p>
+    </document>`;
+            // The original loaded the document, then turned the flag on, which
+            // loads it again; here the flag is on before the one load.
+            setRunnerFlag("autoSubmit");
+            loadPrototype(doenetML);
+
+            cy.get("#a").should("have.text", "a"); // loaded
+            cy.get("#x button.check-work").should("not.exist");
+            cy.get("#correct button.check-work").should("not.exist");
+            cy.get("#firstQuad button.check-work").should("not.exist");
+
+            cy.get("#pSubX").should("have.text", "Submitted response: ＿");
+            cy.get("#pCreditX").should(
+                "have.text",
+                "Credit for this answer: 0",
+            );
+            cy.get("#pSubCorrect").should(
+                "have.text",
+                "Submitted response: ＿",
+            );
+            cy.get("#pCreditCorrect").should(
+                "have.text",
+                "Credit for this answer: 0",
+            );
+            cy.get("#pSubFirstQuad").should(
+                "have.text",
+                "Submitted response: ",
+            );
+            cy.get("#pCreditFirstQuad").should(
+                "have.text",
+                "Credit for this answer: 0",
+            );
+            cy.get("#pCreditDoc").should(
+                "have.text",
+                "Document credit achieved: 0",
+            );
+
+            cy.log("Typing is not submitted until it is entered");
+            cy.get("#x textarea").type("y", { force: true });
+            cy.wait(1500); // the original waits out its debounce here
+            cy.get("#pSubX").should("have.text", "Submitted response: ＿");
+            cy.get("#pCreditX").should(
+                "have.text",
+                "Credit for this answer: 0",
+            );
+
+            cy.get("#x textarea").blur();
+            cy.get("#pSubX").should("contain.text", "y");
+            cy.get("#pCreditX").should(
+                "have.text",
+                "Credit for this answer: 0",
+            );
+            cy.get("#pCreditDoc").should(
+                "have.text",
+                "Document credit achieved: 0",
+            );
+
+            cy.get("#x textarea").type("{end}{backspace}x{enter}", {
+                force: true,
+            });
+            cy.get("#pSubX").should("contain.text", "x");
+            cy.get("#pCreditX").should(
+                "have.text",
+                "Credit for this answer: 1",
+            );
+            cy.get("#pCreditDoc").should(
+                "have.text",
+                "Document credit achieved: 0.333",
+            );
+
+            cy.get("#choice1").click();
+            cy.get("#pSubCorrect").should(
+                "have.text",
+                "Submitted response: correct",
+            );
+            cy.get("#pCreditCorrect").should(
+                "have.text",
+                "Credit for this answer: 1",
+            );
+            cy.get("#pCreditDoc").should(
+                "have.text",
+                "Document credit achieved: 0.667",
+            );
+
+            cy.get("#choice2").click();
+            cy.get("#pSubCorrect").should(
+                "have.text",
+                "Submitted response: incorrect",
+            );
+            cy.get("#pCreditCorrect").should(
+                "have.text",
+                "Credit for this answer: 0",
+            );
+            cy.get("#pCreditDoc").should(
+                "have.text",
+                "Document credit achieved: 0.333",
+            );
+
+            cy.get("#choice1").click();
+            cy.get("#pCreditDoc").should(
+                "have.text",
+                "Document credit achieved: 0.667",
+            );
+
+            cy.log("A drag is submitted when it ends, not while it lasts");
+            // The original moved P with `callAction1` steps; here it is
+            // dragged with the pointer, which submits only on the drop.
+            dragInGraph("#g", [0, 0], [3, -5]);
+            cy.get("#pSubFirstQuad").should("contain.text", "3, −5");
+            cy.get("#pCreditFirstQuad").should(
+                "have.text",
+                "Credit for this answer: 0",
+            );
+            cy.get("#pCreditDoc").should(
+                "have.text",
+                "Document credit achieved: 0.667",
+            );
+
+            dragInGraph("#g", [3, -5], [9, 8]);
+            cy.get("#pSubFirstQuad").should("contain.text", "9, 8");
+            cy.get("#pCreditFirstQuad").should(
+                "have.text",
+                "Credit for this answer: 1",
+            );
+            cy.get("#pCreditDoc").should(
+                "have.text",
+                "Document credit achieved: 1",
+            );
+        },
+    );
+
+    it("reload math answer without blurring or hitting enter", () => {
+        const doenetML = `
+    <p>Enter 1: <answer>
+      <mathInput name="n" />
+      <award><when>$n=1</when></award>
+    </answer>
+    </p>
+    `;
+        setRunnerFlag("allowLocalState");
+        loadPrototype(doenetML);
+
+        cy.get("#n textarea").type("1", { force: true });
+        cy.wait(1500); // the local state is saved after a debounce
+
+        cy.reload();
+        loadPrototype(doenetML);
+
+        cy.get("#n_button").click();
+        shows("#n_button", "correct");
+    });
+
+    it("reload text answer without blurring or hitting enter", () => {
+        const doenetML = `
+    <p>Enter 1: <answer>
+      <textInput name="ti" />
+      <award><when>$ti=hello</when></award>
+    </answer>
+    </p>
+    `;
+        setRunnerFlag("allowLocalState");
+        loadPrototype(doenetML);
+
+        cy.get("#ti_input").type("hello", { force: true });
+        cy.wait(1500); // the local state is saved after a debounce
+
+        cy.reload();
+        loadPrototype(doenetML);
+
+        cy.get("#ti_button").click();
+        shows("#ti_button", "correct");
+    });
+
+    it("just submitted retained after reload, feedback condition edge case", () => {
+        // An answer's justSubmitted was once lost on reload when an award
+        // and a feedback condition were combined like this.
+        const doenetML = `
+    <graph name="g">
+        <point name="A" />
+    </graph>
+
+    <answer name="ans">
+        <award>
+            <when>$A.y = $A.x</when>
+        </award>
+    </answer>
+    <feedback condition="$A.y != $A.x and $ans.justSubmitted">
+        hi
+    </feedback>
+    `;
+        setRunnerFlag("allowLocalState");
+        loadPrototype(doenetML);
+
+        shows("#ans_button", "unvalidated");
+        dragInGraph("#g", [0, 0], [3, 4]);
+
+        cy.get("#ans_button").click();
+        shows("#ans_button", "incorrect");
+        cy.wait(1500); // the local state is saved after a debounce
+
+        cy.reload();
+        loadPrototype(doenetML);
+
+        shows("#ans_button", "incorrect");
+    });
+
+    knownFailure(
+        "#2934",
+        "the cells core refuses the document's automatic name, $_document1 (CORE-REQUESTS row 51)",
+        "the document's automatic name gives its credit",
+        () => {
+            loadPrototype(`
+  <p>Enter x: <answer name="x">x</answer></p>
+  <p>Document credit achieved: <number name="ca" extend="$_document1.creditAchieved" /></p>
+  `);
+            cy.get("#ca").should("have.text", "0");
+            cy.get("#x textarea").type("x{enter}", { force: true });
+            cy.get("#ca").should("have.text", "1");
+        },
+    );
 });

@@ -207,7 +207,7 @@ component_types! {
     Title => containers::title::DEFINITION,
     Ref => containers::reference::DEFINITION,
     List => containers::check_work::block::TAGS["ul"],
-    ListItem => containers::check_work::block::TAGS["li"],
+    ListItem => containers::check_work::list_item::TAGS["li"],
     InlineMath => containers::inline_math::DEFINITION,
     DisplayMath => containers::display_math::DEFINITION,
     MathRow => containers::math_row::DEFINITION,
@@ -780,6 +780,15 @@ impl ComponentType {
 
     /// A prop name with the current core's spellings mapped to ours.
     pub fn canonical_prop(self, name: &str) -> &str {
+        // `numValues` alone needs the table read (`alternate_names`).
+        if name != "numValues" {
+            return self
+                .def()
+                .alternate_names
+                .iter()
+                .find(|(from, _)| *from == name)
+                .map_or(name, |(_, to)| to);
+        }
         self.alternate_names()
             .find(|(from, _)| *from == name)
             .map_or(name, |(_, to)| to)
@@ -2140,7 +2149,12 @@ mod tests {
         // `showCorrectness` shows it, a matching's item feedback (#3349).
         // `object_refs` reads a constraint's objects through a `<group>`
         // (PLACEMENT-1.2).
-        const PLAN_CTX_METHODS: usize = 103;
+        // `element_refs` was dropped again (object_refs replaced it,
+        // 852498180).
+        // `rendered_text` is a `<p>`'s or an `<li>`'s content as it shows
+        // in text (#3837). `ref_written_tag` and `ref_written_text` read the
+        // tag and the heading flags written on a ref's target (#4150).
+        const PLAN_CTX_METHODS: usize = 105;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

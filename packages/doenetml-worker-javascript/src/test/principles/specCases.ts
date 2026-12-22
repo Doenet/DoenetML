@@ -123,6 +123,10 @@ export type Step = (
     | { do: "typeText"; name: string; value: string }
     | { do: "editText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
+    /** A reader typing `value` into the cell at `cell` (`B3`) of the
+     * spreadsheet `name`, and leaving it; an empty `value` clears it. The
+     * cell may be one a `<cell>` is written at or a place none fills. */
+    | { do: "typeCell"; name: string; cell: string; value: string }
     | {
           do: "choose";
           name: string;
@@ -154,6 +158,9 @@ export type Step = (
            * endpoint alone, to `to`, `[x, y]`; without one, the whole
            * shape. */
           part?: DragPart | number;
+          /** For a point, the places one drag passes through, in order,
+           * before it is let go at `to`: `[[x1, y1], [x2, y2], …]`. */
+          path?: number[][];
       }
     | {
           do: "navigate";
@@ -338,6 +345,11 @@ export function caseProblems(c: any): string[] {
         if (step?.do === "navigate") {
             problems.push(...navigateProblems(step, i));
         }
+        if (step?.do === "typeCell") {
+            problems.push(...typeCellProblems(step, i));
+        } else if (step?.cell !== undefined) {
+            problems.push(`step ${i + 1}: only a typeCell step has a cell`);
+        }
         if (step?.do === "choose") {
             problems.push(...chooseProblems(step, i));
         } else if (step?.text !== undefined || step?.index !== undefined) {
@@ -400,6 +412,24 @@ export function caseProblems(c: any): string[] {
             ) {
                 problems.push(
                     `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")} or a vertex's number, from 1`,
+                );
+            }
+        }
+        if (step?.path !== undefined) {
+            if (step.do !== "drag") {
+                problems.push(`step ${i + 1}: only a drag has a path`);
+            } else if (
+                !Array.isArray(step.path) ||
+                step.path.length === 0 ||
+                step.path.some(
+                    (at: unknown) =>
+                        !Array.isArray(at) ||
+                        at.length !== 2 ||
+                        at.some((c) => typeof c !== "number"),
+                )
+            ) {
+                problems.push(
+                    `step ${i + 1}: path is not a list of places, [[x1, y1], [x2, y2], …]`,
                 );
             }
         }
@@ -568,6 +598,30 @@ function entriesProblems(value: unknown): string[] {
                 }
             }
         }
+    }
+    return problems;
+}
+
+/** A cell's address as a reader sees it: column letters, then a row
+ * number from 1 (`B3`, `AA12`). */
+export const CELL_ADDRESS = /^[A-Z]+[1-9][0-9]*$/;
+
+/** What is wrong with a `typeCell` step, `i` its place among the steps. */
+function typeCellProblems(step: any, i: number): string[] {
+    const problems: string[] = [];
+    const where = `step ${i + 1} (typeCell)`;
+    if (typeof step.name !== "string") {
+        problems.push(`${where} names no spreadsheet`);
+    }
+    if (typeof step.cell !== "string" || !CELL_ADDRESS.test(step.cell)) {
+        problems.push(
+            `${where}: cell is not a cell's address, column letters then a row from 1 (B3)`,
+        );
+    }
+    if (typeof step.value !== "string") {
+        problems.push(
+            `${where}: value is not text (quote it; "" clears the cell)`,
+        );
     }
     return problems;
 }
@@ -890,6 +944,34 @@ function rendersProblems(renders: unknown, where: string): string[] {
             ) {
                 problems.push(
                     `${where}: renders ${name}: ${field} is not a CSS length in px, % or em, such as "300px", "50%" or "10em"`,
+                );
+            } else if (
+                field === "extent" &&
+                value !== null &&
+                !(
+                    Array.isArray(value) &&
+                    value.length === 2 &&
+                    value.every((c) => typeof c === "number" || c === null)
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: extent is not two numbers (null for an end at the graph's edge), or null (drawn over no x range within the graph)`,
+                );
+            } else if (
+                field === "passesThrough" &&
+                !(
+                    Array.isArray(value) &&
+                    value.every(
+                        (p) =>
+                            Array.isArray(p) &&
+                            p.length === 2 &&
+                            typeof p[0] === "number" &&
+                            (typeof p[1] === "number" || p[1] === null),
+                    )
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: passesThrough is not a list of points [x, y] (y null where it isn't drawn)`,
                 );
             } else if (
                 field === "radius" &&

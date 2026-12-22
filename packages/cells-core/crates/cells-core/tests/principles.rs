@@ -1382,6 +1382,26 @@ fn references_1_9_an_extend_of_what_holds_a_conditional() {
     );
 }
 
+/// REFERENCES-1.2 (#3868): a bare `$g` written in a case shows the group
+/// again, as it does outside one.
+#[test]
+fn references_1_2_a_bare_group_reference_in_a_case_shows_it() {
+    let mut doc = load(
+        r#"<p name="a"><group name="g">Hello $n</group></p><number name="n">1</number>
+           <booleanInput name="b"/>
+           <p name="q"><conditionalContent condition="$b">$g</conditionalContent></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(text(&doc, "q"), "");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "q"), "Hello 1");
+}
+
 /// COPIES-1.1 (#3015): a copy of an answer is a new answer, its input its
 /// own: each grades what is submitted to it alone.
 #[test]

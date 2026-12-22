@@ -6,7 +6,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, test } from "vitest";
-import { useMathJaxOutOfTabOrder } from "../src/renderers/doenet/_mathjax-tab-order";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 

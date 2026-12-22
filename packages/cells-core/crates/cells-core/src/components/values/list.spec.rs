@@ -24,12 +24,13 @@ spec! {
         expect { "t.numItems" = 3, "l.numItems" = 3, "n.value" = 4 }
     }
 
-    // DIAGNOSTICS-2.1: a point's constraint written in a list is left
-    // out, with a warning at the list, and the list is made without it.
-    case "a constraint written in a list is left out, with a warning" {
-        doenet r#"<graph><list type="point" name="pl"><constrainToGrid/>(1.2,2.1) (3.4,4.4)</list></graph>"#;
+    // DIAGNOSTICS-2.1: a point's constraint written in a list of other
+    // values is left out, with a warning at the list, and the list is
+    // made without it. In a list of points it constrains each (#4255).
+    case "a constraint written in a list of numbers is left out, with a warning" {
+        doenet r#"<graph><list type="number" name="nl"><constrainToGrid/>1 2</list></graph>"#;
         diagnostics["doenet-w0107"]
-        expect { "pl.numComponents" = 2 }
+        expect { "nl.numComponents" = 2 }
     }
 
     // A module's list attribute replaced by a copy is a list with no

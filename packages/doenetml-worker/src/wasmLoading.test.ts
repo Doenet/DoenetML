@@ -229,3 +229,44 @@ describe("resolveWasmInput", () => {
         );
     });
 });
+
+describe("the cells core's WASM", () => {
+    const CELLS_FILE = "cells_wasm_bg.wasm";
+
+    it("puts an injected cells WASM URL first, with no CDN step", () => {
+        vi.stubGlobal("__doenetCellsWasmUrl", "https://host/cells.wasm");
+        vi.stubGlobal(
+            "__doenetWorkerScriptUrl",
+            "https://host/doenetml-worker/cells-worker.js",
+        );
+        expect(wasmUrlCandidates(CELLS_FILE)).toEqual([
+            "https://host/cells.wasm",
+            `https://host/doenetml-worker/${CELLS_FILE}`,
+        ]);
+    });
+
+    it("does not take the Rust core's injected URL", () => {
+        vi.stubGlobal("__doenetWorkerWasmUrl", "https://host/custom.wasm");
+        expect(wasmUrlCandidates(CELLS_FILE)).toEqual([]);
+    });
+
+    it("leaves the Rust core's ladder without the cells URL", () => {
+        vi.stubGlobal("__doenetCellsWasmUrl", "https://host/cells.wasm");
+        expect(wasmUrlCandidates()).toEqual([CDN_URL]);
+    });
+
+    it("decodes an injected cells data: URL without fetching", async () => {
+        vi.stubGlobal(
+            "__doenetCellsWasmUrl",
+            `data:application/wasm;base64,${MAGIC_BASE64}`,
+        );
+        const fetchMock = vi.fn();
+        vi.stubGlobal("fetch", fetchMock);
+        const input = await resolveWasmInput(CELLS_FILE);
+        expect(input).toBeInstanceOf(ArrayBuffer);
+        expect([...new Uint8Array(input as ArrayBuffer)]).toEqual([
+            0x00, 0x61, 0x73, 0x6d,
+        ]);
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+});

@@ -193,8 +193,6 @@ premise.text                       #3349
 *.extremumValues                   #2866
 *.f                                #2866
 *.feedbackCodes                    #2866
-*.figureEnumeration                #2866
-*.figureName                       #2866
 *.fillStyleDescription             #2866
 *.fixedColumnsLeft                 #2866
 *.fixedRowsTop                     #2866
@@ -300,8 +298,6 @@ premise.text                       #3349
 *.submitLabel                      #2866
 *.submittedResponse                #2866
 *.symbolicEquality                 #2866
-*.tableEnumeration                 #2866
-*.tableName                        #2866
 *.textColor                        #2866
 *.textStyleDescription             #2866
 *.time                             #2866
@@ -1020,7 +1016,6 @@ footnote.styleNumber               #2866
 footnote.text                      #2866
 fractionInput@format               #2866
 fractionInput@functionSymbols      #2866
-fractionInput@minComponentWidth    #2866
 fractionInput@parseScientificNotation #2866
 fractionInput@splitSymbols         #2866
 fractionInput.avoidScientificNotation #2866
@@ -1201,7 +1196,6 @@ legend@applyStyleToLabel           #2866
 legend@boxed                       #2866
 legend.styleNumber                 #2866
 li.styleNumber                     #2866
-li.text                            #2866
 line@draggable                     #2866
 line.avoidScientificNotation       #2866
 line.displayDecimals               #2866
@@ -1248,20 +1242,13 @@ mathInput@anchor                   #2866
 mathInput@draggable                #2866
 mathInput@format                   #2866
 mathInput@positionFromAnchor       #2866
-mathInput.avoidScientificNotation  #2866
-mathInput.displayDecimals          #2866
-mathInput.displayDigits            #2866
-mathInput.displaySmallAsZero       #2866
 mathInput.draggable                #2866
-mathInput.latex                    #2866
 mathInput.matrixSize               #2866
 mathInput.numColumns               #2866
 mathInput.numRows                  #2866
-mathInput.padZeros                 #2866
 mathInput.prefill                  #2866
 mathInput.rows                     #2866
 mathInput.styleNumber              #2866
-mathInput.text                     #2866
 matrix@assumptions                 #2866
 matrix@createIntervals             #2866
 matrix@createVectors               #2866
@@ -1449,7 +1436,6 @@ or.text                            #2866
 orbitalDiagram.styleNumber         #2866
 orbitalDiagramInput.styleNumber    #2866
 p.styleNumber                      #2866
-p.text                             #2866
 page.asList                        #2866
 page.styleNumber                   #2866
 paginator.styleNumber              #2866
@@ -1954,7 +1940,6 @@ sum.x                              #2866
 sum.y                              #2866
 summaryStatistics.styleNumber      #2866
 table.styleNumber                  #2866
-table.title                        #2866
 tabular.height                     #2866
 tabular.styleNumber                #2866
 tabular.width                      #2866

@@ -519,3 +519,18 @@ fn a_component_a_cell_chooses_reads_as_its_value() {
     assert_eq!(doc.rendered_text(p), "c!");
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A repeat over a collect of inputs (`<repeat for="$c">`): each
+/// iteration's stand-in reads its input's props through the collect, where
+/// the walk names no one element, and holds a text prop (a `label`) as a
+/// text, as its type declares (CORE-REQUESTS row 25).
+#[test]
+fn a_repeat_over_a_collect_of_inputs_holds_their_texts_as_texts() {
+    let doc = load(
+        r#"<repeatForSequence length="2" valueName="i" name="r"><mathInput name="v" prefill="$i"/></repeatForSequence>
+           <setup><collect from="$r" componentType="mathInput" name="c"/></setup>
+           <repeat for="$c" valueName="input" name="q"><math>$input.value</math></repeat>"#,
+    )
+    .unwrap();
+    assert_eq!(reference::check(&doc), None);
+}

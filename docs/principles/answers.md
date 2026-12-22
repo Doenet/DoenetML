@@ -2334,8 +2334,8 @@ expectedFailures:
         fails:
             - "after the load: renders mi: it is drawn as a mathInput, which has no description"
     cells:
-        ref: "#4134"
-        reason: "no description is sent; and the answer's goes to no input (#4249)"
+        ref: "#4249"
+        reason: "the answer's description goes to no input"
         fails:
             - "after the load: renders mi: it is drawn as a mathInput, which has no description"
 ```
@@ -2484,7 +2484,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list award adds a plain input, or is cells-unsupported"
+        reason: "a list award adds a plain input, or is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unknown-prop at "$P.xs'
@@ -2593,7 +2593,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list entered in a plain input gets no info, or the answer is cells-unsupported"
+        reason: "a list entered in a plain input gets no info, or the answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"a6\"><select type=\"math\'
@@ -2626,7 +2626,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <select> in an answer is cells-unsupported"
+        reason: "a <select> in an answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"a\" unorderedCompare><'
@@ -2675,7 +2675,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a select, group or conditional content is cells-no-default-prop"
+        reason: "a bare reference to a select, group or conditional content is cells-no-default-prop; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'

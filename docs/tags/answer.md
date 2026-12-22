@@ -5004,10 +5004,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming an input in a case is refused"
+        reason: "an input in a case that considerAsResponses names is recorded as a value, which currentResponses does not reach by its name"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"m1\"/><'
             - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
             - "after step 1 (setBoolean): shows"
             - "after step 2 (typeMath): shows"
@@ -5036,10 +5035,9 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3680"
-        reason: "a blank text response shows empty, not a blank, and a matrix response is read back after a reload as a tuple"
+        reason: "a blank text response shows empty, not a blank"
         fails:
             - "after the load: shows"
-            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
@@ -5692,14 +5690,6 @@ expectedFailures:
         reason: "a number made from the blank current response is NaN, not a blank (VALUES-2.3)"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2991"
-        reason: "displayDigitsForResponses is refused; a math made from a response shows a math's default digits"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"s\" displayDigitsForResponses='
-            - "after step 2 (typeMath): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ### answer.extend-copy: an `extend` of an answer shares its submission; a `copy` is an answer of its own

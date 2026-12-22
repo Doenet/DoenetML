@@ -702,6 +702,9 @@ impl<'a> Planning<'a> {
         // last submitted is not blank: a math, an expression; a text, one
         // not all white space; anything else, a submit (ADR 0098).
         let hand = self.rd.hand_graded(el)?;
+        // Its responses, read from it, show the digits it asks (#2991):
+        // read where the document shows them (`Document::display_settings`).
+        self.rd.dast.attr(el, "displayDigitsForResponses");
         let credit = if hand { Source::constant(0.0) } else { credit };
         let responded = match kind {
             Kind::Math => {
@@ -2528,11 +2531,13 @@ impl<'a> Planning<'a> {
                     .into(),
             )
         };
-        let values: Vec<(TemplateId, ElemId, Option<RefProp>)> = self
+        // A value's response, as outlining keyed it: an entry of a list
+        // (`$tl[2]`) by its path (#3679).
+        let values: Vec<ValueKey> = self
             .rd
             .value_responses_of(t, answer_e)
             .iter()
-            .filter_map(|&(p, _)| self.rd.value_target(&self.ar, t, p))
+            .filter_map(|&(p, _)| self.rd.value_key(&self.ar, t, p))
             .collect();
         let node = self.rd.owned_row(t, answer_e, k).node;
         for &n in d.children(node) {
@@ -2545,7 +2550,7 @@ impl<'a> Planning<'a> {
                     let value = named.is_none()
                         && self
                             .rd
-                            .value_target(&self.ar, t, p)
+                            .value_key(&self.ar, t, p)
                             .is_some_and(|v| values.contains(&v));
                     // An input in an iteration of a `<repeat>` in the
                     // answer, a response per iteration (ANSWERS-1.2).
