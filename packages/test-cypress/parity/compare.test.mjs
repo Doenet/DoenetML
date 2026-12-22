@@ -141,3 +141,19 @@ test("a choice's own label is not an input's label", () => {
         [],
     );
 });
+
+test("a label its host draws in the prototype is the label's", () => {
+    // a choiceInput's label: the JS viewer's `label` renderer draws the
+    // span, the prototype's choiceInput draws the same span
+    const rows = (comp) => [
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["choiceInput", "div", "", 0, 1, {}],
+        [comp, "span", "Pick one", 1, 2, {}],
+        ["choiceInput", "ul", "", 1, 2, {}],
+    ];
+    const { dom } = compareRenders(
+        render(rows("label")),
+        render(rows("choiceInput")),
+    );
+    assert.deepEqual(dom, []);
+});
