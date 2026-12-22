@@ -52,7 +52,11 @@ component! {
         // Its credit, but a hand-graded answer's 1 once answered: what a
         // `<cascade>` reads of it as a step (ADR 0062).
         creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
-        weight: attr(1.0),
+        // The weight it carries (ANSWERS-1.5, #3703): the weight written
+        // while what it holds weighs anything, else 0, and 0 when it does
+        // not aggregate.
+        weight: aggregate(CarriedWeight, ScoredItems),
+        weightWritten: by_planner { private },
         aggregateScores: by_planner,
         number: aggregate(Count, SectionsThrough) { rendered },
         // Its own place among its siblings, `number`, as the current core
@@ -348,7 +352,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         // A section that does not aggregate carries no weight: its answers
         // count on their own (ANSWERS-1.5).
-        weight: if aggregate {
+        weightWritten: if aggregate {
             attrs.weight.unwrap_or(Source::given(1.0)).into()
         } else {
             Wire::constant(0.0)
