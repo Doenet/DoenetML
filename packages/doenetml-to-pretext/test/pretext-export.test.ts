@@ -1069,10 +1069,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "an input inside math is exported as text, not as a fillin or its value",
-    )("an input with a value inside an <m> exports the value", async () => {
+    it("an input with a value inside an <m> exports the value", async () => {
         source = `<p><m>x = <textInput prefill="y^2" /> + 3</m></p>`;
         const exported = await coreRunner.processToFlatDastAsFragment(source);
         expect(exported).toContain(`<m>x = y^2 + 3</m>`);
