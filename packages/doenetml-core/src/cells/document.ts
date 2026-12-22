@@ -892,24 +892,42 @@ export class CellsDocument implements DoenetDocument {
 
     getAnswers(): DocumentAnswer[] {
         const bridge = this._loaded();
-        const nodes = this._dast ? dastNodes(this._dast) : [];
-        return bridge.answers().flatMap((c) => {
+        const answers = bridge.answers();
+        // Where each answer is, and its path, are the build's: kept until
+        // a rebuild makes the answers anew, so a state report's read of
+        // the answers' credit does not walk the source each time.
+        if (this._answerPlaces?.answers !== answers) {
+            const nodes = this._dast ? dastNodes(this._dast) : [];
+            const places = new Map<number, { path?: string; position?: any }>();
+            for (const c of answers) {
+                const path = pathOfRootName(bridge.rootName(c));
+                const reaches =
+                    path !== undefined &&
+                    bridge.core.resolve_root_path(path) === c;
+                const position = (nodes[bridge.table.node(c)] as any)
+                    ?.position;
+                places.set(c, {
+                    ...(reaches ? { path } : {}),
+                    ...(position ? { position } : {}),
+                });
+            }
+            this._answerPlaces = { answers, places };
+        }
+        const { places } = this._answerPlaces;
+        return answers.flatMap((c) => {
             const answer = this._answer(bridge, c);
             if (!answer) return [];
             const { maxNumAttempts, numAttemptsLeft, ...rest } = answer;
-            const path = pathOfRootName(answer.rootName);
-            const reaches =
-                path !== undefined && bridge.core.resolve_root_path(path) === c;
-            const position = (nodes[bridge.table.node(c)] as any)?.position;
-            return [
-                {
-                    ...rest,
-                    ...(reaches ? { path } : {}),
-                    ...(position ? { position } : {}),
-                },
-            ];
+            return [{ ...rest, ...places.get(c) }];
         });
     }
+
+    /** The build's answers' paths and positions (`getAnswers`), by the
+     * answers they are of. */
+    _answerPlaces?: {
+        answers: number[];
+        places: Map<number, { path?: string; position?: any }>;
+    };
 
     getDocumentCredit(): DocumentCredit {
         const bridge = this._loaded();
