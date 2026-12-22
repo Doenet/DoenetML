@@ -5,4 +5,4 @@ a request writes the asked value, and 0 for a negative one: cells 19 · essentia
 a request through a reference writes its source: cells 19 · essential 5 · constant 10 · instrs 4 · components 5
 a copy shares its value: cells 8 · essential 0 · constant 8 · instrs 0 · components 4
 over a constant it evaluates; over a number literal it stays numeric: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
-a math reading it over an expression reads its expression: cells 23 · essential 5 · constant 10 · instrs 8 · components 5
+a math reading it over an expression reads its expression: cells 24 · essential 5 · constant 11 · instrs 8 · components 5

@@ -2661,6 +2661,11 @@ impl SourceReader<'_> {
                 .get(&(t, e))
                 .map_or(&[], Vec::as_slice);
             return match (made, values) {
+                // Its responses not yet made: an extend naming it is
+                // planned again once they are.
+                ([], []) if !self.settled.answers_outlined => {
+                    Err(Error::NoResponse(display.to_string()))
+                }
                 ([], []) => self
                     .own_choice_text(t, e, submitted)
                     .map_or_else(|| prop_of(e), Ok),

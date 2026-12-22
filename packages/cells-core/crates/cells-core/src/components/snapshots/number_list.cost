@@ -4,7 +4,7 @@ a piece that is no number is the missing value: cells 12 · essential 0 · const
 an entry by a literal, past the end, between two, and by a cell: cells 15 · essential 1 · constant 13 · instrs 1 · components 12
 a write through an entry lands on the list's own text piece: cells 23 · essential 5 · constant 15 · instrs 3 · components 7
 a reference is an entry, and a write through it goes to its source: cells 23 · essential 5 · constant 15 · instrs 3 · components 8
-a list of one reads as its entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
+a list of one reads as its entry: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 a bare copy has the referent's entries: cells 16 · essential 0 · constant 16 · instrs 0 · components 10
 a piece that is math reads as the number it is: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 an element child is an entry: cells 16 · essential 0 · constant 16 · instrs 0 · components 7

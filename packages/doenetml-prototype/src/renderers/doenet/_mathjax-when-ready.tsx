@@ -10,7 +10,7 @@ const started = new WeakSet<object>();
 /** The parts of a started MathJax 3/4 an `immediate` typeset uses. */
 type StartedMathJax = {
     typeset(nodes: HTMLElement[]): void;
-    typesetPromise(nodes: HTMLElement[]): Promise<void>;
+    typesetPromise(nodes: HTMLElement[]): Promise<unknown>;
     typesetClear(nodes: HTMLElement[]): void;
 };
 
@@ -111,11 +111,98 @@ export function MathJaxWhenReady({
             </ImmediateMath>
         );
     }
+    if (mathJax) {
+        return (
+            <AsyncMath mathJax={mathJax} onTypeset={onTypeset}>
+                {children}
+            </AsyncMath>
+        );
+    }
     return (
         <MathJax inline dynamic onTypeset={onTypeset}>
             {children}
         </MathJax>
     );
+}
+
+/** The math each MathJax is to typeset once this task's work is done. */
+type Batch = { elements: Set<HTMLElement>; done: Promise<unknown> };
+const batches = new WeakMap<StartedMathJax, Batch>();
+
+/**
+ * Typeset `element` with the other math drawn in the same task, in one
+ * `typesetPromise` once the task's work is done: all the math a render
+ * changes, whose layout effects run together. MathJax runs its typesets one
+ * after another, each waiting for the last one's speech, so math typeset
+ * one call each, as `<MathJax>` does, was drawn and read out one
+ * expression at a time.
+ */
+function typesetSoon(
+    mathJax: StartedMathJax,
+    element: HTMLElement,
+): Promise<unknown> {
+    let batch = batches.get(mathJax);
+    if (!batch) {
+        const elements = new Set<HTMLElement>();
+        const done = new Promise<unknown>((resolve) =>
+            queueMicrotask(() => {
+                batches.delete(mathJax);
+                resolve(mathJax.typesetPromise([...elements]));
+            }),
+        );
+        batch = { elements, done };
+        batches.set(mathJax, batch);
+    }
+    batch.elements.add(element);
+    return batch.done;
+}
+
+/**
+ * The math typeset asynchronously each time it changes, as `<MathJax
+ * inline dynamic>` does, but in a span whose content is MathJax's alone.
+ * The library lets React replace the span's text with the new LaTeX, and
+ * then clears MathJax's record of what is in the span. But the old record
+ * names the text node React took away, so it is never cleared: MathJax's
+ * list of math grew by one item, and kept its detached output, with each
+ * change. Here the record is cleared while the old output is still in the
+ * span, as `DoenetViewer`'s `DynamicMath` clears its buffer.
+ */
+function AsyncMath({
+    children,
+    mathJax,
+    onTypeset,
+}: {
+    children: string;
+    mathJax: StartedMathJax;
+    onTypeset?: () => void;
+}) {
+    const ref = React.useRef<HTMLSpanElement>(null);
+    const onTypesetRef = React.useRef(onTypeset);
+    onTypesetRef.current = onTypeset;
+    React.useLayoutEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+        let live = true;
+        mathJax.typesetClear([element]);
+        element.textContent = children;
+        typesetSoon(mathJax, element)
+            .then(() => {
+                if (live) onTypesetRef.current?.();
+            })
+            .catch((err) =>
+                console.error("MathJax could not typeset", children, err),
+            );
+        return () => {
+            live = false;
+        };
+    }, [children, mathJax]);
+    React.useLayoutEffect(() => {
+        const element = ref.current;
+        return () => {
+            if (element) mathJax.typesetClear([element]);
+        };
+    }, [mathJax]);
+    return <span ref={ref} style={{ display: "inline" }} />;
 }
 
 /**
