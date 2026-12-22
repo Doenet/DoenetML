@@ -24,6 +24,9 @@
  * core with no saved state, from the case's DoenetML or the one the step
  * gives. A wait moves the core's own clock (`advanceTime`), so an animation
  * steps by the times the case gives and not by how long the test takes.
+ * A reader's style overrides are the host's: each core is created with
+ * those the case gives, or the last a `setStyleOverrides` step set
+ * (`styleOverrides`), and that step is the core's `setStyleOverrides`.
  *
  * On the cells core, each variant ends with a save and reload round trip
  * (`roundTrip`, exit criterion 4): the state saved after the last step,
@@ -35,6 +38,8 @@
 import type {
     HeadlessAction,
     HeadlessCore,
+    HeadlessCoreFactory,
+    HeadlessCoreOptions,
     HeadlessFlatDast,
 } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
@@ -67,6 +72,7 @@ import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
 import type {
     Case,
+    CaseStyleOverrides,
     DragPart,
     ExpectedAccessibility,
     ExpectedDiagnostic,
@@ -80,11 +86,14 @@ import type {
  * example. */
 export type RunnableCase = Pick<
     Case,
-    "doenetML" | "expect" | "steps" | "variants" | "flags"
+    "doenetML" | "expect" | "steps" | "variants" | "flags" | "styleOverrides"
 >;
 
 /** A step that acts on one component, which it names. */
-type ComponentStep = Exclude<Step, { do: "reload" | "load" | "wait" }>;
+type ComponentStep = Exclude<
+    Step,
+    { do: "reload" | "load" | "wait" | "setStyleOverrides" }
+>;
 
 // ---- The cores ---------------------------------------------------------------
 
@@ -1304,6 +1313,43 @@ export async function wait(
     await core.advanceTime(ms);
 }
 
+/** A new core of `coreName`, made by `made` with `options`, drawn with the
+ * reader's style overrides `styleOverrides`, the host's, when there are
+ * any. A core that doesn't draw them (`capabilities.styleOverrides`) is
+ * let go, and this throws: a case with them can't run on it. */
+export async function createCore(
+    made: HeadlessCoreFactory,
+    coreName: CoreName,
+    options: HeadlessCoreOptions,
+    styleOverrides: CaseStyleOverrides | null | undefined,
+): Promise<HeadlessCore> {
+    const core = await made.create(
+        styleOverrides ? { ...options, styleOverrides } : options,
+    );
+    if (styleOverrides && !core.capabilities.styleOverrides) {
+        await core.terminate();
+        throw Error(
+            `the ${coreName} core takes no reader's style overrides, so a case can't load with them`,
+        );
+    }
+    return core;
+}
+
+/** Give `core` the reader's style overrides `styleOverrides` (`null`
+ * clears them), as a host gives a viewer new ones. */
+export async function setStyleOverrides(
+    core: HeadlessCore,
+    coreName: CoreName,
+    styleOverrides: CaseStyleOverrides | null,
+): Promise<void> {
+    if (!core.capabilities.styleOverrides || !core.setStyleOverrides) {
+        throw Error(
+            `the ${coreName} core takes no reader's style overrides, so a case can't change them`,
+        );
+    }
+    await core.setStyleOverrides(styleOverrides);
+}
+
 /** Leave each input named in `edited`, one with an edit typed and not
  * entered, as a renderer does: its `updateValue`, with nothing typed. An
  * input that doesn't resolve now (one withheld) can't be left, and is
@@ -1379,15 +1425,23 @@ export async function runCase(
         let injected: InjectedSource;
         // The variant loaded now: the case's, or a `load` step's.
         let current = variant;
+        // The reader's style overrides the host gives now: the case's, or
+        // the last a `setStyleOverrides` step set.
+        let overrides: CaseStyleOverrides | null | undefined = c.styleOverrides;
         let core: HeadlessCore;
         try {
             injected = asWritten(doenetML);
-            core = await made.create({
-                doenetML,
-                variantIndex: variant,
-                flags: c.flags,
-                references: sites[segment],
-            });
+            core = await createCore(
+                made,
+                coreName,
+                {
+                    doenetML,
+                    variantIndex: variant,
+                    flags: c.flags,
+                    references: sites[segment],
+                },
+                overrides,
+            );
         } catch (e) {
             failures.push(`does not load${v}: ${e}`);
             continue;
@@ -1430,25 +1484,43 @@ export async function runCase(
                     if (step.do === "reload") {
                         const savedState = await core.serializeState();
                         await core.terminate();
-                        core = await made.create({
-                            doenetML,
-                            variantIndex: current,
-                            flags: c.flags,
-                            savedState,
-                            references: sites[segment],
-                        });
+                        core = await createCore(
+                            made,
+                            coreName,
+                            {
+                                doenetML,
+                                variantIndex: current,
+                                flags: c.flags,
+                                savedState,
+                                references: sites[segment],
+                            },
+                            overrides,
+                        );
                     } else if (step.do === "load") {
                         await core.terminate();
                         doenetML = step.doenetML ?? c.doenetML;
                         injected = asWritten(doenetML);
-                        core = await made.create({
-                            doenetML,
-                            variantIndex: (current = step.variant ?? current),
-                            flags: c.flags,
-                            references: sites[++segment],
-                        });
+                        core = await createCore(
+                            made,
+                            coreName,
+                            {
+                                doenetML,
+                                variantIndex: (current =
+                                    step.variant ?? current),
+                                flags: c.flags,
+                                references: sites[++segment],
+                            },
+                            overrides,
+                        );
                     } else if (step.do === "wait") {
                         await wait(core, coreName, step.ms);
+                    } else if (step.do === "setStyleOverrides") {
+                        await setStyleOverrides(
+                            core,
+                            coreName,
+                            step.styleOverrides,
+                        );
+                        overrides = step.styleOverrides;
                     } else {
                         await takeStep(
                             core,
@@ -1488,13 +1560,18 @@ export async function runCase(
                             ? savedState
                             : await core.serializeState();
                     await core.terminate();
-                    core = await made.create({
-                        doenetML,
-                        variantIndex: current,
-                        flags: c.flags,
-                        savedState,
-                        references: sites[segment],
-                    });
+                    core = await createCore(
+                        made,
+                        coreName,
+                        {
+                            doenetML,
+                            variantIndex: current,
+                            flags: c.flags,
+                            savedState,
+                            references: sites[segment],
+                        },
+                        overrides,
+                    );
                     failures.push(
                         ...entered.map((e) => `${when}: ${e}`),
                         ...(await roundTrip(core, before, expected, when)),
