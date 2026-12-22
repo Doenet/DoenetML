@@ -634,6 +634,10 @@
                     "issue": 2991
                 },
                 {
+                    "diff": "style:division:background-color",
+                    "issue": 3350
+                },
+                {
                     "diff": "style:division:display",
                     "issue": 3960
                 },

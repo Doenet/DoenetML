@@ -353,10 +353,12 @@ scalar_ops! {
         drops,
         range: Range::UNIT,
     }
-    /// Equal within a relative error of `EQ_TOL`.
+    /// Equal within a relative error of `EQ_TOL`; an infinity equals only
+    /// itself (the error scaled by it would take in every number).
     Eq(a, b) {
         missing: reads,
-        eval: bit(a == b || (a - b).abs() <= EQ_TOL * a.abs().max(b.abs())),
+        eval: bit(a == b
+            || (a.is_finite() && b.is_finite() && (a - b).abs() <= EQ_TOL * a.abs().max(b.abs()))),
         drops,
         range: Range::UNIT,
     }

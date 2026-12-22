@@ -1,9 +1,4 @@
 {
-    "reference/polyline.mdx#19b4a864c2": {
-        "ref": "#3320",
-        "reason": "verticesDraggable reads as a number, 1 or 0",
-        "fails": ["after the load: shows"]
-    },
     "reference/polyline.mdx#1e65e574bc": {
         "ref": "#3447",
         "reason": "vertices gives one coordinate, not points",
@@ -25,22 +20,6 @@
             "after the load: unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
             "after the load: unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
             "after step 1 (click): Error: the cells bridge has no renderer action polyline.polylineClicked"
-        ]
-    },
-    "reference/polyline.mdx#70429bfa70": {
-        "ref": "#3320",
-        "reason": "draggable reads as a number, 1 or 0",
-        "fails": ["after the load: shows"]
-    },
-    "reference/polyline.mdx#db224aa31c": {
-        "ref": "#2982",
-        "reason": "hide is unsupported on a polyline: an error box, and it is still drawn",
-        "fails": [
-            "after the load: unexpected error cells-unsupported-attribute at \"<polyline ",
-            "after step 1 (drag): unexpected error cells-unsupported-attribute at \"<polyline ",
-            "after step 2 (drag): unexpected error cells-unsupported-attribute at \"<polyline ",
-            "after step 3 (setBoolean): shows",
-            "after step 3 (setBoolean): unexpected error cells-unsupported-attribute at \"<polyline "
         ]
     }
 }

@@ -4,6 +4,7 @@ import * as Ariakit from "@ariakit/react";
 import { useAppSelector } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { useT } from "../../i18n";
+import { Element } from "../element";
 import "./_description.css";
 
 /**
@@ -78,4 +79,40 @@ export function DescriptionAsDetails({
             <div className="details-content">{children}</div>
         </details>
     );
+}
+
+/**
+ * The `<description>` the core names in `descriptionElementId`, as
+ * DoenetViewer draws an input's, an answer's or a graph's: behind an info
+ * button, in a popover (a block graph's in a disclosure under it), its content in `<id>-description-content`, which
+ * the control names in its `aria-details`. With none, nothing.
+ */
+export function useDescription(
+    props: { descriptionElementId?: number },
+    htmlId: string | undefined,
+    ancestors?: string,
+    /** As a disclosure under it, as DoenetViewer draws a block graph's. */
+    asDetails = false,
+): { descriptionId: string | undefined; description: React.ReactNode } {
+    const elementId = props.descriptionElementId;
+    if (elementId == null || htmlId == null) {
+        return { descriptionId: undefined, description: null };
+    }
+    const descriptionId = `${htmlId}-description-content`;
+    return {
+        descriptionId,
+        description: asDetails ? (
+            <DescriptionAsDetails>
+                <div id={descriptionId}>
+                    <Element id={elementId} ancestors={ancestors} />
+                </div>
+            </DescriptionAsDetails>
+        ) : (
+            <DescriptionPopover>
+                <div id={descriptionId}>
+                    <Element id={elementId} ancestors={ancestors} />
+                </div>
+            </DescriptionPopover>
+        ),
+    };
 }

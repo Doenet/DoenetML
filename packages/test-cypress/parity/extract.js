@@ -152,6 +152,11 @@ function extractDocument({ unwrapComposites = false } = {}) {
     function isCompositeSpan(el) {
         if (!unwrapComposites || el.tagName !== "SPAN") return false;
         if (el.attributes.length !== 1 || !el.id) return false;
+        // the JS viewer draws a label's own text as such a span too (an
+        // answer's label beside its check-work button), and the prototype
+        // draws the same span: inside a label it is the label's, not a
+        // composite's
+        if (el.parentElement?.closest("label")) return false;
         const f = fiberOf(el);
         return !!f && f.key === el.id;
     }

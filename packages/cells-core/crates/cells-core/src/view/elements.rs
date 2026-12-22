@@ -133,10 +133,14 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             props([("value", super::rest::diagram_rows(&r.text(c, "value")))])
                         }
                         Some(_) => super::math::electron_configuration(r, c),
-                        None => props([
-                            ("value", r.text(c, "value").into()),
-                            ("clickTarget", r.doc.click_target(c).into()),
-                        ]),
+                        None => {
+                            let mut out = props([
+                                ("value", r.text(c, "value").into()),
+                                ("clickTarget", r.doc.click_target(c).into()),
+                            ]);
+                            super::graph::insert_text_style(r, c, &mut out);
+                            out
+                        }
                     }),
                     name_of: Some(|doc, c, _| atom_prop_name(doc, c)),
                     no_children: true,
@@ -528,10 +532,19 @@ fn section_number(r: &mut Reader<'_>, c: CompIdx) -> String {
 }
 
 /// A division's heading level, which DoenetViewer draws as
-/// `h{level + 1}`: one deeper than its nearest sectioning ancestor's,
-/// else 1. An aside, objectives, proof or paragraphs too (aside.depth,
-/// #4149), where the current core fixes it at 3 or 4 (#4152).
+/// `h{level + 1}`: its written `level` when above zero, else one deeper
+/// than its nearest sectioning ancestor's, else 1. An aside, objectives,
+/// proof or paragraphs too (aside.depth, #4149), where the current core
+/// fixes it at 3 or 4 (#4152).
 fn division_level(r: &mut Reader<'_>, c: CompIdx) -> usize {
+    if let Some(level) = r
+        .doc
+        .attr_through(c, "level")
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .filter(|v| *v > 0.0)
+    {
+        return level.round() as usize;
+    }
     let mut p = r.doc.parent(c);
     while let Some(at) = p {
         if division_kind(r, at).is_some() {
@@ -608,12 +621,14 @@ fn division_props(
     boxed: bool,
 ) -> Props {
     let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
+    let level = division_level(r, c);
     let mut out = props([
         ("title", title.map_or(Value::Null, Value::from)),
         ("titlePrefix", "".into()),
         ("containerTag", container_tag(division_type).into()),
         ("codeNumber", number.into()),
-        ("divisionDepth", division_level(r, c).into()),
+        ("divisionDepth", level.into()),
+        ("level", level.into()),
         ("divisionType", division_type.into()),
         (
             "xrefLabel",
@@ -627,10 +642,31 @@ fn division_props(
     ]);
     open_state(r, c, &mut out);
     out.insert("boxed".into(), boxed.into());
+    list_item_division(r.doc, c, &mut out);
     if boxed || out.get("collapsible") == Some(&Value::Bool(true)) {
         title_colors(r, c, &mut out);
     }
     out
+}
+
+/// Whether a division is drawn as a list item (a `<problems>`' problem,
+/// a `<part>`) and how its number hangs: beside its lead in a grid when
+/// an untitled, unboxed, uncollapsible item is led by something
+/// (`useListItemGridLayout`), the lead's top margin dropped when it is a
+/// component (`firstVisibleChildAdjustedForListItem`), and where the
+/// number lines up with it (`firstChildListItemAlignment`).
+fn list_item_division(doc: &Document, c: CompIdx, out: &mut Props) {
+    let lead = doc.first_visible_child(c);
+    out.insert("isListItem".into(), doc.is_list_item(c).into());
+    out.insert("useListItemGridLayout".into(), lead.is_some().into());
+    out.insert(
+        "firstVisibleChildAdjustedForListItem".into(),
+        matches!(lead, Some(crate::LeadChild::Component(_))).into(),
+    );
+    out.insert(
+        "firstChildListItemAlignment".into(),
+        doc.first_child_list_item_alignment(c).into(),
+    );
 }
 
 /// The element `DoenetViewer` draws a division of type `division_type`

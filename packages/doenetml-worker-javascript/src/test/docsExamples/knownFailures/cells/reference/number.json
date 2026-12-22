@@ -1,8 +1,4 @@
 {
-    "reference/number.mdx#2d980d1afb": {
-        "ref": "#2987",
-        "reason": "cells-unsupported-attribute: attribute 'valueOnNaN' is not supported on <number> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/number.mdx#3aef004efc": {
         "ref": "#2987",
         "reason": "cells-unknown-prop: component 'n1' has no prop 'latex'"

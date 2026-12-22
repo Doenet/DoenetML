@@ -438,8 +438,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#2927",
-        "the prototype draws no description",
+        "#3352",
+        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
         "with description, math",
         () => {
             loadPrototype(`
@@ -484,8 +484,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#2927",
-        "the prototype draws no description",
+        "#3352",
+        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
         "with description, text",
         () => {
             loadPrototype(`
@@ -524,8 +524,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#2927",
-        "the prototype draws no description",
+        "#3352",
+        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
         "with description, boolean",
         () => {
             loadPrototype(`
@@ -565,8 +565,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#2927",
-        "the prototype draws no description",
+        "#3352",
+        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
         "with description, choices",
         () => {
             loadPrototype(`
@@ -607,8 +607,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#2927",
-        "the prototype draws no description",
+        "#3352",
+        "the input an answer makes is named `<answer>:1`, so the spec's `#${ariaDetailsId}` is no valid selector",
         "with description, choices, inline",
         () => {
             loadPrototype(`
@@ -648,12 +648,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the prototype draws no description",
-        "with description, full answer button",
-        () => {
-            loadPrototype(`
+    it("with description, full answer button", () => {
+        loadPrototype(`
     <answer name="ans" inline>
         <shortDescription>Click something</shortDescription>
         <award><when>true</when></award>
@@ -664,30 +660,27 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
     `);
 
-            cy.get("#ans [data-test='Description Button']").should(
-                "be.visible",
-            );
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-            cy.get("#ans [data-test='Details Associated")
-                .should("have.attr", "aria-details")
-                .then((ariaDetailsId) => {
-                    cy.get(`#${ariaDetailsId}`).should(
-                        "contain.text",
-                        "Click when you like.",
-                    );
-                });
+        cy.get("#ans [data-test='Description Button']").should("be.visible");
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+        cy.get("#ans [data-test='Details Associated")
+            .should("have.attr", "aria-details")
+            .then((ariaDetailsId) => {
+                cy.get(`#${ariaDetailsId}`).should(
+                    "contain.text",
+                    "Click when you like.",
+                );
+            });
 
-            cy.get("#ans [data-test='Description Button']").click();
+        cy.get("#ans [data-test='Description Button']").click();
 
-            cy.get("#ans [data-test='Description']").should(
-                "contain.text",
-                "Click when you like.",
-            );
+        cy.get("#ans [data-test='Description']").should(
+            "contain.text",
+            "Click when you like.",
+        );
 
-            cy.get("#ans_button").focus();
-            cy.get("#ans [data-test='Description']").should("not.be.visible");
-        },
-    );
+        cy.get("#ans_button").focus();
+        cy.get("#ans [data-test='Description']").should("not.be.visible");
+    });
 
     it("without description, full answer button", () => {
         loadPrototype(`
