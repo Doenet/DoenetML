@@ -141,14 +141,6 @@ expect:
     references:
         - { ref: $t.tableName, value: Table 1 }
         - { ref: $u.tableName, value: Table 2 }
-expectedFailures:
-    cells:
-        ref: "#4028"
-        reason: "number with no value is refused as a number, an error at the attribute; a table has no tableName property (#3001)"
-        fails:
-            - "after the load: $t.tableName is"
-            - "after the load: $u.tableName is"
-            - 'after the load: unexpected error cells-bad-attribute-value at "number"'
 ```
 
 ```yaml case
@@ -171,10 +163,11 @@ expectedFailures:
             - 'after the load: no error at "number=\"maybe\""'
     cells:
         ref: "#4028"
-        reason: "a table has no tableName property (#3001)"
+        reason: "silent; maybe is read as false, so t is unnumbered"
         fails:
             - "after the load: $t.tableName is"
             - "after the load: $u.tableName is"
+            - 'after the load: no error at "number=\"maybe\""'
 ```
 
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept
@@ -312,8 +305,8 @@ steps:
               - { ref: $c.hAlign, value: center }
 expectedFailures:
     cells:
-        ref: "#4032, #4023"
-        reason: "a reference in a layout attribute is cells-banned, and the cell an error box; a cell has no hAlign property"
+        ref: "#4032"
+        reason: "a reference in a layout attribute is cells-banned, and the cell an error box with no hAlign"
         fails:
             - "after the load: shows"
             - "after the load: $c.hAlign is"

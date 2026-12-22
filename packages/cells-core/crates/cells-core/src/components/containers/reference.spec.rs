@@ -59,4 +59,11 @@ spec! {
         expect { "r.linkText" = "???" }
         diagnostics["cells-ref-no-text"]
     }
+
+    case "a ref to a titled section whose heading shows its name and number shows them" {
+        doenet r#"<section/><section name="s" includeAutoName includeAutoNumber><title>Intro</title></section>
+                  <section name="u" includeAutoName><title>Other</title></section>
+                  <ref name="r" to="$s"/><ref name="q" to="$u"/>"#;
+        expect { "r.linkText" = "Section 2", "q.linkText" = "Other" }
+    }
 }

@@ -269,7 +269,7 @@ const PRESENTATION: [&str; 3] = [
 
 /// A paragraph, block or list's own: its scoring and check work.
 macro_rules! scored_container {
-    ($(#[$doc:meta])* $module:ident: { $($rows:tt)* } $({ $($props:tt)* })?) => {
+    ($(#[$doc:meta])* $module:ident: { $($rows:tt)* } $({ $($props:tt)* })? $(text: $text:ident)?) => {
         pub(crate) mod $module {
             use super::*;
 
@@ -349,7 +349,9 @@ macro_rules! scored_container {
                 );
                 let aggregate = aggregates(ctx.component_type().tag(), attrs.aggregateScores, false, w.literal)?;
                 warn_unused_weight(ctx, aggregate);
+                $(let text = super::$text(ctx, &mut wiring)?;)?
                 wiring.set_planned(Planned {
+                    $(text: { let _ = stringify!($text); text },)?
                     // One that does not aggregate carries no weight.
                     weightWritten: if aggregate {
                         attrs.weight.map_or(Wire::constant(1.0), Wire::from)
@@ -383,7 +385,9 @@ scored_container! {
         "p" => .list_item(ListItemRole::Baseline),
     } {
         hide: display,
-    }
+        // Its content's text, as it shows (#3837).
+        text: by_planner { text, derived },
+    } text: rendered_text
 }
 
 /// What a renderer reads of a list: its marker, its level (which marker
@@ -412,11 +416,44 @@ scored_container! {
         /// `<ol>`: an `<ul>` whose items are numbered, which is the
         /// renderer's.
         "ol" => .presentation(&LIST_PRESENTATION),
+    } {
+        hide: display,
+    }
+}
+
+scored_container! {
+    /// `<li>`: an item of its list (ADR 0084), which may hold section-wide
+    /// check work (ADR 0097). Its `hide` is planned as a `<p>`'s.
+    list_item: {
         /// `<li>`: an item of its list (ADR 0084).
         "li" => .list_item(ListItemRole::Item),
     } {
         hide: display,
+        // Its content's text, as it shows (#3837).
+        text: by_planner { text, derived },
+    } text: rendered_text
+}
+
+/// A `<p>`'s or an `<li>`'s `text`: its content as it shows in text
+/// (#3837), absent where only a build knows it (a choice or an input
+/// among its content, a `hide` that is a reference), with a warning where
+/// the document reads it.
+fn rendered_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Result<Wire> {
+    // Not read: not made (ADR 0127), nor warned about.
+    if !ctx.reads_prop("text") {
+        return Ok(Wire::absent());
     }
+    if let Some(text) = ctx.rendered_text(wiring)? {
+        return Ok(Wire::from(text));
+    }
+    let tag = ctx.component_type().tag();
+    ctx.warn(
+        "cells-unsupported",
+        &format!(
+            "this <{tag}>'s text is not known: its content holds what only the document's build shows (a choice, an input, a list, or a hide that is a reference)"
+        ),
+    );
+    Ok(Wire::absent())
 }
 
 #[cfg(all(test, feature = "testing"))]

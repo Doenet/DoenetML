@@ -435,11 +435,9 @@ impl ComponentType {
             | Introduction
             | Conclusion
             | Statement
-            | Figure
             | Caption
             | Footnote
             | PostponeRenderContainer
-            | Table
             | SbsGroup
             | Latex
             | Pretext
@@ -847,6 +845,7 @@ impl ComponentType {
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
                 ("valueChanged", Is(Boolean)),
+                ("minComponentWidth", Is(Integer)),
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow => &[],
@@ -1164,6 +1163,17 @@ impl ComponentType {
                 ("numbered", Is(Boolean)),
                 ("equationNumber", Is(Integer)),
                 ("equationTag", Is(Text)),
+            ],
+            // Its place among the figures and tables as text, and its
+            // name, "Figure 2" (#3001); a table's title.
+            Figure => &[
+                ("figureEnumeration", Is(Text)),
+                ("figureName", Is(Text)),
+            ],
+            Table => &[
+                ("tableEnumeration", Is(Text)),
+                ("tableName", Is(Text)),
+                ("title", Is(Text)),
             ],
             // How many items it holds (LISTS-2.5): `numItems`, as COMMON.
             ItemList => &[],
