@@ -188,7 +188,15 @@ export type CorrectnessDescription =
     | InputDescription
     | ContainerDescription
     | DisclosureDescription
-    | DescribedDescription;
+    | DescribedDescription
+    | SliderDescription;
+
+/** A `<slider>` drawn outside a graph: only what it is named by, its short
+ * description (`./descriptions.ts`), `undefined` when none is sent. */
+export type SliderDescription = {
+    kind: "slider";
+    shortDescription?: string;
+};
 
 /** The fields a `renders` check may name for these, and in a `checkWork`. */
 export const CORRECTNESS_FIELDS = new Set([
@@ -604,6 +612,9 @@ export function describeCorrectness(
                 ? {}
                 : { description: descriptionOf(flatDast, element, textOf) }),
         };
+    }
+    if (element.name === "slider") {
+        return { kind: "slider", shortDescription: shortDescriptionOf(props) };
     }
     if (DESCRIBED.has(element.name)) {
         return {

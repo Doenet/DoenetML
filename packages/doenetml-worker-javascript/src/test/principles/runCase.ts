@@ -10,7 +10,8 @@
  * What a check reads is what `HeadlessCore` gives any caller: the flat DAST
  * a renderer would hold (`getFlatDast`, turned into `shows` by `./shows.ts`,
  * the same function for both cores), the diagnostics (`getDiagnostics`,
- * each marked by its source position), what one drawn component shows
+ * each marked by its source position; the accessibility ones only where a
+ * case asks, `accessibility`), what one drawn component shows
  * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
  * one component renders (`renders`: its element's props, described the
  * same way for every core, by `./graphics.ts` in a graph and for a graph
@@ -53,6 +54,7 @@ import {
     rendersDifferences,
 } from "./graphics";
 import {
+    accessibilityInSource,
     diagnosticsInSource,
     type InjectedSource,
     type ReferenceSite,
@@ -65,6 +67,7 @@ import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import type {
     Case,
     DragPart,
+    ExpectedAccessibility,
     ExpectedDiagnostic,
     Expectation,
     Step,
@@ -822,6 +825,29 @@ async function check(
         failures.push(
             `${when}: unexpected ${got.level} ${got.code} at ${JSON.stringify(got.marks)}: ${got.message}`,
         );
+    }
+    // Accessibility diagnostics only where the case asks: then every one,
+    // by its level and the text it marks (its code is a note).
+    if (expectation.accessibility !== undefined) {
+        const reported = await accessibilityInSource(core, doenetML, injected);
+        const notFound: ExpectedAccessibility[] = [];
+        for (const want of expectation.accessibility) {
+            const i = reported.findIndex(
+                (got) => got.level === want.level && got.marks === want.marks,
+            );
+            if (i === -1) notFound.push(want);
+            else reported.splice(i, 1);
+        }
+        for (const want of notFound) {
+            failures.push(
+                `${when}: no accessibility level ${want.level} at ${JSON.stringify(want.marks)}`,
+            );
+        }
+        for (const got of reported) {
+            failures.push(
+                `${when}: unexpected accessibility level ${got.level} ${got.code} at ${JSON.stringify(got.marks)}: ${got.message}`,
+            );
+        }
     }
     return failures;
 }

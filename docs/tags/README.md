@@ -87,6 +87,19 @@ case moves between a principle file and a tag spec mechanically. In short:
   steps already change something has its control. The control is named `free` where the case
   adds one for no other reason.
 
+- **Accessibility diagnostics only where asked.** A case's `diagnostics` leave out the `doenet-a…`
+  diagnostics. A case that checks them writes `accessibility`, a list of `{ level, marks }`: the
+  level the cores give (`1` for a component with no name, DIAGNOSTICS-2.10; `2` for an advisory),
+  and the opening tag's name it marks (`<graph`, `<textInput`) or `<shortDescription`. Written, it
+  must list every one the document reports; left out, they aren't checked
+  ([Checks](../principles/README.md#checks)):
+
+  ```yaml
+  expect:
+      accessibility:
+          - { level: 1, marks: "<graph", code: doenet-a0001 }
+  ```
+
 `steps` are a list, each with its own `expect`:
 
 ```yaml
@@ -244,6 +257,9 @@ renders:
     g: { shortDescription: A parabola, decorative: false }
     mx: { boxesNamed: true }
 ```
+
+A `<slider>` drawn outside a graph is described by its `shortDescription` alone, read as an
+input's is.
 
 An input's description also says how it is presented, each size as the CSS length its renderer
 draws it at: a `<textInput>`'s `expanded`, its `width` and, when it is expanded, its `height`
@@ -454,7 +470,10 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a step that focuses an input`: a focus and a blur of an input, which its `focused` reports.
 - `the "submitted" event`: the event a host receives when an answer, a pretzel or a container's
   check work is submitted, with its credit and attempts.
-- `accessibility diagnostics`: the `doenet-a…` diagnostics, which a case leaves out on both cores.
+- `accessibility diagnostics`: the `doenet-a…` diagnostics. A case checks them now with
+  `accessibility` (a component with no name, DIAGNOSTICS-2.10, and math in a short description,
+  `shortDescription.math`); the rows that still name this wait on what no spec states yet, a
+  boxed division's title color that is too faint to read (`<section>`), not on the format.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
 - `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
   only a `<point>` and the other objects it lists.

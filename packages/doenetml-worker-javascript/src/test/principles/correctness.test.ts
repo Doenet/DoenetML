@@ -534,6 +534,31 @@ describe("a container's check work and title", () => {
         expect(section({ boxed: false })).not.toHaveProperty("titleColor");
     });
 
+    it("describes a slider by its short description alone: sent, sent empty, or not sent", () => {
+        const slider = (props: Record<string, unknown>) =>
+            described(
+                dast([
+                    ["document", {}, [1]],
+                    ["slider", props],
+                ]),
+                1,
+            );
+        // The cells core sends one, empty when it reads none.
+        expect(slider({ shortDescription: "Speed", value: 1 })).toEqual({
+            kind: "slider",
+            shortDescription: "Speed",
+        });
+        expect(slider({ shortDescription: "", value: 1 })).toEqual({
+            kind: "slider",
+            shortDescription: "",
+        });
+        // The JavaScript core sends none: not sent.
+        expect(slider({ value: 1 })).toEqual({
+            kind: "slider",
+            shortDescription: undefined,
+        });
+    });
+
     it("describes none of what shows no correctness", () => {
         const d = dast([
             ["document", {}, [1]],
