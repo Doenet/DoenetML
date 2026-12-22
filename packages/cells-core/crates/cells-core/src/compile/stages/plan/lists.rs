@@ -127,6 +127,27 @@ impl<'a> Planning<'a> {
             return Splice::Value;
         };
         let ty = self.rd.referent_row(rt, x).component_type;
+        // A choice input's `choiceTexts` (or `choiceOrder`), one per
+        // choice: as many entries as the choices written in it, when
+        // nothing else (a repeat, a shuffle) gives it choices (#2995).
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && plan.entries.is_empty()
+            && matches!(rp.sel, PropSel::At(PropAt::Sequence(i))
+                if matches!(ty.response(), Some(crate::components::ResponseKind::Index(_)))
+                    && crate::components::ListShape::new(ty, None).sequence_is_full(i))
+        {
+            let kids = self.rd.elem_children(rt, x);
+            let choices = kids
+                .iter()
+                .filter(|&&k| self.rd.own_row(rt, k).component_type.tag() == "choice")
+                .count();
+            return if choices == kids.len() && choices > 0 {
+                Splice::Entries(choices)
+            } else {
+                Splice::Value
+            };
+        }
         if !is_value_list(ty, points) {
             return Splice::Value;
         }
