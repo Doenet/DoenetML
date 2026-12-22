@@ -392,6 +392,18 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a declared boolean written empty is true
+doenetML: <module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b=""/>
+expect: { shows: false true }
+expectedFailures:
+    js:
+        ref: "#2013"
+        reason: "a boolean written empty is false"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 name: a declared number left empty is read as not written, with a warning
 doenetML: <module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>
 expect:

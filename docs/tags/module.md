@@ -4,7 +4,8 @@ What a `<module>` does: it is a group of content written once and used again by 
 attributes of its own, declared in its `<moduleAttributes>`, that each copy may set. This is a tag
 spec ([README](README.md)): each statement has an id from what it says, `module.attributes`,
 `module.types` or `module.undeclared`, and under it the cases that check it, run on the JavaScript
-core and the cells core.
+core and the cells core. An input shows as its value in brackets (`[2]`), as do the module's own
+paragraphs in these cases, which print their attributes as `[$n $b]`.
 
 What a module shares with other tags is stated by the principles, and their cases are not repeated
 here:
@@ -12,7 +13,7 @@ here:
   is an error (PLACEMENT-1.3, COPIES-1.12);
 - a supplied value replaces the default's whole value and keeps the default's other attributes, a
   reference in a supplied value resolves where the copy is written, a boolean written with no value
-  is true, and each copy makes its own random choices where `copyWithState` keeps the source's
+  or empty is true, a number written empty is a warning, and each copy makes its own random choices where `copyWithState` keeps the source's
   (PLACEMENT-1.3);
 - a module attribute that names itself is an error (NAMES-1.5).
 
@@ -26,9 +27,11 @@ writes, and the declared default for the rest; one written in a `<setup>` shows 
 reference, and its source's value for the rest: the default, the value written on the definition,
 or, for a copy of a copy, the earlier copy's. A value given by a reference changes as what it names
 changes. Copies are independent of each other: an input in one copy is not the input in another.
-`$c.n` reads a copy's attribute `n`. A component declared with the name of one of `<module>`'s own
+`$c.n` reads a copy's attribute `n`, and `$c` shows the copy again, as a reference to any group
+does (REFERENCES-1.2, REFERENCES-1.3). A component declared with the name of one of `<module>`'s own
 attributes (`disabled`, `asList`, `isResponse`) is a warning at the declaration: the built-in
-attribute wins, and the declared component keeps its default whatever a copy writes.
+attribute wins, and the declared component keeps its default whatever a copy writes; the warning
+is given whether or not anything writes the name.
 
 ```yaml case
 name: a copy shows the defaults, or the values it sets
@@ -102,24 +105,65 @@ expectedFailures:
             - 'after the load: no warning at "<text name=\"isResponse\">d</text>"'
 ```
 
+```yaml case
+name: a declared built-in name is a warning even when nothing writes it
+doenetML: <module name="m"><moduleAttributes><boolean name="disabled">true</boolean></moduleAttributes><p>[$disabled]</p></module><module copy="$m"/>
+expect:
+    shows: "[true] [true]"
+    diagnostics:
+        - { level: warning, marks: <boolean name="disabled">true</boolean> }
+expectedFailures:
+    js:
+        ref: "#4256"
+        reason: "no warning when nothing writes the name"
+        fails:
+            - 'after the load: no warning at "<boolean name=\"disabled\">true</boolean>"'
+    cells:
+        ref: "#4226"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<boolean name=\"disabled\">true</boolean>"'
+```
+
+```yaml case
+name: a copy written in a setup is shown by a reference, and its attribute read
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module><module name="c" copy="$m" n="3"/></setup><p>{$c.n}</p>$c
+expect: { shows: "{3} [3]" }
+expectedFailures:
+    cells:
+        ref: "#4257"
+        reason: "a bare reference to a module is an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$c"'
+```
+
+```yaml case
+name: a copy inside a module passes its own attribute on
+doenetML: <setup><module name="inner"><moduleAttributes><number name="x">0</number></moduleAttributes><p>[$x]</p></module><module name="outer"><moduleAttributes><number name="u">1</number></moduleAttributes><p>[$u]</p><module copy="$inner" x="$u+1"/></module></setup><module copy="$outer" u="5"/>
+expect: { shows: "[5] [6]" }
+```
+
 ## Types
 
 ### module.types: a supplied value is read as the declared attribute's type
 
 **Statement.** A value a copy supplies is read as a built-in attribute of the declared component's
 type (PLACEMENT-1.3, ATTRIBUTES-1.1):
-- a `<boolean>` is `true` or `false`, written with no value `true` (PLACEMENT-1.3, which has the
-  case), or given by a reference;
-- a `<number>` is a number; text that isn't one is an error at the attribute, and the module is
-  made as if the attribute weren't written;
+- a `<boolean>` is `true` or `false`, written with no value or empty (`b=""`) `true` (PLACEMENT-1.3,
+  which has the cases), or given by a reference;
+- a `<number>` is a number, or an expression that reads as one (`n="$a+1"`); text that isn't one is
+  an error at the attribute, with an error box, and the module is made as if the attribute weren't
+  written (DIAGNOSTICS-2.8, DIAGNOSTICS-1.2); written empty (`n=""`) it is read as not written, with
+  a warning at the attribute (PLACEMENT-1.3, which has the case);
+- a `<text>` is the text written, and written empty (`t=""`) is the empty text, with no diagnostic,
+  since an empty text is a value (VALUES-2.4);
 - a list, `<list>`, `<list type="number">` or the deprecated `<numberList>` (a warning where it is
   declared), is the list written, which replaces the default, and written empty is the empty list,
   with no diagnostic, since the module can't know whether its content has a use for one;
 - a `<label>` is the label's text.
 
-A `<number>` written empty (`n=""`) is read as not written, with a warning at the attribute
-(PLACEMENT-1.3, which has the case); what another single-valued type written empty, such as a
-`<text>`, gives is open.
+What a `<label>`, or another single-valued type, written empty gives is open.
 
 ```yaml case
 name: a boolean is as written, or from a reference
@@ -127,6 +171,27 @@ doenetML: <setup><module name="m"><moduleAttributes><boolean name="b">false</boo
 expect: { shows: "[false] [true] [false]" }
 steps:
     - { do: setBoolean, name: bi, value: true, expect: { shows: "[true] [true] [true]" } }
+```
+
+```yaml case
+name: a number may be an expression that reads as one, and follows its references
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module></setup><mathInput name="a" prefill="2"/><module copy="$m" n="$a+1"/>
+expect: { shows: "[2] [3]" }
+steps:
+    - { do: typeMath, name: a, value: "5", expect: { shows: "[5] [6]" } }
+```
+
+```yaml case
+name: a text written empty is the empty text
+doenetML: <setup><module name="m"><moduleAttributes><text name="t">d</text></moduleAttributes><p>[$t]</p></module></setup><module copy="$m" t=""/>
+expect: { shows: "[]" }
+expectedFailures:
+    cells:
+        ref: "#4214"
+        reason: "an error at the whole tag, with a box, and the default kept"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" t=\"\"/>"'
 ```
 
 ```yaml case
