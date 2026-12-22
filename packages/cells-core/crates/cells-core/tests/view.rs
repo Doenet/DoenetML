@@ -2280,3 +2280,25 @@ fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
     );
     assert_eq!(children("c"), [ci]);
 }
+
+/// A `<label for>` in a group, such as a shown `<conditionalContent>`, is
+/// written where the group stands, so it names its input there too (#2927).
+#[test]
+fn a_label_for_in_a_conditional_content_names_its_input() {
+    let doc = load(
+        r#"<booleanInput name="show" prefill="true"/>
+<conditionalContent condition="$show"><label name="l" for="$mi">Dynamic</label></conditionalContent>
+<p><mathInput name="mi"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let label = root
+        .elements
+        .values()
+        .find(|e| matches!(e, FlatDastElement::Element { name, .. } if name == "label"))
+        .expect("the label is drawn");
+    assert_eq!(
+        props(label).get("forTargetElementId"),
+        Some(&element_id(&root, &view, &doc, "mi").into())
+    );
+}
