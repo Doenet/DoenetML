@@ -56,7 +56,8 @@ export const look = {
         name: "",
         withLabel: false,
         ...stroke(LINE_COLOR),
-        strokeWidth: 1,
+        // As DoenetViewer's: JSXGraph's width, not lit on hover.
+        highlight: false,
         layer: LAYER_OFFSETS.line,
         fillColor: LINE_COLOR,
         fillOpacity: 0.2,

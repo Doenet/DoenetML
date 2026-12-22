@@ -95,7 +95,7 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node, htmlId }) => {
             refresh(angle);
         },
         style: ({ angle }) => ({
-            stroke: [angle],
+            strokeColorOnly: [angle],
             fill: [angle],
             filled: true,
         }),

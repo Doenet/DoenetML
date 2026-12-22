@@ -278,6 +278,14 @@ describe("a style drawn on a board", () => {
         expect(placeCircleIndicator([11, 11], 3, board)).toBeNull();
     });
 
+    test("an angle's arc takes its line color only", () => {
+        const arc = board.create("circle", [[0, 0], 1], { strokeWidth: 2 });
+        applyStyle({ strokeColorOnly: [arc] }, { selectedStyle: STYLE }, false);
+        expect(arc.getAttribute("strokeColor")).toBe("#1f5dff");
+        expect(arc.getAttribute("strokeWidth")).toBe(2);
+        expect(arc.getAttribute("dash")).toBe(0);
+    });
+
     test("draws drag handles clear but for the handle color under the pointer", () => {
         const end = board.create("point", [1, 1]);
         applyStyle({ handles: [end] }, { selectedStyle: STYLE }, false);

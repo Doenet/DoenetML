@@ -305,6 +305,9 @@ export type StyleTargets = {
     /** Stroked in its line style: a line, a segment, a circle's curve,
      * a shape's sides. */
     stroke?: JSG.GeometryElement[];
+    /** Stroked in its line color alone, keeping their own width, dash
+     * and opacity: an angle's arc, as `DoenetViewer`'s. */
+    strokeColorOnly?: JSG.GeometryElement[];
     /** Filled in its fill color: a circle, a polygon. */
     fill?: JSG.GeometryElement[];
     /** Whether it is filled now (its fill's opacity is its style's). */
@@ -351,6 +354,15 @@ export function applyStyle(
             "fill",
             fillAttributes(style, darkMode, targets.filled === true, o.board),
         );
+    }
+    const lineColor = strokeColor(style, darkMode);
+    if (lineColor !== undefined) {
+        for (const o of targets.strokeColorOnly ?? []) {
+            setAttributes(o, "stroke", {
+                strokeColor: lineColor,
+                highlightStrokeColor: lineColor,
+            });
+        }
     }
     for (const o of targets.handles ?? []) {
         setAttributes(o, "handle", handleAttributes(darkMode));
