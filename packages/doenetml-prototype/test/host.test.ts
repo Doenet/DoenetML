@@ -12,6 +12,7 @@
 import "../src/index";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+    listenForFlushState,
     reportScoreAndState,
     requestSolutionView,
     sendEvent,
@@ -48,6 +49,41 @@ describe("the prototype's host API", () => {
     let store: DoenetStore;
     beforeEach(() => {
         store = createDoenetStore({ host: HOST });
+    });
+
+    it("answers SPLICE.flushState once the worker has reported its state (#3996)", async () => {
+        const flushState = vi.fn(async () => true);
+        store.instance.worker = { flushState } as any;
+        const stop = listenForFlushState(store.instance);
+        const posted = postedMessages();
+        const ask = (origin: string) =>
+            window.dispatchEvent(
+                new MessageEvent("message", {
+                    data: { subject: "SPLICE.flushState", message_id: "m1" },
+                    origin,
+                }),
+            );
+
+        ask("https://elsewhere.example");
+        ask(window.location.origin);
+        await vi.waitFor(() => expect(posted.messages).toHaveLength(1));
+        expect(flushState).toHaveBeenCalledTimes(1);
+        expect(posted.messages[0]).toEqual({
+            subject: "SPLICE.flushState.response",
+            activity_id: "act",
+            doc_id: "doc",
+            message_id: "m1",
+            success: true,
+            hadState: true,
+        });
+
+        // No worker: nothing to report, and the host may go on.
+        store.instance.worker = undefined;
+        ask(window.location.origin);
+        await vi.waitFor(() => expect(posted.messages).toHaveLength(2));
+        expect(posted.messages[1].hadState).toBe(false);
+        stop();
+        posted.stop();
     });
 
     it("hands a report to reportScoreAndStateCallback, with the attempt's ids", () => {

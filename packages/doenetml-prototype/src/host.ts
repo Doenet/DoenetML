@@ -17,6 +17,7 @@ import type {
     ScoreAndStateReport,
 } from "@doenet/doenetml-worker";
 import type { DiagnosticRecord } from "@doenet/utils";
+import type { DoenetInstance } from "./state/instance";
 
 /** What `DoenetViewer`'s `reportScoreAndStateCallback` receives. */
 export type StateReport = {
@@ -146,4 +147,57 @@ export function requestSolutionView(
             component_idx: componentIdx,
         });
     });
+}
+
+/** Whether a message comes from this page or the page around it, as
+ * `DoenetViewer` takes its hosts' SPLICE messages. */
+function fromHostPage(e: MessageEvent): boolean {
+    if (e.origin === window.location.origin) return true;
+    try {
+        return e.origin === window.parent.location.origin;
+    } catch {
+        // The page around is of another origin, so the message is not.
+        return false;
+    }
+}
+
+/**
+ * Answer the host's `SPLICE.flushState` (#1440), as `DoenetViewer` does:
+ * the worker reports any state it holds back now, through the usual
+ * `reportScoreAndState`, and then `SPLICE.flushState.response` tells the
+ * host it may take the document away; `hadState` is whether a document
+ * was loaded. Listens until the returned function is called.
+ */
+export function listenForFlushState(instance: DoenetInstance): () => void {
+    const listener = (e: MessageEvent) => {
+        if (!fromHostPage(e) || e.data?.subject !== "SPLICE.flushState") {
+            return;
+        }
+        answerFlushState(instance, e.data.message_id).catch((err) =>
+            console.warn("Error while answering SPLICE.flushState", err),
+        );
+    };
+    window.addEventListener("message", listener);
+    return () => window.removeEventListener("message", listener);
+}
+
+async function answerFlushState(instance: DoenetInstance, messageId: unknown) {
+    const message: Record<string, unknown> = {
+        subject: "SPLICE.flushState.response",
+        activity_id: instance.host.activityId,
+        doc_id: instance.host.docId,
+        message_id: messageId,
+        success: true,
+        hadState: false,
+    };
+    const worker = instance.worker;
+    if (worker) {
+        try {
+            message.hadState = Boolean(await worker.flushState());
+        } catch (err) {
+            console.warn("Error while flushing the state", err);
+            message.success = false;
+        }
+    }
+    post(instance.host, message);
 }

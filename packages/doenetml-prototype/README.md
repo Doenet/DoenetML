@@ -52,7 +52,10 @@ the notes say otherwise. Everything else names the issue that tracks it.
 
 Events and requests to view a solution have no `DoenetViewer` prop: both go
 out as SPLICE messages (`SPLICE.sendEvent`, `SPLICE.requestSolutionView`),
-which the prototype posts as `DoenetViewer` does (`src/host.ts`).
+which the prototype posts as `DoenetViewer` does (`src/host.ts`). It
+answers a host's `SPLICE.flushState` as `DoenetViewer` does too: the state
+held back is reported, then `SPLICE.flushState.response` is posted (#3996).
+It does not answer `SPLICE.submitAllAnswers` or post `SPLICE.getState`.
 
 ## Renderers against DoenetViewer's
 
