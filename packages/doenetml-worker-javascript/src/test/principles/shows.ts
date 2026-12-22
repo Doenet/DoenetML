@@ -351,6 +351,24 @@ function renderer(flatDast: HeadlessFlatDast) {
                     .join("")
             );
         }
+        // A solution draws its content only while it is open
+        // (`solution.tsx`, in both viewers), though a core may still send
+        // it after a close.
+        if (el.name === "solution" && props.open !== true) return "";
+        // A collapsible division draws its content only while it is open
+        // (`section.tsx`; the prototype's `division.tsx`, a `<details>`):
+        // closed, only its title.
+        if (props.collapsible === true && props.open === false) {
+            const titleId =
+                typeof props.title === "number"
+                    ? props.title
+                    : typeof props.titleChildName === "number"
+                      ? props.titleChildName
+                      : null;
+            return titleId === null
+                ? ""
+                : render({ id: titleId, annotation: "original" });
+        }
         // A feedback's renderer draws its `feedbackText` before its children.
         if (el.name === "feedback" && typeof props.feedbackText === "string") {
             return props.feedbackText + el.children.map(render).join("");

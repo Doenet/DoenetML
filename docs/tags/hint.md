@@ -24,16 +24,23 @@ its heading.
 none, its content not shown. A reader's click opens it and shows its content; another click closes
 it. Each hint opens and closes on its own. A reload keeps it open or closed as the reader left it
 (SAVING-2.1). `$h.open` is whether it is
-open, and `$h.title` its title.
+open, and `$h.title` its title: "Hint" for a hint with none.
 
 ```yaml case
 name: a hint is headed by its title, else Hint
-doenetML: <hint name="h"><title>Try this</title><p>Look</p></hint><hint name="g"><p>Other</p></hint><p>[$h.title]</p>
+doenetML: <hint name="h"><title>Try this</title><p>Look</p></hint><hint name="g"><p>Other</p></hint><p>[$h.title] [$g.title]</p>
 expect:
-    shows: "Try this [Try this]"
+    shows: "Try this [Try this] [Hint]"
     renders:
         h: { heading: Try this, open: false }
         g: { heading: Hint, open: false }
+expectedFailures:
+    cells:
+        ref: "#4116"
+        reason: "an untitled hint has no title property: an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$g.title"'
 ```
 
 ```yaml case

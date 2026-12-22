@@ -141,7 +141,13 @@ export function describeDivision(
             typeof props.titleChildName === "number"
                 ? titleText(flatDast, props.titleChildName, textOf)
                 : "";
-        heading = `${props.sectionNumber ?? ""}. ${title === "" ? "" : (props.titlePrefix ?? "")}${title}`;
+        // A list item the core sends no number for has no marker.
+        const marker =
+            typeof props.sectionNumber === "string" &&
+            props.sectionNumber !== ""
+                ? `${props.sectionNumber}. `
+                : "";
+        heading = `${marker}${title === "" ? "" : (props.titlePrefix ?? "")}${title}`;
     } else if (props.xrefLabel !== undefined) {
         const label =
             typeof props.xrefLabel?.label === "string"

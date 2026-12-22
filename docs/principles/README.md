@@ -645,6 +645,13 @@ An `expect` has any of:
       of a container that tracks it (`var(--mainGray)` until it is complete, then
       `var(--lightGreen)`, by default). A title not drawn in a bar has none, and a check of one fails
       saying so.
+    - A division's heading and frame (`divisions.ts`): `division`, its kind (`section`,
+      `subsection`, `problem`, `part`); `heading`, the words of its heading, read as `shows` reads
+      text (its title, with its name and number where they are drawn; a list item's marker, `1.`,
+      then its title); `depth`, its heading's level; `boxed` (a collapsible division is drawn in a
+      box too); `collapsible`; and `open` (a division that isn't collapsible is always open). A
+      `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (a solution's
+      "Solution", a hint's title, else "Hint") and `open`.
 
   A name drawn outside a graph that is none of these (a `<text>`, and today a `<matching>`, a
   `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
@@ -712,7 +719,9 @@ The rendered document as one line of text, in document order:
   it (a `<label>` child, or the cells core's `label` prop). A titled division (a `<section>`, a
   `<problem>`, an `<aside>`, a `<part>`, …) or `<table>` shows its title first, as its renderer draws
   it, whether a core sends the title among its children or apart from them (a `title` prop naming
-  the title's element).
+  the title's element). A collapsible division that is closed shows its title only. A `<hint>` shows its
+  title, and its content after it only while it is open; a hint the host hides shows nothing. A
+  `<solution>` shows its content only while it is open, its heading not at all.
 - A blank in typeset math shows as `＿`, whether a core writes `＿` or the line the JavaScript core
   draws for an empty input written there (`\underline{\hspace{2em}}`).
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.

@@ -294,6 +294,29 @@ describe("shows", () => {
             children: [{ name: "title", children: ["T"] }, "body"],
         });
         expect(shows(hidden)).toBe("");
+    });
+
+    it("shows a closed collapsible division's title only, and a closed solution nothing", () => {
+        const division = (open: boolean) =>
+            flat({
+                name: "division",
+                props: { collapsible: true, open, title: 1 },
+                children: [{ name: "title", children: ["C"] }, "body"],
+            });
+        // The title is sent apart (`title`), so drawn first; the child
+        // title is the same element.
+        expect(shows(division(false))).toBe("C");
+        // Not collapsible, it is drawn open whatever `open` says.
+        const notCollapsible = flat({
+            name: "division",
+            props: { collapsible: false, open: false },
+            children: ["body"],
+        });
+        expect(shows(notCollapsible)).toBe("body");
+        const solution = (open: boolean) =>
+            flat({ name: "solution", props: { open }, children: ["s"] });
+        expect(shows(solution(false))).toBe("");
+        expect(shows(solution(true))).toBe("s");
         // A closed hint with no title shows nothing.
         const untitled = flat({
             name: "hint",

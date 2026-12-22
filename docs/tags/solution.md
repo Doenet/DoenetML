@@ -35,7 +35,7 @@ expect:
 steps:
     - { do: open, name: sol, expect: { shows: q The answer, renders: { sol: { open: true } } } }
     - { do: reload, expect: { shows: q The answer, renders: { sol: { open: true } } } }
-    - { do: close, name: sol, expect: { renders: { sol: { open: false } } } }
+    - { do: close, name: sol, expect: { shows: q, renders: { sol: { open: false } } } }
 ```
 
 ```yaml case

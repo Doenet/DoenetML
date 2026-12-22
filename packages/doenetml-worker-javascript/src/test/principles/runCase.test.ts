@@ -1298,5 +1298,54 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 /a division that isn't collapsible has no heading to click/,
             );
         });
+        it("fails on what is open already, as a click would close it", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<section name="s" collapsible><p>x</p></section>',
+                    expect: {},
+                    steps: [{ do: "open", name: "s", expect: {} }],
+                },
+                core,
+            );
+            expect(got).toMatch(/can't open "s": it is open already/);
+        });
+        it("fails on what is closed already, as a click would open it", async () => {
+            const got = await failures(
+                {
+                    doenetML: '<hint name="h"><p>y</p></hint>',
+                    expect: {},
+                    steps: [{ do: "close", name: "h", expect: {} }],
+                },
+                core,
+            );
+            expect(got).toMatch(/can't close "h": it is closed already/);
+        });
+        it("fails on what isn't drawn", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<section hide><solution name="sol"><p>x</p></solution></section>',
+                    expect: {},
+                    steps: [{ do: "open", name: "sol", expect: {} }],
+                },
+                core,
+            );
+            expect(got).toMatch(/can't open "sol": it isn't drawn/);
+        });
+        it("fails closing a solution that can't be closed", async () => {
+            const got = await failures(
+                {
+                    doenetML: '<solution name="sol"><p>x</p></solution>',
+                    flags: { solutionDisplayMode: "displayed" },
+                    expect: {},
+                    steps: [{ do: "close", name: "sol", expect: {} }],
+                },
+                core,
+            );
+            expect(got).toMatch(
+                /can't close "sol": the solution can't be closed/,
+            );
+        });
     });
 }

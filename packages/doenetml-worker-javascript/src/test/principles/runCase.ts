@@ -832,9 +832,11 @@ export async function answersOwnInput(
 
 /** Throw unless a reader could make the click `step` names on what
  * `componentIdx` draws now: a division's heading is a button only when it
- * is collapsible, and a solution whose `canBeClosed` is false ignores a
- * click that would close it (`division.tsx`, `section.tsx`,
- * `solution.tsx`, in both viewers). */
+ * is collapsible, a solution whose `canBeClosed` is false ignores a click
+ * that would close it, a hint the host hides isn't drawn, and a click
+ * toggles, so it opens only what is closed and closes only what is open
+ * (`division.tsx`, `section.tsx`, `solution.tsx`, `hint.tsx`, in both
+ * viewers). */
 async function checkDisclosable(
     core: HeadlessCore,
     componentIdx: number,
@@ -857,6 +859,19 @@ async function checkDisclosable(
         props.canBeClosed === false
     ) {
         throw Error(`can't close "${name}": the solution can't be closed`);
+    }
+    if (element.name === "hint" && props.showHints === false) {
+        throw Error(`can't ${what} "${name}": the host hides hints`);
+    }
+    // A reader's click toggles: on an open one it closes it, and on a
+    // closed one it opens it.
+    const isOpen = SECTIONING.has(element.name)
+        ? props.open !== false
+        : props.open === true;
+    if (isOpen === (what === "open")) {
+        throw Error(
+            `can't ${what} "${name}": it is ${isOpen ? "open" : "closed"} already, and a click would ${isOpen ? "close" : "open"} it`,
+        );
     }
 }
 

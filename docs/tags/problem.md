@@ -50,6 +50,23 @@ expect: { shows: e a b 1 2 }
 for its kind and its number, "Problem 1", "Exercise 2", "Example 3". `$p.title` is the title.
 
 ```yaml case
+name: a problem is headed as a section is, by its title or its kind and number
+doenetML: <problem name="a"><title>X</title><p>q</p></problem><exercise name="b"><p>e</p></exercise>
+expect:
+    shows: X q e
+    renders:
+        a: { division: problem, heading: X, depth: 1 }
+        b: { division: exercise, heading: Exercise 2, depth: 1 }
+expectedFailures:
+    cells:
+        ref: "#4090"
+        reason: "the heading always shows the word and number with a period: Problem 1. X, Exercise 2."
+        fails:
+            - "after the load: renders a: heading"
+            - "after the load: renders b: heading"
+```
+
+```yaml case
 name: an untitled problem, exercise and example are titled by their kind and number
 doenetML: |
     <problem name="a"><title>X</title><p>q</p></problem><exercise name="b"><p>e</p></exercise><example name="c"><p>x</p></example>
@@ -103,19 +120,20 @@ steps:
 
 ### problem.parts: a problem's `<part>`s and `<task>`s are numbered from 1 within it
 
-**Statement.** The `<part>`s of a problem are numbered 1, 2, 3, … within it, and so are the
-`<task>`s. Each is an item of a numbered list: drawn with its number as its marker, "1.", then its
+**Statement.** The `<part>`s and `<task>`s of a problem are numbered 1, 2, 3, … within it, on one
+counter, starting again in each problem. Each is an item of a numbered list: drawn with its number as its marker, "1.", then its
 title if it has one. A part's automatic title, `$pa.title`, is "Part" and its number, a task's
 "Task" and its number; `$pa.sectionNumber` is its number within the problem.
 
 ```yaml case
 name: a part is a numbered item, its marker and then its title
-doenetML: <problem><part name="pa"><p>a</p></part><part name="pb"><title>Second</title><p>b</p></part></problem>
+doenetML: <problem><part name="pa"><p>a</p></part><part name="pb"><title>Second</title><p>b</p></part></problem><problem><task name="ta"><p>t</p></task></problem>
 expect:
-    shows: a Second b
+    shows: a Second b t
     renders:
         pa: { division: part, heading: "1." }
         pb: { division: part, heading: 2. Second }
+        ta: { division: task, heading: "1." }
 expectedFailures:
     cells:
         ref: "#4091"
@@ -123,13 +141,14 @@ expectedFailures:
         fails:
             - "after the load: renders pa: heading"
             - "after the load: renders pb: heading"
+            - "after the load: renders ta: heading"
 ```
 
 ```yaml case
 name: parts and tasks are numbered within their problem
 doenetML: |
     <problem name="p"><part name="pa"><p>a</p></part><part name="pb"><p>b</p></part></problem>
-    <problem name="q"><task name="ta"><p>t</p></task></problem>
-    <p>[$p.title] [$pa.title] [$pa.sectionNumber] [$pb.sectionNumber] [$ta.title]</p>
-expect: { shows: "a b t [Problem 1] [Part 1] [1] [2] [Task 1]" }
+    <problem name="q"><task name="ta"><p>t</p></task><part name="pc"><p>c</p></part></problem>
+    <p>[$p.title] [$pa.title] [$pa.sectionNumber] [$pb.sectionNumber] [$ta.title] [$pc.sectionNumber]</p>
+expect: { shows: "a b t c [Problem 1] [Part 1] [1] [2] [Task 1] [2]" }
 ```

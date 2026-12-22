@@ -277,8 +277,8 @@ expectedFailures:
 
 ### section.boxed: `boxed` draws a section in a box
 
-**Statement.** A section with `boxed` is drawn in a box, its title in the box's bar; one without is
-not.
+**Statement.** A section with `boxed` is drawn in a box; one without is not, unless it is
+collapsible (`section.collapsible`), which is drawn in a box too.
 
 ```yaml case
 name: boxed draws the section in a box
@@ -294,7 +294,8 @@ expect:
 
 **Statement.** A section with `collapsible` is drawn with a heading the reader clicks to close it
 and to open it again; it starts open, or closed with `startOpen="false"`. `startOpen` changes only a
-collapsible section: one that isn't collapsible is always open. A reload keeps what the reader
+collapsible section: one that isn't collapsible is always open, and `startOpen` written on it does
+nothing, with a warning (DIAGNOSTICS-2.8). Closed, a section shows its title only. A reload keeps what the reader
 opened or closed (SAVING-2.1). `$s.open` is whether it is open.
 
 ```yaml case
@@ -302,9 +303,9 @@ name: a collapsible section starts open, or closed with startOpen false
 doenetML: |
     <section name="c" collapsible><title>C</title><p>a</p></section>
     <section name="d" collapsible startOpen="false"><p>b</p></section>
-    <section name="e" startOpen="false"><p>e</p></section>
+    <section name="e"><p>e</p></section>
 expect:
-    shows: C a b e
+    shows: C a e
     renders:
         c: { collapsible: true, open: true }
         d: { collapsible: true, open: false }
@@ -312,16 +313,38 @@ expect:
 ```
 
 ```yaml case
+name: startOpen on a section that isn't collapsible does nothing, with a warning
+doenetML: <section name="e" startOpen="false"><p>e</p></section>
+expect:
+    shows: e
+    renders:
+        e: { collapsible: false, open: true }
+    diagnostics:
+        - { level: warning, marks: startOpen="false", code: doenet-w0217 }
+expectedFailures:
+    js:
+        ref: "#4115"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "startOpen=\"false\""'
+    cells:
+        ref: "#4115"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "startOpen=\"false\""'
+```
+
+```yaml case
 name: a reader opens and closes a collapsible section, and a reload keeps it
 doenetML: <section name="s" collapsible startOpen="false"><title>C</title><p>a</p></section>
 expect:
-    shows: C a
+    shows: C
     renders:
         s: { open: false }
 steps:
-    - { do: open, name: s, expect: { renders: { s: { open: true } } } }
-    - { do: reload, expect: { renders: { s: { open: true } } } }
-    - { do: close, name: s, expect: { renders: { s: { open: false } } } }
+    - { do: open, name: s, expect: { shows: C a, renders: { s: { open: true } } } }
+    - { do: reload, expect: { shows: C a, renders: { s: { open: true } } } }
+    - { do: close, name: s, expect: { shows: C, renders: { s: { open: false } } } }
 expectedFailures:
     cells:
         ref: "#4084"
@@ -353,7 +376,7 @@ steps:
 ```yaml case
 name: the open property says whether it is open
 doenetML: <section name="s" collapsible startOpen="false"><p>a</p></section><p>[$s.open]</p>
-expect: { shows: "a [false]" }
+expect: { shows: "[false]" }
 expectedFailures:
     cells:
         ref: "#4085"
