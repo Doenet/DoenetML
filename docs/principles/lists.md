@@ -118,12 +118,6 @@ expectedFailures:
 name: a list in an m shows its items, with no diagnostic
 doenetML: <list name="l">1 2 3</list><m>$l + 1</m>
 expect: { shows: "1, 2, 3 1, 2, 3 + 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the list in the <m> shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2223,12 +2217,6 @@ expectedFailures:
 name: every comma separates two entries
 doenetML: <list name="l" type="text">a,,b</list><p>$l.numItems</p>
 expect: { shows: "a, , b 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the empty entry is dropped"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2273,12 +2261,6 @@ expectedFailures:
 name: a space beside a reference decides the entries
 doenetML: <math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>
 expect: { shows: "2 2 2, 2, 2 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`2$a` is two entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

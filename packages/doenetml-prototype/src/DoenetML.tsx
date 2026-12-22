@@ -117,9 +117,12 @@ export type DoenetMLProps = {
      * would else repeat its host's. */
     prefixForIds?: string;
 
+    /** Where an image's Doenet media lives (`DoenetViewer`'s default when
+     * none): an image's `doenet:<id>` source is this and its id. */
+    doenetImagesUrl?: string;
+
     // Accepted, inactive (the README's table).
     doenetViewerUrl?: string;
-    doenetImagesUrl?: string;
     uiLocale?: string | null;
     resolvedUiLocaleCallback?: (uiLocale: string) => void;
     styleOverrides?: ReaderStyleOverrides | null;
@@ -184,6 +187,7 @@ export function DoenetMLWithStore({
     documentLocale,
     localeResources,
     prefixForIds = "",
+    doenetImagesUrl,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
@@ -226,6 +230,7 @@ export function DoenetMLWithStore({
                             setDiagnosticsCallback,
                             coreStartFailedCallback,
                             onInit,
+                            doenetImagesUrl,
                         }}
                     />
                 </MathJaxContext>

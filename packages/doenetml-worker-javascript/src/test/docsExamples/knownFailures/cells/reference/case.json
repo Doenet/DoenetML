@@ -6,9 +6,5 @@
     "reference/case.mdx#893482e8e4": {
         "ref": "#3835",
         "reason": "doenet-w0104: unknown reference '$case1'"
-    },
-    "reference/case.mdx#b7c3ecbf9d": {
-        "ref": "#3536",
-        "reason": "cells-bad-math: cannot parse math 'letter.selectedIndices': a reference inside math must name one cell"
     }
 }

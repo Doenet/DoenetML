@@ -1,0 +1,137 @@
+// @vitest-environment jsdom
+/**
+ * A document's title is its top-level heading (#3955), a feedback is a
+ * box with a "Feedback" heading while its condition holds (#3959), and a
+ * list item has one marker, its list's (#3958), as `DoenetViewer` draws
+ * them, through the cells core.
+ */
+import "../src/index";
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { Provider } from "react-redux";
+import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
+import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import { createDoenetStore } from "../src/state/store";
+import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import { Element } from "../src/renderers";
+import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const store = createDoenetStore();
+// jsdom has none; a section watches whether it is seen.
+(globalThis as any).IntersectionObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+};
+
+beforeAll(async () => {
+    await initCellsCore(
+        readFileSync(
+            resolve(__dirname, "../../cells-core/pkg/cells_wasm_bg.wasm"),
+        ),
+    );
+});
+
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+});
+afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+});
+
+/** Draw `source` through the cells core; `send` dispatches an action. */
+async function open(source: string) {
+    const bridge = await loadCellsDocument(
+        normalizeDocumentDast(lezerToDast(source)),
+    );
+    const flat = bridge.flatDast();
+    store.dispatch(_dastReducerActions._setFlatDastRoot(flat as any));
+    const send = (action: any) => {
+        const response = bridge.dispatch(action);
+        act(() => {
+            store.dispatch(
+                _dastReducerActions.processElementUpdates(
+                    response.payload as any,
+                ),
+            );
+        });
+    };
+    act(() =>
+        root.render(
+            <Provider store={store}>
+                <Element
+                    id={flat.children[0].id}
+                    ancestors=""
+                    annotation="original"
+                />
+            </Provider>,
+        ),
+    );
+    return { flat, send };
+}
+
+test("a document's title is its h1, and a section's title its h2", async () => {
+    await open(
+        `<title>Games of chance</title><section><title>Roulette</title><p>Text</p></section>`,
+    );
+    const article = container.querySelector(".doenet-document")!;
+    const h1 = article.querySelectorAll("h1");
+    expect(h1).toHaveLength(1);
+    expect(h1[0].textContent).toBe("Games of chance");
+    // The heading comes first, and the title is drawn nowhere else.
+    expect(article.firstElementChild).toBe(h1[0]);
+    expect(article.textContent!.match(/Games of chance/g)).toHaveLength(1);
+    expect(container.querySelector("section h2")?.textContent).toContain(
+        "Roulette",
+    );
+});
+
+test("a document with no title has no heading", async () => {
+    await open(`<p>Text</p>`);
+    expect(container.querySelector("h1")).toBeNull();
+});
+
+test("a feedback is a box with a heading while its condition holds", async () => {
+    const { flat, send } = await open(
+        `<booleanInput name="b"/><feedback condition="$b"><p>Nice work.</p></feedback>`,
+    );
+    expect(container.querySelector(".feedback")).toBeNull();
+    expect(container.textContent).not.toContain("Nice work.");
+
+    const b = flat.elements.find((e: any) => e?.name === "booleanInput");
+    send({
+        component: "booleanInput",
+        componentIdx: b.data.id,
+        actionName: "updateBoolean",
+        args: { boolean: true },
+    });
+    const feedback = container.querySelector(".feedback")!;
+    expect(feedback).not.toBeNull();
+    expect(feedback.querySelector(":scope > span")?.textContent).toContain(
+        "Feedback",
+    );
+    expect(feedback.querySelector(":scope > aside")?.textContent).toBe(
+        "Nice work.",
+    );
+});
+
+test("a list item draws no marker of its own: its list draws one (#3958)", async () => {
+    await open(
+        `<ul><li>one<ul><li>nested</li></ul></li></ul><ol><li>first</li></ol>`,
+    );
+    const items = [...container.querySelectorAll("li")];
+    expect(items).toHaveLength(3);
+    for (const li of items) {
+        expect(li.querySelector(".list-label")).toBeNull();
+        expect(li.textContent).not.toMatch(/•|1\./);
+    }
+});
