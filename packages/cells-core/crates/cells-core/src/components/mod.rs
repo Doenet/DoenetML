@@ -169,6 +169,7 @@ component_types! {
     Number => values::number::DEFINITION,
     NumberInput => inputs::number_input::DEFINITION,
     Slider => inputs::slider::DEFINITION,
+    ItemSlider => inputs::item_slider::DEFINITION,
     RepeatForSequence => structure::repeat_for_sequence::DEFINITION,
     Collect => structure::collect::DEFINITION,
     BooleanInput => inputs::boolean_input::DEFINITION,
@@ -1627,7 +1628,10 @@ impl ComponentType {
     /// a reference to it is its value (REFERENCES-1.3).
     pub fn is_input(self) -> bool {
         self.response().is_some()
-            || matches!(self, ComponentType::NumberInput | ComponentType::Slider)
+            || matches!(
+                self,
+                ComponentType::NumberInput | ComponentType::Slider | ComponentType::ItemSlider
+            )
     }
 
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).

@@ -391,7 +391,17 @@ impl Outlining<'_> {
         // from the types outlining settled: the extend of the prop it
         // reads, an error where no chain connects them, or a pair left to
         // the build (a copy). A container copy names its referent itself.
-        let component_type = self.outlined(t).elems[e.index()].component_type;
+        let mut component_type = self.outlined(t).elems[e.index()].component_type;
+        // What extends a referent may be of its type (slider.items).
+        if self.ar.refs[p.index()].prop.is_none()
+            && let Ok((Some(rt), _)) = self.rd().ref_target(&self.ar, t, p)
+            && component_type.extending(rt) != component_type
+        {
+            component_type = component_type.extending(rt);
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.component_type = component_type;
+            el.planned_as = component_type;
+        }
         // A group of one stands in as its one component (§5): the extend
         // is of it.
         if !component_type.container()

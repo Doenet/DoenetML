@@ -773,23 +773,6 @@ steps:
       name: s
       to: -5
       expect: { renders: { s: { value: 1 } } }
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "the numbers written in it aren't read, and it has no items or numItems"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders s: value"
-            - "after the load: $s.numItems is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
-            - "after step 1 (slide): renders s: value"
-            - 'after step 1 (slide): unexpected error cells-unknown-prop at "$s.items"'
-            - "after step 2 (slide): renders s: value"
-            - 'after step 2 (slide): unexpected error cells-unknown-prop at "$s.items"'
-            - "after step 3 (slide): renders s: value"
-            - 'after step 3 (slide): unexpected error cells-unknown-prop at "$s.items"'
-            - "after step 4 (slide): renders s: value"
-            - 'after step 4 (slide): unexpected error cells-unknown-prop at "$s.items"'
 ```
 
 ```yaml case
@@ -869,14 +852,6 @@ expectedFailures:
             - 'after the load: no warning at "from=\"1\""'
             - 'after the load: no warning at "to=\"20\""'
             - 'after the load: no warning at "step=\"3\""'
-    cells:
-        ref: "#4271"
-        reason: "the numbers are ignored, and from, to and step are used, with no warning"
-        fails:
-            - "after the load: renders s: value"
-            - 'after the load: no warning at "from=\"1\""'
-            - 'after the load: no warning at "to=\"20\""'
-            - 'after the load: no warning at "step=\"3\""'
 ```
 
 ```yaml case
@@ -915,7 +890,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$sn.items"'
             - 'after the load: unexpected error cells-unknown-prop at "$st.items"'
 ```
 

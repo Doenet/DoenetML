@@ -109,6 +109,14 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("value", r.num(c, "value").into()),
     ]);
     presentation(r, c, &mut out);
+    // The values written in it (slider.items), in order, and where it is
+    // among them, from 0 (where among its steps, for a slider of `from`,
+    // `to` and `step`, which has none).
+    let items = super::matching::sequence(r, c, "items");
+    out.insert("numItems".into(), r.num(c, "numItems").into());
+    out.insert("index".into(), r.num(c, "index").into());
+    out.insert("items".into(), items.into());
+    out.insert("type".into(), "number".into());
     // Its value as written beside it, rounded by its display settings.
     let display = r.display(c);
     let value = r.num(c, "value");
