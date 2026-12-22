@@ -1815,6 +1815,7 @@ impl<'a> Planning<'a> {
     }
 
     /// `awarded` of one award: its `credit` times whether it holds.
+    #[allow(clippy::too_many_arguments)]
     fn plan_award(
         &mut self,
         t: TemplateId,
