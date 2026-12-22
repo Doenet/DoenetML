@@ -252,22 +252,26 @@ impl<'a> Planning<'a> {
     /// a rebuild would make anew. One whose iterations hold either is
     /// refused, not shown with state of its own.
     fn refuse_stateful_extends(&mut self, planned: &[(TemplateId, ElemId)]) {
-        let extends: Vec<(TemplateId, ElemId, TemplateId)> = planned
+        let extends: Vec<(TemplateId, ElemId, TemplateId, bool)> = planned
             .iter()
             .filter_map(|&(t, e)| {
                 let row = self.rd.own_row(t, e);
                 let Body::Repeat { template } = row.body else {
                     return None;
                 };
-                (row.copy == CopyKind::Extend
+                // An extend, or a bare `$r`, which shows the repeat again:
+                // not a `copy`, which makes new iterations on purpose.
+                let bare = row.node != NodeId::NONE
+                    && self.rd.dast.kind(row.node) == crate::dast::NodeKind::Macro;
+                ((row.copy == CopyKind::Extend || bare)
                     && row.extend.is_some()
                     && row.source != NodeId::NONE
                     && row.component_type.def().flags.rebuilt_on_copy
                     && !self.tables[t.index()].is_box(e))
-                .then_some((t, e, template))
+                .then_some((t, e, template, bare))
             })
             .collect();
-        for (t, e, body) in extends {
+        for (t, e, body, bare) in extends {
             let under = |mut b: TemplateId| loop {
                 if b == body {
                     return true;
@@ -281,24 +285,26 @@ impl<'a> Planning<'a> {
                 .filter(|&b| under(b))
                 .any(|b| {
                     ElemId::below(self.rd.elem_count(b)).any(|x| {
-                    let row = self.rd.own_row(b, x);
-                    let ty = row.component_type;
-                    ty.reader_works()
+                        let row = self.rd.own_row(b, x);
+                        let ty = row.component_type;
+                        ty.reader_works()
                         || ty.takes_submissions()
-                        || ty.def().flags.located
+                        // A bare `$r` shows what is drawn as text, which
+                        // no drag reaches.
+                        || (ty.def().flags.located && !bare)
                         || matches!(row.body, Body::Choice(cid) if !self.rd.choice(cid).reactive)
                         || self.tables[b.index()].plans[x.index()]
                             .props
                             .iter()
                             .any(|s| matches!(s, Source::Leaf(Leaf::Scope(ScopeConst::Draw))))
-                })
+                    })
                 });
             if stateful {
                 self.box_in_place(
                     t,
                     e,
                     Error::Unsupported(
-                        "an extend of a repeat whose iterations hold what a reader changes or what is drawn: it would make them anew; reference the repeat's iterations, or use copy for new ones"
+                        "an extend of a repeat, or a bare reference to one, whose iterations hold what a reader changes or what is drawn: it would make them anew; reference the repeat's iterations, or use copy for new ones"
                             .into(),
                     ),
                 );

@@ -7,10 +7,6 @@
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'displayDigitsForResponses' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/answer.mdx#72315f3549": {
-        "ref": "#2991",
-        "reason": "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/answer.mdx#809bd81c43": {
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'displayDigitsForCreditAchieved' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
@@ -22,9 +18,5 @@
     "reference/answer.mdx#bdd73946bb": {
         "ref": "#3473",
         "reason": "cells-unsupported: unsupported: an evaluation inside math read with `format`, `splitSymbols` or `functionSymbols`"
-    },
-    "reference/answer.mdx#e85e7d8e35": {
-        "ref": "#2991",
-        "reason": "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     }
 }
