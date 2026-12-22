@@ -4,7 +4,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::document::ActionView;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::tick::Request;
 
 component! {
@@ -44,8 +44,8 @@ component! {
     planner: Plan(plan),
 }
 
-/// The diagnostic code of an `actionName` its target's type does not list:
-/// the registry's component-action-unavailable.
+/// The diagnostic code of an `actionName` its target's tag has but this
+/// core does not run: the registry's component-action-unavailable.
 const NO_SUCH_ACTION: &str = "doenet-w0102";
 /// The diagnostic code of an action that would change which components
 /// exist, or draw a sample again.
@@ -54,8 +54,8 @@ const UNSUPPORTED_ACTION: &str = "cells-action-unsupported";
 /// cells core keeps the components and their draws fixed (ADR 0037).
 const CHANGES_COMPONENTS: &[&str] = &["addChildren", "deleteChildren"];
 
-/// Warns of an `actionName` its target's type does not list, when the
-/// target is an element of this scope.
+/// Refuses an `actionName` its target's type does not list, when the
+/// DoenetML decides the target's type (ACTIONS-1.5).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
@@ -78,15 +78,32 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .actions
             .iter()
             .any(|a| a.name.eq_ignore_ascii_case(name))
+            && crate::components::current_actions::has(ty.tag(), name)
         {
-            // Named as the author wrote the target, as the current core's
-            // warning names it.
+            // An action the tag has that this core does not run: a gap of
+            // this core, the current core's warning, and the button does
+            // nothing. Named as the author wrote the target.
             let reference = ctx.ref_shown(target);
             let _ = ctx.warn_with(
                 NO_SUCH_ACTION,
                 &format!("Cannot call {name} on component `{reference}`"),
                 &[("action", name.to_string()), ("reference", reference)],
             );
+        } else if !ty
+            .def()
+            .actions
+            .iter()
+            .any(|a| a.name.eq_ignore_ascii_case(name))
+        {
+            // An action that can never act: an error at `actionName`, an
+            // error box in place of the button, and nothing chained to it
+            // runs (ACTIONS-1.5). Named as the author wrote the target.
+            return Err(Error::NoSuchAction {
+                action: name.to_string(),
+                reference: ctx.ref_shown(target),
+                tag: ty.tag().to_string(),
+            }
+            .at_attr("actionName"));
         }
     }
     let mut wiring = ElemWiring::of(ComponentType::CallAction);

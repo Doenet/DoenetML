@@ -1108,16 +1108,8 @@ expectedFailures:
         fails:
             - "after the load: renders c: movable"
             - "after the load: renders d: movable"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
             - "after step 1 (drag): renders c: center"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
             - "after step 2 (drag): renders d: center"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
 ```
 
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable

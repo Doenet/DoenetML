@@ -12,6 +12,7 @@
 //! and children, is [`decl`]'s.
 
 pub(crate) mod containers;
+pub(crate) mod current_actions;
 mod decl;
 pub(crate) mod define;
 pub(crate) mod derived;
@@ -2119,9 +2120,11 @@ mod tests {
         // (REFERENCES-1.11), which it does not read as math.
         // `condition_of_tokens` reads a boolean list's entry written as a
         // condition (`!$p.open`), whose references are planned already.
+        // `list_read_opts` reads how a math list reads its items' text, its
+        // `splitSymbols` and `functionSymbols` (#2986).
         // A label's text with its elements shown (`children_shown`,
         // #2984) one more.
-        const PLAN_CTX_METHODS: usize = 100;
+        const PLAN_CTX_METHODS: usize = 101;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

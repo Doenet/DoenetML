@@ -6117,14 +6117,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[2] [0.2] [4] [5] [answer] 0.8: true true false false false" } }
     - { do: typeMath, name: nAwards, value: "3", expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [0.2] [4] [5] [answer] 1: true true true false false" } }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "numAwardsCredited given by reference makes the answer cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer numAwardsCredited=\"$nAwards\" name=\"a\">'
-            - "after step 2 (submit): Error: the"
 ```
 
 ```yaml case
