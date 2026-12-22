@@ -63,7 +63,7 @@ function documentTheme() {
         </Provider>,
     );
     return html.match(
-        /<div data-theme="(\w+)"><div class="doenet-viewer">/,
+        /<div data-theme="(\w+)"><div class="doenet-viewer"[ >]/,
     )?.[1];
 }
 

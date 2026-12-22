@@ -1720,14 +1720,6 @@ steps:
           references:
               - { ref: $A, value: "(-1,-2,7)" }
               - { ref: $B, value: "(-1,-2,7)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a drag writes two coordinates to a point of three, and the core API refuses a write of fewer values than the prop has cells"
-        fails:
-            - "after step 1 (drag): $A is"
-            - "after step 2 (drag): $A is"
-            - "after step 2 (drag): $B is"
 ```
 
 ```yaml case
@@ -1792,10 +1784,9 @@ steps:
               free: { coords: [1, 1] }
 expectedFailures:
     cells:
-        ref: "#2989, #3441"
-        reason: "a drag writes two coordinates to a vector's ends of three, which the core API refuses; and a coordinate that isn't a number, a, is NaN"
+        ref: "#3441"
+        reason: "a coordinate that isn't a number, a, is NaN"
         fails:
-            - "after step 1 (drag): $v1.head is"
             - "after step 2 (drag): $v3.head is"
 ```
 

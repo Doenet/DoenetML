@@ -1,5 +1,5 @@
 import React from "react";
-import { useT } from "../../i18n";
+import { useChromeLangDir, useT } from "../../i18n";
 import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
 
 /**
@@ -56,8 +56,11 @@ export function ClickToToggle({
     inName?: boolean;
 }) {
     const t = useT();
+    // The reader's language, re-declared where its direction differs
+    // from the document's (#2930), as `DoenetViewer`'s does.
+    const chromeLangDir = useChromeLangDir();
     return (
-        <span aria-hidden={inName ? undefined : "true"}>
+        <span {...chromeLangDir} aria-hidden={inName ? undefined : "true"}>
             {open
                 ? t("collapsible-click-to-close", undefined, "(click to close)")
                 : t("collapsible-click-to-open", undefined, "(click to open)")}

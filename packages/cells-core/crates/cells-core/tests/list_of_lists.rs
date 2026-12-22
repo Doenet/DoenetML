@@ -5,10 +5,8 @@
 
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
-
-fn shown(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+mod common;
+use common::text as shown;
 
 /// The codes of the document's errors: the cells core's own and the
 /// current core's (`doenet-e…`).

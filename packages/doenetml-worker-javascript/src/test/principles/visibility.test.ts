@@ -135,12 +135,22 @@ export function mark(root: DastRoot): Marks {
         const name: string | undefined =
             macro?.path?.length > 1 ? macro.path[0].name : undefined;
         if (name) copied.add(name);
+        // What a `copy` names (`<section copy="$sec"/>`): its DoenetML is
+        // written again, so a conditional or select in it decides its own
+        // branch there (COPIES-1.1), independently of the original's.
+        const written = (
+            node.attributes as Record<string, any>
+        ).copy?.children?.find((c: any) => c.type === "macro");
+        if (written?.path?.length === 1) rewritten.add(written.path[0].name);
         for (const c of node.children) findCopies(c as DastNodes);
     };
+    const rewritten = new Set<string>();
     for (const c of root.children) findCopies(c as DastNodes);
-    const visit = (node: DastNodes, inPretzel: boolean) => {
+    const visit = (node: DastNodes, inPretzel: boolean, inCopied = false) => {
         if (!isElement(node)) return;
         const pretzel = inPretzel || node.name === "pretzel";
+        const underCopy =
+            inCopied || rewritten.has(attrText(node, "name")?.trim() ?? "");
         const answerOnly =
             ANSWER_ONLY.has(node.name) &&
             !(node.name === "givenAnswer" && pretzel);
@@ -180,7 +190,7 @@ export function mark(root: DastRoot): Marks {
                     )
                   : [];
         const copiedFrom = copied.has(attrText(node, "name")?.trim() ?? "");
-        if (branches.length > 1 && !copiedFrom) {
+        if (branches.length > 1 && !copiedFrom && !underCopy) {
             const n = Number(attrText(node, "numToSelect") ?? "1");
             if (node.name === "conditionalContent" || Number.isInteger(n)) {
                 const group = {
@@ -196,7 +206,8 @@ export function mark(root: DastRoot): Marks {
             }
             // A branch's own answer-only tags are marked as everywhere.
         }
-        for (const c of node.children) visit(c as DastNodes, pretzel);
+        for (const c of node.children)
+            visit(c as DastNodes, pretzel, underCopy);
     };
     for (const c of root.children) visit(c as DastNodes, false);
     return marks;
