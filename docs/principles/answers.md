@@ -511,15 +511,6 @@ steps:
     - { do: submit, name: a3, expect: {} }
     - { do: typeMath, name: a.mi, value: w, expect: { shows: "[answer] [answer] [answer] [answer] w z y z" } }
     - { do: reload, expect: { shows: "[answer] [answer] [answer] [answer] w z y z" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"a3\" copy=\"$a\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<answer name=\"a3\" copy=\"$a\"/>"'
-            - 'after step 2 (typeMath): Error: "a3.mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -1059,14 +1050,6 @@ steps:
     - { do: typeText, name: ti, value: x y, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3666"
-        reason: "an award with both a <text> and text is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -1729,13 +1712,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] Read this. 1" }
-expectedFailures:
-    cells:
-        ref: "#3703"
-        reason: "an empty problem is a part: the document starts at 0.5"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1748,12 +1724,6 @@ expect: { shows: Read this. 1 }
 name: weight reports the weight carried
 doenetML: <section name="s"><p>hi</p></section><problem name="p"><p>text</p></problem><p>$s.weight $p.weight</p>
 expect: { shows: hi text 0 0 }
-expectedFailures:
-    cells:
-        ref: "#3703"
-        reason: "weight reads 1 for a section that doesn't aggregate and a problem with nothing to weigh"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1799,12 +1769,6 @@ doenetML: |
     <section name="aggregating" aggregateScores weight="2"><answer>x</answer></section>
     <p>$weighted.weight $defaulted.weight $empty.weight $allZero.weight $nested.weight $plain.weight $aggregating.weight</p>
 expect: { shows: "[answer] [answer] No answers. [answer] No answers. [answer] [answer] 3 1 0 0 0 0 2" }
-expectedFailures:
-    cells:
-        ref: "#3703"
-        reason: "weight reads the weight written, not the weight carried"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1875,12 +1839,6 @@ expect:
         - { ref: $prose.weight, value: 0 }
     diagnostics:
         - { level: warning, marks: <p name="step1" weight="3"><answer>1</answer></p>, code: doenet-w0254 }
-expectedFailures:
-    cells:
-        ref: "#3703"
-        reason: "a step's weight reads the weight written, or 1"
-        fails:
-            - "after the load: $prose.weight is"
 ```
 
 ```yaml case
@@ -1945,12 +1903,6 @@ doenetML: |
 expect: { shows: "[false] 0" }
 steps:
     - { do: setBoolean, name: show, value: true, expect: { shows: "[true] [answer] 3" } }
-expectedFailures:
-    cells:
-        ref: "#3703"
-        reason: "a problem with no answer shown reads its written weight"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1963,12 +1915,6 @@ expect:
     shows: "[answer] [answer] 0 0"
     diagnostics:
         - { level: warning, marks: <section name="sec" weight="2"><answer>y</answer></section>, code: doenet-w0254 }
-expectedFailures:
-    cells:
-        ref: "#3703"
-        reason: "weight reads the weight written, not the weight carried"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1978,12 +1924,6 @@ doenetML: <problem name="prob" weight="3"><answer weight="$prob.weight">x</answe
 expect:
     diagnostics:
         - { level: error, marks: $prob.weight, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3703"
-        reason: "no error for the circular weight"
-        fails:
-            - 'after the load: no error at "$prob.weight"'
 ```
 
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set
@@ -2694,11 +2634,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a copy of an answer is cells-banned"
+        reason: "a copy of a list answer whose input it makes grades 0: what is typed into the copy's input isn't its submission"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"b\" copy=\"$a\"/>'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.'
+            - 'after step 2 (submit): shows'
 ```
 
 ```yaml case

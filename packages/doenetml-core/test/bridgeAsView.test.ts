@@ -293,7 +293,6 @@ showBorder="false" displayMode="inline" />`),
             {
                 latex: "x + 1",
                 renderMode: "inline",
-                selectedStyle: expect.any(Object),
             },
         ]);
         expect(props("boolean")).toEqual([{ value: true }]);
@@ -2136,21 +2135,17 @@ describe("the layout containers and the formatted values", () => {
 <pluralize>two mouse</pluralize> <pluralize basedOnNumber="1">dog</pluralize>
 <pluralize>goose</pluralize>
 <latex>\\frac{<number>3</number>}{2}</latex></p>`);
-        expect(props("integer")).toEqual([
-            { text: "3", selectedStyle: expect.any(Object) },
-        ]);
+        expect(props("integer")).toEqual([{ text: "3" }]);
         expect(props("intComma")).toEqual([
-            { text: "25,236,501.35", selectedStyle: expect.any(Object) },
-            { text: "-1,234", selectedStyle: expect.any(Object) },
+            { text: "25,236,501.35" },
+            { text: "-1,234" },
         ]);
         expect(props("pluralize")).toEqual([
-            { text: "two mice", selectedStyle: expect.any(Object) },
-            { text: "dog", selectedStyle: expect.any(Object) },
-            { text: "geese", selectedStyle: expect.any(Object) },
+            { text: "two mice" },
+            { text: "dog" },
+            { text: "geese" },
         ]);
-        expect(props("latex")).toEqual([
-            { text: "\\frac{ 3 }{2}", selectedStyle: expect.any(Object) },
-        ]);
+        expect(props("latex")).toEqual([{ text: "\\frac{ 3 }{2}" }]);
     });
 
     it("shows a displayWithCommas group's children separated by commas", async () => {

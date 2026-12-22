@@ -366,6 +366,512 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a whole shape dragged: a rectangle, a triangle, a regular polygon, a polyline, a segment, a line", async () => {
+                const square = [
+                    [1, 1],
+                    [2, 1],
+                    [2, 2],
+                    [1, 2],
+                ];
+                const run = (
+                    doenetML: string,
+                    to: number[][],
+                    claim: number[][],
+                ) =>
+                    failures(
+                        {
+                            doenetML: `<graph>${doenetML}</graph>`,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    to,
+                                    expect: {
+                                        renders: { s: { vertices: claim } },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                const rectangle = '<rectangle name="s"/>';
+                expect(await run(rectangle, square, square)).eq("");
+                expect(
+                    await run(rectangle, square, [
+                        [0, 0],
+                        [1, 0],
+                        [1, 1],
+                        [0, 1],
+                    ]),
+                ).toMatch(
+                    /^after step 1 \(drag\): renders s: vertices is [^\n]*$/,
+                );
+                const tri = [
+                    [1, 1],
+                    [2, 1],
+                    [1, 2],
+                ];
+                expect(
+                    await run(
+                        '<triangle name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                        tri,
+                        tri,
+                    ),
+                ).eq("");
+                expect(
+                    await run(
+                        '<polyline name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                        tri,
+                        tri,
+                    ),
+                ).eq("");
+                expect(
+                    await run(
+                        '<polyline name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                        tri,
+                        [
+                            [0, 0],
+                            [1, 0],
+                            [0, 1],
+                        ],
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): renders s: vertices is [^\n]*$/,
+                );
+                // A whole shape is dragged to its vertices, every one.
+                expect(await run(rectangle, [1, 1] as any, square)).toMatch(
+                    /^after step 1 \(drag\): Error: a whole shape is dragged to its vertices, every one/,
+                );
+                // ... each moved as the first is, as the renderer's drag
+                // does: one to vertices it can't reach fails, though they
+                // are claimed
+                expect(
+                    await run(rectangle, square.slice(0, 3), square),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <rectangle> drawn with 4 vertices is dragged to 4 points, not 3$/,
+                );
+                const tall = [
+                    [1, 1],
+                    [2, 1],
+                    [2, 3],
+                    [1, 3],
+                ];
+                expect(await run(rectangle, tall, tall)).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <rectangle> is dragged rigidly: from \[\[0,0\],\[1,0\],\[1,1\],\[0,1\]\], its vertices can't end at /,
+                );
+                const segment = (to: number[][]) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><lineSegment name="s" endpoints="(0,0) (4,0)"/></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    to,
+                                    expect: {
+                                        renders: { s: { endpoints: to } },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(
+                    await segment([
+                        [1, 1],
+                        [5, 1],
+                    ]),
+                ).eq("");
+                expect(
+                    await segment([
+                        [0, 0],
+                        [0, 4],
+                    ]),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <lineSegment> is dragged rigidly: from \[\[0,0\],\[4,0\]\], its endpoints can't end at \[\[0,0\],\[0,4\]\]$/,
+                );
+                // A line's renderer, too, moves both of its points by the
+                // pointer's move.
+                const line = (to: number[][]) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><line name="l" through="(0,0) (4,0)"/></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "l",
+                                    to,
+                                    expect: {
+                                        renders: { l: { points: to } },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(
+                    await line([
+                        [1, 1],
+                        [5, 1],
+                    ]),
+                ).eq("");
+                expect(
+                    await line([
+                        [0, 0],
+                        [0, 4],
+                    ]),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <line> is dragged rigidly: from \[\[0,0\],\[4,0\]\], its points can't end at \[\[0,0\],\[0,4\]\]$/,
+                );
+            });
+
+            it("a whole regular polygon dragged", async () => {
+                const doenetML =
+                    '<graph><regularPolygon name="s" numVertices="4" center="(0,0)" circumRadius="1"/></graph>';
+                const run = (claim: number[][]) =>
+                    failures(
+                        {
+                            doenetML,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    to: [
+                                        [2, 1],
+                                        [1, 2],
+                                        [0, 1],
+                                        [1, 0],
+                                    ],
+                                    expect: {
+                                        references: [
+                                            { ref: "$s.center", value: claim },
+                                        ],
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                if (core === "cells") {
+                    // The runner sends the renderer's `movePolygon`; the
+                    // core API's adapter reads the shape's `vertices` to
+                    // count them, which a regular polygon on the cells core
+                    // doesn't give it, and stops.
+                    expect(await run("(1,1)" as any)).toMatch(
+                        /^after step 1 \(drag\): TypeError: Cannot read properties of undefined \(reading 'length'\)$/,
+                    );
+                    return;
+                }
+                expect(await run("(1,1)" as any)).eq("");
+                expect(await run("(0,0)" as any)).toMatch(
+                    /^after step 1 \(drag\): \$s\.center is [^\n]*, expected "\(0,0\)"$/,
+                );
+            });
+
+            it("a shape clicked: a polygon, a rectangle, a triangle, a regular polygon, a segment, a polyline", async () => {
+                const shapes: [string, string][] = [
+                    [
+                        '<polygon name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                        "polygon.polygonClicked",
+                    ],
+                    ['<rectangle name="s"/>', "rectangle.polygonClicked"],
+                    ['<triangle name="s"/>', "triangle.polygonClicked"],
+                    [
+                        '<regularPolygon name="s" numVertices="4"/>',
+                        "regularPolygon.polygonClicked",
+                    ],
+                    [
+                        '<lineSegment name="s"/>',
+                        "lineSegment.lineSegmentClicked",
+                    ],
+                    [
+                        '<polyline name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                        "polyline.polylineClicked",
+                    ],
+                ];
+                // `s` clicked, which counts in `n`, and its count claimed;
+                // the point `P`, which nothing waits on, beside it.
+                const run = (shape: string, claim: string) =>
+                    failures(
+                        {
+                            doenetML: `<graph>${shape}<point name="P">(3,3)</point></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$s" target="$n" newValue="$n+1"/>`,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "click",
+                                    name: "s",
+                                    expect: { shows: `[graph] ${claim}` },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                for (const [shape, action] of shapes) {
+                    if (core === "cells") {
+                        // The step sends the JavaScript renderer's click,
+                        // which the core API's adapter has no translation
+                        // for: a shape's click isn't an action of the cells
+                        // core (#3346). The message names the action sent.
+                        expect(await run(shape, "1")).eq(
+                            `after step 1 (click): Error: the cells bridge has no renderer action ${action} that the core API's adapter translates`,
+                        );
+                        continue;
+                    }
+                    expect(await run(shape, "1")).eq("");
+                    // A false claim fails: the click counted once.
+                    expect(await run(shape, "0")).toMatch(
+                        /^after step 1 \(click\): shows "\[graph: [^\]]*\]1", expected "\[graph\] 0"$/,
+                    );
+                }
+            });
+
+            it("a click on one shape doesn't count as a click on another", async () => {
+                // Each shape's click names the shape clicked, so a click on
+                // `t` doesn't set off what waits on `s`.
+                const run = (claim: string) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><lineSegment name="s"/><lineSegment name="t" endpoints="(0,1) (1,1)"/></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$s" target="$n" newValue="$n+1"/>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "click",
+                                    name: "t",
+                                    expect: { shows: `[graph] ${claim}` },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                if (core === "cells") {
+                    expect(await run("0")).toMatch(
+                        /^after step 1 \(click\): Error: the cells bridge has no renderer action lineSegment\.lineSegmentClicked/,
+                    );
+                    return;
+                }
+                expect(await run("0")).eq("");
+                expect(await run("1")).toMatch(
+                    /^after step 1 \(click\): shows "\[graph: [^\]]*\]0", expected "\[graph\] 1"$/,
+                );
+            });
+
+            it("one vertex of a polygon or a polyline, or one end of a segment, dragged", async () => {
+                const run = (
+                    doenetML: string,
+                    part: number,
+                    to: number[],
+                    claim: Record<string, unknown>,
+                ) =>
+                    failures(
+                        {
+                            doenetML: `<graph>${doenetML}</graph>`,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    part,
+                                    to,
+                                    expect: { renders: { s: claim } },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                const polygon =
+                    '<polygon name="s" vertices="(0,0) (4,0) (0,4)"/>';
+                expect(
+                    await run(polygon, 2, [5, 1], {
+                        vertices: [
+                            [0, 0],
+                            [5, 1],
+                            [0, 4],
+                        ],
+                    }),
+                ).eq("");
+                // A false claim after a vertex drag fails: the second
+                // vertex moved, not the first.
+                expect(
+                    await run(polygon, 2, [5, 1], {
+                        vertices: [
+                            [5, 1],
+                            [4, 0],
+                            [0, 4],
+                        ],
+                    }),
+                ).toMatch(
+                    /^after step 1 \(drag\): renders s: vertices is [^\n]*$/,
+                );
+                const polyline =
+                    '<polyline name="s" vertices="(0,0) (4,0) (0,4)"/>';
+                expect(
+                    await run(polyline, 3, [-1, 5], {
+                        vertices: [
+                            [0, 0],
+                            [4, 0],
+                            [-1, 5],
+                        ],
+                    }),
+                ).eq("");
+                expect(
+                    await run(polyline, 3, [-1, 5], {
+                        vertices: [
+                            [0, 0],
+                            [4, 0],
+                            [0, 4],
+                        ],
+                    }),
+                ).toMatch(
+                    /^after step 1 \(drag\): renders s: vertices is [^\n]*$/,
+                );
+                const segment =
+                    '<lineSegment name="s" endpoints="(1,2) (3,4)"/>';
+                expect(
+                    await run(segment, 1, [0, 0], {
+                        endpoints: [
+                            [0, 0],
+                            [3, 4],
+                        ],
+                    }),
+                ).eq("");
+                expect(
+                    await run(segment, 2, [5, 5], {
+                        endpoints: [
+                            [1, 2],
+                            [5, 5],
+                        ],
+                    }),
+                ).eq("");
+                expect(
+                    await run(segment, 2, [5, 5], {
+                        endpoints: [
+                            [5, 5],
+                            [3, 4],
+                        ],
+                    }),
+                ).toMatch(
+                    /^after step 1 \(drag\): renders s: endpoints is [^\n]*$/,
+                );
+                // A corner of a rectangle: the opposite corner held.
+                expect(
+                    await run('<rectangle name="s"/>', 3, [3, 2], {
+                        vertices: [
+                            [0, 0],
+                            [3, 0],
+                            [3, 2],
+                            [0, 2],
+                        ],
+                    }),
+                ).eq("");
+                // No vertex past the last, no third end, no part of a
+                // circle, and one vertex goes to one point.
+                expect(await run(polygon, 4, [1, 1], {})).toMatch(
+                    /^after step 1 \(drag\): Error: a <polygon> drawn with 3 vertices has no vertex 4 to drag$/,
+                );
+                expect(await run(segment, 3, [1, 1], {})).toMatch(
+                    /^after step 1 \(drag\): Error: a <lineSegment> has no endpoint 3$/,
+                );
+                expect(await run('<circle name="s"/>', 1, [1, 1], {})).toMatch(
+                    /^after step 1 \(drag\): Error: a <circle> has no part 1 to drag$/,
+                );
+                // A vector's parts are named, a shape's numbered.
+                expect(await run('<vector name="s"/>', 2, [1, 1], {})).toMatch(
+                    /^after step 1 \(drag\): Error: a <vector> has no part 2 to drag$/,
+                );
+                expect(await run(polygon, "head" as any, [1, 1], {})).toMatch(
+                    /^after step 1 \(drag\): Error: a <polygon> has no part head to drag$/,
+                );
+                expect(await run(polygon, 1, [[1, 1]] as any, {})).toMatch(
+                    /^after step 1 \(drag\): Error: one vertex or endpoint is dragged to a point, \[x, y\]$/,
+                );
+                expect(await run(polygon, 1, [] as any, {})).toMatch(
+                    /^after step 1 \(drag\): Error: one vertex or endpoint is dragged to a point, \[x, y\]$/,
+                );
+            });
+
+            it("a vertex that refuses a drag, beside a whole drag that moves", async () => {
+                const run = (claim: number[][]) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><polygon name="s" verticesDraggable="false" vertices="(0,0) (4,0) (0,4)"/></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    part: 1,
+                                    to: [2, 2],
+                                    expect: {
+                                        renders: { s: { vertices: claim } },
+                                    },
+                                },
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    to: [
+                                        [1, 1],
+                                        [5, 1],
+                                        [1, 5],
+                                    ],
+                                    expect: {
+                                        renders: {
+                                            s: {
+                                                vertices: [
+                                                    [1, 1],
+                                                    [5, 1],
+                                                    [1, 5],
+                                                ],
+                                            },
+                                        },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(
+                    await run([
+                        [0, 0],
+                        [4, 0],
+                        [0, 4],
+                    ]),
+                ).eq("");
+                expect(
+                    await run([
+                        [2, 2],
+                        [4, 0],
+                        [0, 4],
+                    ]),
+                ).toMatch(
+                    /^after step 1 \(drag\): renders s: vertices is [^\n]*$/,
+                );
+            });
+
+            it("a point with a decimal coordinate, as a reference check", async () => {
+                const run = (value: string) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><point name="P">(2,1.5)</point></graph>',
+                            expect: { references: [{ ref: "$P", value }] },
+                        },
+                        core,
+                    );
+                expect(await run("(2,1.5)")).eq("");
+                expect(await run("(2,3/2)")).eq("");
+                expect(await run("(2,1.25)")).toMatch(
+                    /^after the load: \$P is [^\n]*, expected "\(2,1\.25\)"$/,
+                );
+            });
+
             it("a typed value", async () => {
                 const typed = (shows: string) =>
                     failures(
@@ -1133,6 +1639,46 @@ for (const core of ["js", "cells"] as CoreName[]) {
         },
     );
 }
+
+describe("a click step's action", () => {
+    // What a renderer sends: a button's action with nothing, an object's
+    // click naming the object (`componentIdx`), which the JavaScript core
+    // needs to set off what waits on it.
+    it.each([
+        ["updateValue", "updateValue", {}],
+        ["callAction", "callAction", {}],
+        ["triggerSet", "triggerActions", {}],
+        ["point", "pointClicked", { componentIdx: 7 }],
+        ["polygon", "polygonClicked", { componentIdx: 7 }],
+        ["triangle", "polygonClicked", { componentIdx: 7 }],
+        ["rectangle", "polygonClicked", { componentIdx: 7 }],
+        ["regularPolygon", "polygonClicked", { componentIdx: 7 }],
+        ["lineSegment", "lineSegmentClicked", { componentIdx: 7 }],
+        ["polyline", "polylineClicked", { componentIdx: 7 }],
+    ])("a <%s> clicked sends %s", (componentType, actionName, args) => {
+        for (const core of ["js", "cells"] as CoreName[]) {
+            expect(
+                stepActions(
+                    core,
+                    { do: "click", name: "x", expect: {} },
+                    7,
+                    componentType,
+                ),
+            ).toEqual([{ componentIdx: 7, actionName, args }]);
+        }
+    });
+
+    it("refuses an object it has no click for", () => {
+        expect(() =>
+            stepActions(
+                "js",
+                { do: "click", name: "x", expect: {} },
+                7,
+                "circle",
+            ),
+        ).toThrow("no click for a <circle>");
+    });
+});
 
 describe("an open or a close step on a hint the host hides", () => {
     it("fails on the JavaScript core, which sends the hint hidden by the host", async () => {

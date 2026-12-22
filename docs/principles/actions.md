@@ -496,6 +496,68 @@ expectedFailures:
 ```
 
 ```yaml case
+name: triggerWhenObjectsClicked fires when a shape is clicked
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (3,0) (1,2)"/>
+      <rectangle name="r"/>
+      <triangle name="t"/>
+      <lineSegment name="s"/>
+      <polyline name="c" vertices="(0,0) (3,0) (1,2)"/>
+    </graph>
+    <number name="n">0</number>
+    <updateValue triggerWhenObjectsClicked="$pg $r $t $s $c" target="$n" newValue="$n+1"/>
+expect: { shows: "[graph: polygon, rectangle, triangle, lineSegment, polyline] 0" }
+steps:
+    - do: click
+      name: pg
+      expect: { shows: "[graph: polygon, rectangle, triangle, lineSegment, polyline] 1" }
+    - do: click
+      name: r
+      expect: { shows: "[graph: polygon, rectangle, triangle, lineSegment, polyline] 2" }
+    - do: click
+      name: t
+      expect: { shows: "[graph: polygon, rectangle, triangle, lineSegment, polyline] 3" }
+    - do: click
+      name: s
+      expect: { shows: "[graph: polygon, rectangle, triangle, lineSegment, polyline] 4" }
+    - do: click
+      name: c
+      expect: { shows: "[graph: polygon, rectangle, triangle, lineSegment, polyline] 5" }
+expectedFailures:
+    cells:
+        ref: "#3346"
+        reason: "a click on a shape isn't an action of the cells core: the click step throws"
+        fails:
+            - "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked"
+```
+
+```yaml case
+name: triggerWhenObjectsClicked fires only for the shape named
+doenetML: |
+    <graph>
+      <lineSegment name="s"/>
+      <polygon name="pg" vertices="(0,0) (3,0) (1,2)"/>
+    </graph>
+    <number name="n">0</number>
+    <updateValue triggerWhenObjectsClicked="$s" target="$n" newValue="$n+1"/>
+expect: { shows: "[graph: lineSegment, polygon] 0" }
+steps:
+    - do: click
+      name: pg
+      expect: { shows: "[graph: lineSegment, polygon] 0" }
+    - do: click
+      name: s
+      expect: { shows: "[graph: lineSegment, polygon] 1" }
+expectedFailures:
+    cells:
+        ref: "#3346"
+        reason: "a click on a shape isn't an action of the cells core: the click step throws"
+        fails:
+            - "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked"
+```
+
+```yaml case
 name: a disabled action doesn't act by a click or by any trigger, and acts once enabled
 doenetML: |
     <graph><point name="P">(1,2)</point></graph>
@@ -3491,13 +3553,6 @@ expect:
 steps:
     - { do: click, name: ts, expect: { showsOf: [{ name: v, shows: "20 20 21 2 1" }] } }
     - { do: click, name: in, expect: { showsOf: [{ name: v, shows: "20 20 21 3 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "the second action of the set reads n from before the first: 10, not 20"
-        fails:
-            - "after step 1 (click): v shows"
-            - "after step 2 (click): v shows"
 ```
 
 ### ACTIONS-2.2: `$uv` is the same button; an `extend` or `copy` is a new button with no triggers

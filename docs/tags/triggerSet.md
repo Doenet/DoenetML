@@ -54,13 +54,6 @@ steps:
       name: ts
       expect:
           shows: "false hello hello 3 6 Go"
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "the callAction reads n from before the set's earlier action: m is 2, not 3"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case
