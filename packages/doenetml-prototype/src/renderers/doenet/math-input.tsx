@@ -30,6 +30,11 @@ import {
 } from "../../viewer/virtual-keyboard";
 import * as Ariakit from "@ariakit/react";
 import {
+    useInMathSlot,
+    useMathSlotDescription,
+    useMathSlotEditing,
+} from "./_math-slots";
+import {
     MathInputPreviewPopover,
     useMathInputPreview,
     type MathInputPreviewState,
@@ -228,7 +233,20 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         () => mathField.current?.el() ?? null,
         [],
     );
-    const focusHandlers = useVirtualKeyboardFocus(getElement, commit);
+    // In an expression's slot (an `<m>` with this input in it), as
+    // `DoenetViewer`'s: the expression is typeset in step while the field is
+    // being edited, and told the field's new size as it is typed into.
+    const inMathSlot = useInMathSlot();
+    const slotEditing = useMathSlotEditing();
+
+    // The edit ends where the virtual keyboard says it does: a blur that
+    // hands focus to its tray doesn't end it, so the expression keeps up
+    // while the student types on the tray, as `DoenetViewer`'s.
+    const endEditing = React.useCallback(() => {
+        slotEditing.setEditing(false);
+        commit();
+    }, [slotEditing, commit]);
+    const focusHandlers = useVirtualKeyboardFocus(getElement, endEditing);
 
     // The preview of the parsed expression (`showPreview`), as
     // `DoenetViewer`'s: it follows what the field holds while focused.
@@ -243,6 +261,9 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         errorMessageRawRenderer:
             node.data.props.errorMessageRawRenderer ?? null,
         focused,
+        // Beside the field is where the rest of the expression is, once the
+        // field is in one, as `DoenetViewer`'s.
+        placement: inMathSlot ? "top" : "right",
         onEscapeFromPreview: () => textareaRef.current?.focus(),
     });
 
@@ -266,7 +287,15 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // As `DoenetViewer`'s: an input with neither a label nor a `<label for>`
     // written apart is labelled by a visually hidden copy of its short
     // description, which its textarea's `aria-labelledby` names (#2927).
-    const shortDescription = labelProps.shortDescription?.trim();
+    // With no label, no `<label for>` and no short description of its own,
+    // an input in an expression's slot is described by the expression, as
+    // `DoenetViewer`'s core describes it ("x = blank + 3").
+    const slotDescription = useMathSlotDescription();
+    const shortDescription =
+        labelProps.shortDescription?.trim() ||
+        (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
+            ? slotDescription
+            : undefined);
     const shortDescriptionId =
         !labelProps.label?.trim() &&
         !labelProps.externalLabel?.trim() &&
@@ -374,16 +403,17 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                     }
                     labelIds={labelIds.length > 0 ? labelIds : undefined}
                     shortDescriptionId={shortDescriptionId}
-                    onChange={
-                        showPreview
-                            ? (field: MathField) => setTypedLatex(field.latex())
-                            : undefined
-                    }
+                    onChange={(field: MathField) => {
+                        // The field has already been redrawn at its new size.
+                        slotEditing.resized();
+                        if (showPreview) setTypedLatex(field.latex());
+                    }}
                     mathquillDidMount={(field: MathField) => {
                         mathField.current = field;
                     }}
                     onFocus={(e: React.FocusEvent<HTMLElement>) => {
                         setFocused(true);
+                        slotEditing.setEditing(true);
                         focusHandlers.onFocus(e);
                     }}
                     onBlur={(e: React.FocusEvent<HTMLElement>) => {
