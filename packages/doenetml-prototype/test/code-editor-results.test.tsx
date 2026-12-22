@@ -296,4 +296,120 @@ describe("a code editor's results", () => {
             container.remove();
         }
     }, 40_000);
+
+    it("lists the answers submitted in its viewer, which Reset clears", async () => {
+        const store = createDoenetStore();
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () =>
+                root.render(
+                    <DoenetMLWithStore
+                        store={store}
+                        doenetML={`<codeEditor name="ce" showResults prefill="&lt;p>a&lt;/p>"/>`}
+                    />,
+                ),
+            );
+            const count = () =>
+                container.querySelector(
+                    '[data-test="footer-tab-responses"] .diagnostic-tab-count',
+                )?.textContent;
+            await vi.waitFor(() => expect(count()).toBe("0"), {
+                timeout: 15_000,
+            });
+            const button = container.querySelector<HTMLButtonElement>(
+                '[data-test="Viewer Update Button"]',
+            )!;
+            expect(button.disabled).toBe(true);
+            // A submission in the viewer's document, as it sends one; and
+            // one of another document's, which is not the editor's.
+            const submitted = (activityId: string) =>
+                new MessageEvent("message", {
+                    data: {
+                        subject: "SPLICE.sendEvent",
+                        data: {
+                            activityId,
+                            verb: "submitted",
+                            object: JSON.stringify({ rootName: "a" }),
+                            result: JSON.stringify({
+                                response: ["hi"],
+                                componentTypes: ["text"],
+                                creditAchieved: 0.5,
+                            }),
+                        },
+                    },
+                });
+            await act(async () => {
+                window.dispatchEvent(submitted("ce"));
+                window.dispatchEvent(submitted("elsewhere"));
+            });
+            expect(count()).toBe("1");
+            expect(button.disabled).toBe(false);
+            expect(button.textContent?.trim()).toBe("Reset");
+            await act(async () =>
+                container
+                    .querySelector<HTMLButtonElement>(
+                        '[data-test="footer-tab-responses"]',
+                    )!
+                    .click(),
+            );
+            const cells = Array.from(
+                container.querySelectorAll(
+                    ".diagnostics-response-tabs-panels td",
+                ),
+            ).map((td) => td.textContent);
+            expect(cells.slice(0, 3)).toEqual(["a", "hi", "50%"]);
+            await act(async () => button.click());
+            expect(count()).toBe("0");
+            expect(button.disabled).toBe(true);
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    }, 40_000);
+
+    it("picks the variant its viewer draws", async () => {
+        const store = createDoenetStore();
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () =>
+                root.render(
+                    <DoenetMLWithStore
+                        store={store}
+                        doenetML={
+                            `<codeEditor name="ce" showResults prefill="` +
+                            `&lt;variantControl numVariants='3'/>` +
+                            `&lt;p name='p'>n: &lt;selectFromSequence from='1' to='3'/>&lt;/p>"/>`
+                        }
+                    />,
+                ),
+            );
+            const picked = () =>
+                container.querySelector("#ce-viewer-controls .select-button")
+                    ?.textContent;
+            await vi.waitFor(() => expect(picked()).toBe("a"), {
+                timeout: 15_000,
+            });
+            const text = () =>
+                container.querySelector('[id="ce::p"]')?.textContent;
+            const first = text();
+            await act(async () =>
+                container
+                    .querySelector<HTMLButtonElement>(
+                        '[data-test="Next Variant"]',
+                    )!
+                    .click(),
+            );
+            await vi.waitFor(() => expect(picked()).toBe("b"));
+            await vi.waitFor(() => expect(text()).not.toBe(first), {
+                timeout: 15_000,
+            });
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    }, 40_000);
 });
