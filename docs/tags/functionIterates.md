@@ -403,14 +403,6 @@ expect:
         - { name: p3, shows: "9" }
         - { name: p4, shows: "5" }
         - { name: p5, shows: "8,000" }
-expectedFailures:
-    cells:
-        ref: "#4300"
-        reason: "an iterate in an expression is read as a wrong number"
-        fails:
-            - "after the load: p2 shows"
-            - "after the load: p3 shows"
-            - "after the load: p4 shows"
 ```
 
 ## In other lists
@@ -626,6 +618,8 @@ expectedFailures:
         fails:
             - 'after the load: p shows "[＿] ＿", expected "[] 0"'
             - 'after the load: no warning at "numIterates=\"\""'
+            - 'after the load: no error at "<functionIterates name=\"fi\" function=\"$f\" initialValue=\"1\" numIterates=\"\"/>"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "numIterates=\"\""'
 ```
 
 ```yaml case
@@ -699,8 +693,6 @@ expectedFailures:
         reason: "an error at the whole tag, and one blank iterate"
         fails:
             - "after the load: p shows"
-            - 'after the load: no error at "numIterates=\"abc\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<functionIterates name=\"fi\"'
 ```
 
 ```yaml case

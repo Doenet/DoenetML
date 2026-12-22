@@ -711,7 +711,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: $f.variables[2] is"
-            - "after the load: $g.variable is"
             - "after the load: $g.domain[1] is"
             - 'after the load: unexpected error cells-unknown-prop at "$f.variables"'
 ```
