@@ -128,6 +128,10 @@ pub mod document {
             showCorrectness: by_planner { boolean },
             colorCorrectness: by_planner { boolean },
             colorCorrectnessWritten: by_planner { private, boolean },
+            // The language of its content, a BCP-47 tag (CORE-REQUESTS
+            // 55): its `lang`, else the host's, as the bridge resolves it
+            // and sends it (`locale` among the words), else `en`.
+            locale: by_planner { text, derived },
         }
         presentation {
             colorAnswersSeparately,
@@ -139,6 +143,7 @@ pub mod document {
             colorCorrectness: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
+            lang: Text,
         }
         actions { submitAllAnswers: submit_all }
         planner: Plan(plan),
@@ -171,7 +176,21 @@ pub mod document {
             (attrs.showCorrectness, attrs.colorCorrectness),
             (at.showCorrectness, at.colorCorrectnessWritten),
         );
+        // Not read: not made (ADR 0127).
+        let locale = if ctx.reads_prop("locale") {
+            let locale = ctx
+                .host_word("locale")
+                .or_else(|| {
+                    let lang = attrs.lang.as_deref().map(str::trim);
+                    lang.filter(|l| !l.is_empty()).map(str::to_string)
+                })
+                .unwrap_or_else(|| "en".to_string());
+            Wire::given_text(GivenId::Attr(attr::lang, 0), ctx.intern(&locale))
+        } else {
+            Wire::absent()
+        };
         wiring.set_planned(Planned {
+            locale,
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),
