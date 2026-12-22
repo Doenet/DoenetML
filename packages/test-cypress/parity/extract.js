@@ -118,6 +118,17 @@ function extractDocument({ unwrapComposites = false } = {}) {
                     n.type === "element" &&
                     typeof n.name === "string"
                 ) {
+                    // the cells core sends a spreadsheet as a `tabular`
+                    // with its grid of cells, which the prototype draws as
+                    // a spreadsheet (`TabularOrSpreadsheet`): it is one
+                    if (
+                        n.name === "tabular" &&
+                        n.data?.props &&
+                        typeof n.data.props === "object" &&
+                        "cells" in n.data.props
+                    ) {
+                        return "spreadsheet";
+                    }
                     return n.name;
                 }
             }
@@ -266,7 +277,21 @@ function extractDocument({ unwrapComposites = false } = {}) {
         }
         if (el.classList.contains("jxgbox")) {
             push(el, d, sigOf(el), "", cs);
+            // a label JSXGraph keeps in the board but hides (a point's
+            // label switched off, an object hidden or off the board) is not
+            // drawn: leave it out, as an element of the page is
             const labels = [...el.querySelectorAll(".JXGtext")]
+                .filter((t) => {
+                    if (getComputedStyle(t).visibility === "hidden") {
+                        return false;
+                    }
+                    for (let e = t; e && e !== el; e = e.parentElement) {
+                        if (getComputedStyle(e).display === "none") {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
                 .map((t) => t.textContent.replace(/\s+/g, " ").trim())
                 .filter(Boolean)
                 .sort();
