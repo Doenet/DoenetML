@@ -27,9 +27,39 @@ pub struct ParseOpts {
     /// Numbers in scientific notation (`1E-15`), where the engine reads
     /// them as products by default.
     pub scientific: bool,
+    /// The references in the text, by their place among them (0 the
+    /// first), whose values are function symbols there
+    /// (`referencesAreFunctionSymbols`, #2986): the text names them by
+    /// their leaves only once the references are planned
+    /// ([`ParseOpts::with_function_leaves`]).
+    pub ref_functions: Vec<u32>,
 }
 
 impl ParseOpts {
+    /// These options with the leaves `leaves` (the text's references'
+    /// leaf names, in order) of the references [`Self::ref_functions`]
+    /// names read as function symbols, beside the others.
+    pub(crate) fn with_function_leaves(&self, leaves: &[String]) -> ParseOpts {
+        let mut opts = self.clone();
+        if opts.ref_functions.is_empty() {
+            return opts;
+        }
+        let mut symbols = opts.function_symbols.take().unwrap_or_else(|| {
+            if opts.latex {
+                super::engine::latex_options().function_symbols
+            } else {
+                super::engine::text_options().function_symbols
+            }
+        });
+        for &i in &std::mem::take(&mut opts.ref_functions) {
+            if let Some(leaf) = leaves.get(i as usize) {
+                symbols.push(leaf.clone());
+            }
+        }
+        opts.function_symbols = Some(symbols);
+        opts
+    }
+
     /// Whether these are the default: no options at all.
     pub fn is_default(&self) -> bool {
         *self == ParseOpts::default()

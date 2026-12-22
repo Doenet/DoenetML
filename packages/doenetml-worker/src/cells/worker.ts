@@ -22,7 +22,7 @@ import type {
     DoenetCoreWorker,
     LoadedVariant,
 } from "../coreWorkerInterface";
-import { CellsSession } from "./session";
+import { CellsSession, theCore } from "./session";
 import type { DisplayFlags } from "../../../doenetml-core/src/cells/bridge/bridge";
 import {
     type CellsEvent,
@@ -179,6 +179,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             this._saveEvents = flags.allowSaveEvents !== false;
             this._solutionDisplayMode = displayFlags(flags).solutionDisplayMode;
             this._localState = flags.allowLocalState === true;
+            // A state is read by the core's release (`Core.release_id`):
+            // the wasm is instantiated first, as no load may have yet.
+            await theCore();
             // As the JavaScript viewer: the state kept locally first, then
             // the host's, which `allowLoadState` false refuses to load. A
             // local state that does not read is ignored, unannounced.

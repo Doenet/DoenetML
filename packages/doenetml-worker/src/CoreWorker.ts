@@ -66,9 +66,12 @@ import type {
 /** An element's data in the flat DAST a worker sends: its id, and what
  * the core that sent it gives: the cells core its props, the props a
  * request may change and its html id (the core API's `ElementData`); the
- * current cores their actions. */
+ * current cores their actions; and the JavaScript core the component an
+ * element is adapted from (`adapted_from`, its flat DAST's). */
 export interface ElementData
-    extends RustElementData, Partial<Omit<CoreElementData, "id">> {}
+    extends RustElementData, Partial<Omit<CoreElementData, "id">> {
+    adapted_from?: number;
+}
 
 /** An element of the flat DAST a worker sends, with its data
  * (`ElementData`). */
