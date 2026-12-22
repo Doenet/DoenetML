@@ -97,12 +97,6 @@ expect: { shows: "＿|＿|＿" }
 name: a number written inside is an operand, not evaluated
 doenetML: <p><math>sin(<number>4</number>)</math>|<math>2<number>4</number></math></p>
 expect: { shows: '\sin(4)|2 4' }
-expectedFailures:
-    cells:
-        ref: "#3820"
-        reason: "a math holding a <number> is evaluated: -0.757 and 8"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -128,13 +122,6 @@ expect:
     references:
         - { ref: $f.text, value: "-3/4" }
         - { ref: $g.text, value: "-3/4" }
-expectedFailures:
-    cells:
-        ref: "#4318, #2987"
-        reason: "a fraction with a reference to a number is evaluated, and a math has no text property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $f.text is"
 ```
 
 ```yaml case

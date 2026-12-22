@@ -1384,7 +1384,7 @@ impl<'c> Stamp<'c> {
                         // but shows its expression while its value is
                         // missing (ADR 0046).
                         let value = self.g.port(t, e, vp);
-                        self.blank_source(*id, *post, t, value)
+                        self.blank_source(*id, *post, t, Some(value))
                     } else {
                         Def::Const(Some(f64::NAN))
                     }
@@ -1409,6 +1409,21 @@ impl<'c> Stamp<'c> {
                     }
                 }
                 Flow::SymExpr(id, post) => self.sym_source(*id, *post, t),
+                // A lowered math's text as written, which it shows (#3471),
+                // as a build makes it; a symbolic one shows its `expr`.
+                Flow::MathWritten(id, post) => {
+                    if !self.is_symbolic(Comp::Elem(t, e))
+                        && crate::components::values::math::shows_written(
+                            self.component_type(Comp::Elem(t, e)),
+                            self.c.plans,
+                            *id,
+                        )
+                    {
+                        self.blank_source(*id, *post, t, None)
+                    } else {
+                        Def::Const(Some(f64::NAN))
+                    }
+                }
                 // A tuple's entry: as the build places it.
                 Flow::MathEntry(id) => {
                     if self.port_type(t, e, pi) == PortType::Math {

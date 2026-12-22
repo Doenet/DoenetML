@@ -288,8 +288,10 @@ fn census() {
     // 10 more, dead. An attribute echoed as a prop (ADR 0124) that a
     // choice's interface stand-in chooses among its cases' (#3500): 3
     // more, dead. A point's and a number's echoes are read where a
-    // reference names them, no ports (ADR 0127): 2 fewer.
-    assert!(golden[0] <= 241 && golden[1] == 475, "{golden:?}");
+    // reference names them, no ports (ADR 0127): 2 fewer. A math lowered
+    // to numbers shows its text as written (`written`, #3471): 1 more
+    // instruction, live, and the live cap to 242.
+    assert!(golden[0] <= 242 && golden[1] == 476, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

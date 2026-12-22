@@ -1,4 +1,4 @@
-one number of the sequence, read as a number: cells 15 · essential 0 · constant 15 · instrs 0 · components 5
+one number of the sequence, read as a number: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
 1 to 10 by default: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
 a length counts the sequence: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
 several, no value twice, sorted: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
@@ -26,6 +26,6 @@ a numToSelect from another selection draws as many: cells 138 · essential 0 · 
 a numToSelect past the cap is refused: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 a numToSelect past what the sequence holds is refused: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 coprime beside one number drawn does nothing, a warning at it (#3933): cells 12 · essential 0 · constant 12 · instrs 0 · components 3
-a computed numToSelect of one read whole in math is its one value: cells 144 · essential 0 · constant 144 · instrs 0 · components 38
-a computed numToSelect of two read whole in math is a list of two: cells 140 · essential 0 · constant 140 · instrs 0 · components 37
+a computed numToSelect of one read whole in math is its one value: cells 145 · essential 0 · constant 145 · instrs 0 · components 38
+a computed numToSelect of two read whole in math is a list of two: cells 141 · essential 0 · constant 141 · instrs 0 · components 37
 a selection of letters read whole in a comparison is its letter: cells 14 · essential 0 · constant 14 · instrs 0 · components 4

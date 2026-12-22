@@ -36,8 +36,44 @@ export type { DoenetEditorHandle };
 export const DoenetEditor = React.forwardRef<
     DoenetEditorHandle,
     DoenetEditorProps
->(function DoenetEditor(props, ref) {
+>(function DoenetEditor(
+    {
+        addVirtualKeyboard = true,
+        externalVirtualKeyboardProvided = false,
+        ...props
+    },
+    ref,
+) {
+    // One virtual keyboard, the prototype viewer's, which its math inputs
+    // type with. The legacy editor would mount its own as well (it passes
+    // its viewer no keyboard props, so the viewer's default is on), and
+    // the two share the page's one tray: the one drawn second takes it
+    // over, and the first one's keys, taken away while MathJax is still
+    // starting, made its MathJax typeset `null` and throw an uncaught
+    // "Typesetting failed".
+    const Viewer = React.useMemo(
+        () =>
+            function EditorViewerDoenetML(
+                viewerProps: React.ComponentProps<typeof DoenetML>,
+            ) {
+                return (
+                    <DoenetML
+                        {...viewerProps}
+                        addVirtualKeyboard={addVirtualKeyboard}
+                        externalVirtualKeyboardProvided={
+                            externalVirtualKeyboardProvided
+                        }
+                    />
+                );
+            },
+        [addVirtualKeyboard, externalVirtualKeyboardProvided],
+    );
     return (
-        <LegacyDoenetEditor {...props} ref={ref} viewerComponent={DoenetML} />
+        <LegacyDoenetEditor
+            {...props}
+            ref={ref}
+            addVirtualKeyboard={false}
+            viewerComponent={Viewer}
+        />
     );
 });
