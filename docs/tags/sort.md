@@ -115,24 +115,12 @@ sorted is the item itself: it shows as it would unsorted (LISTS-2.2).
 name: points sort by their first coordinate, and equal ones keep the order written
 doenetML: <p><sort><point>(3,0)</point><point>(1,4)</point><point>(1,2)</point></sort></p>
 expect: { shows: "( 1, 4 ), ( 1, 2 ), ( 3, 0 )" }
-expectedFailures:
-    cells:
-        ref: "#4175"
-        reason: "an info cells-request-meets-no-inverse with no place, for each coordinate of each point, at load"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
 ```
 
 ```yaml case
 name: sortByComponent compares one coordinate
 doenetML: <p><sort sortByComponent="2"><point>(1,3)</point><point>(2,1)</point></sort></p>
 expect: { shows: "( 2, 1 ), ( 1, 3 )" }
-expectedFailures:
-    cells:
-        ref: "#4175"
-        reason: "an info cells-request-meets-no-inverse with no place, for each coordinate of each point, at load"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
 ```
 
 ```yaml case
@@ -141,24 +129,12 @@ doenetML: |
     <p><sort><vector>(3,4)</vector><vector>(1,0)</vector></sort></p>
     <p><sort sortVectorsBy="tail"><vector tail="(5,0)">(6,0)</vector><vector tail="(1,0)">(9,0)</vector></sort></p>
 expect: { shows: "( 1, 0 ), ( 3, 4 ) ( 9, 0 ), ( 6, 0 )" }
-expectedFailures:
-    cells:
-        ref: "#4175"
-        reason: "an info cells-request-meets-no-inverse with no place, for each coordinate of each point, at load"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
 ```
 
 ```yaml case
 name: sortByProp sorts points by the property it names
 doenetML: <p><sort sortByProp="y"><point>(1,3)</point><point>(2,1)</point></sort></p>
 expect: { shows: "( 2, 1 ), ( 1, 3 )" }
-expectedFailures:
-    cells:
-        ref: "#4175"
-        reason: "an info cells-request-meets-no-inverse with no place, for each coordinate of each point, at load"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
 ```
 
 ## As the document runs
@@ -224,12 +200,4 @@ steps:
       name: B
       to: [20, 0]
       expect: { shows: "[graph: point, point, point] ( 9, 0 ), ( 10, 1 ), ( 20, 0 )" }
-expectedFailures:
-    cells:
-        ref: "#4175"
-        reason: "an info cells-request-meets-no-inverse with no place, for each coordinate of each point, at load and at each drag"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
-            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at ""'
-            - 'after step 2 (drag): unexpected info cells-request-meets-no-inverse at ""'
 ```
