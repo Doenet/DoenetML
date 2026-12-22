@@ -12,7 +12,7 @@ use super::elements::Props;
 use super::read::{Reader, children_of_type, flag, hidden_by_hide, is_tag, list_cells, prop_cell};
 use super::values::{is_display_math, js_number};
 
-/// What a button is sent: its click, its label.
+/// What a button is sent: its click, its label, its style.
 pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
     let label = label(r, c);
     props([
@@ -20,6 +20,8 @@ pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props
         ("label", label.into()),
         ("labelHasLatex", false.into()),
         ("disabled", r.bool(c, "disabled").into()),
+        // The style DoenetViewer fills it with (its `highContrastColor`).
+        ("selectedStyle", Value::Object(super::graph::style_of(r, c))),
     ])
 }
 
