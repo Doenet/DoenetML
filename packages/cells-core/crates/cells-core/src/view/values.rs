@@ -247,6 +247,12 @@ impl Reader<'_> {
         if missing || (value.is_nan() && expr.is_some()) {
             return BLANK.into();
         }
+        // A math lowered to numbers shows its text as written (#3471).
+        if let Some(cell) = prop_cell(self.doc, c, "written")
+            && !self.cell(cell).is_nan()
+        {
+            return self.doc.display_latex(cell, &display);
+        }
         if value.is_finite() {
             display.number_latex(value)
         } else {

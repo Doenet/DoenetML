@@ -108,9 +108,10 @@ fn inheritance_1_1_a_fixed_math_extend_follows_its_referent() {
            <p name="p">$f</p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "p"), "2");
+    // A math shows what is written, its number in it (#3471).
+    assert_eq!(text(&doc, "p"), "1 + 1");
     set(&mut doc, "n", "value", 4.0);
-    assert_eq!(text(&doc, "p"), "5");
+    assert_eq!(text(&doc, "p"), "4 + 1");
     assert_eq!(set(&mut doc, "f", "value", 9.0).dropped.len(), 1);
     assert_eq!(v(&doc, "n", "value"), 4.0);
 }
@@ -311,8 +312,9 @@ fn values_1_2_a_lowered_math_shows_the_blank_in_its_expression() {
             .join(" "),
         "round(＿) + 1; floor(＿ + 1); min(＿, 3); max(1, ＿, 4)"
     );
+    // Filled in, it shows what is written, the number in it (#3471).
     set(&mut doc, "k", "value", 2.0);
-    assert_eq!(text(&doc, "c"), "1");
+    assert_eq!(text(&doc, "c"), "2 * 2 - 3");
 }
 
 /// TYPES-1.1, VALUES-1.1: a text read where a number is wanted never reads its

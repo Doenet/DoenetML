@@ -1240,8 +1240,6 @@ matchesPattern.styleNumber         #2866
 matchesPattern.text                #2866
 math.draggable                     #2866
 math.matrixSize                    #2866
-math.numColumns                    #2866
-math.numRows                       #2866
 math.rows                          #2866
 math.styleNumber                   #2866
 math.x                             #2866

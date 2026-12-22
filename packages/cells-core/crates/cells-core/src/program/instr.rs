@@ -641,7 +641,8 @@ pub enum SymKind {
     SplitPiece,
     /// Inputs (expression, value, `displayDigits`, `displayDecimals`,
     /// `displaySmallAsZero`, `padZeros`, `avoidScientificNotation`,
-    /// `displayBlanks`): a math's text, its numbers' subscripts and
+    /// `displayBlanks`, and a `<math>`'s text as written, #3471, which it
+    /// shows lowered to numbers): a math's text, its numbers' subscripts and
     /// superscripts in Unicode (`latex` false), or its LaTeX, rounded and
     /// written as its own display settings ask, a NaN setting not given;
     /// a string id it makes (#2987).
@@ -1321,7 +1322,8 @@ impl OpSpec {
             OpSpec::Sym(
                 SymKind::Instantiate { .. }
                 | SymKind::InstantiateBlank { .. }
-                | SymKind::SampleTape { .. },
+                | SymKind::SampleTape { .. }
+                | SymKind::MathText { .. },
             ) => usize::MAX,
             OpSpec::Sym(
                 SymKind::IsBlank
@@ -1399,7 +1401,6 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
-            OpSpec::Sym(SymKind::MathText { .. }) => 8,
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
@@ -1417,6 +1418,8 @@ impl OpSpec {
                 | SymKind::InstantiateBlank { .. }
                 | SymKind::SampleTape { .. },
             ) => true,
+            // A math's written text last, where it has one (#3471).
+            OpSpec::Sym(SymKind::MathText { .. }) => n == 8 || n == 9,
             // A domain and at least one piece, after the input or range.
             OpSpec::Sym(SymKind::EvalFunction) => {
                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
@@ -1923,6 +1926,7 @@ mod arity {
                 OpSpec::Sym(SymKind::SampleBezier { .. }) => 1 + 2 * BEZIER_POINT_CELLS,
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
+                OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
             };

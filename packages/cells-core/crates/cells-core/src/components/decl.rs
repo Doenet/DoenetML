@@ -1676,7 +1676,7 @@ pub enum ArgFrom {
 }
 
 /// The most inputs a computed prop's operator takes.
-pub(super) const MAX_ARGS: usize = 8;
+pub(super) const MAX_ARGS: usize = 9;
 
 impl std::ops::Deref for Args {
     type Target = [ArgFrom];

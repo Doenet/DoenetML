@@ -2283,6 +2283,21 @@ impl<'c> Builder<'c> {
                     }
                 }
                 Flow::SymExpr(expr, post) => self.sym_source(*expr, *post, inst.scope)?,
+                // A lowered math's text as written, which it shows (#3471);
+                // a symbolic one shows its `expr`.
+                Flow::MathWritten(expr, post) => {
+                    if !self.is_symbolic(comp)
+                        && crate::components::values::math::shows_written(
+                            component_type,
+                            self.compiled.plans,
+                            *expr,
+                        )
+                    {
+                        self.written_source(*expr, *post, inst.scope)?
+                    } else {
+                        BuiltSource::Const(f64::NAN)
+                    }
+                }
                 // A tuple's entry: the handle where the compile typed it
                 // math, else lowered (ADR 0064 §1).
                 Flow::MathEntry(expr) => {
