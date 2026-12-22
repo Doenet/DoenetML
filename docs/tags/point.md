@@ -418,16 +418,6 @@ expect:
     references:
         - { ref: "$P.xs[1]", value: 2 }
         - { ref: "$P.xs[2]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: an error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: xs shows"
-            - "after the load: $P.xs[1] is"
-            - "after the load: $P.xs[2] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
 ```
 
 ```yaml case

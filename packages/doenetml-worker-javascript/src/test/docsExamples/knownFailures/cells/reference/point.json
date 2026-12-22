@@ -3,10 +3,6 @@
         "ref": "#2985",
         "reason": "cells-unsupported-attribute: attribute 'hideOffGraphIndicator' is not supported on <point> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/point.mdx#1a85207c2b": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'p' has no prop 'xs'"
-    },
     "reference/point.mdx#4136b31943": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'p' has no prop 'latex'"

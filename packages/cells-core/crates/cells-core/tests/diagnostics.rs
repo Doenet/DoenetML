@@ -497,12 +497,13 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
             1,
             "1+",
         ),
-        // Fails while outlining, as a container copy of a collect (an
-        // extend that names nothing no longer fails, ADR 0073; a repeat is
-        // rebuilt, ADR 0128); the unread attribute is boxed in place, and
-        // takes no plan of its own (ADR 0030).
+        // Fails while outlining, as a container copy of a select (an
+        // extend that names nothing no longer fails, ADR 0073; a repeat, a
+        // conditional and a collect are made again, ADR 0128); the unread
+        // attribute is boxed in place, and takes no plan of its own (ADR
+        // 0030).
         (
-            r#"<graph name="R"><point name="q"/><collect componentType="point" from="$X"/></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
+            r#"<graph name="R"><point name="q"/><select><option><point/></option></select></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
             1,
             "cannot copy",
         ),

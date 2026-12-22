@@ -74,4 +74,14 @@ spec! {
             "u.tableName" = "Table",
         }
     }
+
+    case "a table's number given by a reference counts it while on" {
+        doenet r#"<booleanInput name="b"/><table name="t" number="$b"/><table name="u"/>
+                  <p>$t.tableName $t.tableEnumeration $u.tableName</p>"#;
+        expect { "t.tableName" = "Table", "t.tableEnumeration" = "", "u.tableName" = "Table 1" }
+        request { "b.value" = 1 }
+        expect { "t.tableName" = "Table 1", "t.tableEnumeration" = "1", "u.tableName" = "Table 2" }
+        request { "b.value" = 0 }
+        expect { "t.tableName" = "Table", "u.tableName" = "Table 1" }
+    }
 }

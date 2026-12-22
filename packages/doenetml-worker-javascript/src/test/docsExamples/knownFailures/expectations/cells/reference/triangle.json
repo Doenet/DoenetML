@@ -9,10 +9,5 @@
             "after the load: unexpected error cells-unknown-prop at \"$tri1.fillStyleDescription\"",
             "after the load: unexpected error cells-unknown-prop at \"$tri1.borderStyleDescription\""
         ]
-    },
-    "reference/triangle.mdx#be0fa95b4f": {
-        "ref": "#3447",
-        "reason": "vertices gives one coordinate, not points",
-        "fails": ["after the load: shows"]
     }
 }
