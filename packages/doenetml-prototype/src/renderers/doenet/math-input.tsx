@@ -68,6 +68,9 @@ function PreviewAnchor({
 
 type MathInputData = {
     props: {
+        /** False for a fraction input's box: its fraction input says the
+         * credit, and the box's description stays its part. */
+        includeValidationStateInShortDescription?: boolean;
         /** The expression the core holds, as text. */
         text: string;
         /** The LaTeX last typed into it, as the field sent it; after an
@@ -374,7 +377,9 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
             (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
                 ? slotDescription
                 : undefined),
-        state,
+        node.data.props.includeValidationStateInShortDescription === false
+            ? undefined
+            : state,
         t,
     );
     const shortDescriptionId =

@@ -648,12 +648,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         cy.get("#ans [data-test='Details Associated").should("not.exist");
     });
 
-    knownFailure(
-        "#3960",
-        "an answer holding a block choice input isn't drawn as a block",
-        "answer display mode changes with block choiceInput children",
-        () => {
-            loadPrototype(`
+    it("answer display mode changes with block choiceInput children", () => {
+        loadPrototype(`
     <answer name="ans1" inline>
         <choice>a</choice>
         <choice>b</choice>
@@ -684,14 +680,13 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
     `);
 
-            cy.get("#ans1").should("have.css", "display", "inline");
-            cy.get("#ans2").should("have.css", "display", "flex");
-            cy.get("#ans3").should("have.css", "display", "inline");
-            cy.get("#ans4").should("have.css", "display", "flex");
-            cy.get("#ans5").should("have.css", "display", "inline");
-            cy.get("#ans6").should("have.css", "display", "inline");
-        },
-    );
+        cy.get("#ans1").should("have.css", "display", "inline");
+        cy.get("#ans2").should("have.css", "display", "flex");
+        cy.get("#ans3").should("have.css", "display", "inline");
+        cy.get("#ans4").should("have.css", "display", "flex");
+        cy.get("#ans5").should("have.css", "display", "inline");
+        cy.get("#ans6").should("have.css", "display", "inline");
+    });
 
     it("input's border color changes with correctness by default", () => {
         loadPrototype(`
