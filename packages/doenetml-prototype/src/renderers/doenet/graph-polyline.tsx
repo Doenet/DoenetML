@@ -161,17 +161,26 @@ function Curve({
             });
             redraw.current = resync;
             if (nThrough > 0) curve.on("down", () => press());
+            // A click of a curve not fixed switches it, where it is
+            // switchable, then sends `curveClicked` (#3346), as
+            // DoenetViewer's.
             onClick(curve, () => {
-                if (!latest.current.switchable) {
+                if (latest.current.fixed) {
                     return;
                 }
-                const action: Action = {
-                    component: node.name,
-                    actionName: "switchCurve",
-                    componentIdx: id,
-                    args: {},
+                const send = (actionName: string) => {
+                    const action: Action = {
+                        component: node.name,
+                        actionName,
+                        componentIdx: id,
+                        args: {},
+                    };
+                    dispatch(coreActions.dispatchAction(action));
                 };
-                dispatch(coreActions.dispatchAction(action));
+                if (latest.current.switchable) {
+                    send("switchCurve");
+                }
+                send("curveClicked");
             });
             const handles = Array.from({ length: nThrough }, (_, i) => {
                 const handle: JSG.Point = board.create(

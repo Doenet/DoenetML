@@ -13,6 +13,7 @@ use super::elements::{Contract, Props};
 use super::inputs::{label, label_has_latex};
 use super::kinds::{TRANSPARENT, is};
 use super::read::{BLANK, Reader, children_of_type, flag, prop_cell};
+use super::rest::short_description;
 use super::values::{format_number_decimals, js_number, number_latex};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
@@ -595,6 +596,11 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("yMax", r.num(c, "ymax").into()),
                     ]);
                     graph_display(r, c, &mut out);
+                    // Its accessible name, as DoenetViewer's graph has.
+                    out.insert(
+                        "shortDescription".into(),
+                        short_description(r.doc, c).into(),
+                    );
                     out
                 }),
                 ..Contract::default()

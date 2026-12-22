@@ -83,6 +83,28 @@ pub(crate) enum Step {
     Nothing,
 }
 
+impl Step {
+    /// The step read from `by` templates further down: each iteration's
+    /// position it names is that many levels further up.
+    pub(crate) fn shifted(&self, by: u32) -> Step {
+        let shift = |ix: &IndexPlan| IndexPlan {
+            terms: ix
+                .terms
+                .iter()
+                .map(|t| match *t {
+                    IndexTerm::Iter(k) => IndexTerm::Iter(k + by),
+                    ref other => other.clone(),
+                })
+                .collect(),
+        };
+        match self {
+            Step::Iter(ix) => Step::Iter(shift(ix)),
+            Step::Item(c, ix) => Step::Item(*c, shift(ix)),
+            other => other.clone(),
+        }
+    }
+}
+
 /// One term of an index: a constant, an iteration's position, or a cell's
 /// value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

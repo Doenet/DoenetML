@@ -525,10 +525,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                },
-                {
                     "diff": "dom:label",
                     "issue": 3348
                 },
@@ -835,10 +831,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                },
-                {
                     "diff": "dom:label",
                     "issue": 3348
                 },
@@ -981,10 +973,6 @@
                 {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
                 },
                 {
                     "diff": "dom:label",
@@ -1722,10 +1710,6 @@
                     "issue": 2921
                 },
                 {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -1807,10 +1791,6 @@
                 {
                     "diff": "dom:equilibriumLine",
                     "issue": 2921
-                },
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
                 },
                 {
                     "diff": "dom:label",

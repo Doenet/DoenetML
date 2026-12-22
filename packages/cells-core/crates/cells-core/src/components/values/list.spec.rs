@@ -15,6 +15,15 @@ spec! {
         expect { "l.numItems" = 3, "n.value" = 3 }
     }
 
+    // LISTS-1.6: with commas, every comma separates two entries; split by
+    // spaces, a space beside a reference decides the entries.
+    case "an empty entry between commas, and a reference beside text (LISTS-1.6)" {
+        doenet r#"<list name="t" type="text">a,,b</list>
+                  <math name="a">2</math><list name="l">2$a 2 $a</list>
+                  <number name="n">$l[1]</number>"#;
+        expect { "t.numItems" = 3, "l.numItems" = 3, "n.value" = 4 }
+    }
+
     case "a literal type names the entry type" {
         doenet r#"<list name="l" type="number">1 2 3</list><number name="s">$l[1] + $l[3]</number>"#;
         expect { "l.numItems" = 3, "s.value" = 4 }
