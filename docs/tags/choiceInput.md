@@ -1111,13 +1111,6 @@ steps:
       name: ci
       text: [c, a]
       expect: { shows: "[a, c] 3|a, b, c|a, c|true false" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "numChoices, choiceTexts and inline are not properties; values shows only the first chosen (#3691)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
 ```
 
 ### choiceInput.label-position: `labelPosition` places the label of a dropdown, and is a warning on a list of buttons
