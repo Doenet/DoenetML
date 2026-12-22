@@ -10,7 +10,7 @@ use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::SAMPLES;
 
 use super::elements::{Contract, Props};
-use super::inputs::{label, label_has_latex};
+use super::inputs::{description_element, label, label_has_latex};
 use super::kinds::{TRANSPARENT, is};
 use super::read::{BLANK, Reader, children_of_type, flag, kept_child, prop_cell};
 use super::rest::short_description;
@@ -638,6 +638,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         "shortDescription".into(),
                         short_description(r.doc, c).into(),
                     );
+                    description_element(r, c, &mut out);
                     out
                 }),
                 ..Contract::default()

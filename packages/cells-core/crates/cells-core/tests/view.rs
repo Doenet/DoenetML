@@ -1337,6 +1337,53 @@ fn an_inputs_and_an_answers_own_label_is_sent_as_an_element_with_its_markup() {
     assert!(!props(element(&root, &v, &doc, "plain")).contains_key("labelElementId"));
 }
 
+/// An input's, an answer's and a graph's own `<description>` is sent as an
+/// element of its own, named by `descriptionElementId`, which no element
+/// shows as a child: DoenetViewer draws it behind an info button and names
+/// it in `aria-details` (#2927).
+#[test]
+fn an_inputs_an_answers_and_a_graphs_description_is_sent_as_an_element() {
+    let doc = load(
+        r#"<mathInput name="mi"><shortDescription>Enter</shortDescription><description><p>Type <m>x</m>.</p></description></mathInput>
+<answer name="a"><shortDescription>Answer</shortDescription><description><p>Say it.</p></description>x</answer>
+<graph name="g"><shortDescription>A graph</shortDescription><description><p>A blank graph.</p></description></graph>
+<textInput name="plain"><shortDescription>Plain</shortDescription></textInput>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, text) in [("mi", "Type "), ("a", "Say it."), ("g", "A blank graph.")] {
+        let p = props(element(&root, &v, &doc, name));
+        let id = p["descriptionElementId"]
+            .as_u64()
+            .expect("a description element") as u32;
+        let FlatDastElement::Element { name: tag, .. } = &root.elements[&id] else {
+            panic!("not an element");
+        };
+        assert_eq!(tag, "description");
+        assert!(
+            text_of(&root, id).starts_with(text),
+            "{name}: {}",
+            text_of(&root, id)
+        );
+        // It is no element's child: nothing draws it twice.
+        assert!(!shown(&root).iter().any(|n| n == "description"));
+    }
+    assert!(!props(element(&root, &v, &doc, "plain")).contains_key("descriptionElementId"));
+    // The input the answer makes has the answer's, as its label is.
+    let answer = props(element(&root, &v, &doc, "a"))["descriptionElementId"].clone();
+    let made: Vec<_> = root
+        .elements
+        .values()
+        .filter_map(|e| match e {
+            FlatDastElement::Element { name, data, .. } if name == "mathInput" => {
+                data.props.get("descriptionElementId").cloned()
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(made.contains(&answer), "{made:?}");
+}
+
 #[test]
 fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
     let doc = load(
