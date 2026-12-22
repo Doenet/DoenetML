@@ -1264,10 +1264,15 @@ expectedFailures:
 
 ### choiceInput.label-position: `labelPosition` places the label of a dropdown, and is a warning on a list of buttons
 
-**Statement.** `labelPosition` (`start` or `end`) places the label of an inline choice input, a
-dropdown, before or after it. A choice input drawn as a list of buttons places its label above
-them, so `labelPosition` written on one is a warning at the attribute, and changes nothing.
-`$ci.labelPosition` is the attribute's value (PROPERTIES-2.1).
+**Statement.** `labelPosition` says which side of the box the label of an inline choice input, a
+dropdown, is on: `start` (the default), before it, or `end`, after it, read in any letter case
+(ATTRIBUTES-1.1). Before is to its left in a left-to-right document, and to its right in a
+right-to-left one. A value from a reference is followed as it changes (ATTRIBUTES-1.2). Another
+value is an error at `labelPosition`, which is read as not written, and one that a value that can
+change gives is read as not written with an info while it is (DIAGNOSTICS-2.8). A choice input
+drawn as a list of buttons places its label above them, so `labelPosition` written on one is a
+warning at the attribute, and changes nothing. `$ci.labelPosition` is the position used
+(PROPERTIES-2.1).
 
 ```yaml case
 name: labelPosition on a dropdown, and a warning on a list of buttons
@@ -1285,6 +1290,116 @@ expectedFailures:
         reason: "no warning for labelPosition on a list of buttons"
         fails:
             - 'after the load: no warning at "labelPosition=\"start\""'
+```
+
+```yaml case
+name: the label is before the dropdown unless labelPosition places it, in any letter case
+doenetML: |
+    <choiceInput name="ci" inline><label>Side <m>x</m></label><choice>a</choice></choiceInput>
+    <choiceInput name="ciS" inline labelPosition="start"><label>L</label><choice>a</choice></choiceInput>
+    <choiceInput name="ciE" inline labelPosition="End"><label>L</label><choice>a</choice></choiceInput>
+    <p name="p">$ci.labelPosition $ciS.labelPosition $ciE.labelPosition</p>
+expect:
+    showsOf:
+        - { name: p, shows: "start start end" }
+    renders:
+        ci: { label: 'Side \(x\)', labelHasLatex: true, labelPosition: start }
+        ciS: { label: L, labelHasLatex: false, labelPosition: start }
+        ciE: { label: L, labelPosition: end }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: a labelPosition read from a text input follows it
+doenetML: |
+    <textInput name="ti" prefill="end"/>
+    <choiceInput name="ci" inline labelPosition="$ti"><label>L</label><choice>a</choice></choiceInput>
+expect:
+    renders:
+        ci: { label: L, labelPosition: end }
+    diagnostics: []
+steps:
+    - do: typeText
+      name: ti
+      value: start
+      expect:
+          renders:
+              ci: { labelPosition: start }
+          diagnostics: []
+    - do: typeText
+      name: ti
+      value: end
+      expect:
+          renders:
+              ci: { labelPosition: end }
+          diagnostics: []
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a labelPosition that isn't one is an error at it, and is read as not written
+doenetML: <choiceInput name="ci" inline labelPosition="middle"><label>L</label><choice>a</choice></choiceInput>
+expect:
+    shows: "[] ⟦⟧"
+    renders:
+        ci: { label: L, labelPosition: start }
+    diagnostics:
+        - { level: error, marks: labelPosition="middle" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the whole tag, not an error at the attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "labelPosition=\"middle\""'
+            - 'after the load: unexpected info doenet-i0048 at "<choiceInput name=\"ci\"'
+    cells:
+        ref: "#3075"
+        reason: "a warning at the whole tag, not an error at the attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "labelPosition=\"middle\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<choiceInput name=\"ci\"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a labelPosition read from a text input that isn't one is read as not written, with an info while it isn't
+doenetML: |
+    <textInput name="ti" prefill="end"/>
+    <choiceInput name="ci" inline labelPosition="$ti"><label>L</label><choice>a</choice></choiceInput>
+expect:
+    renders:
+        ci: { label: L, labelPosition: end }
+    diagnostics: []
+steps:
+    - do: typeText
+      name: ti
+      value: middle
+      expect:
+          renders:
+              ci: { labelPosition: start }
+          diagnostics: [ { level: info, marks: 'labelPosition="$ti"' } ]
+    - do: typeText
+      name: ti
+      value: end
+      expect:
+          renders:
+              ci: { labelPosition: end }
+          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#4210"
+        reason: "the info is at the whole tag, and stays once the value is a position"
+        fails:
+            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<choiceInput name=\"ci\"'
+            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<choiceInput name=\"ci\"'
+    cells:
+        ref: "#4210"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
 ```
 
 ## The choices

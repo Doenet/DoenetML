@@ -414,12 +414,40 @@ impl<'a> Planning<'a> {
         // A collect's entry (`$cv[1]`) is a component of its own, held as
         // its source plans it, not as the collect is, for what a graph
         // draws as one a reader can't drag (#3292).
+        // So is an entry of a list of components (`$pl[1]`, a point
+        // written in it), held as written on it (#3844).
         let whole = self.ar.refs[p.index()].clone();
+        let component_item = whole
+            .steps
+            .iter()
+            .any(|s| matches!(s, Step::Item(Collection::Items | Collection::ListPoints, _)))
+            && self
+                .rd
+                .static_target(&self.ar, t, holder)
+                .is_some_and(|(ht, he)| {
+                    let row = self.rd.own_row(ht, he);
+                    let mut written = row.children.iter().filter(|c| match c {
+                        Child::Text(s) => !self.rd.dast.strings.get(*s).trim().is_empty(),
+                        _ => true,
+                    });
+                    let mut any = false;
+                    written.all(|c| {
+                        any = true;
+                        matches!(*c, Child::Elem(x)
+                        if self.rd.own_row(ht, x).node != NodeId::NONE
+                            && self.rd.own_row(ht, x).component_type.is_graphical())
+                    }) && any
+                });
         if graphical
             && (!whole.entries.is_empty()
                 || whole.steps.iter().any(|s| matches!(s, Step::Item(..))))
-            && let Some((ht, he)) = self.rd.static_target(&self.ar, t, holder)
-            && self.rd.own_row(ht, he).component_type.gathers_components()
+            && (component_item
+                || self
+                    .rd
+                    .static_target(&self.ar, t, holder)
+                    .is_some_and(|(ht, he)| {
+                        self.rd.own_row(ht, he).component_type.gathers_components()
+                    }))
         {
             let mut own = whole;
             own.prop = None;

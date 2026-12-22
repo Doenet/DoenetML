@@ -80,8 +80,16 @@ export const Button: BasicComponent<ButtonData> = ({ node, htmlId }) => {
                 disabled={disabled}
                 onClick={onClick}
                 fillColor={selectedStyle?.highContrastColor}
+                // As `DoenetViewer`'s: with no label, the default "Button"
+                // as the button's own text, with no label span.
+                value={displayLabel ? undefined : "Button"}
             >
-                <span className="doenet-button-label">{displayLabel}</span>
+                {displayLabel ? (
+                    <span className="doenet-button-label">
+                        {/* The span `DoenetViewer`'s `<label>` draws. */}
+                        <span>{displayLabel}</span>
+                    </span>
+                ) : undefined}
             </UiComponentsButton>
         </div>
     );

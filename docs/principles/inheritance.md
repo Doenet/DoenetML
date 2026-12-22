@@ -3793,14 +3793,11 @@ steps:
 expectedFailures:
   cells:
     ref: "#3844"
-    reason: "a copy or extend of an entry doesn't follow the fixed or fixLocation written on the entry's source"
+    reason: "an entry reached through another list (an extend of the list, a list of references to it) doesn't follow the flags written on its source"
     fails:
-      - "after the load: $plC2.fixLocation is"
       - "after the load: $jC2.fixLocation is"
       - "after the load: $oC2.fixLocation is"
       - "after the load: $o2C2.fixLocation is"
-      - "after step 1 (setBoolean): $plC1.fixed is"
-      - "after step 1 (setBoolean): $plE1.fixed is"
       - "after step 1 (setBoolean): $jC1.fixed is"
       - "after step 1 (setBoolean): $jE1.fixed is"
       - "after step 1 (setBoolean): $oC1.fixed is"
