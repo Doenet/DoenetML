@@ -155,3 +155,27 @@ test("a document with an error is drawn under DoenetViewer's banner", async () =
     await open(`<p>Fine</p>`);
     expect(container.textContent).not.toContain("contains errors");
 });
+
+test("a division is drawn as DoenetViewer draws it: its container, its heading, its content", async () => {
+    await open(
+        `<section name="s"><p>a</p></section>` +
+            `<section name="t"><title>Hi</title><subsection name="u"><p>b</p></subsection></section>` +
+            `<problem name="pr"><p>c</p></problem>`,
+    );
+    const s = container.querySelector("#s")!;
+    expect(s.tagName).toBe("SECTION");
+    expect(s.getAttribute("role")).toBeNull();
+    const h = s.firstElementChild!;
+    expect(h.tagName).toBe("H2");
+    expect(h.id).toBe("s_title");
+    expect(h.textContent).toBe("Section 1");
+    expect(h.nextElementSibling?.classList).toContain("para");
+    // A titled division is headed by its title alone.
+    expect(container.querySelector("#t_title")?.textContent).toBe("Hi");
+    expect(container.querySelector("#u_title")?.tagName).toBe("H3");
+    expect(container.querySelector("#u_title")?.textContent).toBe(
+        "Section 2.1",
+    );
+    expect(container.querySelector("#pr")?.tagName).toBe("ARTICLE");
+    expect(container.querySelector("#pr_title")?.textContent).toBe("Problem 1");
+});
