@@ -276,7 +276,10 @@ mod tests {
     fn characters_are_what_a_reader_sees() {
         assert_eq!(graphemes("👍🏽a"), ["👍🏽", "a"]);
         assert_eq!(graphemes("e\u{301}!"), ["e\u{301}", "!"]);
-        assert_eq!(graphemes("👨\u{200d}👩\u{200d}👧x"), ["👨\u{200d}👩\u{200d}👧", "x"]);
+        assert_eq!(
+            graphemes("👨\u{200d}👩\u{200d}👧x"),
+            ["👨\u{200d}👩\u{200d}👧", "x"]
+        );
         assert_eq!(graphemes("🇫🇷🇩🇪"), ["🇫🇷", "🇩🇪"]);
         assert_eq!(graphemes("Hello there").len(), 11);
         assert!(graphemes("").is_empty());

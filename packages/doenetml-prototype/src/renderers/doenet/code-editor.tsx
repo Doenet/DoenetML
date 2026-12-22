@@ -14,7 +14,7 @@ import {
     UiButton,
 } from "@doenet/ui-components";
 import { useTabStore } from "@ariakit/react";
-import type { DiagnosticRecord } from "@doenet/utils";
+import { nanInfinityReviver, type DiagnosticRecord } from "@doenet/utils";
 import { prettyPrint } from "@doenet/parser/pretty-printer";
 import type { LSP } from "@doenet/codemirror";
 import type { HelpContent } from "@doenet/lsp-tools";
@@ -24,11 +24,14 @@ import {
     CodeEditorFooter,
     CodeEditorTabPanels,
     diagnosticsByTab,
+    formatResponse,
     type CodeEditorTabId,
+    type SubmittedResponse,
 } from "./_code-editor-panels";
 import { isMacPlatform, isSaveShortcutKeydown } from "@doenet/utils";
 import { RxUpdate } from "react-icons/rx";
 import { BsExclamationTriangleFill } from "react-icons/bs";
+import VariantSelect from "./_variant-select";
 import "./code-editor.css";
 import "./code-editor-help.css";
 
@@ -44,6 +47,14 @@ const ContextHelpPanel = React.lazy(() =>
         default: m.ContextHelpPanel,
     })),
 );
+const TAB_IDS: CodeEditorTabId[] = [
+    "errors",
+    "warnings",
+    "info",
+    "accessibility",
+    "responses",
+    "help",
+];
 /** Where the current viewer's documentation lives (`DEFAULT_DOCS_URL`). */
 const DOCS_URL = "https://docs.doenet.org/0.8";
 const HELP_NONE: HelpContent = { kind: "none" };
@@ -67,6 +78,10 @@ type CodeEditorData = {
         showResults: boolean;
         showFormatter: boolean;
         resultsLocation: "bottom" | "top" | "start" | "end" | "left" | "right";
+        /** The tab the panel opens on: `first` (context help), `none`
+         * (closed) or a tab's name. Not sent by the cells core yet
+         * (#2923), so `first`. */
+        initialOpenTab?: string;
     };
 };
 
@@ -100,6 +115,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         showResults,
         resultsLocation,
         showFormatter,
+        initialOpenTab = "first",
     } = node.data.props;
     const id = node.data.id;
 
@@ -162,10 +178,84 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     // the current viewer's editor does it.
     const [viewerSource, setViewerSource] = React.useState(immediateValue);
     const codeChanged = text !== viewerSource;
+    // Whether the reader has done something in the viewer since it was
+    // drawn, which Reset undoes by drawing it again; and the answers they
+    // submitted there. Both from the events the viewer's document sends
+    // (`SPLICE.sendEvent`), as the current viewer's editor learns them.
+    const [documentInteracted, setDocumentInteracted] = React.useState(false);
+    const [viewerResetNum, setViewerResetNum] = React.useState(0);
+    const [responses, setResponses] = React.useState<SubmittedResponse[]>([]);
+    const activityId = `${htmlId ?? id}`;
+    React.useEffect(() => {
+        function listener(event: MessageEvent) {
+            if (event.data?.subject !== "SPLICE.sendEvent") return;
+            const data = event.data.data;
+            if (data?.activityId !== activityId) return;
+            if (data.verb !== "experienced" && data.verb !== "isVisible") {
+                setDocumentInteracted(true);
+            }
+            if (data.verb !== "submitted") return;
+            const answerId = JSON.parse(data.object).rootName;
+            if (!answerId) return;
+            const result = JSON.parse(data.result, nanInfinityReviver);
+            const { response, componentTypes } = result;
+            if (
+                response === undefined ||
+                componentTypes === undefined ||
+                response.length !== componentTypes.length
+            ) {
+                return;
+            }
+            setResponses((was) => [
+                ...was,
+                {
+                    answerId,
+                    response: formatResponse(
+                        response,
+                        componentTypes,
+                        result.responseSources,
+                    ),
+                    creditAchieved: result.creditAchieved,
+                    submittedAt: new Date().toLocaleTimeString(),
+                },
+            ]);
+        }
+        window.addEventListener("message", listener);
+        return () => window.removeEventListener("message", listener);
+    }, [activityId]);
+    // The viewer's variants: the one it drew (from 1) and all it could,
+    // which the variant picker shows when there is more than one.
+    const [variants, setVariants] = React.useState<{
+        index: number;
+        allPossibleVariants: string[];
+    }>({ index: 1, allPossibleVariants: [] });
+    const onGeneratedVariant = React.useCallback(
+        (x: { variantInfo: unknown; allPossibleVariants: unknown }) => {
+            const all = x.allPossibleVariants;
+            const index = (x.variantInfo as { index?: unknown } | null)?.index;
+            if (!Array.isArray(all) || typeof index !== "number") return;
+            setVariants((was) =>
+                was.index === index &&
+                was.allPossibleVariants.length === all.length &&
+                all.every((v, i) => v === was.allPossibleVariants[i])
+                    ? was
+                    : { index, allPossibleVariants: all },
+            );
+        },
+        [],
+    );
+
     const updateViewer = React.useCallback(() => {
-        setViewerSource(text);
-        commit();
-    }, [text, commit]);
+        if (!codeChanged && !documentInteracted) return;
+        setDocumentInteracted(false);
+        setResponses([]);
+        if (codeChanged) {
+            setViewerSource(text);
+            commit();
+        } else {
+            setViewerResetNum((n) => n + 1);
+        }
+    }, [codeChanged, documentInteracted, text, commit]);
     const updateWord = codeChanged ? "Update" : "Reset";
     const shortcut = isMacPlatform() ? "cmd+s" : "ctrl+s";
     // Cmd/Ctrl+S in the editor updates the viewer, as the current viewer's.
@@ -178,9 +268,21 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
 
     // The tab panels below the editor: open on context help, as the
     // current viewer's are; a footer tab toggles its panel.
-    const tabStore = useTabStore({ defaultSelectedId: "help" });
+    const openTab = TAB_IDS.includes(initialOpenTab as CodeEditorTabId)
+        ? (initialOpenTab as CodeEditorTabId)
+        : null;
+    const tabStore = useTabStore({
+        // A tab that does not show (responses without the results)
+        // falls back to the first, as in the current viewer.
+        defaultSelectedId:
+            openTab === "responses" && !showResults
+                ? "help"
+                : (openTab ?? "help"),
+    });
     const selectedTabId = tabStore.useState("selectedId");
-    const [panelIsOpen, setPanelIsOpen] = React.useState(true);
+    const [panelIsOpen, setPanelIsOpen] = React.useState(
+        initialOpenTab !== "none",
+    );
     const activateTab = React.useCallback(
         (tabId: CodeEditorTabId) => {
             if (panelIsOpen && selectedTabId === tabId) {
@@ -316,6 +418,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                                 setShowAccessibilityAnnotations
                             }
                             help={help}
+                            submittedResponses={responses}
                         />
                     }
                     isOpen={panelIsOpen}
@@ -331,7 +434,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                 showResponses={showResults}
                 showFormatter={showFormatter && !readOnly}
                 diagnostics={byTab}
-                submittedResponsesCount={0}
+                submittedResponsesCount={responses.length}
                 onFormat={onFormat}
             />
         </div>
@@ -365,7 +468,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                 {!readOnly && (
                     <UiButton
                         data-test="Viewer Update Button"
-                        disabled={!codeChanged}
+                        disabled={!codeChanged && !documentInteracted}
                         title={
                             codeChanged
                                 ? `${updateWord} Viewer ${shortcut}`
@@ -382,6 +485,16 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                         ) : undefined}
                     </UiButton>
                 )}
+                {variants.allPossibleVariants.length > 1 && (
+                    <VariantSelect
+                        darkMode={theme}
+                        array={variants.allPossibleVariants}
+                        syncIndex={variants.index}
+                        onChange={(index: number) =>
+                            setVariants((was) => ({ ...was, index: index + 1 }))
+                        }
+                    />
+                )}
                 <AccessibilityStatusButton
                     diagnostics={byTab}
                     isReportOpen={
@@ -393,11 +506,14 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
             <div className="viewer" id={`${htmlId}-viewer`} tabIndex={-1}>
                 <React.Suspense fallback={null}>
                     <DoenetML
+                        key={viewerResetNum}
                         doenetML={viewerSource}
-                        activityId={`${htmlId ?? id}`}
+                        activityId={activityId}
                         prefixForIds={`${htmlId ?? `doenet-id-${id}`}::`}
                         darkMode={theme}
                         setDiagnosticsCallback={setDiagnostics}
+                        requestedVariantIndex={variants.index}
+                        generatedVariantCallback={onGeneratedVariant}
                     />
                 </React.Suspense>
             </div>

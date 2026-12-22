@@ -39,6 +39,28 @@ export type ApiCore = {
 };
 
 /**
+ * An element's children, as the renderers read them. The API sends a
+ * footnote's text as its `text` prop, with no children (the viewer shows
+ * it as a tooltip); the current core sends it as its child too, which the
+ * export prints inside `<fn>`.
+ */
+function childrenOf(element: {
+    name: string;
+    children: unknown[];
+    data: { props: Record<string, unknown> };
+}): unknown[] {
+    const text = element.data.props.text;
+    if (
+        element.name === "footnote" &&
+        element.children.length === 0 &&
+        typeof text === "string"
+    ) {
+        return [text];
+    }
+    return element.children;
+}
+
+/**
  * The core API's flat DAST as the PreTeXt renderers read one: its elements
  * in an array by id, each with the (empty) `attributes` the current core's
  * elements carry, and without the API's `writable`, which nothing printed
@@ -55,7 +77,12 @@ export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
     for (const [id, element] of Object.entries(flat.elements)) {
         if (element.type === "element") {
             const { writable: _writable, ...data } = element.data;
-            elements[Number(id)] = { ...element, attributes: {}, data };
+            elements[Number(id)] = {
+                ...element,
+                attributes: {},
+                data,
+                children: childrenOf(element),
+            };
         } else {
             elements[Number(id)] = {
                 type: "element",

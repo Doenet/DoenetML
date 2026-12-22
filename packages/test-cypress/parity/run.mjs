@@ -102,6 +102,68 @@ function fingerprints() {
     };
 }
 
+/**
+ * Warnings when the built host is stale against the cells core: its wasm
+ * differs from doenetml-worker's dist-cells or cells-core's pkg, or a Rust
+ * source of the core is newer than pkg's wasm. A stale host renders the
+ * prototype on an old core, and its differences look like regressions.
+ */
+export function staleBuildWarnings() {
+    const REPO = path.resolve(PKG, "../..");
+    const wasm = {
+        host: path.join(PKG, "dist/doenetml-worker/cells_wasm_bg.wasm"),
+        "doenetml-worker dist-cells": path.join(
+            REPO,
+            "packages/doenetml-worker/dist-cells/cells_wasm_bg.wasm",
+        ),
+        "cells-core pkg": path.join(
+            REPO,
+            "packages/cells-core/pkg/cells_wasm_bg.wasm",
+        ),
+    };
+    const out = [];
+    const digest = (p) =>
+        fs.existsSync(p)
+            ? createHash("sha256").update(fs.readFileSync(p)).digest("hex")
+            : null;
+    const host = digest(wasm.host);
+    for (const [name, p] of Object.entries(wasm)) {
+        if (name === "host") continue;
+        const d = digest(p);
+        if (d && host && d !== host) {
+            out.push(
+                `the host's cells wasm differs from ${name}'s: rebuild (npm run build -w @doenet/test-cypress)`,
+            );
+        }
+    }
+    const pkg = wasm["cells-core pkg"];
+    if (fs.existsSync(pkg)) {
+        const built = fs.statSync(pkg).mtimeMs;
+        let newest = null;
+        const walk = (d) => {
+            for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+                const p = path.join(d, e.name);
+                if (e.isDirectory()) {
+                    if (e.name !== "target") walk(p);
+                } else if (e.name.endsWith(".rs")) {
+                    const t = fs.statSync(p).mtimeMs;
+                    if (t > built && (!newest || t > newest.t)) {
+                        newest = { p, t };
+                    }
+                }
+            }
+        };
+        const crates = path.join(REPO, "packages/cells-core/crates");
+        if (fs.existsSync(crates)) walk(crates);
+        if (newest) {
+            out.push(
+                `${path.relative(REPO, newest.p)} is newer than cells-core's built wasm: rebuild`,
+            );
+        }
+    }
+    return out;
+}
+
 async function startPreview() {
     const port = 4400 + Math.floor(Math.random() * 400);
     const child = spawn(
@@ -149,6 +211,12 @@ async function main() {
         docs = docs.filter(
             (d) => d.key.includes(opts.only) || d.origin.includes(opts.only),
         );
+    }
+    for (const w of staleBuildWarnings()) {
+        console.warn(`WARNING: stale build: ${w}`);
+        if (process.env.GITHUB_ACTIONS) {
+            console.log(`::warning title=Parity: stale build::${w}`);
+        }
     }
     const fp = fingerprints();
     fs.mkdirSync(opts.out, { recursive: true });

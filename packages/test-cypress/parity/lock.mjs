@@ -75,6 +75,42 @@ export function signatures(r) {
     return out;
 }
 
+/** What a new difference looks like in this run, for a CI log whose diff
+ * images can't be fetched: the pixel shares and sizes, the elements behind
+ * a DOM or style difference, and the viewers' errors. */
+function detail(r, sig) {
+    const out = [];
+    if (r.failed) out.push(`failed: ${JSON.stringify(r.failed)}`);
+    if (sig === "pixels" && r.pixel) {
+        const comps = Object.entries(r.pixel.comps)
+            .map(([c, v]) => `${c} ${(100 * v).toFixed(0)}%`)
+            .join(", ");
+        out.push(
+            `pixels differ: ${(100 * r.pixel.ratio).toFixed(3)}% (${(100 * r.pixel.aligned).toFixed(3)}% aligned), ` +
+                `sizes js ${r.pixel.size[0].join("x")} prototype ${r.pixel.size[1].join("x")}, by ${comps || "?"}`,
+        );
+    }
+    const [kind, comp, prop] = sig.split(":");
+    if (kind === "dom") {
+        for (const d of r.dom.filter((d) => d.comp === comp).slice(0, 4)) {
+            out.push(`${d.side}: ${d.line.slice(0, 120)}`);
+        }
+    }
+    if (kind === "style") {
+        for (const st of r.styles
+            .filter((st) => st.comp === comp && st.prop === prop)
+            .slice(0, 2)) {
+            out.push(`${st.sig}: ${st.old} -> ${st.new}`);
+        }
+    }
+    for (const v of ["js", "prototype"]) {
+        for (const e of (r.errors?.[v] ?? []).slice(0, 2)) {
+            out.push(`${v} error: ${e.slice(0, 160)}`);
+        }
+    }
+    return out.map((l) => `\n      ${l}`).join("");
+}
+
 function loadKnown() {
     return fs.existsSync(KNOWN)
         ? JSON.parse(fs.readFileSync(KNOWN, "utf8"))
@@ -101,7 +137,8 @@ function check(results, known, record) {
             entry.known.push({ diff: sig, issue });
             if (!recorded.has(sig)) {
                 problems.push(
-                    `new difference in ${r.origin} (${r.key}): ${sig} — fix it, or record it with its issue`,
+                    `new difference in ${r.origin} (${r.key}): ${sig} — fix it, or record it with its issue` +
+                        detail(r, sig),
                 );
             }
         }
@@ -191,6 +228,15 @@ function main() {
         return;
     }
     for (const p of problems) console.log(`  ✗ ${p}`);
+    if (problems.length) {
+        const rep = path.join(o.out, "report.json");
+        const blocked = fs.existsSync(rep)
+            ? (JSON.parse(fs.readFileSync(rep, "utf8")).meta?.blocked ?? [])
+            : [];
+        if (blocked.length) {
+            console.log(`  off-origin requests refused: ${blocked.join(", ")}`);
+        }
+    }
     for (const p of retired) console.log(`  ${o.strict ? "✗" : "!"} ${p}`);
     if (retired.length && process.env.GITHUB_ACTIONS) {
         // one annotation, so the run's summary lists what can be retired

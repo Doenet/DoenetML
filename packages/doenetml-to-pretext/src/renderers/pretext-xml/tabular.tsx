@@ -260,7 +260,13 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
         };
     }, shallowEqual);
 
-    const columnSpecs = props.columnSpecs ?? [];
+    // The core API spells a column's alignment `halign`; the current core
+    // `hAlign`.
+    const columnSpecs = (props.columnSpecs ?? []).map((spec) => ({
+        ...spec,
+        hAlign:
+            spec.hAlign ?? (spec as { halign?: string | null }).halign ?? null,
+    }));
 
     // On screen a column's percentage is a share of the `<tabular>`, padding
     // included; in print PreTeXt reads it as a share of the line and LaTeX
