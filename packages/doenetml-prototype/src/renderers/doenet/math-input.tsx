@@ -228,13 +228,20 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         () => mathField.current?.el() ?? null,
         [],
     );
-    const focusHandlers = useVirtualKeyboardFocus(getElement, commit);
-
     // In an expression's slot (an `<m>` with this input in it), as
     // `DoenetViewer`'s: the expression is typeset in step while the field is
-    // focused, and told the field's new size as it is typed into.
+    // being edited, and told the field's new size as it is typed into.
     const inMathSlot = useInMathSlot();
     const slotEditing = useMathSlotEditing();
+
+    // The edit ends where the virtual keyboard says it does: a blur that
+    // hands focus to its tray doesn't end it, so the expression keeps up
+    // while the student types on the tray, as `DoenetViewer`'s.
+    const endEditing = React.useCallback(() => {
+        slotEditing.setEditing(false);
+        commit();
+    }, [slotEditing, commit]);
+    const focusHandlers = useVirtualKeyboardFocus(getElement, endEditing);
 
     // The preview of the parsed expression (`showPreview`), as
     // `DoenetViewer`'s: it follows what the field holds while focused.
@@ -390,7 +397,6 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                     }}
                     onBlur={(e: React.FocusEvent<HTMLElement>) => {
                         setFocused(false);
-                        slotEditing.setEditing(false);
                         // Tabbing into the preview keeps it open.
                         const next = e.relatedTarget;
                         if (
