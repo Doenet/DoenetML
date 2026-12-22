@@ -13,7 +13,8 @@ import "../../../../doenetml/src/Viewer/renderers/math.css";
  * children and no props, so without `latex` the children are typeset. An
  * `<m>` with inputs written in it sends a `latexTemplate` and its
  * `embeddedInputs`, and is drawn with each input over a slot of the
- * expression, as `DoenetViewer` draws it.
+ * expression, as `DoenetViewer` draws it; so is a display (`<me>`,
+ * `<md>`), whose rows place the inputs written in them (`MathRow`).
  */
 type MData = {
     props: {
@@ -33,6 +34,11 @@ export const M: BasicComponentWithPassthroughChildren<MData> = ({
 }) => {
     const style = useTextRendererStyle(node.data.props.selectedStyle);
     const { latexTemplate, embeddedInputs } = node.data.props;
+    // Construct a suitable `renderMode` prop for `_ServerSafeMath`
+    const renderMode =
+        node.data.props.renderMode === "numbered"
+            ? { numbered: node.data.props.equationTag ?? "" }
+            : node.data.props.renderMode;
     if (latexTemplate != null && embeddedInputs?.length) {
         return (
             <MathWithEmbeddedInputs
@@ -40,17 +46,12 @@ export const M: BasicComponentWithPassthroughChildren<MData> = ({
                 style={style}
                 template={latexTemplate}
                 embeddedInputs={embeddedInputs}
+                renderMode={renderMode}
             >
                 {children}
             </MathWithEmbeddedInputs>
         );
     }
-
-    // Construct a suitable `renderMode` prop for `_ServerSafeMath`
-    const renderMode =
-        node.data.props.renderMode === "numbered"
-            ? { numbered: node.data.props.equationTag ?? "" }
-            : node.data.props.renderMode;
 
     return (
         <span id={htmlId} style={style}>
@@ -74,12 +75,14 @@ function MathWithEmbeddedInputs({
     style,
     template,
     embeddedInputs,
+    renderMode,
     children,
 }: {
     htmlId: string;
     style: React.CSSProperties | undefined;
     template: string;
     embeddedInputs: number[];
+    renderMode?: React.ComponentProps<typeof _ServerSafeMath>["renderMode"];
     children: React.ReactNode;
 }) {
     const t = useContentT();
@@ -108,19 +111,21 @@ function MathWithEmbeddedInputs({
         describeSlot,
     });
 
-    // The inputs are the element's only children, each an `<Element>` with
-    // its id.
-    const slots = React.Children.toArray(children).flatMap((child) => {
+    // Its children are its inputs, each an `<Element>` with its id, put
+    // over their slots; or, for a display, the rows that hold them, which
+    // place their own (`MathRow`, `slotsAreOwnChildren` false in
+    // `DoenetViewer`).
+    const slots = React.Children.toArray(children).map((child) => {
         const id = React.isValidElement<{ id?: number }>(child)
             ? child.props.id
             : undefined;
-        return id != null && embeddedInputs.includes(id)
-            ? [
-                  <MathSlot key={id} id={id}>
-                      {child}
-                  </MathSlot>,
-              ]
-            : [];
+        return id != null && embeddedInputs.includes(id) ? (
+            <MathSlot key={id} id={id}>
+                {child}
+            </MathSlot>
+        ) : (
+            child
+        );
     });
 
     return (
@@ -134,6 +139,7 @@ function MathWithEmbeddedInputs({
                 {latexForTypeset !== null && (
                     <_ServerSafeMath
                         latex={latexForTypeset}
+                        renderMode={renderMode}
                         onTypeset={readPositions}
                         immediate={editing}
                     />
@@ -145,3 +151,27 @@ function MathWithEmbeddedInputs({
         </MathSlotProvider>
     );
 }
+
+/**
+ * A row of a display that holds inputs: nothing of its own, the display
+ * typesets it, but each of its inputs over its slot in the display's, as
+ * `DoenetViewer`'s row (`typesetByParent`).
+ */
+export const MathRow: BasicComponentWithPassthroughChildren<{
+    props: { typesetByParent?: boolean };
+}> = ({ children }) => (
+    <>
+        {React.Children.toArray(children).map((child) => {
+            const id = React.isValidElement<{ id?: number }>(child)
+                ? child.props.id
+                : undefined;
+            return id != null ? (
+                <MathSlot key={id} id={id}>
+                    {child}
+                </MathSlot>
+            ) : (
+                child
+            );
+        })}
+    </>
+);
