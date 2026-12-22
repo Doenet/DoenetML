@@ -1,0 +1,196 @@
+# `<module>`
+
+What a `<module>` does: it is a group of content written once and used again by copying it, with
+attributes of its own, declared in its `<moduleAttributes>`, that each copy may set. This is a tag
+spec ([README](README.md)): each statement has an id from what it says, `module.attributes`,
+`module.types` or `module.undeclared`, and under it the cases that check it, run on the JavaScript
+core and the cells core.
+
+What a module shares with other tags is stated by the principles, and their cases are not repeated
+here:
+- a `<module>`'s declared attributes are parameters: a copy sets them, and an extend can't, which
+  is an error (PLACEMENT-1.3, COPIES-1.12);
+- a supplied value replaces the default's whole value and keeps the default's other attributes, a
+  reference in a supplied value resolves where the copy is written, a boolean written with no value
+  is true, and each copy makes its own random choices where `copyWithState` keeps the source's
+  (PLACEMENT-1.3);
+- a module attribute that names itself is an error (NAMES-1.5).
+
+## Attributes
+
+### module.attributes: each copy shows the module with its own attributes, the defaults where it sets none
+
+**Statement.** A `<module>` shows its content where it is written, with its declared defaults; one
+written in a `<setup>` shows nothing there. Each `<module copy>` shows the content again, with each
+declared attribute it sets, written literally or as a reference, and the default for the rest. A
+value given by a reference changes as what it names changes. Copies are independent of each other:
+an input in one copy is not the input in another. `$c.n` reads a copy's attribute `n`.
+
+```yaml case
+name: a copy shows the defaults, or the values it sets
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><boolean name="b">false</boolean></moduleAttributes><p>[$n $b]</p></module></setup><module copy="$m"/><module copy="$m" n="3" b="true"/>
+expect: { shows: "[1 false] [3 true]" }
+```
+
+```yaml case
+name: a module written in place shows, and so does its copy
+doenetML: <module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module><module copy="$m" n="2"/>
+expect: { shows: "[1] [2]" }
+```
+
+```yaml case
+name: a value given by a reference changes with it
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><boolean name="b">false</boolean></moduleAttributes><p>[$n $b]</p></module></setup><mathInput name="mi" prefill="2"/><module copy="$m" n="$mi"/>
+expect: { shows: "[2] [2 false]" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "[7] [7 false]" } }
+```
+
+```yaml case
+name: copies are independent of each other
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><mathInput name="mi" prefill="$n"/><p>[$mi]</p></module></setup><module name="c1" copy="$m"/><module name="c2" copy="$m" n="2"/>
+expect: { shows: "[1] [1] [2] [2]" }
+steps:
+    - { do: typeMath, name: c1.mi, value: "9", expect: { shows: "[9] [9] [2] [2]" } }
+```
+
+```yaml case
+name: a copy's attributes are read through its name
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><boolean name="b">false</boolean></moduleAttributes><p>[$n $b]</p></module></setup><module name="c" copy="$m" n="4"/><p>{$c.n} {$c.b}</p>
+expect: { shows: "[4 false] {4} {false}" }
+```
+
+## Types
+
+### module.types: a supplied value is read as the declared attribute's type
+
+**Statement.** A value a copy supplies is read as a built-in attribute of the declared component's
+type (PLACEMENT-1.3, ATTRIBUTES-1.1):
+- a `<boolean>` is `true` or `false`, written with no value `true`, or given by a reference;
+- a `<number>` is a number; text that isn't one is an error at the attribute, and the module is
+  made as if the attribute weren't written;
+- a list, `<list>`, `<list type="number">` or the deprecated `<numberList>` (a warning where it is
+  declared), is the list written, which replaces the default, and written empty is the empty list,
+  with no diagnostic;
+- a `<label>` is the label's text.
+
+What a `<number>` written empty (`n=""`) gives is open.
+
+```yaml case
+name: a boolean is true written with no value, or as written, or from a reference
+doenetML: <setup><module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>[$b]</p></module></setup><booleanInput name="bi"/><module copy="$m" b/><module copy="$m" b="false"/><module copy="$m" b="$bi"/>
+expect: { shows: "[false] [true] [false] [false]" }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "[true] [true] [false] [true]" } }
+expectedFailures:
+    js:
+        ref: "#2013"
+        reason: "a boolean written with no value is false"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (setBoolean): shows"
+```
+
+```yaml case
+name: a number that isn't one is an error, and the default is kept
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><boolean name="b">false</boolean></moduleAttributes><p>[$n $b]</p></module></setup><module copy="$m" n="abc"/>
+expect:
+    shows: "[1 false] ⟦⟧"
+    diagnostics:
+        - { level: error, marks: n="abc" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the number is NaN, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "n=\"abc\""'
+    cells:
+        ref: "#4208"
+        reason: "the number is NaN, with no error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "n=\"abc\""'
+```
+
+```yaml case
+name: a list replaces the default, and is read through the copy
+doenetML: <setup><module name="m"><moduleAttributes><list type="number" name="vals">1 2</list></moduleAttributes><p>[$vals]</p></module></setup><module name="c" copy="$m" vals="3 4 5"/><p>{$c.vals} {$c.vals[2]}</p>
+expect: { shows: "[3, 4, 5] {3, 4, 5} {4}" }
+expectedFailures:
+    cells:
+        ref: "#4206"
+        reason: "the supplied list is appended to the default"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: a list written empty is the empty list
+doenetML: <setup><module name="m"><moduleAttributes><list type="number" name="vals">1 2</list></moduleAttributes><p>[$vals]</p></module></setup><module copy="$m" vals=""/>
+expect: { shows: "[]" }
+expectedFailures:
+    cells:
+        ref: "#4206"
+        reason: "an empty list is refused, with an error at the module, and the default is kept"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" vals=\"\"/>"'
+```
+
+```yaml case
+name: a text list and a numberList replace their defaults too
+doenetML: <setup><module name="m"><moduleAttributes><numberList name="nl">1 2</numberList><list name="l">a b</list></moduleAttributes><p>[$nl] [$l]</p></module></setup><module copy="$m" nl="7" l="z"/>
+expect:
+    shows: "[7] [z]"
+    diagnostics:
+        - { level: warning, marks: <numberList name="nl">1 2</numberList> }
+expectedFailures:
+    cells:
+        ref: "#4206"
+        reason: "the supplied list is appended to the default"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: a label is the label's text, and is read through the copy
+doenetML: <setup><module name="m"><moduleAttributes><label name="lab">Default</label></moduleAttributes><p>[$lab]</p></module></setup><module copy="$m"/><module name="c" copy="$m" lab="New one"/><p>{$c.lab}</p>
+expect: { shows: "[Default] [New one] {New one}" }
+expectedFailures:
+    cells:
+        ref: "#4207"
+        reason: "the label attribute is refused, and the default is kept"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<module name=\"c\" copy=\"$m\" lab=\"New one\"/>"'
+```
+
+## Undeclared attributes
+
+### module.undeclared: an attribute the module doesn't declare is an error
+
+**Statement.** An attribute a `<module>` copy writes that the module doesn't declare is an error at
+the attribute, and the copy is made as if it weren't written, with an error box after it
+(DIAGNOSTICS-2.8, DIAGNOSTICS-1.2).
+
+```yaml case
+name: an undeclared attribute is an error at the attribute
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><boolean name="b">false</boolean></moduleAttributes><p>[$n $b]</p></module></setup><module copy="$m" bogus="1"/>
+expect:
+    shows: "[1 false] ⟦e0004⟧"
+    diagnostics:
+        - { level: error, marks: bogus="1", code: doenet-e0004 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#3075"
+        reason: "the error marks the whole tag"
+        fails:
+            - 'after the load: no error at "bogus=\"1\""'
+            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$m\" bogus=\"1\"/>"'
+```
