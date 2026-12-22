@@ -247,9 +247,9 @@ expect: { shows: "1, 2 1, 2" }
 
 **Rule.** A reference, or a value component written there, that is the whole content of a
 `<math>`, `<number>` or `<text>`, or that stands alone in a `<p>`, shows the referent's display
-settings (`displayDigits`, `displayDecimals`, `padZeros`, …), unless the place writes its own: a
-`<text>` holds the text the value draws, so `<text><math displayDigits="2">3.14159</math></text>` is
-`3.1`. A `<math>` whose whole content is such a value also keeps its `unordered`, unless it writes
+settings (`displayDigits`, `displayDecimals`, `padZeros`, …), unless the place writes its own. So a
+`<text>` whose whole content is such a value holds the text the value draws:
+`<text><math displayDigits="2">3.14159</math></text>` is `3.1`. A `<math>` whose whole content is such a value also keeps its `unordered`, unless it writes
 its own. A reference that is an operand of an expression (`$n + 1`, `($n, 1)`) is shown with the
 settings of the component that holds the expression.
 
