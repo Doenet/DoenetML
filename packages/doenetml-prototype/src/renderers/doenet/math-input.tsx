@@ -21,6 +21,7 @@ import { useDescription } from "./_description";
 // `DoenetViewer`'s own stylesheet for the field, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/mathInput.css";
 import { suffixedId } from "../utils";
+import { useElementHtmlId } from "./ref";
 import {
     applyKeys,
     useSuppressSystemKeyboard,
@@ -267,10 +268,22 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     });
 
     const state = useInputValidationState(labelProps.creditAchieved);
+    // A `<label for>` written apart from it, as the element it is drawn
+    // as: MathQuill's textarea names it after its own label, as
+    // `DoenetViewer`'s (#2927).
+    const externalLabelHtmlId = useElementHtmlId(
+        labelProps.externalLabelElementId,
+    );
     if (text === undefined) {
         return null;
     }
     const aria = ariaProps(labelProps);
+    // What names its textarea, before MathQuill's own math description:
+    // its own label, then a `<label for>` written apart from it.
+    const labelIds = [
+        labelProps.label?.trim() ? inputLabelId(htmlId) : undefined,
+        externalLabelHtmlId ?? undefined,
+    ].filter((id): id is string => !!id);
     // As `DoenetViewer`'s: an input with neither a label nor a `<label for>`
     // written apart is labelled by a visually hidden copy of its short
     // description, which its textarea's `aria-labelledby` names (#2927).
@@ -388,11 +401,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             .filter(Boolean)
                             .join(" ") || undefined
                     }
-                    labelIds={
-                        labelProps.label?.trim()
-                            ? [inputLabelId(htmlId)]
-                            : undefined
-                    }
+                    labelIds={labelIds.length > 0 ? labelIds : undefined}
                     shortDescriptionId={shortDescriptionId}
                     onChange={(field: MathField) => {
                         // The field has already been redrawn at its new size.

@@ -1217,4 +1217,23 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.credit" = 0.7, "a.numIncorrectSubmissions" = 3 }
     }
+
+    case "disableWrongChoices disables a choice submitted for less than full credit (#3760)" {
+        doenet r#"<answer name="ans" disableWrongChoices>
+                    <choiceInput name="ci">
+                      <choice name="cA">A</choice>
+                      <choice name="cB" credit="1">B</choice>
+                      <choice name="cC" credit="0.5">C</choice>
+                    </choiceInput>
+                  </answer>"#;
+        request { "ci.selectedIndex" = 2 }
+        act("ans", "submitAnswer")
+        expect { "cA.disabled" = 0, "cB.disabled" = 0, "ans.credit" = 1 }
+        request { "ci.selectedIndex" = 1 }
+        act("ans", "submitAnswer")
+        expect { "cA.disabled" = 1, "cB.disabled" = 0, "ans.credit" = 0 }
+        request { "ci.selectedIndex" = 3 }
+        act("ans", "submitAnswer")
+        expect { "cA.disabled" = 1, "cC.disabled" = 1, "ans.credit" = 0.5 }
+    }
 }

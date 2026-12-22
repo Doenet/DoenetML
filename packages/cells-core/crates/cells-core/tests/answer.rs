@@ -374,3 +374,64 @@ fn an_answer_whose_content_is_a_list_adds_a_list_input() {
     let doc = load(r#"<answer name="a">x</answer>"#).unwrap();
     assert!(!doc.takes_list(inputs(&doc, "a")[0]));
 }
+
+/// A text answer whose content is a list of texts compares with the
+/// list's text, its entries joined, as the current core reads it: no
+/// longer an arity error at the answer.
+#[test]
+fn a_text_answer_whose_content_is_a_list_compares_its_text() {
+    for (src, typed, credit) in [
+        (
+            r#"<textList name="b">0b 1 0 1</textList><answer name="a" type="text">$b</answer>"#,
+            "0b, 1, 0, 1",
+            1.0,
+        ),
+        (
+            r#"<textList name="b">0b 1 0 1</textList><answer name="a" type="text">$b</answer>"#,
+            "0b, 1, 0, 0",
+            0.0,
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code != "cells-arity-mismatch"),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let a = doc.resolve_path("a").unwrap();
+        let input = inputs(&doc, "a")[0];
+        let cell = doc.prop_cells(input, "value").unwrap()[0];
+        let value = doc.intern(typed);
+        doc.request(&[cells_core::Request { cell, value }]);
+        doc.submit(a);
+        assert_eq!(doc.value("a", "creditAchieved"), Some(credit), "{typed}");
+    }
+}
+
+/// Choice inputs written outside the answer with `forAnswer` (a real
+/// document's ordering question) are read, no unsupported attribute: the
+/// answer's when compares the choices chosen.
+#[test]
+fn choice_inputs_for_an_answer_are_compared_by_its_when() {
+    let src = r#"<choiceInput name="ds1" forAnswer="$ans"><choice>A</choice><choice>B</choice><choice>C</choice></choiceInput>
+    <choiceInput name="ds2" forAnswer="$ans"><choice>A</choice><choice>B</choice><choice>C</choice></choiceInput>
+    <answer name="ans"><award><when>$ds1 = C and $ds2 = B</when></award></answer>"#;
+    for (first, credit) in [(3.0, 1.0), (1.0, 0.0)] {
+        let mut doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        for (name, k) in [("ds1", first), ("ds2", 2.0)] {
+            let input = doc.resolve_path(name).unwrap();
+            doc.act(input, "updateSelectedIndices", &[k]);
+        }
+        doc.submit(doc.resolve_path("ans").unwrap());
+        assert_eq!(doc.value("ans", "creditAchieved"), Some(credit));
+    }
+}

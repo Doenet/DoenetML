@@ -30,15 +30,6 @@
             "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" "
         ]
     },
-    "reference/answer.mdx#809bd81c43": {
-        "ref": "#3760",
-        "reason": "displayDigitsForCreditAchieved is cells-unsupported-attribute: the credit shows 0.333",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" displayDigitsForCreditAchieved=\\\"6\\\">",
-            "after step 2 (submit): shows"
-        ]
-    },
     "reference/answer.mdx#bdd73946bb": {
         "ref": "#3473",
         "reason": "an answer whose content is a <math splitSymbols=\"false\"> is refused",

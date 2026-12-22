@@ -264,7 +264,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<choiceInput name=\"lx\" extend=\"$l\" inline/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" inline>'
             - 'after the load: unexpected error cells-unknown-prop at "$ci.inline"'
             - 'after the load: unexpected error cells-unknown-prop at "$cx.inline"'
 ```

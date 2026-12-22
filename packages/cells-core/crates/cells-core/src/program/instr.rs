@@ -340,6 +340,18 @@ pub enum SymKind {
     /// (ADR 0076 §5), so a math leaf reading it has the number; the
     /// missing value stays missing. One-way.
     NumberAsMath,
+    /// Inputs (expression, value): a math's value as a number, as math
+    /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
+    /// NaN where it has none; a math lowered to numbers its value.
+    MathNumber,
+    /// Inputs (expression, value): whether a math is a number as it
+    /// stands (`isNumber`), or, `numeric`, whether it evaluates to a real
+    /// number (`isNumeric`; #3646), 1 or 0. A math lowered to numbers is
+    /// none as it stands; its planner says otherwise of a literal.
+    MathIs {
+        /// `isNumeric`, not `isNumber`.
+        numeric: bool,
+    },
     // A text answer (ADR 0067).
     /// 1 when the texts of inputs 0 and 1 (string ids) are equal as the
     /// current core compares an answer's texts, else 0: each trimmed and
@@ -617,6 +629,9 @@ pub enum SymKind {
     MathText {
         /// LaTeX, not text.
         latex: bool,
+        /// A number's: input 0 is not read, the value written as a
+        /// number is (a `<number>`'s, whose value no handle holds).
+        number: bool,
     },
     // An ODE system (`<odeSystem>`, ADR 0118). Inputs, both: the
     // independent variable (a math cell holding a symbol), its initial
@@ -1132,6 +1147,7 @@ impl SymKind {
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation
                 | SymKind::NumberAsMath
+                | SymKind::MathNumber
                 | SymKind::MaskList
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
@@ -1291,6 +1307,7 @@ impl OpSpec {
                 | SymKind::NumberAsMath
                 | SymKind::MaskList,
             ) => 1,
+            OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
             OpSpec::Sym(SymKind::LineEquation) => 6,
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
             OpSpec::Sym(
@@ -1625,6 +1642,8 @@ mod arity {
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::LineEquation),
             OpSpec::Sym(SymKind::NumberAsMath),
+            OpSpec::Sym(SymKind::MathNumber),
+            OpSpec::Sym(SymKind::MathIs { numeric: false }),
             OpSpec::Sym(SymKind::MaskList),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
@@ -1665,7 +1684,10 @@ mod arity {
                 by: crate::program::text_ops::SplitBy::Letter,
             }),
             OpSpec::Sym(SymKind::SplitPiece),
-            OpSpec::Sym(SymKind::MathText { latex: false }),
+            OpSpec::Sym(SymKind::MathText {
+                latex: false,
+                number: false,
+            }),
             OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
@@ -1833,12 +1855,14 @@ mod arity {
                     SymKind::LatexAsMath => 92,
                     SymKind::TextLength => 93,
                     SymKind::MathText { .. } => 94,
+                    SymKind::MathNumber => 95,
+                    SymKind::MathIs { .. } => 96,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 123;
+    const N_TAGS: usize = 125;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

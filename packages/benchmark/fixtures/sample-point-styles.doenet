@@ -1,0 +1,21 @@
+<graph size="small" displayXAxis="false" displayYAxis="false">
+  <shortDescription>A graph of six points with different styles</shortDescription>
+  <point name="P1" styleNumber="1" coords="(-5,5)">
+    <label>1</label>
+  </point>
+  <point name="P2" styleNumber="2" coords="(0,5)">
+    <label>2</label>
+  </point>
+  <point name="P3" styleNumber="3" coords="(5,5)">
+    <label>3</label>
+  </point>
+  <point name="P4" styleNumber="4" coords="(-5,-5)">
+    <label>4</label>
+  </point>
+  <point name="P5" styleNumber="5" coords="(0,-5)">
+    <label>5</label>
+  </point>
+  <point name="P6" styleNumber="6" coords="(5,-5)">
+    <label>6</label>
+  </point>
+</graph>

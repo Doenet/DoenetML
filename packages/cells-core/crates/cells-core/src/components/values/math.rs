@@ -64,15 +64,26 @@ component! {
         // Its text and its LaTeX, rounded and written as its display
         // settings ask (#2987).
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
-        ) { text },
+        ) { text, derived },
         latex: computed(
-            OpSpec::Sym(SymKind::MathText { latex: true }),
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
-        ) { text },
+        ) { text, derived },
+        // Its value as a number, as math, and whether it is a number as it
+        // stands or evaluates to a real one: derived (#3646, ADR 0127).
+        number: computed(OpSpec::Sym(SymKind::MathNumber), [expr, value]) {
+            derived, expr_of: number
+        },
+        isNumber: computed(OpSpec::Sym(SymKind::MathIs { numeric: false }), [expr, value]) {
+            boolean, derived
+        },
+        isNumeric: computed(OpSpec::Sym(SymKind::MathIs { numeric: true }), [expr, value]) {
+            boolean, derived
+        },
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
@@ -337,10 +348,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
                     .and_then(crate::program::simplify_level),
                 Some(crate::program::Simplify::Full)
             );
-            let wiring = match &attrs.assumptions {
+            let mut wiring = match &attrs.assumptions {
                 Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
                 _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
             };
+            // A literal number is one as it stands, though the build lowers
+            // it to a number with no expression (#3646).
+            if ctx
+                .source_text(&Source::math(id))
+                .is_some_and(|t| t.trim().parse::<f64>().is_ok())
+            {
+                wiring.set_planned([(Props::PORTS.isNumber, Wire::constant(1.0))]);
+            }
             match &attrs.valueOnBlank {
                 Some(nodes) => on_blank(ctx, wiring, id, nodes)?,
                 None => wiring,

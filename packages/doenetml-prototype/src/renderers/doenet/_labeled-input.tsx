@@ -17,6 +17,10 @@ export type InputLabelProps = {
     /** The text of a `<label for>` written apart from it, which names it
      * when it has no label of its own (#2927). */
     externalLabel?: string;
+    /** That `<label for>` as the element it is drawn as, which a control
+     * whose markup hides its name (MathQuill's textarea) names in its
+     * `aria-labelledby` (#2927). */
+    externalLabelElementId?: number;
     /** The credit it shows once its answer is submitted (ADR 0077). */
     creditAchieved?: number;
     /** Its own `<label>` child, as an element the view sends apart, with
