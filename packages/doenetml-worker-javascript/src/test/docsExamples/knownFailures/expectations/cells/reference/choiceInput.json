@@ -20,13 +20,9 @@
         "fails": ["after the load: shows", "after step 1 (choose): shows"]
     },
     "reference/choiceInput.mdx#b32cbdf077": {
-        "ref": "#2993, #2995",
-        "reason": "a choice's feedbackText is refused, and a choice input has no feedbacks property",
+        "ref": "#3755",
+        "reason": "a choice of a selectMultiple input is not submitted, so the submitted choices give no feedbacks",
         "fails": [
-            "after the load: shows",
-            "unexpected error cells-unsupported-attribute at",
-            "unexpected error cells-unknown-prop at",
-            "after step 1 (choose): shows",
             "after step 2 (submit): shows",
             "after step 4 (submit): shows"
         ]

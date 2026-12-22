@@ -65,9 +65,11 @@ component! {
         // `creditAchieved`, where its awards give one.
         colorInputsSeparately: by_planner { boolean },
         // Its awards' feedbacks (the structure-pages group): how many
-        // they show, and the first.
+        // they show, the first, and all of them joined by spaces (#2991);
+        // a choice answer's, its submitted choice's (#2993).
         numFeedbacks: by_planner,
         feedback: by_planner,
+        feedbacks: by_planner,
         // Whether it shows correctness and colors its inputs
         // (answer.show-correctness, answer.color-correctness): its own,
         // else its container's (INHERITANCE-1.5), and the `colorCorrectness`

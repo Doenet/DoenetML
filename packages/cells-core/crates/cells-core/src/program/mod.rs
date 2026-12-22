@@ -1008,12 +1008,33 @@ fn run_text(
                 out[0] = MISSING;
                 return;
             }
+            // `Sep::Words` leaves out an empty text, or none (#2993).
+            let words = matches!(
+                kind,
+                SymKind::JoinWith {
+                    sep: texts::Sep::Words,
+                    ..
+                }
+            );
             let mut joined = String::new();
             for i in 0..n as usize {
-                if i > 0 {
+                let x = v(i);
+                if words {
+                    let empty = x.is_nan() && !is_missing(x)
+                        || kind_at(kinds, i) == KIND_TEXT
+                            && texts
+                                .as_deref()
+                                .and_then(|t| t.get(x))
+                                .is_none_or(str::is_empty);
+                    if empty {
+                        continue;
+                    }
+                    if !joined.is_empty() {
+                        joined.push_str(sep);
+                    }
+                } else if i > 0 {
                     joined.push_str(sep);
                 }
-                let x = v(i);
                 if is_missing(x) {
                     joined.push_str(BLANK);
                     continue;

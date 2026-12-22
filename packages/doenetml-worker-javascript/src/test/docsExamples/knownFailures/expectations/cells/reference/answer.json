@@ -35,16 +35,6 @@
             "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" "
         ]
     },
-    "reference/answer.mdx#60c21927bd": {
-        "ref": "#2991",
-        "reason": "an answer has no feedbacks property",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at",
-            "after step 2 (submit): shows",
-            "after step 4 (submit): shows"
-        ]
-    },
     "reference/answer.mdx#72315f3549": {
         "ref": "#3760, #2991",
         "reason": "numAwardsCredited is no property, nor are the comparison and check-work attributes; disableAfterCorrect is cells-unsupported-attribute",

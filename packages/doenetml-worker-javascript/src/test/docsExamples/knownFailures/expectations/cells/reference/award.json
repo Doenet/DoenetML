@@ -8,16 +8,6 @@
             "after step 5 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
         ]
     },
-    "reference/award.mdx#5563d3bef2": {
-        "ref": "#2991",
-        "reason": "an answer has no feedbacks property",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at",
-            "after step 2 (submit): shows",
-            "after step 4 (submit): shows"
-        ]
-    },
     "reference/award.mdx#af6f1b5780": {
         "ref": "#3668",
         "reason": "a list written with commas in an award doesn't compare with the list typed: no credit",
@@ -47,16 +37,6 @@
             "unexpected error cells-unknown-prop at \"$aw.numPeriodicSetMatchesRequired\"",
             "unexpected error cells-unknown-prop at \"$aw.caseInsensitiveMatch\"",
             "unexpected error cells-unknown-prop at \"$aw.matchBlanks\""
-        ]
-    },
-    "reference/award.mdx#f5b18be343": {
-        "ref": "#2991",
-        "reason": "an answer has no feedbacks property",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at",
-            "after step 2 (submit): shows",
-            "after step 4 (submit): shows"
         ]
     }
 }

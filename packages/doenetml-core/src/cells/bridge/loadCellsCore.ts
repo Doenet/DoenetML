@@ -122,6 +122,10 @@ export type CellsLoadOptions = {
      * response is correct, and a reference to `showCorrectness` reads
      * false (true by default). */
     showCorrectness?: boolean;
+    /** The host's `showFeedback` flag: false, no award, choice, choice
+     * input or answer gives feedback, so `$ans.feedbacks` is empty (true by
+     * default). */
+    showFeedback?: boolean;
     /** References to show apart from the document (a core API
      * `showReference`, ADR 0120): each its reference and the path to where
      * it stands, as DAST macro nodes (`./showReference.ts`), the path none
@@ -156,6 +160,7 @@ export function loadCellsDocumentNow(
         words,
         sites,
         showCorrectness,
+        showFeedback,
     }: CellsLoadOptions = {},
 ): CellsBridge {
     const start = performance.now();
@@ -181,6 +186,7 @@ export function loadCellsDocumentNow(
             : undefined,
         sites && sites.length > 0 ? JSON.stringify(sites) : undefined,
         showCorrectness,
+        showFeedback,
     );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);
