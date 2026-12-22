@@ -6,4 +6,4 @@ feedback given by a reference warns, shows none, and the answer is graded: cells
 an answer of many awards, few of them with feedback: cells 240 · essential 9 · constant 97 · instrs 133 · components 85
 the most awards with feedback an answer joins: cells 235 · essential 9 · constant 95 · instrs 130 · components 83
 an answer of more awards with feedback shows none: cells 240 · essential 9 · constant 97 · instrs 133 · components 85
-a submitted choice's feedbacks are its input's and its answer's, and awards' join: cells 81 · essential 15 · constant 33 · instrs 31 · components 15
+a submitted choice's feedbacks are its input's and its answer's, and awards' join: cells 89 · essential 18 · constant 33 · instrs 36 · components 15

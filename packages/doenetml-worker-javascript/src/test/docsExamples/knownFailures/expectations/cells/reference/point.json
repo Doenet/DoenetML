@@ -52,7 +52,7 @@
             "after the load: shows",
             "after the load: $A.layer is",
             "after the load: $B.layer is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<point \\n    name=\\\"B\\\" \\n    applyStyleToLabel \\n",
+            "after the load: unexpected error cells-unsupported-attribute at \"<point ",
             "after step 1 (setBoolean): shows",
             "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<point "
         ]

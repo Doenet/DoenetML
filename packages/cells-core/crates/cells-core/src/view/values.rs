@@ -9,7 +9,7 @@ use crate::program::ValueType;
 use crate::sym::Display;
 
 use super::kinds::{LIST_LIKE, is};
-use super::read::{BLANK, Reader, children_of_type, is_tag, prop_cell, string};
+use super::read::{BLANK, Reader, children_of_type, hidden_by_hide, is_tag, prop_cell, string};
 use crate::document::Child;
 
 /// The key a prop's infinite number is sent under: JSON has no
@@ -393,6 +393,49 @@ impl Reader<'_> {
         pieces.join(separator)
     }
 
+    /// An `<m>`'s LaTeX with a slot, `\doenetInputSlot{id}`, where each
+    /// input written in it is (`embedded_input`), `id` the input's element,
+    /// and those ids in order, as the current core's `latexTemplate` and
+    /// `embeddedInputComponentIndices` say where its renderer draws them;
+    /// none when it holds no input to draw.
+    pub(crate) fn children_template(&mut self, c: CompIdx) -> Option<(String, Vec<u32>)> {
+        let doc = self.doc;
+        let mut out = String::new();
+        let mut ids = Vec::new();
+        let mut after_value = false;
+        for child in doc.children(c) {
+            match child {
+                Child::Text(t) => {
+                    out.push_str(t);
+                    after_value = false;
+                }
+                Child::Component(k) => {
+                    let slot = if embedded_input(doc, k) && !hidden_by_hide(self, k) {
+                        self.id_of(k)
+                    } else {
+                        None
+                    };
+                    let latex = match slot {
+                        Some(id) => {
+                            ids.push(id);
+                            format!("\\doenetInputSlot{{{id}}}")
+                        }
+                        None => self.child_latex(k).trim().to_string(),
+                    };
+                    if latex.is_empty() {
+                        continue;
+                    }
+                    if after_value {
+                        out.push(' ');
+                    }
+                    out.push_str(&latex);
+                    after_value = true;
+                }
+            }
+        }
+        (!ids.is_empty()).then(|| (out.trim().to_string(), ids))
+    }
+
     /// LaTeX of `k`, a component written inside math notation: its value,
     /// except that an input written there and left empty is a blank to
     /// write on (`MATH_BLANK_LATEX`), as the current core's math notation
@@ -451,6 +494,16 @@ pub(crate) fn is_display_math(doc: &Document, c: CompIdx) -> bool {
     ["m", "me", "md", "men", "mdn"]
         .iter()
         .any(|t| is_tag(doc, c, t))
+}
+
+/// An input written inside math notation, not a reference to one: the
+/// current core draws a math input, text input or choice input there over
+/// a slot of the expression (`embeddedInputComponentIndices`).
+pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
+    matches!(
+        doc.component_type(k).tag(),
+        "mathInput" | "textInput" | "choiceInput"
+    ) && doc.components.referent(k).is_none()
 }
 
 #[cfg(test)]

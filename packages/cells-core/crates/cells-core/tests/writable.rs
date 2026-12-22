@@ -121,14 +121,22 @@ fn census() {
     // here. An attribute echoed as a prop (ADR 0124) is an author's value,
     // a given value no student's action writes; an extend's echo it does
     // not write aliases its referent's, so it counts once, there (#3500).
-    assert_eq!(golden.0, 725, "the golden set as Context counted it");
-    assert_eq!(sir.0, 5057, "sir.doenet as Context counted it");
+    // A math input's `minWidth` (mathInput.min-width) is a given text no
+    // student's action writes: the golden set's nine math inputs count
+    // one each here, and `sir.doenet`'s ten. A label drawn where it is
+    // written has an anchor (a label in a graph), two author's values at
+    // their defaults: `sir.doenet`'s three legend labels count two each
+    // here.
+    assert_eq!(golden.0, 734, "the golden set as Context counted it");
+    assert_eq!(sir.0, 5073, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed
     // input's edit, its base and `immediateValueChanged` (#3277): three
     // each, the golden set's nine and `sir.doenet`'s ten. An answer's
-    // `numIncorrectSubmissions` (#3760): one each.
+    // `numIncorrectSubmissions` (#3760): one each. A label's anchor, which
+    // a drag of a label drawn in a graph writes: `sir.doenet`'s three
+    // legend labels count two each.
     assert!(golden.1 > 0 && golden.1 <= 218, "golden set: {golden:?}");
-    assert!(sir.1 > 0 && sir.1 <= 58, "sir.doenet: {sir:?}");
+    assert!(sir.1 > 0 && sir.1 <= 64, "sir.doenet: {sir:?}");
 }

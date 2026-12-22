@@ -41,6 +41,10 @@ pub(crate) struct Contract {
     pub(crate) graph: bool,
     /// No children at all, text included: all it shows is in its props.
     pub(crate) no_children: bool,
+    /// Only the child components this keeps, and no text: all else it
+    /// shows is in its props (an `<m>`'s inputs, drawn over the slots its
+    /// `latexTemplate` leaves for them).
+    pub(crate) only_children: Option<fn(&Document, CompIdx) -> bool>,
 }
 
 /// The contract of type `ty`, if this view has one.

@@ -941,16 +941,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#3350",
-            "a ref button doesn't show its target",
-            "refs",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("refs", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <problem name="prob1">
         <title>A problem</title>
 
@@ -963,18 +959,17 @@ describe(
         <p>See <ref to="$prob1" createButton> first problem</ref>.</p>
     </problem>
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#prob1").should("be.visible");
+            cy.get("#prob1").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("slider", () => {
             cy.window().then(async (win) => {
