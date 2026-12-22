@@ -1380,14 +1380,14 @@ expectedFailures:
 |---|---|
 | `<list name="l">1 2 3</list><mathInput name="i" prefill="1"/><p>$l[$i]</p>`, with `0` typed, then reloaded | info `w0104` at `$l[$i]`, before and after |
 | `<mathInput name="s" prefill="1"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>`, with `-1` typed, then reloaded | info `w0126` at the tag, before and after |
-| `<textInput name="ti1"><label>$ti1</label></textInput>`, with `x` typed, then reloaded | accessibility level 1 at `<textInput`, before and after (decided at load, DIAGNOSTICS-2.10) |
+| `<booleanInput name="b"><label>Hide</label></booleanInput><textInput hide="$b"/>`, with `b` checked, then reloaded | accessibility level 1 at `<textInput`, before and after (decided at load, DIAGNOSTICS-2.10) |
 
 **Related.** SAVING-2.1, DIAGNOSTICS-2.9, DIAGNOSTICS-2.10.
 
 **Status.** Known violations: #2506 (a warning a component decides, shown and then hidden, isn't
 reported after a reload with it hidden), #1499 (an index past the end of a repeat that shrank),
 #3071 (a copy that made nothing can explain why with another info after a reload), #4285 (an
-accessibility diagnostic decided at load is gone after a reload that gives the component a name).
+accessibility diagnostic decided at load is gone after a reload that hides the component).
 
 **Cases.**
 
@@ -1449,34 +1449,32 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an accessibility diagnostic decided at load is the same after a value is typed and the page reloaded
-doenetML: <textInput name="ti1"><label>$ti1</label></textInput>
+name: an accessibility diagnostic decided at load is the same after the component is hidden and the page reloaded
+doenetML: |
+    <booleanInput name="b"><label>Hide</label></booleanInput>
+    <textInput hide="$b"/>
 expect:
+    shows: "[false] []"
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
 steps:
-    - do: typeText
-      name: ti1
-      value: x
+    - do: setBoolean
+      name: b
+      value: true
       expect:
+          shows: "[true]"
           accessibility:
               - { level: 1, marks: "<textInput", code: doenet-a0003 }
     - do: reload
       expect:
+          shows: "[true]"
           accessibility:
               - { level: 1, marks: "<textInput", code: doenet-a0003 }
 expectedFailures:
     js:
         ref: "#4285"
-        reason: "the reload reads the saved value into the label, and the diagnostic decided at load is gone"
+        reason: "the reload decides it again with the input hidden, and reports none"
         fails:
-            - 'after step 2 (reload): no accessibility level 1 at "<textInput"'
-    cells:
-        ref: "#4246"
-        reason: "a label holding a reference counts, whatever its value: none at load, nor after"
-        fails:
-            - 'after the load: no accessibility level 1 at "<textInput"'
-            - 'after step 1 (typeText): no accessibility level 1 at "<textInput"'
             - 'after step 2 (reload): no accessibility level 1 at "<textInput"'
 ```
 
@@ -2082,7 +2080,7 @@ is shown would tell the author after a reader had met it.
 
 **Status.** Known violations: #4244 (a component hidden for now, held back by a cascade, or in a
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
-reported).
+reported), #4289 (typing that blanks a label that is a reference adds one).
 
 **Cases.**
 
@@ -2199,6 +2197,25 @@ expectedFailures:
         reason: "a label holding a reference counts, whatever its value"
         fails:
             - 'after the load: no accessibility level 1 at "<textInput"'
+```
+
+```yaml case
+name: a label that is a reference named at load stays a name when the reader blanks it
+doenetML: <textInput name="ti" prefill="my label"><label>$ti</label></textInput>
+expect:
+    accessibility: []
+steps:
+    - do: typeText
+      name: ti
+      value: ""
+      expect:
+          accessibility: []
+expectedFailures:
+    js:
+        ref: "#4289"
+        reason: "typing that blanks the label adds the diagnostic"
+        fails:
+            - 'after step 1 (typeText): unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
