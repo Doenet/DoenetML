@@ -2189,14 +2189,12 @@ impl<'a> Planning<'a> {
             if input_type.response().is_none() {
                 continue;
             }
-            let p = self.ar.push_ref(RefPlan {
-                hops: key.0,
-                steps: vec![Step::Elem(key.1)],
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Spelled("(an input written in this answer)".into()),
-                node: NodeId::NONE,
-            });
+            let p = self.ar.push_ref(RefPlan::made(
+                key.0,
+                vec![Step::Elem(key.1)],
+                None,
+                RefDisplay::Spelled("(an input written in this answer)".into()),
+            ));
             self.plan_response(t, r, p, input_type);
             responses.push((key, r));
         }
@@ -2210,14 +2208,12 @@ impl<'a> Planning<'a> {
             self.rd.iteration_responses_of(t, e).collect();
         for (tb, x, r) in mine {
             let input_type = self.rd.referent_row(tb, x).component_type;
-            let p = self.ar.push_ref(RefPlan {
-                hops: 0,
-                steps: vec![Step::Elem(x)],
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Spelled("(an input in this answer's repeat)".into()),
-                node: NodeId::NONE,
-            });
+            let p = self.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(x)],
+                None,
+                RefDisplay::Spelled("(an input in this answer's repeat)".into()),
+            ));
             self.plan_response(tb, r, p, input_type);
         }
     }
@@ -2349,13 +2345,7 @@ impl<'a> Planning<'a> {
             Vec::new(),
             None,
         ))?;
-        if !wiring.given().is_empty() {
-            self.planned.given.insert((t, ci), wiring.given().clone());
-        }
-        let (props, list) = wiring.finish();
-        let plan = &mut self.tables[t.index()].plans[ci.index()];
-        plan.props = props;
-        plan.list = list;
+        self.store_wiring(t, ci, wiring);
         let hold = self.plan_hold(t, ci)?;
         self.tables[t.index()].plans[ci.index()].hold = hold;
         Ok(())

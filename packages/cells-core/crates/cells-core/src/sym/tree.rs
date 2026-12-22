@@ -104,51 +104,6 @@ pub enum Shape {
 }
 
 impl<L: Copy> Tree<L> {
-    /// The same tree over other leaves: `f` maps each leaf, given whether
-    /// it is a math leaf, to its new leaf and kind.
-    pub fn try_map_leaves<M, E>(
-        &self,
-        f: &mut impl FnMut(L, bool) -> Result<(M, bool), E>,
-    ) -> Result<Tree<M>, E> {
-        let one = |t: &Tree<L>, f: &mut _| t.try_map_leaves(f).map(Box::new);
-        Ok(match self {
-            Tree::Num(v) => Tree::Num(*v),
-            Tree::Sym(s) => Tree::Sym(s.clone()),
-            Tree::Written(s) => Tree::Written(s.clone()),
-            Tree::Cell { cell, math } => {
-                let (cell, math) = f(*cell, *math)?;
-                Tree::Cell { cell, math }
-            }
-            Tree::Add(ts) => Tree::Add(
-                ts.iter()
-                    .map(|t| t.try_map_leaves(f))
-                    .collect::<Result<_, _>>()?,
-            ),
-            Tree::Mul(ts) => Tree::Mul(
-                ts.iter()
-                    .map(|t| t.try_map_leaves(f))
-                    .collect::<Result<_, _>>()?,
-            ),
-            Tree::Sub(a, b) => Tree::Sub(one(a, f)?, one(b, f)?),
-            Tree::Div(a, b) => Tree::Div(one(a, f)?, one(b, f)?),
-            Tree::Pow(a, b) => Tree::Pow(one(a, f)?, one(b, f)?),
-            Tree::Neg(a) => Tree::Neg(one(a, f)?),
-            Tree::Apply(name, a) => Tree::Apply(name.clone(), one(a, f)?),
-            Tree::Call(name, ts) => Tree::Call(
-                name.clone(),
-                ts.iter()
-                    .map(|t| t.try_map_leaves(f))
-                    .collect::<Result<_, _>>()?,
-            ),
-            Tree::Shape(head, ts) => Tree::Shape(
-                *head,
-                ts.iter()
-                    .map(|t| t.try_map_leaves(f))
-                    .collect::<Result<_, _>>()?,
-            ),
-        })
-    }
-
     /// The same tree with each leaf replaced by the tree `f` makes of it,
     /// given whether it is a math leaf: a reference that names several
     /// cells is a tuple or a list of them (ADR 0089).
@@ -200,7 +155,7 @@ impl<L: Copy> Tree<L> {
     /// The same tree with each leaf mapped by `f`, keeping its kind.
     pub fn map_leaves<M>(&self, mut f: impl FnMut(L) -> M) -> Tree<M> {
         let r: Result<_, std::convert::Infallible> =
-            self.try_map_leaves(&mut |l, math| Ok((f(l), math)));
+            self.try_expand_leaves(&mut |l, math| Ok(Tree::Cell { cell: f(l), math }));
         match r {
             Ok(t) => t,
         }

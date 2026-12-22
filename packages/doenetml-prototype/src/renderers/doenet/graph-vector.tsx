@@ -55,7 +55,8 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node, htmlId }) => {
             });
             const arrow: JSG.Segment = board.create("segment", [tail, head], {
                 ...look.line(),
-                lastArrow: true,
+                // Its head as DoenetViewer's: half JSXGraph's size.
+                lastArrow: { type: 1, size: 3, highlightSize: 3 },
             });
             const move = (args: {
                 tailcoords?: [number, number];

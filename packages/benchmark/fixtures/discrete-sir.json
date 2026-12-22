@@ -17,5 +17,11 @@
             "value": "0.1"
         }
     ],
+    "keys": [
+        {
+            "target": "a",
+            "keys": ["Backspace", "3", "Enter"]
+        }
+    ],
     "notes": "The JS core's slow-document fixture (its perf README), kept as its author wrote it. Typing a new infection rate recomputes every iterate, point and cell; the JS harness drags the unnamed initial point instead, which a manifest cannot name."
 }

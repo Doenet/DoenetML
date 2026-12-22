@@ -204,6 +204,8 @@ export function renderDoenetEditorToContainer(
         immediateDoenetmlChangeCallback,
         width = "100%",
         height = "500px",
+        viewerLocation,
+        showFormatter,
     } = config ?? {};
     // The editor fills its box, which is `width` by `height` as in
     // `DoenetEditor` (the iframe wrapper passes the frame's `100vh`).
@@ -211,6 +213,8 @@ export function renderDoenetEditorToContainer(
         <div style={{ width, height }}>
             <EditorViewer
                 doenetML={source}
+                viewerLocation={viewerLocation}
+                showFormatter={showFormatter}
                 onChange={(changed) => {
                     immediateDoenetmlChangeCallback?.(changed);
                     doenetmlChangeCallback?.(changed);

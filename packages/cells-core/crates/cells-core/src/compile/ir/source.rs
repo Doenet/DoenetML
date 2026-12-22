@@ -203,6 +203,14 @@ impl Flow {
 }
 
 impl Source {
+    /// The number a planned value is as written: a literal's.
+    pub(crate) fn literal(&self) -> Option<f64> {
+        match self {
+            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+            _ => None,
+        }
+    }
+
     /// Whether a constant this plan gives is a document constant: one made
     /// from the source alone, the same in every instance of its template
     /// slot.

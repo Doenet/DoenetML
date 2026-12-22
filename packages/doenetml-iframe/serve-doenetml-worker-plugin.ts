@@ -52,3 +52,44 @@ export function serveDoenetmlWorkerPlugin(): Plugin {
         },
     };
 }
+
+/**
+ * Dev-server plugin that serves the prototype viewer's standalone bundle
+ * (`@doenet/doenetml-prototype`'s `dist-standalone/`, built by its
+ * `build:standalone`) at `/prototype-standalone/*`, with the cells core's
+ * worker beside it, as a host serves it: the component specs load it as
+ * `standaloneUrl` (`DoenetViewer.prototypeBundle.cy.tsx`).
+ */
+export function servePrototypeStandalonePlugin(): Plugin {
+    const bundleDist = path.resolve(
+        HERE,
+        "../doenetml-prototype/dist-standalone",
+    );
+    const mime: Record<string, string> = { ...MIME, ".css": "text/css" };
+    return {
+        name: "serve-prototype-standalone",
+        configureServer(server) {
+            server.middlewares.use(
+                "/prototype-standalone",
+                (req, res, next) => {
+                    const rel = (req.url ?? "")
+                        .replace(/[?#].*$/, "")
+                        .replace(/^\/+/, "");
+                    const file = path.join(bundleDist, rel);
+                    if (
+                        !file.startsWith(bundleDist) ||
+                        !fs.existsSync(file) ||
+                        fs.statSync(file).isDirectory()
+                    ) {
+                        return next();
+                    }
+                    res.setHeader(
+                        "content-type",
+                        mime[path.extname(file)] ?? "application/octet-stream",
+                    );
+                    fs.createReadStream(file).pipe(res);
+                },
+            );
+        },
+    };
+}

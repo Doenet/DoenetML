@@ -38,7 +38,7 @@
             while (!window.renderDoenetViewerToContainer || window.renderDoenetViewerToContainer.__doenetPendingRenderStub) {
                 await new Promise((ok) => setTimeout(ok, 20));
             }
-            const t0 = performance.now();
+            const t0 = (this.loadStart = performance.now());
             await new Promise((ok, fail) => {
                 window.renderDoenetViewerToContainer(document.getElementById("viewer"), text, {
                     addVirtualKeyboard: false,

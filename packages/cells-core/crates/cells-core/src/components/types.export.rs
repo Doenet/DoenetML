@@ -353,7 +353,7 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
         names.extend(list.sequences.iter().copied());
         names.extend(list.point_sequences.iter().copied());
     }
-    names.extend(def.alternate_names.iter().map(|(n, _)| *n));
+    names.extend(t.alternate_names().map(|(n, _)| n));
     let mut seen: Vec<&'static str> = Vec::new();
     names.retain(|n| {
         let keep = !n.starts_with('_') && t.resolve_prop(n).is_some() && !seen.contains(n);

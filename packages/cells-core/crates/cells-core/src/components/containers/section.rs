@@ -197,186 +197,71 @@ pub struct SectionTag {
 /// are the current core's (`Sectioning.js`): a section at any depth shows
 /// its parent's number, and the scored divisions aggregate scores.
 pub const SECTION_TAGS: [SectionTag; 17] = [
-    SectionTag {
-        tag: "section",
-        title: "Section",
-        word_id: "section-name.section",
-        aggregates_scores: false,
-        includes_parent_number: true,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "subsection",
-        title: "Section",
-        word_id: "section-name.section",
-        aggregates_scores: false,
-        includes_parent_number: true,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "subsubsection",
-        title: "Section",
-        word_id: "section-name.section",
-        aggregates_scores: false,
-        includes_parent_number: true,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "problem",
-        title: "Problem",
-        word_id: "section-name.problem",
-        aggregates_scores: true,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "exercise",
-        title: "Exercise",
-        word_id: "section-name.exercise",
-        aggregates_scores: true,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "example",
-        title: "Example",
-        word_id: "section-name.example",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "question",
-        title: "Question",
-        word_id: "section-name.question",
-        aggregates_scores: true,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "activity",
-        title: "Activity",
-        word_id: "section-name.activity",
-        aggregates_scores: true,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "definition",
-        title: "Definition",
-        word_id: "section-name.definition",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "note",
-        title: "Note",
-        word_id: "section-name.note",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "theorem",
-        title: "Theorem",
-        word_id: "section-name.theorem",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "paragraphs",
-        title: "Paragraphs",
-        word_id: "section-name.paragraphs",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "objectives",
-        title: "Objectives",
-        word_id: "section-name.objectives",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: false,
-    },
+    SectionTag::new("section", "Section", "section-name.section").parent_numbered(),
+    SectionTag::new("subsection", "Section", "section-name.section").parent_numbered(),
+    SectionTag::new("subsubsection", "Section", "section-name.section").parent_numbered(),
+    SectionTag::new("problem", "Problem", "section-name.problem").scored(),
+    SectionTag::new("exercise", "Exercise", "section-name.exercise").scored(),
+    SectionTag::new("example", "Example", "section-name.example"),
+    SectionTag::new("question", "Question", "section-name.question").scored(),
+    SectionTag::new("activity", "Activity", "section-name.activity").scored(),
+    SectionTag::new("definition", "Definition", "section-name.definition"),
+    SectionTag::new("note", "Note", "section-name.note"),
+    SectionTag::new("theorem", "Theorem", "section-name.theorem"),
+    SectionTag::new("paragraphs", "Paragraphs", "section-name.paragraphs"),
+    SectionTag::new("objectives", "Objectives", "section-name.objectives"),
     // A part or a task is numbered among its parent's list items, apart
     // from the divisions, as the current core numbers it (ADR 0054).
-    SectionTag {
-        tag: "part",
-        title: "Part",
-        word_id: "section-name.part",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: true,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "task",
-        title: "Task",
-        word_id: "section-name.task",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: true,
-        as_list: false,
-    },
-    SectionTag {
-        tag: "problems",
-        title: "Problems",
-        word_id: "section-name.problems",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: true,
-    },
-    SectionTag {
-        tag: "exercises",
-        title: "Exercises",
-        word_id: "section-name.exercises",
-        aggregates_scores: false,
-        includes_parent_number: false,
-        list_item: false,
-        as_list: true,
-    },
+    SectionTag::new("part", "Part", "section-name.part").in_list(),
+    SectionTag::new("task", "Task", "section-name.task").in_list(),
+    SectionTag::new("problems", "Problems", "section-name.problems").listing(),
+    SectionTag::new("exercises", "Exercises", "section-name.exercises").listing(),
 ];
+
+impl SectionTag {
+    /// A tag that holds no credit, shows no parent number and is in no list.
+    const fn new(tag: &'static str, title: &'static str, word_id: &'static str) -> SectionTag {
+        SectionTag {
+            tag,
+            title,
+            word_id,
+            aggregates_scores: false,
+            includes_parent_number: false,
+            list_item: false,
+            as_list: false,
+        }
+    }
+    const fn scored(self) -> SectionTag {
+        SectionTag {
+            aggregates_scores: true,
+            ..self
+        }
+    }
+    const fn parent_numbered(self) -> SectionTag {
+        SectionTag {
+            includes_parent_number: true,
+            ..self
+        }
+    }
+    const fn in_list(self) -> SectionTag {
+        SectionTag {
+            list_item: true,
+            ..self
+        }
+    }
+    const fn listing(self) -> SectionTag {
+        SectionTag {
+            as_list: true,
+            ..self
+        }
+    }
+}
 
 /// The position of `creditAchieved`: the weighted credit of the answers and sections
 /// inside it, when it aggregates scores.
 pub const CREDIT: usize = Props::AT.creditAchieved;
-/// The position of `percentCreditAchieved`: that credit as a percentage.
-pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
-/// The position of `weight`: how much its credit counts in an enclosing aggregate.
-pub const WEIGHT: usize = Props::AT.weight;
-/// The position of `aggregateScores`: 1 when it holds the credit of what is inside it.
-pub const AGGREGATE: usize = Props::AT.aggregateScores;
 /// The position of `number`: its 1-based count among its sibling sections.
 pub const NUMBER: usize = Props::AT.number;
-/// The position of `includeParentNumber`: 1 when its number shows its parent's ("2.1").
-pub const INCLUDE_PARENT_NUMBER: usize = Props::AT.includeParentNumber;
-/// The position of `label`: its tag's index in [`SECTION_TAGS`], which names its title.
-pub const LABEL: usize = Props::AT.label;
-/// The position of `listItem`: 1 when it is always an item of its parent's list.
-pub const LIST_ITEM: usize = Props::AT.listItem;
-/// The position of `asList`: 1 when its sectioning children are its list's items.
-pub const AS_LIST: usize = Props::AT.asList;
-/// The position of `sectionNumber`: the string id of its full number ("2.1").
-pub const SECTION_NUMBER: usize = Props::AT.sectionNumber;
-/// The position of `title`: the string id of its title.
-pub const TITLE: usize = Props::AT.title;
 
 /// A section's `aggregateScores`, `includeParentNumber` and `label`:
 /// literals, defaulted by tag.
