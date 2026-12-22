@@ -3074,26 +3074,25 @@ fn a_reference_to_a_clicked_component_is_a_click_target() {
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let copies: Vec<(String, bool, cells_core::CompIdx)> = match &root.elements
-        [&element_id(&root, &v, &doc, "p")]
-    {
-        FlatDastElement::Element { children, .. } => children
-            .iter()
-            .filter_map(|c| match c {
-                FlatDastContent::Element(e) => Some(e.id),
-                FlatDastContent::Text(_) => None,
-            })
-            .map(|id| match &root.elements[&id] {
-                FlatDastElement::Element { name, data, .. } => (
-                    name.clone(),
-                    data.props["clickTarget"] == true,
-                    v.component_of(id).unwrap(),
-                ),
-                FlatDastElement::Error { .. } => panic!("an error box"),
-            })
-            .collect(),
-        FlatDastElement::Error { .. } => panic!("an error box"),
-    };
+    let copies: Vec<(String, bool, cells_core::CompIdx)> =
+        match &root.elements[&element_id(&root, &v, &doc, "p")] {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .filter_map(|c| match c {
+                    FlatDastContent::Element(e) => Some(e.id),
+                    FlatDastContent::Text(_) => None,
+                })
+                .map(|id| match &root.elements[&id] {
+                    FlatDastElement::Element { name, data, .. } => (
+                        name.clone(),
+                        data.props["clickTarget"] == true,
+                        v.component_of(id).unwrap(),
+                    ),
+                    FlatDastElement::Error { .. } => panic!("an error box"),
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        };
     let names: Vec<(&str, bool)> = copies.iter().map(|(n, t, _)| (n.as_str(), *t)).collect();
     assert_eq!(names, [("text", true), ("number", true)]);
     doc.act(copies[0].2, "textClicked", &[]);

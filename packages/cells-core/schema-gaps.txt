@@ -77,7 +77,6 @@ premise.text                       #3349
 *@includeErrorInNumberExponents    #2866
 *@isDistractor                     #2866
 *@isLatex                          #2866
-*@lang                             #2866
 *@legend                           #2866
 *@legendPosition                   #2866
 *@level                            #2866
@@ -217,7 +216,6 @@ premise.text                       #3349
 *.licenseUrls                      #2866
 *.limits                           #2866
 *.list                             #2866
-*.locale                           #2866
 *.margins                          #2866
 *.maskLabel                        #2866
 *.matchBlanks                      #2866
