@@ -140,9 +140,33 @@ const DEFAULT_VARIANT = 1;
 /** The types `trigger` presses: a button that sets or calls something. */
 const TRIGGERED = new Set(["triggerSet", "callAction", "updateValue"]);
 
-/** The types `trigger` clicks: their `<type>Clicked` action fires the
- * triggers that wait on it (ADR 0092). */
-const CLICKED = new Set(["point", "text", "number", "label", "image"]);
+/** The types `trigger` clicks, with the name of their click: that action
+ * fires the triggers that wait on it (ADR 0092). A graph object's is its
+ * own (#3346); a triangle, a rectangle and a regular polygon are polygons
+ * to it. */
+const CLICKED = new Map(
+    [
+        "point",
+        "text",
+        "number",
+        "label",
+        "image",
+        "line",
+        "lineSegment",
+        "ray",
+        "vector",
+        "circle",
+        "polygon",
+        "polyline",
+        "curve",
+    ]
+        .map((t): [string, string] => [t, `${t}Clicked`])
+        .concat(
+            ["triangle", "rectangle", "regularPolygon"].map(
+                (t): [string, string] => [t, "polygonClicked"],
+            ),
+        ),
+);
 
 /** The types whose `open` only `revealSolution` sets: a request may close
  * them, never open them. */
@@ -590,13 +614,11 @@ export class CellsDocument implements DoenetDocument {
                 this._tick(bridge, bridge.core.trigger(c));
                 return true;
             }
-            if (CLICKED.has(type)) {
+            const click = CLICKED.get(type);
+            if (click) {
                 // A click, which fires the triggers that wait on it
                 // (ADR 0092).
-                this._tick(
-                    bridge,
-                    bridge.core.act_by_name(c, `${type}Clicked`),
-                );
+                this._tick(bridge, bridge.core.act_by_name(c, click));
                 return true;
             }
             return `Component ${componentIdx} (a \`<${type}>\`) is not a button or something clicked, so it cannot be triggered.`;
