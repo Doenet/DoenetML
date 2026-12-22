@@ -40,6 +40,7 @@ pub(crate) mod markup;
 pub(crate) mod media;
 pub(crate) mod reference;
 pub mod section;
+pub(crate) mod spreadsheet;
 pub(crate) mod title;
 pub(crate) mod video;
 
@@ -95,10 +96,6 @@ mod stack_spec;
 #[path = "row.spec.rs"]
 mod row_spec;
 
-#[cfg(all(test, feature = "testing"))]
-#[path = "spreadsheet.spec.rs"]
-mod spreadsheet_spec;
-
 /// `<document>`: the root, and the credit of everything scored in it.
 pub mod document {
     use super::*;
@@ -131,6 +128,10 @@ pub mod document {
             showCorrectness: by_planner { boolean },
             colorCorrectness: by_planner { boolean },
             colorCorrectnessWritten: by_planner { private, boolean },
+            // The language of its content, a BCP-47 tag (CORE-REQUESTS
+            // 55): its `lang`, else the host's, as the bridge resolves it
+            // and sends it (`locale` among the words), else `en`.
+            locale: by_planner { text, derived },
         }
         presentation {
             colorAnswersSeparately,
@@ -142,6 +143,7 @@ pub mod document {
             colorCorrectness: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
+            lang: Text,
         }
         actions { submitAllAnswers: submit_all }
         planner: Plan(plan),
@@ -174,7 +176,21 @@ pub mod document {
             (attrs.showCorrectness, attrs.colorCorrectness),
             (at.showCorrectness, at.colorCorrectnessWritten),
         );
+        // Not read: not made (ADR 0127).
+        let locale = if ctx.reads_prop("locale") {
+            let locale = ctx
+                .host_word("locale")
+                .or_else(|| {
+                    let lang = attrs.lang.as_deref().map(str::trim);
+                    lang.filter(|l| !l.is_empty()).map(str::to_string)
+                })
+                .unwrap_or_else(|| "en".to_string());
+            Wire::given_text(GivenId::Attr(attr::lang, 0), ctx.intern(&locale))
+        } else {
+            Wire::absent()
+        };
         wiring.set_planned(Planned {
+            locale,
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),
@@ -414,26 +430,6 @@ containers! {
 
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
-
-    /// `<spreadsheet>`: a grid of `<row>`s and `<column>`s. The prototype
-    /// shows the cells' values and does not edit them. Its size, the
-    /// least rows and columns it shows, its headers, what stays in view
-    /// and what is hidden are presentation, as written (ADR 0089).
-    spreadsheet: ["spreadsheet"] {
-        list_item: Top,
-        presentation {
-            width,
-            height,
-            minNumRows,
-            minNumColumns,
-            columnHeaders,
-            rowHeaders,
-            fixedRowsTop,
-            fixedColumnsLeft,
-            hiddenColumns,
-            hiddenRows,
-        }
-    };
 
     /// `<legend>` of a graph: one `<label>` per curve, in the order the
     /// graph's curves appear.

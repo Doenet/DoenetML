@@ -25,6 +25,12 @@ impl Outlining<'_> {
                 !el.component_type.inner().is_empty()
                     && !el.cloned
                     && el.node != NodeId::NONE
+                    // A linked extend that writes no element of its own is
+                    // its referent again (a spreadsheet's extend shares its
+                    // grid, ADR 0133): it makes none.
+                    && !(el.extend.is_some()
+                        && el.copy == crate::dast::CopyKind::Extend
+                        && !self.writes_elements(el.node))
                     && !self.tables[t.index()].is_box(e)
             })
             .collect();
@@ -47,7 +53,20 @@ impl Outlining<'_> {
                 self.outlined_mut(t).elems[e.index()]
                     .children
                     .insert(k, Child::Elem(x));
+                // A repeat-like inner element (a spreadsheet's grid, ADR
+                // 0133) gets its item's body, as a matrix input's row does.
+                self.add_item_body(t, x);
             }
         }
+    }
+
+    /// Whether DAST element `n` has an element child, looking through the
+    /// `_dynamicChildren` wrapper normalizing puts around some children.
+    fn writes_elements(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        d.children(n).iter().any(|&c| {
+            d.kind(c) == crate::dast::NodeKind::Element
+                && (d.str(c) != "_dynamicChildren" || self.writes_elements(c))
+        })
     }
 }

@@ -38,12 +38,8 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#3348",
-        "a slider of items has no items in the prototype",
-        "move two number slider",
-        () => {
-            loadPrototype(`
+    it("move two number slider", () => {
+        loadPrototype(`
   <slider name="s">
     <number>1</number>
     <number>2</number>
@@ -51,20 +47,19 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
   <p>Value: <number name="sv">$s</number></p>
   `);
 
-            cy.get("#sv").should("have.text", "1");
-            cy.get("#s_input").should("have.value", "1");
+        cy.get("#sv").should("have.text", "1");
+        cy.get("#s_input").should("have.value", "1");
 
-            cy.log("less than half way, stays at 1");
-            drag("#s_input", "1.4");
-            cy.get("#sv").should("have.text", "1");
-            cy.get("#s_input").should("have.value", "1");
+        cy.log("less than half way, stays at 1");
+        drag("#s_input", "1.4");
+        cy.get("#sv").should("have.text", "1");
+        cy.get("#s_input").should("have.value", "1");
 
-            cy.log("past halfway, goes to 2");
-            drag("#s_input", "1.6");
-            cy.get("#sv").should("have.text", "2");
-            cy.get("#s_input").should("have.value", "2");
-        },
-    );
+        cy.log("past halfway, goes to 2");
+        drag("#s_input", "1.6");
+        cy.get("#sv").should("have.text", "2");
+        cy.get("#s_input").should("have.value", "2");
+    });
 
     it("no arguments, default to number slider from 0 to 10", () => {
         loadPrototype(`
