@@ -18,6 +18,48 @@ import { useAppSelector } from "../../../state/hooks";
 import { coreActions } from "../../../state/redux-slices/core";
 import { darkModeSelector } from "../../../state/redux-slices/global";
 
+/** The boards whose redraws are held until the end of the current task,
+ * each with whether the hold suspended its updates. */
+const held = new Map<JSG.Board, boolean>();
+
+/**
+ * Hold `board`'s redraws until the end of the current task, so every
+ * element a render or a core update changes costs one redraw of the board
+ * between them, not one each: call it before an element makes or changes
+ * its objects. A redraw draws every object on the board, and JSXGraph
+ * redraws the board as each object is made, so a board of n objects cost
+ * n² object redraws to load (#2862, criterion 6: the SIR document's board,
+ * 1,235 objects, took 6 s). The board's updates are suspended meanwhile,
+ * and its one full update at the end brings every object up to date; a
+ * board in the middle of its own update is only redrawn. A board removed
+ * in the meantime is not drawn.
+ */
+export function holdRedraws(board: JSG.Board) {
+    if (held.has(board)) {
+        return;
+    }
+    const b = board as JSG.Board & {
+        isSuspendedUpdate?: boolean;
+        inUpdate?: boolean;
+    };
+    const suspends = !b.isSuspendedUpdate && !b.inUpdate;
+    if (suspends) {
+        board.suspendUpdate();
+    }
+    held.set(board, suspends);
+    queueMicrotask(() => {
+        held.delete(board);
+        if (board.containerObj?.isConnected === false) {
+            return;
+        }
+        if (suspends && b.isSuspendedUpdate) {
+            board.unsuspendUpdate();
+        } else {
+            board.updateRenderer();
+        }
+    });
+}
+
 /** What a graph element made on its board. */
 export type GraphObjects = {
     /** Every object made, each before the objects it is built on: removed
@@ -29,7 +71,8 @@ export type GraphObjects = {
  * Keep a graph element's JSXGraph objects for the life of the component.
  * `create` makes them once the board exists and the props can be drawn;
  * `update` brings them in step with the props on every render, after which
- * the board is redrawn; they are removed when the element is, and made anew
+ * the board is redrawn (once for all the elements that changed,
+ * `holdRedraws`); they are removed when the element is, and made anew
  * when `remake` changes (a polygon's number of vertices).
  *
  * `ready` says whether the props can be drawn: an element that arrives
@@ -111,10 +154,11 @@ export function useGraphObjects<T extends GraphObjects, P>(
         }
         const draw = () => {
             if (made.current && ready(latest.current)) {
+                holdRedraws(board);
                 updateWithLabel(made.current, latest.current);
-                board.updateRenderer();
             }
         };
+        holdRedraws(board);
         const objects = create(board, latest.current, draw);
         made.current = objects;
         drawnLabel.current = { key: null };
@@ -128,8 +172,8 @@ export function useGraphObjects<T extends GraphObjects, P>(
     }, [board, isReady, remake]);
 
     if (board && made.current && isReady) {
+        holdRedraws(board);
         updateWithLabel(made.current, props);
-        board.updateRenderer();
     }
 }
 
