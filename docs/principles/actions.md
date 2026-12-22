@@ -1401,20 +1401,20 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\"'
     cells:
         ref: "#3934, #3011"
-        reason: "no resample action at all: a warning at each callAction, not an error at actionName"
+        reason: "a warning (doenet-w0102) at each callAction, as a selectRandomNumbers has no resample, not an error at actionName"
         fails:
             - 'after the load: no error at "actionName=\"resample\""'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
             - 'after step 1 (click): no error at "actionName=\"resample\""'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
             - 'after step 2 (click): no error at "actionName=\"resample\""'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
             - 'after step 3 (click): no error at "actionName=\"resample\""'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
 ```
 
 ```yaml case

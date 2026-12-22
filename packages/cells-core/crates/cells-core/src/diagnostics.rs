@@ -298,6 +298,9 @@ impl Error {
             BadMath { .. } => "cells-bad-math",
             Unsupported(_) => "cells-unsupported",
             ListKindsMix { .. } => "doenet-e0076",
+            // extend-answer-grading-attribute, extend-answer-children
+            ExtendAnswerGrading { .. } => "doenet-e0083",
+            ExtendAnswerChildren => "doenet-e0084",
             // repeat-for-items-of-several-types
             RepeatForTypes { .. } => "doenet-e0081",
             TypeCycle(_) => "cells-type-cycle",

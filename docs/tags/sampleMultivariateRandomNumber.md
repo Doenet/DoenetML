@@ -328,17 +328,14 @@ expectedFailures:
             - 'after step 2 (reload): unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\"'
     cells:
         ref: "#3914, #3074, #3011"
-        reason: "no diagnostic, NaN for each category, and no resample action"
+        reason: "each category shows NaN, not a blank, with no error box; and a callAction's label is not in the text"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no error at "numDraws=\"11\""'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - "after step 1 (click): shows"
+            - 'after step 1 (click): shows'
             - 'after step 1 (click): no error at "numDraws=\"11\""'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): shows'
             - 'after step 2 (reload): no error at "numDraws=\"11\""'
-            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
 ```
 
 ```yaml case
@@ -372,16 +369,12 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3011"
-        reason: "a sampler's parameter that reads an input is refused as an error at load"
+        reason: "no info for a numDraws an input makes invalid, and each category shows NaN"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-choice-not-constant at "<sampleMultivariateRandomNumber name=\"s\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "<sampleMultivariateRandomNumber name=\"s\"'
-            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleMultivariateRandomNumber name=\"s\"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): no info at "<sampleMultivariateRandomNumber name=\"s\"'
-            - 'after step 2 (reload): unexpected error cells-choice-not-constant at "<sampleMultivariateRandomNumber name=\"s\"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
+            - 'after step 2 (reload): shows'
+            - 'after step 2 (reload): no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
 ```
 
 ### sampleMultivariateRandomNumber.no-categories: without `numInCategories`, there is nothing to sample, with a warning
@@ -465,14 +458,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "no resample action: the button isn't drawn and does nothing, with a warning"
+        reason: "a callAction's label is not in the text"
         fails:
-            - "after the load: shows"
-            - "after step 1 (click): shows"
-            - "after step 2 (reload): shows"
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after the load: shows'
+            - 'after step 1 (click): shows'
+            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
@@ -492,14 +482,6 @@ steps:
           showsOf:
               - { name: p, shows: "«≠a»" }
               - { name: ok, shows: "true" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "no resample action: the button isn't drawn and does nothing, with a warning"
-        fails:
-            - "after step 1 (click): p shows"
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
 ```
 
 ## Variants
