@@ -2994,11 +2994,14 @@ marker color, a line color, a text color). These win over the author's `<stylePa
 authored `<stylePalette>` and every `<styleDefinition>` are set aside, and a style number past the
 palette's last style cycles back onto it; a palette name that isn't one is ignored. A reader's value
 replaces that one value of its style, on top of the reader's palette or, without one, of the
-author's styles; the values the reader doesn't give stay as they were. An object's style
-description is made from what it is drawn in, the reader's colors included. A reader's palette,
-like any palette, restyles styles 1 and up: a label in style 0, the page's text, keeps the page's
-text color. When the reader changes their overrides, or clears them, the document is drawn in the
-new styles at once, or in the author's again.
+author's styles; the values the reader doesn't give stay as they were. A style attribute written on
+one object, such as a point's `markerStyle` or a line's `lineWidth`, wins over the reader's value
+for that key; the reader's values for the keys the object doesn't write still apply. An object's
+style description is made from what it is drawn in, the reader's colors included. A reader's
+palette, like any palette, restyles styles 1 and up, and a reader's values for style 0 are ignored:
+a label in style 0, the page's text, keeps the page's text color. When the reader changes their
+overrides, or clears them, the document is drawn in the new styles at once, or in the author's
+again.
 
 **Examples.** Each is drawn with the reader's overrides given.
 | Written | Overrides | Result |
@@ -3006,23 +3009,24 @@ new styles at once, or in the author's again.
 | `<setup><styleDefinition styleNumber="1" markerColor="green"/></setup><graph><point name="P">(1,2)</point></graph><p>The $P.styleDescription point.</p>` | style 1: `markerColor` purple | draws `P` purple, and shows `[graph] The purple point.` |
 | `<setup><stylePalette palette="okabeIto"/></setup><graph><line name="l" through="(0,0) (1,1)"/><line name="m" styleNumber="6" through="(0,1) (1,2)"/></graph>` | palette `grayscale` | draws `l` in the gray palette's style 1, black, and `m`, past its four styles, in its style 2 |
 | `<graph><point name="P">(1,2)<label styleNumber="0">A</label></point></graph>` | palette `grayscale` | draws `A` in the page's text color, black |
+| `<graph><point name="P" markerStyle="diamond">(1,2)</point><point name="Q">(3,4)</point></graph>` | style 1: `markerStyle` triangle, `markerColor` purple | draws `P` a purple diamond and `Q` a purple triangle |
+| `<graph><point name="P">(1,2)<label styleNumber="0">A</label></point></graph>` | style 0: `textColor` red | draws `A` in the page's text color, black |
 
 **Exceptions.** Which style an object has: INHERITANCE-1.5. What a style draws: INHERITANCE-1.11.
 
 **Why.** A reader who can't tell the author's colors apart needs to change them for the whole
 document at once: every object of a style changes together, so the distinctions the author drew
 survive in colors the reader can see. An author's styles were chosen against other colors, so a
-reader's palette sets them aside. The page's text is not one of the distinctions.
+reader's palette sets them aside. The page's text is not one of the distinctions, so a reader's
+values for style 0 have nothing to change. A style attribute written on one object is an author's
+per-component override; such overrides are for appearance, not meaning, and the non-color ones
+don't follow a reader's remapping, so the distinctions a reader needs stay in the style numbers.
 
 **Related.** INHERITANCE-1.5, INHERITANCE-1.11.
 
-**Status.** Known violations: #2929 (the cells core takes no reader's style overrides). Open:
-whether a reader's values given for style 0 change the page's text. #2695 (comment 7366981869,
-item 6) decides that a palette restyles 1 and up and that style 0's colors are set in one place,
-but not whether that place is the page or a reader's values for style 0; the JavaScript core
-ignores those values. Recommendation: they are ignored, as a reader's palette is, so the page's
-text has its colors from the page alone; then state it here. Open: whether a style attribute
-written on an object wins over a reader's value for its style.
+**Status.** Known violations: #2929 (the cells core takes no reader's style overrides). Decided
+in #3250: a style attribute written on one object wins over the reader's value for that key, and a
+reader's values for style 0 are ignored.
 
 **Cases.**
 
@@ -3162,6 +3166,52 @@ doenetML: |
       <point name="Q">(3,4)<label>B</label></point>
     </graph>
 styleOverrides: { palette: grayscale, styles: { 1: { textColor: purple } } }
+expect:
+    renders:
+        P: { style: { labelColor: black, labelColorDarkMode: white } }
+        Q: { style: { labelColor: purple } }
+expectedFailures:
+    cells:
+        ref: "#2929"
+        reason: "the cells core takes no reader's style overrides"
+        fails:
+            - "does not load: Error: the cells core takes no reader's style overrides"
+```
+
+```yaml case
+name: a style attribute written on an object wins over the reader's value for that key, and the reader's other values still apply
+doenetML: |
+    <graph>
+      <point name="P" markerStyle="diamond">(1,2)</point>
+      <point name="Q">(3,4)</point>
+      <line name="l" lineWidth="5" through="(0,0) (1,1)"/>
+      <line name="m" through="(0,1) (1,2)"/>
+    </graph>
+styleOverrides:
+    { styles: { 1: { markerStyle: triangle, markerColor: purple, lineWidth: 1, lineColor: orange } } }
+expect:
+    renders:
+        P: { style: { markerStyle: diamond, markerColor: purple } }
+        Q: { style: { markerStyle: triangle, markerColor: purple } }
+        l: { style: { lineWidth: 5, lineColor: orange } }
+        m: { style: { lineWidth: 1, lineColor: orange } }
+expectedFailures:
+    cells:
+        ref: "#2929"
+        reason: "the cells core takes no reader's style overrides"
+        fails:
+            - "does not load: Error: the cells core takes no reader's style overrides"
+```
+
+```yaml case
+name: a reader's values for style 0 are ignored, and a label in style 0 keeps the page's text color
+doenetML: |
+    <graph>
+      <point name="P">(1,2)<label styleNumber="0">A</label></point>
+      <point name="Q">(3,4)<label>B</label></point>
+    </graph>
+styleOverrides:
+    { styles: { 0: { textColor: red, textColorDarkMode: red }, 1: { textColor: purple } } }
 expect:
     renders:
         P: { style: { labelColor: black, labelColorDarkMode: white } }
