@@ -1,4 +1,5 @@
 import React from "react";
+import { useInMathSlot } from "./_math-slots";
 import { Element } from "../element";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
@@ -118,6 +119,7 @@ export function LabeledInput({
 }>) {
     const onServer = useAppSelector(renderingOnServerSelector);
     const checkWork = useDelegatedCheckWork(htmlId);
+    const inMathSlot = useInMathSlot();
     if (onServer) {
         return (
             // Bare, the class is the control's (DoenetViewer's styles for
@@ -127,7 +129,7 @@ export function LabeledInput({
             </span>
         );
     }
-    const label = inputLabel(htmlId, labelProps);
+    const label = inputLabel(htmlId, labelProps, inMathSlot);
     const end = labelProps.labelPosition === "end";
     return (
         <span
@@ -195,17 +197,28 @@ export function ownLabel(
 }
 
 /** An input's `<label for>`, or null when it has no label. */
-function inputLabel(htmlId: string | undefined, labelProps: InputLabelProps) {
+function inputLabel(
+    htmlId: string | undefined,
+    labelProps: InputLabelProps,
+    inMathSlot: boolean,
+) {
     if (!labelProps.label?.trim()) {
         return null;
     }
     const end = labelProps.labelPosition === "end";
     return (
+        // In an expression's slot the label is kept for a screen reader
+        // only, as `DoenetViewer`'s: the expression names the input.
         <label
             id={inputLabelId(htmlId)}
             htmlFor={suffixedId(htmlId, "_input")}
+            className={inMathSlot ? "visually-hidden" : undefined}
             style={
-                end ? { marginInlineStart: "2px" } : { marginInlineEnd: "2px" }
+                inMathSlot
+                    ? undefined
+                    : end
+                      ? { marginInlineStart: "2px" }
+                      : { marginInlineEnd: "2px" }
             }
         >
             {/* `DoenetViewer`'s `<label>` component draws its own span. */}
@@ -223,14 +236,17 @@ function inputLabel(htmlId: string | undefined, labelProps: InputLabelProps) {
     );
 }
 
-/** The Aria attributes of an input's control: those of `ariaProps`, and
- * `aria-labelledby` its label when it has one, as `DoenetViewer`'s. */
+/** The Aria attributes of an input's control (a text or boolean input's
+ * `<input>`): those of `ariaProps`, and `aria-labelledby` its label when it
+ * has one, as `DoenetViewer`'s. A `<label for>` written apart from it names
+ * the control natively, so, as `DoenetViewer`'s, its text is no
+ * `aria-label` (2b3e0c63 draws that label as a `<label for>`). */
 export function controlAriaProps(
     htmlId: string | undefined,
     labelProps: InputLabelProps,
 ) {
     return {
-        ...ariaProps(labelProps),
+        ...ariaProps({ ...labelProps, externalLabel: undefined }),
         "aria-labelledby": labelProps.label?.trim()
             ? inputLabelId(htmlId)
             : undefined,
