@@ -1050,6 +1050,8 @@ impl SymKind {
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
             SymKind::Substitute { .. } => 1,
+            // A math's text or LaTeX writes its expression (#2987).
+            SymKind::MathText { number: false, .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
             // A `<matrix>` of its entries writes each (ADR 0060).

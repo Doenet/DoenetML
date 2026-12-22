@@ -721,6 +721,16 @@ impl<'a> Outlining<'a> {
                 })
             })
             .typed(typed);
+        // A sequence of numbers that excludes some, written literally, is
+        // counted when compiled (#3003).
+        let component_type = if typed == crate::components::values::typed_sequence::SeqKind::Number
+            && d.attr_peek(el, "exclude")
+                .is_some_and(|a| self.rd().attr_text(a).is_some())
+        {
+            component_type.excluding()
+        } else {
+            component_type
+        };
         // math-operators group: a `<substitute type="text">` is its text
         // type, told from its literal `type` (ADR 0032).
         let component_type =
@@ -1231,6 +1241,12 @@ impl<'a> Outlining<'a> {
                         continue;
                     }
                     if self.left_out(t, name_scope, tag) {
+                        // In a `<group>` in its owner, its owner reads it
+                        // (PLACEMENT-1.2): never made, and no warning.
+                        if self.owner_through_groups(t, name_scope, tag) {
+                            mark_read(d, n);
+                            continue;
+                        }
                         if !misplaced.contains(&tag) {
                             misplaced.push(tag);
                         }
@@ -1292,6 +1308,38 @@ impl<'a> Outlining<'a> {
             None => ComponentType::from_tag(tag),
         };
         ty.is_some_and(|ty| ty.only_in_owner() && ty.def().owner != parent)
+    }
+
+    /// Whether `parent` is a `<group>` (a type looked through, choosing
+    /// nothing), or groups nested, written with no attribute but a name,
+    /// whose nearest other ancestor is the owner of a child of tag `tag`:
+    /// the owner reads its members through the groups.
+    fn owner_through_groups(&self, t: TemplateId, parent: ElemId, tag: &str) -> bool {
+        let d = self.dast;
+        let Some(ty) = ComponentType::from_tag(tag) else {
+            return false;
+        };
+        let mut at = parent;
+        loop {
+            if at == ROOT_SCOPE {
+                return false;
+            }
+            let Some(el) = self.outlined(t).elems.get(at.index()) else {
+                return false;
+            };
+            let plain_group = matches!(
+                el.component_type.structure_kind(),
+                Some(StructureKind::Transparent { choice: None })
+            ) && el.node != NodeId::NONE
+                && !el.cloned
+                && d.attrs(el.node).all(|a| d.attr_name(a) == "name");
+            if !plain_group {
+                return at != parent
+                    && el.component_type.child_type(tag) == Some(ty)
+                    && ty.def().owner == Some(el.component_type);
+            }
+            at = el.name_scope;
+        }
     }
 
     /// `doenet-w0107` for children `tags` that only their owner uses, left

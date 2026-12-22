@@ -106,6 +106,7 @@ function LazyGraph(props: React.ComponentProps<BasicComponent<any>>) {
         React.createElement(GraphRenderer, props),
     );
 }
+const GraphInGraph = fromGraphRenderers("GraphInGraph");
 const BooleanInputInGraph = fromGraphRenderers("BooleanInputInGraph");
 const ButtonInGraph = fromGraphRenderers("ButtonInGraph");
 const ChoiceInputInGraph = fromGraphRenderers("ChoiceInputInGraph");
@@ -499,6 +500,7 @@ const VALUES_AT_AN_ANCHOR = [
     "max",
     "md",
     "mdn",
+    "me",
     "mean",
     "median",
     "men",
@@ -545,6 +547,8 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     booleanInput: { component: BooleanInputInGraph },
     callAction: { component: ButtonInGraph },
     choiceInput: { component: ChoiceInputInGraph },
+    // A graph in a graph draws its children on the outer board.
+    graph: { component: GraphInGraph },
     mathInput: { component: MathInputInGraph },
     numberInput: { component: NumberInputInGraph },
     slider: { component: SliderInGraph },

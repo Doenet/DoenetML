@@ -1145,11 +1145,12 @@ spec! {
         expect { "a.creditAchieved" = 1 }
     }
 
-    case "refused: considerAsResponses naming an entry" {
+    case "considerAsResponses naming an entry records it (#3680)" {
         doenet r#"<number name="n">3</number><list type="number" name="l">5 6</list>
-                  <answer><considerAsResponses>$n $l[2]</considerAsResponses>
+                  <answer name="a"><considerAsResponses>$n $l[2]</considerAsResponses>
                     <award><when>$n = 3</when></award></answer>"#;
-        diagnostics["cells-unsupported"]
+        act("a", "submitAnswer")
+        expect { "a.numResponses" = 2, "a.credit" = 1 }
     }
 
     case "considerAsResponses naming a text records it (ANSWERS-2.1)" {
