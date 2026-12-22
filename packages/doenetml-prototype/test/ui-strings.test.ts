@@ -15,6 +15,8 @@ import * as path from "node:path";
 import ts from "typescript";
 
 const RENDERERS = path.join(__dirname, "../src/renderers/doenet");
+/** The prototype's own editor (`EditorViewer`) and its parts. */
+const EDITOR = path.join(__dirname, "../src/editor");
 
 /** Attributes whose words a reader hears or sees. */
 const WORDED_ATTRIBUTES = new Set([
@@ -149,6 +151,20 @@ export function hardCodedEnglish(file: string, source: string): string[] {
 }
 
 describe("the renderers' UI strings (#2930)", () => {
+    it("leave none in the prototype's editor", () => {
+        const found = fs
+            .readdirSync(EDITOR, { recursive: true, encoding: "utf-8" })
+            .filter((name) => name.endsWith(".tsx"))
+            .flatMap((name) => {
+                const file = path.join(EDITOR, name);
+                return hardCodedEnglish(
+                    path.join("editor", name),
+                    fs.readFileSync(file, "utf-8"),
+                );
+            });
+        expect(found).toEqual([]);
+    });
+
     it("draw no hard-coded English", () => {
         const found = fs
             .readdirSync(RENDERERS)

@@ -33,6 +33,7 @@ import {
     HostUrlsProvider,
 } from "./viewer/host-urls";
 import { darkModeSelector } from "./state/redux-slices/global/slice";
+import VariantSelect from "./renderers/doenet/_variant-select";
 
 export type DoenetMLFlags = {
     showCorrectness: boolean;
@@ -149,6 +150,11 @@ export type DoenetMLProps = {
     requestScrollTo?: (offset: number) => void;
     /** The DoenetML a `copy="doenet:…"` names, as in `DoenetViewer`. */
     fetchExternalDoenetML?: (arg: string) => Promise<string>;
+    /** Whether a variant picker shows above the document when it has more
+     * than one variant, as in `DoenetViewer`: the variant picked is drawn,
+     * and `requestedVariantIndex` is ignored. Not with `allowLocalState` or
+     * `allowLoadState`, whose saved state names its own variant. */
+    includeVariantSelector?: boolean;
     /** Whether each answer shows a button with the count of responses
      * to it the host gives in `answerResponseCounts`, by the answer's
      * name, as in `DoenetViewer`; a click posts `requestAnswerResponses`. */
@@ -231,9 +237,23 @@ export function DoenetMLWithStore({
     fetchExternalDoenetML,
     showAnswerResponseButton = false,
     answerResponseCounts,
+    includeVariantSelector = false,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
+    if (
+        includeVariantSelector &&
+        (flags.allowLocalState || flags.allowLoadState)
+    ) {
+        console.warn(
+            "includeVariantSelector cannot be used with allowLocalState or allowLoadState. Disabling includeVariantSelector.",
+        );
+        includeVariantSelector = false;
+    }
+    const variantSelector = useVariantSelector(
+        includeVariantSelector,
+        generatedVariantCallback,
+    );
     const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
     const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
     const answerResponses = React.useMemo(
@@ -278,6 +298,7 @@ export function DoenetMLWithStore({
                                     <AnswerResponsesContext.Provider
                                         value={answerResponses}
                                     >
+                                        {variantSelector.picker}
                                         <PageViewer
                                             source={doenetML}
                                             flags={flags}
@@ -286,7 +307,10 @@ export function DoenetMLWithStore({
                                                 activityId,
                                                 docId,
                                                 attemptNumber,
-                                                requestedVariantIndex,
+                                                requestedVariantIndex:
+                                                    includeVariantSelector
+                                                        ? variantSelector.index
+                                                        : requestedVariantIndex,
                                                 initialState,
                                                 localeData: localeDataFor(
                                                     documentLocale,
@@ -302,7 +326,8 @@ export function DoenetMLWithStore({
                                                     flags.messageParent,
                                                 reportScoreAndStateCallback,
                                                 setIsInErrorState,
-                                                generatedVariantCallback,
+                                                generatedVariantCallback:
+                                                    variantSelector.generatedVariantCallback,
                                                 documentStructureCallback,
                                                 initializedCallback,
                                                 setDiagnosticsCallback,
@@ -321,6 +346,70 @@ export function DoenetMLWithStore({
             </I18nProvider>
         </Provider>
     );
+}
+
+/**
+ * `includeVariantSelector`'s state, as `DoenetViewer`'s: the variants the
+ * document reports through `generatedVariantCallback` (passed on to the
+ * host's), the one picked (from 1), and the picker while there is more
+ * than one.
+ */
+function useVariantSelector(
+    enabled: boolean,
+    hostCallback: ((data: GeneratedVariant) => void) | undefined,
+) {
+    const [variants, setVariants] = React.useState<{
+        index: number;
+        allPossibleVariants: string[];
+    }>({ index: 1, allPossibleVariants: [] });
+    const hostRef = React.useRef(hostCallback);
+    hostRef.current = hostCallback;
+    const generatedVariantCallback = React.useCallback(
+        (data: GeneratedVariant) => {
+            hostRef.current?.(data);
+            if (!enabled) return;
+            const all = (data as { allPossibleVariants?: unknown })
+                .allPossibleVariants;
+            const index = (
+                (data as { variantInfo?: unknown }).variantInfo as {
+                    index?: unknown;
+                } | null
+            )?.index;
+            if (!Array.isArray(all) || typeof index !== "number") return;
+            setVariants((was) =>
+                was.index === index &&
+                was.allPossibleVariants.length === all.length &&
+                all.every((v, i) => v === was.allPossibleVariants[i])
+                    ? was
+                    : { index, allPossibleVariants: all.map(String) },
+            );
+        },
+        [enabled],
+    );
+    const picker =
+        enabled && variants.allPossibleVariants.length > 1 ? (
+            <ThemedVariantSelect
+                array={variants.allPossibleVariants}
+                syncIndex={variants.index}
+                onChange={(index) =>
+                    setVariants((was) => ({ ...was, index: index + 1 }))
+                }
+            />
+        ) : null;
+    return {
+        index: variants.index,
+        generatedVariantCallback:
+            hostCallback || enabled ? generatedVariantCallback : undefined,
+        picker,
+    };
+}
+
+/** The variant picker, in the viewer's theme. */
+function ThemedVariantSelect(
+    props: Omit<React.ComponentProps<typeof VariantSelect>, "darkMode">,
+) {
+    const darkMode = useAppSelector(darkModeSelector);
+    return <VariantSelect {...props} darkMode={darkMode ? "dark" : "light"} />;
 }
 
 /** The virtual keyboard, in the viewer's theme and UI language. */
