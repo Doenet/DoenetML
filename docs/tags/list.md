@@ -130,6 +130,7 @@ expect:
 
 ```yaml case
 principle: COPIES-1.1
+# Three draws from 1000 in order: the same three again by chance is negligible.
 name: a copy draws a selection among the items again
 variants: [1, 2]
 doenetML: |
@@ -263,17 +264,28 @@ expect:
 ```
 
 ```yaml case
-principle: INHERITANCE-1.8
-name: an extend that writes display settings shows the entries with them, and an entry's own still wins
+principle: [LISTS-1.5, INHERITANCE-1.8]
+name: an extend's display settings fill in what an entry doesn't set, and the entry's own win
 doenetML: |
-    <p><numberList name="l">34.245023482352345 <number displayDigits="7">0.0023823402358234234</number></numberList> | <numberList name="d" extend="$l" displayDigits="6"/> | <numberList extend="$l" displayDecimals="6"/> | <numberList extend="$d" displayDecimals="6"/></p>
+    <p><numberList name="l">34.245023482352345 <number displayDigits="7">0.0023823452358234234</number></numberList> | <numberList name="d" extend="$l" displayDigits="6"/> | <numberList extend="$l" displayDecimals="6"/> | <numberList extend="$d" displayDecimals="6"/></p>
 expect:
-    shows: "34.25, 0.00238234 | 34.245, 0.00238234 | 34.245023, 0.002382 | 34.245023, 0.002382"
+    shows: "34.25, 0.002382345 | 34.245, 0.002382345 | 34.245023, 0.002382345 | 34.245023, 0.002382345"
     diagnostics:
-        - { level: warning, marks: <numberList name="l">34.245023482352345 <number displayDigits="7">0.0023823402358234234</number></numberList> }
+        - { level: warning, marks: <numberList name="l">34.245023482352345 <number displayDigits="7">0.0023823452358234234</number></numberList> }
         - { level: warning, marks: <numberList name="d" extend="$l" displayDigits="6"/> }
         - { level: warning, marks: <numberList extend="$l" displayDecimals="6"/> }
         - { level: warning, marks: <numberList extend="$d" displayDecimals="6"/> }
+expectedFailures:
+    js:
+        ref: "#4283"
+        reason: "an extend's display settings replace the entry's own displayDigits"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4283"
+        reason: "an extend's display settings replace the entry's own displayDigits"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

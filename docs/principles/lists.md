@@ -4487,7 +4487,11 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 
 **Related.** LISTS-2.7, LISTS-1.4, INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2.
 
-**Status.** Holds.
+**Status.** Known violations: #3831 (the JavaScript core: a collect's display settings override an
+entry's own), #3851 (the cells core: a collect's own settings don't fill in its entries'), #4283
+(both cores: an extend's display settings override an entry's own), #4277 (the cells core: a list of
+maths doesn't give its display settings to its entries), #4278 (the cells core: a hidden list shows
+through a reference in another list, and an extend of a list shows its hidden entry).
 
 **Cases.**
 
