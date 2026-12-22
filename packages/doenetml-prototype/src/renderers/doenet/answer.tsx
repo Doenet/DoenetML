@@ -52,13 +52,12 @@ type AnswerData = {
     };
 };
 
-/** What an answer needs of the one input it sits with: its HTML id,
- * whether it takes a block of its own (a choice input that is not inline:
- * the JS core's `haveBlockInputChild`), and whether its button is the
- * labelled one by default (that, or an expanded text input). */
+/** What an answer needs of the one input it sits with: its HTML id, and
+ * whether its button is the labelled one by default (a choice input that
+ * is not inline, or an expanded text input). Whether the answer stacks is
+ * `useHasBlockInput`'s, over all its inputs. */
 type InputChild = {
     htmlId: string;
-    block: boolean;
     fullButton: boolean;
     drawsButton: boolean;
 };
@@ -108,7 +107,6 @@ function useInputChild(
                     drawsButton:
                         DRAWS_BUTTON.has(element.name) ||
                         element.name === "choiceInput",
-                    block: element.name === "choiceInput" && !props.inline,
                     fullButton:
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&
@@ -119,7 +117,6 @@ function useInputChild(
         },
         (a, b) =>
             a?.htmlId === b?.htmlId &&
-            a?.block === b?.block &&
             a?.fullButton === b?.fullButton &&
             a?.drawsButton === b?.drawsButton,
     );
