@@ -117,6 +117,11 @@ export type Step = (
           index?: number | number[];
       }
     | { do: "click"; name: string }
+    /** A reader opening, or closing, a solution, a hint or a collapsible
+     * division: the action its renderer sends for a click on its
+     * heading. */
+    | { do: "open"; name: string }
+    | { do: "close"; name: string }
     | { do: "submit"; name: string }
     | {
           do: "drag";

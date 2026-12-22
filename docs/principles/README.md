@@ -449,6 +449,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
 | `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
+| `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same, or, with `«≠name»`, what changes |
 
@@ -486,7 +487,9 @@ both for an answer, a pretzel, a matching or a card sort (and for a component a 
 `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the
 end of a drag; for `navigate`, the graph's `changeAxisLimits` (the cells core's
 `changeBoundingBox`) with `xMin`, `xMax`, `yMin` and `yMax`, as a renderer sends when a pan or a
-zoom changes the bounds. A drag or a navigation the core refuses (a fixed point, a graph with
+zoom changes the bounds; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
+`revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
+core's `toggle` with `open`). A drag or a navigation the core refuses (a fixed point, a graph with
 `fixAxes` or `fixed`) leaves what it moves where it was; the step itself doesn't fail, so the case
 checks what is drawn after it. On the cells core, the core API's `HeadlessCore` turns each action into the
 request or the call it means. `reload` is `serializeState`, then a new core created with that as its
@@ -523,9 +526,10 @@ An `expect` has any of:
 
 - `renders`: what components render, by name: what a graph draws, the graph itself, and,
   outside a graph, how an answer, an input or a container shows a submission's correctness, how
-  an input is presented, and what a tabular and a table draw (below). Each name, a path from the
-  root as a step's name is, maps to the fields of its description that the case checks. **Only
-  the fields written are compared**; the others aren't checked, so a case names what it is about:
+  an input is presented, what a division, a solution and a hint draw around their content, and
+  what a tabular and a table draw (below). Each name, a path from the root as a step's name is,
+  maps to the fields of its description that the case checks. **Only the fields written are
+  compared**; the others aren't checked, so a case names what it is about:
 
   ```yaml
   renders:
@@ -671,8 +675,9 @@ An `expect` has any of:
   `curve`, an `angle`, a `<label>` placed in a graph) has no description yet: `renders` can check
   only its `kind`.
 
-  Outside a graph, `renders` describes how a submission's correctness is shown, as the renderers
-  draw it from what each core sends (`correctness.ts`, beside `graphics.ts`):
+  Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
+  presented, and what a division, a solution and a hint draw, as the renderers draw it from what
+  each core sends (`correctness.ts` and `divisions.ts`, beside `graphics.ts`):
     - An `<answer>`'s, `kind: answer`, and a container's with section-wide check work (`kind` its
       element's name, a sectioning tag's `division` (a `<section>`, a `<problem>`, a `<subsection>`, …); a `p`, a `document`): `checkWork`, the
       check-work button it draws, or `null` when it draws none (an answer whose container's check
@@ -702,6 +707,13 @@ An `expect` has any of:
       of a container that tracks it (`var(--mainGray)` until it is complete, then
       `var(--lightGreen)`, by default). A title not drawn in a bar has none, and a check of one fails
       saying so.
+    - A division's heading and frame (`divisions.ts`): `division`, its kind (`section`,
+      `subsection`, `problem`, `part`); `heading`, the words of its heading, read as `shows` reads
+      text (its title, with its name and number where they are drawn; a list item's marker, `1.`,
+      then its title); `depth`, its heading's level; `boxed` (a collapsible division is drawn in a
+      box too); `collapsible`; and `open` (a division that isn't collapsible is always open). A
+      `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (a solution's
+      "Solution", a hint's title, else "Hint") and `open`.
 
   Outside a graph, `renders` also describes what a `<tabular>` and a `<table>` draw, as their
   renderers draw it from what each core sends (`tables.ts`, beside `graphics.ts`):
@@ -820,7 +832,11 @@ The rendered document as one line of text, in document order:
   it (a `<label>` child, or the cells core's `label` prop). A titled division (a `<section>`, a
   `<problem>`, an `<aside>`, a `<part>`, …) or `<table>` shows its title first, as its renderer draws
   it, whether a core sends the title among its children or apart from them (a `title` prop naming
-  the title's element).
+  the title's element). A collapsible division that is closed shows its `<title>` only, if it has one. A
+  `<hint>` shows its `<title>`, if it has one, and its content after it only while it is open; a
+  hint the host hides shows nothing. (The "Section 2" or "Hint" heading drawn for an untitled one
+  isn't read by `shows`; `renders` reads it.) A
+  `<solution>` shows its content only while it is open, its heading not at all.
 - A blank in typeset math shows as `＿`, whether a core writes `＿` or the line the JavaScript core
   draws for an empty input written there (`\underline{\hspace{2em}}`).
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.

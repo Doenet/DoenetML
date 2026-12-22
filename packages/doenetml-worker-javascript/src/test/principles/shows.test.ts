@@ -293,6 +293,83 @@ describe("shows", () => {
         expect(shows(child)).toBe("Ta");
     });
 
+    it("shows a closed hint's title only, and an open one's content too, its title named either way", () => {
+        // The cells core names the title by `title`.
+        const cells = (open: boolean) =>
+            flat({
+                name: "hint",
+                props: { open, title: 1 },
+                children: [{ name: "title", children: ["T"] }, "body"],
+            });
+        expect(shows(cells(false))).toBe("T");
+        expect(shows(cells(true))).toBe("Tbody");
+        // The JavaScript core names it by `titleChildName`, with `title`
+        // its text.
+        const js = flat({
+            name: "hint",
+            props: { open: false, title: "T", titleChildName: 1 },
+            children: [{ name: "title", children: ["T"] }, "body"],
+        });
+        expect(shows(js)).toBe("T");
+        // Open, its title first, wherever it is written.
+        const late = flat({
+            name: "hint",
+            props: { open: true, title: "T", titleChildName: 1 },
+            children: ["body", { name: "title", children: ["T"] }],
+        });
+        expect(shows(late)).toBe("Tbody");
+        // Hidden by the host, nothing.
+        const hidden = flat({
+            name: "hint",
+            props: { open: true, showHints: false, title: 1 },
+            children: [{ name: "title", children: ["T"] }, "body"],
+        });
+        expect(shows(hidden)).toBe("");
+    });
+
+    it("shows a closed collapsible division's title only, and a closed solution nothing", () => {
+        const division = (open: boolean) =>
+            flat({
+                name: "division",
+                props: { collapsible: true, open, title: 1 },
+                children: [{ name: "title", children: ["C"] }, "body"],
+            });
+        // The title is sent apart (`title`), so drawn first; the child
+        // title is the same element.
+        expect(shows(division(false))).toBe("C");
+        // The JavaScript core's own form (an `<aside>`, a collapsible
+        // `<problem>`): its title child named by `titleChildName`.
+        const aside = flat({
+            name: "aside",
+            props: {
+                collapsible: true,
+                open: false,
+                title: "Aside 1",
+                titleChildName: 1,
+            },
+            children: [{ name: "title", children: ["C"] }, "body"],
+        });
+        expect(shows(aside)).toBe("C");
+        // Not collapsible, it is drawn open whatever `open` says.
+        const notCollapsible = flat({
+            name: "division",
+            props: { collapsible: false, open: false },
+            children: ["body"],
+        });
+        expect(shows(notCollapsible)).toBe("body");
+        const solution = (open: boolean) =>
+            flat({ name: "solution", props: { open }, children: ["s"] });
+        expect(shows(solution(false))).toBe("");
+        expect(shows(solution(true))).toBe("s");
+        // A closed hint with no title shows nothing.
+        const untitled = flat({
+            name: "hint",
+            props: { open: false },
+            children: ["body"],
+        });
+        expect(shows(untitled)).toBe("");
+    });
+
     it("drops \\left and \\right as delimiter sizing, and keeps the arrows", () => {
         expect(latexToText("\\left(x\\right) \\left\\{y\\right\\}")).toBe(
             "(x) \\{y\\}",
