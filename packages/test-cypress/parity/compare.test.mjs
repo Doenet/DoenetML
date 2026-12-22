@@ -212,3 +212,16 @@ test("an error box alone is the same with errors masked", async () => {
         true,
     );
 });
+
+test("a cascade's message is a paragraph on both sides", () => {
+    const rows = (comp) => [
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["p", "div.para[role=paragraph]", "a", 0, 1, {}],
+        [comp, "div.para[role=paragraph]", "b", 0, 1, {}],
+    ];
+    const { dom } = compareRenders(
+        render(rows("cascadeMessage")),
+        render(rows("p")),
+    );
+    assert.deepEqual(dom, []);
+});
