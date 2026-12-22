@@ -217,3 +217,157 @@ expectedFailures:
             - 'after step 6 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
             - 'after step 6 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
 ```
+
+```yaml case
+principle: [ACTIONS-1.1, ACTIONS-2.1, sampleRandomNumbers.resample]
+name: an addChildren chained to a resample, to two actions, or to an action chained to the resample adds its children each time, and isn't drawn (seven draws of a die compared together, so a repeat by chance is negligible)
+doenetML: |
+    <p name="nums"><sampleRandomNumbers name="s" numSamples="7" type="discreteUniform" from="1" to="6"/></p>
+    <p name="ok"><boolean><min>$s</min> >= 1 and <max>$s</max> <= 6</boolean> $s.numItems <boolean><sum><repeat for="$s" valueName="v">$v</repeat></sum> = <sum>$s</sum></boolean></p>
+    <p name="ints"><repeat for="$s" valueName="v"><isInteger>$v</isInteger></repeat></p>
+    <p name="v"><number name="n">1</number> <number name="k">1</number></p>
+    <callAction name="rs" target="$s" actionName="resample"><label>Roll</label></callAction>
+    <updateValue name="in" target="$k" newValue="$k+1"><label>In</label></updateValue>
+    <updateValue name="addOne" target="$n" newValue="$n+1" triggerWith="$rs"/>
+    <graph name="g"><point>(1,2)</point></graph>
+    <graph name="g2"><point>(1,2)</point></graph>
+    <p name="ps"><collect componentType="point" from="$g"/></p>
+    <p name="ps2"><collect componentType="point" from="$g2"/></p>
+    <callAction target="$g" actionName="addChildren" triggerWith="$rs $in"><label>Add</label><point>(3,4)</point></callAction>
+    <callAction target="$g2" actionName="addChildren" triggerWith="$addOne"><label>Add2</label><point>(5,6)</point></callAction>
+expect:
+    shows: "«a» true 7 true true, true, true, true, true, true, true 1 1 Roll In [graph: point] [graph: point] (1, 2) (1, 2)"
+steps:
+    - do: click
+      name: rs
+      expect:
+          shows: "«≠a» true 7 true true, true, true, true, true, true, true 2 1 Roll In [graph: point, point] [graph: point, point] (1, 2), (3, 4) (1, 2), (5, 6)"
+          showsOf:
+              - { name: nums, shows: "«b»" }
+    - do: click
+      name: in
+      expect:
+          shows: "«b» true 7 true true, true, true, true, true, true, true 2 2 Roll In [graph: point, point, point] [graph: point, point] (1, 2), (3, 4), (3, 4) (1, 2), (5, 6)"
+    - do: click
+      name: rs
+      expect:
+          shows: "«≠b» true 7 true true, true, true, true, true, true, true 3 2 Roll In [graph: point, point, point, point] [graph: point, point, point] (1, 2), (3, 4), (3, 4), (3, 4) (1, 2), (5, 6), (5, 6)"
+expectedFailures:
+    cells:
+        ref: "#3011, #3013, #3822"
+        reason: "resample and addChildren are refused, with a warning at each callAction (cells-action-unsupported): a click draws nothing new and adds nothing; a repeat inside a sum is an error (#3822)"
+        fails:
+            - 'unexpected error cells-no-default-prop at "<sum><repeat for=\"$s\" valueName=\"v\">$v</repeat></sum>"'
+            - "after the load: shows"
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
+            - "after step 3 (click): shows"
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
+```
+
+```yaml case
+principle: [ACTIONS-1.1, sampleRandomNumbers.resample]
+name: in each iteration of a repeat, an addChildren chained to that iteration's resample adds to that iteration's graph only (seven draws of a die compared together, so a repeat by chance is negligible)
+doenetML: |
+    <repeat name="sets" for="1 2">
+      <p name="nums"><sampleRandomNumbers name="s" numSamples="7" type="discreteUniform" from="1" to="6"/></p>
+      <callAction name="rs" target="$s" actionName="resample"><label>Roll</label></callAction>
+      <graph name="g"><point>(1,2)</point></graph>
+      <callAction target="$g" actionName="addChildren" triggerWith="$rs"><label>Add</label><point>(3,4)</point></callAction>
+    </repeat>
+expect:
+    shows: "«a» Roll [graph: point] «b» Roll [graph: point]"
+steps:
+    - do: click
+      name: sets[1].rs
+      expect:
+          shows: "«≠a» Roll [graph: point, point] «b» Roll [graph: point]"
+          showsOf:
+              - { name: "sets[1].nums", shows: "«c»" }
+    - do: click
+      name: sets[2].rs
+      expect:
+          shows: "«c» Roll [graph: point, point] «≠b» Roll [graph: point, point]"
+expectedFailures:
+    cells:
+        ref: "#3011, #3013"
+        reason: "resample and addChildren are refused, with a warning at each callAction (cells-action-unsupported): a click draws nothing new and adds nothing"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+```
+
+```yaml case
+principle: [ACTIONS-1.1, ACTIONS-2.1, sampleRandomNumbers.resample]
+name: an addChildren with triggerWhen adds each time it becomes true, as a point is dragged in and out of a quadrant, and a resample chained to it follows (seven draws of a die compared together, so a repeat by chance is negligible)
+doenetML: |
+    <graph name="g"><point name="P">(-1,2)</point></graph>
+    <p name="nums"><sampleRandomNumbers name="s" numSamples="7" type="discreteUniform" from="1" to="6"/></p>
+    <callAction name="addPoint" target="$g" actionName="addChildren" triggerWhen="$P.x > 0 and $P.y > 0"><label>Add</label><point>(3,4)</point></callAction>
+    <callAction target="$s" actionName="resample" triggerWith="$addPoint"><label>Roll</label></callAction>
+expect:
+    shows: "[graph: point] «a»"
+steps:
+    - { do: drag, name: P, to: [-1, -7], expect: { shows: "[graph: point] «a»" } }
+    - { do: drag, name: P, to: [3, -4], expect: { shows: "[graph: point] «a»" } }
+    - do: drag
+      name: P
+      to: [1, 7]
+      expect:
+          shows: "[graph: point, point] «≠a»"
+          showsOf:
+              - { name: nums, shows: "«b»" }
+    - { do: drag, name: P, to: [5, 9], expect: { shows: "[graph: point, point] «b»" } }
+    - { do: drag, name: P, to: [-3, 4], expect: { shows: "[graph: point, point] «b»" } }
+    - do: drag
+      name: P
+      to: [4, 2]
+      expect:
+          shows: "[graph: point, point, point] «≠b»"
+          showsOf:
+              - { name: nums, shows: "«c»" }
+    - { do: drag, name: P, to: [9, 7], expect: { shows: "[graph: point, point, point] «c»" } }
+expectedFailures:
+    cells:
+        ref: "#3011, #3013"
+        reason: "addChildren and resample are refused, with a warning at each callAction (cells-action-unsupported): nothing is added or drawn again"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
+            - 'after step 1 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
+            - 'after step 1 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
+            - 'after step 2 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
+            - 'after step 2 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
+            - "after step 3 (drag): shows"
+            - 'after step 3 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
+            - 'after step 3 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
+            - "after step 4 (drag): shows"
+            - 'after step 4 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
+            - 'after step 4 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
+            - "after step 5 (drag): shows"
+            - 'after step 5 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
+            - 'after step 5 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
+            - "after step 6 (drag): shows"
+            - 'after step 6 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
+            - 'after step 6 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
+            - "after step 7 (drag): shows"
+            - 'after step 7 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
+            - 'after step 7 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
+```
