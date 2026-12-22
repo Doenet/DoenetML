@@ -21,7 +21,7 @@ component! {
     /// With `bindValueTo` it is a bound matrix input ([`bound`]). An
     /// answer's input (its `expr`).
     tags: ["matrixInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: Math,
     structure: Repeat { count: numRows },
     item: MatrixInputRow(row),
@@ -78,7 +78,7 @@ pub(crate) mod bound {
         /// and `defaultEntry` are read and ignored, as in the current
         /// core.
         tags: ["matrixInput"],
-        flags: [copyable, internal],
+        flags: [copyable, internal, worked],
         reads_as: Math,
         structure: Repeat { count: numRows },
         item: BoundMatrixInputRow(super::bound_row),
@@ -203,7 +203,7 @@ pub(crate) mod cell {
         /// `_matrixComponentInput`: a math input whose `expr` a student
         /// types into, `value` evaluating it.
         tags: ["_matrixComponentInput"],
-        flags: [internal],
+        flags: [internal, worked],
         default_prop: value,
         props {
             value: by_planner { interactive, rendered, expr_of: expr },

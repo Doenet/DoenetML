@@ -694,17 +694,6 @@ steps:
       name: mi2
       value: "7"
       expect: { shows: "7 [7] [7]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <mathInput>: an error, and typing goes through"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</'
 ```
 
 ```yaml case
@@ -722,16 +711,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[a]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <textInput>: an error, and typing goes through"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled prefill=\"a\"/>"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled prefill=\"a\"/>"'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled prefill=\"a\"/>"'
 ```
 
 ```yaml case
@@ -749,16 +728,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[true]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <booleanInput>: an error, and checking goes through"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" disabled/>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" disabled/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" disabled/>"'
 ```
 
 ```yaml case
@@ -774,16 +743,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <updateValue>: an error, and the click acts"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
 ```
 
 ```yaml case
@@ -805,21 +764,6 @@ steps:
     - do: submit
       name: b
       expect: { shows: "[answer] 0 [answer] 1" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <answer>: an error, and the submission is graded"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" disabled><mathInput name=\"mi\"/><award><when>$mi = x</when></award></answer>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disabled><mathInput name=\"mi\"/><award><when>$mi = x</when></award></answer>"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disabled><mathInput name=\"mi\"/><award><when>$mi = x</when></award></answer>"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disabled><mathInput name=\"mi\"/><award><when>$mi = x</when></award></answer>"'
-            - "after step 4 (submit): shows"
-            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disabled><mathInput name=\"mi\"/><award><when>$mi = x</when></award></answer>"'
 ```
 
 ```yaml case
@@ -871,13 +815,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#3212"
-        reason: "a fixed <updateValue> changes nothing when clicked, with a warning"
-        fails:
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
 ```yaml case
@@ -893,13 +830,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "2 [2]" }
-expectedFailures:
-    cells:
-        ref: "#3212"
-        reason: "the <updateValue> in a fixed section changes nothing when clicked, with a warning"
-        fails:
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
 ```yaml case
@@ -922,19 +852,6 @@ steps:
       name: free
       text: b
       expect: { shows: "[] [] [b]" }
-expectedFailures:
-    cells:
-        ref: "#3730"
-        reason: "disabled is an unsupported attribute on a choice input: an error box, and it takes the choice"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
-            - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
-            - "after step 2 (choose): shows"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
-            - "after step 3 (choose): shows"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
 ```
 
 ### INHERITANCE-1.12: `hide`: the component isn't drawn, and nothing else about it changes
@@ -1388,20 +1305,6 @@ steps:
       name: mi2
       value: "6"
       expect: { shows: "[] [6]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <div> or <mathInput>: errors, and typing goes through"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" disabled=\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<div disabled><mathInput'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" disabled=\"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<div disabled><mathInput'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" disabled=\"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<div disabled><mathInput'
 ```
 
 ```yaml case
@@ -2837,16 +2740,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
-expectedFailures:
-    cells:
-        ref: "#3212"
-        reason: "disabled on a <mathInput> is an unsupported attribute (#2982): an error box, and the extend takes the entry"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled/>"'
 ```
 
 ```yaml case
@@ -2861,15 +2754,10 @@ steps:
       expect: { shows: "[5] [5]" }
 expectedFailures:
     cells:
-        ref: "#3212"
-        reason: "disabled on a <mathInput> is an unsupported attribute (#2982): error boxes"
+        ref: "#3163"
+        reason: "an extend with an attribute of its own doesn't share its source's entry: typing 5 in mi2 leaves mi empty"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" extend=\"$mi\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" extend=\"$mi\"'
 ```
 
 ```yaml case
@@ -2882,15 +2770,6 @@ steps:
       name: mi2
       value: "5"
       expect: { shows: "[5] [5]" }
-expectedFailures:
-    cells:
-        ref: "#3212"
-        reason: "disabled on a <section> is an unsupported attribute (#2982): an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled><mathInput'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<section disabled><mathInput'
 ```
 
 ```yaml case
@@ -2948,31 +2827,6 @@ steps:
       name: g4.ti
       value: that
       expect: { shows: "[this] this [this] this [this] this [that] that" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <group>: errors, and typing into g2.ti goes through"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 3 (typeText): shows"
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 4 (typeText): shows"
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
 ```
 
 ```yaml case
@@ -3829,23 +3683,6 @@ steps:
       name: mi
       value: y
       expect: { shows: "[answer] true" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disableAfterCorrect and the disabled property aren't supported: errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$mi.disabled"'
 ```
 
 ```yaml case
@@ -3860,17 +3697,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] true" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "the disabled property isn't supported: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$mi.disabled"'
 ```
 
 ```yaml case
@@ -3889,23 +3715,6 @@ steps:
       name: mi
       value: y
       expect: { shows: "[y] [answer] false" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disableAfterCorrect and the disabled property aren't supported: errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 2 (submit): unexpected error cells-unknown-prop at "$mi.disabled"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$mi.disabled"'
 ```
 
 ---

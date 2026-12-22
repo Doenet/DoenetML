@@ -3,10 +3,6 @@
         "ref": "#2991",
         "reason": "cells-unknown-prop: component 'ans' has no prop 'numResponses'"
     },
-    "reference/award.mdx#28dfaca525": {
-        "ref": "#3761",
-        "reason": "cells-unknown-prop: component 'aw1' has no prop 'creditAchieved'"
-    },
     "reference/award.mdx#440b599107": {
         "ref": "#2990",
         "reason": "cells-unsupported: unsupported: <award caseInsensitiveMatch>"
@@ -26,10 +22,6 @@
     "reference/award.mdx#d92c804de9": {
         "ref": "#2993",
         "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/award.mdx#ead431e993": {
-        "ref": "#3163",
-        "reason": "cells-bad-math: cannot parse math 'f()': unexpected token RParen"
     },
     "reference/award.mdx#f5b18be343": {
         "ref": "#2993",

@@ -506,6 +506,27 @@ fn a_label_written_apart_names_its_input() {
     );
 }
 
+/// A graph sends its axis labels, each by the tag it is written with, and
+/// where they sit (#3294).
+#[test]
+fn a_graph_sends_its_axis_labels() {
+    let doc = load(
+        r#"<graph name="g" xLabelPosition="left" yLabelAlignment="right">
+<xLabel>time</xLabel><yLabel>height <m>h</m></yLabel></graph>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("g", "xLabel"), Some("time".into()));
+    assert_eq!(prop("g", "xLabelHasLatex"), Some(false.into()));
+    assert_eq!(prop("g", "yLabel"), Some("height \\(h\\)".into()));
+    assert_eq!(prop("g", "yLabelHasLatex"), Some(true.into()));
+    assert_eq!(prop("g", "xLabelPosition"), Some("left".into()));
+    assert_eq!(prop("g", "yLabelAlignment"), Some("right".into()));
+    assert_eq!(prop("h", "xLabel"), None, "no label, none sent");
+}
+
 /// A list of problems shows its items alone, as the current core renders
 /// one: no text and nothing but its divisions, cascades, pages,
 /// introduction and conclusion. With `asList="false"` it shows everything.

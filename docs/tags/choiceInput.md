@@ -792,20 +792,12 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c1.disabled"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c3.disabled"'
             - "after step 1 (choose): shows"
             - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$c1.disabled"'
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$c3.disabled"'
             - "after step 2 (choose): shows"
             - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
-            - 'after step 2 (choose): unexpected error cells-unknown-prop at "$c1.disabled"'
-            - 'after step 2 (choose): unexpected error cells-unknown-prop at "$c3.disabled"'
             - "after step 3 (choose): shows"
             - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
-            - 'after step 3 (choose): unexpected error cells-unknown-prop at "$c1.disabled"'
-            - 'after step 3 (choose): unexpected error cells-unknown-prop at "$c3.disabled"'
 ```
 
 ## Binding and writing

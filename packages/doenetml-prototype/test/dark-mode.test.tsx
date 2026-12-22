@@ -2,8 +2,8 @@
 /**
  * The `darkMode` setting picks the document's theme, as in `DoenetViewer`
  * (#2929): "dark" and "light" pin it, and "system" follows the OS's
- * preference as it changes. The document names the theme in `data-theme`,
- * which its colors (`layout.css`) follow.
+ * preference as it changes. The viewer's frame names the theme in
+ * `data-theme`, which the document's colors (`layout.css`) follow.
  */
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
@@ -56,7 +56,7 @@ function documentTheme() {
             <Element id={0} ancestors="" annotation="original" />
         </Provider>,
     );
-    return html.match(/<article[^>]*data-theme="(\w+)"/)?.[1];
+    return html.match(/<div class="doenet-viewer" data-theme="(\w+)"/)?.[1];
 }
 
 beforeAll(async () => {

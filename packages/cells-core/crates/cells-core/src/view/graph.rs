@@ -777,6 +777,40 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         out.insert(name.into(), r.bool(c, name).into());
     }
     out.insert("grid".into(), grid);
+    axis_labels(r, c, out);
+}
+
+/// A graph's axis labels (#3294, #3344): the last `<xLabel>` and
+/// `<yLabel>` child's text, math in it as `\(…\)`, whether it holds
+/// math, and where each sits (`xLabelPosition`, `yLabelPosition`,
+/// `yLabelAlignment`). The two tags are one type, told apart by the tag
+/// each is written with.
+fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    for (tag, axis) in [("xLabel", "x"), ("yLabel", "y")] {
+        let Some(k) = doc
+            .children(c)
+            .filter_map(|ch| match ch {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            })
+            .filter(|&k| doc.written_tag(k) == Some(tag))
+            .last()
+        else {
+            continue;
+        };
+        let text = super::inputs::label_value(r, k);
+        out.insert(
+            format!("{axis}LabelHasLatex"),
+            label_has_latex(&text).into(),
+        );
+        out.insert(format!("{axis}Label"), text.into());
+    }
+    for name in ["xLabelPosition", "yLabelPosition", "yLabelAlignment"] {
+        if prop_cell(r.doc, c, name).is_some() && !r.missing(c, name) {
+            out.insert(name.into(), r.text(c, name).into());
+        }
+    }
 }
 
 /// The graphical types whose label is drawn in a graph (#3344), as the

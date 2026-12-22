@@ -897,6 +897,17 @@ pub enum Reduction {
         /// Which award.
         j: u8,
     },
+    /// Whether award `j` (from 0) of an answer that credits `k` awards
+    /// is used, over the same inputs as `AwardCredited`: 1 when it is
+    /// satisfied at all and fewer than `k` satisfied awards rank above
+    /// it, else 0. An award with credit 0 that holds is used while a place
+    /// is left (`$aw.awarded`, `answer.awards-credited`).
+    AwardUsed {
+        /// How many awards are credited.
+        k: u8,
+        /// Which award.
+        j: u8,
+    },
     // parsons group
     /// A `<parsons>`' partial credit (its `partialCredit`), as the current
     /// core's `parsonsPartialCredit`, over inputs (the segment of the block
@@ -921,6 +932,30 @@ pub enum Reduction {
         /// Whether the first problem comes first (`mode="circuit"`).
         circuit: bool,
     },
+}
+
+/// Whether award `j` of an answer that credits `k` awards is used, over
+/// inputs (`awarded` credit of each award, then its `fractionSatisfied`),
+/// as the current core's `awardsUsedIfSubmit` picks them: satisfied at all
+/// and fewer than `k` satisfied awards ranking above it (a greater credit,
+/// or an equal one earlier). `None` for an award past the inputs.
+fn award_rank(k: u8, j: u8, inp: &[f64]) -> Option<bool> {
+    let m = inp.len() / 2;
+    let j = usize::from(j);
+    if j >= m {
+        return None;
+    }
+    let (earned, satisfied) = inp.split_at(m);
+    let counts = |i: usize| satisfied[i] > 0.0 && !earned[i].is_nan();
+    if !counts(j) {
+        return Some(false);
+    }
+    let above = (0..m)
+        .filter(|&i| {
+            i != j && counts(i) && (earned[i] > earned[j] || (earned[i] == earned[j] && i < j))
+        })
+        .count();
+    Some(above < usize::from(k))
 }
 
 /// [`Reduction::ParsonsCredit`] over `inp`: the segments of the blocks
@@ -1286,30 +1321,15 @@ impl Reduction {
             }
             Reduction::ParsonsCredit { needed } => parsons_credit(needed, inp),
             Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
-            Reduction::AwardCredited { k, j } => {
-                let m = inp.len() / 2;
-                let j = usize::from(j);
-                if j >= m {
-                    return f64::NAN;
-                }
-                let (awarded, satisfied) = inp.split_at(m);
-                let counts = |i: usize| satisfied[i] > 0.0 && !awarded[i].is_nan();
-                if !counts(j) {
-                    return 0.0;
-                }
-                let above = (0..m)
-                    .filter(|&i| {
-                        i != j
-                            && counts(i)
-                            && (awarded[i] > awarded[j] || (awarded[i] == awarded[j] && i < j))
-                    })
-                    .count();
-                if above < usize::from(k) {
-                    awarded[j]
-                } else {
-                    0.0
-                }
-            }
+            Reduction::AwardCredited { k, j } => match award_rank(k, j, inp) {
+                Some(true) => inp[usize::from(j)],
+                Some(false) => 0.0,
+                None => f64::NAN,
+            },
+            Reduction::AwardUsed { k, j } => match award_rank(k, j, inp) {
+                Some(used) => f64::from(u8::from(used)),
+                None => f64::NAN,
+            },
             Reduction::Between => match *inp {
                 [x, l1, l2, strict] => {
                     let strict = strict != 0.0 && !strict.is_nan();
@@ -2390,6 +2410,7 @@ impl VecOp {
                     | Reduction::Statistic(_)
                     | Reduction::TopSum { .. }
                     | Reduction::AwardCredited { .. }
+                    | Reduction::AwardUsed { .. }
                     | Reduction::ParsonsCredit { .. }
                     | Reduction::PretzelCredit { .. }
             ),

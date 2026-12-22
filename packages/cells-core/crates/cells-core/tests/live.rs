@@ -253,8 +253,11 @@ fn census() {
     // (ANSWERS-1.5, amended): 2 more. A polygon's and a triangle's perimeter and
     // area are one `PolygonMeasures` each (ADR 0107): `polygons.doenet`'s
     // two and `sticky.doenet`'s two have 4 more, the sticky group's live
-    // since it reads its members whole. A value list's `maxNumber` and a
-    // repeat's `numItems` are props (#2866): 1 more, dead.
+    // since it reads its members whole. `disabled` (ADR 0122), which a
+    // choice's interface stand-in of a type that has it chooses among the
+    // cases' as it does `fixed`: `choices.doenet`'s one has 1 more, dead.
+    // A value list's `maxNumber` and a repeat's `numItems` are props
+    // (#2866): 1 more, dead.
     // An input's `hide`, a display setting (ADR 0071), which a choice's
     // interface stand-in chooses among the cases' too: 1 more, dead. A
     // text input and a math input keep the edit being typed apart from
@@ -264,11 +267,12 @@ fn census() {
     // `immediateValue` is computed too in a document that renders, so a
     // typed edit through the core API is accepted there (ADR 0120): its
     // operators and the cells they read, 26 more live, a raise of the cap
-    // from 200 the user approved.
+    // from 200 the user approved. `disabled` is a hold prop the renderer
+    // draws (#3305): 1 more live, and 1 more cell, a raise to 227 approved.
     // A math input's entries `x`, `y` and `z`, and `numItems`, its
     // list's count, none when blank (#2996): seven a math input,
     // `scoring.doenet`'s nine have 63 more, all dead.
-    assert!(golden[0] <= 226 && golden[1] == 438, "{golden:?}");
+    assert!(golden[0] <= 227 && golden[1] == 439, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

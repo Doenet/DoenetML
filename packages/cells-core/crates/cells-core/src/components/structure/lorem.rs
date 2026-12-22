@@ -72,6 +72,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draw = wiring.draw(DrawOn {
         attrs: &[],
         children: false,
+        resample: None,
     });
     // A reference is read as a number, as a `<number>`'s content is: a
     // text the number it writes (`SymKind::TextAsNumber`, a section's
