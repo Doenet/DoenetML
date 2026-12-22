@@ -93,6 +93,13 @@ function grids(board: JSG.Board) {
 }
 
 describe("a graph's layout", () => {
+    test("has no top margin leading a list item, as DoenetViewer's", () => {
+        drawGraph({ renderInlineForListItem: true });
+        const box = host.querySelector<HTMLElement>("#g")!;
+        expect(box.style.marginTop).toBe("0px");
+        redraw({ renderInlineForListItem: false });
+        expect(box.style.marginTop).toBe("12px");
+    });
     test("is named by its short description, as DoenetViewer's is", () => {
         drawGraph({ shortDescription: "An empty graph" });
         const description = host.querySelector<HTMLElement>("#g-description")!;

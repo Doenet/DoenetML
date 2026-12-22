@@ -86,6 +86,8 @@ type GraphLayout = {
     fixAxes?: boolean;
     /** What it shows, for a screen reader, when a core sends it. */
     shortDescription?: string;
+    /** It leads a list item, drawn beside the item's number. */
+    renderInlineForListItem?: boolean;
     /** Its controls panel (#3345): see `GraphControlsProps`. */
     addControls?: GraphControlsProps["addControls"];
     controlsPosition?: GraphControlsProps["controlsPosition"];
@@ -115,7 +117,8 @@ export function graphBoxStyle(props: GraphLayout): React.CSSProperties {
         border:
             props.showBorder === false ? "none" : "2px solid var(--canvasText)",
         marginBottom: "12px",
-        marginTop: "12px",
+        // None leading a list item, beside its number, as DoenetViewer's.
+        marginTop: props.renderInlineForListItem ? "0px" : "12px",
         backgroundColor: "var(--canvas)",
         color: "var(--canvasText)",
     };
