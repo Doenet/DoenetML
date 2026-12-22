@@ -242,12 +242,17 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let expanded = r.num(c, "expanded") == 1.0;
     out.insert("expanded".into(), expanded.into());
     // Each size as its renderer draws it (`sizeToCSS`): a number of
-    // pixels, or a percentage; one in em, which it can't draw, is not sent.
+    // pixels, a percentage, or a multiple of the font size, sent with its
+    // unit (`em`), which is no share of the space available.
     for name in ["width", "height"] {
         let text = r.text(c, name);
-        let size = crate::components::inputs::text_input::read_size(&text)
-            .filter(|&(_, unit)| unit != "em")
-            .map(|(v, unit)| serde_json::json!({ "size": v, "isAbsolute": unit == "px" }));
+        let size = crate::components::inputs::text_input::read_size(&text).map(|(v, unit)| {
+            if unit == "em" {
+                serde_json::json!({ "size": v, "isAbsolute": true, "unit": "em" })
+            } else {
+                serde_json::json!({ "size": v, "isAbsolute": unit == "px" })
+            }
+        });
         if let Some(size) = size {
             out.insert(name.into(), size);
         }
