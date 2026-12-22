@@ -17,14 +17,12 @@ import {
     defaultSubmitLabel,
 } from "./_check-work";
 import { IdPrefixContext, suffixedId } from "../utils";
+import { processLabelWithMath } from "./_labeled-input";
 import { useContentT } from "../../i18n";
 import { AnswerResponseButton } from "./_answer-responses";
 
 type AnswerData = {
     props: {
-        /** The id its submitted event names it by, which the host's
-         * response counts are keyed by; null when it has none (#3996). */
-        rootName?: string | null;
         /** The credit the last submission earned, from 0 to 1; absent
          * when the host hides correctness. */
         creditAchieved?: number;
@@ -46,16 +44,20 @@ type AnswerData = {
         forceSmallCheckWorkButton?: boolean;
         /** False when the host hides correctness. */
         showCorrectness?: boolean;
+        /** Its own label's text, drawn beside the button it draws itself. */
+        label?: string;
+        /** Written `inline`: it flows with the sentence whatever it holds
+         * (not sent by the cells core yet, #2991). */
+        inline?: boolean;
     };
 };
 
-/** What an answer needs of the one input it sits with: its HTML id,
- * whether it takes a block of its own (a choice input that is not inline:
- * the JS core's `haveBlockInputChild`), and whether its button is the
- * labelled one by default (that, or an expanded text input). */
+/** What an answer needs of the one input it sits with: its HTML id, and
+ * whether its button is the labelled one by default (a choice input that
+ * is not inline, or an expanded text input). Whether the answer stacks is
+ * `useHasBlockInput`'s, over all its inputs. */
 type InputChild = {
     htmlId: string;
-    block: boolean;
     fullButton: boolean;
     drawsButton: boolean;
 };
@@ -105,7 +107,6 @@ function useInputChild(
                     drawsButton:
                         DRAWS_BUTTON.has(element.name) ||
                         element.name === "choiceInput",
-                    block: element.name === "choiceInput" && !props.inline,
                     fullButton:
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&
@@ -116,7 +117,6 @@ function useInputChild(
         },
         (a, b) =>
             a?.htmlId === b?.htmlId &&
-            a?.block === b?.block &&
             a?.fullButton === b?.fullButton &&
             a?.drawsButton === b?.drawsButton,
     );
@@ -127,6 +127,26 @@ function useInputChild(
                 : found,
         [found, prefix],
     );
+}
+
+/** Whether an answer stacks its inputs and button, as `DoenetViewer`'s
+ * (`haveBlockInputChild`): one of its inputs is a choice input that is not
+ * inline. An expanded text input leaves the answer inline. */
+function useHasBlockInput(children: readonly unknown[]): boolean {
+    return useAppSelector((state) => {
+        const elements = elementsArraySelector(state) as unknown[];
+        return children.some((child) => {
+            if (typeof child !== "object" || child === null) return false;
+            const id = (child as { id?: unknown }).id;
+            if (typeof id !== "number") return false;
+            const element = elements[id] as StoredElement | undefined;
+            return (
+                element?.type === "element" &&
+                element.name === "choiceInput" &&
+                !element.data?.props?.inline
+            );
+        });
+    });
 }
 
 /**
@@ -156,7 +176,6 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         forceFullCheckWorkButton,
         forceSmallCheckWorkButton,
         showCorrectness = true,
-        rootName,
     } = node.data.props;
 
     const dispatch = useAppDispatch();
@@ -174,6 +193,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 
     const toInput = Boolean(delegateCheckWorkToInput);
     const input = useInputChild(node.children, toInput);
+    const stacked = useHasBlockInput(node.children) && !node.data.props.inline;
 
     // Its inputs show their credit while what it was submitted with is
     // what they hold (ADR 0077, ADR 0097).
@@ -185,13 +205,13 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     );
 
     const responses = (
-        <AnswerResponseButton rootName={rootName} componentIdx={id} />
+        <AnswerResponseButton htmlId={htmlId} componentIdx={id} />
     );
 
     // A container's section-wide check work submits it.
     if (onServer || (delegateCheckWork && !toInput)) {
         return (
-            <span id={htmlId} style={answerStyle(false)}>
+            <span id={htmlId} style={answerStyle(stacked)}>
                 {inputs}
                 {onServer ? null : responses}
             </span>
@@ -233,7 +253,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         : null;
 
     return (
-        <span id={htmlId} style={answerStyle(Boolean(input?.block))}>
+        <span id={htmlId} style={answerStyle(stacked)}>
             <AnswerSubmitContext.Provider
                 value={disabled ? null : submitWithPending}
             >
@@ -241,19 +261,35 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
                     {inputs}
                 </DelegatedCheckWorkContext.Provider>
             </AnswerSubmitContext.Provider>
-            {delegated ? null : button}
+            {delegated ? null : withLabel(button, node.data.props.label)}
             {responses}
         </span>
     );
 };
 
 /** An answer's box, as `DoenetViewer`'s: inline, so its inputs and button
- * flow with the sentence around them, unless it holds a block input,
- * which stacks them. */
+ * flow with the sentence around them, unless it holds a choice input that
+ * is not inline, which stacks them. */
 function answerStyle(block: boolean): React.CSSProperties {
     return {
         marginBottom: "4px",
         display: block ? "flex" : "inline",
         alignItems: "start",
     };
+}
+
+/** The button an answer draws itself, after its own label, as
+ * `DoenetViewer`'s: inline in a `<label>`, so the two flow with the
+ * paragraph (#1245). */
+function withLabel(button: React.ReactNode, label: string | undefined) {
+    const text = processLabelWithMath(label, Boolean(label?.includes("\\(")));
+    if (!text) return button;
+    return (
+        <label style={{ display: "inline" }}>
+            <span style={{ marginInlineEnd: "4px" }}>
+                <span>{text}</span>
+            </span>
+            {button}
+        </label>
+    );
 }

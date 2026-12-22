@@ -442,16 +442,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "an extend of a <repeatForSequence>, or of a paragraph holding one, is refused: error boxes"
+        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type: an error box"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
+            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\" />"'
+            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
 ```
 
@@ -977,6 +974,101 @@ steps:
               g3.w: { tail: [0, 0], head: [7, -2] }
 ```
 
+```yaml case
+principle: REFERENCES-1.5
+name: a polygon and its extend drag together; a rectangle's extend that writes its height keeps it
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (2,0) (0,2)"/>
+      <polygon name="q" extend="$pg" styleNumber="2"/>
+      <rectangle name="r" width="2"/>
+      <rectangle name="s" extend="$r" height="3"/>
+    </graph>
+expect:
+    renders:
+        q: { vertices: [[0, 0], [2, 0], [0, 2]], style: { lineColor: "#D4042D" } }
+        s: { vertices: [[0, 0], [2, 0], [2, 3], [0, 3]] }
+steps:
+    - do: drag
+      name: q
+      part: 2
+      to: [3, 1]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [3, 1], [0, 2]] }
+              q: { vertices: [[0, 0], [3, 1], [0, 2]] }
+    - do: drag
+      name: pg
+      to: [[1, 1], [4, 2], [1, 3]]
+      expect:
+          renders:
+              q: { vertices: [[1, 1], [4, 2], [1, 3]] }
+    - do: drag
+      name: s
+      part: 3
+      to: [5, 5]
+      expect:
+          renders:
+              s: { vertices: [[0, 0], [5, 0], [5, 5], [0, 5]] }
+              r: { vertices: [[0, 0], [5, 0], [5, 1], [0, 1]] }
+```
+
+```yaml case
+name: a segment's extend that writes its first endpoint keeps it, and shares the second
+doenetML: |
+    <graph>
+      <lineSegment name="l" endpoints="(-5,9)"/>
+      <lineSegment name="m" extend="$l" endpoints="(4,-2)"/>
+    </graph>
+expect:
+    renders:
+        l: { endpoints: [[-5, 9], [0, 0]] }
+        m: { endpoints: [[4, -2], [0, 0]] }
+steps:
+    - do: drag
+      name: l
+      part: 2
+      to: [-1, -4]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [-1, -4]] }
+              m: { endpoints: [[4, -2], [-1, -4]] }
+    - do: drag
+      name: m
+      to: [[5, -1], [0, -3]]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [0, -3]] }
+              m: { endpoints: [[5, -1], [0, -3]] }
+```
+
+```yaml case
+name: a polyline, its extend in another graph and the extend in an extend of that graph drag together
+doenetML: |
+    <graph name="g1"><polyline name="c" vertices="(0,0) (2,0) (0,2)"/></graph>
+    <graph name="g2"><polyline name="c" extend="$g1.c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g3.c: { vertices: [[0, 0], [2, 0], [0, 2]] }
+steps:
+    - do: drag
+      name: g3.c
+      part: 2
+      to: [3, 1]
+      expect:
+          renders:
+              g1.c: { vertices: [[0, 0], [3, 1], [0, 2]] }
+              g2.c: { vertices: [[0, 0], [3, 1], [0, 2]] }
+    - do: drag
+      name: g2.c
+      to: [[1, 1], [4, 2], [1, 3]]
+      expect:
+          renders:
+              g1.c: { vertices: [[1, 1], [4, 2], [1, 3]] }
+              g3.c: { vertices: [[1, 1], [4, 2], [1, 3]] }
+```
+
 ## What an extend may change
 
 ### REFERENCES-1.5: an attribute written on an extend replaces the source's; the rest come from the source
@@ -1120,12 +1212,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#3015"
-        reason: "an extend of a <repeatForSequence> is refused (cells-banned): an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\"'
 ```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
@@ -1427,8 +1513,10 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 
 **Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
-on a `<list>`'s extend is no error), #4132 (the JavaScript core: an extended solution or collapsible
-section shares its source's `open`), #4133 (the cells core: an extended hint or solution shares it).
+on a `<list>`'s extend is no error), #2701 (the JavaScript core: rows written inside a
+`<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's), #4132 (the
+JavaScript core: an extended solution or collapsible section shares its source's `open`), #4133 (the
+cells core: an extended hint or solution shares it).
 
 **Cases.**
 
@@ -1600,12 +1688,12 @@ expect:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "an extend of a repeat is cells-banned: an error box, and nothing is reached through it"
+        reason: "an extend of a repeat of points (what a reader drags) is refused: a rebuild would give them state of their own"
         fails:
-            - "after the load: shows"
-            - "after the load: $rc[2].s[2].P is"
-            - "after the load: $rc[1].s[1].P is"
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r\" name=\"rc\"/>"'
+            - 'after the load: shows'
+            - 'after the load: $rc[2].s[2].P is [null], expected "(7,0)"'
+            - 'after the load: $rc[1].s[1].P is [null], expected "(-9,0)"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat extend=\"$r\" name=\"rc\"/>"'
 ```
 
 ```yaml case
@@ -1628,25 +1716,19 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "an extend of a repeat is cells-banned, and the extend of a <p> holding one uncopyable: error boxes"
+        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type: an error box"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after step 4 (typeMath): shows'
             - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-banned at "<repeat extend=\"$r\" name=\"r2\" />"'
+            - 'after step 5 (typeMath): shows'
             - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
 ```
 
@@ -1673,19 +1755,19 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "an extend of a repeat is cells-banned: error boxes, and nothing is reached through them"
+        reason: "an extend of a repeat of points (what a reader drags) is refused: a rebuild would give them state of their own"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"c1\" extend=\"$r1\" />"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"c2\" extend=\"$r2\" />"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"c1\" extend=\"$r1\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat name=\"c2\" extend=\"$r2\" />"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"c1\" extend=\"$r1\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeat name=\"c2\" extend=\"$r2\" />"'
-            - "after step 1 (typeMath): $c1[2].P is"
-            - "after step 1 (typeMath): $c2[1].P is"
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"c1\" extend=\"$r1\" />"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"c2\" extend=\"$r2\" />"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): $c1[2].P is [null], expected "(-2,2)"'
+            - 'after step 1 (typeMath): $c2[1].P is [null], expected "(1,-1)"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat name=\"c1\" extend=\"$r1\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat name=\"c2\" extend=\"$r2\" />"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat name=\"c1\" extend=\"$r1\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat name=\"c2\" extend=\"$r2\" />"'
 ```
 
 ```yaml case
@@ -1703,15 +1785,6 @@ steps:
       name: to
       value: "4"
       expect: { shows: "[4] 1, 4, 9, 16 1, 4, 9, 16 1, 4, 9, 16 1, 4, 9, 16" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend and a copy of a repeatForSequence are cells-banned, and $r is cells-uncopyable-type: three error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence extend=\"$r\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeatForSequence extend=\"$r\"/>"'
 ```
 
 ```yaml case

@@ -1,0 +1,830 @@
+# `<polygon>`
+
+What a `<polygon>` does: how its vertices are written, what it gives as properties, how a reader
+drags it, whole or by one vertex, what `rigid` and `preserveSimilarity` keep, and how it is drawn.
+This is a tag spec ([README](README.md)): each statement has an id from what it says,
+`polygon.vertices`, and under it the cases that check it, run on the JavaScript core and the cells
+core. The statements are grouped under headings that carry no id. What every graphical object
+shares (`fixed`, `fixLocation`, `draggable`, a drag passing back through what a vertex is written
+from, a reference, a reload, being drawn in its style with its label) is stated by the principles,
+and checked there, with polygons among their cases; a statement here names the principle, and its
+cases check only what is particular to a polygon.
+
+A result reads as the principle cases do: `shows` is what the document shows, a graph the kinds it
+draws, `[graph: polygon]`; `renders` is what a polygon in a graph is drawn as (its vertices,
+whether it is filled, its label, its style, and which of its parts a reader can drag); a reference
+check is a reference's exact `value`, written at the end of the document without changing it.
+
+## Vertices
+
+### polygon.vertices: a polygon is drawn through its `vertices`, in the order written, and closed
+
+**Statement.** `vertices` lists a polygon's vertices as points, separated by spaces or by commas.
+In a graph the polygon is drawn through them in the order written, with a side from the last back
+to the first, and a handle at each vertex. A vertex may be a reference to a point, which it then is
+(ATTRIBUTES-1.2: a drag of the vertex moves the point, INTERACTION-1.2), or a vertex of another
+polygon; a list of points written as `vertices` gives one vertex per entry (LISTS-2.2). With
+nothing else written, a polygon isn't filled, has no label, and a reader can drag it whole and by
+each vertex. Outside a graph a polygon draws nothing, and its properties can still be read: at
+the document's top level with no diagnostic, and in a paragraph with a warning that it does
+nothing there (DIAGNOSTICS-2.1, whose cases have shapes among them).
+
+```yaml case
+name: a polygon through three vertices
+doenetML: <graph><polygon name="pg" vertices="(1,2) (3,4) (-5,6)"/></graph>
+expect:
+    shows: "[graph: polygon]"
+    renders:
+        pg:
+            kind: polygon
+            vertices: [[1, 2], [3, 4], [-5, 6]]
+            filled: false
+            label: ""
+            labelHasLatex: false
+            movable: true
+            verticesMovable: [true, true, true]
+```
+
+```yaml case
+name: vertices separated by commas
+doenetML: <graph><polygon name="pg" vertices="(1,2),(3,4),(5,-6),(0,0)"/></graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [5, -6], [0, 0]] }
+    references:
+        - { ref: $pg.numVertices, value: 4 }
+```
+
+```yaml case
+name: vertices written from points, and from another polygon's vertices
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point>
+      <point name="B">(3,4)</point>
+      <polygon name="pg" vertices="$A $B (5,0)"/>
+      <polygon name="q" vertices="$pg.vertices"/>
+    </graph>
+expect:
+    shows: "[graph: point, point, polygon, polygon]"
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [5, 0]] }
+        q: { vertices: [[1, 2], [3, 4], [5, 0]] }
+```
+
+```yaml case
+# Pinning: no principle decides what a vertex written as a tuple with no coordinates is. Both cores
+# keep it as a vertex that isn't drawn, counted in its place.
+name: a blank vertex keeps its place
+doenetML: <graph><polygon name="pg" vertices="(1,2) (3,4) ( , ) (5,0)"/></graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [null, null], [5, 0]] }
+    references:
+        - { ref: $pg.numVertices, value: 4 }
+```
+
+```yaml case
+name: outside a graph a polygon draws nothing, and its properties are read
+doenetML: <polygon name="pg" vertices="(0,0) (4,0) (4,3)"/><p>$pg.numVertices $pg.area</p>
+expect:
+    shows: "3 6"
+```
+
+### polygon.vertex-not-a-point: a vertex written as a number is an error; one written as a symbol keeps its math
+
+**Statement.** A vertex is a point. One written as a number (`vertices="(1,2) 3 (5,6)"`) is an error
+at `vertices`; the polygon is still made, with that vertex blank: counted in `numVertices` and in
+its place, and not drawn (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5). One written as a symbol or another
+math that isn't a point (`vertices="(1,2) A (5,6)"`) keeps its math as the vertex, isn't drawn,
+and has no diagnostic, as a vector's part that isn't numbers (vector.not-numbers). A vertex with a
+coordinate that isn't a number (`(a,4)`) is checked by its value, not by what is drawn.
+
+```yaml case
+name: a vertex written as a number is an error at vertices, and the vertex is blank
+doenetML: <graph><polygon name="pg" vertices="(1,2) 3 (5,6)"/></graph>
+expect:
+    shows: "[graph: polygon] ⟦⟧"
+    renders:
+        pg: { vertices: [[1, 2], [null, null], [5, 6]] }
+    references:
+        - { ref: $pg.numVertices, value: 3 }
+    diagnostics:
+        - { level: error, marks: 'vertices="(1,2) 3 (5,6)"' }
+expectedFailures:
+    js:
+        ref: "#4070"
+        reason: "the number is read as the vertex (3, 0), with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders pg: vertices"
+            - 'after the load: no error at "vertices='
+    cells:
+        ref: "#4070"
+        reason: "an error at the whole tag, and the polygon isn't made"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders pg: it is not drawn"
+            - "after the load: $pg.numVertices is"
+            - 'after the load: no error at "vertices='
+            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
+```
+
+```yaml case
+name: a vertex written as a symbol keeps its math, with no diagnostic
+doenetML: <graph><polygon name="pg" vertices="(1,2) A (5,6)"/></graph>
+expect:
+    shows: "[graph: polygon]"
+    references:
+        - { ref: $pg.numVertices, value: 3 }
+        - { ref: "$pg.vertices[2]", value: A }
+        - { ref: "$pg.vertices[3][1]", value: 5 }
+expectedFailures:
+    js:
+        ref: "#4070"
+        reason: "the symbol is padded to the point (A, 0)"
+        fails:
+            - "after the load: $pg.vertices[2] is"
+    cells:
+        ref: "#4070, #3441"
+        reason: "the vertex is NaN, with a warning at the whole tag"
+        fails:
+            - "after the load: $pg.vertices[2] is"
+            - 'after the load: unexpected warning cells-point-not-numerical at "<polygon name=\"pg\"'
+```
+
+### polygon.dimensions: vertices of different dimensions are padded with 0, with a warning
+
+**Statement.** A polygon's vertices all have its dimension, that of its vertex with the most
+coordinates: a vertex with fewer is padded with 0 (`(1,2)` beside `(4,5,6)` is `(1,2,0)`), and the
+author is warned at `vertices` (DIAGNOSTICS-2.1). A polygon all of whose vertices have three
+coordinates is three-dimensional, with no diagnostic.
+
+```yaml case
+name: a vertex with two coordinates beside one with three is padded, with a warning
+doenetML: <graph><polygon name="pg" vertices="(1,2) (4,5,6) (7,8)"/></graph>
+expect:
+    references:
+        - { ref: $pg.numDimensions, value: 3 }
+        - { ref: "$pg.vertices[1][3]", value: 0 }
+        - { ref: "$pg.vertices[2][3]", value: 6 }
+        - { ref: "$pg.vertices[3][1]", value: 7 }
+    diagnostics:
+        - { level: warning, marks: 'vertices="(1,2) (4,5,6) (7,8)"' }
+expectedFailures:
+    js:
+        ref: "#4072"
+        reason: "padded with no warning"
+        fails:
+            - 'after the load: no warning at "vertices='
+    cells:
+        ref: "#2989, #4072"
+        reason: "a third coordinate is refused: an error at the whole tag, and the polygon isn't made"
+        fails:
+            - "after the load: $pg.numDimensions is"
+            - "after the load: $pg.vertices[1][3] is"
+            - "after the load: $pg.vertices[2][3] is"
+            - "after the load: $pg.vertices[3][1] is"
+            - 'after the load: no warning at "vertices='
+            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
+```
+
+```yaml case
+name: a polygon in three dimensions
+doenetML: <graph><polygon name="pg" vertices="(1,2,3) (4,5,6) (7,8,9)"/></graph>
+expect:
+    references:
+        - { ref: $pg.numDimensions, value: 3 }
+        - { ref: "$pg.vertices[2][3]", value: 6 }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a third coordinate is refused: an error at the whole tag, and the polygon isn't made"
+        fails:
+            - "after the load: $pg.numDimensions is"
+            - "after the load: $pg.vertices[2][3] is"
+            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
+```
+
+## Properties
+
+### polygon.properties: its vertices, their number, its area, its perimeter and its center
+
+**Statement.** A polygon's properties (PROPERTIES-1.1) are `vertices`, its vertices as points, an
+index reaching one vertex and a second index one coordinate (`$pg.vertices[2]`,
+`$pg.vertices[2][1]`, PROPERTIES-1.5); `numVertices` and `numSides`, how many vertices it has;
+`perimeter`, the sum of the lengths of its sides; `area`, the area it encloses, positive whichever
+way its vertices go around, for a polygon whose sides don't cross (no statement is made for one
+whose sides cross); and `center`, the mean of its vertices. Whether a center worked out from
+numbers is written exactly (`8/3`) or as a decimal is open (#4066), so the cases check only centers
+that are the same either way. A polygon with no vertices has `area` and `perimeter` 0, a sum
+over no sides; one with a vertex written but blank has a blank `area` and `perimeter` (VALUES-2.3).
+A polygon has no `text`, `latex` or `value` of its own.
+
+```yaml case
+name: the vertices, their number, the area and the perimeter
+doenetML: |
+    <graph><polygon name="x" vertices="(0,0) (4,0) (4,3)"/></graph>
+    <p name="p">$x.vertices</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(0,0), (4,0), (4,3)" }
+    references:
+        - { ref: $x.numVertices, value: 3 }
+        - { ref: $x.numSides, value: 3 }
+        - { ref: $x.area, value: 6 }
+        - { ref: $x.perimeter, value: 12 }
+        - { ref: "$x.vertices[2]", value: "(4,0)" }
+        - { ref: "$x.vertices[3][2]", value: 3 }
+        - { ref: "$x.vertices[2].x", value: 4 }
+expectedFailures:
+    cells:
+        ref: "#3447, #4059"
+        reason: "vertices gives one coordinate, not points, and numSides is unknown"
+        fails:
+            - "after the load: p shows"
+            - "after the load: $x.numSides is"
+            - "after the load: $x.vertices[2] is"
+```
+
+```yaml case
+name: with no vertices the area and the perimeter are 0
+doenetML: <graph><polygon name="x"/></graph><p>$x.numVertices $x.area $x.perimeter</p>
+expect:
+    shows: "[graph] 0 0 0"
+    references:
+        - { ref: $x.area, value: 0 }
+        - { ref: $x.perimeter, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#4140"
+        reason: "the area and the perimeter are NaN"
+        fails:
+            - "after the load: shows"
+            - "after the load: $x.area is"
+            - "after the load: $x.perimeter is"
+```
+
+```yaml case
+name: with a vertex written but blank the area and the perimeter are blank
+doenetML: <graph><polygon name="x" vertices="(0,0) ( , ) (4,3)"/></graph><p>$x.numVertices $x.area $x.perimeter</p>
+expect:
+    shows: "[graph] 3 ＿ ＿"
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the area and the perimeter are NaN"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4140"
+        reason: "the area and the perimeter are NaN"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: the area is positive with the vertices clockwise
+doenetML: <graph><polygon name="x" vertices="(0,0) (0,3) (4,0)"/></graph>
+expect:
+    references:
+        - { ref: $x.area, value: 6 }
+```
+
+```yaml case
+name: the center is the mean of the vertices
+doenetML: <graph><polygon name="x" vertices="(0,0) (6,0) (3,3) (-1,1)"/></graph>
+expect:
+    references:
+        - { ref: $x.center, value: "(2,1)" }
+```
+
+```yaml case
+name: a point extending a vertex is drawn there
+doenetML: |
+    <graph>
+      <polygon name="x" vertices="(0,0) (4,0) (4,3)"/>
+      <point name="P" extend="$x.vertices[2]"/>
+    </graph>
+expect:
+    renders:
+        P: { coords: [4, 0] }
+```
+
+```yaml case
+name: a polygon has no text, latex or value
+doenetML: <graph><polygon name="x" vertices="(0,0) (4,0) (4,3)"/></graph><p>$x.text</p><p>$x.latex</p><p>$x.value</p>
+expect:
+    shows: "[graph] ⟦⟧ ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $x.text }
+        - { level: error, marks: $x.latex }
+        - { level: error, marks: $x.value }
+```
+
+### polygon.attribute-properties: `filled`, `rigid`, `preserveSimilarity`, `draggable` and `verticesDraggable` are properties
+
+**Statement.** A polygon's `filled`, `rigid`, `preserveSimilarity`, `draggable` and
+`verticesDraggable` are properties too, booleans, each the attribute's value (PROPERTIES-2.1).
+
+```yaml case
+name: attributes read as properties
+doenetML: |
+    <graph>
+      <polygon name="a" vertices="(0,0) (4,0) (4,3)"/>
+      <polygon name="b" filled rigid draggable="false" verticesDraggable vertices="(0,0) (4,0) (4,3)"/>
+      <polygon name="c" preserveSimilarity vertices="(0,0) (4,0) (4,3)"/>
+    </graph>
+expect:
+    references:
+        - { ref: $a.filled, value: false }
+        - { ref: $a.rigid, value: false }
+        - { ref: $a.preserveSimilarity, value: false }
+        - { ref: $a.draggable, value: true }
+        - { ref: $a.verticesDraggable, value: true }
+        - { ref: $b.filled, value: true }
+        - { ref: $b.rigid, value: true }
+        - { ref: $b.draggable, value: false }
+        - { ref: $b.verticesDraggable, value: true }
+        - { ref: $c.preserveSimilarity, value: true }
+expectedFailures:
+    cells:
+        ref: "#4059, #3320"
+        reason: "filled, rigid and preserveSimilarity are unknown properties, and draggable and verticesDraggable read as a number, 1 or 0"
+        fails:
+            - "after the load: $a.filled is"
+            - "after the load: $a.rigid is"
+            - "after the load: $a.preserveSimilarity is"
+            - "after the load: $b.filled is"
+            - "after the load: $b.rigid is"
+            - "after the load: $c.preserveSimilarity is"
+```
+
+### polygon.style-description: its style in words
+
+**Statement.** `styleDescription` describes a polygon's style in words, its line's width and color
+(`thick blue` for style 1); `styleDescriptionWithNoun` adds the noun (`thick blue polygon`);
+`borderStyleDescription` describes its line alone, and `fillStyleDescription` its fill, `unfilled`
+when it isn't filled. A filled polygon is described by its fill and its border
+(`filled blue with thick border`, `filled blue polygon with a thick border`).
+
+```yaml case
+name: an unfilled and a filled polygon in style 1, and one in style 2
+doenetML: |
+    <graph>
+      <polygon name="a" vertices="(0,0) (4,0) (4,3)"/>
+      <polygon name="b" filled vertices="(0,0) (4,0) (4,3)"/>
+      <polygon name="c" styleNumber="2" vertices="(0,0) (4,0) (4,3)"/>
+    </graph>
+    <p name="pa">$a.styleDescription | $a.styleDescriptionWithNoun | $a.borderStyleDescription | $a.fillStyleDescription</p>
+    <p name="pb">$b.styleDescription | $b.styleDescriptionWithNoun | $b.borderStyleDescription | $b.fillStyleDescription</p>
+    <p name="pc">$c.styleDescription</p>
+expect:
+    showsOf:
+        - { name: pa, shows: "thick blue | thick blue polygon | thick blue | unfilled" }
+        - { name: pb, shows: "filled blue with thick border | filled blue polygon with a thick border | thick blue | blue" }
+        - { name: pc, shows: "red" }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "the style descriptions are unknown properties: an error box for each"
+        fails:
+            - "after the load: pa shows"
+            - "after the load: pb shows"
+            - "after the load: pc shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a.borderStyleDescription"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a.fillStyleDescription"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescription"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescriptionWithNoun"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.borderStyleDescription"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.fillStyleDescription"'
+            - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescription"'
+```
+
+## Drawing
+
+### polygon.filled: `filled` fills the polygon in its style's fill
+
+**Statement.** A `filled` polygon is drawn with its inside filled, in its style's fill color and
+opacity (INHERITANCE-1.11); `fillOpacity` written on it sets the opacity. An unfilled polygon is
+drawn as its sides alone.
+
+```yaml case
+name: filled in style 1, and with fillOpacity written
+doenetML: |
+    <graph>
+      <polygon name="a" vertices="(0,0) (4,0) (4,3)"/>
+      <polygon name="b" filled vertices="(0,0) (4,0) (4,3)"/>
+      <polygon name="c" filled fillOpacity="0.8" vertices="(0,0) (4,0) (4,3)"/>
+    </graph>
+expect:
+    renders:
+        a: { filled: false }
+        b:
+            filled: true
+            style: { fillColor: "#1f5dff", fillColorDarkMode: "#648FFF", fillOpacity: 0.3 }
+        c: { filled: true, style: { fillOpacity: 0.8 } }
+```
+
+### polygon.label: a polygon's label, and no `label` attribute
+
+**Statement.** A polygon is labeled as every object is (INHERITANCE-1.9): by a `<label>` child or,
+with `labelIsName`, by its name; its label is drawn beside it, with math typeset, in its style's
+text color (INHERITANCE-1.11). The cases, on polygons, are under those principles. A polygon has
+no `label` attribute: written, it is an attribute the tag doesn't have (DIAGNOSTICS-2.8). Where a
+polygon's `labelPosition` places its label is open (#4155): no spec states it yet.
+
+```yaml case
+name: label isn't an attribute of a polygon
+doenetML: |
+    <graph>
+      <polygon name="b" label="tri" vertices="(0,0) (4,0) (4,3)"/>
+    </graph>
+expect:
+    shows: "[graph: polygon] ⟦⟧"
+    renders:
+        b: { label: "" }
+    diagnostics:
+        - { level: error, marks: label="tri" }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4060"
+        reason: "label is accepted silently, and draws its text"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders b: label"
+            - 'after the load: no error at "label=\"tri\""'
+```
+
+## Dragging
+
+### polygon.drag: a reader drags the whole polygon, or one vertex alone
+
+**Statement.** A polygon in a graph can be dragged two ways. Dragged by a side (or by its inside,
+when filled), the whole polygon moves: every vertex moves by the same amount. Dragged by one
+vertex, that vertex moves where it is dropped and the others stay. Where the drag lands is what
+every change does (INTERACTION-1.2): a vertex written from a point moves that point. A whole
+polygon moves rigidly, or not at all (INTERACTION-1.4): when vertices written from points with
+constraints land elsewhere than dropped, every vertex moves by where they land. Which parts a
+reader may drag: `draggable` holds the whole polygon and `verticesDraggable` each vertex alone,
+`verticesDraggable` being `draggable` unless written (INHERITANCE-1.3); `fixed` and `fixLocation` hold both
+(INHERITANCE-1.1, INHERITANCE-1.2). A reload restores the polygon where the drag left it
+(SAVING-2.1). The cases of those principles have polygons among them.
+
+```yaml case
+name: whole, then by one vertex
+doenetML: <graph><polygon name="pg" vertices="(1,2) (3,4) (-5,6)"/></graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [-5, 6]] }
+steps:
+    - do: drag
+      name: pg
+      to: [[2, 2], [4, 4], [-4, 6]]
+      expect:
+          renders:
+              pg: { vertices: [[2, 2], [4, 4], [-4, 6]] }
+    - do: drag
+      name: pg
+      part: 2
+      to: [7, 8]
+      expect:
+          renders:
+              pg: { vertices: [[2, 2], [7, 8], [-4, 6]] }
+          references:
+              - { ref: "$pg.vertices[2].x", value: 7 }
+```
+
+```yaml case
+name: a whole polygon with vertices from points constrained to a grid moves by where they land
+doenetML: |
+    <graph>
+      <point name="A">(3,5)<constrainToGrid dx="3" dy="4"/></point>
+      <point name="B">(5,2)<constrainToGrid dx="3" dy="4"/></point>
+      <polygon name="pg" vertices="$A $B (-3,4)"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[3, 4], [6, 4], [-3, 4]] }
+steps:
+    - do: drag
+      name: pg
+      to: [[7, 7], [10, 7], [1, 7]]
+      expect:
+          renders:
+              A: { coords: [6, 8] }
+              B: { coords: [9, 8] }
+              pg: { vertices: [[6, 8], [9, 8], [0, 8]] }
+    - do: drag
+      name: pg
+      part: 3
+      to: [1, 2]
+      expect:
+          renders:
+              pg: { vertices: [[6, 8], [9, 8], [1, 2]] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [4, 1]
+      expect:
+          renders:
+              A: { coords: [3, 0] }
+              pg: { vertices: [[3, 0], [9, 8], [1, 2]] }
+```
+
+### polygon.rigid: `rigid` and `preserveSimilarity` keep its shape
+
+**Statement.** A `rigid` polygon keeps its shape and size, and one with `preserveSimilarity` its
+shape (INTERACTION-1.4). Dragged whole, either is translated. Dragged by its first vertex, its
+rotation handle, a rigid polygon turns about its center (the mean of its vertices) until that
+vertex lies toward where it was dropped, and one with `preserveSimilarity` turns and scales
+uniformly about its center until that vertex is where it was dropped. `allowTranslation="false"`
+refuses the whole drag; `allowRotation="false"` keeps it from turning, so a polygon with
+`preserveSimilarity` only scales; `allowDilation="false"` keeps it from scaling, so
+`preserveSimilarity` with it is `rigid`. `rotateAround="vertex"` turns it about the vertex
+`rotationVertex` names instead of its center, and `rotateAround="point"` about the point `rotationCenter` names. A scale stops where the dragged vertex is `minShrink`
+from the center, and vertices written from constrained points make the drag end at the nearest
+allowed move they all accept, or, when there is none, leave it where it was (INTERACTION-1.4). Which vertices of such a polygon are drawn with a
+handle is open (#3804), so the cases drag only its first vertex and check no `verticesMovable`.
+
+```yaml case
+name: a rigid polygon dragged whole is translated, and by its first vertex turns about its center
+doenetML: <graph><polygon name="pg" rigid vertices="(0,0) (2,0) (1,3)"/></graph>
+expect:
+    references:
+        - { ref: $pg.center, value: "(1,1)" }
+steps:
+    - do: drag
+      name: pg
+      to: [[1, 1], [3, 1], [2, 4]]
+      expect:
+          renders:
+              pg: { vertices: [[1, 1], [3, 1], [2, 4]] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [4, 4]
+      expect:
+          renders:
+              pg: { vertices: [[3, 3], [1, 3], [2, 0]] }
+```
+
+```yaml case
+name: the center a rigid polygon turns about is the mean of its vertices, not the center of its area
+doenetML: <graph><polygon name="pg" rigid vertices="(0,0) (6,0) (6,2) (0,6)"/></graph>
+expect:
+    references:
+        - { ref: $pg.center, value: "(3,2)" }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [6, 4]
+      expect:
+          renders:
+              pg: { vertices: [[6, 4], [0, 4], [0, 2], [6, -2]] }
+```
+
+```yaml case
+name: with preserveSimilarity, dragged by its first vertex it turns and scales about its center
+doenetML: <graph><polygon name="pg" preserveSimilarity vertices="(0,0) (2,0) (1,3)"/></graph>
+expect:
+    renders:
+        pg: { vertices: [[0, 0], [2, 0], [1, 3]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [3, 3]
+      expect:
+          renders:
+              pg: { vertices: [[3, 3], [-1, 3], [1, -3]] }
+```
+
+```yaml case
+name: with preserveSimilarity and allowRotation="false" it only scales; with allowDilation="false" it only turns
+doenetML: |
+    <graph>
+      <polygon name="s" preserveSimilarity allowRotation="false" vertices="(0,0) (2,0) (1,3)"/>
+      <polygon name="r" preserveSimilarity allowDilation="false" vertices="(0,0) (2,0) (1,3)"/>
+    </graph>
+expect:
+    renders:
+        s: { vertices: [[0, 0], [2, 0], [1, 3]] }
+        r: { vertices: [[0, 0], [2, 0], [1, 3]] }
+steps:
+    - do: drag
+      name: s
+      part: 1
+      to: [-2, -2]
+      expect:
+          renders:
+              s: { vertices: [[-2, -2], [4, -2], [1, 7]] }
+    - do: drag
+      name: r
+      part: 1
+      to: [4, 4]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [1, -1]] }
+```
+
+```yaml case
+name: with allowTranslation="false" a rigid polygon isn't moved whole, and still turns
+doenetML: <graph><polygon name="pg" rigid allowTranslation="false" vertices="(0,0) (2,0) (1,3)"/></graph>
+expect:
+    renders:
+        pg: { vertices: [[0, 0], [2, 0], [1, 3]] }
+steps:
+    - do: drag
+      name: pg
+      to: [[1, 1], [3, 1], [2, 4]]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [2, 0], [1, 3]] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [3, 3]
+      expect:
+          renders:
+              pg: { vertices: [[2, 2], [0, 2], [1, -1]] }
+```
+
+```yaml case
+name: rotateAround="vertex" turns it about the vertex rotationVertex names
+doenetML: <graph><polygon name="pg" rigid rotateAround="vertex" rotationVertex="2" vertices="(0,0) (2,0) (2,2)"/></graph>
+expect:
+    renders:
+        pg: { vertices: [[0, 0], [2, 0], [2, 2]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [2, 2]
+      expect:
+          renders:
+              pg: { vertices: [[2, 2], [2, 0], [4, 0]] }
+```
+
+```yaml case
+name: rotateAround="point" turns it about the point rotationCenter names
+doenetML: <graph><polygon name="pg" rigid rotateAround="point" rotationCenter="(0,2)" vertices="(0,0) (2,0) (2,2)"/></graph>
+expect:
+    renders:
+        pg: { vertices: [[0, 0], [2, 0], [2, 2]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [2, 2]
+      expect:
+          renders:
+              pg: { vertices: [[2, 2], [2, 4], [0, 4]] }
+```
+
+```yaml case
+name: with preserveSimilarity it scales down only until the dragged vertex is minShrink from the center
+doenetML: |
+    <graph>
+      <polygon name="a" preserveSimilarity minShrink="1" vertices="(2,0) (0,2) (-2,0) (0,-2)"/>
+      <polygon name="b" preserveSimilarity allowRotation="false" minShrink="1" vertices="(2,0) (0,2) (-2,0) (0,-2)"/>
+    </graph>
+expect: {}
+steps:
+    - do: drag
+      name: a
+      part: 1
+      to: [0.5, 0]
+      expect:
+          renders:
+              a: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+    - do: drag
+      name: b
+      part: 1
+      to: [0.5, 0]
+      expect:
+          renders:
+              b: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+expectedFailures:
+    cells:
+        ref: "#4142"
+        reason: "minShrink holds only when the polygon can't turn: one that can is scaled to the drop"
+        fails:
+            - "after step 1 (drag): renders a: vertices"
+```
+
+```yaml case
+name: a rigid polygon with vertices constrained to a grid turns only to where they land on it
+doenetML: |
+    <graph>
+      <point name="B">(2,0)<constrainToGrid/></point>
+      <point name="C">(1,3)<constrainToGrid/></point>
+      <polygon name="pg" rigid vertices="(0,0) $B $C"/>
+    </graph>
+expect: {}
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [0.4, -0.28]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [2, 0], [1, 3]] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [1.81, -0.16]
+      expect:
+          renders:
+              pg: { vertices: [[2, 0], [2, 2], [-1, 1]] }
+              B: { coords: [2, 2] }
+              C: { coords: [-1, 1] }
+expectedFailures:
+    cells:
+        ref: "#4142"
+        reason: "the constrained vertices snap and the first goes where it is dropped: the polygon is deformed"
+        fails:
+            - "after step 1 (drag): renders pg: vertices"
+            - "after step 2 (drag): renders pg: vertices"
+```
+
+```yaml case
+name: a rigid polygon with a vertex held in place stays where it was when no allowed move keeps it there
+doenetML: |
+    <graph>
+      <point name="P" fixed>(2,0)</point>
+      <point name="B">(2,0)<constrainTo>$P</constrainTo></point>
+      <polygon name="a" rigid vertices="(0,0) $B (1,3)"/>
+      <polygon name="b" rigid allowTranslation="false" vertices="(0,0) $B (1,3)"/>
+    </graph>
+expect: {}
+steps:
+    - do: drag
+      name: a
+      to: [[1, 1], [3, 1], [2, 4]]
+      expect:
+          renders:
+              a: { vertices: [[0, 0], [2, 0], [1, 3]] }
+    - do: drag
+      name: b
+      part: 1
+      to: [2, 2]
+      expect:
+          renders:
+              b: { vertices: [[0, 0], [2, 0], [1, 3]] }
+expectedFailures:
+    cells:
+        ref: "#4142"
+        reason: "b turns about the held vertex, a translation allowTranslation=\"false\" refuses"
+        fails:
+            - "after step 2 (drag): renders b: vertices"
+```
+
+### polygon.reflect: the `reflectPolygon` action flips it across a vertical line through its center
+
+**Statement.** The action `reflectPolygon` (called by a `<callAction>`) flips a polygon across the
+vertical line through its center, the mean of its vertices. With `allowReflection="false"`, the
+action does nothing.
+
+```yaml case
+name: a polygon flipped, and one with allowReflection="false" that isn't
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+      <polygon name="q" allowReflection="false" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+    </graph>
+    <callAction name="flipP" target="$pg" actionName="reflectPolygon"><label>flip pg</label></callAction>
+    <callAction name="flipQ" target="$q" actionName="reflectPolygon"><label>flip q</label></callAction>
+expect:
+    shows: "[graph: polygon, polygon] flip pg flip q"
+steps:
+    - do: click
+      name: flipQ
+      expect:
+          renders:
+              q: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
+    - do: click
+      name: flipP
+      expect:
+          renders:
+              pg: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+expectedFailures:
+    cells:
+        ref: "#4065"
+        reason: "reflectPolygon isn't an action of a polygon: a warning at each callAction, and nothing flips"
+        fails:
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
+            - "after step 2 (click): renders pg: vertices"
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
+```

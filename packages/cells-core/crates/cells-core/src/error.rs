@@ -81,6 +81,20 @@ pub enum Error {
         /// The referent, as written.
         referent: String,
     },
+    /// An `extend` writes an attribute that decides what its referent
+    /// makes (a repeat's `for`): an extend is the same thing again, so it
+    /// can't make other content (REFERENCES-1.9).
+    #[error(
+        "this extend of '{referent}' writes `{attribute}`, which decides what the <{tag}> holds, but an extend is the same <{tag}> again; remove `{attribute}`, or use copy to make a new <{tag}> from '{referent}'"
+    )]
+    ExtendAttributeChangesContent {
+        /// The attribute written.
+        attribute: String,
+        /// The referent, as written.
+        referent: String,
+        /// The extend's tag.
+        tag: String,
+    },
     /// An `extend` of a value writes children: the value is made from its
     /// content, so new content would make a different value, which an
     /// extend, the same thing again, can't be (REFERENCES-1.9).
