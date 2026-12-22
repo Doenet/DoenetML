@@ -163,7 +163,9 @@ export function syncAxes(
         }
         if (spacings) {
             drawn.grid = board.create("grid", [], {
-                majorStep: spacings,
+                // A copy: JSXGraph writes into the step it is given, and the
+                // store's values are frozen.
+                majorStep: [...spacings],
                 minorElements: 0,
                 strokeColor: "var(--canvasText)",
                 strokeOpacity: 0.2,

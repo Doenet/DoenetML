@@ -193,6 +193,15 @@ describe("a graph's grid", () => {
         expect(grids(board)).toHaveLength(0);
     });
 
+    test("of two spacings frozen, as the store hands them over, draws", () => {
+        // JSXGraph writes into the major step it is given; the store's
+        // values are frozen, so the renderer must hand it a copy. Seen on
+        // the docs page for <considerAsResponses> (grid="1 1").
+        const board = drawGraph({ grid: Object.freeze([1, 1]) });
+        expect(grids(board)).toHaveLength(2);
+        expect((grids(board)[0] as any).visProp.majorstep).toEqual([1, 1]);
+    });
+
     test("an axis's attributes follow the grid and its toggles", () => {
         const display = displayOf({ grid: "medium", displayYAxisTicks: false });
         const y = axisAttributes("y", display) as any;
