@@ -418,10 +418,11 @@ function inputCorrectness(
     return shownCredit(props.creditAchieved, true);
 }
 
-/** A size as its renderer draws it, a CSS length: the JavaScript core's
- * `{ size, isAbsolute }` in pixels where `isAbsolute`, else as a percentage,
- * as `sizeToCSS` reads it; `undefined` for one not sent. */
-function cssSize(size: unknown): string | undefined {
+/** A size as its renderer draws it, a CSS length: the `{ size, isAbsolute }`
+ * both cores send, in pixels where `isAbsolute`, else as a percentage, as
+ * `sizeToCSS` reads it; `undefined` for one not sent. An input's sizes and a
+ * graph's `width` (`./graphics.ts`) are read by it. */
+export function cssSize(size: unknown): string | undefined {
     if (typeof size !== "object" || size === null) return undefined;
     const { size: n, isAbsolute } = size as {
         size?: unknown;

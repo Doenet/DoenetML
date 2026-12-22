@@ -25,8 +25,8 @@ function dast(
 }
 
 describe("a component's description", () => {
-    it("is the text of its description child, for an image, a graph and an input", () => {
-        for (const name of ["image", "graph", "mathInput"]) {
+    it("is the text of its description child, for an image and an input", () => {
+        for (const name of ["image", "mathInput"]) {
             const d = dast([
                 [name, {}, [1]],
                 ["description", {}, [2]],

@@ -1,4 +1,5 @@
 a numeric math is its number, and a request through it lands on what it reads: cells 21 · essential 5 · constant 10 · instrs 6 · components 6
+a lone -0 is kept as written, and is 0: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
 a symbolic math is its expression, which follows the numbers it reads: cells 9 · essential 1 · constant 6 · instrs 2 · components 5
 a math of a numeric math reads its number: cells 15 · essential 1 · constant 8 · instrs 6 · components 6
 a call over numbers is a number; a constant call or one over a symbol stays as written: cells 19 · essential 1 · constant 10 · instrs 8 · components 7

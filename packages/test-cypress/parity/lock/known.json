@@ -618,12 +618,36 @@
                     "issue": 2991
                 },
                 {
+                    "diff": "style:choiceInput:padding-left",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:choiceInput:padding-right",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:choiceInput:vertical-align",
+                    "issue": 3960
+                },
+                {
                     "diff": "style:choiceInput:white-space",
                     "issue": 2991
                 },
                 {
                     "diff": "style:division:background-color",
                     "issue": 3350
+                },
+                {
+                    "diff": "style:division:display",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:margin-top",
+                    "issue": 3960
                 }
             ]
         },

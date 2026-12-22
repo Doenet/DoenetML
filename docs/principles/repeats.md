@@ -920,12 +920,6 @@ expect:
     shows: "⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $d.P, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for that is a select of several components is cells-unsupported: one error box at the repeat, none at $d.P"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s\"'
 ```
 
 ```yaml case

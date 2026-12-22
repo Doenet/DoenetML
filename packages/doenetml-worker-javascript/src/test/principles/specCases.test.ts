@@ -233,6 +233,28 @@ describe("Spec-file cases", () => {
         ).eqls(["step 1: only a choose step has a text or an index"]);
     });
 
+    it("a wait gives its ms, a number above 0, and nothing else does", () => {
+        const problems = (step: any) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ ...step, expect: {} }],
+            });
+        expect(problems({ do: "wait", ms: 0.5 })).eqls([]);
+        for (const ms of [undefined, 0, -1, Infinity, "100"]) {
+            expect(problems({ do: "wait", ms })).eqls([
+                "step 1 (wait): ms is not a number of milliseconds above 0",
+            ]);
+        }
+        expect(problems({ do: "wait", ms: 1, name: "a" })).eqls([
+            "step 1: a wait has no name: time passes for the whole document",
+        ]);
+        expect(problems({ do: "click", name: "a", ms: 1 })).eqls([
+            "step 1: only a wait has ms",
+        ]);
+    });
+
     it("takes a drag's part as a vector's part or a vertex's number, from 1", () => {
         const drag = (part: unknown, step: string = "drag") =>
             caseProblems({
@@ -653,6 +675,88 @@ describe("Spec-file cases", () => {
             'expect: renders t: height is not a CSS length in px, % or em, such as "300px", "50%" or "10em"',
             'expect: renders m: minWidth is not a CSS length in px, % or em, such as "300px", "50%" or "10em"',
         ]);
+    });
+
+    it("checks the form of a graph's and a legend's renders", () => {
+        const problems = (renders: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: { renders } });
+        expect(
+            problems({
+                g: {
+                    xMin: -5,
+                    xAxis: false,
+                    xLabel: "",
+                    grid: [1, 2],
+                    navigable: false,
+                    navigationBar: false,
+                    width: "255px",
+                    aspectRatio: null,
+                },
+                g2: { grid: "dense" },
+                lg: {
+                    position: "upperright",
+                    boxed: false,
+                    entries: [
+                        {
+                            swatch: "line",
+                            label: "a",
+                            style: { lineColor: "red" },
+                        },
+                        { swatch: "marker", style: { markerStyle: "square" } },
+                        { style: { filled: true, fillColor: "red" } },
+                    ],
+                },
+            }),
+        ).eqls([]);
+        expect(
+            problems({
+                g: { grid: [1], size: "small" },
+                lg: {
+                    entries: [
+                        "a",
+                        { color: "red", style: { styleNumber: 2 } },
+                        { style: "red" },
+                    ],
+                },
+                lg2: { entries: { label: "a" } },
+            }),
+        ).eqls([
+            "expect: renders g: grid is not a text or two numbers",
+            'expect: renders g: unknown field "size"',
+            "expect: renders lg: entries entry 1 is not a mapping",
+            'expect: renders lg: entries entry 2: unknown field "color"',
+            'expect: renders lg: entries entry 2: unknown style field "styleNumber"',
+            "expect: renders lg: entries entry 3: style is not a mapping",
+            "expect: renders lg2: entries is not a list",
+        ]);
+    });
+
+    it("refuses a navigate step with no name, or not to four finite numbers", () => {
+        const navigate = (step: Record<string, unknown>) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: "navigate", ...step, expect: {} }],
+            });
+        expect(navigate({ name: "g", to: [-5, 15, -8, 12] })).eqls([]);
+        expect(navigate({ to: [-5, 15, -8, 12] })).eqls([
+            "step 1 (navigate) has no name",
+        ]);
+        for (const to of [
+            undefined,
+            [-5, 15, -8],
+            [-5, 15, -8, "12"],
+            "-5 15 -8 12",
+            // A renderer sends the bounds a reader sees, never NaN or
+            // infinite ones.
+            [-Infinity, 15, -8, 12],
+            [-5, 15, NaN, 12],
+        ]) {
+            expect(navigate({ name: "g", to })).eqls([
+                "step 1 (navigate): to is not four finite numbers, [xMin, xMax, yMin, yMax]",
+            ]);
+        }
     });
 
     it("reads every file of cases, and every case is well formed and names known ids", () => {

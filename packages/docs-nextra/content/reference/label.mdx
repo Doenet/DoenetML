@@ -66,6 +66,13 @@ unlabeled.
 <p><c>label</c> = $pointA.label</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: point] label = A"
+    renders:
+        pointA: { label: A }
+```
+
 
 
 Any graphical component (such as a `<point>{:dn}`, `<line>{:dn}`, or `<curve>{:dn}`) will 
@@ -90,6 +97,11 @@ accept a `<label>{:dn}` component as a child.
   <label>Move point A to <m>(0,0)</m></label>
   <award><when>$A = (0,0)</when></award>
 </answer>     
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, label] [answer]"
 ```
 
 
@@ -130,6 +142,11 @@ A checkbox is rendered by the `<booleanInput>{:dn}` component. The `<booleanInpu
 </updateValue>
 ```
 
+```yaml expect
+expect:
+    shows: "n = 1 Add 1 to n"
+```
+
 
 
 The `<updateValue>{:dn}` component, when triggered based on a button click 
@@ -150,6 +167,11 @@ interaction, can take a `<label>{:dn}` child.
     <label>Add point</label>
 </callAction>
 <graph name="g" size="small"><shortDescription>graph where a point will be added</shortDescription></graph>      
+```
+
+```yaml expect
+expect:
+    shows: "Add point [graph:]"
 ```
 
 
@@ -183,6 +205,11 @@ can take a `<label>{:dn}` child.
   <shortDescription>graph with a point whose style and position can be changed</shortDescription>
   <point name="A" coords="(4,4)" styleNumber="3"/>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "Change point color and position [graph: point]"
 ```
 
 
@@ -242,12 +269,24 @@ order in which they are defined within the graph.
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "Enter the coordinates of the point shown in the graph below. Check student's answer: ＿ [answer] [graph: point, textInput]"
+steps:
+    - do: typeText
+      name: input
+      value: (3,4)
+      expect:
+          shows: "Enter the coordinates of the point shown in the graph below. Check student's answer: ( 3, 4 ) [answer] [graph: point, textInput]"
+```
 
 
-Although a `<mathInput/>{:dn}` cannot be placed on a `<graph>{:dn}`, a `<textInput/>{:dn}` can be 
-placed on a graph to gather basic numerical or algebraic responses. These responses can then be 
-redefined as a `<math>{:dn}` for use in an `<award>{:dn}`. The `<textInput/>{:dn}` on the graph 
-can take a `<label>{:dn}` child to prompt the desired input.
+
+An input placed on a `<graph>{:dn}`, such as this `<textInput/>{:dn}`, can take a `<label>{:dn}` 
+child to prompt the desired input. What is typed into a `<textInput/>{:dn}` is text, so here it 
+is made a `<math>{:dn}` for use in an `<award>{:dn}`. A `<mathInput/>{:dn}` can be placed on a 
+graph too, with its label, and what is typed into it is math already (see
+[an example on the `<graph>{:dn}` page](graph#example-components-that-can-be-placed-on-a-graphdn)).
 
 
 
@@ -260,6 +299,11 @@ can take a `<label>{:dn}` child to prompt the desired input.
 <p><label for="$response">Enter your full name</label></p>
 
 <p><textInput name="response"><shortDescription>Full name response</shortDescription></textInput></p>
+```
+
+```yaml expect
+expect:
+    shows: "Enter your full name []"
 ```
 
 
@@ -332,6 +376,11 @@ components are defined within the `<graph>{:dn}`.
 <p><c>draggable</c> = $label1.draggable</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: label, label] draggable = true"
+```
+
 
 
 The `draggable` attribute determines whether the `<label>{:dn}` can be dragged 
@@ -377,6 +426,11 @@ and `<circle>{:dn}`), not just on a stand-alone `<label>{:dn}`.
 <p><c>text</c> = $label1.text</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: label] text = A pretty label"
+```
+
 
 
 The `text` property returns the text value of the named `<label>{:dn}`.
@@ -396,6 +450,11 @@ The `text` property returns the text value of the named `<label>{:dn}`.
 <p><c>latex</c> = $label1.latex</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: label] latex = \\frac{3}{4}"
+```
+
 
 
 The `latex` property returns the latex code for rendering the named `<label>{:dn}`.
@@ -413,6 +472,11 @@ The `latex` property returns the latex code for rendering the named `<label>{:dn
   <label anchor="(2,5)" name="label1"><math simplify>15/3</math></label>
 </graph>    
 <p><c>value</c> = $label1.value</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: label] value = 5"
 ```
 
 
