@@ -5,8 +5,8 @@
  * differences (`lock/known.json`) default to the issue named here.
  *
  * Streams: V page layout and text, H inputs and answers, P graph layout and
- * interaction, G graph objects, W renderers the prototype lacks, K keyboard
- * and UI strings, Z accessibility.
+ * interaction, G graph objects, W renderers the prototype lacks, Y tables
+ * and layout containers, K keyboard and UI strings, Z accessibility.
  */
 
 const TABLE = [
@@ -98,6 +98,12 @@ const TABLE = [
         ],
     ],
     ["W", 3349, ["matchTask", "cardSort"]],
+    // Y has no umbrella issue yet: the general look issue until it does
+    [
+        "Y",
+        3960,
+        ["tabular", "table", "row", "cell", "sideBySide", "sbsGroup", "stack"],
+    ],
     ["V", 3350, ["hint", "footnote", "ref"]],
     ["V", 3998, ["_error", "_missing"]],
 ];

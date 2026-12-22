@@ -92,10 +92,6 @@ import {
     Chart,
     OrbitalDiagramInput,
 } from "./doenet";
-export {
-    PRETEXT_TEXT_MODE_COMPONENTS,
-    PRETEXT_GRAPH_MODE_COMPONENTS,
-} from "@doenet/doenetml-to-pretext/pretext-xml";
 
 export type CommonProps = {
     monitorVisibility?: boolean;
@@ -417,8 +413,9 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     _pretzelResponse: { component: PretzelResponse },
     // parsons viewer group
     parsons: { component: Parsons },
-    // A block is drawn by its problem, in the column it sits in.
-    block: PassThroughWithoutTagConverter,
+    // A block is drawn by its problem, in the column it sits in: a span of
+    // its content, as the current viewer's `containerInline`.
+    block: passThroughWithRenamedTag("span"),
     anyOrder: PassThroughWithoutTagConverter,
     // structure viewer group
     paginator: { component: Paginator, passthroughChildren: true },

@@ -29,6 +29,7 @@ export const NumberInput: BasicComponent<NumberInputData> = ({
     return (
         <CommitField
             className="text-input number-input"
+            bare
             htmlId={htmlId}
             labelProps={labelProps}
             current={Number.isNaN(value) ? "" : String(value)}

@@ -32,72 +32,63 @@ describe("Prototype accessibility mathInputAriaLabelledby Tests", () => {
         cy.injectAxe();
     });
 
-    knownFailure(
-        "#2927",
-        "the MathQuill textarea is labelled by its own label only",
-        "textarea aria-labelledby includes internal label without duplicates",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("textarea aria-labelledby includes internal label without duplicates", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
         <p name="p1">
             <mathInput name="mi1" prefill="x^2">
                 <label>Enter expression:</label>
             </mathInput>
         </p>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#p1").should("be.visible");
+        cy.get("#p1").should("be.visible");
 
-            // Find the textarea within the mathInput
-            cy.get("#mi1").within(() => {
-                cy.get("textarea")
-                    .should("exist")
-                    .then(($textarea) => {
-                        const ariaLabelledBy =
-                            $textarea.attr("aria-labelledby");
+        // Find the textarea within the mathInput
+        cy.get("#mi1").within(() => {
+            cy.get("textarea")
+                .should("exist")
+                .then(($textarea) => {
+                    const ariaLabelledBy = $textarea.attr("aria-labelledby");
 
-                        // The aria-labelledby should be set and contain multiple IDs
-                        expect(ariaLabelledBy).to.exist;
-                        const ids = ariaLabelledBy.split(" ");
-                        expect(ids.length).to.be.greaterThan(1);
+                    // The aria-labelledby should be set and contain multiple IDs
+                    expect(ariaLabelledBy).to.exist;
+                    const ids = ariaLabelledBy.split(" ");
+                    expect(ids.length).to.be.greaterThan(1);
 
-                        // Check for duplicates
-                        const uniqueIds = new Set(ids);
-                        expect(uniqueIds.size).to.equal(
-                            ids.length,
-                            "aria-labelledby should not contain duplicate IDs",
+                    // Check for duplicates
+                    const uniqueIds = new Set(ids);
+                    expect(uniqueIds.size).to.equal(
+                        ids.length,
+                        "aria-labelledby should not contain duplicate IDs",
+                    );
+
+                    // First ID should be the internal label
+                    expect(ids[0]).to.equal("mi1-input-label");
+
+                    // Verify the first and last IDs correspond to actual elements
+                    cy.document().then((doc) => {
+                        const labelEl = doc.getElementById(ids[0]);
+                        expect(labelEl).to.exist;
+                        expect(labelEl.tagName.toLowerCase()).to.equal("label");
+
+                        const mathspeakEl = doc.getElementById(
+                            ids[ids.length - 1],
                         );
-
-                        // First ID should be the internal label
-                        expect(ids[0]).to.equal("mi1-input-label");
-
-                        // Verify the first and last IDs correspond to actual elements
-                        cy.document().then((doc) => {
-                            const labelEl = doc.getElementById(ids[0]);
-                            expect(labelEl).to.exist;
-                            expect(labelEl.tagName.toLowerCase()).to.equal(
-                                "label",
-                            );
-
-                            const mathspeakEl = doc.getElementById(
-                                ids[ids.length - 1],
-                            );
-                            expect(mathspeakEl).to.exist;
-                            expect(
-                                mathspeakEl.classList.contains("mq-mathspeak"),
-                            ).to.be.true;
-                        });
+                        expect(mathspeakEl).to.exist;
+                        expect(mathspeakEl.classList.contains("mq-mathspeak"))
+                            .to.be.true;
                     });
-            });
-        },
-    );
+                });
+        });
+    });
 
     knownFailure(
         "#2927",

@@ -189,6 +189,26 @@ spec! {
         diagnostics["doenet-e0093"]
     }
 
+    case "a one-pick select stands for the component it picks in a branch" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><select name="x"><option><number>1</number></option><option><number>1</number></option></select></case>
+                    <else><number name="x">2</number></else>
+                  </conditionalContent>
+                  <number name="m">$cc.x</number>"#;
+        expect { "m.value" = 1 }
+    }
+
+    case "a one-pick select of a text and one of a number differ" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><select name="x"><option><text>a</text></option></select></case>
+                    <else><select name="x"><option><number>1</number></option></select></else>
+                  </conditionalContent>
+                  <p>$cc.x</p>"#;
+        diagnostics["doenet-e0094"]
+    }
+
     case "a group of one component stands for it in a branch" {
         doenet r#"<boolean name="b">true</boolean>
                   <conditionalContent name="cc">
