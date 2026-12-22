@@ -6192,12 +6192,14 @@ expectedFailures:
             - "after step 5 (reload): shows"
     cells:
         ref: "#3015"
-        reason: "an extend or copy of an answer is refused"
+        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<answer extend=\"$a1\" name=\"a2\" />'
-            - 'unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />'
-            - 'after step 1 (typeMath): Error: "a2.mi" does not resolve: notFound'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />"'
+            - 'after step 2 (submit): shows'
+            - 'after step 2 (submit): unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />"'
+            - 'after step 3 (typeMath): Error: "a3.mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -6239,11 +6241,10 @@ expectedFailures:
             - "after step 2 (submit): shows"
     cells:
         ref: "#3015"
-        reason: "an extend or copy of an answer is refused"
+        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<answer name=\"e3\" extend=\"$ans\"><label>'
-            - 'unexpected error cells-banned at "<answer name=\"c\" copy=\"$ans\"><textInput'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "<answer name=\"c\" copy=\"$ans\"><textInput name=\"ti\"/><'
             - 'after step 1 (typeText): Error: "c.ti" does not resolve: notFound'
 ```
 

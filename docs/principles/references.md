@@ -1560,13 +1560,6 @@ expect:
 name: an appearance attribute on an answer's extend is allowed
 doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" showCorrectness="false"/>
 expect: { shows: "[answer] [answer]" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of an answer is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<answer extend=\"$a\" showCorrectness='
 ```
 
 ```yaml case

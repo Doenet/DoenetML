@@ -10,9 +10,5 @@
     "reference/choice.mdx#982a57dbc9": {
         "ref": "#2993",
         "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/choice.mdx#a5d49e27b4": {
-        "ref": "#3755",
-        "reason": "cells-unknown-prop: component 'c1' has no prop 'submitted'"
     }
 }
