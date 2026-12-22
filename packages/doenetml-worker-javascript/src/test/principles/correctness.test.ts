@@ -582,6 +582,7 @@ describe("how an input is presented", () => {
             correctness: "none",
             expanded: false,
             width: "300px",
+            shortDescription: undefined,
         });
         expect(described(d, 3)).toMatchObject({ minWidth: "120px" });
         expect(described(d, 4)).toMatchObject({ minWidth: "0px" });
@@ -621,11 +622,13 @@ describe("how an input is presented", () => {
             expanded: true,
             width: undefined,
             height: undefined,
+            shortDescription: undefined,
         });
         expect(described(d, 2)).toStrictEqual({
             kind: "mathInput",
             correctness: "none",
             minWidth: undefined,
+            shortDescription: undefined,
         });
     });
 

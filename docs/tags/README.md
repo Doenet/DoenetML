@@ -149,8 +149,8 @@ bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xT
 `yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
 `yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
 `navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,
-`displayMode`, `horizontalAlign` and `description` (below); a graph drawn in a graph, by its `kind`
-alone. A
+`displayMode`, `horizontalAlign`, `description`, `shortDescription` and `decorative` (below); a
+graph drawn in a graph, by its `kind` alone. A
 `navigate` step pans or zooms a graph to new bounds, `to: [xMin, xMax, yMin, yMax]`; one the core
 refuses (`fixAxes`, `fixed`) leaves the bounds as they were. A `drag` step takes
 a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
@@ -227,6 +227,22 @@ renders:
     i: { description: A long description }
 ```
 
+What an image, a video, a graph, a chart, an input and an answer (its first input) are named by,
+their accessible name, is their `shortDescription`: the text of the `<shortDescription>` they are
+drawn with, its spaces collapsed and trimmed as a browser reads an accessible name, `""` with
+none. One a core doesn't send at all fails a check as not sent (`shortDescription is not sent,
+expected "A"`), apart from one sent empty. A graph's, an image's and a chart's `decorative` says
+whether it is drawn as decoration, `false` when a core doesn't send it. A `<matrixInput>`'s and a
+`<fractionInput>`'s `boxesNamed` says whether each of its boxes is sent a name of its own, none
+blank and no two the same; their words aren't compared
+(`src/test/principles/descriptions.ts`):
+
+```yaml
+renders:
+    g: { shortDescription: A parabola, decorative: false }
+    mx: { boxesNamed: true }
+```
+
 An input's description also says how it is presented, each size as the CSS length its renderer
 draws it at: a `<textInput>`'s `expanded`, its `width` and, when it is expanded, its `height`
 (`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`). A size a core doesn't send fails the
@@ -242,8 +258,8 @@ A `<sideBySide>` is described by its layout, as percentages of the width: `width
 panel) and `margins` (the margin before and after each panel), `valigns` (`top`, `middle` or
 `bottom`, one per panel) and `gapWidth`, the space left between the panels. An `<image>` and a
 `<video>` are described by the CSS length they are drawn at, `width` (`425px`), their `source`
-(`null` with none), a video's `youtube`, and their `shortDescription`
-(`src/test/principles/layout.ts`):
+(`null` with none) and a video's `youtube` (`src/test/principles/layout.ts`), and by their
+`shortDescription` (above):
 
 ```yaml
 renders:
@@ -312,15 +328,15 @@ source.
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
   input and a math input are presented, a list item's marker, what a division, a solution and a
-  hint draw around their content, the description a component is drawn with, a side by side's
-  layout, an image's and a video's size, source and short description, and a `<graph>` itself
+  hint draw around their content, the description a component is drawn with and what it is named
+  by, a side by side's layout, an image's and a video's size and source, and a `<graph>` itself
   (its `description` among its fields). In a graph, what is rendered is checked, through
   `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a
   `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a
   `<polyline>` and a `<legend>`: another graphical object (a curve, a function, an angle, a
   `<label>` placed in a graph) has no description yet, a graph drawn in a graph is described by its
-  kind alone, and an off-graph indicator isn't described. A graph's tick scale factors, its
-  controls (`addControls`) and its `shortDescription` aren't described. Grading isn't
+  kind alone, and an off-graph indicator isn't described. A graph's tick scale factors and its
+  controls (`addControls`) aren't described. Grading isn't
   checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
   (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a

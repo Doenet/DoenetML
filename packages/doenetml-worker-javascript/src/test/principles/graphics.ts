@@ -18,7 +18,8 @@
  * (with a triangle, a rectangle and a regular polygon, each its own kind),
  * a polyline and a legend have descriptions so far, and so has a graph
  * itself (`describeGraph`, with its `description`, which `runCase` reads
- * with `./descriptions.ts`), drawn outside a graph; a graph drawn in a graph
+ * with `./descriptions.ts`, and its `shortDescription` and `decorative`),
+ * drawn outside a graph; a graph drawn in a graph
  * is described by its kind. Every other element drawn in a graph is
  * described by its kind alone (`kindOf`).
  */
@@ -30,6 +31,7 @@ import {
     type CheckWork,
     type CorrectnessDescription,
 } from "./correctness";
+import { describeShortDescription } from "./descriptions";
 import type {
     HeadlessFlatDast,
     HeadlessFlatDastContent,
@@ -236,6 +238,11 @@ export type GraphDescription = {
     /** The text of the `<description>` it is drawn with, `""` when it has
      * none (`./descriptions.ts`). */
     description?: string;
+    /** What it is named by, the text of its `<shortDescription>`, `""`
+     * with none, `undefined` when not sent; and whether it is drawn as
+     * decoration, `false` when not sent (`./descriptions.ts`). */
+    shortDescription?: string;
+    decorative?: boolean;
 };
 
 /** The style of a legend entry's swatch, as sent: a line's stroke, a
@@ -421,6 +428,8 @@ export const GRAPH_FIELDS = new Set([
     "displayMode",
     "horizontalAlign",
     "description",
+    "shortDescription",
+    "decorative",
 ]);
 
 /** The fields a `renders` check may name for a legend, for each of its
@@ -888,6 +897,7 @@ export function describeGraph(
         displayMode: lowercase(props.displayMode, undefined),
         horizontalAlign: lowercase(props.horizontalAlign, undefined),
         description,
+        ...describeShortDescription("graph", props),
     };
 }
 

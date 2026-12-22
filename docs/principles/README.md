@@ -665,6 +665,7 @@ An `expect` has any of:
       a field: check `$g.size` with a reference check.
     - `aspectRatio`: its width over its height, a number, `null` for one that isn't.
     - `displayMode` (`block` or `inline`), `horizontalAlign` (`center`, `left` or `right`).
+    - `description`, `shortDescription` and `decorative`, below.
 
   A graph drawn in a graph is drawn in its parent's board, with its parent's bounds: it is
   described by its `kind` alone, and a check of another field fails, saying so; what is drawn in
@@ -715,6 +716,14 @@ An `expect` has any of:
     - An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's)
       `description`, the text of the `<description>` it is drawn with (`descriptions.ts`); an input or
       an answer with none has no such field.
+    - What the same components are named by, their accessible name (`descriptions.ts`):
+      `shortDescription`, the text of the `<shortDescription>` they are drawn with (an answer's, its
+      first input's), its spaces collapsed and trimmed as a browser reads an accessible name, `""`
+      with none; one a core doesn't send at all fails a check as not sent, apart from one sent
+      empty. A graph's, an image's and a chart's `decorative`, whether it is drawn as decoration,
+      `false` when not sent. A `<matrixInput>`'s and a `<fractionInput>`'s `boxesNamed`, whether
+      each of its boxes is sent a name of its own (none blank, no two the same; the words aren't
+      compared).
     - A list item's (`kind: li`) `marker`, the text before it: `1.`, `b.`, `ii.` in an `<ol>`, by
       its style and its place among the items drawn; `•`, `◦`, `▪` in a `<ul>` (`listItems.ts`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
