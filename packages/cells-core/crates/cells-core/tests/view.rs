@@ -1644,6 +1644,38 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
     );
 }
 
+/// A spreadsheet sends how tall it is (40px and 23px a row unless a height
+/// is written), how many rows and columns stay put as it scrolls, and which
+/// cells are fixed, as the current core's `Spreadsheet.js` does.
+#[test]
+fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="3" minNumColumns="2" fixedRowsTop="1.6" fixedColumnsLeft="-2">
+  <row><cell fixed>a</cell><cell>b</cell></row>
+</spreadsheet>
+<spreadsheet name="t" height="200px" />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["height"],
+        serde_json::json!({ "size": 40.0 + 23.0 * 3.0, "isAbsolute": true })
+    );
+    assert_eq!(s["fixedRowsTop"], serde_json::json!(2));
+    assert_eq!(s["fixedColumnsLeft"], serde_json::json!(0));
+    assert_eq!(
+        s["cellsFixed"],
+        serde_json::json!([[true, false], [false, false], [false, false],])
+    );
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(
+        t["height"],
+        serde_json::json!({ "size": 200.0, "isAbsolute": true })
+    );
+    assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
+}
+
 /// Each error box names the diagnostic it shows, by its place in the
 /// document's diagnostics, so the core API can give it that diagnostic's
 /// position: two boxes that say the same name different diagnostics.
