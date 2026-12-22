@@ -38,6 +38,8 @@ component! {
         probability: by_planner,
         // Attributes read back as the current core shows them (ADR 0124).
         r#type: echo_choice(&["uniform", "discreteuniform=discreteUniform", "gaussian", "lognormal=logNormal", "normalmixture=normalMixture", "hypergeometric", "binomial", "poisson"]),
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [numbers, values],
@@ -89,7 +91,7 @@ fn resample(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate:
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let n = draw_count("numSamples", attrs.numSamples)?;
-    plan_random_sampler!(ctx, attrs, n, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
+    plan_random_sampler!(ctx, attrs, n, None, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
 }
 
 #[cfg(test)]

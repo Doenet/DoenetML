@@ -33,6 +33,7 @@ import { suffixedId } from "../utils";
 import { useDescription } from "./_description";
 import { ChoiceOptionContext } from "../../utils/choice-option-context";
 import { useT, type Translator } from "../../i18n";
+import { useInMathSlot, useMathSlotEditing } from "./_math-slots";
 
 type ChoiceInputData = {
     props: {
@@ -502,12 +503,20 @@ function InlineChoiceInput({
         (disabled ? " custom-select-disabled" : "") +
         ` custom-select-${validationState}`;
     const checkWork = useDelegatedCheckWork(htmlId);
+    // Written in an expression, it sits in a math slot, as in
+    // `DoenetViewer`: its label is kept out of sight, as a visible label
+    // among the symbols would read as part of the math, yet it still names
+    // the control. While the reader uses it, the expression is typeset in
+    // step with it. Outside a slot these are no-ops.
+    const inMathSlot = useInMathSlot();
+    const slotEditing = useMathSlotEditing();
 
     const labelComponent = label ? (
         <label
             id={labelId}
             htmlFor={inputId}
-            style={{ marginInlineEnd: "4px" }}
+            className={inMathSlot ? "visually-hidden" : undefined}
+            style={inMathSlot ? undefined : { marginInlineEnd: "4px" }}
         >
             {label}
         </label>
@@ -520,6 +529,16 @@ function InlineChoiceInput({
         <span
             style={{ display: "inline" }}
             id={suffixedId(htmlId, "-container")}
+            onFocus={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    slotEditing.setEditing(true);
+                }
+            }}
+            onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    slotEditing.setEditing(false);
+                }
+            }}
         >
             {labelComponent}
             <span
@@ -604,6 +623,8 @@ function InlineChoiceInput({
                                         ]
                                       : [];
                                 onSelect(chosen.map((option) => option.value));
+                                // A new selection is a new width.
+                                slotEditing.resized();
                             }}
                         />
                     </div>

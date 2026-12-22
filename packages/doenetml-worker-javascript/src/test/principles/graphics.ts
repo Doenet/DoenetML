@@ -18,10 +18,12 @@
  * (with a triangle, a rectangle and a regular polygon, each its own kind),
  * a polyline and a legend have descriptions so far, and so has a graph
  * itself (`describeGraph`, with its `description`, which `runCase` reads
- * with `./descriptions.ts`), drawn outside a graph; a graph drawn in a graph
+ * with `./descriptions.ts`, and its `shortDescription` and `decorative`),
+ * drawn outside a graph; a graph drawn in a graph
  * is described by its kind. Every other element drawn in a graph is
  * described by its kind alone (`kindOf`).
  */
+import me from "math-expressions";
 import {
     CHECK_WORK_FIELDS,
     CORRECTNESS_FIELDS,
@@ -30,6 +32,8 @@ import {
     type CheckWork,
     type CorrectnessDescription,
 } from "./correctness";
+import { describeShortDescription } from "./descriptions";
+import { showsMatch } from "./shows";
 import type {
     HeadlessFlatDast,
     HeadlessFlatDastContent,
@@ -191,6 +195,22 @@ export type PolylineDescription = LineLikeCommon & {
     verticesMovable: boolean[];
 };
 
+/** What is placed in a graph at an anchor: a text, a math, a number, a
+ * label, an input, a button or an image. */
+export type AnchoredDescription = {
+    kind: string;
+    /** Where it is anchored, `null` for a coordinate that is not a number,
+     * or for an anchor that is not a point. */
+    anchor: (number | null)[] | null;
+    /** Which side of the anchor it is drawn on, in lowercase (`center` by
+     * default). */
+    positionFromAnchor: string;
+    /** What it shows, as `shows` writes it. */
+    text: string;
+    /** Whether a reader can drag it. */
+    movable: boolean;
+};
+
 /** What a graph itself draws: its bounds, axes, grid, border, size, and
  * whether a reader can pan and zoom it. */
 export type GraphDescription = {
@@ -236,6 +256,11 @@ export type GraphDescription = {
     /** The text of the `<description>` it is drawn with, `""` when it has
      * none (`./descriptions.ts`). */
     description?: string;
+    /** What it is named by, the text of its `<shortDescription>`, `""`
+     * with none, `undefined` when not sent; and whether it is drawn as
+     * decoration, `false` when not sent (`./descriptions.ts`). */
+    shortDescription?: string;
+    decorative?: boolean;
 };
 
 /** The style of a legend entry's swatch, as sent: a line's stroke, a
@@ -287,6 +312,7 @@ export type GraphicalDescription =
     | PolylineDescription
     | GraphDescription
     | LegendDescription
+    | AnchoredDescription
     | KindOnly;
 
 /** The fields a `renders` check may name for a point, and in its
@@ -421,6 +447,8 @@ export const GRAPH_FIELDS = new Set([
     "displayMode",
     "horizontalAlign",
     "description",
+    "shortDescription",
+    "decorative",
 ]);
 
 /** The fields a `renders` check may name for a legend, for each of its
@@ -453,10 +481,14 @@ export const LEGEND_STYLE_FIELDS = new Set(
     Object.values(SWATCH_STYLE_FIELDS).flatMap((fields) => [...fields]),
 );
 
+/** The fields of what is placed at an anchor (`AnchoredDescription`). */
+const ANCHORED_FIELDS = ["anchor", "positionFromAnchor", "text", "movable"];
+
 /** The fields a `renders` check may name, of any description, and in a
  * `style`: what a check names is compared with the description of what is
  * drawn, which says which of them it has. */
 export const RENDERS_FIELDS = new Set([
+    ...ANCHORED_FIELDS,
     ...CORRECTNESS_FIELDS,
     ...PRESENTATION_FIELDS,
     ...POINT_FIELDS,
@@ -478,6 +510,7 @@ export const RENDERS_STYLE_FIELDS = new Set([
 export { CHECK_WORK_FIELDS };
 /** The fields that are the coordinates of one point, a list of numbers. */
 export const COORDINATE_FIELDS = new Set([
+    "anchor",
     "coords",
     "tail",
     "head",
@@ -888,6 +921,7 @@ export function describeGraph(
         displayMode: lowercase(props.displayMode, undefined),
         horizontalAlign: lowercase(props.horizontalAlign, undefined),
         description,
+        ...describeShortDescription("graph", props),
     };
 }
 
@@ -991,6 +1025,9 @@ const POLYGON_KINDS = new Set([
  * by its kind (what is drawn in it is described by name). */
 export function describe(
     element: HeadlessFlatDastElement,
+    /** What `element` shows, as `shows` writes it (`./shows.ts`), for one
+     * placed at an anchor. */
+    textOf: () => string = () => "",
 ): GraphicalDescription {
     const kind = kindOf(element);
     if (kind === "point") return describePoint(propsOf(element));
@@ -1002,7 +1039,51 @@ export function describe(
     if (POLYGON_KINDS.has(kind)) return describePolygon(kind, propsOf(element));
     if (kind === "polyline") return describePolyline(propsOf(element));
     if (kind === "legend") return describeLegend(propsOf(element));
+    const anchored = describeAnchored(kind, propsOf(element), textOf);
+    if (anchored) return anchored;
     return { kind };
+}
+
+/** What is placed in a graph at an anchor (a text, a math, a number, a
+ * label, an input, a button, an image), read from the anchor its core sends:
+ * the JavaScript core's `anchor`, a tree, and the cells core's
+ * `numericalAnchor`. `null` for an element sent none. */
+export function describeAnchored(
+    kind: string,
+    props: Record<string, any>,
+    textOf: () => string,
+): AnchoredDescription | null {
+    const sent = props.numericalAnchor ?? props.anchor;
+    if (sent === undefined) return null;
+    const anchor = Array.isArray(props.numericalAnchor)
+        ? props.numericalAnchor
+        : Array.isArray(sent) && ["vector", "tuple"].includes(sent[0])
+          ? sent.slice(1).map(numberOf)
+          : null;
+    return {
+        kind,
+        anchor:
+            anchor?.map((c: unknown) =>
+                typeof c === "number" && Number.isFinite(c) ? c : null,
+            ) ?? null,
+        positionFromAnchor: String(
+            props.positionFromAnchor ?? "center",
+        ).toLowerCase(),
+        text: textOf(),
+        // As the renderers draw it (`text.tsx`): held by `fixed`,
+        // `fixLocation` or `draggable`.
+        movable:
+            props.draggable !== false &&
+            props.fixed !== true &&
+            props.fixLocation !== true,
+    };
+}
+
+/** A coordinate sent as a math's tree, as its number. */
+function numberOf(tree: unknown): number | null {
+    if (typeof tree === "number") return tree;
+    const n = me.fromAst(tree as any).evaluate_to_constant();
+    return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
 
 /** Elements in a graph that draw only their children: the JavaScript core's
@@ -1172,6 +1253,14 @@ function sameValue(field: string, want: unknown, got: unknown): boolean {
     if (typeof want === "number" && typeof got === "number") {
         return Math.abs(want - got) <= 1e-9 * Math.max(1, Math.abs(want));
     }
+    // What something at an anchor shows, compared as `shows` is.
+    if (
+        field === "text" &&
+        typeof want === "string" &&
+        typeof got === "string"
+    ) {
+        return showsMatch(want, got, new Map());
+    }
     if (
         typeof want === "string" &&
         typeof got === "string" &&
@@ -1223,7 +1312,7 @@ function noField(
             return `it is drawn as a toggle button, with its label in it: no labelPosition`;
         }
     }
-    return DESCRIBED[got.kind] || showsCorrectness
+    return DESCRIBED[got.kind] || showsCorrectness || "anchor" in fields
         ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
         : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`;
 }

@@ -21,6 +21,11 @@ component that renders the minimum value in a list of numbers separated by space
 <min>0 2.5 1 4.1 3</min>
 ```
 
+```yaml expect
+expect:
+    shows: "0"
+```
+
 
 
 `<min>{:dn}` renders the minimum value in a list of numbers separated by spaces.
@@ -38,6 +43,11 @@ component that renders the minimum value in a list of numbers separated by space
 </list>
 
 <p>Min = <min>$numList</min></p> 
+```
+
+```yaml expect
+expect:
+    shows: "1.2, 9.9, 17.3 Min = 1.2"
 ```
 
 

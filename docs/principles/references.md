@@ -442,14 +442,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type: an error box"
+        reason: "a <repeatForSequence extend> of one whose length an input sets shows nothing as the length grows from 0; the extend of the <p> follows"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
             - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
 ```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
@@ -1702,20 +1698,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type: an error box"
+        reason: "a <repeat for> over a sequence whose count an input sets shows nothing at a count of one, nor do its extends"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
-            - 'after step 5 (typeMath): shows'
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p1\" />"'
 ```
 
 ```yaml case
@@ -1738,22 +1723,6 @@ steps:
               - { ref: "$c1[2].P", value: "(-2,2)" }
               - { ref: "$c2[1].P", value: "(1,-1)" }
     - { do: typeMath, name: count, value: "0", expect: { shows: "[graph:] [0] [graph:]" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a repeat of points (what a reader drags) is refused: a rebuild would give them state of their own"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"c1\" extend=\"$r1\" />"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"c2\" extend=\"$r2\" />"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): $c1[2].P is [null], expected "(-2,2)"'
-            - 'after step 1 (typeMath): $c2[1].P is [null], expected "(1,-1)"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat name=\"c1\" extend=\"$r1\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat name=\"c2\" extend=\"$r2\" />"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat name=\"c1\" extend=\"$r1\" />"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat name=\"c2\" extend=\"$r2\" />"'
 ```
 
 ```yaml case
@@ -1910,17 +1879,6 @@ steps:
       name: mi
       value: "30"
       expect: { shows: "x, x, 30 x, x, 30 [30]" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type, and $q.r[3] cells-unknown-prop: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<p name=\"q\" extend=\"$p\" />"'
-            - 'after the load: unexpected error cells-unknown-prop at "$q.r[3]"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p name=\"q\"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$q.r[3]"'
 ```
 
 ---
@@ -2434,18 +2392,6 @@ steps:
           references:
               - { ref: "$d1.r[1].ans.creditAchieved", value: 1 }
               - { ref: "$d2.r[1].ans.creditAchieved", value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a container holding a <repeatForSequence> is refused (cells-uncopyable-type), so d2.n names nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
-            - "after step 2 (submit): $d2.r[1].ans.creditAchieved is"
-            - 'after step 2 (submit): unexpected error cells-uncopyable-type at "<div name=\"d2\" extend=\"$d1\" />"'
-            - 'after step 3 (typeMath): Error: "d2.n" does not resolve'
 ```
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value

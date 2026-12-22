@@ -92,7 +92,7 @@ export const dastThunks = {
                 await worker.setSource({ source, dast: newDast });
             } catch (e) {
                 console.error("Error when setting source in Core.", e);
-                failLoad(dispatch, instance, generation);
+                failLoad(dispatch, instance, generation, e);
             }
         },
     ),

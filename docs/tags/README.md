@@ -87,6 +87,19 @@ case moves between a principle file and a tag spec mechanically. In short:
   steps already change something has its control. The control is named `free` where the case
   adds one for no other reason.
 
+- **Accessibility diagnostics only where asked.** A case's `diagnostics` leave out the `doenet-a…`
+  diagnostics. A case that checks them writes `accessibility`, a list of `{ level, marks }`: the
+  level the cores give (`1` for a component with no name, DIAGNOSTICS-1.3; `2` for an advisory),
+  and the opening tag's name it marks (`<graph`, `<textInput`) or `<shortDescription`. Written, it
+  must list every one the document reports; left out, they aren't checked
+  ([Checks](../principles/README.md#checks)):
+
+  ```yaml
+  expect:
+      accessibility:
+          - { level: 1, marks: "<graph", code: doenet-a0001 }
+  ```
+
 `steps` are a list, each with its own `expect`:
 
 ```yaml
@@ -149,8 +162,8 @@ bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xT
 `yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
 `yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
 `navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,
-`displayMode`, `horizontalAlign` and `description` (below); a graph drawn in a graph, by its `kind`
-alone. A
+`displayMode`, `horizontalAlign`, `description`, `shortDescription` and `decorative` (below); a
+graph drawn in a graph, by its `kind` alone. A
 `navigate` step pans or zooms a graph to new bounds, `to: [xMin, xMax, yMin, yMax]`; one the core
 refuses (`fixAxes`, `fixed`) leaves the bounds as they were. A `drag` step takes
 a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
@@ -229,6 +242,25 @@ renders:
     i: { description: A long description }
 ```
 
+What an image, a video, a graph, a chart, an input and an answer (its first input) are named by,
+their accessible name, is their `shortDescription`: the text of the `<shortDescription>` they are
+drawn with, its spaces collapsed and trimmed as a browser reads an accessible name, `""` with
+none. One a core doesn't send at all fails a check as not sent (`shortDescription is not sent,
+expected "A"`), apart from one sent empty. A graph's, an image's and a chart's `decorative` says
+whether it is drawn as decoration, `false` when a core doesn't send it. A `<matrixInput>`'s and a
+`<fractionInput>`'s `boxesNamed` says whether each of its boxes is sent a name of its own, none
+blank and no two the same; their words aren't compared
+(`src/test/principles/descriptions.ts`):
+
+```yaml
+renders:
+    g: { shortDescription: A parabola, decorative: false }
+    mx: { boxesNamed: true }
+```
+
+A `<slider>` drawn outside a graph is described by what it draws (`value`, `valueShown`, `label`,
+`labelHasLatex`, `ticks`, `width`) and by its `shortDescription`, read as an input's is.
+
 An input's description also says how it is presented, each size as the CSS length its renderer
 draws it at: a `<textInput>`'s `expanded`, its `width` and, when it is expanded, its `height`
 (`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`). A size a core doesn't send fails the
@@ -244,8 +276,8 @@ A `<sideBySide>` is described by its layout, as percentages of the width: `width
 panel) and `margins` (the margin before and after each panel), `valigns` (`top`, `middle` or
 `bottom`, one per panel) and `gapWidth`, the space left between the panels. An `<image>` and a
 `<video>` are described by the CSS length they are drawn at, `width` (`425px`), their `source`
-(`null` with none), a video's `youtube`, and their `shortDescription`
-(`src/test/principles/layout.ts`):
+(`null` with none) and a video's `youtube` (`src/test/principles/layout.ts`), and by their
+`shortDescription` (above):
 
 ```yaml
 renders:
@@ -313,17 +345,18 @@ source.
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text input
-  and a math input are presented, how an input, or the one input in an answer, is labeled, a list
-  item's marker, what a division, a solution and a hint draw around their content, the description
-  a component is drawn with, a side by side's layout, an image's and a video's size, source and
-  short description, and a `<graph>` itself (its `description` among its fields). In a graph, what
-  is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
+  and a math input are presented, how an input, or the one input in an answer, is labeled, what a
+  `<slider>` draws, a list item's marker, what a division, a solution and a hint draw around their
+  content, the description a component is drawn with and what it is named by, a side by side's
+  layout, an image's and a video's size and source, and a `<graph>` itself (its `description`
+  among its fields). In a graph, what is rendered is checked, through `renders`, only for a
+  `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>` and
-  a `<regularPolygon>`), a `<polyline>` and a `<legend>`: another graphical object (a curve, a
-  function, an angle, a `<label>` placed in a graph) has no description yet, a graph drawn in a
+  a `<regularPolygon>`), a `<polyline>`, a `<legend>` and what is placed at an anchor (a text, a
+  math, a number, a label, an input, a button, an image): another graphical object (a curve, a
+  function, an angle) has no description yet, a graph drawn in a
   graph is described by its kind alone, and an off-graph indicator isn't described. A graph's tick
-  scale factors, its controls (`addControls`) and its `shortDescription` aren't described. Grading
-  isn't checked yet.
+  scale factors and its controls (`addControls`) aren't described. Grading isn't checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
   (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
   case checks such a vertex's value, with a reference check, not what it `renders`.
@@ -439,17 +472,15 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a step that focuses an input`: a focus and a blur of an input, which its `focused` reports.
 - `the "submitted" event`: the event a host receives when an answer, a pretzel or a container's
   check work is submitted, with its credit and attempts.
-- `accessibility diagnostics`: the `doenet-a…` diagnostics, which a case leaves out on both cores.
+- `accessibility diagnostics`: the `doenet-a…` diagnostics. A case checks them now with
+  `accessibility` (a component with no name, DIAGNOSTICS-1.3, and math in a short description,
+  `shortDescription.math`); the rows that still name this wait on what no spec states yet, a
+  boxed division's title color that is too faint to read (`<section>`), not on the format.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
 - `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
   only a `<point>` and the other objects it lists.
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
-- `a drag of a drawn <math>`: a drag step for a `<math>` (or other text) drawn in a graph at its
-  anchor, which today drags only a `<point>` and the other objects it lists.
-- `a drag of an input in a graph`: a drag step for an input (a `<textInput>`, a `<booleanInput>`)
-  drawn in a graph at its anchor.
-- `a drag of a button in a graph`: a drag step for an action's button (a `<callAction>`, a
-  `<triggerSet>`) drawn in a graph at its anchor.
+- `a drag by one coordinate`: a move that gives only an `x` or only a `y`, which no renderer sends.
 - `a step that opens a hint`: opening a `<hint>`, as a reader does, which its `open` reports and a
   read-only document still allows.
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
@@ -473,6 +504,10 @@ The features of the case format a row may name, as `open: needs a format feature
   (`documentLocale`), which the case's `flags` can't set.
 - `a load with a host's initial counters`: a load with the counters a hosting page starts the
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
+- `a load with a reader's style overrides`: a load with the style overrides a host gives the
+  document (`styleOverrides`: a reader's palette, or values for a style), which the case's `flags`
+  can't set, and a step that changes them as a reader does (`setStyleOverrides`), which no step
+  does yet.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
 - `a step that types into a spreadsheet cell`: a reader typing into, or clearing, a cell of a

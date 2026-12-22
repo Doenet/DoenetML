@@ -117,7 +117,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("maxIndexAsList", Is(C::Integer)),
     ("mimeType", Is(C::Text)),
     ("minIndexAsList", Is(C::Integer)),
-    ("minWidth", Is(C::Integer)),
+    ("minWidth", Is(C::Text)),
     ("noAutoTitle", Is(C::Boolean)),
     ("numAwardsCredited", Is(C::Integer)),
     ("numDiscretizationPoints", Is(C::Number)),
@@ -846,6 +846,7 @@ impl ComponentType {
             Choice => &[
                 ("selected", Is(Boolean)),
                 ("selectedRank", Is(Integer)),
+                ("submittedRank", Is(Integer)),
                 ("submitted", Is(Boolean)),
                 // Its feedbacks, while submitted (#2993).
                 ("feedbacks", Is(Text)),

@@ -154,13 +154,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3868"
-        reason: 'an extend of a <p> holding a repeat is refused (cells-uncopyable-type)'
+        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128)"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\"/>"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
 ```
 
 ```yaml case
@@ -180,7 +183,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a bare reference to a repeat whose iterations draw is refused (cells-unsupported): rebuilt, it would draw again"
+        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128); an extend of an extend of what holds it is cells-uncopyable-type"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "$r"'
@@ -647,11 +650,11 @@ expect:
         - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
 expectedFailures:
     cells:
-        ref: "#3004"
-        reason: "any numToSelect from a reference is refused, at the whole tag"
+        ref: "#3163"
+        reason: "the error marks the whole <selectRandomNumbers>, not numToSelect=\"$n\""
         fails:
             - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: unexpected error cells-banned at "<selectRandomNumbers numToSelect=\"$n\"/>"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers numToSelect=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -663,17 +666,6 @@ doenetML: |
     <p><boolean>$s.numItems = $n</boolean></p>
 variants: [1, 2, 3]
 expect: { shows: "«n» «s» true" }
-expectedFailures:
-    cells:
-        ref: "#3012"
-        reason: "a numToSelect read from another selection is refused (cells-banned): an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
 ```
 
 ```yaml case
@@ -698,13 +690,13 @@ expectedFailures:
             - 'after the load: no error at "numToSelect=\"$n\""'
     cells:
         ref: "#3896"
-        reason: "one error per selection, at the whole tag"
+        reason: "one error per selection, at the whole tag; a length with no to that is no number is unsupported"
         fails:
             - 'after the load: no error at "length=\"$m\""'
             - 'after the load: no error at "numToSelect=\"$n\""'
             - 'after the load: no error at "to=\"$m\""'
-            - 'after the load: unexpected error cells-banned at "<selectFromSequence withReplacement length='
-            - 'after the load: unexpected error cells-banned at "<selectPrimeNumbers to='
+            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence withReplacement length=\"$m\" numToSelect=\"$n\"/>"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectPrimeNumbers to=\"$m\" numToSelect=\"$n\"/>"'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader
@@ -796,27 +788,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: reload, expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a repeat whose iterations draw is refused (cells-unsupported): rebuilt, it would draw again"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$r"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 5 (typeMath): shows'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 6 (typeMath): shows'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 7 (reload): shows'
-            - 'after step 7 (reload): unexpected error cells-unsupported at "$r"'
 ```
 
 ```yaml case
@@ -835,27 +806,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: reload, expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a repeat whose iterations draw is refused (cells-unsupported): rebuilt, it would draw again"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$r"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 5 (typeMath): shows'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 6 (typeMath): shows'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$r"'
-            - 'after step 7 (reload): shows'
-            - 'after step 7 (reload): unexpected error cells-unsupported at "$r"'
 ```
 
 ```yaml case
@@ -1201,15 +1151,6 @@ doenetML: |
     <p>$s.numItems</p>
 variants: [1, 2]
 expect: { shows: "«s» 5" }
-expectedFailures:
-    cells:
-        ref: "#3012"
-        reason: "a numToSelect read from a math is refused (cells-banned): an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectPrimeNumbers'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectPrimeNumbers'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
