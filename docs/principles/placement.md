@@ -355,8 +355,8 @@ component written there is a default, and its name is an attribute of the module
 
 **Related.** PLACEMENT-1.2, PLACEMENT-1.4, COPIES-1.12, REFERENCES-1.9, NAMES-1.5, ATTRIBUTES-1.1.
 
-**Status.** Known violations: #2013 (a declared boolean written with no value is `false`, and an
-empty number is `NaN`, with no diagnostic), #4214 (the cells core: an empty number is an error at
+**Status.** Known violations: #2013 (a declared boolean written with no value or empty is `false`,
+and an empty number is `NaN`, with no diagnostic), #4214 (the cells core: an empty number is an error at
 the whole tag, not a warning at the attribute).
 
 **Cases.**

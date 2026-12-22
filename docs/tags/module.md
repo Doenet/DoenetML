@@ -13,8 +13,8 @@ here:
   is an error (PLACEMENT-1.3, COPIES-1.12);
 - a supplied value replaces the default's whole value and keeps the default's other attributes, a
   reference in a supplied value resolves where the copy is written, a boolean written with no value
-  or empty is true, a number written empty is a warning, and each copy makes its own random choices where `copyWithState` keeps the source's
-  (PLACEMENT-1.3);
+  or empty is true, a number written empty is a warning, and each copy makes its own random choices
+  where `copyWithState` keeps the source's (PLACEMENT-1.3);
 - a module attribute that names itself is an error (NAMES-1.5).
 
 ## Attributes
@@ -27,11 +27,11 @@ writes, and the declared default for the rest; one written in a `<setup>` shows 
 reference, and its source's value for the rest: the default, the value written on the definition,
 or, for a copy of a copy, the earlier copy's. A value given by a reference changes as what it names
 changes. Copies are independent of each other: an input in one copy is not the input in another.
-`$c.n` reads a copy's attribute `n`, and `$c` shows the copy again, as a reference to any group
-does (REFERENCES-1.2, REFERENCES-1.3). A component declared with the name of one of `<module>`'s own
-attributes (`disabled`, `asList`, `isResponse`) is a warning at the declaration: the built-in
-attribute wins, and the declared component keeps its default whatever a copy writes; the warning
-is given whether or not anything writes the name.
+`$c.n` reads a copy's attribute `n`, and `$c` shows the copy again, as a reference to any group does
+(REFERENCES-1.2, REFERENCES-1.3). A component declared with the name of one of `<module>`'s own
+attributes (such as `disabled`, `asList`, `isResponse`) is a warning at the declaration: the
+built-in attribute wins, and the declared component keeps its default whatever a copy writes; the
+warning is given whether or not anything writes the name.
 
 ```yaml case
 name: a copy shows the defaults, or the values it sets
@@ -74,7 +74,7 @@ expect: { shows: "[4 false] {4} {false}" }
 ```
 
 ```yaml case
-name: a declared disabled is a warning, and the module's own disabled wins
+name: a declared disabled is a warning, and keeps its default
 doenetML: <module name="m"><moduleAttributes><boolean name="disabled">true</boolean></moduleAttributes><p>[$disabled]</p></module><module copy="$m" disabled="false"/>
 expect:
     shows: "[true] [true]"
@@ -163,7 +163,9 @@ type (PLACEMENT-1.3, ATTRIBUTES-1.1):
   with no diagnostic, since the module can't know whether its content has a use for one;
 - a `<label>` is the label's text.
 
-What a `<label>`, or another single-valued type, written empty gives is open.
+Any other type that takes one value (a `<math>`, a `<point>`) written empty is read as not written,
+with a warning, as a number is (PLACEMENT-1.3); no case checks one. What a `<label>` written empty
+gives is open: it is text-like, but no decision covers it.
 
 ```yaml case
 name: a boolean is as written, or from a reference
