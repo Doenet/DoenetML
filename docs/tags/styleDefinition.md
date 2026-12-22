@@ -18,7 +18,8 @@ What a style is, and what is drawn in it, is stated elsewhere; a statement here 
   spec.
 
 A result is read through `renders`, which gives the resolved style of what a graph draws (README,
-"Checks of one component").
+"Checks of one component"), and, for a text's color or a style's background, through a reference to
+the property (`textColor`, `backgroundColor`).
 
 ## What a definition changes
 
@@ -55,7 +56,7 @@ expect:
 ```
 
 ```yaml case
-name: each attribute a definition gives what is drawn
+name: each attribute a definition writes is drawn, in both themes
 doenetML: |
     <setup><styleDefinition styleNumber="2" lineColor="green" lineColorDarkMode="yellow" lineWidth="5" lineStyle="dashed" lineOpacity="0.5" markerColor="brown" markerColorDarkMode="orange" markerStyle="diamond" markerSize="8" markerFilled="false" markerOpacity="0.4" fillColor="purple" fillColorDarkMode="pink" fillOpacity="0.6" textColor="teal" textColorDarkMode="cyan"/></setup>
     <graph>
@@ -198,7 +199,6 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: ATTRIBUTES-1.2
 name: a styleNumber written as a reference is an error, and no style changes
 doenetML: |
     <number name="n">2</number>
@@ -449,11 +449,10 @@ expectedFailures:
 
 **Statement.** Every attribute of a definition but `styleNumber` (a color, a size, a width, an
 opacity, a shape) may be written as a reference (ATTRIBUTES-1.2): the style takes the value, and
-when the value changes, everything drawn in the style is redrawn with the new one (#3250). The value
-is judged as the document runs (DIAGNOSTICS-2.8): while it is one the attribute can't take
-(styleDefinition.values), the attribute is read as not written, so the style keeps its own value,
-with an info at the attribute that goes when the value is one it takes (DIAGNOSTICS-2.2,
-DIAGNOSTICS-2.9).
+when the value changes, everything drawn in the style is redrawn with the new one (#3250). A value
+from a reference that can change, while it is one the attribute can't take (styleDefinition.values),
+is an info and is read as not written (DIAGNOSTICS-2.8, Exceptions), so the style keeps its own
+value; the info goes when the value is one the attribute takes (DIAGNOSTICS-2.9).
 
 ```yaml case
 principle: ATTRIBUTES-1.2

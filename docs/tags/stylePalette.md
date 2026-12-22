@@ -29,7 +29,8 @@ A result is read through `renders`, which gives the resolved style of what a gra
 an object draws its color in the light and the dark theme, a marker shape and size, a line width
 and style, opacities and a fill. Every graphical object in the palette's division is drawn in the
 palette's style its style number selects (INHERITANCE-1.11). The `default` palette draws lines and
-markers at opacity 0.7; the others draw them opaque.
+markers at opacity 0.7, but for its style 5 (black), which it draws opaque; the others draw them all
+opaque.
 
 ```yaml case
 name: each built-in palette restyles styles 1 and 2
@@ -119,7 +120,19 @@ expect:
 ```
 
 ```yaml case
-name: a palette's own marker shapes
+name: the default palette draws lines and markers at opacity 0.7, its style 5 opaque
+doenetML: |
+    <graph><point name="P" styleNumber="2">(1,2)</point><point name="Q" styleNumber="5">(3,4)</point><line name="l" styleNumber="6" through="(0,0) (1,1)"/><line name="m" styleNumber="5" through="(0,1) (1,2)"/></graph>
+expect:
+    renders:
+        P: { style: { markerOpacity: 0.7 } }
+        Q: { style: { markerOpacity: 1 } }
+        l: { style: { lineOpacity: 0.7 } }
+        m: { style: { lineOpacity: 1 } }
+```
+
+```yaml case
+name: a palette's styles draw markers in the palette's own shapes
 doenetML: |
     <stylePalette palette="categorical"/>
     <graph><point name="P5" styleNumber="5">(1,1)</point><point name="P6" styleNumber="6">(2,2)</point><point name="P7" styleNumber="7">(3,3)</point></graph>
@@ -132,12 +145,13 @@ expect:
 
 ### stylePalette.name: the name is read without case; an unknown one is an error, an empty one a warning
 
-**Statement.** A palette's name is matched without case (`okabeito`, `OKABEITO`). A name that is no
-palette is an error at `palette` (DIAGNOSTICS-2.8), and `palette=""` a warning (#3250); either way
-the tag is made as if `palette` weren't written, which selects the `default` palette
-(stylePalette.default).
+**Statement.** A palette's name is a keyword, read without case (ATTRIBUTES-1.1): `okabeito` and
+`OKABEITO` select `okabeIto`. A name that is no palette is an error at `palette` (DIAGNOSTICS-2.8),
+and `palette=""` a warning (#3250); either way the tag is made as if `palette` weren't written,
+which selects the `default` palette (stylePalette.default).
 
 ```yaml case
+principle: ATTRIBUTES-1.1
 name: a palette's name is read without case
 doenetML: <stylePalette palette="OKABEITO"/><graph><point name="P">(1,2)</point></graph>
 expect:
@@ -233,9 +247,10 @@ expectedFailures:
 
 **Statement.** A document with no `<stylePalette>` draws in the `default` palette's six styles, and
 a style number past them that no `<styleDefinition>` names is drawn in the default style, style 1's
-look (INHERITANCE-1.11). `<stylePalette/>` with no `palette` selects the `default` palette as any
-palette is selected: the definitions around its division are left out (stylePalette.resets) and a
-style number past 6 cycles (stylePalette.cycle).
+look in the `default` palette, whatever style 1 has been changed to (INHERITANCE-1.11).
+`<stylePalette/>` with no `palette` selects the `default` palette as any palette is selected: the
+definitions around its division are left out (stylePalette.resets) and a style number past 6
+cycles (stylePalette.cycle).
 
 ```yaml case
 name: <stylePalette/> selects the default palette; it leaves out the definitions around it, and cycles
@@ -429,7 +444,7 @@ expect:
 
 **Statement.** Of several `<stylePalette>`s in one division, the last in the document's order is
 selected (a `<setup>`'s among the others, in its place), and each before it is a warning: it is
-ignored in deference to the last (DIAGNOSTICS-2.8).
+ignored in deference to the last (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: of two palettes in a division, the last is selected, and the first is a warning
