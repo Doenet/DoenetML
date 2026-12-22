@@ -112,6 +112,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("inline", Is(C::Boolean)),
     ("isLatex", Is(C::Boolean)),
     ("labelIsName", Is(C::Boolean)),
+    ("styleNumber", Is(C::Integer)),
     ("layout", Is(C::Text)),
     ("legend", Is(C::Boolean)),
     ("legendPosition", Is(C::Text)),
@@ -751,7 +752,6 @@ impl ComponentType {
             Series => &[
                 ("values", ListOf(Number)),
                 ("numbers", ListOf(Number)),
-                ("styleNumber", Is(Integer)),
                 ("minimum", Is(Number)),
                 ("quartile1", Is(Number)),
                 ("median", Is(Number)),
