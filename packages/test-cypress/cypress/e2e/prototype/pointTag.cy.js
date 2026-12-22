@@ -4,14 +4,18 @@
  * name (#3352). A case that fails for a recorded reason is a known failure
  * naming its issue (`knownFailure` in `./prototype.js`).
  *
- * Not ported here, by the reason the original can't run on the prototype
- * as written:
- * - "skip actions when drag slow point": skipped in the original.
- * - "restore state with point coords depending on function": it moves the
- *   point with `callAction1` and reloads saved state (host flags), which
- *   the harness offers only for DoenetViewer (family 7, host).
+ * The point is moved by a pointer drag (`dragInGraph`), as the prototype
+ * has no `callAction1`.
+ *
+ * Not ported here: "skip actions when drag slow point", `it.skip` in the
+ * original.
  */
-import { knownFailure } from "./prototype";
+import {
+    dragInGraph,
+    knownFailure,
+    loadPrototype,
+    setRunnerFlag,
+} from "./prototype";
 
 describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
     beforeEach(() => {
@@ -242,4 +246,36 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
             },
         );
     });
+
+    knownFailure(
+        "#2934",
+        "a point whose y is a function's value moves its y on a drag",
+        "restore state with point coords depending on function",
+        () => {
+            // The essential state and string children are restored where the
+            // coords attribute depends on a function.
+            const doenetML = `
+    <function name="five">5</function>
+    <graph name="g">
+        <point name="P" coords="(0,$$five(0))" />
+    </graph>
+    <p name="p">$P</p>
+    `;
+            setRunnerFlag("allowLocalState");
+            loadPrototype(doenetML);
+
+            cy.get("#p").should("contain.text", "(0,5)");
+
+            // The original moved it with `callAction1`; here it is dragged.
+            dragInGraph("#g", [0, 5], [3, 9]);
+            cy.get("#p").should("contain.text", "(3,5)");
+
+            cy.wait(1500); // the local state is saved after a debounce
+
+            cy.reload();
+            loadPrototype(doenetML);
+
+            cy.get("#p").should("contain.text", "(3,5)");
+        },
+    );
 });

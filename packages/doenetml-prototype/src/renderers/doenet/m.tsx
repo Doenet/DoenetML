@@ -6,6 +6,7 @@ import { useTextRendererStyle } from "../../utils/use-renderer-style";
 import { useContentT } from "../../i18n";
 import { MathSlot, MathSlotProvider, useMathSlots } from "./_math-slots";
 import "../../../../doenetml/src/Viewer/renderers/math.css";
+import { useElementId } from "../utils";
 
 /**
  * `<m>` and the math-valued types: the LaTeX the core sends in `latex`,
@@ -33,6 +34,7 @@ export const M: BasicComponentWithPassthroughChildren<MData> = ({
     htmlId,
 }) => {
     const style = useTextRendererStyle(node.data.props.selectedStyle);
+    const id = useElementId(htmlId);
     const { latexTemplate, embeddedInputs } = node.data.props;
     // Construct a suitable `renderMode` prop for `_ServerSafeMath`
     const renderMode =
@@ -42,7 +44,7 @@ export const M: BasicComponentWithPassthroughChildren<MData> = ({
     if (latexTemplate != null && embeddedInputs?.length) {
         return (
             <MathWithEmbeddedInputs
-                htmlId={htmlId ?? String(node.data.id)}
+                htmlId={id}
                 style={style}
                 template={latexTemplate}
                 embeddedInputs={embeddedInputs}
