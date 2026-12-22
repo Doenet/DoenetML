@@ -2475,8 +2475,10 @@ by `+ − × ÷`: the value is set so the formula gives what was asked. Values t
 constants. In a tuple (a point's coordinates, a vector's head), each coordinate runs backward on its
 own: those that can are written, and the others keep what they computed.
 
-A drag gives decimals, and what it sets back is a decimal too: with `2$a` a point's x, a drag to
-x = 5 sets an input `a` to `2.5`, not `5/2`.
+A drag gives decimals, and what it sets back in a math or a math input is a decimal too: with `2$a`
+a point's x, a drag to x = 5 sets `a` to `2.5`, not `5/2`. Typing keeps the kind of number typed: in
+an input bound to `2$a`, or to that point's x, `5` sets `a` to `5/2`, `1/3` to `1/6`, and `2.5` to
+`1.25`. A `<number>` holds the numeric value either way: `5` sets it to `2.5`.
 
 **Examples.**
 | Written | Result |
@@ -2487,14 +2489,17 @@ x = 5 sets an input `a` to `2.5`, not `5/2`.
 | `<number name="a">1</number><number name="b">2</number><number name="c">3</number><graph><point name="P">($a+$b,$c)</point></graph>` | drag `P` to (7, 8): `1 2 8 [graph]` |
 | `<number name="a">1</number><number name="b">2</number><graph><vector name="v" head="(2$a,$b)"/></graph>` | drag `v`'s head to (6, 7): `3 7 [graph]` |
 | `<math name="a">x</math><math name="b">+$a</math><mathInput name="mi" bindValueTo="$b"/>` | type `y` in `mi`: `y +y [+y]` |
+| `<math name="a">1</math><math name="m" simplify>2$a</math><mathInput name="mi" bindValueTo="$m"/>` | type `5` in `mi`: `5/2 5 [5]` |
 
 **Exceptions.** What doesn't run backward: INTERACTION-2.2. An operator that snaps its value:
 INTERACTION-2.3.
 
 **Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3.
 
-**Status.** Known violation: #4351 (the JavaScript core: a drag back through a product writes a
-fraction in a math input).
+**Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
+fraction in a math or a math input), #4371 (the cells core: an entry back through a product writes a
+decimal, and a typed fraction changes nothing), #4353 (the cells core: an entry back through a math
+to a math input changes nothing).
 
 **Cases.**
 
@@ -2862,6 +2867,100 @@ expectedFailures:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): c shows"
             - "after step 2 (drag): p shows"
+```
+
+```yaml case
+name: an entry through a product keeps the kind of number typed, in a math input
+doenetML: <mathInput name="a" prefill="1"/><math name="m" simplify>2$a</math><mathInput name="i" bindValueTo="$m"/><p name="p">$a|$i</p>
+expect: { showsOf: [{ name: p, shows: "1|2" }] }
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}|5" }] } }
+    - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}|\\frac{1}{3}" }] } }
+    - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#4353"
+        reason: "an entry changes nothing"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+```
+
+```yaml case
+name: an entry through a product keeps the kind of number typed, in a math
+doenetML: <math name="a">1</math><math name="m" simplify>2$a</math><mathInput name="i" bindValueTo="$m"/><p name="p">$a|$i</p>
+expect: { showsOf: [{ name: p, shows: "1|2" }] }
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}|5" }] } }
+    - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}|\\frac{1}{3}" }] } }
+    - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#4371"
+        reason: "a decimal is written, and a typed fraction changes nothing"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: an entry through a product writes a number's numeric value
+doenetML: <number name="a">1</number><math name="m" simplify>2$a</math><mathInput name="i" bindValueTo="$m"/><p name="p">$a|$i</p>
+expect: { showsOf: [{ name: p, shows: "1|2" }] }
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "2.5|5" }] } }
+    - { do: typeMath, name: i, value: 1/4, expect: { showsOf: [{ name: p, shows: "0.125|0.25" }] } }
+    - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
+expectedFailures:
+    cells:
+        ref: "#4371"
+        reason: "a typed fraction changes nothing"
+        fails:
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: a point's coordinate written as a product, typed, keeps the kind of number typed, and dragged, writes a decimal
+doenetML: <mathInput name="f" prefill="1"/><graph><point name="P" x="2$f" y="1"/></graph><mathInput name="i" bindValueTo="$P.x"/><p name="p">$f</p>
+expect: { showsOf: [{ name: p, shows: "1" }], renders: { P: { coords: [2, 1] } } }
+steps:
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}" }], renders: { P: { coords: [5, 1] } } } }
+    - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}" }] } }
+    - { do: typeMath, name: i, value: "3.5", expect: { showsOf: [{ name: p, shows: "1.75" }], renders: { P: { coords: [3.5, 1] } } } }
+    - { do: drag, name: P, to: [5, 1], expect: { showsOf: [{ name: p, shows: "2.5" }], renders: { P: { coords: [5, 1] } } } }
+expectedFailures:
+    js:
+        ref: "#4351"
+        reason: "a drag writes a fraction"
+        fails:
+            - "after step 4 (drag): p shows"
+    cells:
+        ref: "#4371"
+        reason: "a decimal is written, and a typed fraction changes nothing"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: a drag back through a product writes a decimal in a math, and an entry keeps the kind of number typed
+doenetML: <math name="a">1</math><graph><point name="P" x="2$a" y="1"/></graph><mathInput name="i" bindValueTo="$P.x"/><p name="p">$a</p>
+expect: { showsOf: [{ name: p, shows: "1" }], renders: { P: { coords: [2, 1] } } }
+steps:
+    - { do: drag, name: P, to: [7, 1], expect: { showsOf: [{ name: p, shows: "3.5" }], renders: { P: { coords: [7, 1] } } } }
+    - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}" }], renders: { P: { coords: [5, 1] } } } }
+expectedFailures:
+    js:
+        ref: "#4351"
+        reason: "a drag writes a fraction"
+        fails:
+            - "after step 1 (drag): p shows"
+    cells:
+        ref: "#4371"
+        reason: "a decimal is written"
+        fails:
+            - "after step 2 (typeMath): p shows"
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back
