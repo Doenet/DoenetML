@@ -366,8 +366,10 @@ reload/host cases, which move to family 7.
      - `tagSpecific/parsons.cy.js`, 2
      - `tagSpecific/cardSort.cy.js`, 10
      - `tagSpecific/matching.cy.js`, 16
-   - The virtual keyboard specs (`virtualKeyboardClosedFocus.cy.js` 4 and
-     `mathInputSystemKeyboard.cy.js` 2) follow once the prototype has a virtual keyboard.
+   - **Ported** whole, each load sent to the prototype: the keyboard specs of
+     `accessibility/`, as `prototype/keyboardVirtualClosedFocus.cy.js`,
+     `keyboardVirtualTouchTargets.cy.js`, `keyboardMathInputSystem.cy.js` and
+     `keyboardMathInputAndroid.cy.js` (34 cases, all passing).
    - **Ported** whole in `prototype/choiceInputTag.cy.js`: `tagSpecific/choiceinput.cy.js`,
      the menu placement cases too, with the viewer's scroll container `.doenet-viewer` read as
      `.doenet-document`. The non-inline focus case is a known failure (no `focused` prop,
@@ -500,6 +502,32 @@ reload/host cases, which move to family 7.
      - `tagSpecific/select.cy.js`
 7. **Host API (flags, saved state, events, variants)**, about 60 tests. These wait on the
    prototype's host API.
+   - **Ported** (the prototype takes `DoenetViewer`'s props, #3996), in `prototype/`:
+     - `docViewerVariantSelector.cy.js` (`DocViewer/variantSelector.cy.js`): the variant
+       index is read from the picker's previous button, not `sharedParameters`;
+     - `docViewerAttributes.cy.js` (`DocViewer/docViewerAttributes.cy.js`): no `render`
+       prop (#2918), and the same variant on each load without a requested index (#3996)
+       are known failures;
+     - `docViewerSaveLoadState.cy.js` (`DocViewer/saveLoadState.cy.js` and
+       `flushStateOnPageHide.cy.js`): the point is moved through a bound `<mathInput>`,
+       not `callAction1`. The prototype doesn't post `SPLICE.getState` or report state as
+       a document loads (#3996), so those cases are known failures, and one more reloads
+       through `initialState`;
+     - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
+       `documentBuildFailure.cy.js`): no `lang` on `div.doenet-viewer` (#2930), no
+       `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
+     - `docViewerClickToNavigate.cy.js` (`DocViewer/clickToNavigate.cy.js`): Cmd+click on
+       a graph point reports no range;
+     - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): no `lang` or `dir` on the frame
+       (#2930), nested `<document>` (row 54), `styleDescriptionWithNoun` (row 10),
+       untranslated `returnDiagnostics1` (#3997), no math input preview (#2928);
+     - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
+       stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
+       the placement of an error in a graph).
+     - `atomTag.cy.js`, `odesystemTag.cy.js`, `submitEvents.cy.ts`, and `videoProgress.cy.js`
+       (no video props, CORE-REQUESTS row 66).
+   - **Author-visible id**: the number a `<selectFromSequence name="s">` selects is
+     `#s:1` in the prototype; `DoenetViewer` gives `#s`.
    - Specs:
      - `DocViewer/saveLoadState.cy.js`
      - `DocViewer/flushStateOnPageHide.cy.js`
@@ -525,6 +553,10 @@ reload/host cases, which move to family 7.
      - `tagSpecific/video.cy.js` and `answerValidation/videoProgress.cy.js` (YouTube API)
 8. **Prefigure**, 33 tests, once the prototype has a prefigure graph renderer. The specs are
    mostly renderer-level and can move almost unchanged.
+   - **Ported**, each load sent to the prototype: every spec of `prefigure/` but the opt-in
+     `prefigureLiveAccessibility.cy.js`, as `prototype/prefigure*.cy.js`. The prototype has
+     no PreFigure renderer (#2925), so each case that needs a build is a known failure; the
+     cases that check nothing is built or loaded pass.
 
 **Ported after all**: `prototype/paginatorTag.cy.js` holds the 4 cases of
 `tagSpecific/paginator.cy.js` that aren't skipped. Its reads of state variables became
@@ -532,11 +564,14 @@ checks on the page, and `$_document1` became `$doc` on a named `<document>`. Wit
 sections the document's credit is a known failure (each section counts as one item).
 `prototype/lineTag.cy.js` holds `tagSpecific/line.cy.js`: the points are dragged with
 `dragInGraph` and read from the page, and the line reloads from the local store.
+`prototype/spreadsheetTag.cy.js` holds all of `tagSpecific/spreadsheet.cy.js`: the
+extracted points case reads the table drawn and shows each point list in a paragraph.
+The propIndex and pointsIn cases are known failures (#2970), and so are a fixed
+spreadsheet, a cell fixed late and a row made a header late.
 
 **Do not port**:
 
 - core-state (53 tests): `tagSpecific/animatefromsequence.cy.js`,
-  `tagSpecific/spreadsheet.cy.js` (the propIndex tests),
   `dynamicalsystem/cobwebpolyline.cy.js`, and
   `tagSpecific/componentsize.cy.js` and `tagSpecific/curve.bezier.cy.js` (all skipped).
 - docviewer-dom (11 tests): `DocViewer/offscreenUpdates.cy.js`,

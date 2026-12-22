@@ -1691,7 +1691,8 @@ wrapper of what it holds.
   content again. "One component" ignores blank text, comments and a `<setup>`, and is decided at
   load.
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
-  nothing: an error, which says to name the component. Among the items of a list, or of a tag that computes over
+  nothing: an error, which says to name the component. What a bare reference gives where a value is
+  read: REFERENCES-1.3. Among the items of a list, or of a tag that computes over
   one, it is one item (LISTS-2.5).
 - **None:** the wrapper shows nothing, bare or by reference (VALUES-1.2).
 - **Its own settings** are its own either way: `$g.hide` is the group's.
