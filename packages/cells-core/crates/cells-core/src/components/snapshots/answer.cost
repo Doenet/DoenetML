@@ -83,7 +83,7 @@ points named as responses are recorded as tuples: cells 53 · essential 19 · co
 considerAsResponses records a point, and the when reads live values: cells 51 · essential 14 · constant 24 · instrs 12 · components 10
 considerAsResponses names inputs: cells 53 · essential 16 · constant 14 · instrs 22 · components 9
 a value considered a response beside an input: cells 38 · essential 11 · constant 15 · instrs 11 · components 9
-refused: considerAsResponses naming an entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 6
+considerAsResponses naming an entry records it (#3680): cells 33 · essential 7 · constant 19 · instrs 6 · components 11
 considerAsResponses naming a text records it (ANSWERS-2.1): cells 27 · essential 6 · constant 16 · instrs 4 · components 8
 an award of credit 0 that holds is awarded: cells 45 · essential 10 · constant 18 · instrs 16 · components 5
 of two awards that hold, only the one used is awarded: cells 44 · essential 10 · constant 18 · instrs 15 · components 5
