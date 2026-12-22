@@ -457,52 +457,7 @@
             "origin": "cypress/tagSpecific/problem.cy.js:1455",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 2991,
-                    "note": "answer inline unsupported"
-                },
-                {
-                    "diff": "dom:choiceInput",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:division",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:label",
-                    "issue": 3348
-                },
-                {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:answer:display",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:font-size",
-                    "issue": 2991
-                },
-                {
-                    "diff": "style:choice:white-space",
-                    "issue": 2991
-                },
-                {
-                    "diff": "style:choiceInput:display",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:padding-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:choiceInput:padding-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:choiceInput:vertical-align",
                     "issue": 3960
                 },
                 {
@@ -700,14 +655,6 @@
             "origin": "cypress/tagSpecific/matrixinput.cy.js:10",
             "known": [
                 {
-                    "diff": "dom:_matrixComponentInput",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:matrixInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -783,12 +730,7 @@
         },
         "lock-d06ca38859": {
             "origin": "docs/reference/equilibriumCurve.mdx:23",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-e50f87076e": {
             "origin": "parity: an input's label span is the label's in both viewers",

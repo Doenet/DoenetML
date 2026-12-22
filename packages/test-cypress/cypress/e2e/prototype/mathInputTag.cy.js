@@ -132,6 +132,34 @@ describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
         shouldHaveMathText("#c2", "x");
         cy.get("#c .mq-editable-field").should("not.contain.text", "xy");
     });
+
+    it("the field keeps what was typed, and gathers no blanks, entered again and again", () => {
+        // Bound to a list's entry, the core writes 2x after x as x·2x. A
+        // field rewritten with the core's LaTeX lost what was typed, and
+        // the blank it then held for a deleted operand came back as a
+        // character, one more each round.
+        loadPrototype(`
+    <mathList name="cm">x y</mathList>
+    <p><mathInput name="mi" bindValueTo="$cm[1]" /></p>
+    <p name="out">$cm</p>
+    `);
+
+        cy.get("#mi .mq-editable-field").should("contain.text", "x");
+        for (let round = 0; round < 3; round++) {
+            cy.get("#mi textarea").type("{end}2x{enter}", { force: true });
+            cy.get("#mi .mq-root-block").should(($el) =>
+                expect($el.text().replace(/\u200b/g, "")).to.equal("x2x"),
+            );
+            cy.get("#mi textarea").type("{end}{backspace}{backspace}{enter}", {
+                force: true,
+            });
+            cy.get("#mi .mq-root-block").should(($el) =>
+                expect($el.text().replace(/\u200b/g, "")).to.equal("x"),
+            );
+            shouldHaveMathText("#out", "x, y");
+        }
+        cy.get("#mi .mq-editable-field").should("not.contain.text", "\uff3f");
+    });
 });
 
 describe(

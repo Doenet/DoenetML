@@ -1726,6 +1726,16 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             Box::new(convert(b, leaves, parser)),
         ),
         Tree::Apply(f, x) => Expr::Apply(Box::new(Expr::sym(f)), vec![convert(x, leaves, parser)]),
+        Tree::ApplyCell { cell, math, args } => {
+            let cell = cell.raw();
+            if !leaves.contains(&(cell, *math)) {
+                leaves.push((cell, *math));
+            }
+            Expr::Apply(
+                Box::new(Expr::sym(&leaf_name(cell, *math))),
+                args.iter().map(|x| convert(x, leaves, parser)).collect(),
+            )
+        }
         Tree::Call(f, xs) => Expr::Apply(
             Box::new(Expr::sym(f)),
             xs.iter().map(|x| convert(x, leaves, parser)).collect(),
@@ -1998,7 +2008,14 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
         Expr::Pow(a, b) => Tree::Pow(one(a)?, one(b)?),
         Expr::Neg(a) => Tree::Neg(one(a)?),
         Expr::Apply(head, args) if args.len() == 1 => match &**head {
-            Expr::Sym(f) => Tree::Apply(f.name(), one(&args[0])?),
+            Expr::Sym(f) => match leaf_of(&f.name()) {
+                Some((cell, math)) => Tree::ApplyCell {
+                    cell: L::from_raw(cell),
+                    math,
+                    args: vec![to_tree(&args[0])?],
+                },
+                None => Tree::Apply(f.name(), one(&args[0])?),
+            },
             _ => return None,
         },
         Expr::Seq(kind, xs) => Tree::Shape(
@@ -2033,7 +2050,14 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             all(m.entries())?,
         ),
         Expr::Apply(head, args) => match &**head {
-            Expr::Sym(f) => Tree::Call(f.name(), all(args)?),
+            Expr::Sym(f) => match leaf_of(&f.name()) {
+                Some((cell, math)) => Tree::ApplyCell {
+                    cell: L::from_raw(cell),
+                    math,
+                    args: all(args)?,
+                },
+                None => Tree::Call(f.name(), all(args)?),
+            },
             _ => return None,
         },
         _ => return None,

@@ -143,6 +143,17 @@ describe("a graph object's label", () => {
         });
         expect(labelPlacement("shape", "anything").position).toBeUndefined();
     });
+
+    test("a circle's or region's sits at JSXGraph's label offset, a polygon's at none", () => {
+        // DoenetViewer leaves JSXGraph's offsets: [10, 10] for a circle and
+        // a curve, 0 for a polygon and an angle.
+        expect(labelPlacement("outline", undefined)).toEqual({
+            offset: [10, 10],
+            anchorX: "left",
+            anchorY: "middle",
+        });
+        expect(labelPlacement("shape", undefined).offset).toEqual([0, 0]);
+    });
 });
 
 describe("an axis's label", () => {

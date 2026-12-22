@@ -159,7 +159,11 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node, htmlId }) => {
             open: false,
             offSides: sides,
         }),
-        label: { of: (made) => made.circle, kind: "shape", color: LINE_COLOR },
+        label: {
+            of: (made) => made.circle,
+            kind: "outline",
+            color: LINE_COLOR,
+        },
     });
     // Its anchor, as in production: the board draws the rest.
     return <span id={htmlId} />;

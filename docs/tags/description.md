@@ -164,6 +164,9 @@ expectedFailures:
 **Statement.** A `<description>` written in an `<answer>`, or directly in a `<mathInput>` or a
 `<textInput>`, describes the input the reader types in: it is drawn with that input, in a closed
 disclosure the reader opens, with no diagnostic. The input an answer makes is the one it describes.
+Written in an answer that holds its inputs, it describes the one input written in it, when that
+input has no description of its own; with several inputs, or an input with a description of its
+own, it describes none, with a warning at the `<description>` (ANSWERS-1.7, whose cases check it).
 
 ```yaml case
 name: a description written in an answer describes the input it makes

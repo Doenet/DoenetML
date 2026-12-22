@@ -74,13 +74,21 @@ const SlotDescriptionContext = React.createContext<string | undefined>(
 );
 
 /**
- * The input in this slot described by the expression it is a gap in ("x =
- * blank + 3"), as `DoenetViewer`'s core describes an input that nothing
- * else names (`describeAsMathBlank`); undefined outside a slot. An input
+ * An input described by where it is drawn, as `DoenetViewer`'s core
+ * describes an input that nothing else names.
+ *
+ * Computed here, in the renderer, only until the cells core provides it:
+ * it is a resolved value and belongs in the core's view, as the input's
+ * `shortDescription` (DoenetViewer's Input.js `describeAsMathBlank`). It is computed here because
+ * reading the expression as text needs math-expressions, which the Rust
+ * view can't call (#3960).
+ *
+ * Where it is drawn: in an expression's slot, by the expression it is a
+ * gap in ("x = blank + 3", `describeAsMathBlank`). Undefined elsewhere. An input
  * uses it as its short description when it has no label, no
  * `<label for>` and no short description of its own.
  */
-export function useMathSlotDescription() {
+export function usePlacementDescription() {
     return React.useContext(SlotDescriptionContext);
 }
 
