@@ -9,6 +9,7 @@ import type {
 } from "@doenet/doenetml-worker";
 import type { StateReport } from "./host";
 import type { LocaleData } from "@doenet/i18n";
+import { IdPrefixContext } from "./renderers/utils";
 
 export type DoenetMLFlags = {
     showCorrectness: boolean;
@@ -82,6 +83,10 @@ export type DoenetMLProps = {
      * (`makeStore`), so documents on one page keep apart. An
      * `EditorViewer` passes the one its panels read. */
     store?: AppStore;
+    /** What the document's html ids start with, as `DoenetViewer`'s
+     * `prefixForIds`: for a document drawn inside another, whose ids would
+     * else repeat its host's. */
+    prefixForIds?: string;
 };
 
 /**
@@ -116,6 +121,7 @@ export function DoenetML({
     documentLocale,
     localeResources,
     store: givenStore,
+    prefixForIds = "",
 }: DoenetMLProps) {
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
     const [ownStore] = React.useState(() => (givenStore ? null : makeStore()));
@@ -123,36 +129,38 @@ export function DoenetML({
 
     return (
         <Provider store={store}>
-            <MathJaxContext>
-                <PageViewer
-                    source={doenetML}
-                    flags={flags}
-                    darkMode={darkMode || "system"}
-                    attempt={{
-                        activityId,
-                        docId,
-                        attemptNumber,
-                        requestedVariantIndex,
-                        initialState,
-                        localeData: localeDataFor(
-                            documentLocale,
-                            localeResources,
-                        ),
-                    }}
-                    host={{
-                        activityId,
-                        docId,
-                        attemptNumber,
-                        userId,
-                        messageParent: flags.messageParent,
-                        reportScoreAndStateCallback,
-                        setIsInErrorState,
-                        generatedVariantCallback,
-                        documentStructureCallback,
-                        initializedCallback,
-                    }}
-                />
-            </MathJaxContext>
+            <IdPrefixContext.Provider value={prefixForIds}>
+                <MathJaxContext>
+                    <PageViewer
+                        source={doenetML}
+                        flags={flags}
+                        darkMode={darkMode || "system"}
+                        attempt={{
+                            activityId,
+                            docId,
+                            attemptNumber,
+                            requestedVariantIndex,
+                            initialState,
+                            localeData: localeDataFor(
+                                documentLocale,
+                                localeResources,
+                            ),
+                        }}
+                        host={{
+                            activityId,
+                            docId,
+                            attemptNumber,
+                            userId,
+                            messageParent: flags.messageParent,
+                            reportScoreAndStateCallback,
+                            setIsInErrorState,
+                            generatedVariantCallback,
+                            documentStructureCallback,
+                            initializedCallback,
+                        }}
+                    />
+                </MathJaxContext>
+            </IdPrefixContext.Provider>
         </Provider>
     );
 }

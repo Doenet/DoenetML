@@ -14,7 +14,7 @@ import {
     useSubmitWithPending,
     validationState,
 } from "./_check-work";
-import { suffixedId } from "../utils";
+import { IdPrefixContext, suffixedId } from "../utils";
 
 type AnswerData = {
     props: {
@@ -59,7 +59,8 @@ function useInputChild(
     children: readonly unknown[],
     wanted: boolean,
 ): InputChild | null {
-    return useAppSelector(
+    const prefix = React.useContext(IdPrefixContext);
+    const found = useAppSelector(
         (state) => {
             if (!wanted) return null;
             const elements = elementsArraySelector(state) as unknown[];
@@ -86,6 +87,13 @@ function useInputChild(
             return null;
         },
         (a, b) => a?.htmlId === b?.htmlId && a?.block === b?.block,
+    );
+    return React.useMemo(
+        () =>
+            found && prefix
+                ? { ...found, htmlId: prefix + found.htmlId }
+                : found,
+        [found, prefix],
     );
 }
 

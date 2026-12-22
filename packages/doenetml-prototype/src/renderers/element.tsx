@@ -8,7 +8,12 @@ import type {
     ElementRefAnnotation,
     FlatDastElementContent,
 } from "@doenet/doenetml-worker";
-import { AncestorChain, extendAncestorChain, generateHtmlId } from "./utils";
+import {
+    AncestorChain,
+    IdPrefixContext,
+    extendAncestorChain,
+    generateHtmlId,
+} from "./utils";
 import { renderModeSelector } from "../state/redux-slices/global";
 import {
     PRETEXT_GRAPH_MODE_COMPONENTS,
@@ -40,6 +45,7 @@ export const Element = React.memo(
             return elementsArray[id];
         });
         const renderMode = useAppSelector(renderModeSelector);
+        const idPrefix = React.useContext(IdPrefixContext);
 
         if (value === NO_ELEMENTS) {
             // If there are no elements at all, we silently do nothing (we're probably waiting for
@@ -98,7 +104,9 @@ export const Element = React.memo(
               )
             : undefined;
 
-        const htmlId = generateHtmlId(value, annotation, ancestors);
+        const unprefixedId = generateHtmlId(value, annotation, ancestors);
+        const htmlId =
+            unprefixedId == null ? undefined : idPrefix + unprefixedId;
 
         if (Component.monitorVisibility) {
             return (
