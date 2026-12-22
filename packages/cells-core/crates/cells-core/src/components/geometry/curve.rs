@@ -67,6 +67,8 @@ component! {
         domainMaxClosed2: by_planner,
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [throughPoints, through],
