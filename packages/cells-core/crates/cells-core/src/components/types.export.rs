@@ -214,7 +214,9 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("image", &["displayMode", "horizontalAlign"]),
     ("video", &["displayMode", "horizontalAlign"]),
     ("parsons", &["horizontalAlign"]),
-    ("repeatForSequence", &["valueName", "indexName"]),
+    // `exclude`: its values less those excluded, counted when compiled
+    // (#3003).
+    ("repeatForSequence", &["valueName", "indexName", "exclude"]),
     (
         "variantControl",
         &[
