@@ -140,17 +140,9 @@ export type MessageKey =
     | "parsons-reset-done"
     | "parsons-remove-empty-row"
     | "parsons-empty-row-removed"
-    | "graph-zoom-out"
-    | "graph-reset-zoom"
-    | "graph-zoom-in"
-    | "graph-pan-left"
-    | "graph-pan-right"
-    | "graph-pan-down"
-    | "graph-pan-up"
-    | "graph-center"
     | "matrix-num-rows"
     | "matrix-num-columns"
-    | "video-default-title"
+    | "video-not-supported"
     | "code-editor-results-unavailable"
     | "pretzel-response-label"
     | "orbital-diagram-description"
@@ -1031,17 +1023,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-reset-done",
     "parsons-remove-empty-row",
     "parsons-empty-row-removed",
-    "graph-zoom-out",
-    "graph-reset-zoom",
-    "graph-zoom-in",
-    "graph-pan-left",
-    "graph-pan-right",
-    "graph-pan-down",
-    "graph-pan-up",
-    "graph-center",
     "matrix-num-rows",
     "matrix-num-columns",
-    "video-default-title",
+    "video-not-supported",
     "code-editor-results-unavailable",
     "pretzel-response-label",
     "orbital-diagram-description",

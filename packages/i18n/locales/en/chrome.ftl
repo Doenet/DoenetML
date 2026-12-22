@@ -402,16 +402,6 @@ parsons-empty-row-removed = Empty row removed
 ## The prototype viewer's controls (`packages/doenetml-prototype`) that the
 ## main viewer draws differently or not at all.
 
-# Tooltips of a graph's navigation buttons, which are drawn as symbols.
-graph-zoom-out = Zoom Out
-graph-reset-zoom = Reset Zoom
-graph-zoom-in = Zoom In
-graph-pan-left = Pan Left
-graph-pan-right = Pan Right
-graph-pan-down = Pan Down
-graph-pan-up = Pan Up
-graph-center = Center
-
 # Beside a matrix input's size buttons: how many rows or columns it has.
 matrix-num-rows =
     { $count ->
@@ -424,8 +414,8 @@ matrix-num-columns =
        *[other] { $count } columns
     }
 
-# A video's accessible name when its author gave it no label.
-video-default-title = Video
+# Shown inside a video player by a browser that cannot play it.
+video-not-supported = Your browser does not support the <video> tag.
 
 # Shown in place of a code editor's results, which this viewer cannot run.
 code-editor-results-unavailable = Results of this DoenetML are not available in this viewer: the cells core does not run the DoenetML a code editor holds.
