@@ -122,3 +122,26 @@ describe("an me in a graph", () => {
         expect(at).toContainEqual([1, 2]);
     });
 });
+
+describe("an error written in a graph", () => {
+    test("is drawn after the graph, not in it, as DoenetViewer draws it", async () => {
+        const { host } = await draw(`<graph name="g">
+<group><foo/><point name="P">(1,2)</point></group>
+</graph>`);
+
+        const container = host.querySelector("#g-container")!;
+        const errors = host.querySelector("#g-errors");
+        expect(errors?.textContent).toMatch(/foo/);
+        expect(container.textContent).not.toMatch(/foo/);
+        // After the graph's container, as its sibling.
+        expect(container.nextElementSibling).toBe(errors);
+    });
+
+    test("a graph with none makes no box for them", async () => {
+        const { host } = await draw(
+            `<graph name="g"><point name="P">(1,2)</point></graph>`,
+        );
+        expect(host.querySelector("#g-container")).not.toBeNull();
+        expect(host.querySelector("#g-errors")).toBeNull();
+    });
+});
