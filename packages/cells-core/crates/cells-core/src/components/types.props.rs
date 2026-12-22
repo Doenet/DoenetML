@@ -45,6 +45,15 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("displayBlanks", Is(C::Boolean)),
     // An object's label, as text (INHERITANCE-1.9).
     ("label", Is(C::Text)),
+    // A table's layout settings, as their words (`<tabular>`, `<row>`,
+    // `<cell>`).
+    ("hAlign", Is(C::Text)),
+    ("vAlign", Is(C::Text)),
+    ("topBorder", Is(C::Text)),
+    ("startBorder", Is(C::Text)),
+    ("bottomBorder", Is(C::Text)),
+    ("endBorder", Is(C::Text)),
+    ("header", Is(C::Boolean)),
     // Attributes read back as props (ADR 0124).
     ("actionName", Is(C::Text)),
     ("addControls", Is(C::Text)),
@@ -500,6 +509,8 @@ impl ComponentType {
                 ("responseOrder", Is(Math)),
                 ("allowMultipleMatches", Is(Boolean)),
                 ("showItemFeedback", Is(Boolean)),
+                ("itemFeedback", Is(Math)),
+                ("numItemFeedback", Is(Integer)),
                 ("premisesLabel", Is(Text)),
                 ("responsesLabel", Is(Text)),
                 ("creditAchievedIfSubmit", Is(Number)),

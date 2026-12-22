@@ -1311,4 +1311,20 @@ spec! {
         act("ans", "submitAnswer")
         expect { "cA.disabled" = 1, "cC.disabled" = 1, "ans.credit" = 0.5 }
     }
+
+    // Its label as text (INHERITANCE-1.9, #2984).
+    case "its label is its label child's text, math in \\( and \\)" {
+        doenet r#"<answer name="a2"><label>Enter <m>y</m>:</label><award>y</award></answer><text name="t">$a2.label</text>"#;
+        expect { "t.value" = "Enter \\(y\\):" }
+    }
+
+    case "its label is its name with labelIsName" {
+        doenet r#"<answer name="enter_z" labelIsName>z</answer><text name="t">$enter_z.label</text>"#;
+        expect { "t.value" = "enter z" }
+    }
+
+    case "the one input written in it takes its label" {
+        doenet r#"<answer name="a1"><mathInput name="mi1"/><label>Enter x:</label><award>x</award></answer><text name="t">$mi1.label</text>"#;
+        expect { "t.value" = "Enter x:" }
+    }
 }

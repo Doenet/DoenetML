@@ -25,13 +25,11 @@ import {
     Ul,
     ChoiceInput,
     C,
-    Em,
     Feedback,
     Figure,
     Footnote,
     _Omit,
     _PassThroughWithTag,
-    _PassThroughWithLogging,
     Angle,
     Q,
     Tag,
@@ -152,13 +150,6 @@ export type RendererObject = Record<
     Component | ComponentWithPassthroughChildren
 >;
 
-/**
- * A key used to identify the fallback renderer in the renderer object.
- * If a renderer is present with this key, it will be used in the case where no
- * specific renderer is found for a given tag name.
- */
-export const FALLBACK_RENDERER_KEY = Symbol("fallback");
-
 const NoProcessingConverter: ComponentWithPassthroughChildren = {
     component: _PassThroughWithTag,
     passthroughChildren: true,
@@ -170,14 +161,6 @@ const PassThroughWithoutTagConverter: ComponentWithPassthroughChildren = {
 const OmitElementConverter: Component = {
     component: _Omit,
 };
-/**
- * Special converter only used for logging.
- */
-const _DEBUG_PassThroughWithLoggingConverter: ComponentWithPassthroughChildren =
-    {
-        component: _PassThroughWithLogging,
-        passthroughChildren: true,
-    };
 
 /**
  * Pass through the element and all its children, but render it under a
@@ -290,7 +273,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     document: { component: Document, passthroughChildren: true },
     electronConfiguration: { component: M },
     ellipsis: renderAs("…", { wrapInSpanWithId: true }),
-    em: { component: Em, passthroughChildren: true },
+    em: NoProcessingConverter,
     equilibriumCurve: GraphOnly,
     example: Section,
     exercise: Section,

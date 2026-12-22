@@ -214,7 +214,7 @@ component_types! {
     Aside => containers::aside::DEFINITION,
     SideBySide => containers::side_by_side::DEFINITION,
     Stack => containers::stack::DEFINITION,
-    Tabular => containers::tabular::DEFINITION,
+    Tabular => containers::tabular::TABULAR,
     Spreadsheet => containers::spreadsheet::DEFINITION,
     Row => containers::row::DEFINITION,
     Cell => containers::cell::DEFINITION,
@@ -1662,6 +1662,18 @@ impl ComponentType {
         matches!(self.encloses(), Some(Encloses::Notation))
     }
 
+    /// The part of a tabular the type is (`docs/tags/tabular.md`): where a
+    /// table's layout reads it (#4023).
+    pub fn table_part(self) -> Option<TablePart> {
+        match self {
+            ComponentType::Tabular => Some(TablePart::Tabular),
+            ComponentType::Row => Some(TablePart::Row),
+            ComponentType::Cell => Some(TablePart::Cell),
+            ComponentType::Col => Some(TablePart::Column),
+            _ => None,
+        }
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))
@@ -2131,7 +2143,13 @@ mod tests {
         // condition (`!$p.open`), whose references are planned already.
         // `list_read_opts` reads how a math list reads its items' text, its
         // `splitSymbols` and `functionSymbols` (#2986).
-        const PLAN_CTX_METHODS: usize = 100;
+        // A label's text with its elements shown (`children_shown`,
+        // #2984) one more.
+        // `shows_correctness` reads whether an element writing no
+        // `showCorrectness` shows it, a matching's item feedback (#3349).
+        // `object_refs` reads a constraint's objects through a `<group>`
+        // (PLACEMENT-1.2).
+        const PLAN_CTX_METHODS: usize = 103;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

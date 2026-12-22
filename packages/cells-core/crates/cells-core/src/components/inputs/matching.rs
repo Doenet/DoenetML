@@ -50,11 +50,17 @@ component! {
     props {
         numPremises: by_planner,
         numResponses: by_planner { read_by_action },
-        responseOrder: by_planner,
+        // Rendered: a renderer names a response by its place shown, which
+        // the bridge reads back through it (#3349).
+        responseOrder: by_planner { rendered },
         allowMultipleMatches: by_planner { boolean, rendered, read_by_action },
         shuffleOrder: by_planner { boolean },
         matchPartial: by_planner { boolean },
         showItemFeedback: by_planner { boolean },
+        // The places shown of the premises to check after a submission,
+        // and how many (#3349).
+        itemFeedback: by_planner { rendered },
+        numItemFeedback: by_planner { rendered },
         premisesLabel: by_planner { text, rendered },
         responsesLabel: by_planner { text, rendered },
         creditAchievedIfSubmit: by_planner { read_by_action },
@@ -419,6 +425,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let id = ctx.intern(t);
         Source::Leaf(Leaf::GivenText(Some(id))).into()
     };
+    let (item_feedback, num_item_feedback) = item_feedback(
+        ctx,
+        &mut wiring,
+        ItemFeedbackOf {
+            show: attrs.showItemFeedback && !hand_graded,
+            masks: &mask_ports,
+            correct: &correct,
+            active: &premise_active,
+            order: draws.is_some().then_some(premise_order.as_slice()),
+            empty,
+        },
+    );
     let bool_wire = |b: bool| Wire::constant(if b { 1.0 } else { 0.0 });
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
@@ -428,6 +446,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         shuffleOrder: bool_wire(attrs.shuffleOrder),
         matchPartial: bool_wire(attrs.matchPartial),
         showItemFeedback: bool_wire(attrs.showItemFeedback),
+        itemFeedback: item_feedback,
+        numItemFeedback: num_item_feedback,
         premisesLabel: text(ctx, attrs.premisesLabel.as_deref().unwrap_or("Items")),
         responsesLabel: text(ctx, attrs.responsesLabel.as_deref().unwrap_or("Matches")),
         creditAchievedIfSubmit: credit_if_submit,
@@ -447,6 +467,106 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         responded: Wire::own(at.responseHasBeenSubmitted),
     });
     Ok(wiring)
+}
+
+/// What a matching's item feedback is made of.
+struct ItemFeedbackOf<'a> {
+    /// `showItemFeedback`, and not hand graded.
+    show: bool,
+    /// Each premise's matches, a mask, in the order written.
+    masks: &'a [Port],
+    /// Each premise's correct matches, a mask.
+    correct: &'a [u64],
+    /// Whether each premise takes part.
+    active: &'a [Port],
+    /// The premise shown at each place, when the order is drawn.
+    order: Option<&'a [Port]>,
+    /// A constant 0.
+    empty: Port,
+}
+
+/// A matching's item feedback (#3349), as the current core's: the places
+/// shown of the premises matched to other than their correct responses,
+/// a list, and how many. Empty unless `showItemFeedback`, correctness
+/// shown, not hand graded, submitted, and nothing changed since
+/// (`justSubmitted`). The matches are then the submitted ones. A
+/// premise matched to nothing is never marked, which would tell a
+/// distractor.
+fn item_feedback(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    of: ItemFeedbackOf<'_>,
+) -> (Wire, Wire) {
+    let empty_list =
+        || -> Wire { Source::computed(OpSpec::Sym(SymKind::MaskList), vec![of.empty]).into() };
+    let n = of.masks.len();
+    if !of.show || n == 0 {
+        return (empty_list(), Wire::constant(0.0));
+    }
+    let shows = ctx.shows_correctness();
+    if matches!(shows, Source::Leaf(Leaf::Const(v)) if v == 0.0) {
+        return (empty_list(), Wire::constant(0.0));
+    }
+    let at = Props::PORTS;
+    // Whether each premise, in the order written, is to be checked.
+    let check: Vec<Port> = (0..n)
+        .map(|k| {
+            let mask = of.masks[k];
+            let right = wiring.hidden(Source::computed_k(OpSpec::Eq, mask, of.correct[k] as f64));
+            let wrong = wiring.hidden(Source::computed(OpSpec::Not, vec![right]));
+            let matched = wiring.hidden(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Const(0.0), Arg::Own(mask)],
+            ));
+            let both = wiring.hidden(Source::computed(OpSpec::Mul, vec![wrong, matched]));
+            wiring.hidden(Source::computed(OpSpec::Mul, vec![both, of.active[k]]))
+        })
+        .collect();
+    // Whether the premise shown at each place is: bit `s` of a mask for
+    // place `s + 1`.
+    let mut mask = None;
+    let mut count = None;
+    for s in 0..n {
+        let flag = match of.order {
+            Some(order) => {
+                let mut args = vec![order[s]];
+                args.extend(check.iter().copied());
+                wiring.hidden(Source::computed(
+                    OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                    args,
+                ))
+            }
+            None => check[s],
+        };
+        let bit = wiring.hidden(Source::computed_k(OpSpec::Mul, flag, (1u64 << s) as f64));
+        let add = |acc: Option<Port>, p: Port, wiring: &mut ElemWiring| {
+            Some(match acc {
+                None => p,
+                Some(a) => wiring.hidden(Source::computed(OpSpec::Add, vec![a, p])),
+            })
+        };
+        mask = add(mask, bit, wiring);
+        count = add(count, flag, wiring);
+    }
+    let (Some(mask), Some(count)) = (mask, count) else {
+        unreachable!("a premise");
+    };
+    // Shown only while correctness is, just after a submission.
+    let shows = wiring.hidden(shows);
+    let submitted = wiring.hidden(Source::op(
+        OpSpec::Lt,
+        vec![Arg::Const(0.0), Arg::Own(at.numSubmissions)],
+    ));
+    let just = wiring.hidden(Source::computed(
+        OpSpec::Mul,
+        vec![submitted, at.justSubmitted],
+    ));
+    let gate = wiring.hidden(Source::computed(OpSpec::Mul, vec![shows, just]));
+    let gated = wiring.hidden(Source::computed(OpSpec::Mul, vec![mask, gate]));
+    (
+        Source::computed(OpSpec::Sym(SymKind::MaskList), vec![gated]).into(),
+        Source::computed(OpSpec::Mul, vec![count, gate]).into(),
+    )
 }
 
 /// The named sequences, by place.

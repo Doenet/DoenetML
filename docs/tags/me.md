@@ -54,12 +54,6 @@ number (INHERITANCE-1.12). `$e.equationTag` is its number, and a `<ref>` to it w
 name: a men is numbered, and a ref to it shows its number
 doenetML: <p>See <ref to="$e"/>.</p><men name="e">E = mc^2</men><p>{$e.equationTag}</p>
 expect: { shows: "See (1). E = mc^2 {1}" }
-expectedFailures:
-    cells:
-        ref: "#4150"
-        reason: "a ref with no content shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

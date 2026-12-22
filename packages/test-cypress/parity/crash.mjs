@@ -174,10 +174,25 @@ async function snapshot(page) {
         }
         return out;
     });
-    return {
-        nodes: nodes.map((n) => `${"  ".repeat(n.d)}${n.sig}|${n.text ?? ""}`),
-        controls,
-    };
+    // A board draws the tick labels a pan brings in after the others, and
+    // a fresh one in order, and can keep a label twice where a fresh
+    // board draws it once: each run of a board's labels is compared as a
+    // set.
+    const lines = nodes.map(
+        (n) => `${"  ".repeat(n.d)}${n.sig}|${n.text ?? ""}`,
+    );
+    const out = [];
+    for (let i = 0; i < lines.length;) {
+        let j = i;
+        while (j < lines.length && lines[j].includes("jxg-label")) j++;
+        if (j > i) {
+            out.push(...[...new Set(lines.slice(i, j))].sort());
+            i = j;
+        } else {
+            out.push(lines[i++]);
+        }
+    }
+    return { nodes: out, controls };
 }
 
 /** Where two snapshots first differ, or null when they match. */
@@ -423,10 +438,6 @@ async function scanOne(context, base, doc, opts) {
             await act(`drag#${i}`, async () => {
                 const b = await el.boundingBox();
                 if (!b) return;
-                // A round trip drags points only: a drag inside a circle
-                // pans the board, and the prototype does not save a pan
-                // (no changeAxisLimits), which would flag every graph.
-                if (opts.roundtrip && (b.width > 20 || b.height > 20)) return;
                 const x = b.x + b.width / 2;
                 const y = b.y + b.height / 2;
                 await page.mouse.move(x, y);
@@ -480,6 +491,12 @@ async function scanOne(context, base, doc, opts) {
                 state = await flushedState(page);
                 if (!state) note("nostate", "the page reported no state");
             }
+            // Then the page as a reload should draw it: with nothing being
+            // edited, and an edit not entered entered (SAVING-2.4, "an
+            // input that isn't being edited shows its edit entered"). The
+            // state is already taken, so this changes only what is compared.
+            await page.evaluate(() => document.activeElement?.blur?.());
+            await page.waitForTimeout(700);
             const before = await snapshot(page);
             const again = await context.newPage();
             listen(again);

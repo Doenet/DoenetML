@@ -564,6 +564,10 @@ pub enum SymKind {
     /// the same inputs make the same text. Missing for an item or a unit
     /// that is none of those.
     Lorem,
+    /// The empty text, reading nothing: what a reference reads of a
+    /// prop with nothing written for it (a graph's `shortDescription`
+    /// with no child, ADR 0127). A string id, interned as a join's is.
+    EmptyText,
     // chemistry group
     /// A chemistry lookup or formula (`<atom>`, `<ion>`,
     /// `<ionicCompound>`, `<electronConfiguration>`, the orbital
@@ -1068,6 +1072,7 @@ impl SymKind {
                 | SymKind::TextChoice { .. }
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
+                | SymKind::EmptyText
                 // math-operators group
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
@@ -1116,6 +1121,7 @@ impl SymKind {
                 | SymKind::MathOperator
                 // It reads none, but runs where text is made.
                 | SymKind::Lorem
+                | SymKind::EmptyText
                 | SymKind::Chem { .. }
                 // math-operators group
                 | SymKind::SubstituteText { .. }
@@ -1370,6 +1376,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::LettersLowercase) => 1,
             OpSpec::Sym(SymKind::Lorem) => 7,
+            OpSpec::Sym(SymKind::EmptyText) => 0,
             OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
             OpSpec::Sym(SymKind::MathOperator) => 1,
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
@@ -1669,6 +1676,7 @@ mod arity {
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Sym(SymKind::LettersLowercase),
             OpSpec::Sym(SymKind::Lorem),
+            OpSpec::Sym(SymKind::EmptyText),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
@@ -1884,12 +1892,13 @@ mod arity {
                     SymKind::MathNumber => 95,
                     SymKind::MathIs { .. } => 96,
                     SymKind::LiveList { .. } => 97,
+                    SymKind::EmptyText => 98,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 126;
+    const N_TAGS: usize = 127;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

@@ -350,7 +350,14 @@ impl View {
         // labels nothing shows its text.
         // A label written in a graph, labeling nothing, is drawn there at
         // its anchor, as a text is.
-        let graph_label = tag == "label" && doc.component_type(owner).tag() == "graph";
+        // One for an object (`forObject`) is drawn as that object's label.
+        let graph_label = tag == "label"
+            && doc.component_type(owner).tag() == "graph"
+            && doc
+                .components
+                .linked(k, crate::components::containers::label::FOR_OBJECT)
+                .next()
+                .is_none();
         if is(ty, OMITTED)
             && !graph_label
             && !(tag == "description"
