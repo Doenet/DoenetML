@@ -683,7 +683,6 @@ expectedFailures:
         ref: "#4219"
         reason: "each box is sent an empty short description; and the input's own is sent empty (#2927)"
         fails:
-            - "after the load: renders fi: boxesNamed"
             - "after the load: renders mx: shortDescription"
 ```
 
