@@ -493,14 +493,6 @@ name: the short description of a graph and an image with none is empty
 doenetML: <graph name="g"/><image name="i" source="a.png"/><p>[$g.shortDescription][$i.shortDescription]</p>
 expect:
     shows: "[graph:] [][]"
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "the property is unknown when none is written: an error box for each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$g.shortDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.shortDescription"'
 ```
 
 ```yaml case

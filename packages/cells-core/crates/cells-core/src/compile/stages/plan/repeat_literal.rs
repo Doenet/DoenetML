@@ -109,7 +109,11 @@ fn typed_sequence(rd: &SourceReader<'_>, row: &Elem) -> Option<EntryKind> {
         .attr_peek(row.attr_node(d, "type"), "type")
         .and_then(|a| rd.attr_text(a));
     match SeqKind::of(written.as_deref()) {
-        SeqKind::Number => None,
+        // Numbers counted when compiled when it excludes some (#3003).
+        SeqKind::Number => d
+            .attr_peek(row.attr_node(d, "exclude"), "exclude")
+            .is_some_and(|a| rd.attr_text(a).is_some())
+            .then_some(EntryKind::Number),
         kind => Some(kind.entry()),
     }
 }
@@ -251,7 +255,37 @@ impl Planning<'_> {
             length,
             exclude,
         };
-        Ok(if kind == EntryKind::Text {
+        Ok(if kind == EntryKind::Number {
+            // Numbers: the run its parameters give, less the excluded.
+            let number = |name: &str, v: &Option<String>| -> Result<Option<f64>> {
+                v.as_deref()
+                    .map(|s| {
+                        s.trim().parse::<f64>().map_err(|_| Error::BadValue {
+                            attr: name.into(),
+                            text: s.trim().into(),
+                        })
+                    })
+                    .transpose()
+            };
+            let excluded: Vec<f64> = params
+                .exclude
+                .iter()
+                .filter_map(|x| x.trim().parse::<f64>().ok())
+                .collect();
+            let Some((from, step, n)) = crate::program::sequence_parameters(
+                number("from", &params.from)?,
+                number("to", &params.to)?,
+                number("step", &params.step)?,
+                params.length,
+            ) else {
+                return Ok(Vec::new());
+            };
+            (0..n.max(0.0).min(crate::limits::MAX_VEC_IN as f64) as usize)
+                .map(|k| from + k as f64 * step)
+                .filter(|v| !excluded.iter().any(|x| (x - v).abs() < 1e-10))
+                .map(Source::constant)
+                .collect()
+        } else if kind == EntryKind::Text {
             let run = letter_run(&params)?;
             run.numbers()?
                 .into_iter()

@@ -1411,16 +1411,16 @@ impl Reduction {
             Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
             Reduction::MatchingCredit { partial } => matching_credit(partial, inp),
             Reduction::AwardCredited { k, j } => {
-                let (count, rest) = award_count(k, inp);
-                match award_rank(count, j, rest) {
+                let (n, rest) = award_count(k, inp);
+                match award_rank(n, j, rest) {
                     Some(true) => award_count(k, inp).1[usize::from(j)],
                     Some(false) => 0.0,
                     None => f64::NAN,
                 }
             }
             Reduction::AwardUsed { k, j } => {
-                let (count, rest) = award_count(k, inp);
-                match award_rank(count, j, rest) {
+                let (n, rest) = award_count(k, inp);
+                match award_rank(n, j, rest) {
                     Some(used) => f64::from(u8::from(used)),
                     None => f64::NAN,
                 }

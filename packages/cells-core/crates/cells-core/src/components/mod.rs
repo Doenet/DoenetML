@@ -2134,7 +2134,11 @@ mod tests {
         // condition (`!$p.open`), whose references are planned already.
         // `list_read_opts` reads how a math list reads its items' text, its
         // `splitSymbols` and `functionSymbols` (#2986).
-        const PLAN_CTX_METHODS: usize = 100;
+        // A label's text with its elements shown (`children_shown`,
+        // #2984) one more.
+        // `shows_correctness` reads whether an element writing no
+        // `showCorrectness` shows it, a matching's item feedback (#3349).
+        const PLAN_CTX_METHODS: usize = 102;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
