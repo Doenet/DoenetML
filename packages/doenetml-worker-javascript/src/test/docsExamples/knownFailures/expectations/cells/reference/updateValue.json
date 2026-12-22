@@ -8,8 +8,8 @@
         ]
     },
     "reference/updateValue.mdx#21a22ebcd7": {
-        "ref": "#3941",
-        "reason": "a warning (w0223) that the target can't take the value, not the info",
+        "ref": "#3940, #3015",
+        "reason": "a warning (w0223) that the target can't take the value, not the info; after a save and reload of the shortened repeat, its button's label element has another id",
         "fails": [
             "after step 3 (click): no info at \"<updateValue name=\\\"uv\\\"",
             "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uv\\\""

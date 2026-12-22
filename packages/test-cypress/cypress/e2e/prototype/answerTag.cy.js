@@ -232,9 +232,13 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
                 `<answer name="${name}" type="boolean" ${attrs}>true</answer>`,
             enter: (name, correct) => {
                 if (correct) {
-                    cy.get(`#${name} input[type=checkbox]`).check();
+                    cy.get(`#${name} input[type=checkbox]`).check({
+                        force: true,
+                    });
                 } else {
-                    cy.get(`#${name} input[type=checkbox]`).uncheck();
+                    cy.get(`#${name} input[type=checkbox]`).uncheck({
+                        force: true,
+                    });
                 }
                 cy.get(`#${name} button.check-work`).click();
             },

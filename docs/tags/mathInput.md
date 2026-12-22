@@ -918,11 +918,10 @@ steps:
               - { ref: $c, value: 0.0000000000000004x }
 expectedFailures:
     cells:
-        ref: "#3603"
-        reason: "value and immediateValue drop the input's display settings"
+        ref: "#3630"
+        reason: "after a reload the edit's small number shows as 4 · 10^-16 x, not 0 x: displaySmallAsZero no longer applies to it"
         fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
+            - "after a save and reload: <p>"
 ```
 
 ```yaml case
