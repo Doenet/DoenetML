@@ -19,7 +19,7 @@ describe(
         knownFailure(
             "#2862",
 
-            "CORE-REQUESTS: a cumulativeSum over a numberList a repeatForSequence builds shows nothing",
+            "CORE-REQUESTS row 56: a cumulativeSum over a numberList a repeatForSequence builds shows nothing",
 
             "draws each result as a math or a number, separated by commas and in a graph",
 

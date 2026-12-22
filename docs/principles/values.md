@@ -515,6 +515,13 @@ it reads).
 name: a text with isLatex is read as LaTeX in a math of format text
 doenetML: <text name="tl" isLatex>\frac{x+1}{2}</text><math format="text">$tl</math>
 expect: { shows: "\\frac{x+1}{2} \\frac{x + 1}{2}" }
+expectedFailures:
+    cells:
+        ref: "#4336"
+        reason: "isLatex is unsupported on a <text>: an error, and the math is ＿"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"tl\" isLatex>\\frac{x+1}{2'
 ```
 
 ```yaml case
@@ -1614,6 +1621,41 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: INTERACTION-2.2
+name: a word beside texts in a boolean is a type mix, and an input bound to it snaps back
+doenetML: <boolean name="b1">can't <text>update</text> <text>me</text></boolean><booleanInput name="bi" bindValueTo="$b1"/>
+expect:
+    shows: "false [false]"
+    diagnostics:
+        - { level: warning, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          shows: "false [false]"
+          diagnostics:
+              - { level: warning, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+expectedFailures:
+    js:
+        ref: "#3540"
+        reason: "no warning: the content is read as a math, with no diagnostic"
+        fails:
+            - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+    cells:
+        ref: "#3540"
+        reason: "a text in the boolean's content is refused (cells-unsupported): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after the load: unexpected error cells-unsupported at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+```
+
+```yaml case
 name: a number written as an expression in a boolean is a type mix
 doenetML: <p><boolean>abs(-2)</boolean>|<boolean>sqrt(4)</boolean>|<boolean>2*3</boolean>|<boolean>not abs(-2)</boolean>|<boolean>abs(-2) and true</boolean></p>
 expect:
@@ -1747,6 +1789,13 @@ steps:
           shows: "[3] false true"
           diagnostics:
               - { level: warning, marks: $mi, code: doenet-w0203 }
+    - do: typeMath
+      name: mi
+      value: "2x"
+      expect:
+          shows: "[2x] false true"
+          diagnostics:
+              - { level: warning, marks: $mi, code: doenet-w0203 }
 expectedFailures:
     js:
         ref: "#3210"
@@ -1849,7 +1898,6 @@ expectedFailures:
         reason: "$n + 0 is read as true, with no warning; a6 shows credit before a submission (#3009) and reads $b = 1 as true (#3539)"
         fails:
             - 'no warning at "$n'
-            - 'no warning at "$b'
             - "after step 9 (submit): shows"
             - "after step 17 (submit): shows"
 ```
@@ -2043,7 +2091,9 @@ expectedFailures:
 **Rule.** A `<number>` reads what is written in it, and a text it reads, as a `<math>` reads it,
 and takes the numeric value: `1/2` is 0.5 and `pi` is π. There are no other number spellings:
 `0x10` and `0b101` aren't numbers, and `1E3` is a number only with `parseScientificNotation`, as
-in a `<math>`. A value that isn't a number is `NaN` (VALUES-1.1).
+in a `<math>`. A value that isn't a number is `NaN` (VALUES-1.1), with no diagnostic, whether it
+is written in the `<number>` or is a text it reads, as `<number>$t</number>` reads a text or a text
+input `t` holding `xy`.
 
 **Examples.**
 | Written | Result |
@@ -2051,14 +2101,18 @@ in a `<math>`. A value that isn't a number is `NaN` (VALUES-1.1).
 | `<p><number>1/2</number> <number>pi</number></p>` | shows `0.5 3.14` |
 | `<p><number>0x10</number> <number>0b101</number> <number>1E3</number></p>` | shows `NaN NaN NaN` |
 | `<p><number parseScientificNotation>1E3</number></p>` | shows `1000` |
+| `<text name="t">hello</text><p><number>$t</number> <number><text>xy</text></number></p>` | shows `hello NaN NaN`, with no diagnostic |
 
 **Why.** One type, one reading: what a `<number>` holds is the number the same text would be in a
 `<math>`.
 
+**Exceptions.** A `<number>` made from a text by `extend`: REFERENCES-2.2.
+
 **Related.** VALUES-1.1, TYPES-1.1, ATTRIBUTES-1.1.
 
 **Status.** Known violations: #1849 (`<number>` reads JavaScript number literals, so `0x10` is 16
-and `1E3` is 1000, and takes no `parseScientificNotation`).
+and `1E3` is 1000, and takes no `parseScientificNotation`); #4365 (the JavaScript core gives an
+info at a `<number>` reading a text that isn't a number); #4335 (the cells core makes it a blank).
 
 **Cases.**
 
@@ -2072,6 +2126,24 @@ expect: { shows: 0.5 3.14 }
 name: a number reads a text, written in it or a reference, as math does
 doenetML: <text name="t">1/2</text><p><number><text>4/2</text></number> <number>$t</number> <number><text>pi</text></number></p>
 expect: { shows: 1/2 2 0.5 3.14 }
+```
+
+```yaml case
+name: a number reading a text that isn't a number is NaN, with no diagnostic
+doenetML: <text name="t">hello</text><p><number>$t</number> <number><text>xy</text></number></p>
+expect: { shows: hello NaN NaN }
+expectedFailures:
+    js:
+        ref: "#4365"
+        reason: "NaN, with an info i0053 at each <number>"
+        fails:
+            - 'after the load: unexpected info doenet-i0053 at "<number>$t</number>"'
+            - 'after the load: unexpected info doenet-i0053 at "<number><text>xy</text></number>"'
+    cells:
+        ref: "#4335"
+        reason: "a blank, not NaN: hello ＿ ＿"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
