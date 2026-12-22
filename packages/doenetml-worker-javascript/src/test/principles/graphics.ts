@@ -1232,11 +1232,11 @@ const POLYGON_KINDS = new Set([
  * by its kind (what is drawn in it is described by name). */
 export function describe(
     element: HeadlessFlatDastElement,
-    /** The graph it is drawn in, whose bounds a curve's `extent` reads. */
-    graph?: HeadlessFlatDastElement,
     /** What `element` shows, as `shows` writes it (`./shows.ts`), for one
      * placed at an anchor. */
     textOf: () => string = () => "",
+    /** The graph it is drawn in, whose bounds a curve's `extent` reads. */
+    graph?: HeadlessFlatDastElement,
 ): GraphicalDescription {
     const kind = kindOf(element);
     if (kind === "point") return describePoint(propsOf(element));

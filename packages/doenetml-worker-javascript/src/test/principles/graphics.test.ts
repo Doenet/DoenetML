@@ -1890,7 +1890,7 @@ describe("describeCurve", () => {
             children: [{ id: 2 }],
             data: { id: 1, props: { xMin: 0, xMax: 5 } },
         };
-        expect(describeDrawn(polyline, graph)).toMatchObject({
+        expect(describeDrawn(polyline, undefined, graph)).toMatchObject({
             kind: "curve",
             extent: [null, 2],
         });

@@ -705,11 +705,6 @@ expect:
         - { ref: $g.variable, value: x }
         - { ref: "$g.domain[1]", value: "[0,2)" }
 expectedFailures:
-    js:
-        ref: "#4290"
-        reason: "the variables show nothing in text"
-        fails:
-            - "after the load: p shows"
     cells:
         ref: "#2998, #3474"
         reason: "variables and domain are unknown properties, and variable reads no value"

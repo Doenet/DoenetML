@@ -882,8 +882,10 @@ async function check(
                 continue;
             }
             const described = element
-                ? describeDrawn(element, place?.graph, () =>
-                      showsOfElement(flatDast, idx),
+                ? describeDrawn(
+                      element,
+                      () => showsOfElement(flatDast, idx),
+                      place?.graph,
                   )
                 : outside?.name === "graph"
                   ? describeGraph(
