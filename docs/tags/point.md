@@ -1540,7 +1540,7 @@ expectedFailures:
         reason: "the constraint is left out of the list, with a warning: the points aren't constrained"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0107 at "<list type=\"point\" name=\"pl\"><constrainToGrid/>(1.2,2.1) (3.4,4.4)</list>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<list type=\"point\" name=\"pl\"><constrainToGrid/>(1.2,2.1)'
 ```
 
 ```yaml case
