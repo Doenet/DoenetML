@@ -1,9 +1,10 @@
 /**
  * A division's title is drawn as `DoenetViewer` draws it: in the same
- * heading (`h{level + 1}`, the level fixed for an aside or paragraphs, else
- * one deeper than its sectioning parent's) and at the same size, boxed or
- * not. Each viewer draws the same document; the prototype is held to what
- * `DoenetViewer` draws.
+ * heading (`h{level + 1}`, one deeper than its sectioning parent's) and at
+ * the same size, boxed or not. Each viewer draws the same document; the
+ * prototype is held to what `DoenetViewer` draws. An aside and a
+ * paragraphs aren't compared: `DoenetViewer` draws them at a fixed level,
+ * which their specs say is a bug (aside.depth, paragraphs.depth, #4152).
  */
 
 const SOURCE = `
@@ -15,7 +16,7 @@ const SOURCE = `
 <aside><title name="aside">An aside</title><p>e</p></aside>
 <paragraphs><title name="paras">Paragraphs</title><p>f</p></paragraphs>
 `;
-const TITLES = ["plain", "nested", "inProblem", "boxed", "aside", "paras"];
+const TITLES = ["plain", "nested", "inProblem", "boxed"];
 
 /** Each title's heading tag, font size and line height. */
 function headings(usePrototype) {
