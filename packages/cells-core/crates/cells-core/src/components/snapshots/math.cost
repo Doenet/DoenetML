@@ -1,4 +1,5 @@
-a numeric math is its number, and a request through it lands on what it reads: cells 22 · essential 5 · constant 11 · instrs 6 · components 6
+a numeric math is its number, and a request through it lands on what it reads: cells 23 · essential 5 · constant 12 · instrs 6 · components 6
+the minus sign is a minus: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
 a lone -0 is kept as written, and is 0: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
 a symbolic math is its expression, which follows the numbers it reads: cells 9 · essential 1 · constant 6 · instrs 2 · components 5
 a math of a numeric math reads its number: cells 15 · essential 1 · constant 8 · instrs 6 · components 6
@@ -20,8 +21,8 @@ text the compile does not read is the engine's: cells 15 · essential 0 · const
 an evaluation in math is the function's formula at its input: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 an evaluation in math follows its input and the numbers its formula reads: cells 13 · essential 2 · constant 7 · instrs 4 · components 7
 a math holding one reference to an unordered math is unordered: cells 20 · essential 0 · constant 20 · instrs 0 · components 10
-a tuple's entries are read by index and follow what they read: cells 24 · essential 5 · constant 10 · instrs 9 · components 9
-display settings are values: cells 26 · essential 7 · constant 15 · instrs 4 · components 8
+a tuple's entries are read by index and follow what they read: cells 25 · essential 5 · constant 11 · instrs 9 · components 9
+display settings are values: cells 27 · essential 7 · constant 16 · instrs 4 · components 8
 constant math text is kept as written, its value the number: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 simplify takes the current core's levels short of full: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
 a simplify keyword the math does not take is an error, and the math is made without it: cells 8 · essential 0 · constant 8 · instrs 0 · components 2
@@ -37,8 +38,8 @@ a point in each iteration, and a collected point: cells 36 · essential 6 · con
 a list of texts in a math is refused: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a tuple holds its entries: cells 19 · essential 0 · constant 19 · instrs 0 · components 5
 an entry follows what it reads: cells 13 · essential 1 · constant 8 · instrs 4 · components 5
-a tuple writes each entry it changes: cells 44 · essential 18 · constant 11 · instrs 15 · components 12
-an index or an entry's name is that entry: cells 35 · essential 6 · constant 21 · instrs 8 · components 14
+a tuple writes each entry it changes: cells 45 · essential 18 · constant 12 · instrs 15 · components 12
+an index or an entry's name is that entry: cells 36 · essential 6 · constant 22 · instrs 8 · components 14
 a literal index past its entries names none: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
 a point's coordinates from a math are its entries, which a drag writes: cells 44 · essential 12 · constant 24 · instrs 4 · components 12
-valueOnBlank: cells 32 · essential 5 · constant 12 · instrs 15 · components 9
+valueOnBlank: cells 33 · essential 5 · constant 13 · instrs 15 · components 9

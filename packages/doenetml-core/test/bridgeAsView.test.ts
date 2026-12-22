@@ -11,6 +11,7 @@ import { CellsBridge } from "../src/cells/bridge/bridge";
 import { loadCore, type DoenetCore } from "../src";
 import { loadAsViewer } from "./viewerShim";
 import { actionResponse } from "../../doenetml-worker/src/cells/session";
+import { vertexCells } from "../src/cells/bridge/items";
 type ElementUpdate = any;
 
 const CELLS_CORE = path.resolve(__dirname, "../../cells-core");
@@ -3835,5 +3836,89 @@ describe("refs and navigation (#2947)", () => {
             targetId: null,
         });
         expect(target(6)).toBeNull();
+    });
+});
+
+// The graph's controls (the panel that moves each object by its numbers)
+// name their moves their own way; each is the same object's drag.
+describe("the graph's controls", () => {
+    async function open(source: string) {
+        const bridge = await load(source);
+        const root = bridge.flatDast();
+        const c = (name: string) => bridge.core.resolve_path(name);
+        const value = (name: string, prop: string) =>
+            bridge.table.value(bridge.table.cell(c(name), prop)!);
+        const vertices = (name: string) =>
+            vertexCells(bridge.table, c(name)).map(([x, y]) => [
+                bridge.table.value(x),
+                bridge.table.value(y),
+            ]);
+        const send = (name: string, actionName: string, args: object) =>
+            bridge.dispatch({
+                component: "graph",
+                actionName,
+                componentIdx: bridge._idByComponent.get(c(name)),
+                args,
+            });
+        void root;
+        return { value, vertices, send };
+    }
+    const center = (vs: number[][]) => [
+        vs.reduce((a, v) => a + v[0], 0) / vs.length,
+        vs.reduce((a, v) => a + v[1], 0) / vs.length,
+    ];
+
+    it("moves a point, a segment's endpoint and a vector's head, tail or displacement", async () => {
+        const { value, send } = await open(`<graph>
+<point name="P">(0,0)</point>
+<lineSegment name="s" endpoints="(0,0) (1,1)"/>
+<vector name="v" tail="(1,1)" head="(2,2)"/>
+</graph>`);
+        send("P", "movePoint", { x: 1, y: 2, pointRole: "point" });
+        expect([value("P", "x"), value("P", "y")]).toEqual([1, 2]);
+        send("s", "moveLineSegmentSinglePoint", {
+            x: 3,
+            y: 4,
+            pointRole: "endpoint2",
+        });
+        expect(["x1", "y1", "x2", "y2"].map((p) => value("s", p))).toEqual([
+            0, 0, 3, 4,
+        ]);
+        send("v", "moveVectorSinglePoint", { x: 5, y: 5, pointRole: "head" });
+        expect([value("v", "headX"), value("v", "headY")]).toEqual([5, 5]);
+        send("v", "moveVectorSinglePoint", {
+            x: 2,
+            y: -1,
+            pointRole: "displacement",
+        });
+        // The head where the tail plus the displacement is.
+        expect(
+            ["tailX", "tailY", "headX", "headY"].map((p) => value("v", p)),
+        ).toEqual([1, 1, 3, 0]);
+    });
+
+    it("moves a polygon's center and sizes a rectangle and a regular polygon about theirs", async () => {
+        const { vertices, send } = await open(`<graph>
+<polygon name="g" vertices="(0,0) (2,0) (2,2)"/>
+<rectangle name="r" vertices="(0,0) (4,2)"/>
+<regularPolygon name="h" center="(0,0)" numSides="6" radius="1"/>
+</graph>`);
+        send("g", "movePolygonCenter", { center: [10, 10] });
+        const [gx, gy] = center(vertices("g"));
+        expect(gx).toBeCloseTo(10);
+        expect(gy).toBeCloseTo(10);
+        // The triangle keeps its shape.
+        expect(vertices("g")[1][0] - vertices("g")[0][0]).toBeCloseTo(2);
+
+        send("r", "changeWidth", { width: 6 });
+        const xs = vertices("r").map((v) => v[0]);
+        expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(6);
+        expect(center(vertices("r"))[0]).toBeCloseTo(2);
+
+        send("h", "changeRadius", { radius: 3 });
+        const [hx, hy] = center(vertices("h"));
+        for (const [x, y] of vertices("h")) {
+            expect(Math.hypot(x - hx, y - hy)).toBeCloseTo(3);
+        }
     });
 });
