@@ -87,6 +87,15 @@ type DivisionData = {
    </section>
    ```
  */
+/** The heading level the JS core gives a division of these tags whatever
+ * it sits in (its `Sectioning.js`). */
+const FIXED_LEVEL: Record<string, number> = {
+    aside: 3,
+    objectives: 3,
+    proof: 3,
+    paragraphs: 4,
+};
+
 export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     children,
     node,
@@ -180,8 +189,13 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     // ask the core alike. Whether it is open is the core's (ADR 0084).
     if (collapsible) {
         const Container = node.data.props.containerTag ?? "section";
+        // Its heading's level, as the JS core sets it: fixed for these
+        // tags (an aside's is an `<h4>`), else by how deep it sits.
         const level = Math.min(
-            Math.max(node.data.props.divisionDepth ?? 1, 0),
+            Math.max(
+                FIXED_LEVEL[elmType] ?? node.data.props.divisionDepth ?? 1,
+                0,
+            ),
             5,
         );
         const Heading = `h${level + 1}` as "h1";
