@@ -904,8 +904,7 @@ export class CellsDocument implements DoenetDocument {
                 const reaches =
                     path !== undefined &&
                     bridge.core.resolve_root_path(path) === c;
-                const position = (nodes[bridge.table.node(c)] as any)
-                    ?.position;
+                const position = (nodes[bridge.table.node(c)] as any)?.position;
                 places.set(c, {
                     ...(reaches ? { path } : {}),
                     ...(position ? { position } : {}),
