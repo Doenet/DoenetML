@@ -295,7 +295,8 @@ expect:
 **Statement.** A section with `collapsible` is drawn with a heading the reader clicks to close it
 and to open it again; it starts open, or closed with `startOpen="false"`. `startOpen` changes only a
 collapsible section: one that isn't collapsible is always open, and `startOpen` written on it does
-nothing, with a warning (DIAGNOSTICS-2.8). Closed, a section shows its title only. A reload keeps what the reader
+nothing, with a warning (DIAGNOSTICS-2.8), or an info while a value that can change decides that it
+isn't collapsible (DIAGNOSTICS-2.2). Closed, a section shows its `<title>` only, if it has one. A reload keeps what the reader
 opened or closed (SAVING-2.1). `$s.open` is whether it is open.
 
 ```yaml case
@@ -362,6 +363,8 @@ expect:
     shows: "[false] x"
     renders:
         s: { collapsible: false, open: true }
+    diagnostics:
+        - { level: info, marks: startOpen="false" }
 steps:
     - do: setBoolean
       name: b
@@ -370,19 +373,38 @@ steps:
     - do: setBoolean
       name: b
       value: false
-      expect: { renders: { s: { collapsible: false, open: true } } }
+      expect:
+          renders: { s: { collapsible: false, open: true } }
+          diagnostics:
+              - { level: info, marks: startOpen="false" }
+expectedFailures:
+    js:
+        ref: "#4115"
+        reason: "no info while startOpen does nothing"
+        fails:
+            - 'after the load: no info at "startOpen=\"false\""'
+            - 'after step 2 (setBoolean): no info at "startOpen=\"false\""'
+    cells:
+        ref: "#4115"
+        reason: "no info while startOpen does nothing"
+        fails:
+            - 'after the load: no info at "startOpen=\"false\""'
+            - 'after step 2 (setBoolean): no info at "startOpen=\"false\""'
 ```
 
 ```yaml case
 name: the open property says whether it is open
 doenetML: <section name="s" collapsible startOpen="false"><p>a</p></section><p>[$s.open]</p>
 expect: { shows: "[false]" }
+steps:
+    - { do: open, name: s, expect: { shows: "a [true]" } }
 expectedFailures:
     cells:
         ref: "#4085"
-        reason: "the open property shows as 0"
+        reason: "the open property shows as 0; and the section can't be opened (#4084)"
         fails:
             - "after the load: shows"
+            - "after step 1 (open): Error: the cells bridge has no renderer action"
 ```
 
 ## Content

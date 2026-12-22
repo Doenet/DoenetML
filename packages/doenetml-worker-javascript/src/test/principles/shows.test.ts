@@ -306,6 +306,19 @@ describe("shows", () => {
         // The title is sent apart (`title`), so drawn first; the child
         // title is the same element.
         expect(shows(division(false))).toBe("C");
+        // The JavaScript core's own form (an `<aside>`, a collapsible
+        // `<problem>`): its title child named by `titleChildName`.
+        const aside = flat({
+            name: "aside",
+            props: {
+                collapsible: true,
+                open: false,
+                title: "Aside 1",
+                titleChildName: 1,
+            },
+            children: [{ name: "title", children: ["C"] }, "body"],
+        });
+        expect(shows(aside)).toBe("C");
         // Not collapsible, it is drawn open whatever `open` says.
         const notCollapsible = flat({
             name: "division",

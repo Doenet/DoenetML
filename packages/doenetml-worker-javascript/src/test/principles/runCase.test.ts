@@ -1134,6 +1134,21 @@ for (const core of ["js", "cells"] as CoreName[]) {
     );
 }
 
+describe("an open or a close step on a hint the host hides", () => {
+    it("fails on the JavaScript core, which sends the hint hidden by the host", async () => {
+        const got = await failures(
+            {
+                doenetML: '<hint name="h"><p>y</p></hint>',
+                flags: { showHints: false },
+                expect: {},
+                steps: [{ do: "open", name: "h", expect: {} }],
+            },
+            "js",
+        );
+        expect(got).toMatch(/can't open "h": the host hides hints/);
+    });
+});
+
 describe("an open or a close step", () => {
     it("sends what each core's renderer sends for a click on the heading", () => {
         const step = (d: "open" | "close") =>

@@ -16,11 +16,12 @@
  *   empty (the JavaScript core puts the whole prefix in the label:
  *   `flatDast/jsRustConversions/section.ts`). What isn't sent is read as
  *   the renderer draws it without it: no label, no number, no title. A
- *   division the JavaScript core doesn't send in that form (a `<part>`, a
- *   `<definition>`) is read as its own renderer reads it: its
- *   `titlePrefix` and its title child, else its `title`, the whole
- *   heading; a list item (a `<part>`, a `<task>`), its number as its
- *   marker, `1.`, then its title child.
+ *   list item the JavaScript core draws (a `<part>`, a `<task>`, a
+ *   section in an `asList` section) is read by its number as its marker,
+ *   `1.`, then its title child; a division it doesn't send in the
+ *   prototype's form (a `<definition>`, a `<problems>`), as its own
+ *   renderer reads it: its `titlePrefix` and its title child, else its
+ *   `title`, the whole heading.
  *   Also `division` (its kind, `divisionType`, else the element's name),
  *   `depth` (the heading's level, `divisionDepth`, else `level`), `boxed`,
  *   `collapsible` and `open`, as drawn: a collapsible division in a box,
@@ -161,8 +162,8 @@ export function describeDivision(
         heading = `${label}${number} ${titleText(flatDast, title, textOf)}`;
     } else if (typeof props.titleChildName === "number") {
         // A division the JavaScript core sends as its own renderer reads it
-        // (`section.tsx`), not in the prototype's form: a `<part>`, a
-        // `<definition>`, a `<problems>`. Its heading is its `titlePrefix`
+        // (`section.tsx`), not in the prototype's form: a `<definition>`, a
+        // `<problems>`. Its heading is its `titlePrefix`
         // and its title child, else its `title`, the whole heading.
         heading = `${props.titlePrefix ?? ""}${titleText(flatDast, props.titleChildName, textOf)}`;
     } else {

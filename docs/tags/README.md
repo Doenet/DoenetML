@@ -170,7 +170,8 @@ renders:
 
 Outside a graph, `renders` also checks what a division, a solution and a hint draw around their
 content (`src/test/principles/divisions.ts`). A division's (a `<section>`, a `<problem>`, a
-`<part>`, …) are `division`, its kind (`section`, `subsection`, `problem`); `heading`, the words of
+`<part>`, …) are `division`, its kind, the tag written (`section`, `subsection`, `problem`, `part`,
+…); `heading`, the words of
 its heading, read as `shows` reads text; `depth`, its heading's level; and `boxed`, `collapsible`
 and `open`. A solution's and a hint's are `heading` (a solution's "Solution", a hint's title, else
 "Hint") and `open`. A step `open` or `close` is a reader's click on the heading of a solution, a hint

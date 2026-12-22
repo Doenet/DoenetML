@@ -12,7 +12,7 @@ names the principle:
 - a reload restores what the reader saw (SAVING-2.1).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a closed hint
-shows its title only and an open one its title and content. What a hint draws is read with
+shows its `<title>` only, if it has one, and an open one its title and content. What a hint draws is read with
 `renders`: its `heading` and whether it is `open`. A step `open` or `close` is a reader's click on
 its heading.
 

@@ -518,8 +518,8 @@ An `expect` has any of:
   sent with, which the cores don't send alike: check its value, or what it `renders`, instead.
 
 - `renders`: what components render, by name: what a graph draws, and, outside a graph, how an
-  answer, an input or a container shows a submission's correctness, and how an input is presented
-  (below). Each name, a path from the root as a step's name is, maps to the fields of its
+  answer, an input or a container shows a submission's correctness, how an input is presented, and
+  what a division, a solution and a hint draw around their content (below). Each name, a path from the root as a step's name is, maps to the fields of its
   description that the case checks. **Only the fields written are compared**; the others aren't
   checked, so a case names what it is about:
 
@@ -614,8 +614,9 @@ An `expect` has any of:
   circle), movable, as its renderer drags it. Every other kind (a `curve`, an `angle`) has no
   description yet: `renders` can check only its `kind`.
 
-  Outside a graph, `renders` describes how a submission's correctness is shown, as the renderers
-  draw it from what each core sends (`correctness.ts`, beside `graphics.ts`):
+  Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
+  presented, and what a division, a solution and a hint draw, as the renderers draw it from what
+  each core sends (`correctness.ts` and `divisions.ts`, beside `graphics.ts`):
     - An `<answer>`'s, `kind: answer`, and a container's with section-wide check work (`kind` its
       element's name, a sectioning tag's `division` (a `<section>`, a `<problem>`, a `<subsection>`, …); a `p`, a `document`): `checkWork`, the
       check-work button it draws, or `null` when it draws none (an answer whose container's check
@@ -719,8 +720,10 @@ The rendered document as one line of text, in document order:
   it (a `<label>` child, or the cells core's `label` prop). A titled division (a `<section>`, a
   `<problem>`, an `<aside>`, a `<part>`, …) or `<table>` shows its title first, as its renderer draws
   it, whether a core sends the title among its children or apart from them (a `title` prop naming
-  the title's element). A collapsible division that is closed shows its title only. A `<hint>` shows its
-  title, and its content after it only while it is open; a hint the host hides shows nothing. A
+  the title's element). A collapsible division that is closed shows its `<title>` only, if it has one. A
+  `<hint>` shows its `<title>`, if it has one, and its content after it only while it is open; a
+  hint the host hides shows nothing. (The "Section 2" or "Hint" heading drawn for an untitled one
+  isn't read by `shows`; `renders` reads it.) A
   `<solution>` shows its content only while it is open, its heading not at all.
 - A blank in typeset math shows as `＿`, whether a core writes `＿` or the line the JavaScript core
   draws for an empty input written there (`\underline{\hspace{2em}}`).
