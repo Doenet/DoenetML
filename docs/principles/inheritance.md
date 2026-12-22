@@ -1058,6 +1058,8 @@ expect:
     references:
         - { ref: $p.draggable, value: false }
         - { ref: $p.verticesDraggable, value: false }
+        - { ref: $q.draggable, value: false }
+        - { ref: $q.verticesDraggable, value: false }
 steps:
     - do: drag
       name: p
@@ -1092,6 +1094,7 @@ steps:
           renders:
               p: { movable: false, verticesMovable: [true, true, true] }
           references:
+              - { ref: $p.draggable, value: false }
               - { ref: $p.verticesDraggable, value: true }
     - do: drag
       name: p
@@ -1112,6 +1115,9 @@ steps:
       expect:
           renders:
               q: { movable: false, verticesMovable: [true, true, true, true] }
+          references:
+              - { ref: $q.draggable, value: false }
+              - { ref: $q.verticesDraggable, value: true }
     - do: drag
       name: q
       part: 2
@@ -1133,6 +1139,7 @@ steps:
               p: { movable: true, verticesMovable: [true, true, true] }
           references:
               - { ref: $p.draggable, value: true }
+              - { ref: $p.verticesDraggable, value: true }
     - do: drag
       name: p
       part: 2
@@ -1152,6 +1159,9 @@ steps:
       expect:
           renders:
               q: { movable: true, verticesMovable: [true, true, true, true] }
+          references:
+              - { ref: $q.draggable, value: true }
+              - { ref: $q.verticesDraggable, value: true }
     - do: drag
       name: q
       part: 3
@@ -1171,6 +1181,9 @@ steps:
       expect:
           renders:
               p: { movable: true, verticesMovable: [false, false, false] }
+          references:
+              - { ref: $p.draggable, value: true }
+              - { ref: $p.verticesDraggable, value: false }
     - do: drag
       name: p
       part: 3
@@ -1190,6 +1203,9 @@ steps:
       expect:
           renders:
               q: { movable: true, verticesMovable: [false, false, false, false] }
+          references:
+              - { ref: $q.draggable, value: true }
+              - { ref: $q.verticesDraggable, value: false }
     - do: drag
       name: q
       part: 3
@@ -1210,8 +1226,20 @@ expectedFailures:
         fails:
             - "after the load: $p.draggable is"
             - "after the load: $p.verticesDraggable is"
+            - "after the load: $q.draggable is"
+            - "after the load: $q.verticesDraggable is"
+            - "after step 5 (setBoolean): $p.draggable is"
             - "after step 5 (setBoolean): $p.verticesDraggable is"
+            - "after step 8 (setBoolean): $q.draggable is"
+            - "after step 8 (setBoolean): $q.verticesDraggable is"
             - "after step 11 (setBoolean): $p.draggable is"
+            - "after step 11 (setBoolean): $p.verticesDraggable is"
+            - "after step 14 (setBoolean): $q.draggable is"
+            - "after step 14 (setBoolean): $q.verticesDraggable is"
+            - "after step 17 (setBoolean): $p.draggable is"
+            - "after step 17 (setBoolean): $p.verticesDraggable is"
+            - "after step 20 (setBoolean): $q.draggable is"
+            - "after step 20 (setBoolean): $q.verticesDraggable is"
 ```
 
 ```yaml case

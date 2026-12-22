@@ -788,6 +788,23 @@ steps:
               - { ref: $r.width, value: 3.5 }
               - { ref: $r.height, value: 1 }
     - do: drag
+      name: r
+      part: 3
+      to: [-3.5,  1]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
       name: V2
       to: [1, -1]
       expect:
@@ -822,6 +839,23 @@ steps:
     - do: drag
       name: V4
       to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: r
+      part: 2
+      to: [2.25,  -1]
       expect:
           renders:
               r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
@@ -1006,13 +1040,15 @@ steps:
 expectedFailures:
     js:
         ref: "#4390"
-        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        reason: "a point extending a corner (the first, the fourth, or after them the second) moves the rectangle, or keeps its width or height, instead of holding the opposite corner"
         fails:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
     cells:
         ref: "#3369, #4390"
         reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
@@ -1025,21 +1061,23 @@ expectedFailures:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
-            - "after step 12 (drag): renders"
-            - "after step 12 (drag): $r.width is"
-            - "after step 12 (drag): $r.height is"
-            - "after step 13 (drag): renders"
-            - "after step 13 (drag): $r.height is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
+            - "after step 14 (drag): renders"
+            - "after step 14 (drag): $r.width is"
+            - "after step 14 (drag): $r.height is"
             - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.width is"
+            - "after step 15 (drag): $r.height is"
             - "after step 17 (drag): renders"
             - "after step 17 (drag): $r.width is"
-            - "after step 18 (drag): renders"
-            - "after step 18 (drag): $r.height is"
+            - "after step 19 (drag): renders"
+            - "after step 19 (drag): $r.width is"
             - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.width is"
+            - "after step 20 (drag): $r.height is"
+            - "after step 22 (drag): renders"
+            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -1186,6 +1224,23 @@ steps:
               - { ref: $r.width, value: 3.5 }
               - { ref: $r.height, value: 1 }
     - do: drag
+      name: r
+      part: 3
+      to: [-3.5,  1]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
       name: V2
       to: [1, -1]
       expect:
@@ -1220,6 +1275,23 @@ steps:
     - do: drag
       name: V4
       to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: r
+      part: 2
+      to: [2.25,  -1]
       expect:
           renders:
               r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
@@ -1404,13 +1476,15 @@ steps:
 expectedFailures:
     js:
         ref: "#4390"
-        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        reason: "a point extending a corner (the first, the fourth, or after them the second) moves the rectangle, or keeps its width or height, instead of holding the opposite corner"
         fails:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
     cells:
         ref: "#3369, #4390"
         reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
@@ -1424,21 +1498,23 @@ expectedFailures:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
-            - "after step 12 (drag): renders"
-            - "after step 12 (drag): $r.width is"
-            - "after step 12 (drag): $r.height is"
-            - "after step 13 (drag): renders"
-            - "after step 13 (drag): $r.height is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
+            - "after step 14 (drag): renders"
+            - "after step 14 (drag): $r.width is"
+            - "after step 14 (drag): $r.height is"
             - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.width is"
+            - "after step 15 (drag): $r.height is"
             - "after step 17 (drag): renders"
             - "after step 17 (drag): $r.width is"
-            - "after step 18 (drag): renders"
-            - "after step 18 (drag): $r.height is"
+            - "after step 19 (drag): renders"
+            - "after step 19 (drag): $r.width is"
             - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.width is"
+            - "after step 20 (drag): $r.height is"
+            - "after step 22 (drag): renders"
+            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -1585,6 +1661,23 @@ steps:
               - { ref: $r.width, value: 3.5 }
               - { ref: $r.height, value: 1 }
     - do: drag
+      name: r
+      part: 3
+      to: [-3.5,  1]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
       name: V2
       to: [1, -1]
       expect:
@@ -1619,6 +1712,23 @@ steps:
     - do: drag
       name: V4
       to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: r
+      part: 2
+      to: [2.25,  -1]
       expect:
           renders:
               r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
@@ -1803,13 +1913,15 @@ steps:
 expectedFailures:
     js:
         ref: "#4390"
-        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        reason: "a point extending a corner (the first, the fourth, or after them the second) moves the rectangle, or keeps its width or height, instead of holding the opposite corner"
         fails:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
     cells:
         ref: "#3369, #4390"
         reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
@@ -1824,21 +1936,23 @@ expectedFailures:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
-            - "after step 12 (drag): renders"
-            - "after step 12 (drag): $r.width is"
-            - "after step 12 (drag): $r.height is"
-            - "after step 13 (drag): renders"
-            - "after step 13 (drag): $r.height is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
+            - "after step 14 (drag): renders"
+            - "after step 14 (drag): $r.width is"
+            - "after step 14 (drag): $r.height is"
             - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.width is"
+            - "after step 15 (drag): $r.height is"
             - "after step 17 (drag): renders"
             - "after step 17 (drag): $r.width is"
-            - "after step 18 (drag): renders"
-            - "after step 18 (drag): $r.height is"
+            - "after step 19 (drag): renders"
+            - "after step 19 (drag): $r.width is"
             - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.width is"
+            - "after step 20 (drag): $r.height is"
+            - "after step 22 (drag): renders"
+            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -2707,6 +2821,23 @@ steps:
               - { ref: $r.width, value: 3.5 }
               - { ref: $r.height, value: 1 }
     - do: drag
+      name: r
+      part: 3
+      to: [-3.5,  1]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
       name: V2
       to: [1, -1]
       expect:
@@ -2741,6 +2872,23 @@ steps:
     - do: drag
       name: V4
       to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: r
+      part: 2
+      to: [2.25,  -1]
       expect:
           renders:
               r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
@@ -2925,13 +3073,15 @@ steps:
 expectedFailures:
     js:
         ref: "#4390"
-        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        reason: "a point extending a corner (the first, the fourth, or after them the second) moves the rectangle, or keeps its width or height, instead of holding the opposite corner"
         fails:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
     cells:
         ref: "#3369, #4390"
         reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
@@ -2945,21 +3095,23 @@ expectedFailures:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
-            - "after step 12 (drag): renders"
-            - "after step 12 (drag): $r.width is"
-            - "after step 12 (drag): $r.height is"
-            - "after step 13 (drag): renders"
-            - "after step 13 (drag): $r.height is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
+            - "after step 14 (drag): renders"
+            - "after step 14 (drag): $r.width is"
+            - "after step 14 (drag): $r.height is"
             - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.width is"
+            - "after step 15 (drag): $r.height is"
             - "after step 17 (drag): renders"
             - "after step 17 (drag): $r.width is"
-            - "after step 18 (drag): renders"
-            - "after step 18 (drag): $r.height is"
+            - "after step 19 (drag): renders"
+            - "after step 19 (drag): $r.width is"
             - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.width is"
+            - "after step 20 (drag): $r.height is"
+            - "after step 22 (drag): renders"
+            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -3106,6 +3258,23 @@ steps:
               - { ref: $r.width, value: 3.5 }
               - { ref: $r.height, value: 1 }
     - do: drag
+      name: r
+      part: 3
+      to: [-3.5,  1]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
       name: V2
       to: [1, -1]
       expect:
@@ -3140,6 +3309,23 @@ steps:
     - do: drag
       name: V4
       to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: r
+      part: 2
+      to: [2.25,  -1]
       expect:
           renders:
               r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
@@ -3324,13 +3510,15 @@ steps:
 expectedFailures:
     js:
         ref: "#4390"
-        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        reason: "a point extending a corner (the first, the fourth, or after them the second) moves the rectangle, or keeps its width or height, instead of holding the opposite corner"
         fails:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
     cells:
         ref: "#3369, #4390"
         reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
@@ -3345,21 +3533,23 @@ expectedFailures:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
-            - "after step 12 (drag): renders"
-            - "after step 12 (drag): $r.width is"
-            - "after step 12 (drag): $r.height is"
-            - "after step 13 (drag): renders"
-            - "after step 13 (drag): $r.height is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
+            - "after step 14 (drag): renders"
+            - "after step 14 (drag): $r.width is"
+            - "after step 14 (drag): $r.height is"
             - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.width is"
+            - "after step 15 (drag): $r.height is"
             - "after step 17 (drag): renders"
             - "after step 17 (drag): $r.width is"
-            - "after step 18 (drag): renders"
-            - "after step 18 (drag): $r.height is"
+            - "after step 19 (drag): renders"
+            - "after step 19 (drag): $r.width is"
             - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.width is"
+            - "after step 20 (drag): $r.height is"
+            - "after step 22 (drag): renders"
+            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -3867,6 +4057,23 @@ steps:
               - { ref: $r.width, value: 3.5 }
               - { ref: $r.height, value: 1 }
     - do: drag
+      name: r
+      part: 3
+      to: [-3.5,  1]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
       name: V2
       to: [1, -1]
       expect:
@@ -3901,6 +4108,23 @@ steps:
     - do: drag
       name: V4
       to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: r
+      part: 2
+      to: [2.25,  -1]
       expect:
           renders:
               r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
@@ -4085,13 +4309,15 @@ steps:
 expectedFailures:
     js:
         ref: "#4390"
-        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        reason: "a point extending a corner (the first, the fourth, or after them the second) moves the rectangle, or keeps its width or height, instead of holding the opposite corner"
         fails:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
     cells:
         ref: "#3369, #4390"
         reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
@@ -4104,21 +4330,23 @@ expectedFailures:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
-            - "after step 12 (drag): renders"
-            - "after step 12 (drag): $r.width is"
-            - "after step 12 (drag): $r.height is"
-            - "after step 13 (drag): renders"
-            - "after step 13 (drag): $r.height is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
+            - "after step 14 (drag): renders"
+            - "after step 14 (drag): $r.width is"
+            - "after step 14 (drag): $r.height is"
             - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.width is"
+            - "after step 15 (drag): $r.height is"
             - "after step 17 (drag): renders"
             - "after step 17 (drag): $r.width is"
-            - "after step 18 (drag): renders"
-            - "after step 18 (drag): $r.height is"
+            - "after step 19 (drag): renders"
+            - "after step 19 (drag): $r.width is"
             - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.width is"
+            - "after step 20 (drag): $r.height is"
+            - "after step 22 (drag): renders"
+            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -4265,6 +4493,23 @@ steps:
               - { ref: $r.width, value: 3.5 }
               - { ref: $r.height, value: 1 }
     - do: drag
+      name: r
+      part: 3
+      to: [-3.5,  1]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
       name: V2
       to: [1, -1]
       expect:
@@ -4299,6 +4544,23 @@ steps:
     - do: drag
       name: V4
       to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: r
+      part: 2
+      to: [2.25,  -1]
       expect:
           renders:
               r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
@@ -4483,13 +4745,15 @@ steps:
 expectedFailures:
     js:
         ref: "#4390"
-        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        reason: "a point extending a corner (the first, the fourth, or after them the second) moves the rectangle, or keeps its width or height, instead of holding the opposite corner"
         fails:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
     cells:
         ref: "#3369, #4390"
         reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
@@ -4503,21 +4767,23 @@ expectedFailures:
             - "after step 7 (drag): renders"
             - "after step 7 (drag): $r.width is"
             - "after step 7 (drag): $r.height is"
-            - "after step 10 (drag): renders"
-            - "after step 10 (drag): $r.width is"
-            - "after step 12 (drag): renders"
-            - "after step 12 (drag): $r.width is"
-            - "after step 12 (drag): $r.height is"
-            - "after step 13 (drag): renders"
-            - "after step 13 (drag): $r.height is"
+            - "after step 9 (drag): renders"
+            - "after step 9 (drag): $r.height is"
+            - "after step 11 (drag): renders"
+            - "after step 11 (drag): $r.width is"
+            - "after step 14 (drag): renders"
+            - "after step 14 (drag): $r.width is"
+            - "after step 14 (drag): $r.height is"
             - "after step 15 (drag): renders"
-            - "after step 15 (drag): $r.width is"
+            - "after step 15 (drag): $r.height is"
             - "after step 17 (drag): renders"
             - "after step 17 (drag): $r.width is"
-            - "after step 18 (drag): renders"
-            - "after step 18 (drag): $r.height is"
+            - "after step 19 (drag): renders"
+            - "after step 19 (drag): $r.width is"
             - "after step 20 (drag): renders"
-            - "after step 20 (drag): $r.width is"
+            - "after step 20 (drag): $r.height is"
+            - "after step 22 (drag): renders"
+            - "after step 22 (drag): $r.width is"
 ```
 
 ```yaml case
@@ -5301,6 +5567,31 @@ expect:
         g2.r2: { vertices: [[3, 4], [4, 4], [4, 5], [3, 5]] }
         g2.r3: { vertices: [[3, 4], [8, 4], [8, 5], [3, 5]] }
         g2.r4: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] }
+    references:
+        - { ref: $g1.r1.width, value: 1 }
+        - { ref: $g1.r1.height, value: 1 }
+        - { ref: $g1.r1.center, value: "(1/2,1/2)" }
+        - { ref: $g1.r2.width, value: 1 }
+        - { ref: $g1.r2.height, value: 1 }
+        - { ref: $g1.r2.center, value: "(7/2,9/2)" }
+        - { ref: $g1.r3.width, value: 5 }
+        - { ref: $g1.r3.height, value: 1 }
+        - { ref: $g1.r3.center, value: "(11/2,9/2)" }
+        - { ref: $g1.r4.width, value: 2 }
+        - { ref: $g1.r4.height, value: 2 }
+        - { ref: $g1.r4.center, value: "(4,5)" }
+        - { ref: $g2.r1.width, value: 1 }
+        - { ref: $g2.r1.height, value: 1 }
+        - { ref: $g2.r1.center, value: "(1/2,1/2)" }
+        - { ref: $g2.r2.width, value: 1 }
+        - { ref: $g2.r2.height, value: 1 }
+        - { ref: $g2.r2.center, value: "(7/2,9/2)" }
+        - { ref: $g2.r3.width, value: 5 }
+        - { ref: $g2.r3.height, value: 1 }
+        - { ref: $g2.r3.center, value: "(11/2,9/2)" }
+        - { ref: $g2.r4.width, value: 2 }
+        - { ref: $g2.r4.height, value: 2 }
+        - { ref: $g2.r4.center, value: "(4,5)" }
 steps:
     - do: drag
       name: g1.r1
@@ -5315,6 +5606,31 @@ steps:
               g2.r2: { vertices: [[3, 4], [4, 4], [4, 5], [3, 5]] }
               g2.r3: { vertices: [[3, 4], [8, 4], [8, 5], [3, 5]] }
               g2.r4: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] }
+          references:
+              - { ref: $g1.r1.width, value: 1 }
+              - { ref: $g1.r1.height, value: 1 }
+              - { ref: $g1.r1.center, value: "(-3/2,9/2)" }
+              - { ref: $g1.r2.width, value: 1 }
+              - { ref: $g1.r2.height, value: 1 }
+              - { ref: $g1.r2.center, value: "(7/2,9/2)" }
+              - { ref: $g1.r3.width, value: 5 }
+              - { ref: $g1.r3.height, value: 1 }
+              - { ref: $g1.r3.center, value: "(11/2,9/2)" }
+              - { ref: $g1.r4.width, value: 2 }
+              - { ref: $g1.r4.height, value: 2 }
+              - { ref: $g1.r4.center, value: "(4,5)" }
+              - { ref: $g2.r1.width, value: 1 }
+              - { ref: $g2.r1.height, value: 1 }
+              - { ref: $g2.r1.center, value: "(-3/2,9/2)" }
+              - { ref: $g2.r2.width, value: 1 }
+              - { ref: $g2.r2.height, value: 1 }
+              - { ref: $g2.r2.center, value: "(7/2,9/2)" }
+              - { ref: $g2.r3.width, value: 5 }
+              - { ref: $g2.r3.height, value: 1 }
+              - { ref: $g2.r3.center, value: "(11/2,9/2)" }
+              - { ref: $g2.r4.width, value: 2 }
+              - { ref: $g2.r4.height, value: 2 }
+              - { ref: $g2.r4.center, value: "(4,5)" }
     - do: drag
       name: g2.r1
       part: 1
@@ -5329,6 +5645,31 @@ steps:
               g2.r2: { vertices: [[3, 4], [1, 4], [1, 1], [3, 1]] }
               g2.r3: { vertices: [[3, 4], [8, 4], [8, 1], [3, 1]] }
               g2.r4: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] }
+          references:
+              - { ref: $g1.r1.width, value: 2 }
+              - { ref: $g1.r1.height, value: 3 }
+              - { ref: $g1.r1.center, value: "(0,13/2)" }
+              - { ref: $g1.r2.width, value: 2 }
+              - { ref: $g1.r2.height, value: 3 }
+              - { ref: $g1.r2.center, value: "(2,5/2)" }
+              - { ref: $g1.r3.width, value: 5 }
+              - { ref: $g1.r3.height, value: 3 }
+              - { ref: $g1.r3.center, value: "(11/2,5/2)" }
+              - { ref: $g1.r4.width, value: 2 }
+              - { ref: $g1.r4.height, value: 2 }
+              - { ref: $g1.r4.center, value: "(4,5)" }
+              - { ref: $g2.r1.width, value: 2 }
+              - { ref: $g2.r1.height, value: 3 }
+              - { ref: $g2.r1.center, value: "(0,13/2)" }
+              - { ref: $g2.r2.width, value: 2 }
+              - { ref: $g2.r2.height, value: 3 }
+              - { ref: $g2.r2.center, value: "(2,5/2)" }
+              - { ref: $g2.r3.width, value: 5 }
+              - { ref: $g2.r3.height, value: 3 }
+              - { ref: $g2.r3.center, value: "(11/2,5/2)" }
+              - { ref: $g2.r4.width, value: 2 }
+              - { ref: $g2.r4.height, value: 2 }
+              - { ref: $g2.r4.center, value: "(4,5)" }
     - do: drag
       name: g1.r2
       part: 1
@@ -5343,6 +5684,31 @@ steps:
               g2.r2: { vertices: [[-5, -2], [1, -2], [1, 1], [-5, 1]] }
               g2.r3: { vertices: [[-5, -2], [0, -2], [0, 1], [-5, 1]] }
               g2.r4: { vertices: [[-5, -2], [13, -2], [13, 12], [-5, 12]] }
+          references:
+              - { ref: $g1.r1.width, value: 6 }
+              - { ref: $g1.r1.height, value: 3 }
+              - { ref: $g1.r1.center, value: "(4,19/2)" }
+              - { ref: $g1.r2.width, value: 6 }
+              - { ref: $g1.r2.height, value: 3 }
+              - { ref: $g1.r2.center, value: "(-2,-1/2)" }
+              - { ref: $g1.r3.width, value: 5 }
+              - { ref: $g1.r3.height, value: 3 }
+              - { ref: $g1.r3.center, value: "(-5/2,-1/2)" }
+              - { ref: $g1.r4.width, value: 18 }
+              - { ref: $g1.r4.height, value: 14 }
+              - { ref: $g1.r4.center, value: "(4,5)" }
+              - { ref: $g2.r1.width, value: 6 }
+              - { ref: $g2.r1.height, value: 3 }
+              - { ref: $g2.r1.center, value: "(4,19/2)" }
+              - { ref: $g2.r2.width, value: 6 }
+              - { ref: $g2.r2.height, value: 3 }
+              - { ref: $g2.r2.center, value: "(-2,-1/2)" }
+              - { ref: $g2.r3.width, value: 5 }
+              - { ref: $g2.r3.height, value: 3 }
+              - { ref: $g2.r3.center, value: "(-5/2,-1/2)" }
+              - { ref: $g2.r4.width, value: 18 }
+              - { ref: $g2.r4.height, value: 14 }
+              - { ref: $g2.r4.center, value: "(4,5)" }
     - do: drag
       name: g2.r2
       part: 2
@@ -5357,6 +5723,31 @@ steps:
               g2.r2: { vertices: [[-5, 3], [-3, 3], [-3, 1], [-5, 1]] }
               g2.r3: { vertices: [[-5, 3], [0, 3], [0, 1], [-5, 1]] }
               g2.r4: { vertices: [[-5, 3], [13, 3], [13, 7], [-5, 7]] }
+          references:
+              - { ref: $g1.r1.width, value: 2 }
+              - { ref: $g1.r1.height, value: 2 }
+              - { ref: $g1.r1.center, value: "(2,7)" }
+              - { ref: $g1.r2.width, value: 2 }
+              - { ref: $g1.r2.height, value: 2 }
+              - { ref: $g1.r2.center, value: "(-4,2)" }
+              - { ref: $g1.r3.width, value: 5 }
+              - { ref: $g1.r3.height, value: 2 }
+              - { ref: $g1.r3.center, value: "(-5/2,2)" }
+              - { ref: $g1.r4.width, value: 18 }
+              - { ref: $g1.r4.height, value: 4 }
+              - { ref: $g1.r4.center, value: "(4,5)" }
+              - { ref: $g2.r1.width, value: 2 }
+              - { ref: $g2.r1.height, value: 2 }
+              - { ref: $g2.r1.center, value: "(2,7)" }
+              - { ref: $g2.r2.width, value: 2 }
+              - { ref: $g2.r2.height, value: 2 }
+              - { ref: $g2.r2.center, value: "(-4,2)" }
+              - { ref: $g2.r3.width, value: 5 }
+              - { ref: $g2.r3.height, value: 2 }
+              - { ref: $g2.r3.center, value: "(-5/2,2)" }
+              - { ref: $g2.r4.width, value: 18 }
+              - { ref: $g2.r4.height, value: 4 }
+              - { ref: $g2.r4.center, value: "(4,5)" }
     - do: drag
       name: g1.r3
       part: 3
@@ -5371,6 +5762,31 @@ steps:
               g2.r2: { vertices: [[-5, 3], [-3, 3], [-3, -6], [-5, -6]] }
               g2.r3: { vertices: [[-5, 3], [-8, 3], [-8, -6], [-5, -6]] }
               g2.r4: { vertices: [[-5, 3], [13, 3], [13, 7], [-5, 7]] }
+          references:
+              - { ref: $g1.r1.width, value: 2 }
+              - { ref: $g1.r1.height, value: 9 }
+              - { ref: $g1.r1.center, value: "(2,7/2)" }
+              - { ref: $g1.r2.width, value: 2 }
+              - { ref: $g1.r2.height, value: 9 }
+              - { ref: $g1.r2.center, value: "(-4,-3/2)" }
+              - { ref: $g1.r3.width, value: 3 }
+              - { ref: $g1.r3.height, value: 9 }
+              - { ref: $g1.r3.center, value: "(-13/2,-3/2)" }
+              - { ref: $g1.r4.width, value: 18 }
+              - { ref: $g1.r4.height, value: 4 }
+              - { ref: $g1.r4.center, value: "(4,5)" }
+              - { ref: $g2.r1.width, value: 2 }
+              - { ref: $g2.r1.height, value: 9 }
+              - { ref: $g2.r1.center, value: "(2,7/2)" }
+              - { ref: $g2.r2.width, value: 2 }
+              - { ref: $g2.r2.height, value: 9 }
+              - { ref: $g2.r2.center, value: "(-4,-3/2)" }
+              - { ref: $g2.r3.width, value: 3 }
+              - { ref: $g2.r3.height, value: 9 }
+              - { ref: $g2.r3.center, value: "(-13/2,-3/2)" }
+              - { ref: $g2.r4.width, value: 18 }
+              - { ref: $g2.r4.height, value: 4 }
+              - { ref: $g2.r4.center, value: "(4,5)" }
     - do: drag
       name: g2.r3
       part: 4
@@ -5385,6 +5801,31 @@ steps:
               g2.r2: { vertices: [[7, 3], [9, 3], [9, -5], [7, -5]] }
               g2.r3: { vertices: [[7, 3], [-8, 3], [-8, -5], [7, -5]] }
               g2.r4: { vertices: [[7, 3], [1, 3], [1, 7], [7, 7]] }
+          references:
+              - { ref: $g1.r1.width, value: 2 }
+              - { ref: $g1.r1.height, value: 8 }
+              - { ref: $g1.r1.center, value: "(2,4)" }
+              - { ref: $g1.r2.width, value: 2 }
+              - { ref: $g1.r2.height, value: 8 }
+              - { ref: $g1.r2.center, value: "(8,-1)" }
+              - { ref: $g1.r3.width, value: 15 }
+              - { ref: $g1.r3.height, value: 8 }
+              - { ref: $g1.r3.center, value: "(-1/2,-1)" }
+              - { ref: $g1.r4.width, value: 6 }
+              - { ref: $g1.r4.height, value: 4 }
+              - { ref: $g1.r4.center, value: "(4,5)" }
+              - { ref: $g2.r1.width, value: 2 }
+              - { ref: $g2.r1.height, value: 8 }
+              - { ref: $g2.r1.center, value: "(2,4)" }
+              - { ref: $g2.r2.width, value: 2 }
+              - { ref: $g2.r2.height, value: 8 }
+              - { ref: $g2.r2.center, value: "(8,-1)" }
+              - { ref: $g2.r3.width, value: 15 }
+              - { ref: $g2.r3.height, value: 8 }
+              - { ref: $g2.r3.center, value: "(-1/2,-1)" }
+              - { ref: $g2.r4.width, value: 6 }
+              - { ref: $g2.r4.height, value: 4 }
+              - { ref: $g2.r4.center, value: "(4,5)" }
     - do: drag
       name: g1.r4
       part: 2
@@ -5399,6 +5840,31 @@ steps:
               g2.r2: { vertices: [[7, 8], [9, 8], [9, 0], [7, 0]] }
               g2.r3: { vertices: [[7, 8], [-8, 8], [-8, 0], [7, 0]] }
               g2.r4: { vertices: [[7, 8], [-9, 8], [-9, 7], [7, 7]] }
+          references:
+              - { ref: $g1.r1.width, value: 2 }
+              - { ref: $g1.r1.height, value: 8 }
+              - { ref: $g1.r1.center, value: "(2,4)" }
+              - { ref: $g1.r2.width, value: 2 }
+              - { ref: $g1.r2.height, value: 8 }
+              - { ref: $g1.r2.center, value: "(8,4)" }
+              - { ref: $g1.r3.width, value: 15 }
+              - { ref: $g1.r3.height, value: 8 }
+              - { ref: $g1.r3.center, value: "(-1/2,4)" }
+              - { ref: $g1.r4.width, value: 16 }
+              - { ref: $g1.r4.height, value: 1 }
+              - { ref: $g1.r4.center, value: "(-1,15/2)" }
+              - { ref: $g2.r1.width, value: 2 }
+              - { ref: $g2.r1.height, value: 8 }
+              - { ref: $g2.r1.center, value: "(2,4)" }
+              - { ref: $g2.r2.width, value: 2 }
+              - { ref: $g2.r2.height, value: 8 }
+              - { ref: $g2.r2.center, value: "(8,4)" }
+              - { ref: $g2.r3.width, value: 15 }
+              - { ref: $g2.r3.height, value: 8 }
+              - { ref: $g2.r3.center, value: "(-1/2,4)" }
+              - { ref: $g2.r4.width, value: 16 }
+              - { ref: $g2.r4.height, value: 1 }
+              - { ref: $g2.r4.center, value: "(-1,15/2)" }
     - do: drag
       name: g1.r4
       part: 3
@@ -5413,17 +5879,102 @@ steps:
               g2.r2: { vertices: [[7, 8], [9, 8], [9, 0], [7, 0]] }
               g2.r3: { vertices: [[7, 8], [-8, 8], [-8, 0], [7, 0]] }
               g2.r4: { vertices: [[7, 8], [2, 8], [2, -5], [7, -5]] }
+          references:
+              - { ref: $g1.r1.width, value: 2 }
+              - { ref: $g1.r1.height, value: 8 }
+              - { ref: $g1.r1.center, value: "(2,4)" }
+              - { ref: $g1.r2.width, value: 2 }
+              - { ref: $g1.r2.height, value: 8 }
+              - { ref: $g1.r2.center, value: "(8,4)" }
+              - { ref: $g1.r3.width, value: 15 }
+              - { ref: $g1.r3.height, value: 8 }
+              - { ref: $g1.r3.center, value: "(-1/2,4)" }
+              - { ref: $g1.r4.width, value: 5 }
+              - { ref: $g1.r4.height, value: 13 }
+              - { ref: $g1.r4.center, value: "(9/2,3/2)" }
+              - { ref: $g2.r1.width, value: 2 }
+              - { ref: $g2.r1.height, value: 8 }
+              - { ref: $g2.r1.center, value: "(2,4)" }
+              - { ref: $g2.r2.width, value: 2 }
+              - { ref: $g2.r2.height, value: 8 }
+              - { ref: $g2.r2.center, value: "(8,4)" }
+              - { ref: $g2.r3.width, value: 15 }
+              - { ref: $g2.r3.height, value: 8 }
+              - { ref: $g2.r3.center, value: "(-1/2,4)" }
+              - { ref: $g2.r4.width, value: 5 }
+              - { ref: $g2.r4.height, value: 13 }
+              - { ref: $g2.r4.center, value: "(9/2,3/2)" }
 expectedFailures:
     cells:
         ref: "#3369"
-        reason: "a drag of the first corner translates the rectangle, and after earlier drags a corner dragged moves the opposite corner too"
+        reason: "a drag of the first corner translates the rectangle, and after earlier drags a corner dragged moves the opposite corner too, so its width, height and center are those of where it is drawn"
         fails:
             - "after step 2 (drag): renders"
+            - "after step 2 (drag): $g1.r1.width is"
+            - "after step 2 (drag): $g1.r1.height is"
+            - "after step 2 (drag): $g1.r1.center is"
+            - "after step 2 (drag): $g1.r2.width is"
+            - "after step 2 (drag): $g1.r2.height is"
+            - "after step 2 (drag): $g1.r2.center is"
+            - "after step 2 (drag): $g1.r3.height is"
+            - "after step 2 (drag): $g1.r3.center is"
+            - "after step 2 (drag): $g2.r1.width is"
+            - "after step 2 (drag): $g2.r1.height is"
+            - "after step 2 (drag): $g2.r1.center is"
+            - "after step 2 (drag): $g2.r2.width is"
+            - "after step 2 (drag): $g2.r2.height is"
+            - "after step 2 (drag): $g2.r2.center is"
+            - "after step 2 (drag): $g2.r3.height is"
+            - "after step 2 (drag): $g2.r3.center is"
             - "after step 3 (drag): renders"
+            - "after step 3 (drag): $g1.r1.width is"
+            - "after step 3 (drag): $g1.r1.height is"
+            - "after step 3 (drag): $g1.r1.center is"
+            - "after step 3 (drag): $g1.r2.width is"
+            - "after step 3 (drag): $g1.r2.height is"
+            - "after step 3 (drag): $g1.r2.center is"
+            - "after step 3 (drag): $g1.r3.height is"
+            - "after step 3 (drag): $g1.r3.center is"
+            - "after step 3 (drag): $g2.r1.width is"
+            - "after step 3 (drag): $g2.r1.height is"
+            - "after step 3 (drag): $g2.r1.center is"
+            - "after step 3 (drag): $g2.r2.width is"
+            - "after step 3 (drag): $g2.r2.height is"
+            - "after step 3 (drag): $g2.r2.center is"
+            - "after step 3 (drag): $g2.r3.height is"
+            - "after step 3 (drag): $g2.r3.center is"
             - "after step 4 (drag): renders"
+            - "after step 4 (drag): $g1.r1.height is"
+            - "after step 4 (drag): $g1.r1.center is"
+            - "after step 4 (drag): $g1.r2.height is"
+            - "after step 4 (drag): $g1.r2.center is"
+            - "after step 4 (drag): $g1.r3.height is"
+            - "after step 4 (drag): $g1.r3.center is"
+            - "after step 4 (drag): $g2.r1.height is"
+            - "after step 4 (drag): $g2.r1.center is"
+            - "after step 4 (drag): $g2.r2.height is"
+            - "after step 4 (drag): $g2.r2.center is"
+            - "after step 4 (drag): $g2.r3.height is"
+            - "after step 4 (drag): $g2.r3.center is"
             - "after step 6 (drag): renders"
+            - "after step 6 (drag): $g1.r3.width is"
+            - "after step 6 (drag): $g1.r3.center is"
+            - "after step 6 (drag): $g2.r3.width is"
+            - "after step 6 (drag): $g2.r3.center is"
             - "after step 7 (drag): renders"
+            - "after step 7 (drag): $g1.r3.width is"
+            - "after step 7 (drag): $g1.r3.center is"
+            - "after step 7 (drag): $g1.r4.height is"
+            - "after step 7 (drag): $g1.r4.center is"
+            - "after step 7 (drag): $g2.r3.width is"
+            - "after step 7 (drag): $g2.r3.center is"
+            - "after step 7 (drag): $g2.r4.height is"
+            - "after step 7 (drag): $g2.r4.center is"
             - "after step 8 (drag): renders"
+            - "after step 8 (drag): $g1.r3.width is"
+            - "after step 8 (drag): $g1.r3.center is"
+            - "after step 8 (drag): $g2.r3.width is"
+            - "after step 8 (drag): $g2.r3.center is"
 ```
 
 ```yaml case
@@ -5442,6 +5993,19 @@ expect:
         c: { vertices: [[2, 3], [6, 3], [6, 7], [2, 7]] }
         d: { vertices: [[-1, 0], [3, 0], [3, 4], [-1, 4]] }
         e: { vertices: [[0, 0], [4, 0], [4, 4], [0, 4]] }
+    references:
+        - { ref: $a.width, value: 4 }
+        - { ref: $a.height, value: 4 }
+        - { ref: $a.center, value: "(2,2)" }
+        - { ref: $c.width, value: 4 }
+        - { ref: $c.height, value: 4 }
+        - { ref: $c.center, value: "(4,5)" }
+        - { ref: $d.width, value: 4 }
+        - { ref: $d.height, value: 4 }
+        - { ref: $d.center, value: "(1,2)" }
+        - { ref: $e.width, value: 4 }
+        - { ref: $e.height, value: 4 }
+        - { ref: $e.center, value: "(2,2)" }
 steps:
     - do: drag
       name: a
@@ -5452,12 +6016,17 @@ steps:
           references:
               - { ref: $a.width, value: 4 }
               - { ref: $a.height, value: 4 }
+              - { ref: $a.center, value: "(7,5)" }
     - do: drag
       name: b
       to: [[0.1, 0.1], [4.1, 0.1], [4.1, 4.1], [0.1, 4.1]]
       expect:
           renders:
               b: { vertices: [[0.1, 0.1], [4.1, 0.1], [4.1, 4.1], [0.1, 4.1]] }
+          references:
+              - { ref: $b.width, value: 4 }
+              - { ref: $b.height, value: 4 }
+              - { ref: $b.center, value: "(21/10,21/10)" }
     - do: drag
       name: c
       to: [[7, 6], [11, 6], [11, 10], [7, 10]]
@@ -5467,6 +6036,7 @@ steps:
           references:
               - { ref: $c.width, value: 4 }
               - { ref: $c.height, value: 4 }
+              - { ref: $c.center, value: "(9,8)" }
     - do: drag
       name: d
       to: [[4, 3], [8, 3], [8, 7], [4, 7]]
@@ -5476,6 +6046,7 @@ steps:
           references:
               - { ref: $d.width, value: 4 }
               - { ref: $d.height, value: 4 }
+              - { ref: $d.center, value: "(6,5)" }
     - do: drag
       name: e
       to: [[5, 3], [9, 3], [9, 7], [5, 7]]
@@ -5485,6 +6056,7 @@ steps:
           references:
               - { ref: $e.width, value: 4 }
               - { ref: $e.height, value: 4 }
+              - { ref: $e.center, value: "(7,5)" }
 ```
 
 ### rectangle.rigid: a `rigid` rectangle is only moved; one with `preserveSimilarity` is scaled

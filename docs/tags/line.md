@@ -979,6 +979,7 @@ expect:
         - { ref: $b.backgroundColor, value: none }
         - { ref: $b.textStyleDescription, value: green }
         - { ref: $c.textColor, value: blue }
+        - { ref: $c.backgroundColor, value: none }
         - { ref: $c.textStyleDescription, value: blue }
     diagnostics:
         - { level: info, marks: 'styleNumber="2"' }
@@ -989,8 +990,15 @@ steps:
       value: "2"
       expect:
           references:
+              - { ref: $a.textColor, value: blue }
+              - { ref: $a.backgroundColor, value: none }
+              - { ref: $a.textStyleDescription, value: blue }
+              - { ref: $b.textColor, value: green }
+              - { ref: $b.backgroundColor, value: none }
+              - { ref: $b.textStyleDescription, value: green }
               - { ref: $c.textColor, value: green }
               - { ref: $c.backgroundColor, value: none }
+              - { ref: $c.textStyleDescription, value: green }
           diagnostics:
               - { level: info, marks: 'styleNumber="2"' }
               - { level: info, marks: 'styleNumber="$sn"' }
@@ -999,11 +1007,15 @@ steps:
       value: "3"
       expect:
           references:
+              - { ref: $a.textColor, value: blue }
+              - { ref: $a.backgroundColor, value: none }
+              - { ref: $a.textStyleDescription, value: blue }
+              - { ref: $b.textColor, value: green }
+              - { ref: $b.backgroundColor, value: none }
+              - { ref: $b.textStyleDescription, value: green }
               - { ref: $c.textColor, value: red }
               - { ref: $c.backgroundColor, value: blue }
               - { ref: $c.textStyleDescription, value: red with a blue background }
-              - { ref: $a.textColor, value: blue }
-              - { ref: $b.textColor, value: green }
           diagnostics:
               - { level: info, marks: 'styleNumber="2"' }
               - { level: info, marks: 'styleNumber="$sn"' }
@@ -1019,18 +1031,30 @@ expectedFailures:
             - "after the load: $b.backgroundColor is"
             - "after the load: $b.textStyleDescription is"
             - "after the load: $c.textColor is"
+            - "after the load: $c.backgroundColor is"
             - "after the load: $c.textStyleDescription is"
             - 'after the load: no info at "styleNumber=\"2\""'
             - 'after the load: no info at "styleNumber=\"$sn\""'
+            - "after step 1 (typeMath): $a.textColor is"
+            - "after step 1 (typeMath): $a.backgroundColor is"
+            - "after step 1 (typeMath): $a.textStyleDescription is"
+            - "after step 1 (typeMath): $b.textColor is"
+            - "after step 1 (typeMath): $b.backgroundColor is"
+            - "after step 1 (typeMath): $b.textStyleDescription is"
             - "after step 1 (typeMath): $c.textColor is"
             - "after step 1 (typeMath): $c.backgroundColor is"
+            - "after step 1 (typeMath): $c.textStyleDescription is"
             - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
             - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
+            - "after step 2 (typeMath): $a.textColor is"
+            - "after step 2 (typeMath): $a.backgroundColor is"
+            - "after step 2 (typeMath): $a.textStyleDescription is"
+            - "after step 2 (typeMath): $b.textColor is"
+            - "after step 2 (typeMath): $b.backgroundColor is"
+            - "after step 2 (typeMath): $b.textStyleDescription is"
             - "after step 2 (typeMath): $c.textColor is"
             - "after step 2 (typeMath): $c.backgroundColor is"
             - "after step 2 (typeMath): $c.textStyleDescription is"
-            - "after step 2 (typeMath): $a.textColor is"
-            - "after step 2 (typeMath): $b.textColor is"
             - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
             - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
 ```

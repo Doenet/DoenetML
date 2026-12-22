@@ -667,7 +667,7 @@ expectedFailures:
             - 'after the load: no warning at "$t.vertex1"'
             - 'after the load: no warning at "$t.vertexX1_2"'
     cells:
-        ref: "#3284"
+        ref: "#3448"
         reason: "read with no warning"
         fails:
             - 'after the load: no warning at "$t.vertex1"'
@@ -710,7 +710,7 @@ expectedFailures:
             - 'after the load: no warning at "$l.endpoint1"'
             - 'after the load: no warning at "$l.endpoint2"'
     cells:
-        ref: "#3284"
+        ref: "#3448"
         reason: "read with no warning"
         fails:
             - 'after the load: no warning at "$l.endpoint1"'
@@ -737,7 +737,7 @@ expectedFailures:
             - 'after the load: no warning at "$v.headX1"'
             - 'after the load: no warning at "$v.headX2"'
     cells:
-        ref: "#3284"
+        ref: "#3448"
         reason: "read with no warning"
         fails:
             - 'after the load: no warning at "$v.x1"'

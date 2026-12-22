@@ -248,18 +248,34 @@ principle: VALUES-1.2
 name: a vertex with a coordinate from an empty input has a blank there, and takes the number once one is typed
 doenetML: |
     <mathInput name="mi"/>
-    <graph><polygon name="pg" vertices="(1,2) ($mi,7) (3,-5)"/></graph>
-    <p>$pg.vertices[2][1] $pg.vertices[2][2]</p>
+    <graph name="g1"><polygon name="pg" vertices="(1,2) ($mi,7) (3,-5)"/></graph>
+    <graph name="g2"><polygon name="pg" extend="$g1.pg"/></graph>
+    <graph name="g3" extend="$g2"/>
+    <p name="p1">$g1.pg.vertices[2][1] $g1.pg.vertices[2][2]</p>
+    <p name="p2">$g2.pg.vertices[2][1] $g2.pg.vertices[2][2]</p>
+    <p name="p3">$g3.pg.vertices[2][1] $g3.pg.vertices[2][2]</p>
 expect:
-    shows: "[] [graph: polygon] ＿ 7"
+    showsOf:
+        - { name: p1, shows: "＿ 7" }
+        - { name: p2, shows: "＿ 7" }
+        - { name: p3, shows: "＿ 7" }
+    references:
+        - { ref: $g1.pg.numVertices, value: 3 }
+        - { ref: $g2.pg.numVertices, value: 3 }
+        - { ref: $g3.pg.numVertices, value: 3 }
 steps:
     - do: typeMath
       name: mi
       value: "-2"
       expect:
-          shows: "[-2] [graph: polygon] -2 7"
+          showsOf:
+              - { name: p1, shows: "-2 7" }
+              - { name: p2, shows: "-2 7" }
+              - { name: p3, shows: "-2 7" }
           renders:
-              pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
+              g1.pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
+              g2.pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
+              g3.pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
 ```
 
 ### polygon.dimensions: vertices of different dimensions are padded with 0, with a warning
@@ -735,6 +751,7 @@ steps:
       expect:
           renders:
               g1.A: { coords: [4, 7] }
+              g1.pg: { vertices: [[4, 7], [6, 4], [-3, -1]] }
               g2.pg: { vertices: [[4, 7], [6, 4], [-3, -1]] }
               g3.pg: { vertices: [[4, 7], [6, 4], [-3, -1]] }
     - do: drag
@@ -757,6 +774,7 @@ steps:
           renders:
               g1.pg: { vertices: [[7, 11], [9, 8], [-2, -5]] }
               g2.pg: { vertices: [[7, 11], [9, 8], [-2, -5]] }
+              g3.pg: { vertices: [[7, 11], [9, 8], [-2, -5]] }
     - do: drag
       name: g3.pg
       part: 2
@@ -786,6 +804,7 @@ doenetML: |
       <setup><sequence from="1" to="3" name="s"/></setup>
       <repeat hide for="$s" name="mps" valueName="x"><point name="P">($x, 2$x)</point></repeat>
       <polygon vertices="$mps" name="pg"/>
+      <point name="free">(0,0)</point>
     </graph>
     <graph name="g2"><polygon extend="$g1.pg" name="pg"/></graph>
     <graph extend="$g2" name="g3"/>
@@ -834,6 +853,13 @@ steps:
               g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
               g2.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
               g3.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
+    - do: drag
+      name: g1.free
+      to: [1, 1]
+      expect:
+          renders:
+              g1.free: { coords: [1, 1] }
+              g1.pg: { vertices: [[1, 2], [2, 4], [3, 6]] }
 expectedFailures:
     cells:
         ref: "#4388"

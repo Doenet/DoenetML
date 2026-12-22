@@ -268,18 +268,24 @@ doenetML: |
       <triangle name="t" rigid vertices="(0,6) (3,0)"/>
       <point name="A" extend="$t.vertices[1]"/>
       <point name="B" extend="$t.vertices[2]"/>
+      <point name="C" extend="$t.vertices[3]"/>
     </graph>
 expect:
     renders:
         t: { vertices: [[0, 6], [3, 0], [0, 0]] }
+        A: { coords: [0, 6] }
+        B: { coords: [3, 0] }
+        C: { coords: [0, 0] }
 steps:
     - do: drag
       name: t
       to: [[3, 8], [6, 2], [3, 2]]
       expect:
           renders:
+              t: { vertices: [[3, 8], [6, 2], [3, 2]] }
               A: { coords: [3, 8] }
               B: { coords: [6, 2] }
+              C: { coords: [3, 2] }
     - do: drag
       name: A
       to: [-12, 0]
@@ -288,6 +294,7 @@ steps:
               t: { vertices: [[0, 3], [6, 6], [6, 3]] }
               A: { coords: [0, 3] }
               B: { coords: [6, 6] }
+              C: { coords: [6, 3] }
 ```
 
 ## Drawing

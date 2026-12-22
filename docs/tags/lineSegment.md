@@ -494,6 +494,7 @@ steps:
           renders:
               s: { endpoints: [[1, 2], [5, 6]] }
           references:
+              - { ref: $L, value: 100 }
               - { ref: $s.length, value: 5.656854249492381 }
           diagnostics:
               - { level: warning, marks: 'slope="2"' }
@@ -1576,6 +1577,9 @@ doenetML: |
 expect:
     renders:
         s: { endpoints: [[1, 3], [5, 7]], movable: false, endpointsMovable: false }
+    references:
+        - { ref: $s.draggable, value: false }
+        - { ref: $s.endpointsDraggable, value: false }
 steps:
     - do: drag
       name: s
@@ -1603,6 +1607,9 @@ steps:
       expect:
           renders:
               s: { movable: false, endpointsMovable: true }
+          references:
+              - { ref: $s.draggable, value: false }
+              - { ref: $s.endpointsDraggable, value: true }
     - do: drag
       name: s
       part: 1
@@ -1629,6 +1636,9 @@ steps:
       expect:
           renders:
               s: { movable: true, endpointsMovable: true }
+          references:
+              - { ref: $s.draggable, value: true }
+              - { ref: $s.endpointsDraggable, value: true }
     - do: drag
       name: s
       part: 1
@@ -1655,6 +1665,9 @@ steps:
       expect:
           renders:
               s: { movable: true, endpointsMovable: false }
+          references:
+              - { ref: $s.draggable, value: true }
+              - { ref: $s.endpointsDraggable, value: false }
     - do: drag
       name: s
       part: 1
@@ -1675,6 +1688,19 @@ steps:
       expect:
           renders:
               s: { endpoints: [[-4, 1], [-10, -1]] }
+expectedFailures:
+    cells:
+        ref: "#3320"
+        reason: "draggable and endpointsDraggable read as a number, 1 or 0"
+        fails:
+            - "after the load: $s.draggable is"
+            - "after the load: $s.endpointsDraggable is"
+            - "after step 4 (setBoolean): $s.draggable is"
+            - "after step 4 (setBoolean): $s.endpointsDraggable is"
+            - "after step 8 (setBoolean): $s.draggable is"
+            - "after step 8 (setBoolean): $s.endpointsDraggable is"
+            - "after step 12 (setBoolean): $s.draggable is"
+            - "after step 12 (setBoolean): $s.endpointsDraggable is"
 ```
 
 ```yaml case
