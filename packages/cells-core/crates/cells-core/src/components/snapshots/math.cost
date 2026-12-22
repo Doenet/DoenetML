@@ -34,7 +34,7 @@ a list in brackets is its items written there: cells 43 · essential 5 · consta
 a list outside brackets is a type mismatch, whatever its count: cells 19 · essential 0 · constant 15 · instrs 4 · components 9
 a list of one in brackets is its value, and a list of none the blank: cells 19 · essential 0 · constant 13 · instrs 6 · components 9
 a copy of a list whose count only a build knows: cells 28 · essential 2 · constant 24 · instrs 2 · components 20
-a point in each iteration, and a collected point: cells 36 · essential 6 · constant 24 · instrs 6 · components 15
+a point in each iteration, and a collected point: cells 35 · essential 6 · constant 23 · instrs 6 · components 15
 a list of texts in a math is refused: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a tuple holds its entries: cells 19 · essential 0 · constant 19 · instrs 0 · components 5
 an entry follows what it reads: cells 13 · essential 1 · constant 8 · instrs 4 · components 5

@@ -256,12 +256,14 @@ describe("the prototype's host API", () => {
             setIsInErrorState,
             initializedCallback,
         };
-        vi.spyOn(console, "warn").mockImplementation(() => {});
+        vi.spyOn(console, "error").mockImplementation(() => {});
 
         await store.dispatch(coreThunks.retrieveDast());
 
         expect(setIsInErrorState).toHaveBeenCalledWith(true);
         expect(initializedCallback).not.toHaveBeenCalled();
+        // What failed, for the page to show in place of the document.
+        expect(store.getState().core.loadError).toBe("no load");
     });
 
     /** A worker whose `setSource` and `returnDast` fail while `fail` says. */
@@ -313,12 +315,14 @@ describe("the prototype's host API", () => {
         await load(1);
         expect(setIsInErrorState.mock.calls).toEqual([[true]]);
         expect(store.getState().core.inErrorState).toBe(true);
+        expect(store.getState().core.loadError).toBe("no load");
 
         // Another attempt, which loads, as `DoenetViewer` does.
         fail.returnDast = false;
         await load(2);
         expect(setIsInErrorState.mock.calls).toEqual([[true], [false]]);
         expect(store.getState().core.inErrorState).toBe(false);
+        expect(store.getState().core.loadError).toBe(null);
 
         // A reload with no error before it tells the host nothing.
         await load(3);
@@ -333,6 +337,7 @@ describe("the prototype's host API", () => {
         await load(1);
         expect(setIsInErrorState.mock.calls).toEqual([[true]]);
         expect(store.getState().core.inErrorState).toBe(true);
+        expect(store.getState().core.loadError).toBe("no source");
     });
 
     it("tells the host once a load when the load fails (coreStartFailedCallback)", async () => {

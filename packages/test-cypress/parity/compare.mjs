@@ -273,6 +273,9 @@ const ALIASES = new Map([
     // names it so, and the bridge's contract checks the name), so the two
     // are one renderer here
     ["term", "alert"],
+    // the cells core has no `_mathListInput`: an answer whose award is a
+    // list makes a `mathInput`, drawn with the same markup
+    ["_mathListInput", "mathInput"],
 ]);
 export function canonicalComp(comp) {
     return ALIASES.get(comp) ?? comp;

@@ -2459,3 +2459,55 @@ fn a_label_for_in_a_conditional_content_names_its_input() {
         Some(&element_id(&root, &view, &doc, "mi").into())
     );
 }
+
+#[test]
+fn a_matrix_input_shows_its_size_controls_unless_written_false() {
+    let doc = load(
+        r#"<p><matrixInput name="a" /><matrixInput name="b" showSizeControls="false" /><matrixInput name="c" showSizeControls /></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let shown = |name: &str| props(element(&root, &v, &doc, name))["showSizeControls"].clone();
+    assert_eq!(shown("a"), Value::from(true));
+    assert_eq!(shown("b"), Value::from(false));
+    assert_eq!(shown("c"), Value::from(true));
+}
+
+#[test]
+fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
+    let doc = load(r#"<p><matrixInput name="m" numRows="2" numColumns="3" /></p>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let rows: Vec<u32> = match element(&root, &v, &doc, "m") {
+        FlatDastElement::Element { children, .. } => children
+            .iter()
+            .filter_map(|e| match e {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .collect(),
+        FlatDastElement::Error { .. } => panic!(),
+    };
+    let mut names = Vec::new();
+    for row in rows {
+        let FlatDastElement::Element { children, .. } = &root.elements[&row] else {
+            panic!()
+        };
+        for b in children {
+            if let FlatDastContent::Element(b) = b {
+                names.push(props(&root.elements[&b.id])["shortDescription"].clone());
+            }
+        }
+    }
+    let want: Vec<Value> = [
+        "row 1, column 1",
+        "row 1, column 2",
+        "row 1, column 3",
+        "row 2, column 1",
+        "row 2, column 2",
+        "row 2, column 3",
+    ]
+    .into_iter()
+    .map(Value::from)
+    .collect();
+    assert_eq!(names, want);
+}

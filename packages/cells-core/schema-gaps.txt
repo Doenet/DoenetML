@@ -515,7 +515,6 @@ binCounts.styleNumber              #2866
 block.styleNumber                  #2866
 blockQuote.styleNumber             #2866
 boolean.styleNumber                #2866
-boolean.text                       #2866
 booleanInput@anchor                #2866
 booleanInput@draggable             #2866
 booleanInput@positionFromAnchor    #2866

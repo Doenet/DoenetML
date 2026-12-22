@@ -60,7 +60,7 @@ pub(crate) mod repeat_for_sequence {
             from: attr(1.0),
             to: attr(NO_VALUE),
             step: attr(1.0),
-            maxNumber: attr(10_000.0),
+            maxNumber: attr(f64::INFINITY),
             span: computed(OpSpec::Sub, [to, from]),
             spanSteps: computed(OpSpec::Div, [span, step]),
             spanStepsEps: computed(OpSpec::Add, [spanSteps, (1.0 + 1e-10)]),

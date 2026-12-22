@@ -301,6 +301,35 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toMatch(/^after step 1 \(drag\): renders P: coords is /);
             });
 
+            it("what a graph places at an anchor, dragged by it", async () => {
+                const dragged = (anchor: number[]): RunnableCase => ({
+                    name: "a drag by an anchor",
+                    doenetML:
+                        '<graph><text name="t" anchor="(1,2)">a</text><math name="m">x</math><number name="n" fixed>5</number></graph>',
+                    expect: { renders: { t: { anchor: [1, 2], text: "a" } } },
+                    steps: [
+                        { do: "drag", name: "t", to: [3, 4], expect: {} },
+                        { do: "drag", name: "m", to: [5, 6], expect: {} },
+                        {
+                            do: "drag",
+                            name: "n",
+                            to: [7, 8],
+                            expect: {
+                                renders: {
+                                    t: { anchor },
+                                    m: { anchor: [5, 6] },
+                                    n: { anchor: [0, 0] },
+                                },
+                            },
+                        },
+                    ],
+                });
+                expect(await failures(dragged([3, 4]), core)).eq("");
+                expect(await failures(dragged([1, 2]), core)).toMatch(
+                    /^after step 3 \(drag\): renders t: anchor is /,
+                );
+            });
+
             it("a dragged point: what a reference to it is", async () => {
                 const ref = (x: number, y: number) =>
                     dragP({
