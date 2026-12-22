@@ -1270,9 +1270,7 @@ matrix@createIntervals             #2866
 matrix@createVectors               #2866
 matrix@expand                      #2866
 matrix@format                      #2866
-matrix@functionSymbols             #2866
 matrix@parseScientificNotation     #2866
-matrix@splitSymbols                #2866
 matrix@unordered                   #2866
 matrix.avoidScientificNotation     #2866
 matrix.displayDecimals             #2866
