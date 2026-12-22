@@ -11,8 +11,9 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 component that evaluates a function over a specified number of iterations of its argument.
 
 It is a list of its iterates: it shows them separated by commas, an index
-selects one (`$fI[2]` is the second iterate), a property after it gives that
-property of each iterate, and `numItems` is the number of iterates.
+selects one (`$fI[2]` is the second iterate), and `numItems` is the number of
+iterates. A property after it is the `<functionIterates>`'s own, not its
+iterates': `$fI.iterates` is a property of it, and `$fI.x` names nothing.
 
 <AttrPropDisplay name='functionIterates'/>
 
@@ -32,6 +33,11 @@ property of each iterate, and `numItems` is the number of iterates.
     initialValue="1"
 />
 <p>Iterates: $fI.iterates</p>
+```
+
+```yaml expect
+expect:
+    shows: "f(x) = 2 x 2, 4, 8 Iterates: 2, 4, 8"
 ```
 
 
@@ -54,6 +60,11 @@ perform, and the `initialValue` attribute are required.
 <p>Iterates: <functionIterates name="fI" function="$f" numIterates="4" initialValue="1"/></p>
 <p>The second iterate: $fI[2]</p>
 <p>Number of iterates: $fI.numItems</p>
+```
+
+```yaml expect
+expect:
+    shows: "2 x Iterates: 2, 4, 8, 16 The second iterate: 4 Number of iterates: 4"
 ```
 
 The `<functionIterates>{:dn}` itself shows its iterates, `2, 4, 8, 16`. An

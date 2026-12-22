@@ -613,6 +613,16 @@ An `expect` has any of:
       it. No `labelPosition`.
     - A `<polyline>`'s, `kind: polyline`: `vertices` and `verticesMovable`, as a polygon's. No
       fill and no `labelPosition`.
+  - A `<function>`'s, `kind: curve`, drawn as the curve of its values: `label`, `labelHasLatex`,
+    `labelPosition` (`upperright` by default) and `style` (its line's, as a line's), with no
+    `movable`; `extent`, `[a, b]`, the `x` range it is drawn over, its domain within the graph,
+    `null` for an end at or past the graph's edge (so `[null, null]` with no domain, whatever the
+    graph's bounds); and `passesThrough`, points `[x, y]` it is drawn through, compared to within
+    1e-2 (1e-2 of `y`'s size, for a `y` larger than 1), `y` `null` where it isn't drawn at `x`.
+    The JavaScript core draws a function through a curve of its own, with its formula; the cells
+    core sends 200 points along it (#3292), read between them on a line. The JavaScript core's
+    curve is found by the function's formula, and by its label among curves of one formula: two
+    functions drawn with one formula and one label can't be told apart, which the check says.
 
   A circle's and a polygon's `filled` is a field of its own, not of its `style` as a point's
   `filled` is: it says whether the shape is filled, which is written on it, not how a marker is
@@ -682,8 +692,8 @@ An `expect` has any of:
   placements (`right`, `top`, `left`), which the cells core doesn't send; for a legend, the
   default `position` (`upperright`) and not `boxed`, which the cells core doesn't send. A
   legend entry's style a core doesn't send is not sent, as a point's is. Every other kind (a
-  `curve`, an `angle`, a `<label>` placed in a graph) has no description yet: `renders` can check
-  only its `kind`.
+  `<curve>` not drawn from a function, an `angle`, a `<label>` placed in a graph) has no
+  description yet: `renders` can check only its `kind`, and a curve's label and style.
 
   Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
   presented, and what a division, a solution and a hint draw, as the renderers draw it from what

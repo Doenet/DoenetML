@@ -2618,6 +2618,21 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a function given too many arguments is a blank, with a warning
+doenetML: <setup><function name="f">x^2</function></setup><p>$$f(1,2) $$f(3)</p>
+expect:
+    shows: ＿ 9
+    diagnostics:
+        - { level: warning, marks: "$$f(1,2)", code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#4295"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "$$f(1,2)"'
+```
+
+```yaml case
 name: a list input holds a list of maths
 doenetML: <mathInput name="mi" list/><p>$mi[2]</p>
 expect: { shows: "[] ＿" }

@@ -48,8 +48,10 @@ import { isSpreadsheetCheck, spreadsheetFailures } from "./spreadsheets";
 import {
     aKind,
     describe as describeDrawn,
+    curveDrawnForFunction,
     describeGraph,
     elementInGraph,
+    placeInGraph,
     rendersDifferences,
 } from "./graphics";
 import {
@@ -750,7 +752,28 @@ async function check(
                 }
                 continue;
             }
-            const element = elementInGraph(flatDast, idx);
+            let place = placeInGraph(flatDast, idx);
+            // A `<function>` the JavaScript core draws in a graph through a
+            // curve of its own, whose id isn't the function's: the curve
+            // drawn for its formula (`curveDrawnForFunction`).
+            if (
+                place === null &&
+                resolved.component.componentType === "function"
+            ) {
+                const { formula, label } = await core.readProperties(idx, [
+                    "formula",
+                    "label",
+                ]);
+                const curve = curveDrawnForFunction(flatDast, formula, label);
+                if (curve === "several") {
+                    failures.push(
+                        `${when}: renders ${name}: several curves in the graphs draw its formula with its label, which can't be told apart`,
+                    );
+                    continue;
+                }
+                place = curve;
+            }
+            const element = place?.element ?? null;
             // Outside a graph, how it shows a submission's correctness.
             const outside =
                 element === null ? elementDrawn(flatDast, idx) : null;
@@ -766,7 +789,7 @@ async function check(
                 continue;
             }
             const described = element
-                ? describeDrawn(element)
+                ? describeDrawn(element, place?.graph)
                 : outside?.name === "graph"
                   ? describeGraph(
                         outside.data?.props ?? {},

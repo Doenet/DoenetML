@@ -203,6 +203,34 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
+        "reference/function.mdx#fe3f599b07": {
+            ref: "#2983",
+            reason: "no info at a styleNumber written on a function drawn as text",
+            fails: ['after the load: no info at "styleNumber=\\"2\\""'],
+        },
+        "reference/function.mdx#143186dda8": {
+            ref: "#2983",
+            reason: "the style descriptions are unknown properties: an error box for each",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$f.styleDescription"',
+                'after the load: unexpected error cells-unknown-prop at "$f.styleDescriptionWithNoun"',
+                'after the load: unexpected error cells-unknown-prop at "$g.styleDescription"',
+                'after the load: unexpected error cells-unknown-prop at "$g.styleDescriptionWithNoun"',
+                'after the load: unexpected error cells-unknown-prop at "$h.styleDescription"',
+                'after the load: unexpected error cells-unknown-prop at "$h.styleDescriptionWithNoun"',
+            ],
+        },
+        "reference/functionIterates.mdx#5786d86662": {
+            ref: "#3645",
+            reason: "a functionIterates written in text shows nothing",
+            fails: ["after the load: shows"],
+        },
+        "reference/functionIterates.mdx#d4f536ab17": {
+            ref: "#3645, #3436",
+            reason: "a function and a functionIterates in text show nothing, and an iterate picked by index shows as a tuple",
+            fails: ["after the load: shows"],
+        },
         "reference/cell.mdx#bd0fbda5f0": {
             ref: "#4023",
             reason: "a cell has no colSpan, hAlign, bottomBorder, endBorder or prefill property: cells-unknown-prop",
