@@ -1496,9 +1496,14 @@ impl<'a> SourceReader<'a> {
                                     && crate::components::values::list::names_nothing(name))
                             });
                             let Some(sel) = sel else {
-                                return Err(Error::UnknownProp {
-                                    name: self.elem_label(cur_t, e),
-                                    prop: component_type.canonical_prop(name).into(),
+                                let (name, prop) = (
+                                    self.elem_label(cur_t, e),
+                                    component_type.canonical_prop(name).into(),
+                                );
+                                return Err(if component_type.lists_items() {
+                                    Error::CollectionHasNoProp { name, prop }
+                                } else {
+                                    Error::UnknownProp { name, prop }
                                 });
                             };
                             prop = Some(prop_of(sel));
@@ -2756,20 +2761,33 @@ impl SourceReader<'_> {
         e: ElemId,
         submitted: bool,
     ) -> Option<(ElemId, PropSel)> {
-        if self.records_list(t, e) {
+        // Its one input, a choice input: a choice answer.
+        let inputs: Vec<ElemId> = self
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| {
+                self.outlined(t).elems[k.index()]
+                    .component_type
+                    .response()
+                    .is_some()
+            })
+            .collect();
+        let &[ci] = inputs.as_slice() else {
+            return None;
+        };
+        if !matches!(
+            self.outlined(t).elems[ci.index()].component_type.response(),
+            Some(crate::components::ResponseKind::Index(_))
+        ) {
             return None;
         }
-        let ci = self.elem_children(t, e).into_iter().find(|&k| {
-            matches!(
-                self.outlined(t).elems[k.index()].component_type.response(),
-                Some(crate::components::ResponseKind::Index(_))
-            )
-        })?;
         let ty = self.outlined(t).elems[ci.index()].component_type;
-        let name = if submitted {
-            "submittedValue"
-        } else {
-            "responseValue"
+        // One that selects several: its chosen texts joined (#3762).
+        let name = match (self.records_list(t, e), submitted) {
+            (false, true) => "submittedValue",
+            (false, false) => "responseValue",
+            (true, true) => "submittedValues",
+            (true, false) => "responseValues",
         };
         // Private: read by position.
         let pi = ty.prop_index(name)?;
