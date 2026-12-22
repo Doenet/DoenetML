@@ -26,7 +26,7 @@ component that combines the actions of multiple `<updateValue>{:dn}`, `<triggerS
     <math name="math1">x^2</math>
   </function></p>
 
-<triggerSet disabled="$n = 1">
+<triggerSet name="go" disabled="$n = 1">
   <updateValue target="$n" newValue="1"/>
   <updateValue 
     target="$animal" 
@@ -38,6 +38,24 @@ component that combines the actions of multiple `<updateValue>{:dn}`, `<triggerS
   />
   <label>Change stuff</label>
 </triggerSet>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $n, value: 0 }
+        - { ref: $animal, value: monkey }
+        - { ref: $math1, value: "x^2" }
+        - { ref: $go.disabled, value: false }
+steps:
+    - do: click
+      name: go
+      expect:
+          references:
+              - { ref: $n, value: 1 }
+              - { ref: $animal, value: kangaroo }
+              - { ref: $math1, value: "x^3" }
+              - { ref: $go.disabled, value: true }
 ```
 
 
@@ -61,6 +79,7 @@ Once $n$ is $1$, the `<triggerSet>{:dn}` is disabled, and none of its actions ru
   <circle name="circ" styleNumber="1" filled/>
 
   <triggerSet 
+    name="go"
     anchor="(-5,5)" 
     disabled="$circ.styleNumber=6"
   >
@@ -79,6 +98,15 @@ Once $n$ is $1$, the `<triggerSet>{:dn}` is disabled, and none of its actions ru
     <label>Change stuff</label>
   </triggerSet>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "-3 [graph: line, circle, triggerSet]"
+    references:
+        - { ref: $go.anchor, value: "(-5,5)" }
+steps:
+    - { do: click, name: go, expect: { shows: "2 [graph: line, circle, triggerSet]", references: [{ ref: $circ.radius, value: 4 }] } }
 ```
 
 
@@ -119,6 +147,16 @@ A `<triggerSet>{:dn}` button can be rendered on a `<graph>{:dn}`. The position o
 </triggerSet>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $circ.radius, value: 1 }
+        - { ref: $line1.equation, value: "y=2x+3" }
+steps:
+    - { do: typeMath, name: ans1, value: x, expect: { references: [{ ref: $circ.radius, value: 1 }] } }
+    - { do: submit, name: ans1, expect: { references: [{ ref: $circ.radius, value: 5 }, { ref: $line1.equation, value: "y=-x+3" }, { ref: $circ.styleNumber, value: 5 }] } }
+```
+
 
 
 The `triggerWhen` attribute takes a boolean condition as input. When the boolean condition evaluates to `true`, the actions within the `<triggerSet>{:dn}` are performed.
@@ -155,6 +193,13 @@ The `triggerWhen` attribute takes a boolean condition as input. When the boolean
       />
   </triggerSet>
 </graph>
+```
+
+```yaml expect
+expect: { shows: "-3 [false] [graph: line, circle]" }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "2 [true] [graph: line, circle]", references: [{ ref: $circ.radius, value: 4 }] } }
+    - { do: setBoolean, name: bi, value: false, expect: { shows: "7 [false] [graph: line, circle]", references: [{ ref: $circ.radius, value: 7 }] } }
 ```
 
 
@@ -256,6 +301,10 @@ The `triggerWhenObjectsClicked` attribute takes a list of target "objects" as it
 <p><c>anchor</c> = $trigger.anchor</p>
 ```
 
+```yaml expect
+expect: { shows: "-3 [graph: line, circle, triggerSet] anchor = (-5, 5)" }
+```
+
 
 
 The anchor attribute specifies the position of the `<triggerSet>{:dn}` button when placed within a `<graph>{:dn}`.
@@ -290,6 +339,12 @@ The anchor attribute specifies the position of the `<triggerSet>{:dn}` button wh
     newValue="x^3"
   />
 </triggerSet>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $changeStuff.label, value: change Stuff }
 ```
 
 

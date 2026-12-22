@@ -57,7 +57,9 @@
                 "../ui-components:build",
                 "../doenetml:build",
                 "../lsp-tools:build",
-                "../utils:build"
+                "../utils:build",
+                "../virtual-keyboard:build",
+                "../i18n:build"
             ]
         },
         "build:test1": {
@@ -114,7 +116,9 @@
                 "../codemirror:build",
                 "../math:build",
                 "../ui-components:build",
-                "../doenetml:build"
+                "../doenetml:build",
+                "../virtual-keyboard:build",
+                "../i18n:build"
             ]
         },
         "dev": {
@@ -127,7 +131,9 @@
                 "../codemirror:build",
                 "../math:build",
                 "../ui-components:build",
-                "../doenetml:build"
+                "../doenetml:build",
+                "../virtual-keyboard:build",
+                "../i18n:build"
             ]
         }
     },

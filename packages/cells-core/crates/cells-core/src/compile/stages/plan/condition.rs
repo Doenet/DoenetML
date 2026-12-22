@@ -1100,7 +1100,17 @@ impl<'t> CondParser<'t> {
             if let Some((m, _)) = self.text_in(&a) {
                 return Err(self.text_refused(m));
             }
+            // A `<when>` read with partial credit is the part it holds
+            // (`matchPartial` passes into it, answer.match-partial).
+            let when_part = self.compare.partial
+                && matches!(&self.toks[a.span.clone()], [Token::Cell(p)]
+                    if self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Boolean
+                        && self.dast.kind(k.node) == NodeKind::Element
+                        && self.dast.str(k.node) == "when"));
             let a = self.number(cp, wiring, &a);
+            if when_part {
+                return Ok(a);
+            }
             return Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![a])));
         };
         self.pos += width;
