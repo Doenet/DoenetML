@@ -20,34 +20,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:mathInput:background-color",
                     "issue": 3348
                 },
@@ -94,34 +66,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 }
             ]
@@ -170,34 +114,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:mathInput:background-color",
                     "issue": 3348
                 },
@@ -243,34 +159,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:mathInput:background-color",
                     "issue": 3348
                 },
@@ -284,14 +172,6 @@
                 },
                 {
                     "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-size",
                     "issue": 3348
                 }
             ]
@@ -328,42 +208,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:font-family",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:font-size",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:c:margin-bottom",
                     "issue": 3960
                 },
@@ -395,34 +239,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -446,59 +262,19 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:slider:color",
+                    "diff": "style:slider:margin-bottom",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:slider:font-family",
+                    "diff": "style:slider:margin-left",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:slider:font-size",
+                    "diff": "style:slider:margin-right",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:slider:padding-bottom",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:padding-left",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:padding-right",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:padding-top",
+                    "diff": "style:slider:margin-top",
                     "issue": 3348
                 }
             ]
@@ -529,34 +305,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -574,38 +322,6 @@
                 {
                     "diff": "dom:p",
                     "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -619,42 +335,6 @@
                 {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:point:line-height",
-                    "issue": 2921
                 }
             ]
         },
@@ -675,34 +355,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 }
             ]
@@ -728,38 +380,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:math:line-height",
                     "issue": 3960
                 }
             ]
@@ -796,34 +416,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:mathInput:background-color",
                     "issue": 3348
                 },
@@ -837,14 +429,6 @@
                 },
                 {
                     "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-size",
                     "issue": 3348
                 }
             ]
@@ -867,38 +451,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:math:line-height",
-                    "issue": 3960
                 }
             ]
         },
@@ -920,38 +472,6 @@
                 {
                     "diff": "dom:p",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:math:line-height",
-                    "issue": 3960
                 }
             ]
         },
@@ -964,38 +484,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 }
             ]
@@ -1026,34 +514,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -1070,38 +530,6 @@
                 },
                 {
                     "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 }
             ]
@@ -1132,34 +560,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -1184,38 +584,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:math:line-height",
                     "issue": 3960
                 },
                 {
@@ -1253,34 +621,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 },
                 {
@@ -1341,42 +681,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:attr:font-family",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:attr:font-size",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:attr:margin-bottom",
                     "issue": 3960
                 },
@@ -1432,38 +736,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:math:line-height",
-                    "issue": 3960
                 }
             ]
         },
@@ -1511,48 +783,8 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:answer:margin-bottom",
                     "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:font-size",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:m:line-height",
-                    "issue": 3960
                 },
                 {
                     "diff": "style:mathInput:background-color",
@@ -1568,14 +800,6 @@
                 },
                 {
                     "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-size",
                     "issue": 3348
                 }
             ]
@@ -1593,42 +817,6 @@
                 },
                 {
                     "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:math:line-height",
                     "issue": 3960
                 }
             ]
@@ -1667,42 +855,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:answer:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:answer:font-size",
-                    "issue": 3348
                 },
                 {
                     "diff": "style:mathInput:background-color",
@@ -1748,34 +900,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -1811,52 +935,12 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:font-family",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:font-size",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:c:margin-bottom",
                     "issue": 3960
                 },
                 {
                     "diff": "style:c:margin-top",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:image:vertical-align",
-                    "issue": 2920
                 }
             ]
         },
@@ -1896,34 +980,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:booleanInput:background-color",
                     "issue": 3348
                 },
@@ -1948,27 +1004,19 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "style:booleanInput:font-family",
+                    "diff": "style:booleanInput:padding-bottom",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:booleanInput:font-size",
+                    "diff": "style:booleanInput:padding-left",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:booleanInput:margin-bottom",
+                    "diff": "style:booleanInput:padding-right",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:booleanInput:margin-left",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:margin-right",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:margin-top",
+                    "diff": "style:booleanInput:padding-top",
                     "issue": 3348
                 },
                 {
@@ -2014,34 +1062,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 },
                 {
@@ -2096,38 +1116,6 @@
                 {
                     "diff": "dom:p",
                     "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -2175,31 +1163,11 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
+                    "diff": "style:document:margin-bottom",
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
+                    "diff": "style:document:margin-top",
                     "issue": 3960
                 },
                 {
@@ -2219,39 +1187,19 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "style:mathInput:font-family",
+                    "diff": "style:slider:margin-bottom",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:mathInput:font-size",
+                    "diff": "style:slider:margin-left",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:slider:color",
+                    "diff": "style:slider:margin-right",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:slider:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:font-size",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:padding-bottom",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:padding-left",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:padding-right",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:padding-top",
+                    "diff": "style:slider:margin-top",
                     "issue": 3348
                 }
             ]
@@ -2285,34 +1233,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 },
                 {
@@ -2371,42 +1291,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:choiceInput:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:font-size",
-                    "issue": 3348
                 }
             ]
         },
@@ -2419,38 +1303,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 }
             ]
@@ -2493,34 +1345,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -2545,34 +1369,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 },
                 {
@@ -2633,34 +1429,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:mathInput:background-color",
                     "issue": 3348
                 },
@@ -2696,34 +1464,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -2753,38 +1493,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:codeEditor:background-color",
-                    "issue": 2923
                 }
             ]
         },
@@ -2812,42 +1520,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:answer:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:answer:font-size",
-                    "issue": 3348
-                },
-                {
                     "diff": "style:mathInput:background-color",
                     "issue": 3348
                 },
@@ -2861,14 +1533,6 @@
                 },
                 {
                     "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-size",
                     "issue": 3348
                 }
             ]
@@ -2894,34 +1558,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 }
             ]
@@ -2978,34 +1614,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:choice:border-left-width",
                     "issue": 3348
                 },
@@ -3023,10 +1631,6 @@
                 },
                 {
                     "diff": "style:choice:display",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:line-height",
                     "issue": 3348
                 },
                 {
@@ -3054,24 +1658,12 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "style:choiceInput:font-size",
-                    "issue": 3348
-                },
-                {
                     "diff": "style:choiceInput:line-height",
                     "issue": 3348
                 },
                 {
                     "diff": "style:choiceInput:text-align",
                     "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:vertical-align",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:math:line-height",
-                    "issue": 3960
                 },
                 {
                     "diff": "style:task:display",
@@ -3139,39 +1731,15 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:answer:margin-bottom",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:m:line-height",
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
                     "issue": 3960
                 },
                 {
@@ -3188,14 +1756,6 @@
                 },
                 {
                     "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-size",
                     "issue": 3348
                 },
                 {
@@ -3244,59 +1804,11 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:font-family",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:font-size",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:c:margin-bottom",
                     "issue": 3960
                 },
                 {
                     "diff": "style:c:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ion:line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:math:line-height",
                     "issue": 3960
                 }
             ]
@@ -3331,34 +1843,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -3383,42 +1867,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:math:line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:product:line-height",
                     "issue": 3960
                 }
             ]
@@ -3531,34 +1979,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:blockQuote:margin-bottom",
                     "issue": 3960
                 },
@@ -3583,22 +2003,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:footnote:font-size",
-                    "issue": 3350
-                },
-                {
-                    "diff": "style:footnote:line-height",
-                    "issue": 3350
-                },
-                {
-                    "diff": "style:footnote:position",
-                    "issue": 3350
-                },
-                {
-                    "diff": "style:footnote:vertical-align",
-                    "issue": 3350
-                },
-                {
                     "diff": "style:ol:margin-bottom",
                     "issue": 3960
                 },
@@ -3612,14 +2016,6 @@
                 },
                 {
                     "diff": "style:ol:position",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:pre:font-family",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:pre:font-size",
                     "issue": 3960
                 },
                 {
@@ -3696,34 +2092,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:aside:border-left-width",
                     "issue": 3960
                 },
@@ -3785,34 +2153,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:_matrixComponentInput:background-color",
                     "issue": 3960
                 },
@@ -3826,10 +2166,6 @@
                 },
                 {
                     "diff": "style:_matrixComponentInput:border-top-width",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:math:line-height",
                     "issue": 3960
                 },
                 {
@@ -3871,38 +2207,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:m:line-height",
                     "issue": 3960
                 },
                 {
@@ -3959,34 +2263,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:mathInput:background-color",
                     "issue": 3348
                 },
@@ -4000,14 +2276,6 @@
                 },
                 {
                     "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-family",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:font-size",
                     "issue": 3348
                 }
             ]
@@ -4037,42 +2305,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:attr:font-family",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:attr:font-size",
                     "issue": 3960
                 },
                 {
@@ -4115,34 +2347,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -4167,34 +2371,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 }
             ]
@@ -4231,51 +2407,11 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:font-family",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:font-size",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:c:margin-bottom",
                     "issue": 3960
                 },
                 {
                     "diff": "style:c:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:coords:line-height",
                     "issue": 3960
                 }
             ]
@@ -4289,34 +2425,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 }
             ]
@@ -4351,34 +2459,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -4391,42 +2471,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:math:line-height",
                     "issue": 3960
                 }
             ]
@@ -4464,34 +2508,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):background-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):line-height",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:(page):margin-top",
                     "issue": 3960
                 }
             ]
