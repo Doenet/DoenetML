@@ -3,16 +3,16 @@
         "attribute_errors": 20,
         "attributes": 4832,
         "missing_by_kind": {
-            "attribute echo": 424,
-            "computed": 1409,
+            "attribute echo": 417,
+            "computed": 1402,
             "meta": 645,
             "style": 292
         },
-        "missing_properties": 2770,
+        "missing_properties": 2756,
         "probed_tags": 266,
         "properties": 6372,
-        "property_errors": 27,
-        "refused_attributes": 1142,
+        "property_errors": 30,
+        "refused_attributes": 1130,
         "schema_tags_not_in_cells": [
             "else",
             "asList",
@@ -219,7 +219,6 @@
                 "selectMultiple",
                 "shuffleOrder",
                 "preserveLastChoice",
-                "showPreview",
                 "video",
                 "videoCreditLabel"
             ]
@@ -604,12 +603,7 @@
                 "meta": ["styleNumber", "draggable", "doenetML"]
             },
             "properties": 21,
-            "refused": [
-                "asToggleButton",
-                "draggable",
-                "anchor",
-                "positionFromAnchor"
-            ]
+            "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "br": {
             "attributes": 6,
@@ -1550,12 +1544,7 @@
             "attributes": 11,
             "missing": {},
             "properties": 17,
-            "refused": [
-                "displayDigitsForCreditAchieved",
-                "xmlns",
-                "type",
-                "lang"
-            ]
+            "refused": ["displayDigitsForCreditAchieved", "xmlns", "type"]
         },
         "eigenDecomposition": {
             "attributes": 11,
@@ -2326,14 +2315,6 @@
             "properties": 31,
             "refused": [
                 "disabled",
-                "authorName",
-                "authorUrl",
-                "imageName",
-                "originalUrl",
-                "licenseName",
-                "licenseUrl",
-                "licenseCodes",
-                "licenseVersion",
                 "asFileName",
                 "mimeType",
                 "draggable",
@@ -2994,9 +2975,7 @@
                     "shortDescription",
                     "focused",
                     "anchor",
-                    "showPreview",
                     "rawRendererValue",
-                    "list",
                     "matrixSize",
                     "matrix",
                     "rows",
@@ -3006,13 +2985,7 @@
                 "meta": ["styleNumber", "draggable", "doenetML"]
             },
             "properties": 54,
-            "refused": [
-                "format",
-                "showPreview",
-                "draggable",
-                "anchor",
-                "positionFromAnchor"
-            ]
+            "refused": ["format", "draggable", "anchor", "positionFromAnchor"]
         },
         "matrix": {
             "attributes": 31,
@@ -4865,24 +4838,9 @@
         "spreadsheet": {
             "attributes": 16,
             "missing": {
-                "attribute echo": [
-                    "width",
-                    "minNumRows",
-                    "minNumColumns",
-                    "columnHeaders",
-                    "rowHeaders",
-                    "fixedRowsTop",
-                    "fixedColumnsLeft",
-                    "hiddenColumns",
-                    "hiddenRows"
-                ],
+                "attribute echo": ["hiddenColumns", "hiddenRows"],
                 "computed": [
-                    "numRows",
-                    "numColumns",
                     "height",
-                    "cells",
-                    "rows",
-                    "columns",
                     "evaluatedCells",
                     "evaluatedRows",
                     "evaluatedColumns",
@@ -4893,6 +4851,11 @@
                 "meta": ["styleNumber", "doenetML"]
             },
             "properties": 29,
+            "property_errors": [
+                "cells: cells-unsupported",
+                "rows: cells-unsupported",
+                "columns: cells-unsupported"
+            ],
             "refused": []
         },
         "sq": {
