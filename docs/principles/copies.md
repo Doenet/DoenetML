@@ -973,7 +973,7 @@ has no definition to paste (COPIES-1.5).
 | `<number name="x0">3</number><number initialValue="$x0">5</number>` | an error at the second `<number>`: content and `initialValue` both give its value |
 
 **Exceptions.** `initialValue` is only on the value tags `<number>`, `<integer>`, `<math>`, `<text>`
-and `<boolean>`, and on a `<slider>`, where it is where the handle starts, read once the same way
+and `<boolean>`, and on a `<slider>`, where it says where the handle starts, read once the same way
 (`slider.initial-value`, decided on #3250). It is not on graphical objects; there, copy the value
 (`copy="$P.value"`, or a property such as `.x`). With content, `copy` or `extend`, which give the
 value too, `initialValue` is an error on a value tag.

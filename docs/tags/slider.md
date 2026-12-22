@@ -13,8 +13,10 @@ principle:
   it (INHERITANCE-1.5);
 - a reload keeps where the reader left it (SAVING-2.1).
 
-Not stated here: `<markers>` (#1164), `height`, which nothing reads (#1790), and its style (#2292).
-Its short description, and its diagnostic when it has no name, are another spec's (#4248).
+Not stated here: `<markers>` (#1164), `height`, which nothing reads (#1790), its style (#2292), and
+the buttons `showControls` adds and `rotateTickLabels`, which `renders` doesn't describe. Its short
+description, and its diagnostic when it has no name (#4248), are the `<shortDescription>` spec's
+(#4259).
 
 `shows` doesn't show a slider: a case reads where its handle is, and what is drawn with it, by
 `renders` (`value`, `valueShown`, `label`, `ticks`, `width`), and its `$s` as any value.
@@ -23,12 +25,12 @@ Its short description, and its diagnostic when it has no name, are another spec'
 
 ### slider.value: a slider takes the values from `from` to `to` by `step`, and moves to the nearest
 
-**Statement.** A `<slider>` takes the values `from`, `from` plus `step`, and so on, up to `to`: 0 to 10 by 1 unless
-written. When no whole number of steps reaches `to`, its last value is the last one below `to`. It
-starts at `from`. Moved anywhere, its handle goes to the nearest value it takes (halfway between two,
-the larger), so it never leaves its range. `$s` and `$s.value` are the value it is at, and `$s.from`,
-`$s.to` and `$s.step` are its range and step. A slider whose `from` equals `to` has one value, and is
-valid.
+**Statement.** A `<slider>` takes the values `from`, `from` plus `step`, and so on, up to `to`: 0 to
+10 by 1 unless written. When no whole number of steps reaches `to`, its last value is the last one
+below `to`. It starts at `from`, or at its `initialValue` (slider.initial-value). Moved anywhere,
+its handle goes to the nearest value it takes (halfway between two, the larger), so it never leaves
+its range. `$s` and `$s.value` are the value it is at, and `$s.from`, `$s.to` and `$s.step` are its
+range and step. A slider whose `from` equals `to` has one value, and is valid.
 
 ```yaml case
 name: a slider goes from 0 to 10 by 1 unless written, starts at its first value, and moves to the nearest value
@@ -144,12 +146,13 @@ steps:
 
 ### slider.initial-value: `initialValue` is where a slider starts, read once
 
-**Statement.** `initialValue` is where the handle is when the page loads: at the value nearest to it. It is read once,
-at load, kept through a reload, and never written back to, as on a value tag (COPIES-1.7, decided on
-#3250): a change of the value it was read from doesn't move the slider, and the reader's move doesn't
-change that value. To tie the two together, use `bindValueTo` (slider.bound). One the DoenetML shows
-isn't a number is an error at the attribute, and the slider starts at `from` (DIAGNOSTICS-2.8). A
-slider with `bindValueTo` shows what it is bound to, and its `initialValue` isn't used.
+**Statement.** `initialValue` is where the handle is when the page loads: at the value nearest to
+it. It is read once, at load, kept through a reload, and never written back to, as on a value tag
+(COPIES-1.7, decided on #3250): a change of the value it was read from doesn't move the slider, and
+the reader's move doesn't change that value. To tie the two together, use `bindValueTo`
+(slider.bound). One the DoenetML shows isn't a number, or in a slider of texts isn't one of them, is
+an error at the attribute, and the slider starts at its first value (DIAGNOSTICS-2.8). A slider with
+`bindValueTo` shows what it is bound to, and its `initialValue` isn't used.
 
 ```yaml case
 name: an initial value is where the slider starts, at the nearest value it takes
@@ -240,14 +243,16 @@ expect:
 
 ### slider.bound: a slider bound to a value shows the nearest value it takes, and writes to it when moved
 
-**Statement.** A slider with `bindValueTo` shows the value it takes nearest to the bound one, and moving it writes the
-value it moves to (INTERACTION-1.1, INTERACTION-2.3). A bound value it doesn't take (3.4 on a slider of
-whole numbers, 30 on one that ends at 10) is left as it is until the slider is moved. What a change
-written to the bound value by another input becomes is INTERACTION-2.3's. While the bound value is
-blank, or isn't a number, the slider is at `from`, and `$s` is that number; the bound value is again
-left alone. A change goes back through a formula as any input's does, and one that can't snaps the
-slider back (INTERACTION-1.3, INTERACTION-2.2). An input bound to the slider, or an `<updateValue>`
-that names it, moves it to the nearest value (ACTIONS-1.2).
+**Statement.** A slider with `bindValueTo` shows the value it takes nearest to the bound one, and
+moving it writes the value it moves to (INTERACTION-1.1, INTERACTION-2.3). A bound value it doesn't
+take (3.4 on a slider of whole numbers, 30 on one that ends at 10) is left as it is until the slider
+is moved. When it is itself an input, what is typed there stays as typed. A `<text>` is read as a
+number, and written as one. While the bound value is blank, or isn't a number, the slider is at
+`from`, and `$s` is that number; the bound value is again left alone. A change goes back through a
+formula as any input's does, and one that can't snaps the slider back (INTERACTION-1.3,
+INTERACTION-2.2); a binding the DoenetML shows can never write is a warning at the slider
+(INTERACTION-1.1). An input bound to the slider, or an `<updateValue>` that names it, moves it to
+the nearest value (ACTIONS-1.2).
 
 ```yaml case
 name: a bound slider shows the nearest value it takes, and writes it only when moved
@@ -300,11 +305,14 @@ steps:
 ```
 
 ```yaml case
-name: a slider bound to a formula writes back through it, and one that can't write back snaps back
-principle: [INTERACTION-1.3, INTERACTION-2.2]
-doenetML: <number name="n">3</number><slider name="s" bindValueTo="$n+1"/><slider name="t" bindValueTo="$f"/><number name="f" fixed>2</number>
+name: a slider bound to a formula writes back through it, and one bound to what never changes doesn't move, with a warning
+principle: [INTERACTION-1.1, INTERACTION-1.3, INTERACTION-2.2]
+doenetML: |
+    <number name="n">3</number><slider name="s" bindValueTo="$n+1"/>
+    <number name="f" fixed>2</number><slider name="t" bindValueTo="$f"/>
 expect:
     renders: { s: { value: 4 }, t: { value: 2 } }
+    diagnostics: [{ level: warning, marks: '<slider name="t" bindValueTo="$f"/>' }]
 steps:
     - do: slide
       name: s
@@ -312,12 +320,56 @@ steps:
       expect:
           renders: { s: { value: 7 } }
           references: [{ ref: $n, value: 6 }]
+          diagnostics: [{ level: warning, marks: '<slider name="t" bindValueTo="$f"/>' }]
     - do: slide
       name: t
       to: 7
       expect:
           renders: { t: { value: 2 } }
           references: [{ ref: $f, value: 2 }]
+          diagnostics: [{ level: warning, marks: '<slider name="t" bindValueTo="$f"/>' }]
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
+            - 'after step 1 (slide): no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
+            - 'after step 2 (slide): no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
+            - 'after step 1 (slide): no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
+            - 'after step 2 (slide): no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
+```
+
+```yaml case
+name: a value typed in the input a slider is bound to stays as typed, and one entered in an input bound to the slider reaches both
+principle: INTERACTION-1.2
+doenetML: |
+    <mathInput name="mi0"/><slider name="s" bindValueTo="$mi0"/><mathInput name="mi" bindValueTo="$s"/>
+expect:
+    shows: "[] [0]"
+    renders: { s: { value: 0 } }
+steps:
+    - do: typeMath
+      name: mi0
+      value: "8.7"
+      expect: { shows: "[8.7] [9]", renders: { s: { value: 9 } } }
+    - do: typeMath
+      name: mi
+      value: "4.2"
+      expect: { shows: "[4] [4]", renders: { s: { value: 4 } } }
+    - do: typeMath
+      name: mi0
+      value: "999"
+      expect: { shows: "[999] [10]", renders: { s: { value: 10 } } }
+    - do: slide
+      name: s
+      to: 6
+      expect: { shows: "[6] [6]", renders: { s: { value: 6 } } }
 ```
 
 ```yaml case
@@ -375,7 +427,7 @@ steps:
 
 ```yaml case
 name: a slider bound to a text reads it as a number, and writes one
-principle: REFERENCES-2.2
+principle: INTERACTION-1.1
 doenetML: <text name="t">4</text><slider name="s" bindValueTo="$t"/>
 expect:
     renders: { s: { value: 4 } }
@@ -398,9 +450,12 @@ expectedFailures:
 
 ### slider.range: a slider follows its range and its step
 
-**Statement.** `from`, `to` and `step` may come from other values, and the slider follows them. A change that leaves
-it at a value it no longer takes moves it to the nearest one it does. The value the reader left it at, or its
-initial value, is kept meanwhile: when the range takes it again, the slider goes back to it.
+**Statement.** `from`, `to` and `step` may come from other values, and the slider follows them. A
+change that leaves it at a value it no longer takes moves it to the nearest one it does. The value
+the reader left it at, or its initial value, is kept meanwhile: when the range takes it again, the
+slider goes back to it. A slider with no initial value that hasn't been moved is at `from`, and
+follows it. While a value gives `from`, `to` or `step` a blank, or something that isn't a number,
+that attribute is read as not written, with an info at it (DIAGNOSTICS-2.2, DIAGNOSTICS-2.8).
 
 ```yaml case
 name: a slider follows its range and step as they change, and goes back to its value when it can
@@ -432,12 +487,107 @@ steps:
       expect: { renders: { s: { value: 9 } } }
 ```
 
+```yaml case
+name: where the reader left a slider is kept while its range leaves it out
+doenetML: |
+    <mathInput name="b" prefill="10"/><slider name="s" to="$b"/>
+expect:
+    renders: { s: { value: 0 } }
+steps:
+    - do: slide
+      name: s
+      to: 7
+      expect: { renders: { s: { value: 7 } } }
+    - do: typeMath
+      name: b
+      value: "5"
+      expect: { renders: { s: { value: 5 } } }
+    - do: typeMath
+      name: b
+      value: "10"
+      expect: { renders: { s: { value: 7 } } }
+```
+
+```yaml case
+name: a slider with no initial value that hasn't been moved is at from, and follows it
+doenetML: |
+    <mathInput name="a" prefill="5"/><slider name="s" from="$a" to="20"/>
+expect:
+    renders: { s: { value: 5 } }
+steps:
+    - do: typeMath
+      name: a
+      value: "0"
+      expect: { renders: { s: { value: 0 } } }
+    - do: typeMath
+      name: a
+      value: "7"
+      expect: { renders: { s: { value: 7 } } }
+    - do: slide
+      name: s
+      to: 12
+      expect: { renders: { s: { value: 12 } } }
+    - do: typeMath
+      name: a
+      value: "2"
+      expect: { renders: { s: { value: 12 } } }
+```
+
+```yaml case
+name: a from, a to or a step that is blank, or isn't a number yet, is read as not written, with an info
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.8]
+doenetML: |
+    <mathInput name="f"/><mathInput name="b"/><mathInput name="st" prefill="x"/>
+    <slider name="s" from="$f" initialValue="4"/><slider name="t" to="$b" initialValue="4"/><slider name="u" step="$st" initialValue="4"/>
+expect:
+    renders: { s: { value: 4 }, t: { value: 4 }, u: { value: 4 } }
+    diagnostics:
+        - { level: info, marks: from="$f" }
+        - { level: info, marks: to="$b" }
+        - { level: info, marks: step="$st" }
+steps:
+    - do: typeMath
+      name: b
+      value: "3"
+      expect:
+          renders: { t: { value: 3 } }
+          diagnostics:
+              - { level: info, marks: from="$f" }
+              - { level: info, marks: step="$st" }
+expectedFailures:
+    js:
+        ref: "#4270"
+        reason: "no value, or one below the range, with no info"
+        fails:
+            - "after the load: renders s: value"
+            - "after the load: renders t: value"
+            - "after the load: renders u: value"
+            - 'after the load: no info at "from=\"$f\""'
+            - 'after the load: no info at "to=\"$b\""'
+            - 'after the load: no info at "step=\"$st\""'
+            - 'after step 1 (typeMath): no info at "from=\"$f\""'
+            - 'after step 1 (typeMath): no info at "step=\"$st\""'
+    cells:
+        ref: "#4270"
+        reason: "no value, or the first one, with no info"
+        fails:
+            - "after the load: renders s: value"
+            - "after the load: renders t: value"
+            - "after the load: renders u: value"
+            - 'after the load: no info at "from=\"$f\""'
+            - 'after the load: no info at "to=\"$b\""'
+            - 'after the load: no info at "step=\"$st\""'
+            - 'after step 1 (typeMath): no info at "from=\"$f\""'
+            - 'after step 1 (typeMath): no info at "step=\"$st\""'
+```
+
 ### slider.impossible: a step of 0 or less, or a `from` above `to`, can't work
 
-**Statement.** A `step` of 0 or less is an error at the `step`, and the slider is made as if it weren't written, with
-a step of 1 (DIAGNOSTICS-2.8). A `from` above `to` is an error at the slider, with an error box in its
-place: neither attribute alone is wrong. When a value decides either, the slider stays at `from`,
-whatever the reader does, with an info at the `step` or at the slider (DIAGNOSTICS-2.2); when the
+**Statement.** A `step` of 0 or less is an error at the `step`, and the slider is made as if it
+weren't written, with a step of 1 (DIAGNOSTICS-2.8). A `from` above `to` is an error at the slider,
+with an error box in its place: neither attribute alone is wrong. When a value decides either, the
+slider stays at `from`, whatever the reader does, with an info at the `step` or at the slider
+(DIAGNOSTICS-2.2), an exception to reading the attribute as not written (DIAGNOSTICS-2.8); when the
 values can work again the info goes, and the slider goes back to where it was. Decided on #3250.
 
 ```yaml case
@@ -568,11 +718,12 @@ expectedFailures:
 
 ### slider.items: the numbers, or the texts, written in a slider are its values
 
-**Statement.** A slider holding `<number>`s takes them as its values, in increasing order whatever the order they are
-written in; its handle goes to the nearest. With `type="text"` it takes the texts written in it, in the
-order written, and `$s` is a text. `from`, `to` and `step` do nothing on a slider of texts: each is a
-warning at the attribute (DIAGNOSTICS-2.8). `$s.items` is the list of its values and `$s.numItems` how
-many there are, of a slider given `from`, `to` and `step` too (PROPERTIES-1.1).
+**Statement.** A slider holding `<number>`s takes them as its values, in increasing order whatever
+the order they are written in; its handle goes to the nearest. With `type="text"` it takes the texts
+written in it, in the order written, and `$s` is a text. `from`, `to` and `step` do nothing on a
+slider with values written in it, or on one of texts: each is a warning at the attribute
+(DIAGNOSTICS-2.8). `$s.items` is the list of its values and `$s.numItems` how many there are, of a
+slider given `from`, `to` and `step` too (PROPERTIES-1.1).
 
 ```yaml case
 name: numbers written in a slider are its values, in order, and it moves to the nearest
@@ -662,13 +813,83 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
 ```
 
+```yaml case
+name: from, to and step on a slider holding numbers do nothing, with a warning at each
+principle: DIAGNOSTICS-2.8
+doenetML: <slider name="s" from="1" to="20" step="3"><number>2</number><number>6</number></slider>
+expect:
+    renders: { s: { value: 2 } }
+    diagnostics:
+        - { level: warning, marks: from="1" }
+        - { level: warning, marks: to="20" }
+        - { level: warning, marks: step="3" }
+expectedFailures:
+    js:
+        ref: "#4271"
+        reason: "they are ignored with no warning"
+        fails:
+            - 'after the load: no warning at "from=\"1\""'
+            - 'after the load: no warning at "to=\"20\""'
+            - 'after the load: no warning at "step=\"3\""'
+    cells:
+        ref: "#4271"
+        reason: "the numbers are ignored, not they"
+        fails:
+            - "after the load: renders s: value"
+            - 'after the load: no warning at "from=\"1\""'
+            - 'after the load: no warning at "to=\"20\""'
+            - 'after the load: no warning at "step=\"3\""'
+```
+
+```yaml case
+name: an initial value that isn't one of a slider's texts is an error, and the slider starts at its first
+principle: DIAGNOSTICS-2.8
+doenetML: <slider name="t" type="text" initialValue="z"><text>a</text><text>b</text></slider>
+expect:
+    renders: { t: { value: a } }
+    diagnostics: [{ level: error, marks: initialValue="z" }]
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "initialValue=\"z\""'
+    cells:
+        ref: "#2997, #3075"
+        reason: "a slider takes no type, so any text is an error, at the whole slider, which is not made"
+        fails:
+            - "after the load: renders t: it is"
+            - 'after the load: no error at "initialValue=\"z\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<slider name=\"t\"'
+```
+
+```yaml case
+name: lists made from a slider's items
+principle: TYPES-2.1
+doenetML: |
+    <slider name="sn"><number>5</number><number>3</number></slider>
+    <slider name="st" type="text"><text>a b</text><text>c</text></slider>
+    <p name="p"><list extend="$sn.items" name="nl"/> $nl.numItems <list extend="$st.items" name="tl"/> $tl.numItems</p>
+expect:
+    showsOf: [{ name: p, shows: "3, 5 2 a b, c 2" }]
+expectedFailures:
+    cells:
+        ref: "#2997"
+        reason: "a slider has no items, and takes no type"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$sn.items"'
+            - 'after the load: unexpected error cells-unknown-prop at "$st.items"'
+```
+
 ## What is drawn
 
 ### slider.drawn: a slider is drawn with its label, its value and tick marks
 
-**Statement.** A slider is drawn 300 pixels wide, or at its `width`, a length or a percentage. The value it is at is
-written beside its label, displayed as its `displayDigits` and the other number display settings say,
-unless `showValue="false"`; tick marks are drawn unless `showTicks="false"`.
+**Statement.** A slider is drawn 300 pixels wide, or at its `width`, a length or a percentage. The
+value it is at is written beside its label, displayed as its `displayDigits` and the other number
+display settings say, unless `showValue="false"`; tick marks are drawn unless `showTicks="false"`.
 
 ```yaml case
 name: a slider is labeled by its label, or by its name
@@ -688,13 +909,11 @@ doenetML: |
     <slider name="a"/>
     <slider name="b" width="200px" showValue="false" showTicks="false"><label>speed <m>v</m></label></slider>
     <slider name="c" width="50%" from="0" to="1" step="1/3" displayDigits="2" initialValue="0.4"/>
-    <slider name="mySlider" labelIsName/>
 expect:
     renders:
         a: { value: 0, valueShown: "0", label: "", ticks: true, width: 300px }
         b: { valueShown: "", label: 'speed \(v\)', labelHasLatex: true, ticks: false, width: 200px }
         c: { valueShown: "0.33", width: 50% }
-        mySlider: { label: my slider }
 expectedFailures:
     cells:
         ref: "#2997"
@@ -714,8 +933,8 @@ expectedFailures:
 
 ### slider.held: a disabled or fixed slider doesn't move
 
-**Statement.** A slider with `disabled` or `fixed`, or in a container with either, stays where it is when the reader
-moves it (INHERITANCE-1.4, INHERITANCE-1.1, INHERITANCE-1.5).
+**Statement.** A slider with `disabled` or `fixed`, or in a container with either, stays where it is
+when the reader moves it (INHERITANCE-1.4, INHERITANCE-1.1, INHERITANCE-1.5).
 
 ```yaml case
 name: a disabled or fixed slider doesn't move
@@ -777,11 +996,28 @@ expectedFailures:
             - 'after step 2 (slide): unexpected error cells-unsupported-attribute at "<section disabled><slider name=\"g\"/></section>"'
 ```
 
+```yaml case
+name: a slider in a fixed section doesn't move
+principle: INHERITANCE-1.5
+doenetML: <section fixed><slider name="g"/></section><slider name="free"/>
+expect:
+    renders: { g: { value: 0 }, free: { value: 0 } }
+steps:
+    - do: slide
+      name: g
+      to: 5
+      expect: { renders: { g: { value: 0 } } }
+    - do: slide
+      name: free
+      to: 5
+      expect: { renders: { free: { value: 5 } } }
+```
+
 ### slider.placement: a slider is a block of its own; in a graph it isn't drawn, and in a `<p>` it is, with a warning
 
-**Statement.** A slider stands on its own on the page. In a `<graph>` it isn't drawn, with a warning at the graph
-(graph.children), and its value is still what `$s` reads. A `<p>` doesn't hold one: it is drawn there,
-with a warning at the `<p>` (DIAGNOSTICS-2.1).
+**Statement.** A slider stands on its own on the page. In a `<graph>` it isn't drawn, with a warning
+at the graph (graph.children), and its value is still what `$s` reads. A `<p>` doesn't hold one: it
+is drawn there, with a warning at the `<p>` (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a slider in a graph isn't drawn, with a warning, and still has its value

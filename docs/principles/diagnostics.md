@@ -235,12 +235,13 @@ A document with a warning has something to fix. A document waiting for its reade
 A tag placed where no parent uses it is a warning, whether it is written there or put there by a
 `<group>` or a `<repeat>`; the editor's schema check is a hint, and the core's warning is what
 decides. A `<cell>` outside a `<row>` and a `<row>` outside a `<tabular>` (a `<spreadsheet>` and a
-`<matrix>` aside) are warnings too. So are a `<table>`, a `<tabular>` and a `<spreadsheet>` in a
-`<p>`: a paragraph holds what is drawn within its lines, and a table is a block of its own (#3250).
+`<matrix>` aside) are warnings too. So are a `<table>`, a `<tabular>`, a `<spreadsheet>` and a
+`<slider>` in a `<p>`: a paragraph holds what is drawn within its lines, and each of these is a block
+of its own (#3250).
 
 Whether such a tag is still drawn depends on the tag: one that means something on its own is drawn
 where it is (a `<p>` written directly in an `<ol>`, a `<section>` in a `<p>`, a `<table>`, a
-`<tabular>` or a `<spreadsheet>` in a `<p>`, a `<label>` that labels nothing), and one that exists
+`<tabular>`, a `<spreadsheet>` or a `<slider>` in a `<p>`, a `<label>` that labels nothing), and one that exists
 only to serve its parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a
 `<yLabel>`, a `<constrainToGrid>`, a `<cascadeMessage>` anywhere but directly in a cascade or
 directly in a division step of one). Whether a `<row>` or a `<cell>` outside a table is drawn is
@@ -1818,7 +1819,8 @@ expectedFailures:
 
 **Exceptions.** A value that comes from a reference that can change is judged as the document
 runs: while it is invalid, the attribute is read as not written, with an info (DIAGNOSTICS-2.2).
-`<number displayDigits="$n">` with `n` from an input is not an error.
+`<number displayDigits="$n">` with `n` from an input is not an error. A `<slider>` whose `step` is 0
+or less because of a value stays at its `from` instead (`slider.impossible`).
 
 **Why.** An attribute the tag doesn't have, or a value it can't read, can do nothing reasonable,
 so it is an error: a misspelled keyword is the same mistake as a misspelled attribute, and as easy
