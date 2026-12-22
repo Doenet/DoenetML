@@ -20,9 +20,11 @@ at the tag. Everything a `<list>` of that type does, it does: its items may be r
 written in it, or the values an operator, a sampler or a repeat makes; its entries are read by
 index, a computed one included, in a formula; `displayDecimals` and the other display settings reach
 its entries, and an entry's own win (LISTS-1.5); a `<math>` with a comma among its items is an error
-there (LISTS-1.7); a `<conditionalContent>` among its items stands for the case it shows, and one
-around whole lists shows the list in the case it shows (CHOICES-1.8); `copy` and `copyWithState`
-copy it as they copy a list.
+there, and the list shows the rest (LISTS-1.7, LISTS-2.1); a `<conditionalContent>` among its items
+stands for the case it shows, and one around whole lists shows the list of the case it shows
+(CHOICES-1.8); `copy` and `copyWithState` copy it as they copy a list. LISTS's Tier 3 keeps two
+differences until the converter (#2457): `numComponents` beside `numItems`, and a `<group>`'s
+components read as its items.
 
 ```yaml case
 name: a numberList's items are references and values, read by a computed index in a formula
@@ -47,7 +49,7 @@ expect:
 ```
 
 ```yaml case
-principle: [INHERITANCE-1.8, COPIES-1.5]
+principle: [INHERITANCE-1.8, LISTS-1.4]
 name: displayDecimals reaches the entries, and an entry read elsewhere
 doenetML: |
     <numberList name="l" displayDecimals="2">1.23456 2 1/3</numberList><p>$l[1] $l[3]</p>
@@ -196,7 +198,7 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: [LISTS-1.7, LISTS-1.1]
+principle: [LISTS-1.7, LISTS-2.1, DIAGNOSTICS-2.5]
 name: a math with a comma among the items is an error there, and the list shows the rest
 doenetML: <mathList><math>1,2</math><math>3</math></mathList>
 expect:
@@ -206,8 +208,8 @@ expect:
         - { level: error, marks: "<math>1,2</math>", code: doenet-e0098 }
 expectedFailures:
     js:
-        ref: "#3303"
-        reason: "the error box sits in the item, and the list's commas go"
+        ref: "#2857"
+        reason: "the error box takes the item's place, with no ＿ and no comma: ⟦e0098⟧3"
         fails:
             - "after the load: shows"
     cells:
