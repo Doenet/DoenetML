@@ -1,5 +1,6 @@
-.doenet-document {
-    ul {
-        @apply ps-8 my-2 relative;
-    }
+/* A list's own spacing; a list a renderer draws with a class of its own
+ * (a parsons column, a matching column) keeps that class's, as in the
+ * current viewer. */
+.doenet-document ul:not([class]) {
+    @apply ps-8 my-2 relative;
 }

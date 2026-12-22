@@ -72,23 +72,42 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// LaTeX of a point's coordinates, rounded and written by its
 /// number-display settings; a missing coordinate is the blank.
 pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
-    let (Some(x), Some(y)) = (prop_cell(r.doc, c, "x"), prop_cell(r.doc, c, "y")) else {
-        return BLANK.into();
+    // Its coordinates, as many as it has (#2989): a point's `coords`, else
+    // its `x` and `y`.
+    let cells = match r.doc.prop_cells(c, "coords") {
+        Some(cells)
+            if !cells.is_empty()
+                && r.doc
+                    .component_type(c)
+                    .prop_index("numDimensions")
+                    .is_some() =>
+        {
+            cells
+        }
+        _ => match (prop_cell(r.doc, c, "x"), prop_cell(r.doc, c, "y")) {
+            (Some(x), Some(y)) => vec![x, y],
+            _ => return BLANK.into(),
+        },
     };
-    let missing_x = r.missing_cell(x);
-    let missing_y = r.missing_cell(y);
-    if missing_x || missing_y {
-        let mut entry = |cell, missing| {
-            if missing {
-                BLANK.to_string()
-            } else {
-                number_latex(r.cell(cell))
-            }
+    let missing: Vec<bool> = cells.iter().map(|&cell| r.missing_cell(cell)).collect();
+    if missing.iter().any(|&m| m) {
+        let entries: Vec<String> = cells
+            .iter()
+            .zip(&missing)
+            .map(|(&cell, &m)| {
+                if m {
+                    BLANK.to_string()
+                } else {
+                    number_latex(r.cell(cell))
+                }
+            })
+            .collect();
+        return match &entries[..] {
+            [one] => one.clone(),
+            _ => format!("\\left( {} \\right)", entries.join(", ")),
         };
-        let (ex, ey) = (entry(x, missing_x), entry(y, missing_y));
-        return format!("\\left( {ex}, {ey} \\right)");
     }
-    let values = [r.cell(x), r.cell(y)];
+    let values: Vec<f64> = cells.iter().map(|&cell| r.cell(cell)).collect();
     r.display(c).coords_latex(&values)
 }
 
@@ -498,23 +517,38 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 
 fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !r.in_graph {
-        let (x, y) = (r.num(c, "x"), r.num(c, "y"));
-        return props([
-            (
-                "latex",
-                format!("\\left( {}, {} \\right)", math_number(x), math_number(y)).into(),
-            ),
-            ("renderMode", "inline".into()),
-        ]);
+        // Its displacement, as many coordinates as it has; the blank when
+        // its pieces disagree (#2989).
+        let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n));
+        let entries: Vec<String> = r
+            .doc
+            .prop_cells(c, "displacement")
+            .unwrap_or_default()
+            .into_iter()
+            .map(|cell| math_number(r.cell(cell)))
+            .collect();
+        let latex = match &entries[..] {
+            _ if missing => BLANK.to_string(),
+            [one] => one.clone(),
+            _ => format!("\\left( {} \\right)", entries.join(", ")),
+        };
+        return props([("latex", latex.into()), ("renderMode", "inline".into())]);
     }
+    // Each end's coordinates, as many as it has (#2989).
+    let end = |r: &mut Reader<'_>, prop: &str, x: &str, y: &str| -> Value {
+        match r.doc.prop_cells(c, prop) {
+            Some(cells) if !cells.is_empty() => cells
+                .into_iter()
+                .map(|cell| r.cell(cell))
+                .collect::<Vec<f64>>()
+                .into(),
+            _ => json!([r.num(c, x), r.num(c, y)]),
+        }
+    };
+    let tail = end(r, "tail", "tailX", "tailY");
+    let head = end(r, "head", "headX", "headY");
     props([
-        (
-            "numericalEndpoints",
-            json!([
-                [r.num(c, "tailX"), r.num(c, "tailY")],
-                [r.num(c, "headX"), r.num(c, "headY")]
-            ]),
-        ),
+        ("numericalEndpoints", json!([tail, head])),
         ("draggable", r.bool(c, "draggable").into()),
         ("headDraggable", r.bool(c, "headDraggable").into()),
         ("tailDraggable", r.bool(c, "tailDraggable").into()),

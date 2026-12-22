@@ -215,7 +215,8 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     table: { component: Table, passthroughChildren: true },
     tabular: { component: Tabular, passthroughChildren: true },
     cell: { component: Cell, passthroughChildren: true },
-    caption: PassThroughWithoutTagConverter,
+    // A span, as the JavaScript viewer draws it (`containerInline`).
+    caption: passThroughWithRenamedTag("span"),
     conclusion: passThroughWithRenamedTag("div"),
     // cell: passThroughWithRenamedTag("td"),
     _fragment: { component: _Fragment, passthroughChildren: true },
@@ -413,8 +414,9 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     _pretzelResponse: { component: PretzelResponse },
     // parsons viewer group
     parsons: { component: Parsons },
-    // A block is drawn by its problem, in the column it sits in.
-    block: PassThroughWithoutTagConverter,
+    // A block is drawn by its problem, in the column it sits in: a span of
+    // its content, as the current viewer's `containerInline`.
+    block: passThroughWithRenamedTag("span"),
     anyOrder: PassThroughWithoutTagConverter,
     // structure viewer group
     paginator: { component: Paginator, passthroughChildren: true },

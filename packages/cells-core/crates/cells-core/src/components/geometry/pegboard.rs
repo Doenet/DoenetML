@@ -15,6 +15,8 @@ component! {
         dy: attr(1.0) { rendered },
         xOffset: attr(0.0) { rendered },
         yOffset: attr(0.0) { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     planner: Props,
 }

@@ -95,12 +95,14 @@ pub const ANCHOR_PRESENTATION_ATTRS: &[&str] = &["positionFromAnchor", "draggabl
 /// cells): its props that no element gives, each a constant: shown, not
 /// constrained, draggable and not held (ADR 0080, ADR 0070, ADR 0087). Not
 /// state, so a made point has no essential key.
-pub const MADE_POINT: [(&str, f64); 5] = [
+pub const MADE_POINT: [(&str, f64); 6] = [
     ("hide", 0.0),
     ("constraintUsed", 0.0),
     ("draggable", 1.0),
     ("fixed", 0.0),
     ("fixLocation", 0.0),
+    // A point of two coordinates, unless the build says otherwise (#2989).
+    ("numDimensions", 2.0),
 ];
 pub use geometry::{MAX_RIGID_VERTICES, MAX_VERTICES};
 pub use values::MAX_TUPLE;
@@ -885,10 +887,45 @@ impl ComponentType {
     /// a point's two coordinates.
     pub fn entry_ports(self) -> Vec<usize> {
         match self.default_sel() {
+            // A point's first two coordinates: an entry of a list of points
+            // is two cells (#2989).
+            Some(sel @ PropSel::Parts { .. })
+                if matches!(self.text_kind(), Some(TextKind::Coords(..))) =>
+            {
+                sel.parts()
+                    .iter()
+                    .take(2)
+                    .map(|&p| usize::from(p))
+                    .collect()
+            }
             Some(sel @ PropSel::Parts { .. }) => {
                 sel.parts().iter().map(|&p| usize::from(p)).collect()
             }
             _ => self.scalar_prop().into_iter().collect(),
+        }
+    }
+
+    /// How many of combined prop `sel`'s parts a component of this type
+    /// has, given its plan's props (`None` for a made component): a
+    /// point's `coords` its `numDimensions` (#2989), else every part.
+    pub(crate) fn parts_used(
+        self,
+        sel: PropSel,
+        props: Option<&[crate::compile::api::Source]>,
+    ) -> usize {
+        use crate::compile::api::{Leaf, Source};
+        let all = sel.parts().len();
+        let Some(TextKind::Coords(n, ..)) = self.text_kind() else {
+            return all;
+        };
+        // A point's `coords`, a vector's `tail`, `head` and
+        // `displacement`: each a part for every coordinate.
+        if all != crate::limits::MAX_POINT_DIMS {
+            return all;
+        }
+        match props.and_then(|props| props.get(n)) {
+            Some(Source::Leaf(Leaf::Const(v))) => (*v as usize).clamp(1, all),
+            _ => 2,
         }
     }
 
@@ -1954,10 +1991,14 @@ mod tests {
         // `submit_label` what its check-work button says.
         // `referent_rounding` reads the digits a number reference's
         // source shows, which its text keeps (VALUES-2.1).
+        // `coords` reads a point's content of one or three coordinates
+        // (#2989).
+        // `warn_at_attribute` marks an attribute, not the element (a
+        // math input's function names, #2996).
         // The constraints family (#2962) added `element_refs`: the
         // elements written in a point's constraint (`<constrainTo><line/>`),
         // each read as a reference to it.
-        const PLAN_CTX_METHODS: usize = 87;
+        const PLAN_CTX_METHODS: usize = 89;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

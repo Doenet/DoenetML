@@ -48,13 +48,6 @@
             "after step 4 (submit): shows"
         ]
     },
-    "reference/answer.mdx#6c9e2b18b1": {
-        "ref": "#3712, #2995",
-        "reason": "simplifyOnCompare isn't applied to an answer's content, so x^2+x+x+1 earns nothing; preselectChoice is an error",
-        "fails": [
-            "unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"simpOnComp\\\""
-        ]
-    },
     "reference/answer.mdx#72315f3549": {
         "ref": "#3760, #2991",
         "reason": "numAwardsCredited is no property, nor are the comparison and check-work attributes; disableAfterCorrect is cells-unsupported-attribute",
