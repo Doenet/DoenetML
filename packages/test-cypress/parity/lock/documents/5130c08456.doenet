@@ -1,0 +1,10 @@
+<!-- from cypress/tagSpecific/booleaninput.cy.js:502 -->
+
+    <p><booleanInput name="bl" labelPosition="start">
+      <label>start</label>
+    </booleanInput></p>
+    <p><booleanInput name="br">
+      <label>end</label>
+    </booleanInput></p>
+    <p name="values">$bl $br</p>
+                    

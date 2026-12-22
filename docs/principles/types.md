@@ -490,16 +490,15 @@ expectedFailures:
         ref: "#3680"
         reason: "a considerAsResponses naming a choice input or list entries is refused, and isResponse too (#2982)"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when>$ci = dog</'
             - 'unexpected error cells-unsupported-attribute at "<number isResponse>2$mi</number>'
             - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award><when>true</when><'
             - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when><'
             - 'unexpected error cells-unsupported at "<answer name=\"a5\"><award><when>true</when><'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$a1.submittedResponse\"/>'
             - 'unexpected error cells-boxed-referent at "<text extend=\"$a3.submittedResponse\"/>'
             - 'unexpected error cells-boxed-referent at "<point extend=\"$a4.submittedResponse\"/>'
             - 'unexpected error cells-boxed-referent at "<math extend=\"$a5.submittedResponse\"/>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a1.submittedResponse\"/>"'
+            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer '
 ```
 
 ```yaml case

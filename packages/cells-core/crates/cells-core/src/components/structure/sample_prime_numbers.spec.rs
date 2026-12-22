@@ -18,9 +18,9 @@ spec! {
 
     // A sampler's parameters may change (CHOICES-1.1, #3011): a range of
     // no primes draws nothing, not an error at load.
-    case "an empty range draws nothing" {
+    case "an empty range draws nothing: a blank (#3938)" {
         doenet r#"<samplePrimeNumbers name="s" from="24" to="28"/>"#;
-        expect { "s.numbers" = f64::NAN }
+        expect { "s.numbers" = crate::program::MISSING }
     }
 
     // `resample` draws again (#3011), and a reload keeps the draws.

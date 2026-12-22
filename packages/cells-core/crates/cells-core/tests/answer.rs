@@ -165,14 +165,17 @@ fn for_answer_inputs_are_the_answers_inputs() {
     let id = |doc: &Document, n: &str| doc.resolve_path(n).unwrap();
     assert_eq!(inputs(&doc, "ans1"), vec![id(&doc, "mi1"), id(&doc, "mi2")]);
     assert_eq!(inputs(&doc, "ans2"), vec![id(&doc, "mi4"), id(&doc, "mi5")]);
-    assert_eq!(inputs(&doc, "ans3"), vec![id(&doc, "mi6")]);
+    // Its content is compared with an input it adds (ANSWERS-1.3).
+    let ans3 = inputs(&doc, "ans3");
+    assert!(ans3.contains(&id(&doc, "mi6")));
+    assert_eq!(ans3.len(), 2);
 }
 
 /// An answer's inputs of more than one type are no type of the answer when
 /// every award is decided by a `<when>` (ANSWERS-1.3: what a `<when>` reads is not
 /// part of the type), as types.md's `<mathInput>` and
 /// `<textInput>` read by `$mi = x and $ti = hi` (VALUES-1.4). An award
-/// with content there has nothing to compare: refused.
+/// with content there is compared with none of them: a warning at it.
 #[test]
 fn inputs_of_several_types_are_read_by_whens() {
     let mut doc = load(
@@ -201,10 +204,15 @@ fn inputs_of_several_types_are_read_by_whens() {
         assert_eq!(doc.value("a", "creditAchieved"), Some(credit), "{m} {w}");
     }
     assert_eq!(reference::check(&doc), None);
-    let (code, _) = cells_core::testing::test_utils::load_error(
+    let doc = load(
         r#"<answer name="a"><mathInput name="m"/><textInput name="t"/><award>1</award></answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-w0206"),
+        "{:?}",
+        doc.diagnostics()
     );
-    assert_eq!(code, "cells-unsupported");
 }
 
 /// Text comparisons joined by `and`, `or`, `not` and parentheses in a text
@@ -312,5 +320,22 @@ fn a_when_in_a_text_answer_reads_the_submitted_text() {
             );
         }
         assert_eq!(reference::check(&doc), None);
+    }
+}
+
+/// A reference to a list with no entries yet (a list response before its
+/// first submission, a draw of no categories) loads as the missing value,
+/// never a panic (exit criterion 5).
+#[test]
+fn a_reference_to_an_empty_list_loads_as_missing() {
+    for src in [
+        r#"<answer name="a" matchBlanks><mathInput name="mi" list/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>true</when></award></answer>
+           <p>[$a.submittedResponses.mi] [$a.submittedResponses.ci]</p>"#,
+        r#"<answer name="a"><mathInput name="mi"/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>$mi = x</when></award></answer>
+           <p>$a.submittedResponses.mi | $a.submittedResponses.ci</p>"#,
+        r#"<p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>b</p>
+           <p>|$s.numItems|$s.numCategories|$s.means|$s.variances|</p>"#,
+    ] {
+        load(src).unwrap_or_else(|e| panic!("{src}: {e:?}"));
     }
 }

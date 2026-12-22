@@ -1,9 +1,12 @@
 import React from "react";
 import { DoenetMLFlags } from "../DoenetML";
-import { useAppDispatch, useAppStore } from "../state/hooks";
-import { dastActions } from "../state/redux-slices/dast";
+import { useAppDispatch, useAppSelector, useAppStore } from "../state/hooks";
+import { dastActions, flatDastSelector } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
-import { globalActions } from "../state/redux-slices/global";
+import {
+    followDarkModeSetting,
+    globalActions,
+} from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
 import type { HostSettings } from "../host";
 
@@ -16,7 +19,8 @@ export function PageViewer({
 }: {
     source: string;
     flags: DoenetMLFlags;
-    darkMode: string;
+    /** "dark", "light", or "system" to follow the OS. */
+    darkMode?: string;
     /** The attempt to load; the document reloads when it names another. */
     attempt?: Attempt;
     /** The host's attempt and callbacks; the latest are used. They are
@@ -34,20 +38,23 @@ export function PageViewer({
     // it resolved from its own `darkMode`), and otherwise the system's,
     // followed as it changes.
     React.useEffect(() => {
-        if (darkMode === "dark" || darkMode === "light") {
-            dispatch(globalActions.setDarkMode(darkMode === "dark"));
-            return;
-        }
-        if (typeof window === "undefined" || !window.matchMedia) {
-            return;
-        }
-        const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-        const listener = () =>
-            dispatch(globalActions.setDarkMode(mediaQuery.matches));
-        mediaQuery.addEventListener("change", listener);
-        listener();
-        return () => mediaQuery.removeEventListener("change", listener);
+        return followDarkModeSetting(darkMode, (dark) =>
+            dispatch(globalActions.setDarkMode(dark)),
+        );
     }, [darkMode, dispatch]);
+
+    // The document's diagnostics, for tests in the page, as `DoenetViewer`
+    // gives them (`returnDiagnostics1`). Only a core that sends them (the
+    // cells core) fills them.
+    const diagnostics = useAppSelector(flatDastSelector).diagnostics;
+    const diagnosticsRef = React.useRef(diagnostics);
+    diagnosticsRef.current = diagnostics;
+    React.useEffect(() => {
+        (window as any).returnDiagnostics1 = () => diagnosticsRef.current ?? [];
+        return () => {
+            delete (window as any).returnDiagnostics1;
+        };
+    }, []);
 
     const flagsKey = JSON.stringify(flags);
     // The saved state is read when the attempt loads, so a new one alone

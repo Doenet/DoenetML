@@ -24,6 +24,8 @@ import { doenetGlobalConfig } from "../src/global-config";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 // jsdom has no IntersectionObserver, which the visibility sensor uses.
 (globalThis as any).IntersectionObserver ??= class {
@@ -64,8 +66,6 @@ const SOURCE = `<section name="sec"><title>Sums</title>
 describe("the editor on the cells core", () => {
     it("renders its source, and an edit once refreshed", async () => {
         const worker = new CellsCoreWorker();
-        // The document's own store, with the cells worker as its worker.
-        const store = createDoenetStore();
         store.instance.worker = worker as any;
         (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
         const container = document.createElement("div");

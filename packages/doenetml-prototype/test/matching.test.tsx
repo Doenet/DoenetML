@@ -12,12 +12,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDoenetStore } from "../src/state/store";
-
-const store = createDoenetStore();
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { coreActions } from "../src/state/redux-slices/core";
 import { Element } from "../src/renderers";
 import { jsWasmPath, loadJsDocument } from "./jsDocument";
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 // The JS core posts its diagnostics.

@@ -15,12 +15,12 @@ import { act } from "react";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 import { createDoenetStore } from "../src/state/store";
-
-const store = createDoenetStore();
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { listStyleType } from "../src/renderers/doenet/_list-marker";
 import { labeledTicks, sliderTicks } from "../src/renderers/doenet/slider";
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has no IntersectionObserver, which the visibility sensor uses.
