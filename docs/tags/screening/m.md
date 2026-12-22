@@ -18,10 +18,10 @@ whatever it is sorted as, and `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
 tags don't follow its category here.
 
-What is another spec's: how an input in an `<m>` is named for a screen reader (#4259); the text
-style and color of an `<m>` (#4258); how the prototype viewer draws an embedded input, and the
-`doenet-w0125` warnings about an input it can't draw in the math (#3351); an `<m>` at its anchor in
-a graph (`<graph>`, #4243). Open, pending a decision (#3250): `$m.text` for LaTeX that doesn't read
+How an input in an `<m>`, an `<me>` or an `<md>` is named for a screen reader is DIAGNOSTICS-1.3's.
+What is another spec's: the text style and color of an `<m>` (#4258); how the prototype viewer
+draws an embedded input, and the `doenet-w0125` warnings about an input it can't draw in the math
+(#3351); an `<m>` at its anchor in a graph (`<graph>`, #4243). Open, pending a decision (#3250): `$m.text` for LaTeX that doesn't read
 as a math, and a `<choiceInput>` in an `<m>` (#4269 too). The `renderMode`, `latexTemplate`,
 `embeddedInputComponentIndices`, `childIndicesToRender`, `typesetsOwnChildren` and `typesetByParent`
 the tests read aren't public; a `<ref>`'s `linkText` is read as the paragraph's text shows it.
@@ -81,12 +81,12 @@ number after it as ` (1)`) is `md.rows`', with one case.
 | 370 | a math input contributes latex, not text notation | tag spec case | `m.inputs: LaTeX typed into an input goes into the math as LaTeX`, `m.as-value: an m read as a math is its math` | A `<mathInput>` typed `\sqrt{2}` puts its LaTeX in the `<m>`'s, `x = \sqrt{2}`, not its text `sqrt(2)`, and the `<m>`'s math is `x = sqrt(2)`. The case types `\sqrt{2}` and reads the LaTeX; the math part is `m.as-value`'s. |  |
 | 396 | typing in a math input changes latex but not the template | tag spec case | `m.inputs: the latex holds the blank, then the value` | Typing in a `<mathInput>` changes the `<m>`'s LaTeX, as the case; the template isn't public. | internal |
 | 425 | a math input on a graph is flattened and says why | open: another spec | #3351, `<graph>` | A `<mathInput>` in an `<m>` in a graph: `w0125`, its value in the LaTeX. How it is drawn is #3351's. | internal |
-| 452 | the expression names a math input too | open: another spec | #4259, `<shortDescription>` | A `<mathInput>`'s `shortDescription` from the `<m>` around it, and no `a0003`: how an embedded input is named is #4259's. |  |
-| 472 | the expression names the input it holds | open: another spec | #4259, `<shortDescription>` | A `<textInput>`'s `shortDescription` from the `<m>` around it, and no `a0003`. |  |
-| 493 | a row of an aligned display names the input it holds | open: another spec | #4259, `<shortDescription>` | An input in an `<mrow>` named from its row, with the alignment marker left out. |  |
-| 520 | the expression is spoken as text, not as LaTeX | open: another spec | #4259, `<shortDescription>` | The name read through the math parser, `blank/2 = sin(x)`. |  |
-| 536 | an author's own description still wins | open: another spec | #4259, `<shortDescription>` | An input's own `<shortDescription>` names it, not the `<m>`. |  |
-| 552 | several blanks in one expression are numbered | open: another spec | #4259, `<shortDescription>` | Two inputs in one `<m>`, each named with its own blank numbered, `blank 1 of 2`. |  |
+| 452 | the expression names a math input too | principle case | `DIAGNOSTICS-1.3: an input in an m or an me is named by the equation, with a blank where it sits, and isn't reported` | A `<mathInput>` in an `<m>` is named by the equation, `x = blank + 3`, with no `a0003`, as the case checks. |  |
+| 472 | the expression names the input it holds | principle case | `DIAGNOSTICS-1.3: an input in an m or an me is named by the equation, with a blank where it sits, and isn't reported` | A `<textInput>` in an `<m>` is named by the equation, `x = blank + 3`, with no `a0003`, as the case checks. |  |
+| 493 | a row of an aligned display names the input it holds | principle case | `DIAGNOSTICS-1.3: an input in a row of an md is named by that row, without its alignment marker` | An input in an `<mrow>` is named by its row, `w = blank` and `z = blank`, the alignment marker left out whether written `\amp` or `&`: the case's document. |  |
+| 520 | the expression is spoken as text, not as LaTeX | principle case | `DIAGNOSTICS-1.3: the equation that names an input is read as text, not as LaTeX` | The equation is read as text, `blank/2 = sin(x)`: the case's document, which checks no `a0003` too. |  |
+| 536 | an author's own description still wins | principle case | `DIAGNOSTICS-1.3: an input's own short description or label names it, not the equation` | An input's own `<shortDescription>` names it, `the derivative`, not the `<m>`, as the case checks. |  |
+| 552 | several blanks in one expression are numbered | principle case | `DIAGNOSTICS-1.3: of several inputs in an equation, the blank of the one named is numbered` | Two inputs in one `<m>`, each named with its own blank numbered, `blank 1 of 2 + blank = 5` and `blank + blank 2 of 2 = 5`: the case's document. |  |
 | 573 | an aligned display composes its rows' templates | JavaScript internals |  | An `<md>`'s `latexTemplate`, `typesetsOwnChildren` and `embeddedInputComponentIndices`, which aren't public. | internal |
-| 606 | an external label names the input, so the expression does not | open: another spec | #4259, `<shortDescription>` | A `<label for>` names the input, so its `shortDescription` is empty, with no `a0003`. |  |
+| 606 | an external label names the input, so the expression does not | principle case | `DIAGNOSTICS-1.3: an input's own short description or label names it, not the equation` | A `<label for>` names the input, so its `shortDescription` is `""` and the equation doesn't name it, as the case checks, with no `a0003`. The test's own `a0003` check can never fail: it looks for `doenet-a0003` among the warnings, where an accessibility diagnostic never is. |  |
 | 622 | a row typesets itself only outside an aligned display | JavaScript internals |  | An `<mrow>`'s `typesetByParent`, in an `<md>` and alone, which isn't public. | internal |

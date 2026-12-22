@@ -9,8 +9,9 @@ that check it, run on the JavaScript core and the cells core.
 A result reads as the principle cases do: `shows` reads an `<m>` as text from its LaTeX
 (`docs/principles/README.md`): `\times` and `\cdot` read as spaces, `\left` and `\right` are
 dropped, and a blank is `＿`; other commands stay as written. The LaTeX itself is read through
-`$m.latex`. A list in an `<m>` is LISTS'; a `<shortDescription>`'s own rules and how an embedded
-input is named for a screen reader are #4259's; the text style of an `<m>` is #4258's; how the
+`$m.latex`. A list in an `<m>` is LISTS'; a `<shortDescription>`'s own rules are the
+`<shortDescription>` spec's, and how an embedded input is named for a screen reader is
+DIAGNOSTICS-1.3's; the text style of an `<m>` is #4258's; how the
 prototype viewer draws an embedded input is #3351's.
 
 ## LaTeX

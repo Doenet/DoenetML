@@ -254,6 +254,14 @@ has its source's short description has one (`shortDescription.copy`). The input 
 reported at the `<answer`. A `<video>` has no label and isn't `decorative`: only a short description
 names it.
 
+An input written in an `<m>`, an `<me>` or an `<md>` (a `<mathInput>` or a `<textInput>`,
+`m.inputs`) is named by the equation it is in, so it isn't reported: the equation read as text,
+with `blank` where the input sits (`<m>x = <textInput/> + 3</m>` names it `x = blank + 3`, and
+`<m>\frac{<textInput/>}{2} = \sin(x)</m>` names it `blank/2 = sin(x)`). In an `<md>`, it is the
+input's row (`<mrow>`), without its alignment marker (`&` or `\amp`). With several inputs in the
+equation, the blank of the one named is numbered (`blank 1 of 2 + blank = 5` names the first of
+two). A short description or a label of its own (a `<label for>` too) names it instead.
+
 It is decided at load, from what is written, so that the author finds out before a reader does. A
 component hidden for now that may be shown (`hide="$b"`, a step a `<cascade>` holds back, a case of
 a `<conditionalContent>` not chosen now) is reported at load too, and what the reader does adds or
@@ -267,6 +275,7 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
 | `<graph/>` | level 1 at `<graph` |
 | `<graph><shortDescription>A parabola</shortDescription></graph>`, `<image source="a.png" decorative/>`, `<textInput><label>Name</label></textInput>` | none |
 | `<answer>x</answer>` | level 1 at `<answer`: the input it makes has no name |
+| `<m>x = <textInput/> + 3</m>` | none: the equation names the input, `x = blank + 3` |
 | `<textInput name="ti"><label>$ti</label></textInput>` | level 1 at `<textInput` at load, as with no label; typing `x` keeps it |
 | `<booleanInput name="b" prefill="true"><label>Hide</label></booleanInput><textInput hide="$b"/>` | level 1 at `<textInput` at load, though it is hidden; unchecking `b` shows it and adds none |
 | `<setup><graph name="g"/></setup>`; `<textInput hide/>` | none |
@@ -288,7 +297,8 @@ is shown would tell the author after a reader had met it.
 **Status.** Known violations: #4244 (a component hidden for now, held back by a cascade, or in a
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
-has no `<matching>` or `<cardSort>`).
+has no `<matching>` or `<cardSort>`), #4410 (the cells core sends an input in an equation no name
+from it, and reports it).
 
 **Cases.**
 
@@ -626,6 +636,109 @@ expectedFailures:
             - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ans\">Prompt</label>"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\" handGraded><textInput name=\"first\"/><textInput name=\"second\"/></answer>"'
+```
+
+```yaml case
+name: an input in an m or an me is named by the equation, with a blank where it sits, and isn't reported
+doenetML: |
+    <m>x = <mathInput name="mi"/> + 3</m>
+    <m>x = <textInput name="ti"/> + 3</m>
+    <me>y = <textInput name="te"/></me>
+expect:
+    renders:
+        mi: { shortDescription: x = blank + 3 }
+        ti: { shortDescription: x = blank + 3 }
+        te: { shortDescription: y = blank }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation isn't sent to the renderers, and is reported"
+        fails:
+            - "after the load: renders mi: it is not drawn"
+            - "after the load: renders ti: it is not drawn"
+            - "after the load: renders te: it is not drawn"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: an input in a row of an md is named by that row, without its alignment marker
+doenetML: |
+    <md>
+      <mrow>q \amp = \sin(x)</mrow>
+      <mrow>w \amp = <textInput name="tiMacro"/></mrow>
+      <mrow>z &amp;= <textInput name="tiAmpersand"/></mrow>
+    </md>
+expect:
+    renders:
+        tiMacro: { shortDescription: w = blank }
+        tiAmpersand: { shortDescription: z = blank }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation isn't sent to the renderers, and is reported"
+        fails:
+            - "after the load: renders tiMacro: it is not drawn"
+            - "after the load: renders tiAmpersand: it is not drawn"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: the equation that names an input is read as text, not as LaTeX
+doenetML: <m>\frac{<textInput name="ti"/>}{2} = \sin(x)</m>
+expect:
+    renders:
+        ti: { shortDescription: blank/2 = sin(x) }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation isn't sent to the renderers, and is reported"
+        fails:
+            - "after the load: renders ti: it is not drawn"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: of several inputs in an equation, the blank of the one named is numbered
+doenetML: <m><textInput name="a"/> + <textInput name="b"/> = 5</m>
+expect:
+    renders:
+        a: { shortDescription: blank 1 of 2 + blank = 5 }
+        b: { shortDescription: blank + blank 2 of 2 = 5 }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation isn't sent to the renderers, and is reported"
+        fails:
+            - "after the load: renders a: it is not drawn"
+            - "after the load: renders b: it is not drawn"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: an input's own short description or label names it, not the equation
+doenetML: |
+    <m>x = <textInput name="ti"><shortDescription>the derivative</shortDescription></textInput> + 3</m>
+    <label for="$tl">Your favorite number</label>
+    <m>x = <textInput name="tl"/> + 3</m>
+expect:
+    renders:
+        ti: { shortDescription: the derivative }
+        tl: { shortDescription: "" }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410, #3982"
+        reason: "an input in an equation isn't sent to the renderers (#4410); for is refused on a label, and the input it names is reported (#3982)"
+        fails:
+            - "after the load: renders ti: it is not drawn"
+            - "after the load: renders tl: it is not drawn"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$tl\">Your favorite number</label>"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
