@@ -881,7 +881,7 @@ describe("the values `shows` reads", () => {
         // several and with `component` anywhere in it, or
         // `name: showAttrOnly(...)`.
         const entry =
-            /^\s*(\w+):\s*(?:\{[^{}]*?\bcomponent:\s*(M|Number|Boolean|Text|Angle|PointInText)\b|showAttrOnly\()/gm;
+            /^\s*(\w+):\s*(?:\{[^{}]*?\bcomponent:\s*(M|Number|Boolean|Text|TextValue|Angle|PointInText)\b|showAttrOnly\()/gm;
         for (const [, name] of map.matchAll(entry)) names.add(name);
         return names;
     }

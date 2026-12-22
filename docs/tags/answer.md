@@ -8305,14 +8305,6 @@ expect:
         ab: { label: "True?", labelPosition: end }
         enter_z: { label: enter z, labelPosition: start }
         an: { label: "" }
-expectedFailures:
-    cells:
-        ref: "#4193"
-        reason: "the label is sent as after the box of a math and a text input"
-        fails:
-            - 'after the load: renders am: labelPosition is "end"'
-            - 'after the load: renders at: labelPosition is "end"'
-            - 'after the load: renders enter_z: labelPosition is "end"'
 ```
 
 ```yaml case
