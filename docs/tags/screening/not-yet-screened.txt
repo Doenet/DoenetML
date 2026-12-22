@@ -132,7 +132,6 @@ tagSpecific/circle.test.ts
 tagSpecific/clickTarget.test.ts
 tagSpecific/codeEditor.test.ts
 tagSpecific/compositesInTypedContainers.test.ts
-tagSpecific/constrainToAngles.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
 tagSpecific/coordinateContentByValue.test.ts

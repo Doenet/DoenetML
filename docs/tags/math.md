@@ -1133,12 +1133,13 @@ expectedFailures:
 ### math.anchor: a math in a graph is drawn at its anchor
 
 **Statement.** A math in a `<graph>` is drawn there, typeset, at its `anchor`, the origin unless
-written, placed beside it as `positionFromAnchor` says. `$m.anchor` is that point, and
-`$m.positionFromAnchor` the placement. An anchor whose value isn't a point in the plane is a
-warning at the anchor: the math keeps its last anchor that was a point, or the default one if it
-never had one, and moves when the value becomes a point. This holds for every object placed by an
-`anchor` (`<math>`, `<text>`, `<number>`, `<label>`, `<image>`, …). How it is drawn and dragged is
-not checked yet (a format feature, `a drag of a drawn <math>`).
+written, placed beside it as `positionFromAnchor` says, and a reader drags it by it (graph.anchor).
+`$m.anchor` is that point, and `$m.positionFromAnchor` the placement. An anchor the DoenetML shows
+isn't a point in the plane (`anchor="x"`) is an error at the anchor, and the math is drawn at the
+default one (DIAGNOSTICS-2.8). When a value gives it (`anchor="$ai"`), it is an info at the anchor
+(DIAGNOSTICS-2.2): the math keeps its last anchor that was a point, or the default one if it never
+had one, and moves when the value becomes a point. This holds for every object placed by an
+`anchor` (`<math>`, `<text>`, `<number>`, `<label>`, `<image>`, …).
 
 ```yaml case
 name: a math in a graph and its anchor
@@ -1161,7 +1162,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an anchor whose value isn't a point is a warning, and the last point is kept
+name: an anchor whose value isn't a point is an info, and the last point is kept
 doenetML: |
     <graph><math name="m" anchor="$ai">x^2</math><text name="t" anchor="$ai">a</text></graph>
     <mathInput name="ai" prefill="x"/>
@@ -1171,8 +1172,8 @@ expect:
         - { ref: $m.anchor, value: "(0,0)" }
         - { ref: $t.anchor, value: "(0,0)" }
     diagnostics:
-        - { level: warning, marks: anchor="$ai" }
-        - { level: warning, marks: anchor="$ai" }
+        - { level: info, marks: anchor="$ai" }
+        - { level: info, marks: anchor="$ai" }
 steps:
     - do: typeMath
       name: ai
@@ -1189,19 +1190,19 @@ steps:
               - { ref: $m.anchor, value: "(1,2)" }
               - { ref: $t.anchor, value: "(1,2)" }
           diagnostics:
-              - { level: warning, marks: anchor="$ai" }
-              - { level: warning, marks: anchor="$ai" }
+              - { level: info, marks: anchor="$ai" }
+              - { level: info, marks: anchor="$ai" }
 expectedFailures:
     js:
         ref: "#3488"
-        reason: "the anchor takes the value that isn't a point, x, with no warning"
+        reason: "the anchor takes the value that isn't a point, x, with no info"
         fails:
             - "after the load: $m.anchor is"
             - "after the load: $t.anchor is"
-            - 'after the load: no warning at "anchor=\"$ai\""'
+            - 'after the load: no info at "anchor=\"$ai\""'
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
-            - 'after step 2 (typeMath): no warning at "anchor=\"$ai\""'
+            - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
     cells:
         ref: "#3488"
         reason: "an error at each tag, cells-arity-mismatch, and neither is drawn"
@@ -1209,7 +1210,7 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $m.anchor is"
             - "after the load: $t.anchor is"
-            - 'after the load: no warning at "anchor=\"$ai\""'
+            - 'after the load: no info at "anchor=\"$ai\""'
             - 'after the load: unexpected error cells-arity-mismatch at "<math name=\"m\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - "after step 1 (typeMath): $m.anchor is"
@@ -1218,7 +1219,41 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
-            - 'after step 2 (typeMath): no warning at "anchor=\"$ai\""'
+            - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+```
+
+```yaml case
+name: an anchor written that isn't a point is an error, and the default anchor is used
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph><text name="t" anchor="x">a</text><math name="m" anchor="(1,2,3)">b</math><number name="n" anchor="(1,2)">3</number></graph>
+expect:
+    renders:
+        t: { anchor: [0, 0] }
+        m: { anchor: [0, 0] }
+        n: { anchor: [1, 2] }
+    diagnostics:
+        - { level: error, marks: anchor="x" }
+        - { level: error, marks: 'anchor="(1,2,3)"' }
+expectedFailures:
+    js:
+        ref: "#3488"
+        reason: "the anchor is what is written, with no error"
+        fails:
+            - "after the load: renders t: anchor"
+            - "after the load: renders m: anchor"
+            - 'after the load: no error at "anchor=\"x\""'
+            - 'after the load: no error at "anchor=\"(1,2,3)\""'
+    cells:
+        ref: "#3488"
+        reason: "an error at each tag, cells-bad-math, and neither is drawn"
+        fails:
+            - "after the load: renders t: it is"
+            - "after the load: renders m: it is"
+            - 'after the load: no error at "anchor=\"x\""'
+            - 'after the load: no error at "anchor=\"(1,2,3)\""'
+            - 'after the load: unexpected error cells-bad-math at "<text name=\"t\" anchor=\"x\">a</text>"'
+            - 'after the load: unexpected error cells-bad-math at "<math name=\"m\"'
 ```

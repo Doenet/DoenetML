@@ -2156,8 +2156,8 @@ its legend. What it places at an anchor (`anchor`, with `positionFromAnchor`) is
 `<math>`, an `<m>`, an `<md>`, a `<number>`, an `<image>`, a `<label>`, a `<textInput>`, a
 `<mathInput>`, a `<booleanInput>`, and an `<updateValue>`, a `<callAction>` and a `<triggerSet>`
 (each a button). An input placed there takes typing as it does anywhere, and what follows it
-outside the graph follows it; a button placed there acts when clicked. How a `<label>` placed in a
-graph is drawn is not stated here. Other content (text, a
+outside the graph follows it; a button placed there acts when clicked. Where each is drawn, and how
+a reader drags it, is graph.anchor. Other content (text, a
 `<p>`, a `<section>`) isn't drawn, with a warning at the graph: an exception, in DIAGNOSTICS-2.1,
 to its rule that a misplaced tag that means something on its own is still drawn. A graph written inside a graph is
 drawn in the outer graph, in the outer graph's region: its objects are drawn there, and
@@ -2351,6 +2351,616 @@ expectedFailures:
             - 'after the load: no warning at "xMax=\"5\""'
             - 'after the load: no warning at "yMin=\"-3\""'
             - 'after the load: no warning at "yMax=\"4\""'
+```
+
+### graph.anchor: a graph places a text, a math or a number at its `anchor`, and a drag moves the anchor
+
+**Statement.** What a graph places at an anchor (graph.children lists it) is drawn at its `anchor`,
+a point in the graph's coordinates, the origin unless written. `positionFromAnchor` says which side
+of the anchor it is drawn on, as `labelPosition` does for a point's label (point.label-position):
+`center`, the default, or `upperRight`, `top`, `left`, …, in any case. It shows there what it would
+show elsewhere, and follows its content. `$t.anchor` is its anchor and `$t.positionFromAnchor` its
+placement.
+
+The anchor may come from other values, and it follows them: anchored at a point (`anchor="$P"`) or
+at a formula of its coordinates, it moves when the point does. A reader drags it by its anchor. The
+drag writes the anchor back to where it comes from (INTERACTION-1.4, INTERACTION-2.2), so dragging
+a label anchored at a point moves the point, to where the point's own constraints allow. One with an
+anchor of its own moves alone, and stays there on a reload (SAVING-2.1). `draggable="false"`,
+`fixed` and `fixLocation` hold it (INHERITANCE-1.3, INHERITANCE-1.1, INHERITANCE-1.2).
+
+An `anchor` or a `positionFromAnchor` that isn't one is an error at the attribute when the DoenetML
+shows it (`anchor="x"`, `positionFromAnchor="bogus"`), and what it is on is drawn as if the attribute
+weren't written (DIAGNOSTICS-2.8). When a value gives it, it is an info at the attribute
+(DIAGNOSTICS-2.2), which goes once the value can be used: meanwhile a `positionFromAnchor` is read
+as not written, and what follows an `anchor` stays at the last one that was a point (math.anchor). A
+coordinate that isn't a number (`(1,b)`) is no error: as a point there would be, it isn't drawn
+until the coordinate is a number.
+
+```yaml case
+name: a text, a math, a number and an m are drawn at their anchors, the origin and centered unless written
+doenetML: |
+    <graph>
+        <text name="t" anchor="(3,4)" positionFromAnchor="upperLeft">hi there</text>
+        <math name="m" anchor="(1,2)">x+1</math>
+        <number name="n">5</number>
+        <m name="mm" anchor="(1/2,-3)" positionFromAnchor="bottom">y</m>
+    </graph>
+expect:
+    shows: "[graph: text, math, number, m]"
+    renders:
+        t: { kind: text, anchor: [3, 4], positionFromAnchor: upperleft, text: hi there, movable: true }
+        m: { kind: math, anchor: [1, 2], positionFromAnchor: center, text: x + 1, movable: true }
+        n: { kind: number, anchor: [0, 0], positionFromAnchor: center, text: "5", movable: true }
+        mm: { kind: m, anchor: [0.5, -3], positionFromAnchor: bottom, text: y, movable: true }
+steps:
+    - do: drag
+      name: t
+      to: [-1, -2]
+      expect:
+          renders:
+              t: { anchor: [-1, -2], positionFromAnchor: upperleft }
+              m: { anchor: [1, 2] }
+    - do: drag
+      name: m
+      to: [6, 0]
+      expect:
+          renders:
+              m: { anchor: [6, 0] }
+    - do: drag
+      name: n
+      to: [2, 2.5]
+      expect:
+          renders:
+              n: { anchor: [2, 2.5] }
+    - do: reload
+      expect:
+          renders:
+              t: { anchor: [-1, -2] }
+              m: { anchor: [6, 0] }
+              n: { anchor: [2, 2.5] }
+              mm: { anchor: [0.5, -3] }
+```
+
+```yaml case
+name: a position is read in any case
+doenetML: |
+    <graph>
+        <text name="a" positionFromAnchor="UPPERRIGHT">a</text>
+        <text name="b" positionFromAnchor="lowerLeft">b</text>
+        <math name="c" positionFromAnchor="lowerright">c</math>
+        <number name="d" positionFromAnchor="Left">1</number>
+        <m name="e" positionFromAnchor="center">e</m>
+    </graph>
+expect:
+    renders:
+        a: { positionFromAnchor: upperright }
+        b: { positionFromAnchor: lowerleft }
+        c: { positionFromAnchor: lowerright }
+        d: { positionFromAnchor: left }
+        e: { positionFromAnchor: center }
+```
+
+```yaml case
+name: anchored at a point, or a formula of its coordinates, a text follows the point, and a drag of the text moves it
+principle: INTERACTION-1.4
+doenetML: |
+    <graph>
+        <point name="P">(2,3)</point>
+        <text name="t" anchor="$P">P</text>
+        <text name="u" anchor="($P.x+1, 5)">u</text>
+    </graph>
+expect:
+    renders:
+        t: { anchor: [2, 3] }
+        u: { anchor: [3, 5] }
+steps:
+    - do: drag
+      name: P
+      to: [4, 1]
+      expect:
+          renders:
+              t: { anchor: [4, 1] }
+              u: { anchor: [5, 5] }
+    - do: drag
+      name: t
+      to: [-1, 2]
+      expect:
+          renders:
+              P: { coords: [-1, 2] }
+              t: { anchor: [-1, 2] }
+              u: { anchor: [0, 5] }
+    - do: drag
+      name: u
+      to: [7, 8]
+      expect:
+          renders:
+              P: { coords: [6, 2] }
+              t: { anchor: [6, 2] }
+              u: { anchor: [7, 8] }
+```
+
+```yaml case
+name: a drag of a text anchored at a constrained point lands where the constraint allows, and at a fixed point stays
+principle: point.drag-constrained
+doenetML: |
+    <graph>
+        <point name="G">(1,1)<constrainToGrid/></point>
+        <text name="v" anchor="$G">v</text>
+        <point name="F" fixed>(4,4)</point>
+        <text name="f" anchor="$F">f</text>
+    </graph>
+expect:
+    renders:
+        v: { anchor: [1, 1] }
+        f: { anchor: [4, 4] }
+steps:
+    - do: drag
+      name: v
+      to: [2.4, 3.8]
+      expect:
+          renders:
+              G: { coords: [2, 4] }
+              v: { anchor: [2, 4] }
+    - do: drag
+      name: f
+      to: [2.4, 3.8]
+      expect:
+          renders:
+              F: { coords: [4, 4] }
+              f: { anchor: [4, 4] }
+```
+
+```yaml case
+name: an anchor's coordinate that isn't a number yet, then is
+doenetML: |
+    <graph><text name="t" anchor="(1,$y)">a</text></graph>
+    <mathInput name="y" prefill="b"/>
+expect:
+    renders:
+        t: { anchor: [1, null] }
+steps:
+    - do: typeMath
+      name: y
+      value: "3"
+      expect:
+          renders:
+              t: { anchor: [1, 3] }
+```
+
+```yaml case
+name: a number in a graph follows its value, and a hidden text isn't drawn
+doenetML: |
+    <graph><text name="t" anchor="(1,2)" hide="$b">a</text><number name="n" anchor="(1,1)">$x</number></graph>
+    <booleanInput name="b"/><mathInput name="x" prefill="4"/>
+expect:
+    shows: "[graph: text, number] [false] [4]"
+    renders:
+        n: { text: "4" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[graph: number] [true] [4]" }
+    - do: typeMath
+      name: x
+      value: "7"
+      expect:
+          renders:
+              n: { text: "7", anchor: [1, 1] }
+```
+
+```yaml case
+name: texts of a repeat have their own anchors; an extend with its own anchor keeps the rest, and moves alone
+principle: REFERENCES-1.5
+doenetML: |
+    <graph>
+        <text name="t" anchor="(1,2)" positionFromAnchor="top">a</text>
+        <repeatForSequence name="r" from="1" to="2" valueName="v"><text name="u" anchor="($v,5)">$v</text></repeatForSequence>
+        <text extend="$t" name="e" anchor="(3,3)"/>
+    </graph>
+expect:
+    renders:
+        "r[1].u": { anchor: [1, 5], text: "1" }
+        "r[2].u": { anchor: [2, 5], text: "2" }
+        e: { anchor: [3, 3], positionFromAnchor: top, text: a }
+steps:
+    - do: drag
+      name: e
+      to: [0, 1]
+      expect:
+          renders:
+              t: { anchor: [1, 2] }
+              e: { anchor: [0, 1] }
+```
+
+```yaml case
+name: an anchor, a position and the settings that hold a text, from inputs and changed by inputs bound to them
+principle: [ATTRIBUTES-1.2, INTERACTION-1.1]
+doenetML: |
+    <graph>
+        <text name="t" anchor="$a" positionFromAnchor="$pos" draggable="$d" fixed="$f" fixLocation="$fl">t</text>
+        <text name="u">u</text>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="d" prefill="true"/><booleanInput name="f"/><booleanInput name="fl"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><booleanInput name="bd" bindValueTo="$u.draggable"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: true }
+        u: { anchor: [0, 0], movable: true }
+steps:
+    - do: drag
+      name: t
+      to: [-2, 3]
+      expect:
+          showsOf: [{ name: a, shows: "[(-2, 3)]" }]
+          renders:
+              t: { anchor: [-2, 3] }
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: drag
+      name: u
+      to: [4, 5]
+      expect:
+          showsOf: [{ name: ba, shows: "[(4, 5)]" }]
+          renders:
+              u: { anchor: [4, 5] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [8, 9] }
+    - do: setBoolean
+      name: bd
+      value: false
+      expect:
+          renders:
+              u: { movable: false }
+    - do: setBoolean
+      name: d
+      value: false
+      expect:
+          renders:
+              t: { movable: false }
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          renders:
+              t: { movable: true }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              t: { movable: false }
+    - do: setBoolean
+      name: f
+      value: false
+      expect:
+          renders:
+              t: { movable: true }
+    - do: setBoolean
+      name: fl
+      value: true
+      expect:
+          renders:
+              t: { movable: false }
+    - do: drag
+      name: t
+      to: [0, 0]
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              t: { movable: true }
+    - do: drag
+      name: t
+      to: [0, 0]
+      expect:
+          renders:
+              t: { anchor: [0, 0] }
+expectedFailures:
+    cells:
+        ref: "#3579, #3488"
+        reason: "a text's anchor and draggable have no value, and an anchor from an input is refused"
+        fails:
+            - "after the load: renders t: it is"
+            - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.draggable"'
+            - "after step 1 (drag): Error"
+```
+
+```yaml case
+name: draggable="false", fixed and fixLocation hold what is placed at an anchor
+principle: [INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph>
+        <text name="a" anchor="(1,1)" draggable="false">a</text>
+        <math name="b" anchor="(2,2)" fixed>b</math>
+        <number name="c" anchor="(3,3)" fixLocation>3</number>
+        <text name="free" anchor="(4,4)">free</text>
+    </graph>
+expect:
+    renders:
+        a: { movable: false }
+        b: { movable: false }
+        c: { movable: false }
+        free: { movable: true }
+steps:
+    - do: drag
+      name: a
+      to: [-1, -2]
+      expect:
+          renders:
+              a: { anchor: [1, 1] }
+    - do: drag
+      name: b
+      to: [-1, -2]
+      expect:
+          renders:
+              b: { anchor: [2, 2] }
+    - do: drag
+      name: c
+      to: [-1, -2]
+      expect:
+          renders:
+              c: { anchor: [3, 3] }
+    - do: drag
+      name: free
+      to: [-1, -2]
+      expect:
+          renders:
+              free: { anchor: [-1, -2] }
+expectedFailures:
+    cells:
+        ref: "#4237"
+        reason: "a drag moves the text with draggable=false and the number with fixLocation, and fixed and fixLocation aren't sent"
+        fails:
+            - "after the load: renders b: movable"
+            - "after the load: renders c: movable"
+            - "after step 1 (drag): renders a: anchor"
+            - "after step 3 (drag): renders c: anchor"
+```
+
+```yaml case
+name: a label written in a graph is drawn at its anchor, with its math, and a drag moves the point it is anchored at
+doenetML: |
+    <graph>
+        <point name="P">(2,3)</point>
+        <label name="l" anchor="$P" positionFromAnchor="right">height <m>h</m></label>
+        <label name="k">origin</label>
+    </graph>
+expect:
+    shows: "[graph: point, label, label]"
+    renders:
+        l: { kind: label, anchor: [2, 3], positionFromAnchor: right, text: height h, movable: true }
+        k: { anchor: [0, 0], positionFromAnchor: center, text: origin }
+steps:
+    - do: drag
+      name: l
+      to: [-1, -2]
+      expect:
+          renders:
+              P: { coords: [-1, -2] }
+              l: { anchor: [-1, -2] }
+expectedFailures:
+    cells:
+        ref: "#3293"
+        reason: "a label in a graph isn't drawn, and its anchor and positionFromAnchor are refused"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders l: it is"
+            - "after the load: renders k: it is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
+            - "after step 1 (drag): renders P: coords"
+            - "after step 1 (drag): renders l: it is"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<label name=\"l\"'
+```
+
+```yaml case
+name: an input placed at an anchor is dragged by it, and follows the position given
+doenetML: |
+    <graph>
+        <textInput name="ti" anchor="(3,4)" positionFromAnchor="$pos" prefill="q"/>
+        <mathInput name="mi" anchor="(1,2)"/>
+        <booleanInput name="bi" anchor="(5,6)" draggable="false"/>
+    </graph>
+    <textInput name="pos" prefill="left"/>
+expect:
+    renders:
+        ti: { anchor: [3, 4], positionFromAnchor: left, movable: true }
+        mi: { anchor: [1, 2], positionFromAnchor: center, movable: true }
+        bi: { anchor: [5, 6], movable: false }
+steps:
+    - do: drag
+      name: ti
+      to: [-1, -2]
+      expect:
+          renders:
+              ti: { anchor: [-1, -2] }
+    - do: drag
+      name: mi
+      to: [-3, 0]
+      expect:
+          renders:
+              mi: { anchor: [-3, 0] }
+    - do: drag
+      name: bi
+      to: [0, 0]
+      expect:
+          renders:
+              bi: { anchor: [5, 6] }
+    - do: typeText
+      name: pos
+      value: Top
+      expect:
+          renders:
+              ti: { positionFromAnchor: top }
+expectedFailures:
+    cells:
+        ref: "#2996, #4153"
+        reason: "an input in a graph takes no anchor, positionFromAnchor or draggable"
+        fails:
+            - "after the load: renders ti: it is"
+            - "after the load: renders mi: it is"
+            - "after the load: renders bi: it is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - "after step 1 (drag): renders ti: it is"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - "after step 2 (drag): renders mi: it is"
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - "after step 3 (drag): renders bi: it is"
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - "after step 4 (typeText): renders ti: it is"
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+```
+
+```yaml case
+name: a button placed at an anchor is dragged by it
+doenetML: |
+    <number name="n">1</number>
+    <graph>
+        <updateValue name="uv" target="$n" newValue="$n+1" anchor="(1,1)" positionFromAnchor="top"><label>add</label></updateValue>
+        <callAction name="ca" target="$uv" actionName="updateValue"/>
+        <triggerSet name="ts" anchor="(2,1)" fixed/>
+    </graph>
+expect:
+    renders:
+        uv: { anchor: [1, 1], positionFromAnchor: top, movable: true }
+        ca: { anchor: [0, 0], positionFromAnchor: center, movable: true }
+        ts: { anchor: [2, 1], movable: false }
+steps:
+    - do: drag
+      name: uv
+      to: [-1, -2]
+      expect:
+          renders:
+              uv: { anchor: [-1, -2] }
+    - do: drag
+      name: ca
+      to: [3, 0]
+      expect:
+          renders:
+              ca: { anchor: [3, 0] }
+    - do: drag
+      name: ts
+      to: [3, 3]
+      expect:
+          renders:
+              ts: { anchor: [2, 1] }
+expectedFailures:
+    cells:
+        ref: "#4110"
+        reason: "a button in a graph takes no anchor"
+        fails:
+            - "after the load: renders uv: it is"
+            - "after the load: renders ca: it is"
+            - "after the load: renders ts: it is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+            - "after step 1 (drag): renders uv: it is"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+            - "after step 2 (drag): renders ca: it is"
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+            - "after step 3 (drag): renders ts: it is"
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+```
+
+```yaml case
+name: a positionFromAnchor written that isn't a position is an error, and the text is centered
+principle: DIAGNOSTICS-2.8
+doenetML: <graph><text name="t" anchor="(3,4)" positionFromAnchor="bogus">a</text></graph>
+expect:
+    renders:
+        t: { anchor: [3, 4], positionFromAnchor: center, text: a }
+    diagnostics:
+        - { level: error, marks: positionFromAnchor="bogus" }
+expectedFailures:
+    js:
+        ref: "#4238"
+        reason: "an info at the whole text, not an error at the attribute"
+        fails:
+            - 'after the load: no error at "positionFromAnchor=\"bogus\""'
+            - 'after the load: unexpected info doenet-i0048 at "<text name=\"t\"'
+    cells:
+        ref: "#4238"
+        reason: "no diagnostic, and bogus is sent as the position"
+        fails:
+            - "after the load: renders t: positionFromAnchor"
+            - 'after the load: no error at "positionFromAnchor=\"bogus\""'
+```
+
+```yaml case
+name: a positionFromAnchor from a value follows it, and is centered with an info while it isn't a position
+principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <graph><text name="t" anchor="(3,4)" positionFromAnchor="$w">a</text></graph>
+    <textInput name="w" prefill="left"/>
+expect:
+    renders:
+        t: { positionFromAnchor: left }
+steps:
+    - do: typeText
+      name: w
+      value: Top
+      expect:
+          renders:
+              t: { positionFromAnchor: top }
+    - do: typeText
+      name: w
+      value: bogus
+      expect:
+          renders:
+              t: { positionFromAnchor: center }
+          diagnostics:
+              - { level: info, marks: positionFromAnchor="$w" }
+    - do: typeText
+      name: w
+      value: right
+      expect:
+          renders:
+              t: { positionFromAnchor: right }
+expectedFailures:
+    js:
+        ref: "#4238"
+        reason: "the info is at the whole text, and stays once the value is a position"
+        fails:
+            - 'after step 2 (typeText): no info at "positionFromAnchor=\"$w\""'
+            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<text name=\"t\"'
+            - 'after step 3 (typeText): unexpected info doenet-i0048 at "<text name=\"t\"'
+    cells:
+        ref: "#4238"
+        reason: "the text is centered whatever the value, with no info"
+        fails:
+            - "after the load: renders t: positionFromAnchor"
+            - "after step 1 (typeText): renders t: positionFromAnchor"
+            - 'after step 2 (typeText): no info at "positionFromAnchor=\"$w\""'
+            - "after step 3 (typeText): renders t: positionFromAnchor"
 ```
 
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item
