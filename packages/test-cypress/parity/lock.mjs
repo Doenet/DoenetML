@@ -131,10 +131,19 @@ function check(results, known, record) {
         const recorded = new Map(
             (rec?.known ?? []).map((k) => [k.diff, k.issue]),
         );
+        // a record's note (what gap it waits on) is kept when re-recording
+        const notes = new Map(
+            (rec?.known ?? [])
+                .filter((k) => k.note)
+                .map((k) => [k.diff, k.note]),
+        );
         const entry = { origin: r.origin, known: [] };
         for (const [sig, comp] of [...sigs].sort()) {
             const issue = recorded.get(sig) ?? ownerOf(comp).issue;
-            entry.known.push({ diff: sig, issue });
+            const note = notes.get(sig);
+            entry.known.push(
+                note ? { diff: sig, issue, note } : { diff: sig, issue },
+            );
             if (!recorded.has(sig)) {
                 problems.push(
                     `new difference in ${r.origin} (${r.key}): ${sig} — fix it, or record it with its issue` +
@@ -145,7 +154,7 @@ function check(results, known, record) {
         for (const [sig, issue] of recorded) {
             if (!sigs.has(sig)) {
                 retired.push(
-                    `fixed in ${r.origin} (${r.key}): ${sig} (#${issue}) — remove its record from lock/known.json`,
+                    `fixed in ${r.origin} (${r.key}): ${sig} (#${issue}${notes.has(sig) ? `, ${notes.get(sig)}` : ""}) — remove its record from lock/known.json`,
                 );
             }
         }

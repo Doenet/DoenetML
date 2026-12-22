@@ -16,8 +16,6 @@ const TABLE = [
         3348,
         [
             "mathInput",
-            "textInput",
-            "booleanInput",
             "answer",
             "award",
             "feedback",
@@ -31,6 +29,9 @@ const TABLE = [
         ],
     ],
     ["P", 3345, ["graph", "board"]],
+    // G: text and boolean inputs (Cells: textInput, choiceInput and
+    // booleanInput, the full attribute and prop set)
+    ["G", 2995, ["textInput", "booleanInput"]],
     [
         "G",
         2921,
