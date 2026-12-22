@@ -108,39 +108,32 @@ describe("setValue and submit", () => {
         },
     );
 
-    failsOnCells("#3163", "a shuffled choiceInput's choice order is not read")(
-        "selects choices by their position as the reader sees them, when shuffled",
-        async () => {
-            const positions = new Set<number>();
-            for (const variantIndex of [1, 2, 3, 4, 5]) {
-                const core = await createHeadlessCore({
-                    doenetML: `<answer name="c"><choiceInput name="ci" shuffleOrder>
+    it("selects choices by their position as the reader sees them, when shuffled", async () => {
+        const positions = new Set<number>();
+        for (const variantIndex of [1, 2, 3, 4, 5]) {
+            const core = await createHeadlessCore({
+                doenetML: `<answer name="c"><choiceInput name="ci" shuffleOrder>
                     <choice>red</choice><choice credit="1">green</choice><choice>blue</choice>
                 </choiceInput></answer>`,
-                    variantIndex,
-                });
-                try {
-                    const resolved = await core.resolvePath("ci");
-                    if (resolved.status !== "resolved") throw Error("ci");
-                    const { choiceTexts } = (await core.readProperties(
-                        resolved.component.componentIdx,
-                        ["choiceTexts"],
-                    )) as { choiceTexts: string[] };
-                    positions.add(choiceTexts.indexOf("green") + 1);
-                    await setValue(
-                        core,
-                        "ci",
-                        choiceTexts.indexOf("green") + 1,
-                    );
-                    expect((await credits(core)).c.ifSubmit).toBe(1);
-                } finally {
-                    await core.terminate();
-                }
+                variantIndex,
+            });
+            try {
+                const resolved = await core.resolvePath("ci");
+                if (resolved.status !== "resolved") throw Error("ci");
+                const { choiceTexts } = (await core.readProperties(
+                    resolved.component.componentIdx,
+                    ["choiceTexts"],
+                )) as { choiceTexts: string[] };
+                positions.add(choiceTexts.indexOf("green") + 1);
+                await setValue(core, "ci", choiceTexts.indexOf("green") + 1);
+                expect((await credits(core)).c.ifSubmit).toBe(1);
+            } finally {
+                await core.terminate();
             }
-            // The shuffle moved it, so the positions were not the written order
-            expect(positions.size).toBeGreaterThan(1);
-        },
-    );
+        }
+        // The shuffle moved it, so the positions were not the written order
+        expect(positions.size).toBeGreaterThan(1);
+    });
 
     failsOnCells(
         "#3163",
