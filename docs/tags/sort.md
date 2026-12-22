@@ -400,6 +400,25 @@ steps:
 ```
 
 ```yaml case
+principle: LISTS-1.6
+name: text after two references is cut into items, and each reference stays its own item
+doenetML: <mathInput name="m" prefill="4"/><setup><math name="a">2</math></setup><p><sort>$a $m 20</sort></p>
+expect: { shows: "[4] 2, 4, 20" }
+steps:
+    - do: typeMath
+      name: m
+      value: "30"
+      expect: { shows: "[30] 2, 20, 30" }
+expectedFailures:
+    js:
+        ref: "#1980"
+        reason: "the two references are joined into one item, the product 2 4"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+```
+
+```yaml case
 name: a sort of a referenced sequence is empty, grows, empties and has one item
 doenetML: <mathInput name="n" prefill="0"/><setup><sequence name="seq" to="$n"/></setup><p>[<sort>$seq</sort>]</p>
 expect: { shows: "[0] []" }
