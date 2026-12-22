@@ -56,10 +56,12 @@ import {
     spreadsheetFailures,
 } from "./spreadsheets";
 import {
+    adaptedInGraphs,
     aKind,
     describe as describeDrawn,
     describeGraph,
     elementInGraph,
+    placeInGraph,
     rendersDifferences,
 } from "./graphics";
 import {
@@ -342,8 +344,60 @@ const ANCHOR_DRAGS: Record<string, string> = {
  * line's or a segment's two points, or a polygon's or a polyline's
  * vertices, every one. A vector has parts to drag (`head`, `tail`,
  * `whole`); a polygon, a polyline and a segment have numbered ones, its
- * vertices or endpoints from 1, each dragged alone to `to`, `[x, y]`. */
+ * vertices or endpoints from 1, each dragged alone to `to`, `[x, y]`.
+ *
+ * A point's drag may pass through `path` on its way to `to`, in one drag
+ * from press to release: the moves each core's renderer sends while the
+ * pointer moves (`inProgress`, for each place of `path`), then the one it
+ * sends at the end. The JavaScript renderer (`point.tsx`) sends a
+ * transient move at each place the pointer reaches, `to` included, and
+ * at the release the last one again, not transient (`atRelease`); the
+ * cells prototype's (`graph-point.tsx`) sends a `move` for each place, and
+ * nothing more when the pointer is let go. */
 function drag(
+    pointAction: string,
+    inProgress: (at: number[]) => Record<string, unknown>,
+    atRelease: boolean,
+): (
+    componentIdx: number,
+    componentType: string,
+    to: number[] | number[][],
+    part: DragPart | number | undefined,
+    path?: number[][],
+) => HeadlessAction[] {
+    const released = dragReleased(pointAction);
+    return (componentIdx, componentType, to, part, path) => {
+        if (path === undefined) {
+            return released(componentIdx, componentType, to, part);
+        }
+        if (componentType !== "point") {
+            throw Error(
+                `a drag passes through a path only for a point, not a <${componentType}>`,
+            );
+        }
+        if (
+            !Array.isArray(path) ||
+            path.length === 0 ||
+            path.some((at) => !isPoint(at) || at.length !== 2)
+        ) {
+            throw Error(
+                "a drag's path is a list of the places it passes through, [[x1, y1], [x2, y2], …]",
+            );
+        }
+        return [
+            ...(atRelease ? [...path, to as number[]] : path).map((at) => ({
+                componentIdx,
+                actionName: pointAction,
+                args: inProgress(at),
+            })),
+            ...released(componentIdx, componentType, to, part),
+        ];
+    };
+}
+
+/** A drag released at `to`, with no path: the one action each core's
+ * renderer sends at the end of it (`drag`). */
+function dragReleased(
     pointAction: string,
 ): (
     componentIdx: number,
@@ -676,6 +730,7 @@ const DRIVERS: Record<
             componentType: string,
             to: number[] | number[][],
             part: DragPart | number | undefined,
+            path?: number[][],
         ): HeadlessAction[];
         navigate(
             componentIdx: number,
@@ -708,7 +763,16 @@ const DRIVERS: Record<
         ],
         submit: submitAnswer,
         typeCell: typeCell,
-        drag: drag("movePoint"),
+        drag: drag(
+            "movePoint",
+            ([x, y]) => ({
+                x,
+                y,
+                transient: true,
+                skippable: true,
+            }),
+            true,
+        ),
         navigate: navigate("changeAxisLimits"),
     },
     cells: {
@@ -735,7 +799,7 @@ const DRIVERS: Record<
         ],
         submit: submitAnswer,
         typeCell: typeCell,
-        drag: drag("move"),
+        drag: drag("move", ([x, y]) => ({ x, y }), false),
         navigate: navigate("changeBoundingBox"),
     },
 };
@@ -790,7 +854,13 @@ export function stepActions(
         case "submit":
             return driver.submit(componentIdx, componentType);
         case "drag":
-            return driver.drag(componentIdx, componentType, step.to, step.part);
+            return driver.drag(
+                componentIdx,
+                componentType,
+                step.to,
+                step.part,
+                step.path,
+            );
         case "click":
             return driver.click(componentIdx, componentType);
         case "navigate":
@@ -899,7 +969,22 @@ async function check(
                 }
                 continue;
             }
-            const element = elementInGraph(flatDast, idx);
+            let place = placeInGraph(flatDast, idx);
+            // A component the JavaScript core draws in a graph through an
+            // element of its own (a `<function>`'s curve), whose id isn't
+            // the component's: the element its flat DAST records as adapted
+            // from it (`adaptedInGraphs`).
+            if (place === null) {
+                const adapted = adaptedInGraphs(flatDast, idx);
+                if (adapted.length > 1) {
+                    failures.push(
+                        `${when}: renders ${name}: ${adapted.length} elements in the graphs are drawn for it, which a check of one can't choose between`,
+                    );
+                    continue;
+                }
+                place = adapted[0] ?? null;
+            }
+            const element = place?.element ?? null;
             // Outside a graph, how it shows a submission's correctness.
             const outside =
                 element === null ? elementDrawn(flatDast, idx) : null;
@@ -915,7 +1000,11 @@ async function check(
                 continue;
             }
             const described = element
-                ? describeDrawn(element, () => showsOfElement(flatDast, idx))
+                ? describeDrawn(
+                      element,
+                      () => showsOfElement(flatDast, idx),
+                      place?.graph,
+                  )
                 : outside?.name === "graph"
                   ? describeGraph(
                         outside.data?.props ?? {},

@@ -17,8 +17,9 @@ What every repeat does is stated by the principles, and checked there, with
   (REPEATS-1.2);
 - when it has fewer values its extra iterations are withheld with the reader's work in them, and
   come back with it, through a reload (REPEATS-1.3);
-- its iterations show separated by commas, or by spaces with `displayWithCommas="false"`; in a
-  math, in brackets, they are its items (LISTS-1.1, LISTS-2.1, LISTS-2.9);
+- its iterations show separated by commas, or with nothing between them with
+  `displayWithCommas="false"`; in a math, in brackets, they are its items (LISTS-1.1, LISTS-2.1,
+  LISTS-2.9);
 - a `copy` of it is its DoenetML written again, with iterations of its own, children written
   inside the copy added to each iteration, and attributes written on the copy, such as `to`,
   deciding its values (COPIES-1.1, COPIES-1.10, COPIES-1.12); a `copyWithState` starts from the
