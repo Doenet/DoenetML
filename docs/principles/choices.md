@@ -1019,20 +1019,6 @@ expectedFailures:
             - 'after the load (variant 2): no error at "to=\"-3\""'
             - 'after the load (variant 2): unexpected error doenet-w0127 at "<selectRandomNumbers name=\"a\"'
             - 'after the load (variant 2): unexpected error doenet-e0036 at "<selectRandomNumbers name=\"b\"'
-    cells:
-        ref: "#3918, #3938"
-        reason: "a warning at a's tag, with NaN picks and mean, and an error at b's tag, with only its box; neither at the attribute"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "numSuccesses=\"11\""'
-            - 'after the load (variant 1): no error at "to=\"-3\""'
-            - 'after the load (variant 1): unexpected warning doenet-w0127 at "<selectRandomNumbers name=\"a\"'
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<selectRandomNumbers name=\"b\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "numSuccesses=\"11\""'
-            - 'after the load (variant 2): no error at "to=\"-3\""'
-            - 'after the load (variant 2): unexpected warning doenet-w0127 at "<selectRandomNumbers name=\"a\"'
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectRandomNumbers name=\"b\"'
 ```
 
 ```yaml case

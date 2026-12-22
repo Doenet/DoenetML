@@ -681,6 +681,13 @@ impl ComponentType {
             || self.def().machinery == Some(Machinery::Collect)
     }
 
+    /// Whether a component of the type gathers components of their own (a
+    /// collect's copies): an entry of it is a component, held as its source
+    /// plans it, not as the gathering element is (#3292).
+    pub fn gathers_components(self) -> bool {
+        self.def().machinery == Some(Machinery::Collect)
+    }
+
     /// How many of the `n` components a gathering element of this type
     /// (a collect), planned with `props`, finds it gathers: at most its
     /// literal `maxNumber`, the first ones; all of them without one.
@@ -1933,12 +1940,15 @@ mod tests {
         // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4).
         // `error_not_boxing` reports an attribute in error on an element
         // made without it (DIAGNOSTICS-2.8: `<math simplify="banana">`).
+        // `correctness` is whether a container's answers show and color
+        // correctness, its own or its container's (INHERITANCE-1.5), and
+        // `submit_label` what its check-work button says.
         // `referent_rounding` reads the digits a number reference's
         // source shows, which its text keeps (VALUES-2.1).
         // The constraints family (#2962) added `element_refs`: the
         // elements written in a point's constraint (`<constrainTo><line/>`),
         // each read as a reference to it.
-        const PLAN_CTX_METHODS: usize = 84;
+        const PLAN_CTX_METHODS: usize = 87;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

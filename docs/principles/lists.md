@@ -4162,14 +4162,6 @@ steps:
     expect:
       references:
         - { ref: $d.head, value: "(7,8)" }
-expectedFailures:
-  cells:
-    ref: "#3292"
-    reason: "the extend of the fixed vector is drawn as movable; the drag is still refused"
-    fails:
-      - "after the load: renders E4: movable"
-      - "after the load: renders E4: headMovable"
-      - "after the load: renders E4: tailMovable"
 ```
 
 
