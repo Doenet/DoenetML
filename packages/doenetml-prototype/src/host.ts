@@ -51,6 +51,10 @@ export type HostSettings = {
     /** Called with the document's root element (`.doenet-document`) when
      * it is mounted. */
     onInit?: (element: HTMLElement) => void;
+    /** The DoenetML a `copy`, `extend` or `copyWithState` of
+     * `doenet:<id>` names, as `DoenetViewer` takes it; without it, such
+     * a reference is not loaded. */
+    fetchExternalDoenetML?: (arg: string) => Promise<string>;
 };
 
 /** A host's settings before `DoenetML` gives its own: its defaults. */

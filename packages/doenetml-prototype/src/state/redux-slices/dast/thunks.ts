@@ -1,4 +1,5 @@
 import {
+    expandExternalReferences,
     extractDastErrors,
     lezerToDast,
     normalizeDocumentDast,
@@ -45,7 +46,17 @@ export const dastThunks = {
 
             // We parse the source string to get the DAST tree.
             // This will get sent to the webworker
-            const newDast = normalizeDocumentDast(lezerToDast(source));
+            // With the host's `fetchExternalDoenetML`, what a `doenet:`
+            // reference names is fetched and put in first, as `DoenetViewer`'s
+            // core does (`expandExternalReferences`); the cells core reads
+            // it as content from another source (`source_doc`).
+            const fetchExternal = instance.host.fetchExternalDoenetML;
+            const parsed = lezerToDast(source);
+            const expanded = fetchExternal
+                ? await expandExternalReferences(parsed, fetchExternal)
+                : parsed;
+            if (isStaleLoad(instance, generation)) return;
+            const newDast = normalizeDocumentDast(expanded);
             dispatch(_dastReducerActions._setDastFromSource(newDast));
 
             // Only an error stops the document: a warning or a note from

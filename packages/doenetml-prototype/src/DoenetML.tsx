@@ -150,6 +150,8 @@ export type DoenetMLProps = {
     /** Asked to scroll the document's pane to an offset when a link
      * within the document is followed, as in `DoenetViewer`. */
     requestScrollTo?: (offset: number) => void;
+    /** The DoenetML a `copy="doenet:…"` names, as in `DoenetViewer`. */
+    fetchExternalDoenetML?: (arg: string) => Promise<string>;
     /** Put before the HTML id of each element the document draws, as in
      * `DoenetViewer`, so documents on one page can share names. */
     prefixForIds?: string;
@@ -158,7 +160,6 @@ export type DoenetMLProps = {
     styleOverrides?: ReaderStyleOverrides | null;
     showAnswerResponseButton?: boolean;
     answerResponseCounts?: Record<string, number>;
-    fetchExternalDoenetML?: (arg: string) => Promise<string>;
     onSourcePositionClick?: (position: SourcePosition) => void;
     scrollToSourceOffset?: number | null;
 };
@@ -222,6 +223,7 @@ export function DoenetMLWithStore({
     doenetImagesUrl = DEFAULT_DOENET_IMAGES_URL,
     requestScrollTo,
     resolvedUiLocaleCallback,
+    fetchExternalDoenetML,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
@@ -288,6 +290,7 @@ export function DoenetMLWithStore({
                                             setDiagnosticsCallback,
                                             coreStartFailedCallback,
                                             onInit,
+                                            fetchExternalDoenetML,
                                         }}
                                     />
                                 </IdPrefixProvider>
