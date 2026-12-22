@@ -3137,5 +3137,20 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unsupported-attribute at "<chart type=\\"bar\\"',
             ],
         },
+        "reference/standardDeviation.mdx#87b3af3126": {
+            ref: "#4233",
+            reason: "the standard deviation shows every digit, 1.9235384061671346, not the default rounding",
+            fails: ["after the load: shows"],
+        },
+        "reference/standardDeviation.mdx#1d8c23237c": {
+            ref: "#4233",
+            reason: "the population standard deviation shows every digit, 1.7204650534085253, not the default rounding",
+            fails: ["after the load: shows"],
+        },
+        "reference/cumulativeSum.mdx#ca1f24cc4d": {
+            ref: "#3645",
+            reason: "displayDigits isn't passed to the totals, which show every digit (1.3611111111111112)",
+            fails: ["after the load: shows"],
+        },
     },
 };

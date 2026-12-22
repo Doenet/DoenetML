@@ -22,6 +22,11 @@ component that renders the maximum value in a list of numbers separated by space
 <max>0 2.5 1 4.1 3</max>
 ```
 
+```yaml expect
+expect:
+    shows: "4.1"
+```
+
 
 
 `<max>{:dn}` renders the maximum value in a list of numbers separated by spaces.
@@ -39,6 +44,11 @@ component that renders the maximum value in a list of numbers separated by space
 </list>
 
 <p>Max = <max>$numList</max></p> 
+```
+
+```yaml expect
+expect:
+    shows: "1.2, 9.9, 17.3 Max = 17.3"
 ```
 
 

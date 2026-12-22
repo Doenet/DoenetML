@@ -34,6 +34,13 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: LISTS-2.5
+name: a reference to a list is its entries
+doenetML: <list name="l">30 45 12</list><p><cumulativeSum name="c">$l 3</cumulativeSum> $c[3]</p>
+expect: { shows: "30, 45, 12 30, 75, 87, 90 87" }
+```
+
+```yaml case
 name: items with no numerical value give expressions, and a blank stays in every total after it
 doenetML: <p><cumulativeSum>x 1</cumulativeSum></p><p><cumulativeSum><number>1</number><math/><number>2</number></cumulativeSum></p>
 expect: { shows: "x, x + 1 1, 1 + ＿, 1 + ＿ + 2" }
