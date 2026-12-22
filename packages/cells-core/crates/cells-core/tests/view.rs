@@ -2014,6 +2014,71 @@ fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
     assert_eq!(response_texts[slot - 1], "2");
 }
 
+#[test]
+fn a_label_written_apart_is_an_element_with_its_style_and_target() {
+    let doc = load(
+        r#"<p name="p1"><label name="l"> Hi <m>x</m> there </label></p>
+<p name="p2"><label name="f" for="$a">Another question</label></p>
+<answer name="a" type="text">x</answer>
+<p name="p3"><label name="g" for="$c">Pick</label></p>
+<choiceInput name="c"><choice>yes</choice><choice>no</choice></choiceInput>
+<p><textInput name="t"><label name="own">Name <em>y</em></label></textInput></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id_of = |name: &str| v.id_of(doc.resolve_path(name).unwrap()).unwrap();
+    let children = |name: &str| match element(&root, &v, &doc, name) {
+        FlatDastElement::Element { children, .. } => children.clone(),
+        FlatDastElement::Error { .. } => panic!("an error box"),
+    };
+    // Each paragraph shows its label as an element, not as its text.
+    for (p, l) in [("p1", "l"), ("p2", "f"), ("p3", "g")] {
+        let shown: Vec<Option<u32>> = children(p)
+            .iter()
+            .map(|e| match e {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .collect();
+        assert_eq!(shown, vec![Some(id_of(l))], "{p}");
+    }
+    let l = element(&root, &v, &doc, "l");
+    let FlatDastElement::Element { name, .. } = l else {
+        panic!()
+    };
+    assert_eq!(name, "label");
+    assert_eq!(
+        children("l").first(),
+        Some(&FlatDastContent::Text("Hi ".into()))
+    );
+    assert_eq!(
+        children("l").last(),
+        Some(&FlatDastContent::Text(" there".into()))
+    );
+    assert!(props(l)["selectedStyle"].is_object());
+    assert!(props(l).get("forTargetElementId").is_none());
+    // A `<label for>` an answer names the input the answer makes.
+    let answer_input = match element(&root, &v, &doc, "a") {
+        FlatDastElement::Element { children, .. } => match &children[0] {
+            FlatDastContent::Element(e) => e.id,
+            _ => panic!(),
+        },
+        _ => panic!(),
+    };
+    let f = props(element(&root, &v, &doc, "f"));
+    assert_eq!(f["forTargetElementId"], Value::from(answer_input));
+    assert_eq!(f["forTargetIsGroup"], Value::from(false));
+    let g = props(element(&root, &v, &doc, "g"));
+    assert_eq!(g["forTargetElementId"], Value::from(id_of("c")));
+    assert_eq!(g["forTargetIsGroup"], Value::from(true));
+    // An input's own label has no style of its own: the input styles it.
+    assert!(
+        props(element(&root, &v, &doc, "own"))
+            .get("selectedStyle")
+            .is_none()
+    );
+}
+
 /// A math value, such as an entry of a `<cumulativeProduct>`, writes its
 /// number by the number-display settings it is under, as `DoenetViewer`
 /// does: `displayDigits="4"` makes `1.0815` show as `1.082`, and with none
