@@ -339,6 +339,14 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     // `containerBlock`).
     premise: passThroughWithRenamedTag("div"),
     response: passThroughWithRenamedTag("div"),
+    // A `<match>` outside a matching shows its premise and response, as
+    // the current viewer's group does; the view calls its response
+    // `matchResponse`.
+    match: passThroughWithRenamedTag("span"),
+    matchResponse: passThroughWithRenamedTag("div"),
+    // An `<option>` outside a `<select>` draws nothing, as in the current
+    // viewer, which keeps its content for the select to choose from.
+    option: renderAs(null),
     card: passThroughWithRenamedTag("div"),
     // A `<description>` its owner draws where it belongs (a video's
     // disclosure, a matching's popover): a block of its content, as the

@@ -3390,17 +3390,6 @@ doenetML: |
     <p><select name="s1"><option><text name="t1">a</text><text name="t2">b</text></option><option><text name="t1">c</text><text name="t2">d</text></option></select>|<select name="s2" hide><option><text name="t1">e</text><text name="t2">f</text></option><option><text name="t1">g</text><text name="t2">h</text></option></select></p>
     <p>$s1.t1, <text extend="$s1.t2" hide/>, <text extend="$s2.t1" hide="false"/>, $s2.t2</p>
 expect: { shows: "«a»«b»| «a», , «c», «d»" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an extend with attributes of a name in a pick ($s1.t2, $s2.t1) is cells-unsupported"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<text extend=\"$s1.t2\" hide/>"'
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<text extend=\"$s2.t1\" hide=\"false\"/>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<text extend=\"$s1.t2\" hide/>"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<text extend=\"$s2.t1\" hide=\"false\"/>"'
 ```
 
 ```yaml case
