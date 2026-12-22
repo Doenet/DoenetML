@@ -196,6 +196,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numItems", Is(C::Integer)),
     // A math input's entries (#2996).
     ("list", ListOf(C::Math)),
+    ("matrix", Is(C::Math)),
     // How many characters a text has.
     ("numCharacters", Is(C::Integer)),
     // The most entries a list keeps.
