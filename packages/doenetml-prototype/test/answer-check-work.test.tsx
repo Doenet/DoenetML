@@ -160,12 +160,15 @@ function button(id: string) {
     return found!;
 }
 
-/** What a sighted reader sees on the button. */
-const shown = (b: HTMLButtonElement) =>
-    b
+/** What a sighted reader sees on the button: its text, not the tooltips
+ * (`<title>`) of its icons. */
+const shown = (b: HTMLButtonElement) => {
+    const seen = b
         .querySelector('[aria-hidden="true"]')!
-        .textContent!.replace(/\s+/g, " ")
-        .trim();
+        .cloneNode(true) as Element;
+    seen.querySelectorAll("title").forEach((t) => t.remove());
+    return seen.textContent!.replace(/\s+/g, " ").trim();
+};
 /** What a screen reader is told as the button changes. */
 const announced = (b: HTMLButtonElement) =>
     b.querySelector('[aria-live="polite"]')!.textContent;

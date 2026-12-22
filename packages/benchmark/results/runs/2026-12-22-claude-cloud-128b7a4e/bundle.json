@@ -1,0 +1,7 @@
+[
+{"set":"javascript (eager set)","raw_bytes":24647744,"brotli_bytes":4827822},
+{"set":"javascript (whole dist, no maps)","raw_bytes":65318712,"brotli_bytes":13932775},
+{"set":"rust (wasm only)","raw_bytes":7389823,"brotli_bytes":623955},
+{"set":"rust (prototype viewer page)","raw_bytes":21811099,"brotli_bytes":3499292},
+{"set":"cells (prototype viewer page)","raw_bytes":12434869,"brotli_bytes":3068194}
+]
