@@ -33,6 +33,8 @@ component! {
         // `y = a x² + b x + c`, its numbers folded where they stand, as
         // the current core's `equation`.
         equation: by_planner,
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     combined_props {
         vertex: [vertexX, vertexY],

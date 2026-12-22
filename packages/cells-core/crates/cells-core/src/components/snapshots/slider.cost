@@ -13,4 +13,4 @@ bindValueTo a derived value: the request continues down the chain: cells 24 · e
 bound to a sum with an emptied input: the request is dropped, not written as NaN: cells 24 · essential 2 · constant 13 · instrs 9 · components 5
 a slider bound to a slider with another step: cells 35 · essential 1 · constant 18 · instrs 16 · components 3
 step from another slider: cells 36 · essential 2 · constant 15 · instrs 19 · components 3
-a point whose x is a slider drags the slider: cells 37 · essential 6 · constant 23 · instrs 8 · components 4
+a point whose x is a slider drags the slider: cells 39 · essential 6 · constant 25 · instrs 8 · components 4

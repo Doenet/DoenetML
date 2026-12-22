@@ -434,6 +434,61 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
     assert_eq!(prop("P", "movable"), Some(false.into()));
 }
 
+/// The lines and curves that other tags make send their label and style in
+/// a graph as a line and a curve do (#2921, #3344).
+#[test]
+fn derived_lines_and_curves_send_their_label_and_style() {
+    let doc = load(
+        r#"<graph>
+<bestFitLine name="b" data="(0,0) (1,1) (2,1)" styleNumber="2"><label>b</label></bestFitLine>
+<equilibriumLine name="el" fixed><label>e</label>y=1</equilibriumLine>
+<equilibriumCurve name="ec" through="(0,0) (1,1)" lineStyle="dashed"><label>c</label></equilibriumCurve>
+<function name="f">x^2</function>
+<derivative name="d" styleNumber="3"><label>f'</label>$f</derivative>
+<clampFunction name="cl" lineWidth="5">$f</clampFunction>
+<wrapFunctionPeriodic name="w" styleNumber="2">$f</wrapFunctionPeriodic>
+<parabola name="pa" styleNumber="4"><label>p</label></parabola>
+<piecewiseFunction name="pw" styleNumber="2"><function domain="(-1,1)">x</function></piecewiseFunction>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    for (name, label) in [
+        ("b", "b"),
+        ("el", "e"),
+        ("ec", "c"),
+        ("d", "f'"),
+        ("pa", "p"),
+    ] {
+        assert_eq!(
+            prop(name, "labelForGraph"),
+            Some(label.into()),
+            "{name}'s label"
+        );
+        assert!(
+            prop(name, "labelTextStyle").is_some(),
+            "{name}'s label text"
+        );
+    }
+    for name in ["cl", "w", "pw"] {
+        assert_eq!(
+            prop(name, "labelForGraph"),
+            Some("".into()),
+            "{name} is unlabeled"
+        );
+    }
+    let style = |name: &str| prop(name, "selectedStyle").unwrap();
+    let second = style("b");
+    assert_eq!(style("w")["lineColor"], second["lineColor"]);
+    assert_eq!(style("pw")["lineColor"], second["lineColor"]);
+    assert_ne!(style("d")["lineColor"], second["lineColor"]);
+    assert_ne!(style("pa")["lineColor"], second["lineColor"]);
+    assert_eq!(style("ec")["lineStyle"], "dashed");
+    assert_eq!(style("cl")["lineWidth"], 5.0);
+    assert_eq!(prop("el", "movable"), Some(false.into()));
+}
+
 /// What a list, a slider, a ref and a boxed section send of how they are
 /// drawn (#3348, #3350).
 #[test]
@@ -736,4 +791,18 @@ fn a_math_and_a_text_substitute_load_together() {
     let (v, root) = view(&doc, DisplayFlags::default());
     let t = props(element(&root, &v, &doc, "t"));
     assert_eq!(t["value"], "a dog", "{t:?}");
+}
+
+#[test]
+fn a_cell_sends_the_column_it_starts_in() {
+    let doc = load(
+        r#"<tabular><row><cell name="a" colSpan="2">a</cell><cell name="b">b</cell></row></tabular>
+<cell name="c">c</cell>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let column = |name: &str| props(element(&root, &view, &doc, name))["columnIndex"].clone();
+    assert_eq!(column("a"), Value::from(0));
+    assert_eq!(column("b"), Value::from(2));
+    assert_eq!(column("c"), Value::Null);
 }

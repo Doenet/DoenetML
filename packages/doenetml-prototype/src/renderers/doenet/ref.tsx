@@ -2,6 +2,7 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
+import { IdPrefixContext } from "../utils";
 import "./_button.css";
 
 type RefData = {
@@ -19,8 +20,9 @@ type RefData = {
 
 /** The HTML id of the element `id`, as `generateHtmlId` writes it: its
  * `htmlId` from the flat DAST (the author's name, #3352), else
- * `doenet-id-<id>`. */
+ * `doenet-id-<id>`, after the document's id prefix. */
 export function useElementHtmlId(id: number | null | undefined) {
+    const prefix = React.useContext(IdPrefixContext);
     const htmlId = useAppSelector((state) =>
         id == null
             ? undefined
@@ -29,7 +31,7 @@ export function useElementHtmlId(id: number | null | undefined) {
                       { data?: { htmlId?: string } } | undefined
               )?.data?.htmlId,
     );
-    return id == null ? null : (htmlId ?? `doenet-id-${id}`);
+    return id == null ? null : prefix + (htmlId ?? `doenet-id-${id}`);
 }
 
 /** Scroll the element `target` names into view, without changing the

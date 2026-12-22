@@ -12,7 +12,7 @@
  * The prototype renders the section header in an `h2` inside `.division`.
  */
 
-const inputSelector = ".doenet-document .text-input input";
+const inputSelector = ".doenet-document input.text-input";
 // The section header is an h1..h6 depending on division depth, so match any
 // heading in the division. A section is sent as a "division" element, so the
 // rendered class is .division, not .section.

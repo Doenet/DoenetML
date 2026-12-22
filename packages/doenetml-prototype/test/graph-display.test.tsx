@@ -55,7 +55,7 @@ let redraw: (p: Record<string, unknown>) => void = () => {};
 /** Draw a graph with `props` and return the board it made; `redraw`
  * draws it again with other props. */
 function drawGraph(props: Record<string, unknown>): JSG.Board {
-    const before = new Set(Object.keys(JXG.boards));
+    const before = new Set(Object.keys((JXG as any).boards));
     const draw = (p: Record<string, unknown>) =>
         act(() =>
             root.render(
@@ -78,8 +78,8 @@ function drawGraph(props: Record<string, unknown>): JSG.Board {
         );
     draw(props);
     redraw = draw;
-    const id = Object.keys(JXG.boards).find((k) => !before.has(k))!;
-    return JXG.boards[id] as unknown as JSG.Board;
+    const id = Object.keys((JXG as any).boards).find((k) => !before.has(k))!;
+    return (JXG as any).boards[id] as JSG.Board;
 }
 
 function axes(board: JSG.Board) {

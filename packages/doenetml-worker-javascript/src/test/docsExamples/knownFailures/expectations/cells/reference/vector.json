@@ -15,14 +15,6 @@
             "after the load: unexpected error cells-unknown-prop at"
         ]
     },
-    "reference/vector.mdx#31702c44f9": {
-        "ref": "#2989",
-        "reason": "a vector has no numDimensions property: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at"
-        ]
-    },
     "reference/vector.mdx#4955ff319b": {
         "ref": "#3428",
         "reason": "displayWithAngleBrackets is refused and a vector has no latex property",
@@ -44,10 +36,5 @@
             "after the load: shows",
             "after the load: unexpected error cells-unsupported-attribute at"
         ]
-    },
-    "reference/vector.mdx#a1435fd05c": {
-        "ref": "#2982",
-        "reason": "hide is refused",
-        "fails": ["unexpected error cells-unsupported-attribute at"]
     }
 }
