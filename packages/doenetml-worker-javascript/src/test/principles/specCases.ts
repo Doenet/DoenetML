@@ -118,6 +118,9 @@ export type Step = (
            * list. */
           index?: number | number[];
       }
+    /** A slider's handle moved to `to` and let go: a number, or, for a
+     * slider of texts, the text. */
+    | { do: "slide"; name: string; to: number | string }
     | { do: "click"; name: string }
     /** A reader opening, or closing, a solution, a hint or a collapsible
      * division: the action its renderer sends for a click on its
@@ -315,6 +318,15 @@ export function caseProblems(c: any): string[] {
             }
         } else if (step?.ms !== undefined) {
             problems.push(`step ${i + 1}: only a wait has ms`);
+        }
+        if (
+            step?.do === "slide" &&
+            !Number.isFinite(step.to) &&
+            typeof step.to !== "string"
+        ) {
+            problems.push(
+                `step ${i + 1} (slide): to is not a number, or a slider's text`,
+            );
         }
         if (step?.part !== undefined) {
             if (step.do !== "drag") {

@@ -683,6 +683,18 @@ export function stepActions(
             return driver.editMath(componentIdx, step.value);
         case "setBoolean":
             return driver.setBoolean(componentIdx, step.value);
+        case "slide":
+            // What each core's slider sends when its handle is let go.
+            if (componentType !== "slider") {
+                throw Error(`a <${componentType}> has no handle to slide`);
+            }
+            return [
+                {
+                    componentIdx,
+                    actionName: "changeValue",
+                    args: { value: step.to },
+                },
+            ];
         case "submit":
             return driver.submit(componentIdx, componentType);
         case "drag":

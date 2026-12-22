@@ -301,6 +301,43 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toMatch(/^after step 1 \(drag\): renders P: coords is /);
             });
 
+            it("a slider's handle, moved", async () => {
+                const slid = (value: number): RunnableCase => ({
+                    name: "a slide",
+                    doenetML:
+                        '<slider name="s"/><slider name="f" fixed initialValue="2"/>',
+                    expect: { renders: { s: { kind: "slider", value: 0 } } },
+                    steps: [
+                        { do: "slide", name: "f", to: 7, expect: {} },
+                        {
+                            do: "slide",
+                            name: "s",
+                            to: 3.8,
+                            expect: {
+                                renders: { s: { value }, f: { value: 2 } },
+                            },
+                        },
+                    ],
+                });
+                expect(await failures(slid(4), core)).eq("");
+                expect(await failures(slid(0), core)).toMatch(
+                    /^after step 2 \(slide\): renders s: value is /,
+                );
+                expect(
+                    await failures(
+                        {
+                            name: "no handle",
+                            doenetML: '<textInput name="t"/>',
+                            expect: {},
+                            steps: [
+                                { do: "slide", name: "t", to: 1, expect: {} },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toMatch(/a <textInput> has no handle to slide/);
+            });
+
             it("what a graph places at an anchor, dragged by it", async () => {
                 const dragged = (anchor: number[]): RunnableCase => ({
                     name: "a drag by an anchor",

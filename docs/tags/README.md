@@ -313,8 +313,8 @@ source.
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text input
-  and a math input are presented, how an input, or the one input in an answer, is labeled, a list
-  item's marker, what a division, a solution and a hint draw around their content, the description
+  and a math input are presented, how an input, or the one input in an answer, is labeled, what a
+  `<slider>` draws, a list item's marker, what a division, a solution and a hint draw around their content, the description
   a component is drawn with, a side by side's layout, an image's and a video's size, source and
   short description, and a `<graph>` itself (its `description` among its fields). In a graph, what
   is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
