@@ -101,9 +101,11 @@ pub(crate) const MAX_MATH_DEPTH: usize = 512;
 
 /// The most ports one element is planned with, its props and the hidden
 /// ports its planner adds (a `<conditionalContent>`'s conditions, an
-/// answer's comparisons): a port is a byte. An element planned with more
-/// is refused with `cells-too-large`, naming what to split.
-pub(crate) const MAX_PORTS: usize = 256;
+/// answer's comparisons, a choice input's ports per choice). A port is
+/// two bytes; the bound keeps an element's slots few. An element planned
+/// with more is refused with `cells-too-large`, naming what to split, at
+/// whichever stage planned it (`refuse_past_max_ports`).
+pub(crate) const MAX_PORTS: usize = 1024;
 
 /// The most distinct references in one math template (its leaves).
 pub(crate) const MAX_REFERENCES: usize = u8::MAX as usize;

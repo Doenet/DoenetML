@@ -21,8 +21,7 @@
         "reason": "a searchSorted of 60 targets is an arity error (#3005), so the counts are 0; resample is refused (#3011)",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-arity-mismatch at \"<searchSorted name=\\\"which\\\"",
-            "after the load: unexpected warning cells-action-unsupported at \"<callAction actionName=\\\"resample\\\""
+            "after the load: unexpected error cells-arity-mismatch at \"<searchSorted name=\\\"which\\\""
         ]
     },
     "reference/tally.mdx#ca714701f7": {

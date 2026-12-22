@@ -371,9 +371,9 @@ impl<'a> Planning<'a> {
             let display: Vec<usize> = own_attrs
                 .iter()
                 .filter_map(|o| {
-                    ty.prop_defs().iter().position(|d| {
-                        d.from == PropFrom::Display && d.name.eq_ignore_ascii_case(o)
-                    })
+                    ty.prop_defs()
+                        .iter()
+                        .position(|d| d.from == PropFrom::Display && d.name.eq_ignore_ascii_case(o))
                 })
                 .collect();
             if display.len() == own_attrs.len() {

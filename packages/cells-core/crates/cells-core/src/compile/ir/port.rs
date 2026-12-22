@@ -8,22 +8,26 @@
 /// list, then the hidden ports. Obtained only from the type's table or the
 /// wiring, never from a number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(crate) struct Port(u8);
+pub(crate) struct Port(u16);
 
 impl Port {
     /// The port at position `i` of its element's wiring: a table prop by
     /// its position, which only `component!` and the wiring make.
     #[doc(hidden)]
     pub(crate) const fn table(i: usize) -> Port {
-        assert!(i < 256, "fewer than 256 ports per element");
-        Port(i as u8)
+        assert!(i <= u16::MAX as usize, "fewer than 65536 ports per element");
+        Port(i as u16)
     }
 
     /// The port at position `i`, or the last one when `i` is past it: a
     /// hidden port of an element planned with more ports than one holds,
     /// which [`crate::limits::MAX_PORTS`] then refuses.
     pub(crate) const fn saturating(i: usize) -> Port {
-        Port(if i < 256 { i as u8 } else { u8::MAX })
+        Port(if i <= u16::MAX as usize {
+            i as u16
+        } else {
+            u16::MAX
+        })
     }
 
     /// The port's position among its element's, which the build numbers

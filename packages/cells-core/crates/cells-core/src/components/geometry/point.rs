@@ -37,6 +37,9 @@ component! {
         // How many coordinates it has, 1 to 3, fixed at the load (#2989):
         // what its `coords` reads, so always computed.
         numDimensions: by_planner { rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     combined_props {
         // Its first `numDimensions` (`TextKind::Coords`).
@@ -291,17 +294,19 @@ pub(super) fn plan_as(
         labelPosition: Wire::absent(),
         z,
         numDimensions: Wire::constant(n as f64),
+        label: Wire::absent(),
     };
     wiring.set_public(
         own.into_iter()
             .enumerate()
-            // A type planned as this one without a label position or a
-            // third coordinate of its own (an equilibrium point) has its
-            // own props there.
+            // A type planned as this one without a label position, a label
+            // or a third coordinate of its own (an equilibrium point, an
+            // endpoint) has its own props there.
             .filter(|&(i, _)| {
                 (i != Props::AT.labelPosition
                     || component_type.prop_index("labelPosition").is_some())
-                    && (i < Props::AT.z || any_dims)
+                    && (i != Props::AT.label || component_type.prop_index("label").is_some())
+                    && (i != Props::AT.z && i != Props::AT.numDimensions || any_dims)
             })
             .map(|(_, w)| w)
             .chain(extra),
