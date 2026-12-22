@@ -1,0 +1,67 @@
+{
+    "reference/rectangle.mdx#0e61f66664": {
+        "ref": "#3447",
+        "reason": "vertices gives one coordinate, not points",
+        "fails": ["after the load: shows", "after step 1 (drag): shows"]
+    },
+    "reference/rectangle.mdx#2c7544d221": {
+        "ref": "#4063",
+        "reason": "rigid and preserveSimilarity are unsupported on a rectangle: a corner drag resizes it",
+        "fails": [
+            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r\\\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"s\\\"",
+            "after step 1 (drag): renders r: vertices",
+            "after step 1 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r\\\"",
+            "after step 1 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"s\\\"",
+            "after step 2 (drag): renders s: vertices",
+            "after step 2 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r\\\"",
+            "after step 2 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"s\\\""
+        ]
+    },
+    "reference/rectangle.mdx#338f2d3f5d": {
+        "ref": "#3616",
+        "reason": "filled is an unsupported attribute on a rectangle",
+        "fails": [
+            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r1\\\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r2\\\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r3\\\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r4\\\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r5\\\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r6\\\""
+        ]
+    },
+    "reference/rectangle.mdx#9e0ef8ae72": {
+        "ref": "#3616",
+        "reason": "filled is an unsupported attribute on a rectangle",
+        "fails": [
+            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"rect\\\"",
+            "after step 1 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"rect\\\""
+        ]
+    },
+    "reference/rectangle.mdx#ba75c28178": {
+        "ref": "#3447, #3320",
+        "reason": "vertices gives one coordinate, and verticesDraggable reads as 1",
+        "fails": ["after the load: shows"]
+    },
+    "reference/rectangle.mdx#c2670b8bb9": {
+        "ref": "#3447",
+        "reason": "vertices gives one coordinate, not points, so a vertex in the graph is a number",
+        "fails": ["after the load: shows", "after step 1 (drag): shows"]
+    },
+    "reference/rectangle.mdx#c6109712a5": {
+        "ref": "#3447",
+        "reason": "vertices gives one coordinate, not points",
+        "fails": ["after the load: shows", "after step 2 (drag): shows"]
+    },
+    "reference/rectangle.mdx#de7993d3c0": {
+        "ref": "#2982, #3616",
+        "reason": "hide and filled are unsupported on a rectangle: error boxes, and it is still drawn",
+        "fails": [
+            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle ",
+            "after step 1 (drag): unexpected error cells-unsupported-attribute at \"<rectangle ",
+            "after step 2 (drag): unexpected error cells-unsupported-attribute at \"<rectangle ",
+            "after step 3 (setBoolean): shows",
+            "after step 3 (setBoolean): unexpected error cells-unsupported-attribute at \"<rectangle "
+        ]
+    }
+}

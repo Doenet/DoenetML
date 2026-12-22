@@ -144,8 +144,12 @@ export function staleBuildWarnings() {
             for (const e of fs.readdirSync(d, { withFileTypes: true })) {
                 const p = path.join(d, e.name);
                 if (e.isDirectory()) {
-                    if (e.name !== "target") walk(p);
-                } else if (e.name.endsWith(".rs")) {
+                    if (e.name !== "target" && !/^tests?$/.test(e.name))
+                        walk(p);
+                } else if (
+                    e.name.endsWith(".rs") &&
+                    !/(\.spec|^tests?)\.rs$/.test(e.name)
+                ) {
                     const t = fs.statSync(p).mtimeMs;
                     if (t > built && (!newest || t > newest.t)) {
                         newest = { p, t };
@@ -153,8 +157,12 @@ export function staleBuildWarnings() {
                 }
             }
         };
-        const crates = path.join(REPO, "packages/cells-core/crates");
-        if (fs.existsSync(crates)) walk(crates);
+        // only the sources the wasm is built from: not tests, benches or
+        // the other crates
+        for (const c of ["cells-core", "cells-wasm"]) {
+            const src = path.join(REPO, "packages/cells-core/crates", c, "src");
+            if (fs.existsSync(src)) walk(src);
+        }
         if (newest) {
             out.push(
                 `${path.relative(REPO, newest.p)} is newer than cells-core's built wasm: rebuild`,
@@ -319,7 +327,13 @@ async function main() {
     console.log(summary);
 }
 
-main().catch((e) => {
-    console.error(e);
-    process.exit(1);
-});
+// run only as a script, so `staleBuildWarnings` can be imported
+if (
+    process.argv[1] &&
+    fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+) {
+    main().catch((e) => {
+        console.error(e);
+        process.exit(1);
+    });
+}
