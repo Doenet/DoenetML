@@ -492,7 +492,7 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2934",
-        "after a document-wide check work, the document's button stays unvalidated where it should show correct",
+        "after a document-wide check work, the document's button stays unvalidated where it should show correct (CORE-REQUESTS row 53)",
         "document wide check work supersedes section",
         () => {
             cy.window().then(async (win) => {
