@@ -761,43 +761,37 @@ describe("Pretext export", async () => {
         ).not.toContain(`gathered`);
     });
 
-    failsOnCells(
-        "#2952",
-        "a multi-line equation's tag is written inside its first line",
-    )(
-        "an equation of several lines keeps its author's tag outside the lines",
-        async () => {
-            // MathJax allows no tag inside `gathered`, and the tag belongs to the whole
-            // equation, so it goes after the gathered lines.
-            source = `<men>x \\\\ y \\tag{A}</men>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<md number="no">\\begin{gathered}x \\\\ y \\end{gathered}\\tag{A}</md>"`,
-            );
+    it("an equation of several lines keeps its author's tag outside the lines", async () => {
+        // MathJax allows no tag inside `gathered`, and the tag belongs to the whole
+        // equation, so it goes after the gathered lines.
+        source = `<men>x \\\\ y \\tag{A}</men>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<md number="no">\\begin{gathered}x \\\\ y \\end{gathered}\\tag{A}</md>"`,
+        );
 
-            source = `<me>\\tag{Q} x \\\\ y</me>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<md number="no">\\begin{gathered} x \\\\ y\\end{gathered}\\tag{Q}</md>"`,
-            );
+        source = `<me>\\tag{Q} x \\\\ y</me>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<md number="no">\\begin{gathered} x \\\\ y\\end{gathered}\\tag{Q}</md>"`,
+        );
 
-            // A comment within the lines stays where it is, and a tag inside it is not moved.
-            source = `<men>x \\tag{A} % \\tag{B}\n\\\\ y</men>`;
-            expect(await coreRunner.processToFlatDastAsFragment(source)).toBe(
-                `<md number="no">\\begin{gathered}x  % \\tag{B}\n\\\\ y\\end{gathered}\\tag{A}</md>`,
-            );
+        // A comment within the lines stays where it is, and a tag inside it is not moved.
+        source = `<men>x \\tag{A} % \\tag{B}\n\\\\ y</men>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toBe(
+            `<md number="no">\\begin{gathered}x  % \\tag{B}\n\\\\ y\\end{gathered}\\tag{A}</md>`,
+        );
 
-            // Braces inside the tag, and a comment after it.
-            source = `<men>x \\\\ y \\tag{a_{1}} % c</men>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<md number="no">\\begin{gathered}x \\\\ y \\end{gathered}\\tag{a_{1}}</md>"`,
-            );
-        },
-    );
+        // Braces inside the tag, and a comment after it.
+        source = `<men>x \\\\ y \\tag{a_{1}} % c</men>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<md number="no">\\begin{gathered}x \\\\ y \\end{gathered}\\tag{a_{1}}</md>"`,
+        );
+    });
 
     it("a row break followed by the word tag is no tag", async () => {
         source = `<men>\\begin{array}{c}x\\\\tag{A}\\end{array}</men>`;

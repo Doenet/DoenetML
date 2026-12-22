@@ -1428,3 +1428,16 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
         ])
     );
 }
+
+#[test]
+fn an_me_is_sent_by_its_own_name() {
+    let doc =
+        load(r#"<me name="e">x \\ y</me><md name="d"><mrow>x</mrow><mrow>y</mrow></md>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let name = |n: &str| match element(&root, &v, &doc, n) {
+        FlatDastElement::Element { name, .. } => name.clone(),
+        FlatDastElement::Error { .. } => "error".into(),
+    };
+    assert_eq!(name("e"), "me");
+    assert_eq!(name("d"), "md");
+}
