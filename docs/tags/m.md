@@ -61,6 +61,19 @@ steps:
 ```
 
 ```yaml case
+name: two references side by side are typeset side by side
+doenetML: <math name="b">beta</math><math name="s">s</math><m name="a">$b$s</m><p>{$a.latex}</p>
+expect: { shows: "\\beta s \\beta s {\\beta s}" }
+expectedFailures:
+    cells:
+        ref: "#4266"
+        reason: "an m has no latex property: an error box at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
+```
+
+```yaml case
 name: a math and a number written in it are typeset
 doenetML: <m>x = <number>3</number> + <math>y^2</math></m>
 expect: { shows: "x = 3 + y^{2}" }
@@ -125,6 +138,35 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
             - 'after the load: unexpected error cells-unknown-prop at "$b.latex"'
+```
+
+```yaml case
+name: an empty text input is a blank too
+doenetML: <m>x = <textInput/> + 3</m>
+expect: { shows: "x = ＿ + 3" }
+expectedFailures:
+    cells:
+        ref: "#4272"
+        reason: "the empty text input leaves \\text{} instead of a blank"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: LaTeX typed into an input goes into the math as LaTeX
+doenetML: <m name="a">x = <mathInput name="mi"/></m><p>{$a.latex}</p>
+expect: { shows: "x = ＿ {x = \\underline{\\hspace{2em}}}" }
+steps:
+    - { do: typeMath, name: mi, value: "\\sqrt{2}", expect: { shows: "x = \\sqrt{2} {x = \\sqrt{2}}" } }
+expectedFailures:
+    cells:
+        ref: "#4266"
+        reason: "an m has no latex property: an error box at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.latex"'
 ```
 
 ```yaml case

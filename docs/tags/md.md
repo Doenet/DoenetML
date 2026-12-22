@@ -14,7 +14,8 @@ A result reads as `m.md`'s do: `shows` reads the display as text from its LaTeX,
 ### md.rows: an `<md>` draws its rows as aligned lines
 
 **Statement.** An `<md>` draws each `<mrow>` as a line, aligned at the `&` written in each, with no
-numbers. `$d.latex` is its LaTeX.
+numbers. `$d.latex` is its LaTeX, and `$d.text` its text, the rows' texts joined by `\\` and a line
+break, a numbered row's number after it.
 
 ```yaml case
 name: an md draws its rows, aligned, with no numbers
@@ -26,8 +27,8 @@ expect: { shows: "\\notag x & = 1\\\\\\notag y & = 2" }
 
 ### md.number: an `<mdn>` numbers each row, and an `<mrow number>` numbers one row of an `<md>`
 
-**Statement.** An `<mdn>` numbers each of its rows, and an `<mrow number>` in an `<md>` is numbered
-alone; they are numbered with the document's other numbered equations (`me.number`).
+**Statement.** An `<mdn>` numbers each of its rows but an `<mrow number="false">`, and an
+`<mrow number>` in an `<md>` is numbered alone; they are numbered with the document's other numbered equations (`me.number`).
 `$r.equationTag` is a row's number, and a `<ref>` to a numbered row shows "(2)".
 
 ```yaml case
@@ -40,4 +41,18 @@ expectedFailures:
         reason: "a ref with no content shows nothing"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: an mrow number="false" in an mdn is not numbered, and text gives each row's number
+doenetML: <mdn name="d"><mrow>a</mrow><mrow number="false">b</mrow></mdn><md name="e"><mrow>x &= 1</mrow><mrow number>y &= 2</mrow></md><p>{$d.text}</p><p>{$e.text}</p>
+expect: { shows: "\\tag{1}a\\\\\\notag b \\notag x & = 1\\\\\\tag{2}y & = 2 {a (1)\\\\\nb} {x = 1\\\\\ny = 2 (2)}" }
+expectedFailures:
+    cells:
+        ref: "#4266"
+        reason: "an md has no text property: an error box at each reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$d.text"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.text"'
 ```
