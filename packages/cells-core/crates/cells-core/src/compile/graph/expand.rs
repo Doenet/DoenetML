@@ -101,7 +101,46 @@ impl<'c> Stamp<'c> {
             (at @ At::Comp(c), Some(prop))
                 if !entries && self.value_list_width(c, prop.sel) == Some(1) =>
             {
-                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                let live = self.shape(c).live_of(prop.sel);
+                let (mut targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                // A counted list of none is one missing entry, as the build
+                // places it.
+                if targets.is_empty()
+                    && matches!(live, Some(crate::components::Live::Counted { .. }))
+                {
+                    let missing = self.missing();
+                    targets.push(Some(missing));
+                }
+                let live = match live {
+                    Some(crate::components::Live::Prop(i)) => Some(self.slot(c, i)),
+                    // How many of its entries hold a value, as the build
+                    // counts them.
+                    Some(crate::components::Live::Counted { unsubmitted }) => {
+                        let mut count = None;
+                        for &target in &targets {
+                            let target = self.or_missing(target);
+                            let held = self.op(t, OpSpec::IsFinite, vec![target]);
+                            count = Some(match count {
+                                None => held,
+                                Some(n) => self.op(t, OpSpec::Add, vec![n, held]),
+                            });
+                        }
+                        // A blank until the first submission, as the build
+                        // counts it.
+                        match (count, unsubmitted) {
+                            (Some(n), Some(pi)) => {
+                                let one = self.constant(1.0);
+                                let subs = self.slot(c, pi);
+                                // None yet, the count missing before any.
+                                let some = self.op(t, OpSpec::Le, vec![one, subs]);
+                                let none = self.op(t, OpSpec::Not, vec![some]);
+                                Some(self.op(t, OpSpec::Add, vec![n, none]))
+                            }
+                            (count, _) => count,
+                        }
+                    }
+                    None => None,
+                };
                 let held = targets
                     .first()
                     .copied()
@@ -112,6 +151,11 @@ impl<'c> Stamp<'c> {
                     (_, Some(PortType::Text)) => Role::TextValues.ty(),
                     (_, Some(PortType::Math)) => Role::MathValues.ty(),
                     _ => Role::NumberValues.ty(),
+                };
+                let ty = if live.is_some() {
+                    crate::build::capped_list_type(ty)
+                } else {
+                    ty
                 };
                 let shape = crate::components::ListShape::new(ty, None);
                 let n = ty.prop_defs().len() + shape.list_props(targets.len());
@@ -129,9 +173,27 @@ impl<'c> Stamp<'c> {
                         self.label(s, target, &label);
                     }
                 }
-                for pi in shape.hide_slots(n) {
-                    let s = self.slot(Comp::Made(m), pi);
-                    self.set(s, Def::Const(Some(0.0)));
+                match live {
+                    // Capped: as long as the referent's live length, each
+                    // entry's row hidden past it, as the build places it.
+                    Some(live) => {
+                        if let Some(pi) = ty.live_len() {
+                            let s = self.slot(Comp::Made(m), pi);
+                            self.set(s, Def::Alias(live));
+                        }
+                        for (k, pi) in shape.hide_slots(n).enumerate() {
+                            let at = self.constant((k + 1) as f64);
+                            let past = self.op(t, OpSpec::Lt, vec![live, at]);
+                            let s = self.slot(Comp::Made(m), pi);
+                            self.set(s, Def::Alias(past));
+                        }
+                    }
+                    None => {
+                        for pi in shape.hide_slots(n) {
+                            let s = self.slot(Comp::Made(m), pi);
+                            self.set(s, Def::Const(Some(0.0)));
+                        }
+                    }
                 }
                 let rows = self.rows_of(Comp::Made(m), t, &[]);
                 if !rows.is_empty() {
@@ -676,10 +738,14 @@ impl Stamp<'_> {
         );
         let full_sequence =
             matches!(sel, PropSel::At(PropAt::Sequence(i)) if shape.sequence_is_full(i));
-        if (index_type && !full_sequence) || shape.ty.scored().is_some() {
+        // A list with a live length of its own shows as a capped list of
+        // its entries, live as long as it is (ADR 0041 decision 2).
+        let live = shape.live_of(sel).is_some();
+        if shape.ty.scored().is_some() && !live {
             return None;
         }
-        if !shape.hide_slots(self.n_public(c)).is_empty() {
+        if !live && (index_type && !full_sequence || !shape.hide_slots(self.n_public(c)).is_empty())
+        {
             return None;
         }
         match sel {

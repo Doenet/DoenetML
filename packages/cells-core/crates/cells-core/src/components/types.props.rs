@@ -1152,6 +1152,7 @@ impl ComponentType {
             // Whether it compares in any order (LISTS-2.3).
             NumberList | TextList | BooleanList => &[],
             MathList => &[],
+            CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList => &[],
             Sequence | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn

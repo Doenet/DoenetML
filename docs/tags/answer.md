@@ -6576,9 +6576,8 @@ expectedFailures:
             - "after step 1 (choose): shows"
     cells:
         ref: "#3762"
-        reason: "the response is the place of the first choice chosen (#3691)"
+        reason: "the response is the place of the first choice chosen"
         fails:
-            - "after the load: shows"
             - "after step 1 (choose): shows"
             - "after step 2 (submit): shows"
             - "after step 3 (choose): shows"

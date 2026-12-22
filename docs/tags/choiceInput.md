@@ -188,13 +188,6 @@ steps:
       expect: { shows: "[monkey, cat] monkey, cat|3, 1" }
     - do: reload
       expect: { shows: "[monkey, cat] monkey, cat|3, 1" }
-expectedFailures:
-    cells:
-        ref: "#3691"
-        reason: "selectedValues and selectedIndices show only the first choice chosen"
-        fails:
-            - "after step 1 (choose): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ### choiceInput.inline: `inline` draws a dropdown, which chooses the same way
@@ -1123,7 +1116,6 @@ expectedFailures:
         ref: "#3695"
         reason: "a write to an entry of selectedValues or selectedIndices changes nothing; an empty selectedValues shows a blank (#3691)"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeText): shows"
             - "after step 2 (typeText): shows"
             - "after step 3 (typeText): shows"

@@ -1592,9 +1592,44 @@ impl<'c> Builder<'c> {
             (Resolved::Comp(c), Some(prop))
                 if !entries && self.value_list_width(c, prop.sel) == Some(1) =>
             {
-                let targets =
+                let mut targets =
                     self.port_targets(Resolved::Comp(c), Some(prop), plan, None, scope)?;
-                self.place_value_list(idx, prop, &targets);
+                let shown_live = self.components.shape(c).live_of(prop.sel);
+                // A counted list of none (an answer's response before it
+                // records one) is one missing entry, live or not.
+                if targets.is_empty()
+                    && matches!(shown_live, Some(crate::components::Live::Counted { .. }))
+                {
+                    targets.push(self.missing_slot());
+                }
+                let live = match shown_live {
+                    Some(crate::components::Live::Prop(i)) => Some(self.slot(c, i)),
+                    // How many of its entries hold a value: each 1 or 0.
+                    Some(crate::components::Live::Counted { unsubmitted }) => {
+                        let mut count = None;
+                        for &t in &targets {
+                            let held = self.op_slot(OpSpec::IsFinite, &[t], scope);
+                            count = Some(match count {
+                                None => held,
+                                Some(n) => self.op_slot(OpSpec::Add, &[n, held], scope),
+                            });
+                        }
+                        // A blank until the first submission.
+                        match (count, unsubmitted) {
+                            (Some(n), Some(pi)) => {
+                                let one = self.const_slot(1.0);
+                                let subs = self.slot(c, pi);
+                                // None yet, the count missing before any.
+                                let some = self.op_slot(OpSpec::Le, &[one, subs], scope);
+                                let none = self.op_slot(OpSpec::Not, &[some], scope);
+                                Some(self.op_slot(OpSpec::Add, &[n, none], scope))
+                            }
+                            (count, _) => count,
+                        }
+                    }
+                    None => None,
+                };
+                self.place_value_list(idx, prop, &targets, live, scope);
             }
             (target, Some(prop)) => {
                 // A prop its element types, of an element planning decided
@@ -1719,10 +1754,16 @@ impl<'c> Builder<'c> {
         );
         let full_sequence =
             matches!(sel, PropSel::At(PropAt::Sequence(i)) if shape.sequence_is_full(i));
-        if (index_type && !full_sequence) || shape.ty.scored().is_some() {
+        // A list with a live length of its own shows as a capped list of
+        // its entries, live as long as it is (ADR 0041 decision 2).
+        let live = shape.live_of(sel).is_some();
+        if shape.ty.scored().is_some() && !live {
             return None;
         }
-        if !shape.hide_slots(self.slots().n_public(c)).is_empty() {
+        if !live
+            && (index_type && !full_sequence
+                || !shape.hide_slots(self.slots().n_public(c)).is_empty())
+        {
             return None;
         }
         match sel {
@@ -1736,11 +1777,23 @@ impl<'c> Builder<'c> {
     /// a typed list of the value its entries hold, each entry aliasing
     /// one of `targets`, with rows of its own; its table props the
     /// missing value.
-    fn place_value_list(&mut self, idx: CompIdx, prop: RefProp, targets: &[SlotId]) {
+    fn place_value_list(
+        &mut self,
+        idx: CompIdx,
+        prop: RefProp,
+        targets: &[SlotId],
+        live: Option<SlotId>,
+        scope: ScopeId,
+    ) {
         let ty = value_list_type(
             prop.of.shows_as(prop.sel),
             targets.first().map(|&t| self.value_type(t)),
         );
+        let ty = if live.is_some() {
+            capped_list_type(ty)
+        } else {
+            ty
+        };
         let shape = crate::components::ListShape::new(ty, None);
         let n_table = ty.prop_defs().len();
         let n = n_table + shape.list_props(targets.len());
@@ -1758,9 +1811,27 @@ impl<'c> Builder<'c> {
                 self.set_source(s, BuiltSource::Alias(t));
             }
         }
-        for pi in shape.hide_slots(n) {
-            let s = self.slot(idx, pi);
-            self.set_source(s, BuiltSource::Const(0.0));
+        match live {
+            // Capped: as long as the referent's live length, each entry's
+            // row hidden past it (ADR 0041 decision 2).
+            Some(live) => {
+                if let Some(pi) = ty.live_len() {
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Alias(live));
+                }
+                for (k, pi) in shape.hide_slots(n).enumerate() {
+                    let at = self.const_slot((k + 1) as f64);
+                    let past = self.op_slot(OpSpec::Lt, &[live, at], scope);
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Alias(past));
+                }
+            }
+            None => {
+                for pi in shape.hide_slots(n) {
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Const(0.0));
+                }
+            }
         }
         self.rows_of(idx, &[]);
     }
@@ -2397,6 +2468,20 @@ fn slot_off_of(b: &Builder<'_>, inst: Instance) -> TemplateSlot {
 /// The typed list a list prop's entries show as: booleans where the prop
 /// shows as them, else as the first entry holds (a text, a math), else
 /// numbers.
+/// The capped list a value list of type `ty` shows as where the list it
+/// reads has a live length of its own (ADR 0041 decision 2).
+pub(crate) fn capped_list_type(ty: ComponentType) -> ComponentType {
+    if ty == Role::TextValues.ty() {
+        Role::CappedTextValues.ty()
+    } else if ty == Role::MathValues.ty() {
+        Role::CappedMathValues.ty()
+    } else if ty == Role::BooleanValues.ty() {
+        Role::CappedBooleanValues.ty()
+    } else {
+        Role::CappedNumberValues.ty()
+    }
+}
+
 fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType {
     match (role, held) {
         (Some(Role::BooleanValue), _) => Role::BooleanValues.ty(),

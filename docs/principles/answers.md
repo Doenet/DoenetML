@@ -407,11 +407,6 @@ expectedFailures:
         reason: "the list responses show nothing before the first submission"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3746"
-        reason: "an empty list response shows a blank, not nothing (it once stopped the core at load)"
-        fails:
-            - "after step 1 (submit): shows"
 ```
 
 ```yaml case

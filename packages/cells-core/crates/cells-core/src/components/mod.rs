@@ -32,7 +32,7 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
-pub use shape::ListShape;
+pub use shape::{ListShape, Live};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
@@ -186,6 +186,10 @@ component_types! {
     TextList => values::text_list::DEFINITION,
     BooleanList => values::boolean_list::DEFINITION,
     MathList => values::math_list::DEFINITION,
+    CappedNumberList => values::capped_number_list::DEFINITION,
+    CappedTextList => values::capped_text_list::DEFINITION,
+    CappedBooleanList => values::capped_boolean_list::DEFINITION,
+    CappedMathList => values::capped_math_list::DEFINITION,
     MathValue => values::math_value::DEFINITION,
     P => containers::check_work::p::TAGS["p"],
     ShortDescription => containers::short_description::DEFINITION,

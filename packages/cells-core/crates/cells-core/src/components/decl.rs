@@ -522,6 +522,16 @@ pub enum Role {
     TextValues,
     /// As [`Role::NumberValues`], of booleans.
     BooleanValues,
+    /// What a `$ref` child naming a capped list prop shows as: a value
+    /// list of its entries, its live length the referent's (ADR 0041
+    /// decision 2). Of numbers, maths, texts and booleans.
+    CappedNumberValues,
+    /// As [`Role::CappedNumberValues`], of maths.
+    CappedMathValues,
+    /// As [`Role::CappedNumberValues`], of texts.
+    CappedTextValues,
+    /// As [`Role::CappedNumberValues`], of booleans.
+    CappedBooleanValues,
     /// One built branch of a reactive choice.
     Case,
     /// An answer's record of one input's submitted value.
@@ -602,6 +612,10 @@ impl Role {
         Role::MathValues,
         Role::TextValues,
         Role::BooleanValues,
+        Role::CappedNumberValues,
+        Role::CappedMathValues,
+        Role::CappedTextValues,
+        Role::CappedBooleanValues,
         Role::Case,
         Role::Response,
         Role::ImplicitInput,
