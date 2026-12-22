@@ -1,0 +1,42 @@
+# Screening: the `<image>` tests
+
+Where each of the JavaScript core's `<image>` tests went, by the line it starts on, sorted into the
+categories of the [README](../README.md#the-categories): a case in the tag spec,
+[`image.md`](../image.md), or under a principle; a principle or a tag statement with no case yet;
+the JavaScript core's internals; a duplicate of another test; or open, with why. A test that checks
+several things is sorted by the part least covered, and the cases that check the rest are named
+beside it. `src/test/principles/screening.test.ts` checks the record against the tests and the spec
+files.
+
+**Covers:**
+
+- [`image.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/image.test.ts)
+
+The last column is the tags each test carries: the id of each statement or principle it checks,
+whatever it is sorted as, and `internal` for a test that reads private state
+([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
+tags don't follow its category here.
+
+`image.md` states the size an image is drawn at and its description. Its `horizontalAlign`, `displayMode` and
+license properties are listed in the schema, so a case can read them (`$i.horizontalAlign`); no
+statement says what they are, and those tests are open, unstated. An image in a graph, placed at an
+anchor, dragged or rotated, is the graph specs'.
+
+## [`image.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/image.test.ts)
+
+| Line | Test | Sorted as | Where | Why | Tagged with |
+| ---- | ---- | --------- | ----- | --- | ----------- |
+| 33 | image sizes | open: unstated, checkable now | `image.size: an image is drawn at a named size, or at the size nearest its width`, `ATTRIBUTES-1.1` | Each named size, and widths in pixels and in percents, drawn at the size nearest, which the case checks with fewer widths. A width with no unit is pixels; a width halfway between two sizes (40%, 60%) is drawn at the smaller, which "nearest" leaves open; an unknown `size` and a `width` that isn't a length are the default, medium, as ATTRIBUTES-1.1 makes them (an error at the attribute, which the test doesn't read). | |
+| 122 | horizontal align | open: unstated, checkable now | `ATTRIBUTES-1.1` | `horizontalAlign` is `center` by default, and `left`, `right` or `center` as written; an unknown value is the default (ATTRIBUTES-1.1). No statement says what it is. | |
+| 159 | displayMode | open: unstated, checkable now | `ATTRIBUTES-1.1` | `displayMode` is `block` by default, or `inline` as written; an unknown value is the default. Unstated. | |
+| 189 | image in graph | open: another spec | `<graph>` | An image in a graph at its anchor, moved, made draggable, fixed and fixed in location, through the shared `test_in_graph`: the graph specs'. | |
+| 200 | rotate image in graph | open: another spec | `<graph>` | An image's `rotate` in a graph, from an input and changed through `$image1.rotate`: the graph specs'. | |
+| 246 | image in graph, handle bad anchor coordinates | open: another spec | `<graph>` | An image's `anchor` from an input that isn't a point, then is, then isn't: the anchor shows what was typed. The graph specs'. | |
+| 303 | accessibility diagnostic if no short description specified and decorative is not set | open: needs a format feature | `accessibility diagnostics` | An image with no short description and not `decorative` is an accessibility diagnostic of level 1 at its opening tag, which a case leaves out. | |
+| 328 | with description | tag spec case | `image.description: a description written in an image describes it` | A `<description>` written in an image is drawn as its long description, which the case reads with `renders`' `description`. The test also reads `childIndicesToRender` and `activeChildren`, which aren't public. | internal |
+| 358 | deprecated `description` attribute still becomes the short description, with a warning | open: unstated, checkable now | | The attribute `description`, from version 0.6, is the image's `shortDescription`, with the deprecation warning `w0120` and no accessibility diagnostic. No spec states it. | |
+| 394 | license codes derive names and urls | open: unstated, checkable now | | `licenseCodes` give `licenseNames` and `licenseUrls`: one entry per code, matched without case, `licenseVersion` in a Creative Commons URL and ignored for others. Unstated. | |
+| 460 | license names and urls fall back to preliminary attributes only when no codes are given | open: unstated, checkable now | | With no codes, `licenseName` and `licenseUrl` are the lists' one entry; codes win over them; a name with no URL has an empty URL, and a URL with no name gives empty lists. Unstated. | |
+| 525 | unknown license codes are dropped with a diagnostic | open: unstated, checkable now | | An unknown code is dropped from `licenseCodes` and the known ones still give their names; the test reads no diagnostic. Unstated. | |
+| 548 | when all license codes are unknown, fall back to preliminary attributes or empty lists | open: unstated, checkable now | | With every code unknown, the lists are empty, or `licenseName` and `licenseUrl`. Unstated. | |
+| 585 | imageId is derived from a doenet: source | JavaScript internals | | `imageId`, the id after `doenet:` in a source, matched without case, and none for an empty or legacy form: the schema doesn't list it. | internal |
