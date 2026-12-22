@@ -1,0 +1,7 @@
+{
+    "reference/graph.mdx#8e8a2d17e1": {
+        "ref": "#4006",
+        "reason": "$g.width is a size property, which shows nothing",
+        "fails": ["after the load: shows"]
+    }
+}
