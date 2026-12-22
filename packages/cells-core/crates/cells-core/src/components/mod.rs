@@ -2165,7 +2165,7 @@ mod tests {
         // (PLACEMENT-1.2).
         // `element_refs` was dropped again (object_refs replaced it,
         // 852498180).
-        const PLAN_CTX_METHODS: usize = 102;
+        const PLAN_CTX_METHODS: usize = 103;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
