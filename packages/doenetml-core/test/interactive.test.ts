@@ -190,6 +190,14 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { order: [], indents: [] },
         ],
     },
+    matching: {
+        setMatch: [
+            { premiseSlot: 1, responseSlot: 2, matched: true },
+            { premiseSlot: 1, responseSlot: 2, matched: false },
+        ],
+        clearMatches: [{}],
+        submitAnswer: [{}],
+    },
     // structure viewer group
     paginator: { setPage: [{ number: 2 }] },
     paginatorControls: { setPage: [{ number: 1 }] },
@@ -337,6 +345,7 @@ const DOC = `
   <problem><statement>2+1</statement><answer>3</answer></problem>
   <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
 </pretzel>
+<matching name="mtc"><match><premise>A</premise><response>1</response></match><match><premise>B</premise><response>2</response></match></matching>
 <parsons name="prs"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
 <paginatorControls name="pc" paginator="$pgn"/>
 <paginator name="pgn"><p>page one</p><p>page two</p></paginator>

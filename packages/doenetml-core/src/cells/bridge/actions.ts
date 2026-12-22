@@ -11,6 +11,7 @@ import {
     vertexCells,
 } from "./items";
 import { CellsTable } from "./table";
+import { readProperty } from "./properties";
 
 export type Effect =
     | { kind: "none" }
@@ -839,6 +840,43 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             };
         },
     },
+    // A match set or cleared, and Check Work (#3349). The renderer names a
+    // premise and a response by their places shown; the core's `setMatch`
+    // by their places written, which the matching's `premiseOrder` and
+    // `responseOrder` give for each place shown, so no renderer learns the
+    // order written. A card sort's piles and `setMatchWith` have no core
+    // action yet: nothing.
+    matching: {
+        setMatch: (t, c, { premiseSlot, responseSlot, matched }) => {
+            const premise = writtenPlace(
+                matchingOrders(t, c).premises,
+                premiseSlot,
+            );
+            const response = writtenPlace(
+                matchingOrders(t, c).responses,
+                responseSlot,
+            );
+            if (premise === undefined || response === undefined) {
+                return { kind: "none" };
+            }
+            return {
+                kind: "act",
+                component: c,
+                action: "setMatch",
+                args: [premise, response, matched === false ? 0 : 1],
+            };
+        },
+        clearMatches: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "clearMatches",
+        }),
+        submitAnswer: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "submitAnswer",
+        }),
+    },
     // structure viewer group
     // A paginator's page, turned by the core's `setPage` (`number` the
     // page, from 1), on the paginator or through its controls.
@@ -1015,4 +1053,60 @@ export function withValueChanged(
         }
     }
     return effect;
+}
+
+/** The place written (from 1) of what a matching shows at `slot` (from 1),
+ * by `order`, its place written for each place shown; none for a slot out
+ * of range or an order not known. */
+function writtenPlace(
+    order: number[] | null,
+    slot: unknown,
+): number | undefined {
+    const k = Number(slot);
+    if (!order || !Number.isInteger(k) || k < 1 || k > order.length) {
+        return undefined;
+    }
+    const place = order[k - 1];
+    return Number.isInteger(place) && place >= 1 ? place : undefined;
+}
+
+/** A matching's places written for its places shown: its premises' from
+ * its `premiseOrder` (its first named sequence), its responses' from its
+ * `responseOrder` (a list). A matching that does not shuffle shows them as
+ * written; one whose `responseOrder` the document does not compute (no
+ * renderer reads it) has responses of no known order. */
+function matchingOrders(
+    t: CellsTable,
+    c: number,
+): { premises: number[] | null; responses: number[] | null } {
+    const premises = Array.from(t.core.prop_cells(c, "premiseOrder")).map(
+        (cell) => t.value(cell),
+    );
+    const num = (prop: string) => {
+        const cell = t.cell(c, prop);
+        return cell === undefined ? NaN : t.value(cell);
+    };
+    const m = num("numResponses");
+    const asWritten =
+        num("shuffleOrder") === 0 && Number.isInteger(m) && m > 0
+            ? Array.from({ length: m }, (_, i) => i + 1)
+            : null;
+    const read = readProperty(t.core, t, c, "responseOrder", {
+        type: "numberList",
+        isArray: false,
+    });
+    const entries = (Array.isArray(read) ? read : [read])
+        .flatMap((x) => (typeof x === "string" ? x.split(",") : [x]))
+        .map((x) => Number(x));
+    const responses =
+        entries.length === m &&
+        entries.every((x) => Number.isInteger(x) && x >= 1)
+            ? entries
+            : asWritten;
+    return {
+        premises: premises.every((x) => Number.isInteger(x) && x >= 1)
+            ? premises
+            : null,
+        responses,
+    };
 }

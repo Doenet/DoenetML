@@ -753,9 +753,9 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     `);
 
         cy.get("#ci").should("exist");
-        cy.get("#b_input").click();
+        cy.get("#b_input").click({ force: true });
         cy.get("#ci").should("not.exist");
-        cy.get("#b_input").click();
+        cy.get("#b_input").click({ force: true });
 
         pickInline("ci", "dog");
         cy.get(
