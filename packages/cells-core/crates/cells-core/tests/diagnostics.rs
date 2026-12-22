@@ -5,12 +5,13 @@
 
 use cells_core::CompIdx;
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use cells_core::build::Repeat;
 use cells_core::components::ComponentType;
 use cells_core::dast::NodeId;
-use cells_core::testing::test_utils::{dast_json, load, load_with_seed, repo_root};
+use cells_core::testing::test_utils::{
+    dast_json, golden_paths, load, load_with_seed, repo_root, stem,
+};
 use cells_core::{Diagnostic, DiagnosticKind, Document, LoadOptions, Request, diagnose};
 
 fn diagnose_src(src: &str) -> Vec<Diagnostic> {
@@ -366,15 +367,7 @@ fn count_cell(doc: &Document, r: &Repeat) -> cells_core::CellIdx {
 /// generated fixture present.
 fn documents() -> Vec<(String, Vec<u8>)> {
     let root = repo_root();
-    let mut sources: Vec<_> = std::fs::read_dir(root.join("crates/cells-bench/golden"))
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "doenet"))
-        .collect();
-    sources.sort();
-    sources.push(root.join("fixtures/sir.doenet"));
-    let mut out: Vec<(String, Vec<u8>)> = sources
+    let mut out: Vec<(String, Vec<u8>)> = golden_paths()
         .iter()
         .filter(|p| p.exists())
         .map(|p| {
@@ -391,10 +384,6 @@ fn documents() -> Vec<(String, Vec<u8>)> {
         out.push((stem(&p), std::fs::read(&p).unwrap()));
     }
     out
-}
-
-fn stem(p: &Path) -> String {
-    p.file_stem().unwrap().to_string_lossy().into_owned()
 }
 
 /// Errors planning finds are boxed where they arise, so a document with
