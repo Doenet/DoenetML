@@ -252,6 +252,16 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             out.insert("minWidth".into(), w.into());
         }
     }
+    // Its own written flag, else its parent's (an answer's), as the
+    // current core's `showPreview` (CORE-REQUESTS row 36).
+    let preview = match r.doc.attr_through(c, "showPreview") {
+        Some(_) => super::graph::flag_or(r.doc, c, "showPreview", false),
+        None => r
+            .doc
+            .parent(c)
+            .is_some_and(|p| super::graph::flag_or(r.doc, p, "showPreview", false)),
+    };
+    out.insert("showPreview".into(), preview.into());
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
     out

@@ -89,6 +89,10 @@ component! {
         parseScientificNotation: echo("false"),
         unionFromU: echo("false"),
         hideNaN: echo("true"),
+        // Whether its renderer shows the expression typed as it is typed;
+        // one not written takes its parent's written flag, an answer's
+        // (CORE-REQUESTS row 36; the view, `math_input_props`).
+        showPreview: echo("false"),
         // The least width of its box, a size in its normal form (`50px`
         // where none is written; mathInput.min-width).
         minWidth: by_planner { text, rendered },
@@ -118,6 +122,8 @@ component! {
         // Whether a NaN value shows as an empty box (the default) or as
         // `NaN`; read by the view.
         hideNaN: Bool(true),
+        // Read by the view, as `showPreview` says.
+        showPreview: Bool(false),
         // How narrow its box may be, in pixels (50 when not written); read
         // by the view.
         minWidth: Text,
@@ -423,9 +429,11 @@ fn planned(
     if default_digits {
         wiring.set_planned([(at.displayDigits, Wire::constant(10.0))]);
     }
-    // 2 (the edit) while it was typed over the current expression, else 1.
+    // 2 (the edit) while it was typed over the current expression, else 1:
+    // a blank expression is NaN, the base an edit typed into it NaN too
+    // (CORE-REQUESTS row 39).
     let current = wiring.hidden(Source::computed(
-        OpSpec::Eq,
+        OpSpec::Same,
         vec![at.immediateBase, at.expr],
     ));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, current, 1.0));

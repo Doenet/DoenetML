@@ -2609,6 +2609,31 @@ fn a_math_inputs_min_width_is_sent() {
     assert_eq!(props(element(&root, &view, &doc, "b"))["minWidth"], 50.0);
 }
 
+/// A math input's `showPreview` is its own written flag, else its
+/// parent's, an answer's, else false (CORE-REQUESTS row 36).
+#[test]
+fn a_math_inputs_show_preview_is_its_own_else_its_answers() {
+    let doc = load(
+        r#"<p><mathInput name="a" showPreview/><mathInput name="b"/></p>
+           <answer showPreview><mathInput name="c"/>x</answer>
+           <answer showPreview><mathInput name="d" showPreview="false"/>x</answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let preview = |name: &str| props(element(&root, &view, &doc, name))["showPreview"].clone();
+    assert_eq!(preview("a"), true);
+    assert_eq!(preview("b"), false);
+    assert_eq!(preview("c"), true);
+    assert_eq!(preview("d"), false);
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]

@@ -103,7 +103,6 @@ premise.text                       #3349
 *@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
 *@showCoordsWhenDragging           #2866
-*@showPreview                      #2866
 *@simplifyOnCompare                #2866
 *@symbolicEquality                 #2866
 *@textType                         #2866
@@ -276,7 +275,6 @@ premise.text                       #3349
 *.shortDescription                 #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866
-*.showPreview                      #2866
 *.simplify                         #2866
 *.simplifyOnCompare                #2866
 *.splitSymbols                     #2866

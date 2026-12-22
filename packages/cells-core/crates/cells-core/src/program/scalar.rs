@@ -362,6 +362,17 @@ scalar_ops! {
         drops,
         range: Range::UNIT,
     }
+    /// [`Op::Eq`], and also 1 when both are NaN: whether a math input's
+    /// edit was typed over its expression, a blank one NaN (CORE-REQUESTS
+    /// row 39).
+    Same(a, b) {
+        missing: reads,
+        eval: bit((a.is_nan() && b.is_nan())
+            || a == b
+            || (a.is_finite() && b.is_finite() && (a - b).abs() <= EQ_TOL * a.abs().max(b.abs()))),
+        drops,
+        range: Range::UNIT,
+    }
     /// 1 when `a` holds (nonzero, not NaN), else 0.
     Truthy(a) {
         // Logic is two-valued (VALUES-1.3): a blank does not hold.
