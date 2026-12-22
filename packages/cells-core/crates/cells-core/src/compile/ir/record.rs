@@ -1047,6 +1047,17 @@ impl Reader<'_> {
                 }
                 continue;
             }
+            // In a list, an element no group takes is an entry (a point
+            // list's `<point>`, beside its constraints, #4255).
+            if decl.kind == ChildrenKind::List
+                && !decl
+                    .groups
+                    .iter()
+                    .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                content.push(n);
+                continue;
+            }
             // An element in a value position is content, read as a
             // reference to the element built for it (ADR 0113).
             if matches!(decl.kind, ChildrenKind::Math | ChildrenKind::Value)

@@ -845,6 +845,7 @@ impl ComponentType {
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
                 ("valueChanged", Is(Boolean)),
+                ("minComponentWidth", Is(Integer)),
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow => &[],
