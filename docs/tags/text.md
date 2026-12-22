@@ -439,8 +439,7 @@ expectedFailures:
 placed beside it as `positionFromAnchor` says, as a math is (math.anchor, which states an anchor
 whose value isn't a point). `$t.anchor`, `$t.positionFromAnchor` and `$t.draggable` are those
 values; a reader can drag it unless `draggable="false"`, `fixed` or `fixLocation` holds it
-(INHERITANCE-1.3, INHERITANCE-1.1, INHERITANCE-1.2). How it is drawn and dragged is not checked
-yet (a format feature, `a drag of a drawn <math>`).
+(graph.anchor, INHERITANCE-1.3, INHERITANCE-1.1, INHERITANCE-1.2).
 
 ```yaml case
 name: a text in a graph and its anchor

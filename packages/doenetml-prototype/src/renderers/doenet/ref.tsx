@@ -24,6 +24,13 @@ type RefData = {
     };
 };
 
+/** A link's look, as `DoenetViewer`'s ref draws it: no class, its color
+ * and the rounded corners of its focus ring inline. */
+const LINK_STYLE: React.CSSProperties = {
+    color: "var(--linkText)",
+    borderRadius: "5px",
+};
+
 /** The HTML id of the element `id`, as `generateHtmlId` writes it: its
  * `htmlId` from the flat DAST (the author's name, #3352), else
  * `doenet-id-<id>`, after the document's id prefix. */
@@ -107,7 +114,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
     if (target != null) {
         return (
             <a
-                className="ref"
+                style={LINK_STYLE}
                 id={htmlId}
                 href={`#${target}`}
                 onClick={(e) => {
@@ -120,7 +127,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
     }
     return (
         <a
-            className="ref"
+            style={LINK_STYLE}
             id={htmlId}
             href={url ?? undefined}
             target={activityId ? "_blank" : undefined}

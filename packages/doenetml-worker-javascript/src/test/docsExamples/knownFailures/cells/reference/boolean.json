@@ -1,6 +1,0 @@
-{
-    "reference/boolean.mdx#97298e6268": {
-        "ref": "#3535",
-        "reason": "cells-unknown-prop: component 'bool' has no prop 'text'"
-    }
-}

@@ -761,15 +761,6 @@ expect:
     references:
         - { ref: $b.text, value: "true" }
         - { ref: $f.text, value: "false" }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "a boolean has no text property"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $b.text is [null]"
-            - "after the load: $f.text is [null]"
-            - "unexpected error cells-unknown-prop"
 ```
 
 ```yaml case
@@ -828,11 +819,10 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#3537"
-        reason: "lang is not read on a document; the boolean also has no text property (#3535)"
+        reason: "lang is not read on a document, so the text is English"
         fails:
             - "after the load: p shows"
             - "unexpected error cells-unsupported-attribute"
-            - "unexpected error cells-unknown-prop"
 ```
 
 ## Changes

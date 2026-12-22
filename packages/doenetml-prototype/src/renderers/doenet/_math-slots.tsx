@@ -142,10 +142,21 @@ function superSubscriptsToUnicode(text: string) {
 }
 
 /** The LaTeX read as text, as `DoenetViewer`'s core `latexToText`; LaTeX
- * that doesn't parse comes back as it is. */
+ * that doesn't parse comes back as it is. A display's rows (`\\`) are
+ * read one by one, without their `\notag`, a row's `\tag{n}` read as
+ * " (n)" after it, as the current core's `<md>` text. */
 function latexAsText(latex: string) {
+    const rows = latex.replace(/\\notag/g, "").split("\\\\");
     try {
-        return superSubscriptsToUnicode(me.fromLatex(latex).toString());
+        return rows
+            .map((row) => {
+                const tagged = row.match(/\\tag\{(\w+)\}(.*)/s);
+                const text = superSubscriptsToUnicode(
+                    me.fromLatex(tagged ? tagged[2] : row).toString(),
+                );
+                return tagged ? `${text} (${tagged[1]})` : text;
+            })
+            .join("\\\\\n");
     } catch {
         return latex;
     }
