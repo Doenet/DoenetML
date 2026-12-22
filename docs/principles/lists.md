@@ -2136,7 +2136,31 @@ expect:
     diagnostics:
         - level: error
           marks: <sort><number>3</number><text>a</text></sort>
+          quotes: [<number>, <text>]
           code: doenet-e0076
+expectedFailures:
+    cells:
+        ref: "#3045"
+        reason: "the message names the types, `number, text`, not the tags written"
+        fails:
+            - 'after the load: no error at "<sort><number>3</number><text>a</text></sort>"'
+            - 'after the load: unexpected error doenet-e0076 at "<sort><number>3</number><text>a</text></sort>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-1.1
+name: a sort of two types in a case not shown is an error at load
+doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><p><sort><number>3</number><text>a</text></sort></p></case></conditionalContent><p>shown</p>
+expect:
+    shows: "[false] ⟦e0076⟧ shown"
+    diagnostics:
+        - { level: error, marks: <sort><number>3</number><text>a</text></sort>, code: doenet-e0076 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box at the place of a case not shown"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2161,6 +2185,34 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error cells-no-default-prop at "<shuffle><group><math>1</math><math>2</'
             - "after the load (variant 3): shows"
             - 'after the load (variant 3): unexpected error cells-no-default-prop at "<shuffle><group><math>1</math><math>2</'
+```
+
+```yaml case
+name: a shuffle moves groups, a repeat's iterations of two and references to groups whole, and another variant draws another order
+doenetML: |
+    <setup><group name="g1"><text>a</text> <text>b</text></group><group name="g2"><text>c</text> <text>d</text></group></setup>
+    <p><shuffle name="sh"><group><math>1</math> <math>2</math></group><group><math>3</math> <math>4</math></group><group><math>5</math> <math>6</math></group></shuffle></p>
+    <p>$sh.numItems [$sh[1]]</p>
+    <p><shuffle name="r"><repeat for="1 2 3" valueName="v"><math>$v</math> <number>$v+10</number></repeat></shuffle></p>
+    <p><shuffle name="sh2">$g1 $g2</shuffle></p><p>$r.numItems $sh2.numItems</p>
+expect: { shows: "«a» «b», «c» «d», «e» «f» 3 [«a» «b»] «g» «h», «i» «j», «k» «l» «m» «n», «o» «p» 3 2" }
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "«≠a» «b2», «c2» «d2», «e2» «f2» 3 [«≠a» «b2»] «g2» «h2», «i2» «j2», «k2» «l2» «m2» «n2», «o2» «p2» 3 2" }
+expectedFailures:
+    cells:
+        ref: "#4176"
+        reason: "a group of several, a repeat and a reference to a group, among a shuffle's items, are each an error at the shuffle (cells-no-default-prop)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">'
+            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
+            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh2\">'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">'
+            - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
+            - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"sh2\">'
 ```
 
 ```yaml case
@@ -2189,6 +2241,44 @@ expect:
         - level: error
           marks: <sort><group><math>1</math><math>2</math></group><math>3</math></sort>
           code: doenet-e0077
+```
+
+```yaml case
+principle: [VALUES-1.2, DIAGNOSTICS-2.3]
+name: a sort of a repeat's iterations of several, or of groups of several by reference, extended or nested, is an error, and a reference to it a blank
+doenetML: |
+    <setup><group name="g"><math>3</math><math>4</math></group><group name="h"><math>1</math><math>2</math></group><group name="o"><math>3</math></group><group name="w" extend="$o"><math>4</math></group></setup>
+    <p><sort name="s"><repeat for="1 2" valueName="v"><math>$v</math><math>2$v</math></repeat></sort></p><p>[$s]</p>
+    <p><sort name="t">$g $h</sort></p><p>[$t]</p>
+    <p><sort>$w</sort></p><p><sort><group><group><number>2</number><number>1</number></group><integer>5</integer></group></sort></p>
+expect:
+    shows: "⟦e0077⟧ [＿] ⟦e0077⟧ [＿] ⟦e0077⟧ ⟦e0077⟧"
+    diagnostics:
+        - level: error
+          marks: <sort name="s"><repeat for="1 2" valueName="v"><math>$v</math><math>2$v</math></repeat></sort>
+          quotes: [<repeat>]
+          code: doenet-e0077
+        - level: error
+          marks: <sort name="t">$g $h</sort>
+          quotes: [<group>]
+          code: doenet-e0077
+        - level: error
+          marks: <sort>$w</sort>
+          quotes: [<group>]
+          code: doenet-e0077
+        - level: error
+          marks: <sort><group><group><number>2</number><number>1</number></group><integer>5</integer></group></sort>
+          quotes: [<group>]
+          code: doenet-e0077
+expectedFailures:
+    cells:
+        ref: "#3045"
+        reason: "the error at a sort of groups by reference doesn't name the `<group>`: 'g' has no default prop"
+        fails:
+            - 'after the load: no error at "<sort name=\"t\">$g $h</sort>" quoting'
+            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"t\">$g $h</sort>"'
+            - 'after the load: no error at "<sort>$w</sort>" quoting'
+            - 'after the load: unexpected error cells-no-default-prop at "<sort>$w</sort>"'
 ```
 
 ```yaml case
@@ -2247,6 +2337,45 @@ expectedFailures:
 name: a reference to an input is its value
 doenetML: <mathInput name="mi" prefill="2"/><list>$mi 1</list>
 expect: { shows: "[2] 2, 1" }
+```
+
+```yaml case
+principle: REFERENCES-1.3
+name: a reference to a text input, a boolean input or a slider in a sort is its value, sorted with the items beside it
+doenetML: <textInput name="t" prefill="b"/><booleanInput name="bi" prefill="true"/><slider name="sl" from="1" to="5" initialValue="4"/><p><sort>$t<text>a</text> c</sort></p><p><sort>$bi<boolean>false</boolean></sort></p><p><sort>$sl<number>2</number></sort></p>
+expect: { shows: "[b] [true] a, b, c false, true 2, 4" }
+steps:
+    - do: typeText
+      name: t
+      value: "d"
+      expect: { shows: "[d] [true] a, c, d false, true 2, 4" }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect: { shows: "[d] [false] a, c, d false, false 2, 4" }
+    - do: slide
+      name: sl
+      to: 1
+      expect: { shows: "[d] [false] a, c, d false, false 1, 2" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.3
+name: a math input written in a sort is an error at the input, and its item a blank
+doenetML: <p><sort><mathInput prefill="3"/> 1</sort></p><p>end</p>
+expect:
+    shows: "1, ＿ ⟦e0100⟧ end"
+    diagnostics:
+        - level: error
+          marks: <mathInput prefill="3"/>
+          quotes: [<mathInput>, <sort>]
+          code: doenet-e0100
+expectedFailures:
+    js:
+        ref: "#2857"
+        reason: "the error box takes the item's place, with no `＿`: `⟦e0100⟧ 1`"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
