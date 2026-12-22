@@ -410,9 +410,9 @@ impl ComponentType {
 
             // Inputs, each its value (REFERENCES-1.3, REFERENCES-2.2); an input is not made from
             // a value (`doenet-e0062`), so none declares a conversion.
-            NumberInput | Slider => input("value", Number),
+            NumberInput | Slider | ItemSlider => input("value", Number),
             BooleanInput => input("value", Boolean),
-            TextInput => input("value", Text),
+            TextInput | TextSlider => input("value", Text),
             // A choice input is the text of its choice (ADR 0077, amended):
             // the current core's `selectedValues`.
             ChoiceInput => input("selectedValue", Text),

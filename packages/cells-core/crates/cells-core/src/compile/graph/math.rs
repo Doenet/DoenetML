@@ -426,7 +426,7 @@ impl<'c> Stamp<'c> {
         id: ExprId,
         post: Post,
         t: TemplateId,
-        value: GraphNode,
+        value: Option<GraphNode>,
     ) -> Def {
         if !self.makes_blank(id) {
             return Def::Const(Some(f64::NAN));
@@ -436,7 +436,9 @@ impl<'c> Stamp<'c> {
         if plans.is_empty() {
             return Def::Const(Some(f64::NAN));
         }
-        let mut leaves = vec![value];
+        // A blank template reads the value first; a written one (#3471)
+        // only its leaves.
+        let mut leaves: Vec<GraphNode> = value.into_iter().collect();
         let mut math = Vec::with_capacity(plans.len());
         let shaped = self.bind_leaves(&plans, t, &mut leaves, &mut math);
         let template = self.g.templates.len() as u32;
@@ -445,7 +447,7 @@ impl<'c> Stamp<'c> {
             post,
             math,
             shaped,
-            blank: true,
+            blank: value.is_some(),
         });
         Def::op(GraphOp::Template(template), leaves)
     }

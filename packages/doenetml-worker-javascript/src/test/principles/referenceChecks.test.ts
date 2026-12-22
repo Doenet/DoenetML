@@ -395,7 +395,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     "showsOf on both cores",
     () => {
         for (const coreName of ["js", "cells"] as CoreName[]) {
-            it(`${coreName} core: reads a drawn component, and nothing for a group, which draws only its children, or what is hidden`, async () => {
+            it(`${coreName} core: reads a drawn component, a group as what it draws, and nothing for what is hidden`, async () => {
                 const core = await (
                     await headlessFactory(coreName)
                 ).create({
@@ -411,7 +411,11 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     };
                     expect(await of("t")).eq("hi");
                     expect(await of("p")).eq("hi and hi");
-                    expect(await of("g")).eq(null);
+                    // The JS core draws a group's children in its place,
+                    // no element of its own; the cells view draws a named
+                    // group in a span of its own that says what it wraps
+                    // (#4042), which shows its children.
+                    expect(await of("g")).eq(coreName === "js" ? null : "hi");
                     expect(await of("h")).eq(null);
                     expect(await of("u")).eq(null);
                 } finally {

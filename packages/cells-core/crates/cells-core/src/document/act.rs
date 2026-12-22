@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use super::{Built, Child, CompIdx, Document};
 use crate::build::ScopeId;
-use crate::components::{ActionDecl, AttrKind, ComponentType, Event};
+use crate::components::{ActionDecl, AttrKind, Event};
 use crate::dast::NodeId;
 use crate::index::CellIdx;
 use crate::limits::MAX_FOLLOW_UPS;
@@ -432,13 +432,12 @@ impl Document {
         !requests.is_empty()
             && requests.iter().all(|r| {
                 (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
-                    let prop = match self.component_type(c) {
-                        ComponentType::Paginator => "currentPage",
-                        ComponentType::Hint => "open",
-                        _ => "openState",
-                    };
-                    self.prop_cells(c, prop)
-                        .is_some_and(|cells| cells.contains(&r.cell))
+                    let flags = self.component_type(c).def().flags;
+                    (flags.navigation || flags.collapsible)
+                        && ["currentPage", "open", "openState"].iter().any(|prop| {
+                            self.prop_cells(c, prop)
+                                .is_some_and(|cells| cells.contains(&r.cell))
+                        })
                 })
             })
     }
@@ -553,6 +552,11 @@ impl Document {
             let Some(c) = self.pressed.iter().copied().find(|&c| self.key(c) == key) else {
                 continue;
             };
+            // A read-only document's navigation presses nothing but more
+            // navigation: what a button does is work (CORE-REQUESTS row 78).
+            if self.read_only && self.pressed_in_turn(c, "trigger").is_some() {
+                continue;
+            }
             if let Some(children) = self.pressed_in_turn(c, "trigger") {
                 let before = self.conditions();
                 let tick = self.press_in_turn(c, children);
@@ -572,6 +576,9 @@ impl Document {
                 continue;
             };
             let requests = self.with_math(requests, math);
+            if self.read_only && !self.is_navigation(&requests) {
+                continue;
+            }
             let acted = self.keyed(&acted.into_inner());
             let mut tick = self.tick(&requests, &[], false);
             self.make_shown_copies(&mut tick);
@@ -849,12 +856,7 @@ impl Document {
         let ty = self.component_type(comp);
         // A read-only document draws everything disabled, but a reader
         // may still turn its pages (CORE-REQUESTS row 78).
-        let navigation = self.read_only
-            && matches!(
-                ty,
-                ComponentType::Paginator | ComponentType::PaginatorControls
-            )
-            && name == "setPage";
+        let navigation = self.read_only && ty.def().flags.navigation && name == "setPage";
         if checked
             && !navigation
             && self.comp_disabled(comp)

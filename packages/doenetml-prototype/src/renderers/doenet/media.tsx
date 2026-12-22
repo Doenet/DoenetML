@@ -8,6 +8,7 @@ import { useT } from "../../i18n";
 import { doenetImageUrl } from "../../host";
 import { useAppStore } from "../../state/hooks";
 import { useElementId } from "../utils";
+import { sizeToCss } from "./_size";
 
 /** What an image is laid out by in the flow (ADR 0078). */
 type MediaLayout = {
@@ -45,12 +46,6 @@ type ImageData = {
     };
 };
 
-/** CSS for a width the core settled. */
-function widthCss({ size, isAbsolute }: MediaLayout["width"]) {
-    if (!Number.isFinite(size)) return undefined;
-    return isAbsolute ? `${size}px` : `${size}%`;
-}
-
 /**
  * Image: the picture its source names, laid out as the current viewer's
  * image renderer lays one out (its `NonInlineMediaWrapper`: a
@@ -80,7 +75,7 @@ export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
         : /^\s*doenet:/i.test(props.source ?? "")
           ? ""
           : props.source;
-    const mediaWidth = widthCss(props.width);
+    const mediaWidth = sizeToCss(props.width);
     const imageStyle: React.CSSProperties = {
         maxWidth: "100%",
         width: mediaWidth,

@@ -777,12 +777,8 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#ca").should("have.text", "0.833");
     });
 
-    knownFailure(
-        "#2934",
-        "the core refuses hint and paginator navigation under readOnly (CORE-REQUESTS row 78)",
-        "Paginator controls ignore read only flag",
-        () => {
-            let doenetML = `<document name="doc">
+    it("Paginator controls ignore read only flag", () => {
+        let doenetML = `<document name="doc">
     <paginatorControls paginator="$pgn" name="pcontrols" />
   
     <paginator name="pgn">
@@ -798,54 +794,53 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
     <p>Credit achieved: <number extend="$doc.creditAchieved" name="ca" /></p>
     </document>`;
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML,
-                    },
-                    "*",
-                );
-            });
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML,
+                },
+                "*",
+            );
+        });
 
-            cy.get("#title1").should("have.text", "Problem 1");
+        cy.get("#title1").should("have.text", "Problem 1");
 
-            cy.get("#ti1_input").type("1{enter}");
-            cy.get("#ti1_input").should("have.value", "1");
+        cy.get("#ti1_input").type("1{enter}");
+        cy.get("#ti1_input").should("have.value", "1");
 
-            shows("#ti1_button", "correct");
-            cy.get("#ca").should("have.text", "0.5");
+        shows("#ti1_button", "correct");
+        cy.get("#ca").should("have.text", "0.5");
 
-            cy.get("#pcontrols_next").click();
-            cy.get("#title2").should("have.text", "Problem 2");
+        cy.get("#pcontrols_next").click();
+        cy.get("#title2").should("have.text", "Problem 2");
 
-            cy.get("#ti2_input").type("2");
-            cy.get("#ti2_input").should("have.value", "2");
-            shows("#ti2_button", "unvalidated");
-            cy.get("#ca").should("have.text", "0.5");
+        cy.get("#ti2_input").type("2");
+        cy.get("#ti2_input").should("have.value", "2");
+        shows("#ti2_button", "unvalidated");
+        cy.get("#ca").should("have.text", "0.5");
 
-            cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_readOnly").click();
-            cy.wait(100);
-            cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_readOnly").click();
+        cy.wait(100);
+        cy.get("#testRunner_toggleControls").click();
 
-            cy.get("#title1").should("have.text", "Problem 1");
+        cy.get("#title1").should("have.text", "Problem 1");
 
-            cy.get("#ti1_input").should("be.disabled");
-            cy.get("#ti1_button").should("be.disabled");
+        cy.get("#ti1_input").should("be.disabled");
+        cy.get("#ti1_button").should("be.disabled");
 
-            cy.get("#pcontrols_next").click();
-            cy.get("#title2").should("have.text", "Problem 2");
+        cy.get("#pcontrols_next").click();
+        cy.get("#title2").should("have.text", "Problem 2");
 
-            cy.get("#ti2_input").should("be.disabled");
-            cy.get("#ti2_button").should("be.disabled");
+        cy.get("#ti2_input").should("be.disabled");
+        cy.get("#ti2_button").should("be.disabled");
 
-            cy.get("#pcontrols_previous").click();
-            cy.get("#title1").should("have.text", "Problem 1");
-            cy.get("#ti1_input").should("be.disabled");
-            cy.get("#ti1_button").should("be.disabled");
-        },
-    );
+        cy.get("#pcontrols_previous").click();
+        cy.get("#title1").should("have.text", "Problem 1");
+        cy.get("#ti1_input").should("be.disabled");
+        cy.get("#ti1_button").should("be.disabled");
+    });
 
     it("Conditional content data is saved", () => {
         const doenetML = `
