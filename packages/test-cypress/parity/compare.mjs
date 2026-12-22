@@ -182,6 +182,21 @@ function frameAsPage(nodes) {
         const comp = canonicalComp(n.comp);
         return comp === n.comp ? n : { ...n, comp };
     });
+    // A document drawn inside a component (the viewer a `<codeEditor
+    // showResults>` renders) is that component's: its frame and margins
+    // are not the page's.
+    const host = (k) => {
+        for (let q = nodes[k].p; q >= 0 && q < nodes.length; q = nodes[q].p) {
+            const c = nodes[q].comp;
+            if (c !== "document" && c !== "(page)") return c;
+        }
+        return null;
+    };
+    nodes = nodes.map((n, k) => {
+        if (n.comp !== "document") return n;
+        const c = host(k);
+        return c ? { ...n, comp: c } : n;
+    });
     const root = rootOf(nodes);
     if (!root) return nodes;
     const i = nodes.indexOf(root);
