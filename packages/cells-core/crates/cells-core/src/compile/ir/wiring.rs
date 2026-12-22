@@ -740,11 +740,23 @@ impl ElemWiring {
         } else {
             ListLen::None
         };
+        let defs = self.component_type.prop_defs();
         let props = self
             .props
             .into_iter()
             .enumerate()
-            .map(|(i, p)| p.unwrap_or_else(|| panic!("public prop {i} left unplanned")))
+            .map(|(i, p)| {
+                p.unwrap_or_else(|| {
+                    // A display setting (`hide`, `displayDigits`, ...) is
+                    // planned after the type's planner (`plan/display.rs`):
+                    // one the planner leaves unset is absent until then.
+                    if defs.get(i).is_some_and(|d| d.from == PropFrom::Display) {
+                        Source::absent()
+                    } else {
+                        panic!("public prop {i} left unplanned")
+                    }
+                })
+            })
             .collect();
         (props, list)
     }

@@ -18,9 +18,5 @@
     "reference/vector.mdx#6e2d17fb9d": {
         "ref": "#3163",
         "reason": "cells-unsupported-attribute: attribute 'displayWithAngleBrackets' is not supported on <vector> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/vector.mdx#a1435fd05c": {
-        "ref": "#2985",
-        "reason": "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <vector> in this core: nothing reads it, so the tag is made without it"
     }
 }
