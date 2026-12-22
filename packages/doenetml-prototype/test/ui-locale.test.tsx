@@ -160,4 +160,31 @@ describe("the prototype's UI strings in the host's uiLocale", () => {
         act(() => root.unmount());
         store.instance.host = defaultHost;
     });
+
+    it("tell the host the chrome's language (resolvedUiLocaleCallback)", async () => {
+        (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+        await load(`<document lang="es"><p>a</p></document>`);
+        const resolvedUiLocaleCallback = vi.fn();
+        const root = createRoot(window.document.createElement("div"));
+        const mount = (uiLocale?: string) =>
+            act(() =>
+                root.render(
+                    <Provider store={store}>
+                        <DocumentI18nProvider
+                            uiLocale={uiLocale}
+                            localeResources={SPANISH}
+                            resolvedUiLocaleCallback={resolvedUiLocaleCallback}
+                        />
+                    </Provider>,
+                ),
+            );
+        await mount();
+        expect(resolvedUiLocaleCallback.mock.calls).toEqual([["es"]]);
+        await mount("fr");
+        expect(resolvedUiLocaleCallback.mock.calls).toEqual([["es"], ["fr"]]);
+        // The same again: no call.
+        await mount("fr");
+        expect(resolvedUiLocaleCallback).toHaveBeenCalledTimes(2);
+        act(() => root.unmount());
+    });
 });

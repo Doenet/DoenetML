@@ -209,11 +209,15 @@ export function DocumentI18nProvider({
     uiLocale,
     documentLocale,
     localeResources,
+    resolvedUiLocaleCallback,
     children,
 }: React.PropsWithChildren<{
     uiLocale?: string | null;
     documentLocale?: string | null;
     localeResources?: Record<string, string> | null;
+    /** Called with the chrome's language each time it is resolved anew,
+     * as `DocViewer` calls it. */
+    resolvedUiLocaleCallback?: (uiLocale: string) => void;
 }>) {
     const authored = useAppSelector((state) =>
         authoredDocumentLang(state.dast.dastFromSource),
@@ -227,6 +231,9 @@ export function DocumentI18nProvider({
     const chrome = useChromeI18n(chromeLocale, catalogs);
     const content = useChromeI18n(contentLocale, catalogs);
     useDiagnosticsLanguage(chrome.translate, chrome.locale);
+    React.useEffect(() => {
+        resolvedUiLocaleCallback?.(chromeLocale);
+    }, [chromeLocale, resolvedUiLocaleCallback]);
     return (
         <I18nContext.Provider value={chrome}>
             <ContentI18nContext.Provider value={content.translate}>

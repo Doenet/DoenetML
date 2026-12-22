@@ -140,13 +140,15 @@ export type DoenetMLProps = {
      * in `DoenetViewer`: `https://doenet.org/activityViewer` by default. */
     doenetViewerUrl?: string;
 
+    /** Called with the language the viewer's own words are in, once
+     * resolved and after each change, as in `DoenetViewer`. */
+    resolvedUiLocaleCallback?: (uiLocale: string) => void;
     /** Put before the HTML id of each element the document draws, as in
      * `DoenetViewer`, so documents on one page can share names. */
     prefixForIds?: string;
 
     // Accepted, inactive (the README's table).
     doenetImagesUrl?: string;
-    resolvedUiLocaleCallback?: (uiLocale: string) => void;
     styleOverrides?: ReaderStyleOverrides | null;
     showAnswerResponseButton?: boolean;
     answerResponseCounts?: Record<string, number>;
@@ -212,6 +214,7 @@ export function DoenetMLWithStore({
     externalVirtualKeyboardProvided = false,
     doenetViewerUrl = DEFAULT_DOENET_VIEWER_URL,
     prefixForIds = "",
+    resolvedUiLocaleCallback,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
@@ -235,6 +238,7 @@ export function DoenetMLWithStore({
                         uiLocale={uiLocale}
                         documentLocale={documentLocale}
                         localeResources={localeResources}
+                        resolvedUiLocaleCallback={resolvedUiLocaleCallback}
                     >
                         {/* `DoenetViewer`'s MathJax, configured as it is: the
                             keyboard's tray typesets its keys with the same
