@@ -375,6 +375,36 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$l\">ln</label>"'
 ```
 
+```yaml case
+name: forObject naming an object shown again in another graph is for it there
+doenetML: |
+    <graph>
+        <point name="p">(3,4)</point>
+        <point name="Q" styleNumber="2">(4,5)</point>
+    </graph>
+    <graph>
+        $p $Q
+        <legend name="lg"><label forObject="$Q">Q</label><label forObject="$p">p</label></legend>
+    </graph>
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: marker, label: Q, style: { markerColor: "#D4042D" } }
+                - { swatch: marker, label: p, style: { markerColor: "#1f5dff" } }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "forObject is refused, with error boxes, and every swatch is a line with no style"
+        fails:
+            - "after the load: renders lg: entry 1: swatch"
+            - "after the load: renders lg: entry 1: its swatch is a line, whose style has no markerColor"
+            - "after the load: renders lg: entry 2: swatch"
+            - "after the load: renders lg: entry 2: its swatch is a line, whose style has no markerColor"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$Q\">Q</label>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$p\">p</label>"'
+```
+
 ## Placement
 
 ### legend.position: a legend is drawn in a corner, the upper right unless written

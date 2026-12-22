@@ -165,6 +165,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence name=\\"randomPoints\\"',
             ],
         },
+        "reference/graph.mdx#8e8a2d17e1": {
+            ref: "#4006",
+            reason: "$g.width is a size property, which shows nothing",
+            fails: ["after the load: shows"],
+        },
     },
     cells: {
         "concepts/essentialConcepts.mdx#7c79006931": {
@@ -1987,6 +1992,146 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 1 (typeMath): shows",
                 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$randomPoints"',
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
+            ],
+        },
+        "reference/graph.mdx#f804fe76fa": {
+            ref: "#3347",
+            reason: "anchor is an unsupported attribute on an image, an input and a button in a graph: error boxes after the graph",
+            fails: [
+                "after the load: shows",
+                "after step 1 (typeText): shows",
+                'unexpected error cells-unsupported-attribute at "<image',
+                'unexpected error cells-unsupported-attribute at "<textInput anchor',
+                'unexpected error cells-unsupported-attribute at "<booleanInput anchor',
+                'unexpected error cells-unsupported-attribute at "<callAction',
+            ],
+        },
+        "reference/graph.mdx#835840dcd3": {
+            ref: "#4077",
+            reason: "a width written as a reference is an error, and the graph isn't drawn",
+            fails: [
+                "renders g: it is not drawn",
+                "$g.size is",
+                'unexpected error doenet-e0090 at "width=\\"$w\\""',
+            ],
+        },
+        "reference/graph.mdx#32e297e024": {
+            ref: "#3000, #3294",
+            reason: "the axis labels aren't drawn (#3000), and the placements aren't sent to the renderer (#3294)",
+            fails: [
+                "after the load: renders g: xLabel",
+                "after the load: renders g: yLabel",
+                "after the load: renders g: xLabelPosition",
+                "after the load: renders g: yLabelPosition",
+            ],
+        },
+        "reference/graph.mdx#8fcf91faa6": {
+            ref: "#3000, #3294",
+            reason: "the y-axis label isn't drawn (#3000), and its alignment isn't sent to the renderer (#3294)",
+            fails: [
+                "after the load: renders g: yLabel",
+                "after the load: renders g: yLabelAlignment",
+            ],
+        },
+        "reference/graph.mdx#8069bd4ed1": {
+            ref: "#3616, #3000, #3320",
+            reason: "filled is an unsupported attribute on <regularPolygon> (#3616), identicalAxisScales is no property (#3000), and the booleans show as 1 (#3320)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<regularPolygon',
+                'after the load: unexpected error cells-unknown-prop at "$g.identicalAxisScales"',
+            ],
+        },
+        "reference/graph.mdx#8e8a2d17e1": {
+            ref: "#3616, #3320, #4078",
+            reason: "filled is an unsupported attribute on <regularPolygon> (#3616), the booleans show as 0 and 1 (#3320), and $g.width is a number (#4078)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<regularPolygon',
+            ],
+        },
+        "reference/graph.mdx#f9b77c06e2": {
+            ref: "#3616",
+            reason: "filled is an unsupported attribute on <regularPolygon>: an error box after the graph",
+            fails: [
+                "after the load: shows",
+                "after step 1 (navigate): shows",
+                'unexpected error cells-unsupported-attribute at "<regularPolygon',
+            ],
+        },
+        "reference/label.mdx#9c56f5145f": {
+            ref: "#3293",
+            reason: "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
+            ],
+        },
+        "reference/label.mdx#08b3b58f97": {
+            ref: "#3013",
+            reason: "addChildren is unsupported: a warning at the button",
+            fails: [
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/label.mdx#bc03f29e5b": {
+            ref: "#2983",
+            reason: "a point has no styleNumber property for the updateValue to target",
+            fails: [
+                'after the load: unexpected error cells-unknown-prop at "$A.styleNumber"',
+            ],
+        },
+        "reference/label.mdx#8c009cb2ba": {
+            ref: "#3347, #2995",
+            reason: "anchor (#3347) and width (#2995) are unsupported attributes on a <textInput> in a graph: error boxes",
+            fails: [
+                "after the load: shows",
+                "after step 1 (typeText): shows",
+                'unexpected error cells-unsupported-attribute at "<textInput name=\\"input\\" anchor',
+            ],
+        },
+        "reference/label.mdx#c8861d7f95": {
+            ref: "#3001",
+            reason: "for is an unsupported attribute on <label>: an error box in place of the label",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label for',
+            ],
+        },
+        "reference/label.mdx#69125c3e3e": {
+            ref: "#3293, #3001",
+            reason: "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and draggable is neither an attribute nor a property of a label (#3001)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
+                'after the load: unexpected error cells-unsupported-attribute at "<label draggable',
+                'after the load: unexpected error cells-unknown-prop at "$label1.draggable"',
+            ],
+        },
+        "reference/label.mdx#242645fb72": {
+            ref: "#3293, #3001",
+            reason: "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and a label has no text property (#3001)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
+                'after the load: unexpected error cells-unknown-prop at "$label1.text"',
+            ],
+        },
+        "reference/label.mdx#035c02bf7a": {
+            ref: "#3293, #3001",
+            reason: "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and a label has no latex property (#3001)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
+                'after the load: unexpected error cells-unknown-prop at "$label1.latex"',
+            ],
+        },
+        "reference/yLabel.mdx#903d7fc1a4": {
+            ref: "#3000, #3294",
+            reason: "the y-axis label isn't drawn (#3000), and its alignment isn't sent to the renderer (#3294)",
+            fails: [
+                "after the load: renders g: yLabel",
+                "after the load: renders g: yLabelAlignment",
             ],
         },
     },

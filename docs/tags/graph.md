@@ -696,6 +696,35 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a scale that isn't finite is refused
+principle: INTERACTION-1.1
+doenetML: |
+    <graph name="g" xMin="2" xMax="8"/>
+    <mathInput name="ms" bindValueTo="$g.xScale"/>
+    <mathInput name="free" bindValueTo="$g.yScale"/>
+expect:
+    renders:
+        g: { xMin: 2, xMax: 8 }
+steps:
+    - do: typeMath
+      name: ms
+      value: \infty
+      expect:
+          showsOf:
+              - { name: ms, shows: "[6]" }
+          renders:
+              g: { xMin: 2, xMax: 8 }
+          references:
+              - { ref: $g.xScale, value: 6 }
+    - do: typeMath
+      name: free
+      value: "10"
+      expect:
+          renders:
+              g: { yMin: -5, yMax: 5 }
+```
+
+```yaml case
 name: the display settings changed through inputs, kept on reload
 doenetML: |
     <graph name="g"/><graph name="free"/>
@@ -1465,6 +1494,35 @@ expectedFailures:
             - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g1\" size=\"bogus\"/>"'
 ```
 
+```yaml case
+name: a width it can't read is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: <graph name="g" width="bad"/>
+expect:
+    shows: "[graph] ⟦⟧"
+    renders:
+        g: { width: 425px }
+    references:
+        - { ref: $g.size, value: medium }
+    diagnostics:
+        - { level: error, marks: 'width="bad"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a warning at the attribute, not an error, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "width=\"bad\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"bad\""'
+    cells:
+        ref: "#3072"
+        reason: "a warning at the whole graph, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "width=\"bad\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" width=\"bad\"/>"'
+```
+
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up
 
 **Statement.** With `identicalAxisScales`, a unit across is drawn as long as a unit up: the
@@ -1499,6 +1557,34 @@ expect:
     renders:
         g1: { xMin: -10, xMax: 10, yMin: -5, yMax: 5, aspectRatio: 2 }
         g2: { xMin: -5, xMax: 5, yMin: -2.5, yMax: 2.5, aspectRatio: 2 }
+```
+
+```yaml case
+name: with an aspect ratio from a reference, one bound or three written, the others follow from it
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <mathInput name="r" prefill="1"/>
+    <graph name="g1" identicalAxisScales aspectRatio="$r" xMin="-5"/>
+    <graph name="g2" identicalAxisScales aspectRatio="$r" xMin="-30" yMin="-20" yMax="40"/>
+expect:
+    renders:
+        g1: { xMin: -5, xMax: 15, yMin: -10, yMax: 10, aspectRatio: 1 }
+        g2: { xMin: -30, xMax: 30, yMin: -20, yMax: 40, aspectRatio: 1 }
+steps:
+    - do: typeMath
+      name: r
+      value: "2"
+      expect:
+          renders:
+              g1: { xMin: -5, xMax: 15, yMin: -5, yMax: 5, aspectRatio: 2 }
+              g2: { xMin: -30, xMax: 90, yMin: -20, yMax: 40, aspectRatio: 2 }
+    - do: typeMath
+      name: r
+      value: "1/2"
+      expect:
+          renders:
+              g1: { xMin: -5, xMax: 15, yMin: -20, yMax: 20, aspectRatio: 0.5 }
+              g2: { xMin: -30, xMax: 0, yMin: -20, yMax: 40, aspectRatio: 0.5 }
 ```
 
 ```yaml case
@@ -1597,6 +1683,39 @@ expect:
         - { ref: $g2.horizontalAlign, value: left }
 ```
 
+```yaml case
+name: a displayMode or a horizontalAlign it can't read is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: <graph name="g" displayMode="sideways" horizontalAlign="middle"/>
+expect:
+    shows: "[graph] ⟦⟧"
+    renders:
+        g: { displayMode: block, horizontalAlign: center }
+    references:
+        - { ref: $g.displayMode, value: block }
+        - { ref: $g.horizontalAlign, value: center }
+    diagnostics:
+        - { level: error, marks: 'displayMode="sideways"' }
+        - { level: error, marks: 'horizontalAlign="middle"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the whole graph for each, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "displayMode=\"sideways\""'
+            - 'after the load: no error at "horizontalAlign=\"middle\""'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" displayMode=\"sideways\" horizontalAlign=\"middle\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "a warning at the whole graph for each, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "displayMode=\"sideways\""'
+            - 'after the load: no error at "horizontalAlign=\"middle\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" displayMode=\"sideways\" horizontalAlign=\"middle\"/>"'
+```
+
 ## Axis labels
 
 ### graph.label-placement: an axis label is drawn at the end of its axis, where the graph says
@@ -1631,6 +1750,58 @@ expect:
         - { ref: $g.xLabelPosition, value: left }
         - { ref: $g.yLabelPosition, value: bottom }
         - { ref: $g.yLabelAlignment, value: right }
+expectedFailures:
+    cells:
+        ref: "#3294"
+        reason: "the placements are properties, but aren't sent to the renderer"
+        fails:
+            - "after the load: renders g: xLabelPosition"
+            - "after the load: renders g: yLabelPosition"
+            - "after the load: renders g: yLabelAlignment"
+```
+
+```yaml case
+name: a placement from a reference follows it
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <textInput name="xp" prefill="left"/>
+    <textInput name="yp" prefill="bottom"/>
+    <textInput name="ya" prefill="right"/>
+    <graph name="g" xLabelPosition="$xp" yLabelPosition="$yp" yLabelAlignment="$ya">
+        <xLabel>x</xLabel><yLabel>y</yLabel>
+    </graph>
+expect:
+    renders:
+        g: { xLabelPosition: left, yLabelPosition: bottom, yLabelAlignment: right }
+    references:
+        - { ref: $g.xLabelPosition, value: left }
+        - { ref: $g.yLabelPosition, value: bottom }
+        - { ref: $g.yLabelAlignment, value: right }
+steps:
+    - do: typeText
+      name: xp
+      value: right
+      expect:
+          renders:
+              g: { xLabelPosition: right }
+          references:
+              - { ref: $g.xLabelPosition, value: right }
+    - do: typeText
+      name: yp
+      value: top
+      expect:
+          renders:
+              g: { yLabelPosition: top }
+          references:
+              - { ref: $g.yLabelPosition, value: top }
+    - do: typeText
+      name: ya
+      value: left
+      expect:
+          renders:
+              g: { yLabelAlignment: left }
+          references:
+              - { ref: $g.yLabelAlignment, value: left }
 expectedFailures:
     cells:
         ref: "#3294"
