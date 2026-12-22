@@ -120,6 +120,10 @@ function textModeElements(elements: FlatElement[], rootId: number) {
         // opened too, as `DoenetViewer`'s does.
         const props = (element.data as any).props;
         if (props?.collapsible && !props?.open) return;
+        // A spreadsheet, which the cells core sends as a `tabular` with its
+        // grid of cells, draws the grid itself (Handsontable), not its rows
+        // and cells, as DoenetViewer's does.
+        if (element.name === "tabular" && props?.cells) return;
         for (const child of element.children) {
             if (typeof child !== "object") continue;
             // A matrix input draws each row the core sends as a table row,
