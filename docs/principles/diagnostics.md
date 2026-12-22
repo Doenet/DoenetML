@@ -567,6 +567,258 @@ expectedFailures:
             - 'after step 1 (click): unexpected info cells-missing-operand at "<math name=\"m\">8/</math>'
 ```
 
+```yaml case
+principle: ACTIONS-1.4
+name: an updateValue on an entry past the end of a list that can grow changes nothing, with an info, and sets the entry once it is there
+doenetML: |
+    <list name="scores" type="number"/> | <list name="two" type="number">1 2</list>
+    <updateValue name="add" target="$scores" newValue="$scores 5"/>
+    <updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>
+    <updateValue name="addTwo" target="$two" newValue="$two 3"/>
+    <updateValue name="third" target="$two[3]" newValue="7"/>
+expect: { shows: "| 1, 2" }
+steps:
+    - do: click
+      name: first
+      expect:
+          shows: "| 1, 2"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+    - do: click
+      name: third
+      expect:
+          shows: "| 1, 2"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+    - do: click
+      name: add
+      expect:
+          shows: "5 | 1, 2"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+    - do: click
+      name: first
+      expect:
+          shows: "6 | 1, 2"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+    - do: click
+      name: addTwo
+      expect:
+          shows: "6 | 1, 2, 3"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+    - do: click
+      name: third
+      expect:
+          shows: "6 | 1, 2, 7"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+expectedFailures:
+    cells:
+        ref: "#4101"
+        reason: "a warning (w0223), not the info, at each click past the end"
+        fails:
+            - 'after step 1 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 2 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 2 (click): no info at "<updateValue name=\"third\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
+            - 'after step 3 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 3 (click): no info at "<updateValue name=\"third\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"third\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
+            - 'after step 5 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 5 (click): no info at "<updateValue name=\"third\"'
+            - 'after step 5 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 5 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
+            - 'after step 6 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 6 (click): no info at "<updateValue name=\"third\"'
+            - 'after step 6 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 6 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
+```
+
+```yaml case
+principle: ACTIONS-1.4
+name: a list write refused by a fixed a value decides is an info, and by a fixed the DoenetML writes a warning, whatever a value fixes around it
+doenetML: |
+    <booleanInput name="bi" prefill="true"/>
+    <booleanInput name="bi2"/>
+    <p name="v"><list name="l1" type="number" fixed="$bi">1 2</list> | <math name="a">1</math> <math name="b" fixed="$bi">2</math> | <group fixed="$bi"><list name="l3" type="number">1 2</list></group> | <list name="inner" type="number" fixed="$bi">1 2</list> | <list name="w" type="number" fixed>1 2</list> | <group fixed="$bi"><list name="w2" type="number" fixed="true">1 2</list></group> | <math name="c" fixed>1</math> <math name="d" fixed="$bi2">2</math></p>
+    <graph><point name="Q" fixLocation="$bi">(1, 2)</point></graph>
+    <p name="pts"><list name="l5" type="point">(3, 4) $Q</list> | <list name="w3" type="point" fixed>(3, 4) $Q</list></p>
+    <list name="l2">$a $b</list>
+    <list name="l4" type="number">$inner</list>
+    <list name="w4">$c $d</list>
+    <updateValue name="u1" target="$l1" newValue="5 6"/>
+    <updateValue name="u2" target="$l2" newValue="5 6"/>
+    <updateValue name="u3" target="$l3" newValue="5 6"/>
+    <updateValue name="u4" target="$l4" newValue="5 6"/>
+    <updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>
+    <updateValue name="uw" target="$w" newValue="5 6"/>
+    <updateValue name="uw2" target="$w2" newValue="5 6"/>
+    <updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>
+    <updateValue name="uw4" target="$w4" newValue="5 6"/>
+    <number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect:
+    showsOf:
+        - { name: v, shows: "1, 2 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+        - { name: pts, shows: "(3, 4), (1, 2) | (3, 4), (1, 2)" }
+steps:
+    - do: click
+      name: u1
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>', code: doenet-w0223 }
+    - do: click
+      name: u2
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>', code: doenet-w0223 }
+    - do: click
+      name: u3
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>', code: doenet-w0223 }
+    - do: click
+      name: u4
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>', code: doenet-w0223 }
+    - do: click
+      name: u5
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>', code: doenet-w0223 }
+    - do: click
+      name: uw
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>', code: doenet-w0223 }
+    - do: click
+      name: uw2
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>', code: doenet-w0223 }
+    - do: click
+      name: uw3
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>', code: doenet-w0223 }
+    - do: click
+      name: uw4
+      expect:
+          showsOf:
+              - { name: v, shows: "1, 2 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+              - { name: pts, shows: "(3, 4), (1, 2) | (3, 4), (1, 2)" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>', code: doenet-w0223 }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>', code: doenet-w0223 }
+expectedFailures:
+    cells:
+        ref: "#4101, #4106"
+        reason: "warnings, never an info; the two lists of references warn at load, and a list of points as a target is an arity error (an error box that can't be clicked)"
+        fails:
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"uw3\"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
+            - 'after step 1 (click): no info at "<updateValue name=\"u1\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
+            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"uw3\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
+            - 'after step 2 (click): no info at "<updateValue name=\"u1\"'
+            - 'after step 2 (click): no info at "<updateValue name=\"u2\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
+            - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"uw3\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
+            - 'after step 3 (click): no info at "<updateValue name=\"u1\"'
+            - 'after step 3 (click): no info at "<updateValue name=\"u2\"'
+            - 'after step 3 (click): no info at "<updateValue name=\"u3\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\"'
+            - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
+            - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"uw3\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u1\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u2\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u3\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u4\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\"'
+            - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
+            - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"uw3\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
+            - "after step 5 (click): Error: no click for a <_error>"
+```
+
 ---
 
 ## What a diagnostic says, and where
@@ -1051,6 +1303,79 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$g[1]"'
             - 'after the load: unexpected warning doenet-w0188 at "$g[1]"'
+```
+
+```yaml case
+principle: ACTIONS-1.6
+name: a target naming nothing, or a property its component doesn't have, is an error at load, and the click changes nothing
+doenetML: |
+    <p name="p"><number name="n">1</number></p>
+    <line name="l" through="(1,2) (3,4)"/>
+    <repeat name="r" for="1 2" valueName="v"><number name="k">$v</number></repeat>
+    <updateValue name="uv1" target="$n.invalid" newValue="5"/>
+    <updateValue name="uv2" target="$l.points[1].bad" newValue="5"/>
+    <updateValue name="uv3" target="$r[1].k.nope" newValue="5"/>
+    <updateValue name="uv4" target="$nope" newValue="5"/>
+    <updateValue name="freeClick" target="$n" newValue="$n+1"/>
+expect:
+    showsOf: [ { name: p, shows: "1" } ]
+    diagnostics:
+        - { level: error, marks: $n.invalid }
+        - { level: error, marks: "$l.points[1].bad" }
+        - { level: error, marks: "$r[1].k.nope" }
+        - { level: error, marks: $nope }
+steps:
+    - do: click
+      name: uv1
+      expect:
+          showsOf: [ { name: p, shows: "1" } ]
+          diagnostics:
+              - { level: error, marks: $n.invalid }
+              - { level: error, marks: "$l.points[1].bad" }
+              - { level: error, marks: "$r[1].k.nope" }
+              - { level: error, marks: $nope }
+    - do: click
+      name: uv2
+      expect:
+          showsOf: [ { name: p, shows: "1" } ]
+          diagnostics:
+              - { level: error, marks: $n.invalid }
+              - { level: error, marks: "$l.points[1].bad" }
+              - { level: error, marks: "$r[1].k.nope" }
+              - { level: error, marks: $nope }
+    - do: click
+      name: uv3
+      expect:
+          showsOf: [ { name: p, shows: "1" } ]
+          diagnostics:
+              - { level: error, marks: $n.invalid }
+              - { level: error, marks: "$l.points[1].bad" }
+              - { level: error, marks: "$r[1].k.nope" }
+              - { level: error, marks: $nope }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf: [ { name: p, shows: "2" } ]
+          diagnostics:
+              - { level: error, marks: $n.invalid }
+              - { level: error, marks: "$l.points[1].bad" }
+              - { level: error, marks: "$r[1].k.nope" }
+              - { level: error, marks: $nope }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a property the component doesn't have is no error at load, but a warning at the click (w0044, w0043)"
+        fails:
+            - 'no error at "$n.invalid"'
+            - 'no error at "$l.points[1].bad"'
+            - 'no error at "$r[1].k.nope"'
+            - "unexpected warning doenet-w0044"
+            - "unexpected warning doenet-w0043"
+    cells:
+        ref: "#3854"
+        reason: "a click of an updateValue whose target is an error adds a warning (w0223)"
+        fails:
+            - "unexpected warning doenet-w0223"
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning

@@ -365,6 +365,10 @@ The features of the case format a row may name, as `open: needs a format feature
   anchor, which today drags only a `<point>` and the other objects it lists.
 - `a drag of an input in a graph`: a drag step for an input (a `<textInput>`, a `<booleanInput>`)
   drawn in a graph at its anchor.
+- `a drag of a button in a graph`: a drag step for an action's button (a `<callAction>`, a
+  `<triggerSet>`) drawn in a graph at its anchor.
+- `a step that opens a hint`: opening a `<hint>`, as a reader does, which its `open` reports and a
+  read-only document still allows.
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
   reads alike.
 - `a step for <matrixInput>`: entering a matrix input's entries.

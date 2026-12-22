@@ -478,6 +478,275 @@ expectedFailures:
             - "after step 3 (choose): shows"
 ```
 
+```yaml case
+name: a disabled action doesn't act by a click or by any trigger, and acts once enabled
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <booleanInput name="dis" prefill="true"/>
+    <booleanInput name="b"/>
+    <p name="pn">$n1 $n2 $n3 $n4 $n5</p>
+    <setup><number name="n1">0</number><number name="n2">0</number><number name="n3">0</number><number name="n4">0</number><number name="n5">0</number></setup>
+    <updateValue name="uv1" target="$n1" newValue="$n1+1" disabled="$dis"/>
+    <updateValue target="$n2" newValue="$n2+1" triggerWhen="$b" disabled="$dis"/>
+    <updateValue target="$n3" newValue="$n3+1" triggerWhenObjectsClicked="$P" disabled="$dis"/>
+    <updateValue target="$n4" newValue="$n4+1" triggerWith="$b" disabled="$dis"/>
+    <updateValue target="$n5" newValue="$n5+1" triggerWith="$uv1"/>
+expect: { showsOf: [ { name: pn, shows: "0 0 0 0 0" } ] }
+steps:
+    - { do: click, name: uv1, expect: { showsOf: [ { name: pn, shows: "0 0 0 0 0" } ] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [ { name: pn, shows: "0 0 0 0 0" } ] } }
+    - { do: click, name: P, expect: { showsOf: [ { name: pn, shows: "0 0 0 0 0" } ] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [ { name: pn, shows: "0 0 0 0 0" } ] } }
+    - { do: setBoolean, name: dis, value: false, expect: { showsOf: [ { name: pn, shows: "0 0 0 0 0" } ] } }
+    - { do: click, name: uv1, expect: { showsOf: [ { name: pn, shows: "1 0 0 0 1" } ] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [ { name: pn, shows: "1 1 0 1 1" } ] } }
+    - { do: click, name: P, expect: { showsOf: [ { name: pn, shows: "1 1 1 1 1" } ] } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled is an unsupported attribute on an updateValue: each acts while it should be disabled"
+        fails:
+            - "after the load: unexpected error cells-unsupported-attribute"
+            - "after step 1 (click): pn shows"
+            - "after step 1 (click): unexpected error cells-unsupported-attribute"
+            - "after step 2 (setBoolean): pn shows"
+            - "after step 2 (setBoolean): unexpected error cells-unsupported-attribute"
+            - "after step 3 (click): pn shows"
+            - "after step 3 (click): unexpected error cells-unsupported-attribute"
+            - "after step 4 (setBoolean): pn shows"
+            - "after step 4 (setBoolean): unexpected error cells-unsupported-attribute"
+            - "after step 5 (setBoolean): pn shows"
+            - "after step 5 (setBoolean): unexpected error cells-unsupported-attribute"
+            - "after step 6 (click): pn shows"
+            - "after step 6 (click): unexpected error cells-unsupported-attribute"
+            - "after step 7 (setBoolean): pn shows"
+            - "after step 7 (setBoolean): unexpected error cells-unsupported-attribute"
+            - "after step 8 (click): pn shows"
+            - "after step 8 (click): unexpected error cells-unsupported-attribute"
+```
+
+```yaml case
+name: triggerWith naming two actions fires after each
+doenetML: <p name="p"><number name="n">1</number> <number name="k">1</number> <number name="m">1</number></p><updateValue name="a" target="$n" newValue="$n+1"/><updateValue name="b" target="$k" newValue="$k+1"/><updateValue target="$m" newValue="$m+10" triggerWith="$a $b"/>
+expect: { showsOf: [ { name: p, shows: "1 1 1" } ] }
+steps:
+    - { do: click, name: a, expect: { showsOf: [ { name: p, shows: "2 1 11" } ] } }
+    - { do: click, name: b, expect: { showsOf: [ { name: p, shows: "2 2 21" } ] } }
+```
+
+```yaml case
+principle: SAVING-2.1
+name: triggerWhen true at a reload doesn't fire, and its next change from false to true does
+doenetML: <booleanInput name="b"/><number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1"/><updateValue target="$n" newValue="$n+10" triggerWhen="$b"/>
+expect: { shows: "[false]1" }
+steps:
+    - { do: click, name: uv, expect: { shows: "[false]2" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true]12" } }
+    - { do: reload, expect: { shows: "[true]12" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false]12" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true]22" } }
+```
+
+```yaml case
+name: a callAction's and a triggerSet's triggerWhen fire on each change to true, as a point is dragged in and out of a quadrant, and what is chained to the callAction follows it
+doenetML: |
+    <graph><point name="P">(-1,2)</point></graph>
+    <p name="v"><number name="n">0</number> <math name="x">x</math> <number name="k">0</number></p>
+    <setup><updateValue name="uv" target="$n" newValue="$n+1"/></setup>
+    <callAction name="ca" target="$uv" actionName="updateValue" triggerWhen="$P.x > 0 and $P.y > 0"/>
+    <updateValue target="$k" newValue="$k+1" triggerWith="$ca"/>
+    <triggerSet triggerWhen="$P.x > 0 and $P.y > 0"><updateValue target="$x" newValue="3$x" simplify/></triggerSet>
+expect:
+    showsOf:
+        - { name: v, shows: "0 x 0" }
+steps:
+    - { do: drag, name: P, to: [3, -4], expect: { showsOf: [{ name: v, shows: "0 x 0" }] } }
+    - { do: drag, name: P, to: [1, 7], expect: { showsOf: [{ name: v, shows: "1 3 x 1" }] } }
+    - { do: drag, name: P, to: [5, 9], expect: { showsOf: [{ name: v, shows: "1 3 x 1" }] } }
+    - { do: drag, name: P, to: [-3, 4], expect: { showsOf: [{ name: v, shows: "1 3 x 1" }] } }
+    - { do: drag, name: P, to: [4, 2], expect: { showsOf: [{ name: v, shows: "2 9 x 2" }] } }
+```
+
+```yaml case
+name: a click on a point fires a callAction and a triggerSet that name it, and a drag of it doesn't
+doenetML: |
+    <graph><point name="P">(-1,2)</point></graph>
+    <p name="v"><number name="n">0</number> <math name="y">y</math></p>
+    <setup><updateValue name="uv" target="$n" newValue="$n+1"/></setup>
+    <callAction target="$uv" actionName="updateValue" triggerWhenObjectsClicked="$P"/>
+    <triggerSet triggerWhenObjectsClicked="$P"><updateValue target="$y" newValue="4$y" simplify/></triggerSet>
+expect:
+    showsOf:
+        - { name: v, shows: "0 y" }
+steps:
+    - do: drag
+      name: P
+      to: [3, -4]
+      expect:
+          showsOf:
+              - { name: v, shows: "0 y" }
+    - do: click
+      name: P
+      expect:
+          showsOf:
+              - { name: v, shows: "1 4 y" }
+    - do: drag
+      name: P
+      to: [5, 9]
+      expect:
+          showsOf:
+              - { name: v, shows: "1 4 y" }
+    - do: click
+      name: P
+      expect:
+          showsOf:
+              - { name: v, shows: "2 16 y" }
+```
+
+```yaml case
+name: a click on a point in an iteration of a repeat fires that iteration's callAction only
+doenetML: |
+    <repeat name="r" for="1 2">
+      <graph><point name="P">(-1,2)</point></graph>
+      <number name="n">0</number>
+      <updateValue name="uv" target="$n" newValue="$n+1"/>
+      <callAction target="$uv" actionName="updateValue" triggerWhenObjectsClicked="$P"/>
+    </repeat>
+expect: { shows: "[graph: point] 0 [graph: point] 0" }
+steps:
+    - { do: click, name: "r[1].P", expect: { shows: "[graph: point] 1 [graph: point] 0" } }
+    - { do: click, name: "r[2].P", expect: { shows: "[graph: point] 1 [graph: point] 1" } }
+    - { do: click, name: "r[2].P", expect: { shows: "[graph: point] 1 [graph: point] 2" } }
+```
+
+```yaml case
+name: a disabled callAction acts by no click or trigger, nor does what is chained to it, until enabled
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <booleanInput name="dis" prefill="true"/>
+    <booleanInput name="b"/>
+    <p name="ns"><number name="n1">0</number> <number name="n2">0</number> <number name="n3">0</number> <number name="n4">0</number> <number name="n5">0</number></p>
+    <setup>
+      <updateValue name="uv1" target="$n1" newValue="$n1+1"/>
+      <updateValue name="uv2" target="$n2" newValue="$n2+1"/>
+      <updateValue name="uv3" target="$n3" newValue="$n3+1"/>
+      <updateValue name="uv4" target="$n4" newValue="$n4+1"/>
+    </setup>
+    <callAction name="ca" target="$uv1" actionName="updateValue" disabled="$dis"/>
+    <callAction target="$uv2" actionName="updateValue" triggerWhen="$b" disabled="$dis"/>
+    <callAction target="$uv3" actionName="updateValue" triggerWhenObjectsClicked="$P" disabled="$dis"/>
+    <callAction target="$uv4" actionName="updateValue" triggerWith="$b" disabled="$dis"/>
+    <updateValue target="$n5" newValue="$n5+1" triggerWith="$ca"/>
+expect:
+    showsOf:
+        - { name: ns, shows: "0 0 0 0 0" }
+steps:
+    - do: click
+      name: ca
+      expect:
+          showsOf:
+              - { name: ns, shows: "0 0 0 0 0" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf:
+              - { name: ns, shows: "0 0 0 0 0" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf:
+              - { name: ns, shows: "0 0 0 0 0" }
+    - do: click
+      name: P
+      expect:
+          showsOf:
+              - { name: ns, shows: "0 0 0 0 0" }
+    - do: setBoolean
+      name: dis
+      value: false
+      expect:
+          showsOf:
+              - { name: ns, shows: "0 0 0 0 0" }
+    - do: click
+      name: ca
+      expect:
+          showsOf:
+              - { name: ns, shows: "1 0 0 0 1" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf:
+              - { name: ns, shows: "1 1 0 1 1" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf:
+              - { name: ns, shows: "1 1 0 2 1" }
+    - do: click
+      name: P
+      expect:
+          showsOf:
+              - { name: ns, shows: "1 1 1 2 1" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled is an unsupported attribute on a callAction: an error box at each, and every trigger acts"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
+            - "after step 1 (click): ns shows"
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
+            - "after step 2 (setBoolean): ns shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
+            - "after step 3 (setBoolean): ns shows"
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
+            - "after step 4 (click): ns shows"
+            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
+            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
+            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
+            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
+            - "after step 5 (setBoolean): ns shows"
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
+            - "after step 6 (click): ns shows"
+            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
+            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
+            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
+            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
+            - "after step 7 (setBoolean): ns shows"
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
+            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
+            - "after step 8 (setBoolean): ns shows"
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
+            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
+            - "after step 9 (click): ns shows"
+            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
+            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
+            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
+            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
+```
+
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
 
 **Rule.** `newValue` is computed at the moment the action acts, from the values then, and written
@@ -639,6 +908,69 @@ expectedFailures:
             - 'no warning at "<updateValue name=\"uc\" target=\"$c\" newValue=\"false\"/>"'
             - 'no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
             - "after step 2 (click): shows"
+```
+
+```yaml case
+name: a property, and a property of a property, is a target, and the change passes back to its source
+doenetML: |
+    <line through="$P $Q" name="l"/>
+    <point name="P">(1,2)</point>
+    <point name="Q">(3,4)</point>
+    <updateValue name="uv0" target="$P.x" newValue="2$P.x"/>
+    <updateValue name="uv1" target="$l.point1.x" newValue="2$P.x"/>
+    <updateValue name="uv2" target="$l.points[1].x" newValue="2$P.x"/>
+    <updateValue name="uv3" target="$l.points[1]" newValue="(3,7)"/>
+expect: { references: [ { ref: $P, value: "(1,2)" }, { ref: $Q, value: "(3,4)" } ] }
+steps:
+    - { do: click, name: uv0, expect: { references: [ { ref: $P, value: "(2,2)" } ] } }
+    - { do: click, name: uv1, expect: { references: [ { ref: $P, value: "(4,2)" } ] } }
+    - { do: click, name: uv2, expect: { references: [ { ref: $P, value: "(8,2)" } ] } }
+    - { do: click, name: uv3, expect: { references: [ { ref: $P, value: "(3,7)" }, { ref: $Q, value: "(3,4)" } ] } }
+```
+
+```yaml case
+name: what reads the target follows the change, a repeat's length included
+doenetML: |
+    <number name="count">2</number>
+    <p name="p"><repeatForSequence length="$count" valueName="v"><number>$v^2</number></repeatForSequence></p>
+    <updateValue name="uv" target="$count" newValue="2$count"/>
+expect: { showsOf: [ { name: p, shows: "1, 4" } ] }
+steps:
+    - { do: click, name: uv, expect: { showsOf: [ { name: p, shows: "1, 4, 9, 16" } ] } }
+    - { do: click, name: uv, expect: { showsOf: [ { name: p, shows: "1, 4, 9, 16, 25, 36, 49, 64" } ] } }
+```
+
+```yaml case
+name: a target with no value, a paragraph, is a warning at load, and the click changes nothing
+doenetML: <p name="p">1</p><updateValue name="uv" target="$p" newValue="5"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect:
+    shows: "10"
+    diagnostics: [ { level: warning, marks: '<updateValue name="uv" target="$p" newValue="5"/>' } ]
+steps:
+    - do: click
+      name: uv
+      expect:
+          shows: "10"
+          diagnostics: [ { level: warning, marks: '<updateValue name="uv" target="$p" newValue="5"/>' } ]
+    - do: click
+      name: freeClick
+      expect:
+          showsOf: [ { name: free, shows: "1" } ]
+          diagnostics: [ { level: warning, marks: '<updateValue name="uv" target="$p" newValue="5"/>' } ]
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at load; the click gives a warning (w0044) that the paragraph has no value"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\"'
+    cells:
+        ref: "#4096"
+        reason: "the target is refused as having no value (cells-no-default-prop): the updateValue is an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<updateValue name=\"uv\"'
+            - "after the load: unexpected error cells-no-default-prop"
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ### ACTIONS-1.3: `newValue` is read as the target's type
@@ -962,6 +1294,230 @@ expectedFailures:
             - 'no warning at "<updateValue name=\"uv\" target=\"$b\" newValue=\"1\"/>"'
 ```
 
+```yaml case
+name: a boolean input, its value, and a boolean bound to one take newValue as a boolean
+doenetML: |
+    <booleanInput name="bi1" prefill="true"/> <booleanInput name="bi2" prefill="true"/> <booleanInput name="bi3" prefill="true"/> <boolean name="b">$bi3</boolean>
+    <updateValue name="u1" target="$bi1" newValue="false"/>
+    <updateValue name="u2" target="$bi2.value" newValue="false"/>
+    <updateValue name="u3" target="$b" newValue="false"/>
+expect: { shows: "[true] [true] [true] true" }
+steps:
+    - { do: click, name: u1, expect: { shows: "[false] [true] [true] true" } }
+    - { do: click, name: u2, expect: { shows: "[false] [false] [true] true" } }
+    - { do: click, name: u3, expect: { shows: "[false] [false] [false] false" } }
+```
+
+```yaml case
+principle: INTERACTION-1.8
+name: a text input's value and immediateValue, and a code editor, take newValue as a text; the immediateValue isn't entered
+doenetML: |
+    <textInput name="ti" prefill="hi"/> <textInput name="ti2" prefill="hi"/> <codeEditor name="ce" prefill="hi"/>
+    <updateValue name="u1" target="$ti.immediateValue" newValue="bye now"/>
+    <updateValue name="u2" target="$ti2.value" newValue="so long"/>
+    <updateValue name="u3" target="$ce" newValue="see you"/>
+expect:
+    references:
+        - { ref: $ti, value: hi }
+        - { ref: $ce, value: hi }
+steps:
+    - do: click
+      name: u1
+      expect:
+          references:
+              - { ref: $ti.immediateValue, value: bye now }
+              - { ref: $ti, value: hi }
+    - do: click
+      name: u2
+      expect:
+          references:
+              - { ref: $ti2, value: so long }
+    - do: click
+      name: u3
+      expect:
+          references:
+              - { ref: $ce, value: see you }
+expectedFailures:
+    cells:
+        ref: "#3592"
+        reason: "newValue isn't read as a text: each text target is emptied"
+        fails:
+            - "after step 1 (click): $ti.immediateValue is"
+            - "after step 1 (click): $ti is"
+            - "after step 2 (click): $ti2 is"
+            - "after step 3 (click): $ce is"
+```
+
+```yaml case
+principle: INHERITANCE-1.9
+name: a label, and a point's label, take newValue as a text
+doenetML: |
+    <label name="l">Hello</label> <point name="P"><label>A</label></point>
+    <updateValue name="u1" target="$l" newValue="Bye now"/>
+    <updateValue name="u2" target="$P.label" newValue="B c"/>
+expect:
+    references:
+        - { ref: $l, value: Hello }
+        - { ref: $P.label, value: A }
+steps:
+    - { do: click, name: u1, expect: { references: [ { ref: $l, value: Bye now } ] } }
+    - { do: click, name: u2, expect: { references: [ { ref: $P.label, value: B c } ] } }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "a label is no value an updateValue can write: each is emptied"
+        fails:
+            - "after step 1 (click): $l is"
+            - "after step 2 (click): $P.label is"
+```
+
+```yaml case
+name: math and number agree with each other, and a type's letter case doesn't matter
+doenetML: |
+    <number name="n">1</number> <math name="m">1</math> <text name="t">a</text>
+    <updateValue name="u1" target="$n" newValue="1+1" type="math"/>
+    <updateValue name="u2" target="$m" newValue="x+y" type="number"/>
+    <updateValue name="u3" target="$t" newValue="b c" type="Text"/>
+expect: { shows: "1 1 a" }
+steps:
+    - { do: click, name: u1, expect: { shows: "2 1 a" } }
+    - { do: click, name: u2, expect: { shows: "2 x + y a" } }
+    - { do: click, name: u3, expect: { shows: "2 x + y b c" } }
+expectedFailures:
+    cells:
+        ref: "#4099"
+        reason: "newValue is read as the written type number, not as the math target: the math becomes a blank"
+        fails:
+            - "after step 2 (click): shows"
+            - "after step 3 (click): shows"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a type that names no type is an error at type, and is ignored
+doenetML: <text name="t">a</text><updateValue name="uv" target="$t" newValue="f g" type="banana"/>
+expect:
+    shows: "a⟦⟧"
+    diagnostics: [ { level: error, marks: type="banana" } ]
+steps:
+    - do: click
+      name: uv
+      expect:
+          shows: "f g⟦⟧"
+          diagnostics: [ { level: error, marks: type="banana" } ]
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "the error shows no box"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+    cells:
+        ref: "#4099"
+        reason: "the type is unsupported: the whole updateValue is an error box (cells-unsupported)"
+        fails:
+            - 'after the load: no error at "type=\"banana\""'
+            - "after the load: unexpected error cells-unsupported"
+            - "after step 1 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: "true for a math target is refused: a warning at load, and nothing changes"
+doenetML: <math name="m">1</math> <point name="P">(1,2)</point><updateValue name="u1" target="$m" newValue=" TRUE "/><updateValue name="u2" target="$P.x" newValue="false"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect:
+    references: [ { ref: $m, value: 1 }, { ref: $P.x, value: 1 } ]
+    diagnostics:
+        - { level: warning, marks: '<updateValue name="u1" target="$m" newValue=" TRUE "/>' }
+        - { level: warning, marks: '<updateValue name="u2" target="$P.x" newValue="false"/>' }
+steps:
+    - do: click
+      name: u1
+      expect:
+          references: [ { ref: $m, value: 1 } ]
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="u1" target="$m" newValue=" TRUE "/>' }
+              - { level: warning, marks: '<updateValue name="u2" target="$P.x" newValue="false"/>' }
+    - do: click
+      name: u2
+      expect:
+          references: [ { ref: $P.x, value: 1 } ]
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="u1" target="$m" newValue=" TRUE "/>' }
+              - { level: warning, marks: '<updateValue name="u2" target="$P.x" newValue="false"/>' }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf: [ { name: free, shows: "1" } ]
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="u1" target="$m" newValue=" TRUE "/>' }
+              - { level: warning, marks: '<updateValue name="u2" target="$P.x" newValue="false"/>' }
+expectedFailures:
+    js:
+        ref: "#3190"
+        reason: "the update isn't refused: the math and the coordinate become blanks"
+        fails:
+            - "after step 1 (click): $m is"
+            - "after step 2 (click): $P.x is"
+    cells:
+        ref: "#3190"
+        reason: "no warning for the math target: the click silently changes nothing"
+        fails:
+            - 'no warning at "<updateValue name=\"u1\"'
+```
+
+```yaml case
+name: cases that all hold one type, and a select of one option, decide the type
+doenetML: |
+    <booleanInput name="bi" prefill="true"/>
+    <p name="pc"><conditionalContent name="cc"><case condition="$bi"><boolean name="b">false</boolean></case><else><boolean name="c">false</boolean></else></conditionalContent></p>
+    <p name="ps"><select name="s"><option><text name="t">a</text></option></select></p>
+    <updateValue name="u1" target="$cc" newValue="true"/>
+    <updateValue name="u2" target="$s" newValue="b c"/>
+expect:
+    showsOf:
+        - { name: pc, shows: "false" }
+        - { name: ps, shows: "a" }
+steps:
+    - { do: click, name: u1, expect: { showsOf: [ { name: pc, shows: "true" } ] } }
+    - { do: click, name: u2, expect: { showsOf: [ { name: ps, shows: "b c" } ] } }
+expectedFailures:
+    cells:
+        ref: "#4096"
+        reason: "a conditionalContent or a select as a target is refused as having no value (cells-no-default-prop): an error box"
+        fails:
+            - "after the load: unexpected error cells-no-default-prop"
+            - "after step 1 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: an item of a collect is read as the collect's componentType
+doenetML: |
+    <p name="p"><math name="m">1</math> <text name="t">a</text></p>
+    <collect name="cm" from="$p" componentType="math"/>
+    <collect name="ct" from="$p" componentType="text"/>
+    <updateValue name="u1" target="$cm[1]" newValue="x+1"/>
+    <updateValue name="u2" target="$ct[1]" newValue="b c"/>
+expect: { showsOf: [ { name: p, shows: "1 a" } ] }
+steps:
+    - { do: click, name: u1, expect: { showsOf: [ { name: p, shows: "x + 1 a" } ] } }
+    - { do: click, name: u2, expect: { showsOf: [ { name: p, shows: "x + 1 b c" } ] } }
+expectedFailures:
+    cells:
+        ref: "#4100"
+        reason: "the math item doesn't change, and the text item is emptied"
+        fails:
+            - "after step 1 (click): p shows"
+            - "after step 2 (click): p shows"
+```
+
+```yaml case
+name: an empty newValue empties a text target
+doenetML: <text name="t">something</text><updateValue name="uv" target="$t" newValue=""/>
+expect: { shows: "something" }
+steps:
+    - { do: click, name: uv, expect: { shows: "" } }
+```
+
 ### ACTIONS-1.4: a list target is set as a whole
 
 **Rule.** A list named as a target is one target, set as a whole: `newValue` is read as a list of
@@ -1252,6 +1808,655 @@ expectedFailures:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$s\"'
 ```
 
+```yaml case
+principle: LISTS-2.3
+name: an index read from a value reaches one entry, or one iteration
+doenetML: |
+    <setup><sequence name="s" from="1" to="3"/><number name="i">2</number></setup>
+    <p name="pl"><list name="l">5 6 7</list></p>
+    <p name="pr"><repeat name="r" for="1 2" valueName="v"><boolean name="b">false</boolean></repeat></p>
+    <updateValue name="uv" target="$l[$s[2]]" newValue="9"/>
+    <updateValue name="uv2" target="$r[$i].b" newValue="true"/>
+expect:
+    showsOf:
+        - { name: pl, shows: "5, 6, 7" }
+        - { name: pr, shows: "false, false" }
+steps:
+    - { do: click, name: uv, expect: { showsOf: [ { name: pl, shows: "5, 9, 7" } ] } }
+    - { do: click, name: uv2, expect: { showsOf: [ { name: pr, shows: "false, true" } ] } }
+expectedFailures:
+    cells:
+        ref: "#4097"
+        reason: "an entry of a list is refused as a target, with a warning (w0223)"
+        fails:
+            - "after step 1 (click): pl shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+```
+
+```yaml case
+name: an entry of a sequence takes no write, a warning at load
+doenetML: <sequence name="s" from="1" to="3"/> <updateValue name="uv" target="$s[2]" newValue="7"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect:
+    shows: "1, 2, 3 0"
+    diagnostics: [ { level: warning, marks: '<updateValue name="uv" target="$s[2]" newValue="7"/>' } ]
+steps:
+    - do: click
+      name: uv
+      expect:
+          shows: "1, 2, 3 0"
+          diagnostics: [ { level: warning, marks: '<updateValue name="uv" target="$s[2]" newValue="7"/>' } ]
+    - do: click
+      name: freeClick
+      expect:
+          showsOf: [ { name: free, shows: "1" } ]
+          diagnostics: [ { level: warning, marks: '<updateValue name="uv" target="$s[2]" newValue="7"/>' } ]
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning: the click silently changes nothing"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uv\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uv\"'
+    cells:
+        ref: "#3178"
+        reason: "the warning comes only on the click"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\"'
+```
+
+```yaml case
+principle: LISTS-1.3
+name: an entry of a point's coordinates is one target
+doenetML: <point name="P">(1,2)</point><updateValue name="uv" target="$P.xs[2]" newValue="9"/>
+expect: { references: [ { ref: $P, value: "(1,2)" } ] }
+steps:
+    - { do: click, name: uv, expect: { references: [ { ref: $P, value: "(1,9)" } ] } }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point has no xs property: $P.xs[2] is an error, and the click changes nothing"
+        fails:
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
+            - "after step 1 (click): $P is"
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+```
+
+```yaml case
+name: a math list set to blank entries keeps them, through a reload
+doenetML: <list name="ml">() 3 () x+1</list><updateValue name="uvOne" target="$ml[1]" newValue="5"/><updateValue name="uvReset" target="$ml" newValue="() () () ()"/><updateValue name="uvOneBlank" target="$ml" newValue="()"/>
+expect: { shows: "＿, 3, ＿, x + 1" }
+steps:
+    - { do: click, name: uvOne, expect: { shows: "5, 3, ＿, x + 1" } }
+    - { do: click, name: uvReset, expect: { shows: "＿, ＿, ＿, ＿" } }
+    - { do: click, name: uvOneBlank, expect: { shows: "＿" } }
+    - { do: reload, expect: { shows: "＿" } }
+expectedFailures:
+    cells:
+        ref: "#3988, #4097"
+        reason: "a newValue of empty tuples is refused at load, those updateValues are error boxes; and the entry is refused, with a warning (w0223)"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported"
+            - "after step 1 (click): shows"
+            - "after step 1 (click): unexpected error cells-unsupported"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvOne\"'
+            - "after step 2 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: newValue is split at commas and at spaces, as the list's own content is, and a reload keeps what was set
+doenetML: |
+    <list name="l" type="number">5 6</list>
+    <updateValue name="one" target="$l" newValue="1"/>
+    <updateValue name="comma" target="$l" newValue="1,2"/>
+    <updateValue name="space" target="$l" newValue="1 3"/>
+    <updateValue name="addComma" target="$l" newValue="$l, 3"/>
+    <updateValue name="addSpace" target="$l" newValue="$l 4"/>
+expect: { shows: "5, 6" }
+steps:
+    - { do: click, name: addComma, expect: { shows: "5, 6, 3" } }
+    - { do: click, name: one, expect: { shows: "1" } }
+    - { do: click, name: comma, expect: { shows: "1, 2" } }
+    - { do: click, name: space, expect: { shows: "1, 3" } }
+    - { do: click, name: addComma, expect: { shows: "1, 3, 3" } }
+    - { do: click, name: addSpace, expect: { shows: "1, 3, 3, 4" } }
+    - { do: reload, expect: { shows: "1, 3, 3, 4" } }
+    - { do: click, name: addSpace, expect: { shows: "1, 3, 3, 4, 4" } }
+    - { do: click, name: one, expect: { shows: "1" } }
+    - { do: reload, expect: { shows: "1" } }
+expectedFailures:
+    cells:
+        ref: "#4105"
+        reason: "$l, 3 is read as one math for the list's first entries: NaN, 3"
+        fails:
+            - "after step 1 (click): shows"
+            - "after step 5 (click): shows"
+            - "after step 6 (click): shows"
+            - "after step 7 (reload): shows"
+            - "after step 8 (click): shows"
+```
+
+```yaml case
+name: entries from a mix of literal pieces and references, or from components written in it, take a value of the same count through each, and refuse another
+doenetML: |
+    <math name="a">1</math>
+    <list name="mix">1 $a</list>
+    <list name="written"><math name="c">1</math><math>2</math></list>
+    <updateValue name="mixSame" target="$mix" newValue="5, z"/>
+    <updateValue name="mixFewer" target="$mix" newValue="5"/>
+    <updateValue name="writtenSame" target="$written" newValue="8 9"/>
+    <updateValue name="writtenMore" target="$written" newValue="8 9 10"/>
+expect: { shows: "1 1, 1 1, 2" }
+steps:
+    - { do: click, name: mixSame, expect: { shows: "z 5, z 1, 2" } }
+    - { do: click, name: writtenSame, expect: { shows: "z 5, z 8, 9" } }
+    - do: click
+      name: mixFewer
+      expect:
+          shows: "z 5, z 8, 9"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="mixFewer" target="$mix" newValue="5"/>', quotes: [$mix], code: doenet-w0223 }
+    - do: click
+      name: writtenMore
+      expect:
+          shows: "z 5, z 8, 9"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="mixFewer" target="$mix" newValue="5"/>', quotes: [$mix], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="writtenMore" target="$written" newValue="8 9 10"/>', quotes: [$written], code: doenet-w0223 }
+    - do: reload
+      expect:
+          shows: "z 5, z 8, 9"
+expectedFailures:
+    cells:
+        ref: "#4106"
+        reason: "a list of components written in it can never take a change (a warning at load), a mix refuses the same count, and neither refusal quotes the target"
+        fails:
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixSame\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixSame\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
+            - "after step 3 (click): shows"
+            - 'after step 3 (click): no warning at "<updateValue name=\"mixFewer\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixSame\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixFewer\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
+            - "after step 4 (click): shows"
+            - 'after step 4 (click): no warning at "<updateValue name=\"mixFewer\"'
+            - 'after step 4 (click): no warning at "<updateValue name=\"writtenMore\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixSame\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixFewer\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenMore\"'
+            - "after step 5 (reload): shows"
+            - 'after step 5 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
+```
+
+```yaml case
+name: a list of a point's coordinates takes the same count, written to the point, and refuses another
+doenetML: |
+    <graph><point name="P">(6,7)</point></graph>
+    <list name="xs">$P.xs</list>
+    <updateValue name="xsSame" target="$xs" newValue="3 4"/>
+    <updateValue name="xsMore" target="$xs" newValue="3 4 5"/>
+expect:
+    shows: "[graph: point] 6, 7"
+    renders:
+        P: { coords: [6, 7] }
+steps:
+    - do: click
+      name: xsSame
+      expect:
+          shows: "[graph: point] 3, 4"
+          renders:
+              P: { coords: [3, 4] }
+    - do: click
+      name: xsMore
+      expect:
+          shows: "[graph: point] 3, 4"
+          renders:
+              P: { coords: [3, 4] }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="xsMore" target="$xs" newValue="3 4 5"/>', quotes: [$xs], code: doenet-w0223 }
+expectedFailures:
+    cells:
+        ref: "#2989, #4106"
+        reason: "$P.xs is no property: the list is a blank with an error box, and its target can never take a change"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
+            - "after step 1 (click): shows"
+            - "after step 1 (click): renders P: coords"
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
+            - "after step 2 (click): shows"
+            - "after step 2 (click): renders P: coords"
+            - 'after step 2 (click): no warning at "<updateValue name=\"xsMore\"'
+            - 'after step 2 (click): unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"xsMore\"'
+```
+
+```yaml case
+name: an extend of a list passes the write to the list, and a reload keeps it
+doenetML: <list name="ml" type="math">1 2</list> | <list name="ext" extend="$ml"/><updateValue name="uv" target="$ext" newValue="3 4 5"/>
+expect: { shows: "1, 2 | 1, 2" }
+steps:
+    - { do: click, name: uv, expect: { shows: "3, 4, 5 | 3, 4, 5" } }
+    - { do: reload, expect: { shows: "3, 4, 5 | 3, 4, 5" } }
+expectedFailures:
+    cells:
+        ref: "#4106"
+        reason: "the extend can never take a change: a warning at load, and nothing is written"
+        fails:
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+```
+
+```yaml case
+name: a sequence, a collect, a shuffle, a fixed list, a list of a sequence and a list of a fixed list take no write
+doenetML: |
+    <p name="v"><sequence name="s" length="2"/> | <group name="g"><math>1</math><math>2</math></group><collect name="c" componentType="math" from="$g"/> | <shuffle name="sh">5</shuffle> | <list name="f" type="math" fixed>3 4</list> | <list name="ls">$s</list> | <list name="inner" type="number" fixed>1 2</list><list name="outer" type="number">$inner</list></p>
+    <updateValue name="us" target="$s" newValue="7 8"/>
+    <updateValue name="uc" target="$c" newValue="7 8"/>
+    <updateValue name="ush" target="$sh" newValue="7"/>
+    <updateValue name="uf" target="$f" newValue="7 8"/>
+    <updateValue name="uls" target="$ls" newValue="7 8 9"/>
+    <updateValue name="uo" target="$outer" newValue="8 9"/>
+    <number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect:
+    showsOf:
+        - { name: v, shows: "1, 2 | 12 1, 2 | 5 | 3, 4 | 1, 2 | 1, 2 1, 2" }
+    diagnostics:
+        - { level: warning, marks: '<updateValue name="us" target="$s" newValue="7 8"/>', code: doenet-w0223 }
+        - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="7 8"/>', code: doenet-w0223 }
+        - { level: warning, marks: '<updateValue name="ush" target="$sh" newValue="7"/>', code: doenet-w0223 }
+        - { level: warning, marks: '<updateValue name="uf" target="$f" newValue="7 8"/>', code: doenet-w0223 }
+        - { level: warning, marks: '<updateValue name="uls" target="$ls" newValue="7 8 9"/>', code: doenet-w0223 }
+        - { level: warning, marks: '<updateValue name="uo" target="$outer" newValue="8 9"/>', code: doenet-w0223 }
+steps:
+    - do: click
+      name: us
+      expect:
+          showsOf:
+              - { name: v, shows: "1, 2 | 12 1, 2 | 5 | 3, 4 | 1, 2 | 1, 2 1, 2" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="us" target="$s" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ush" target="$sh" newValue="7"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uf" target="$f" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uls" target="$ls" newValue="7 8 9"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uo" target="$outer" newValue="8 9"/>', code: doenet-w0223 }
+    - do: click
+      name: uc
+      expect:
+          showsOf:
+              - { name: v, shows: "1, 2 | 12 1, 2 | 5 | 3, 4 | 1, 2 | 1, 2 1, 2" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="us" target="$s" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ush" target="$sh" newValue="7"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uf" target="$f" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uls" target="$ls" newValue="7 8 9"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uo" target="$outer" newValue="8 9"/>', code: doenet-w0223 }
+    - do: click
+      name: ush
+      expect:
+          showsOf:
+              - { name: v, shows: "1, 2 | 12 1, 2 | 5 | 3, 4 | 1, 2 | 1, 2 1, 2" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="us" target="$s" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ush" target="$sh" newValue="7"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uf" target="$f" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uls" target="$ls" newValue="7 8 9"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uo" target="$outer" newValue="8 9"/>', code: doenet-w0223 }
+    - do: click
+      name: uf
+      expect:
+          showsOf:
+              - { name: v, shows: "1, 2 | 12 1, 2 | 5 | 3, 4 | 1, 2 | 1, 2 1, 2" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="us" target="$s" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ush" target="$sh" newValue="7"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uf" target="$f" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uls" target="$ls" newValue="7 8 9"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uo" target="$outer" newValue="8 9"/>', code: doenet-w0223 }
+    - do: click
+      name: uls
+      expect:
+          showsOf:
+              - { name: v, shows: "1, 2 | 12 1, 2 | 5 | 3, 4 | 1, 2 | 1, 2 1, 2" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="us" target="$s" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ush" target="$sh" newValue="7"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uf" target="$f" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uls" target="$ls" newValue="7 8 9"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uo" target="$outer" newValue="8 9"/>', code: doenet-w0223 }
+    - do: click
+      name: uo
+      expect:
+          showsOf:
+              - { name: v, shows: "1, 2 | 12 1, 2 | 5 | 3, 4 | 1, 2 | 1, 2 1, 2" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="us" target="$s" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ush" target="$sh" newValue="7"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uf" target="$f" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uls" target="$ls" newValue="7 8 9"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uo" target="$outer" newValue="8 9"/>', code: doenet-w0223 }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="us" target="$s" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ush" target="$sh" newValue="7"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uf" target="$f" newValue="7 8"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uls" target="$ls" newValue="7 8 9"/>', code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="uo" target="$outer" newValue="8 9"/>', code: doenet-w0223 }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "each warning comes only when its updateValue is clicked"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"us\"'
+            - 'after the load: no warning at "<updateValue name=\"uc\"'
+            - 'after the load: no warning at "<updateValue name=\"ush\"'
+            - 'after the load: no warning at "<updateValue name=\"uf\"'
+            - 'after the load: no warning at "<updateValue name=\"uls\"'
+            - 'after the load: no warning at "<updateValue name=\"uo\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uc\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"ush\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uf\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uls\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uo\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"ush\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uf\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uls\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uo\"'
+            - 'after step 3 (click): no warning at "<updateValue name=\"uf\"'
+            - 'after step 3 (click): no warning at "<updateValue name=\"uls\"'
+            - 'after step 3 (click): no warning at "<updateValue name=\"uo\"'
+            - 'after step 4 (click): no warning at "<updateValue name=\"uls\"'
+            - 'after step 4 (click): no warning at "<updateValue name=\"uo\"'
+            - 'after step 5 (click): no warning at "<updateValue name=\"uo\"'
+    cells:
+        ref: "#4108"
+        reason: "a collect target is an error (no default prop), and a shuffle, a fixed list and a list of a fixed list get no warning"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uc\"'
+            - 'after the load: no warning at "<updateValue name=\"ush\"'
+            - 'after the load: no warning at "<updateValue name=\"uf\"'
+            - 'after the load: no warning at "<updateValue name=\"uo\"'
+            - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"uc\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uc\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"ush\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uf\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uo\"'
+            - 'after step 1 (click): unexpected error cells-no-default-prop at "<updateValue name=\"uc\"'
+            - "after step 2 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: past a maxNumber the DoenetML writes, a write is refused with a warning, and a shorter one is taken
+doenetML: <list name="m" type="number" maxNumber="2">5 6</list><updateValue name="three" target="$m" newValue="7 8 9"/><updateValue name="one" target="$m" newValue="7"/>
+expect: { shows: "5, 6" }
+steps:
+    - do: click
+      name: three
+      expect:
+          shows: "5, 6"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="three" target="$m" newValue="7 8 9"/>', quotes: [$m], code: doenet-w0223 }
+    - do: click
+      name: one
+      expect:
+          shows: "7"
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="three" target="$m" newValue="7 8 9"/>', quotes: [$m], code: doenet-w0223 }
+expectedFailures:
+    cells:
+        ref: "#4101, #4109"
+        reason: "the warning doesn't quote $m, and a reload brings back the list's first written entry, 5, not 7"
+        fails:
+            - 'after step 1 (click): no warning at "<updateValue name=\"three\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"three\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"three\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"three\"'
+            - "after a save and reload: <document>"
+```
+
+```yaml case
+principle: INTERACTION-1.7
+name: an entry from a fixed component, a sequence or a point fixed in place refuses the whole write, from an input too; one from a sequence written fixed="false", or from a math fixed in place, takes it
+doenetML: |
+    <p name="v"><math name="a">1</math> <math name="b" fixed>2</math> <sequence name="s" from="5" to="5"/> <sequence name="sw" from="5" to="5" fixed="false"/> <math name="cc" fixLocation>3</math></p>
+    <graph><point name="P">(1,2)</point><point name="Q" fixLocation>(3,4)</point></graph>
+    <list name="lb">$a $b</list>
+    <list name="ls">$a $s</list>
+    <list name="lit">1 $b</list>
+    <list name="pl" type="point">$P $Q</list>
+    <list name="lsw">$a $sw</list>
+    <list name="lc">$a $cc</list>
+    <mathInput list name="mib" bindValueTo="$lb"/>
+    <updateValue name="ub" target="$lb" newValue="8 9"/>
+    <updateValue name="us" target="$ls" newValue="8 9"/>
+    <updateValue name="ulit" target="$lit" newValue="8 9"/>
+    <updateValue name="upl" target="$pl" newValue="(8, 8) (9, 9)"/>
+    <updateValue name="usw" target="$lsw" newValue="8 9"/>
+    <updateValue name="ulc" target="$lc" newValue="6 7"/>
+expect:
+    showsOf:
+        - { name: v, shows: "1 2 5 5 3" }
+    renders:
+        P: { coords: [1, 2] }
+        Q: { coords: [3, 4] }
+steps:
+    - do: click
+      name: ub
+      expect:
+          showsOf:
+              - { name: v, shows: "1 2 5 5 3" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="ub" target="$lb" newValue="8 9"/>', quotes: [$lb], code: doenet-w0223 }
+    - do: click
+      name: us
+      expect:
+          showsOf:
+              - { name: v, shows: "1 2 5 5 3" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="ub" target="$lb" newValue="8 9"/>', quotes: [$lb], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="us" target="$ls" newValue="8 9"/>', quotes: [$ls], code: doenet-w0223 }
+    - do: click
+      name: ulit
+      expect:
+          showsOf:
+              - { name: v, shows: "1 2 5 5 3" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="ub" target="$lb" newValue="8 9"/>', quotes: [$lb], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="us" target="$ls" newValue="8 9"/>', quotes: [$ls], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ulit" target="$lit" newValue="8 9"/>', quotes: [$lit], code: doenet-w0223 }
+    - do: click
+      name: upl
+      expect:
+          renders:
+              P: { coords: [1, 2] }
+              Q: { coords: [3, 4] }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="ub" target="$lb" newValue="8 9"/>', quotes: [$lb], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="us" target="$ls" newValue="8 9"/>', quotes: [$ls], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ulit" target="$lit" newValue="8 9"/>', quotes: [$lit], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="upl" target="$pl" newValue="(8, 8) (9, 9)"/>', quotes: [$pl], code: doenet-w0223 }
+    - do: typeMath
+      name: mib
+      value: "11, 12"
+      expect:
+          showsOf:
+              - { name: v, shows: "1 2 5 5 3" }
+              - { name: mib, shows: "[1, 2]" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="ub" target="$lb" newValue="8 9"/>', quotes: [$lb], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="us" target="$ls" newValue="8 9"/>', quotes: [$ls], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ulit" target="$lit" newValue="8 9"/>', quotes: [$lit], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="upl" target="$pl" newValue="(8, 8) (9, 9)"/>', quotes: [$pl], code: doenet-w0223 }
+    - do: click
+      name: usw
+      expect:
+          showsOf:
+              - { name: v, shows: "8 2 5 9 3" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="ub" target="$lb" newValue="8 9"/>', quotes: [$lb], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="us" target="$ls" newValue="8 9"/>', quotes: [$ls], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ulit" target="$lit" newValue="8 9"/>', quotes: [$lit], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="upl" target="$pl" newValue="(8, 8) (9, 9)"/>', quotes: [$pl], code: doenet-w0223 }
+    - do: click
+      name: ulc
+      expect:
+          showsOf:
+              - { name: v, shows: "6 2 5 9 7" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="ub" target="$lb" newValue="8 9"/>', quotes: [$lb], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="us" target="$ls" newValue="8 9"/>', quotes: [$ls], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="ulit" target="$lit" newValue="8 9"/>', quotes: [$lit], code: doenet-w0223 }
+              - { level: warning, marks: '<updateValue name="upl" target="$pl" newValue="(8, 8) (9, 9)"/>', quotes: [$pl], code: doenet-w0223 }
+expectedFailures:
+    cells:
+        ref: "#4106"
+        reason: "every list of references can never take a change (warnings at load, none quoting the target), so nothing is written, and a list of points as a target is an arity error"
+        fails:
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"ub\"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"usw\"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"ulc\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"ub\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ub\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
+            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"usw\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ulc\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"ub\"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"us\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ub\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
+            - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"usw\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ulc\"'
+            - 'after step 3 (click): no warning at "<updateValue name=\"ub\"'
+            - 'after step 3 (click): no warning at "<updateValue name=\"us\"'
+            - 'after step 3 (click): no warning at "<updateValue name=\"ulit\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ub\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ulit\"'
+            - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"usw\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ulc\"'
+            - "after step 4 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: each type of list reads newValue as a list of its entries, kept through a reload
+doenetML: |
+    <p name="v"><list name="ml" type="math"/> | <list name="tl" type="text"/> | <list name="bl" type="boolean"/> | <list name="pl" type="point"/></p>
+    <p name="c">$tl.numItems $pl.numItems</p>
+    <updateValue name="uml" target="$ml" newValue="x+1, y"/>
+    <updateValue name="utl" target="$tl" newValue="hello, there friend"/>
+    <updateValue name="ubl" target="$bl" newValue="true false true"/>
+    <updateValue name="upl" target="$pl" newValue="(1,2) (3,4)"/>
+expect:
+    showsOf:
+        - { name: v, shows: "| | |" }
+steps:
+    - { do: click, name: uml, expect: {} }
+    - { do: click, name: utl, expect: {} }
+    - { do: click, name: ubl, expect: {} }
+    - do: click
+      name: upl
+      expect:
+          showsOf:
+              - { name: v, shows: "x + 1, y | hello, there friend | true, false, true | (1, 2), (3, 4)" }
+              - { name: c, shows: "2 2" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: v, shows: "x + 1, y | hello, there friend | true, false, true | (1, 2), (3, 4)" }
+              - { name: c, shows: "2 2" }
+expectedFailures:
+    cells:
+        ref: "#4107"
+        reason: "a text list can never take a change (a warning at load), and a boolean list refuses three entries"
+        fails:
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"utl\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"utl\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"utl\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"utl\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ubl\"'
+            - "after step 4 (click): v shows"
+            - "after step 4 (click): c shows"
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"utl\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ubl\"'
+            - "after step 5 (reload): v shows"
+            - "after step 5 (reload): c shows"
+            - 'after step 5 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"utl\"'
+```
+
+```yaml case
+principle: INTERACTION-1.7
+name: a list input bound to a list shows what an updateValue sets it to, and what is typed in it is appended to
+doenetML: <list name="l" type="number"/><mathInput list name="mi" bindValueTo="$l"/><updateValue name="set" target="$l" newValue="1 2 3"/><updateValue name="add" target="$l" newValue="$l 4"/>
+expect: { shows: "[]" }
+steps:
+    - { do: click, name: set, expect: { shows: "1, 2, 3 [1, 2, 3]" } }
+    - { do: typeMath, name: mi, value: "5, 6", expect: { shows: "5, 6 [5, 6]" } }
+    - { do: click, name: add, expect: { shows: "5, 6, 4 [5, 6, 4]" } }
+```
+
+```yaml case
+principle: LISTS-2.3
+name: a property after an entry of a list is a target, and after the whole list names nothing
+doenetML: <list name="pts" type="point">(1,2) (3,4)</list><updateValue name="ux" target="$pts[2].x" newValue="7"/><updateValue name="ub" target="$pts.x" newValue="7"/>
+expect:
+    shows: "(1, 2), (3, 4) ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $pts.x, quotes: [$pts.x], code: doenet-w0200 }
+steps:
+    - do: click
+      name: ux
+      expect:
+          shows: "(1, 2), (7, 4) ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $pts.x, quotes: [$pts.x], code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the error at $pts.x draws no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+    cells:
+        ref: "#3045"
+        reason: "the error (cells-unknown-prop) doesn't quote $pts.x"
+        fails:
+            - 'after the load: no error at "$pts.x"'
+            - 'after the load: unexpected error cells-unknown-prop at "$pts.x"'
+            - 'after step 1 (click): no error at "$pts.x"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$pts.x"'
+```
+
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares
 
 **Rule.** A `<callAction target="$x" actionName="…">` runs the named action of `x`, as clicking
@@ -1520,6 +2725,26 @@ expectedFailures:
             - 'after step 3 (click): unexpected error doenet-w0104 at "$t"'
 ```
 
+```yaml case
+name: a callAction submits an answer as its check-work button does
+doenetML: <answer name="ans">x</answer><callAction name="sub" target="$ans" actionName="submitAnswer"/><p name="c">$ans.creditAchieved</p>
+expect:
+    showsOf:
+        - { name: c, shows: "0" }
+steps:
+    - do: typeMath
+      name: ans
+      value: x
+      expect:
+          showsOf:
+              - { name: c, shows: "0" }
+    - do: click
+      name: sub
+      expect:
+          showsOf:
+              - { name: c, shows: "1" }
+```
+
 ### ACTIONS-1.6: an action's target names one component
 
 **Rule.** `target` names one component to change. A wrapper of one component stands for it, at
@@ -1624,6 +2849,110 @@ steps:
       expect: { shows: "8, 3" }
 ```
 
+```yaml case
+principle: LISTS-2.4
+name: a group of one holding an input or a group of one, a pick of one and a shown case of one stand for their component
+doenetML: |
+    <p name="p1"><group name="g"><mathInput name="a" prefill="1"/></group></p>
+    <p name="p2"><group name="g3"><group><number name="k">1</number></group></group></p>
+    <p name="p3"><select name="s"><option><number name="sn">1</number></option></select></p>
+    <booleanInput name="b" prefill="true"/>
+    <p name="p4"><conditionalContent name="cc"><case condition="$b"><number name="cm">2</number></case></conditionalContent></p>
+    <updateValue name="uv1" target="$g" newValue="7"/>
+    <updateValue name="uv2" target="$g3" newValue="9"/>
+    <updateValue name="uv3" target="$s" newValue="6"/>
+    <updateValue name="uv4" target="$cc" newValue="5"/>
+expect:
+    showsOf:
+        - { name: p1, shows: "[1]" }
+        - { name: p2, shows: "1" }
+        - { name: p3, shows: "1" }
+        - { name: p4, shows: "2" }
+steps:
+    - { do: click, name: uv1, expect: { showsOf: [ { name: p1, shows: "[7]" } ] } }
+    - { do: click, name: uv2, expect: { showsOf: [ { name: p2, shows: "9" } ] } }
+    - { do: click, name: uv3, expect: { showsOf: [ { name: p3, shows: "6" } ] } }
+    - { do: click, name: uv4, expect: { showsOf: [ { name: p4, shows: "5" } ] } }
+expectedFailures:
+    cells:
+        ref: "#4096"
+        reason: "a wrapper of one as a target is refused as having no value (cells-no-default-prop): each updateValue is an error box"
+        fails:
+            - "after the load: unexpected error cells-no-default-prop"
+            - "after step 1 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+principle: LISTS-2.4
+name: a property after a group of one is its component's; a setting of the group's own is the group's
+doenetML: |
+    <p name="p"><group name="g"><number name="n">1</number></group></p>
+    <updateValue name="uv1" target="$g.value" newValue="8"/>
+    <updateValue name="uv2" target="$g.hide" newValue="true"/>
+expect: { showsOf: [ { name: p, shows: "1" } ] }
+steps:
+    - { do: click, name: uv1, expect: { showsOf: [ { name: p, shows: "8" } ] } }
+    - { do: click, name: uv2, expect: { showsOf: [ { name: p, shows: "" } ], references: [ { ref: $n, value: 8 } ] } }
+expectedFailures:
+    cells:
+        ref: "#4096"
+        reason: "a group has no value or hide property: the targets are errors, and the clicks change nothing"
+        fails:
+            - "after the load: unexpected error cells-unknown-prop"
+            - "after step 1 (click): p shows"
+            - "after step 1 (click): unexpected error cells-unknown-prop"
+            - "after step 1 (click): unexpected warning doenet-w0223"
+            - "after step 2 (click): p shows"
+            - "after step 2 (click): $n is"
+            - "after step 2 (click): unexpected error cells-unknown-prop"
+            - "after step 2 (click): unexpected warning doenet-w0223"
+```
+
+```yaml case
+name: a path through a group and a paragraph names one component
+doenetML: |
+    <group name="grp">
+      <p name="p1">Number <number name="n">1</number> and point <point name="P">(3,2)</point>.</p>
+      <p name="p2">Text <text name="t">hello</text> and line <line name="l" through="(2,3) (1,2)"/>.</p>
+    </group>
+    <updateValue name="uv1" target="$grp.p1.n" newValue="3"/>
+    <updateValue name="uv2" target="$grp.p1.P.y" newValue="5"/>
+    <updateValue name="uv3" target="$grp.p2.t.value" newValue="bye"/>
+    <updateValue name="uv4" target="$grp.p2.l.points[2].x" newValue="2"/>
+expect:
+    showsOf:
+        - { name: grp.p1, shows: "Number 1 and point (3,2)." }
+        - { name: grp.p2, shows: "Text hello and line 0 = x - y + 1." }
+steps:
+    - { do: click, name: uv1, expect: { showsOf: [ { name: grp.p1, shows: "Number 3 and point (3,2)." } ] } }
+    - { do: click, name: uv2, expect: { showsOf: [ { name: grp.p1, shows: "Number 3 and point (3,5)." } ] } }
+    - { do: click, name: uv3, expect: { showsOf: [ { name: grp.p2, shows: "Text bye and line 0 = x - y + 1." } ] } }
+    - { do: click, name: uv4, expect: { showsOf: [ { name: grp.p2, shows: "Text bye and line 0 = x - 2." } ] } }
+expectedFailures:
+    cells:
+        ref: "#3592"
+        reason: "newValue isn't read as a text: the text is emptied"
+        fails:
+            - "after step 3 (click): grp.p2 shows"
+            - "after step 4 (click): grp.p2 shows"
+```
+
+```yaml case
+name: a group holding one list stands for the list
+doenetML: <group name="g"><list name="l" type="number">1 2</list></group><updateValue name="uv" target="$g" newValue="1 2 3"/>
+expect: { shows: "1, 2" }
+steps:
+    - { do: click, name: uv, expect: { shows: "1, 2, 3" } }
+expectedFailures:
+    cells:
+        ref: "#4096"
+        reason: "a target of a group is refused as having no value (cells-no-default-prop): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"uv\"'
+            - "after step 1 (click): Error: no click for a <_error>"
+```
+
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before
 
 **Rule.** The actions of a `<triggerSet>` run in the order written, and actions chained to an
@@ -1699,6 +3028,30 @@ expectedFailures:
             - 'after step 1 (click): unexpected error doenet-w0104 at "$a"'
             - "after step 2 (click): shows"
             - 'after step 2 (click): unexpected error doenet-w0104 at "$a"'
+```
+
+```yaml case
+name: what is chained to a triggerSet runs after all its actions, what is chained to that runs after it, and a triggerSet chained to two actions runs after each
+doenetML: |
+    <p name="v"><number name="n">1</number> <number name="m">1</number> <number name="h">1</number> <number name="k">1</number> <number name="j">1</number></p>
+    <triggerSet name="ts"><label>Go</label><updateValue target="$n" newValue="$n+1"/><updateValue target="$n" newValue="10$n"/></triggerSet>
+    <updateValue name="um" target="$m" newValue="$n" triggerWith="$ts"/>
+    <updateValue target="$h" newValue="$m+1" triggerWith="$um"/>
+    <triggerSet triggerWith="$ts $in"><updateValue target="$k" newValue="$k+1"/></triggerSet>
+    <updateValue name="in" target="$j" newValue="$j+1"><label>In</label></updateValue>
+expect:
+    showsOf:
+        - { name: v, shows: "1 1 1 1 1" }
+steps:
+    - { do: click, name: ts, expect: { showsOf: [{ name: v, shows: "20 20 21 2 1" }] } }
+    - { do: click, name: in, expect: { showsOf: [{ name: v, shows: "20 20 21 3 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#3014"
+        reason: "the second action of the set reads n from before the first: 10, not 20"
+        fails:
+            - "after step 1 (click): v shows"
+            - "after step 2 (click): v shows"
 ```
 
 ### ACTIONS-2.2: `$uv` is the same button; an `extend` or `copy` is a new button with no triggers

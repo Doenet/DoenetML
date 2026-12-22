@@ -1565,6 +1565,20 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
 ```
 
+```yaml case
+name: a list of points of its own takes points of any dimension from a list input
+doenetML: <list name="pl" type="point"/><mathInput list name="mi" bindValueTo="$pl"/>
+expect: { shows: "[]" }
+steps:
+    - { do: typeMath, name: mi, value: "(1,2), (3,4,5)", expect: { shows: "(1, 2), (3, 4, 5) [(1, 2), (3, 4, 5)]" } }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "the list keeps two coordinates of the point typed with three: (3, 4)"
+        fails:
+            - "after step 1 (typeMath): shows"
+```
+
 ### INTERACTION-1.6: a change never changes an object's dimension
 
 **Rule.** A point, vector or other graphical object keeps its dimension against every change from
@@ -1852,6 +1866,31 @@ expectedFailures:
         reason: "a tuple of another size is refused: ( a, b, c ) stays"
         fails:
             - "after step 2 (typeMath): shows"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: "a new value from an input of another dimension than the point: an info when clicked, and nothing changes"
+doenetML: <point name="P">(1,2)</point><mathInput name="mi" prefill="(4,5,6)"/><updateValue name="uv" target="$P" newValue="$mi"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect: { references: [ { ref: $P, value: "(1,2)" } ] }
+steps:
+    - do: click
+      name: uv
+      expect:
+          references: [ { ref: $P, value: "(1,2)" } ]
+          diagnostics: [ { level: info, marks: '<updateValue name="uv" target="$P" newValue="$mi"/>' } ]
+    - do: click
+      name: freeClick
+      expect:
+          showsOf: [ { name: free, shows: "1" } ]
+          diagnostics: [ { level: info, marks: '<updateValue name="uv" target="$P" newValue="$mi"/>' } ]
+expectedFailures:
+    cells:
+        ref: "#4101"
+        reason: "the refusal is a warning (w0223), not an info"
+        fails:
+            - 'no info at "<updateValue name=\"uv\"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set

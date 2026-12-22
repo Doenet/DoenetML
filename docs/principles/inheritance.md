@@ -3791,6 +3791,61 @@ expectedFailures:
             - "after the load: $color.label is"
 ```
 
+```yaml case
+name: a button with labelIsName shows its name in words, and one with no label shows no text
+doenetML: <boolean name="b"/> <updateValue name="SwapIt" target="$b" newValue="not $b" labelIsName/> <updateValue name="uv" target="$b" newValue="not $b"/>
+expect:
+    shows: "false Swap It"
+    showsOf:
+        - { name: SwapIt, shows: "Swap It" }
+        - { name: uv, shows: "" }
+steps:
+    - { do: click, name: uv, expect: { shows: "true Swap It" } }
+```
+
+```yaml case
+principle: SAVING-2.1
+name: a button's label is a property an updateValue can change, and a reload keeps the change
+doenetML: <updateValue name="uv" target="$uv.label" newValue="Hello!"/>
+expect: { shows: "" }
+steps:
+    - { do: click, name: uv, expect: { shows: "Hello!" } }
+    - { do: reload, expect: { shows: "Hello!" } }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "an updateValue has no label property: $uv.label is an error, and the updateValue an error box"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unknown-prop"
+            - "after the load: unexpected error cells-bad-math"
+            - "after step 1 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: a button's label is its label child, or its name with labelIsName
+doenetML: |
+    <number name="n">0</number>
+    <updateValue name="uv" target="$n" newValue="$n+1"><label>Add one</label></updateValue>
+    <callAction name="roll_dice" target="$uv" actionName="updateValue" labelIsName/>
+    <callAction name="ca" target="$uv" actionName="updateValue"><label>Hi <m>x^2</m></label></callAction>
+    <triggerSet name="go_now" labelIsName><updateValue target="$n" newValue="$n+1"/></triggerSet>
+expect:
+    shows: "0 Add one roll dice Hi x^2 go now"
+    references:
+        - { ref: $uv.label, value: Add one }
+        - { ref: $roll_dice.label, value: roll dice }
+        - { ref: $go_now.label, value: go now }
+expectedFailures:
+    cells:
+        ref: "#2984, #3993"
+        reason: "no label property from labelIsName, and a math in a button's label is shown as its LaTeX"
+        fails:
+            - "after the load: shows"
+            - "after the load: $roll_dice.label is"
+            - "after the load: $go_now.label is"
+```
+
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
 
 **Rule.** An answer that stops taking submissions (with `disableAfterCorrect`, after one with full

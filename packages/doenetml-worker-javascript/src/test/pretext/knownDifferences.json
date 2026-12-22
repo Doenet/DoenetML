@@ -134,7 +134,7 @@
     "reference/animateFromSequence.mdx#17c39dd849": {
         "first": "<text>"
     },
-    "reference/animateFromSequence.mdx#40eafafb42": {
+    "reference/animateFromSequence.mdx#ed1719db10": {
         "first": "<text>"
     },
     "reference/animateFromSequence.mdx#9aa074270e": {
@@ -142,9 +142,6 @@
     },
     "reference/animateFromSequence.mdx#db4175b18d": {
         "first": "<p>"
-    },
-    "reference/animateFromSequence.mdx#f3fc1b6522": {
-        "first": "<slider>"
     },
     "reference/annotation.mdx#3d7c77f246": {
         "first": "<image>"
@@ -389,7 +386,7 @@
     "reference/callAction.mdx#09e22d281e": {
         "first": "<ol>"
     },
-    "reference/callAction.mdx#2fa4ce0e89": {
+    "reference/callAction.mdx#e4de4b3763": {
         "first": "<text>"
     },
     "reference/callAction.mdx#456453a272": {
@@ -2606,10 +2603,10 @@
     "reference/triggerSet.mdx#8ca10dafb1": {
         "first": "<text>"
     },
-    "reference/triggerSet.mdx#afff3512d2": {
+    "reference/triggerSet.mdx#c8f77e57e2": {
         "first": "<text>"
     },
-    "reference/triggerSet.mdx#b168da38c0": {
+    "reference/triggerSet.mdx#98bc57658b": {
         "first": "the API's export throws"
     },
     "reference/triggerSet.mdx#ce15d44aab": {
@@ -2624,19 +2621,19 @@
     "reference/ul.mdx#e4c8bddeb9": {
         "first": "<ul>"
     },
-    "reference/updateValue.mdx#14b019e0c6": {
+    "reference/updateValue.mdx#366c5148eb": {
         "first": "<p>"
     },
-    "reference/updateValue.mdx#26876ad457": {
+    "reference/updateValue.mdx#ce515f2b92": {
         "first": "<updateValue>"
     },
-    "reference/updateValue.mdx#82bfcbc907": {
+    "reference/updateValue.mdx#b51a504d8d": {
         "first": "<updateValue>"
     },
     "reference/updateValue.mdx#92ccc1fb8c": {
         "first": "<text>"
     },
-    "reference/updateValue.mdx#b2e043f67a": {
+    "reference/updateValue.mdx#8c76c370c4": {
         "first": "<updateValue>"
     },
     "reference/updateValue.mdx#d33d7d64f7": {

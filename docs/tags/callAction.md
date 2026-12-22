@@ -1,0 +1,149 @@
+# `<callAction>`
+
+What a `<callAction>` does on its own: what one of its actions does to its target, where no other
+tag's spec states it. This is a tag spec ([README](README.md)): each statement has an id from what
+it says, `callAction.add-children`, and under it the cases that check it, run on the JavaScript
+core and the cells core.
+
+What every action does, and what a `<callAction>` runs, is stated by the principles, and checked
+by their cases; a statement here names the principle:
+
+- it acts when clicked or triggered (`triggerWhen`, `triggerWith`, `triggerWhenObjectsClicked`,
+  `triggerWhenObjectsFocused`), and not when it is `disabled` or in content that isn't shown; a
+  target that isn't shown gives an info, and what is chained to it still runs (ACTIONS-1.1);
+- it runs its target's action, with one `value` read as that action declares; naming an action its
+  target's tag doesn't have is an error at `actionName`, and what is chained to it still runs
+  (ACTIONS-1.5);
+- its target names one component (ACTIONS-1.6);
+- chained actions run one after another, each seeing the one before (ACTIONS-2.1); `$ca` is the
+  same button, and an extend or copy a new one with no triggers (ACTIONS-2.2);
+- its label is its `<label>` child, or its name with `labelIsName` (INHERITANCE-1.9).
+
+What the action it runs does is its target's spec: `resample` is `sampleRandomNumbers.resample`'s,
+`submitAnswer` an answer's check work (ACTIONS-1.5), and `startAnimation`, `stopAnimation` and
+`toggleAnimation` are `animateFromSequence.start`'s.
+
+A result reads as the principle cases do: `shows` is what the document shows, which ignores spaces;
+a button shows its label, and a graph is `[graph: …]`, listing what it draws.
+
+## Adding and deleting children
+
+### callAction.add-children: `addChildren` adds the callAction's children to its target; `deleteChildren` removes the ones it added
+
+**Statement.** `<callAction actionName="addChildren" target="$g">` adds a copy of what is written
+inside the `<callAction>` (its `<label>` aside) to the end of the target's children, each time it
+acts: they are drawn as children written there are, an extend of the target shows them too, and a
+reload keeps them, with where a reader dragged them. `actionName="deleteChildren"` with
+`number="n"` removes the last `n` children that `addChildren` added, the last added first; it
+never removes a child written in the target, so with none added it does nothing. A child removed
+and added again comes back as the `<callAction>` writes it, not where it was dragged before. The
+targets that take them: a `<graph>`, a `<stickyGroup>`, a `<tabular>`, a `<spreadsheet>` and the
+sectioning tags. What children added to a `fixed` container get: INTERACTION-1.5.
+
+```yaml case
+name: each click adds the callAction's children after the target's own, an extend of the target shows them, and a reload keeps them
+doenetML: |
+    <graph name="g"><point>(1,2)</point></graph>
+    <graph name="g2" extend="$g"/>
+    <p name="ps"><collect componentType="point" from="$g"/></p>
+    <callAction name="add" target="$g" actionName="addChildren"><label>Add</label><point>(3,4)</point></callAction>
+expect:
+    shows: "[graph: point] [graph: point] (1, 2) Add"
+steps:
+    - do: click
+      name: add
+      expect:
+          shows: "[graph: point, point] [graph: point, point] (1, 2), (3, 4) Add"
+    - do: click
+      name: add
+      expect:
+          shows: "[graph: point, point, point] [graph: point, point, point] (1, 2), (3, 4), (3, 4) Add"
+    - do: reload
+      expect:
+          shows: "[graph: point, point, point] [graph: point, point, point] (1, 2), (3, 4), (3, 4) Add"
+expectedFailures:
+    cells:
+        ref: "#3013"
+        reason: "addChildren is refused, with a warning (cells-action-unsupported): a click adds nothing"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - "after step 3 (reload): shows"
+            - 'after step 3 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+```
+
+```yaml case
+name: deleteChildren removes the children added, the last first, and never one written in the target
+doenetML: |
+    <graph name="g"><point>(1,2)</point></graph>
+    <p name="ps"><collect componentType="point" from="$g"/></p>
+    <callAction name="add" target="$g" actionName="addChildren"><label>Add</label><point>(3,4)</point></callAction>
+    <callAction name="add2" target="$g" actionName="addChildren"><label>Add2</label><point>(5,6)</point></callAction>
+    <callAction name="del" target="$g" actionName="deleteChildren" number="1"><label>Del</label></callAction>
+expect:
+    showsOf:
+        - { name: ps, shows: "(1, 2)" }
+steps:
+    - do: click
+      name: add
+      expect:
+          showsOf:
+              - { name: ps, shows: "(1, 2), (3, 4)" }
+    - do: click
+      name: add2
+      expect:
+          showsOf:
+              - { name: ps, shows: "(1, 2), (3, 4), (5, 6)" }
+    - do: click
+      name: del
+      expect:
+          showsOf:
+              - { name: ps, shows: "(1, 2), (3, 4)" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: ps, shows: "(1, 2), (3, 4)" }
+    - do: click
+      name: del
+      expect:
+          showsOf:
+              - { name: ps, shows: "(1, 2)" }
+    - do: click
+      name: del
+      expect:
+          showsOf:
+              - { name: ps, shows: "(1, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3013"
+        reason: "addChildren and deleteChildren are refused, with a warning (cells-action-unsupported): nothing is added"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
+            - "after step 1 (click): ps shows"
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
+            - "after step 2 (click): ps shows"
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
+            - "after step 3 (click): ps shows"
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
+            - "after step 4 (reload): ps shows"
+            - 'after step 4 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - 'after step 4 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
+            - 'after step 4 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
+            - 'after step 5 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - 'after step 5 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
+            - 'after step 5 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
+            - 'after step 6 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+            - 'after step 6 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add2\"'
+            - 'after step 6 (click): unexpected warning cells-action-unsupported at "<callAction name=\"del\"'
+```

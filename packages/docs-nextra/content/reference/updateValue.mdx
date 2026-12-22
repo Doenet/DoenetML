@@ -31,12 +31,27 @@ again, it is updated as before.
 </graph>
 
 <updateValue 
+  name="uv"
   target="$circ.styleNumber" 
   newValue="2" 
   disabled="$circ.styleNumber = 2"
 >
   <label>Change color</label>
 </updateValue>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $circ.styleNumber, value: 1 }
+        - { ref: $uv.disabled, value: false }
+steps:
+    - do: click
+      name: uv
+      expect:
+          references:
+              - { ref: $circ.styleNumber, value: 2 }
+              - { ref: $uv.disabled, value: true }
 ```
 
 
@@ -54,10 +69,18 @@ An `<updateValue>{:dn}` is used to change the `styleNumber` property of a named 
 <number name="n">1</number>
 
 <p>
-<updateValue target="$n" newValue="$n + 1">
+<updateValue name="uv" target="$n" newValue="$n + 1">
   <label>Add 1</label>
 </updateValue>
 </p>      
+```
+
+```yaml expect
+expect:
+    showsOf: [ { name: n, shows: "1" } ]
+steps:
+    - { do: click, name: uv, expect: { showsOf: [ { name: n, shows: "2" } ] } }
+    - { do: click, name: uv, expect: { showsOf: [ { name: n, shows: "3" } ] } }
 ```
 
 
@@ -77,9 +100,21 @@ An `<updateValue>{:dn}` is used to change the value of a `<number>{:dn}` based o
   <vector name="v" tail="(1,1)" head="(4,3)"/>
 </graph>
 
-<updateValue target="$v.tail" newValue="(-3,-2)">
+<updateValue name="uv" target="$v.tail" newValue="(-3,-2)">
   <label>Move tail</label>
 </updateValue>
+```
+
+```yaml expect
+expect:
+    renders:
+        v: { tail: [1, 1], head: [4, 3] }
+steps:
+    - do: click
+      name: uv
+      expect:
+          renders:
+              v: { tail: [-3, -2], head: [4, 3] }
 ```
 
 
@@ -98,19 +133,28 @@ A new value for a point or vector is read as the coordinates it gives once evalu
 ```doenet-editor-horiz
 <list type="number" name="scores"/>
 
-<p>Scores: $scores</p>
+<p name="p">Scores: $scores</p>
 
 <p>
-<updateValue target="$scores" newValue="$scores 5">
+<updateValue name="add" target="$scores" newValue="$scores 5">
   <label>Add a score of 5</label>
 </updateValue>
-<updateValue target="$scores[1]" newValue="$scores[1] + 1">
+<updateValue name="inc" target="$scores[1]" newValue="$scores[1] + 1">
   <label>Add 1 to the first score</label>
 </updateValue>
-<updateValue target="$scores" newValue="">
+<updateValue name="clear" target="$scores" newValue="">
   <label>Clear the scores</label>
 </updateValue>
 </p>
+```
+
+```yaml expect
+expect: { showsOf: [ { name: p, shows: "Scores: " } ] }
+steps:
+    - { do: click, name: add, expect: { showsOf: [ { name: p, shows: "Scores: 5" } ] } }
+    - { do: click, name: inc, expect: { showsOf: [ { name: p, shows: "Scores: 6" } ] } }
+    - { do: click, name: add, expect: { showsOf: [ { name: p, shows: "Scores: 6, 5" } ] } }
+    - { do: click, name: clear, expect: { showsOf: [ { name: p, shows: "Scores: " } ] } }
 ```
 
 
@@ -136,6 +180,7 @@ A `<group>{:dn}` of several components, a `<repeat>{:dn}` or a `<repeatForSequen
 
 ```doenet-editor-horiz
 <updateValue 
+  name="uv"
   target="$circ.radius" 
   newValue="2"
   disabled="$circ.radius = 2"
@@ -147,6 +192,20 @@ A `<group>{:dn}` of several components, a `<repeat>{:dn}` or a `<repeatForSequen
   <shortDescription>A graph of a circle</shortDescription>
   <circle name="circ" radius="8"/>
 </graph>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $circ.radius, value: 8 }
+        - { ref: $uv.disabled, value: false }
+steps:
+    - do: click
+      name: uv
+      expect:
+          references:
+              - { ref: $circ.radius, value: 2 }
+              - { ref: $uv.disabled, value: true }
 ```
 
 
@@ -162,6 +221,7 @@ The `target` attribute specifies which component or component property to update
 
 ```doenet-editor-horiz
 <updateValue 
+  name="uv"
   target="$character" 
   newValue="prince" 
   disabled="$character = prince"
@@ -170,6 +230,12 @@ The `target` attribute specifies which component or component property to update
 </updateValue>
 
 <p>This is a <alert><text name="character">frog</text></alert>.</p>
+```
+
+```yaml expect
+expect: { shows: "Kiss frog\n\nThis is a frog." }
+steps:
+    - { do: click, name: uv, expect: { shows: "Kiss frog\n\nThis is a prince." } }
 ```
 
 
@@ -189,6 +255,7 @@ A `target` that may be of more than one type, such as a `<conditionalContent>{:d
 
 ```doenet-editor-horiz
 <updateValue 
+  name="uv"
   target="$line1.equation" 
   newValue="y = -3x - 1"
 >
@@ -199,6 +266,13 @@ A `target` that may be of more than one type, such as a `<conditionalContent>{:d
   <shortDescription>A graph of a line</shortDescription>
   <line name="line1">y = x</line>
 </graph>
+```
+
+```yaml expect
+expect:
+    references: [ { ref: $line1.equation, value: "y=x" } ]
+steps:
+    - { do: click, name: uv, expect: { references: [ { ref: $line1.equation, value: "y=-3x-1" } ] } }
 ```
 
 
@@ -219,12 +293,27 @@ The `newValue` attribute specifies the new value for the target or target proper
 </graph>
 
 <updateValue 
+  name="uv"
   target="$circ.styleNumber" 
   newValue="2" 
   disabled="$circ.styleNumber = 2"
 >
   <label>Change color</label>
 </updateValue>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $circ.styleNumber, value: 1 }
+        - { ref: $uv.disabled, value: false }
+steps:
+    - do: click
+      name: uv
+      expect:
+          references:
+              - { ref: $circ.styleNumber, value: 2 }
+              - { ref: $uv.disabled, value: true }
 ```
 
 
@@ -250,6 +339,18 @@ The `disabled` attribute takes a boolean condition. When the condition evaluates
   <shortDescription>A graph of a filled circle</shortDescription>
   <circle name="circ" styleNumber="2" radius="6" filled fixLocation/>
 </graph>
+```
+
+```yaml expect
+expect:
+    references: [ { ref: $circ.styleNumber, value: 2 } ]
+steps:
+    - { do: typeMath, name: ans1, value: "6", expect: { references: [ { ref: $circ.styleNumber, value: 2 } ] } }
+    - do: submit
+      name: ans1
+      expect:
+          references: [ { ref: $circ.styleNumber, value: 1 } ]
+          renders: { circ: { style: { lineColor: "#1f5dff" } } }
 ```
 
 
@@ -284,6 +385,18 @@ The `triggerWhen` attribute establishes a boolean condition for triggering when 
 </graph>     
 ```
 
+```yaml expect
+expect:
+    references: [ { ref: $p.styleNumber, value: 1 } ]
+    renders: { p: { coords: [0, 0] } }
+steps:
+    - do: click
+      name: movePoint
+      expect:
+          references: [ { ref: $p.styleNumber, value: 2 } ]
+          renders: { p: { coords: [5, 5] } }
+```
+
 
 
 The `triggerWith` attribute allows the update to occur based on interaction with another specified component. In this way, the actions of two or more `<updateValue>{:dn}` components may be chained together.
@@ -311,6 +424,13 @@ The `triggerWith` attribute allows the update to occur based on interaction with
 </graph> 
 ```
 
+```yaml expect
+expect:
+    references: [ { ref: $p.styleNumber, value: 1 } ]
+steps:
+    - { do: click, name: p, expect: { references: [ { ref: $p.styleNumber, value: 2 } ] } }
+```
+
 
 
 Updates can be triggered by click interactions with graphical components defined within a `<graph>{:dn}` using the `triggerWhenObjectsClicked` attribute.
@@ -329,5 +449,9 @@ A `<text>{:dn}`, `<number>{:dn}`, `<label>{:dn}`, or `<image>{:dn}` outside a gr
   target="$hideDefinition" 
   newValue="not $hideDefinition"
 />
+```
+
+```yaml expect
+expect: { shows: "\n\nClick the word pressure to show or hide its definition.\n\n\n\n" }
 ```
 
