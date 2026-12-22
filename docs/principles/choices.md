@@ -1444,19 +1444,6 @@ steps:
           {
               shows: "[false] Hidden: false. Greeting: Hello! [true] Hidden: false. Greeting: Hello!",
           }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "a bare reference to a <group> is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at ""'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at ""'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at ""'
-            - "after step 3 (setBoolean): shows"
-            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at ""'
 ```
 
 ```yaml case

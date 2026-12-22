@@ -2149,9 +2149,11 @@ mod tests {
         // `showCorrectness` shows it, a matching's item feedback (#3349).
         // `object_refs` reads a constraint's objects through a `<group>`
         // (PLACEMENT-1.2).
+        // `element_refs` was dropped again (object_refs replaced it,
+        // 852498180).
         // `rendered_text` is a `<p>`'s or an `<li>`'s content as it shows
         // in text (#3837).
-        const PLAN_CTX_METHODS: usize = 104;
+        const PLAN_CTX_METHODS: usize = 103;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

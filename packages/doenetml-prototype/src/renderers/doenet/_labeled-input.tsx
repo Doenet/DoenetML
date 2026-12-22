@@ -6,6 +6,7 @@ import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { _ServerSafeMath } from "./_server-safe-math";
 import { AnswerSubmitContext, useDelegatedCheckWork } from "./_input-credit";
 import { suffixedId } from "../utils";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
 
 /** The fields every input renderer takes for its label and Aria state. */
 export type InputLabelProps = {
@@ -205,11 +206,36 @@ function inputLabel(
     if (!labelProps.label?.trim()) {
         return null;
     }
+    return (
+        <InputLabel
+            htmlId={htmlId}
+            labelProps={labelProps}
+            inMathSlot={inMathSlot}
+        />
+    );
+}
+
+function InputLabel({
+    htmlId,
+    labelProps,
+    inMathSlot,
+}: {
+    htmlId: string | undefined;
+    labelProps: InputLabelProps;
+    inMathSlot: boolean;
+}) {
+    // Out of sight in a slot, its math gets no tab stop, as in
+    // `DoenetViewer`: MathJax gives every expression one, and a keyboard
+    // user would land on nothing they can see. The ref is attached only
+    // there.
+    const slotLabelRef = React.useRef<HTMLLabelElement>(null);
+    useMathJaxOutOfTabOrder(slotLabelRef);
     const end = labelProps.labelPosition === "end";
     return (
         // In an expression's slot the label is kept for a screen reader
         // only, as `DoenetViewer`'s: the expression names the input.
         <label
+            ref={inMathSlot ? slotLabelRef : undefined}
             id={inputLabelId(htmlId)}
             htmlFor={suffixedId(htmlId, "_input")}
             className={inMathSlot ? "visually-hidden" : undefined}

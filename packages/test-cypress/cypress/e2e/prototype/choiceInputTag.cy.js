@@ -3,7 +3,9 @@
  * cells core (#2934, family 3 of `doenetml-prototype/docs/cypress-specs.md`).
  * Elements are found by author name (#3352). A block choice input's fields
  * are found inside it, `#ci input`, in the order shown; the shuffled order is
- * read from what is drawn, not from the core's state.
+ * read from what is drawn, not from the core's state. The original's
+ * `.doenet-viewer`, the viewer's scroll container, is the prototype's
+ * `.doenet-document`.
  */
 import { knownFailure, loadPrototype, openInlineChoiceMenu } from "./prototype";
 
@@ -22,6 +24,8 @@ function pickInline(name, text) {
         cy.contains(text).click({ force: true });
     });
 }
+
+const getOpenInlineChoiceMenu = openInlineChoiceMenu;
 
 describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     beforeEach(() => {
@@ -756,4 +760,459 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
             '#ci [class*="-single-value"], #ci [class*="-singleValue"]',
         ).should("have.text", "dog");
     });
+
+    it("clicking embedded non-inline choiceInput controls does not activate outer choices", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+    <choiceInput name="outerRadioCi">
+      <choice>
+        <choiceInput name="innerRadioCi">
+          <choice>red</choice>
+          <choice>blue</choice>
+        </choiceInput>
+      </choice>
+      <choice>dog</choice>
+    </choiceInput>
+
+    <choiceInput name="outerCheckboxCi" selectMultiple>
+      <choice>
+        <choiceInput name="innerCheckboxCi" selectMultiple>
+          <choice>cat</choice>
+          <choice>mouse</choice>
+        </choiceInput>
+      </choice>
+      <choice>bird</choice>
+    </choiceInput>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#innerRadioCi").contains("red").click();
+        cy.get("#innerRadioCi_choice1_input").should("be.checked");
+        cy.get("#outerRadioCi_choice1_input").should("not.be.checked");
+
+        cy.get("#innerCheckboxCi").contains("mouse").click();
+        cy.get("#innerCheckboxCi_choice2_input").should("be.checked");
+        cy.get("#outerCheckboxCi_choice1_input").should("not.be.checked");
+    });
+
+    it("inline choiceInput menu stays within viewport near bottom", () => {
+        cy.viewport(900, 420);
+
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p>
+      <choiceInput inline name="choiceInputBottom" placeHolder="Choose letter">
+        <choice>a</choice>
+        <choice>b</choice>
+        <choice>c</choice>
+      </choiceInput>
+    </p>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#choiceInputBottom").scrollIntoView({ block: "end" }).click();
+
+        getOpenInlineChoiceMenu().should("exist");
+
+        cy.window().then((win) => {
+            getOpenInlineChoiceMenu().then(($menu) => {
+                const rect = $menu[0].getBoundingClientRect();
+                expect(rect.top).to.be.at.least(0);
+                expect(rect.bottom).to.be.at.most(win.innerHeight);
+            });
+        });
+    });
+
+    it("inline choiceInput menu with math choices stays visible once typeset", () => {
+        // In an iframe sized to its content, nothing below the frame can be
+        // scrolled into view. Choices that are math are typeset only after the
+        // menu opens, and grow as they are, so a menu that fit below the
+        // control when it opened may no longer fit once typeset (#2298).
+        cy.viewport(900, 800);
+
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p>
+      <choiceInput inline name="choiceInputMath" placeHolder="Choose">
+        <choice><m>\\frac{1}{2}</m></choice>
+        <choice><m>\\frac{1}{3}</m></choice>
+        <choice><m>\\frac{1}{4}</m></choice>
+        <choice><m>\\frac{1}{5}</m></choice>
+        <choice><m>\\frac{1}{6}</m></choice>
+      </choiceInput>
+    </p>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#choiceInputMath").should("be.visible");
+
+        // Leave less room below the control than the typeset menu needs, but
+        // more than the menu needs before its choices are typeset, and clip
+        // the page at the bottom of the window as the iframe would.
+        cy.get("#choiceInputMath").then(($control) => {
+            const controlBottom = $control[0].getBoundingClientRect().bottom;
+            cy.viewport(900, Math.ceil(controlBottom) + 130);
+        });
+        cy.document().then((doc) => {
+            for (const element of [doc.documentElement, doc.body]) {
+                element.style.overflow = "hidden";
+                element.style.height = "100%";
+            }
+        });
+
+        cy.get("#choiceInputMath").click();
+
+        getOpenInlineChoiceMenu()
+            .find("mjx-container")
+            .should("have.length", 5);
+
+        cy.window().then((win) => {
+            getOpenInlineChoiceMenu()
+                .find('[role="option"]')
+                .should(($options) => {
+                    expect($options).to.have.length(5);
+                    for (const option of $options.toArray()) {
+                        const rect = option.getBoundingClientRect();
+                        expect(rect.top).to.be.at.least(0);
+                        expect(rect.bottom).to.be.at.most(win.innerHeight);
+                    }
+                });
+        });
+    });
+
+    it("inline choiceInput menu placed again after growing twice before rendering", () => {
+        // Choices may grow again before the request to place the menu again
+        // has been rendered, as when typesetting keeps the page busy. The
+        // menu must still be placed from its final height.
+        cy.viewport(900, 800);
+
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p>
+      <choiceInput inline name="choiceInputGrow" placeHolder="Choose">
+        <choice>x</choice>
+        <choice>y</choice>
+      </choiceInput>
+    </p>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#choiceInputGrow").should("be.visible");
+
+        cy.get("#choiceInputGrow").then(($control) => {
+            const controlBottom = $control[0].getBoundingClientRect().bottom;
+            cy.viewport(900, Math.ceil(controlBottom) + 130);
+        });
+        cy.document().then((doc) => {
+            for (const element of [doc.documentElement, doc.body]) {
+                element.style.overflow = "hidden";
+                element.style.height = "100%";
+            }
+        });
+
+        cy.get("#choiceInputGrow").click();
+        getOpenInlineChoiceMenu()
+            .find('[role="option"]')
+            .should("have.length", 2);
+
+        // Grow the first choice a little, so the menu still fits below, then,
+        // after a long task that lets the page draw before React renders,
+        // grow the second so that it no longer does.
+        cy.window().then(
+            (win) =>
+                new Cypress.Promise((resolve) => {
+                    const options = win.document.querySelectorAll(
+                        '[id$="-listbox"] [role="option"]',
+                    );
+                    win.requestAnimationFrame(() => {
+                        options[0].style.height = "50px";
+                        const channel = new win.MessageChannel();
+                        channel.port1.onmessage = () => {
+                            const start = win.performance.now();
+                            while (win.performance.now() - start < 200) {
+                                // keep the page busy
+                            }
+                            options[1].style.height = "100px";
+                            resolve();
+                        };
+                        channel.port2.postMessage(null);
+                    });
+                }),
+        );
+
+        cy.window().then((win) => {
+            getOpenInlineChoiceMenu().should(($menu) => {
+                const rect = $menu[0].getBoundingClientRect();
+                expect(rect.top).to.be.at.least(0);
+                expect(rect.bottom).to.be.at.most(win.innerHeight);
+            });
+        });
+    });
+
+    it("inline choiceInput menu above the control stays above as it grows", () => {
+        // Choices may keep growing after the menu has moved above the
+        // control, as when their math is typeset in more than one pass.
+        cy.viewport(900, 800);
+
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p>
+      <choiceInput inline name="choiceInputAbove" placeHolder="Choose">
+        <choice>x</choice>
+        <choice>y</choice>
+      </choiceInput>
+    </p>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#choiceInputAbove").should("be.visible");
+
+        cy.get("#choiceInputAbove").then(($control) => {
+            const controlBottom = $control[0].getBoundingClientRect().bottom;
+            cy.viewport(900, Math.ceil(controlBottom) + 130);
+        });
+        cy.document().then((doc) => {
+            for (const element of [doc.documentElement, doc.body]) {
+                element.style.overflow = "hidden";
+                element.style.height = "100%";
+            }
+        });
+
+        cy.get("#choiceInputAbove").click();
+        getOpenInlineChoiceMenu()
+            .find('[role="option"]')
+            .should("have.length", 2);
+
+        // Grow the menu past the room below, so that it moves above.
+        cy.window().then((win) => {
+            win.document.querySelectorAll(
+                '[id$="-listbox"] [role="option"]',
+            )[1].style.height = "100px";
+        });
+        cy.get("#choiceInputAbove").then(($control) => {
+            const controlTop = $control[0].getBoundingClientRect().top;
+            getOpenInlineChoiceMenu().should(($menu) => {
+                expect($menu[0].getBoundingClientRect().bottom).to.be.at.most(
+                    controlTop,
+                );
+            });
+        });
+
+        // Grow it again while it is above, and follow where it is drawn for
+        // the next ten frames, long enough for any re-placement to render.
+        cy.window()
+            .then(
+                (win) =>
+                    new Cypress.Promise((resolve) => {
+                        const control =
+                            win.document.getElementById("choiceInputAbove");
+                        const listbox =
+                            win.document.querySelector('[id$="-listbox"]');
+                        listbox.querySelector('[role="option"]').style.height =
+                            "60px";
+                        const samples = [];
+                        const sample = () => {
+                            const menu = listbox.parentElement;
+                            samples.push({
+                                menu: menu.getBoundingClientRect(),
+                                controlTop: control.getBoundingClientRect().top,
+                            });
+                            if (samples.length < 10) {
+                                win.requestAnimationFrame(sample);
+                            } else {
+                                resolve(samples);
+                            }
+                        };
+                        win.requestAnimationFrame(sample);
+                    }),
+            )
+            .then((samples) => {
+                cy.window().then((win) => {
+                    for (const { menu, controlTop } of samples) {
+                        expect(menu.top).to.be.at.least(0);
+                        expect(menu.bottom).to.be.at.most(controlTop);
+                        expect(menu.bottom).to.be.at.most(win.innerHeight);
+                    }
+                });
+            });
+    });
+
+    it("inline choiceInput menu escapes a scroll-clipped viewer container", () => {
+        cy.viewport(900, 700);
+
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p><text>a</text></p>
+    <p>
+      <choiceInput inline name="choiceInputClipped" placeHolder="Choose letter">
+        <choice>a</choice>
+        <choice>b</choice>
+        <choice>c</choice>
+      </choiceInput>
+    </p>
+    `,
+                },
+                "*",
+            );
+        });
+
+        cy.get(".doenet-document").then(($viewer) => {
+            $viewer[0].style.height = "180px";
+            $viewer[0].style.overflow = "auto";
+            $viewer[0].style.position = "relative";
+        });
+
+        cy.get(".doenet-document").scrollTo("bottom");
+        cy.get("#choiceInputClipped").click();
+        getOpenInlineChoiceMenu()
+            .parents(".doenet-document")
+            .should("have.length", 0);
+
+        cy.get(".doenet-document").then(($viewer) => {
+            const viewerRect = $viewer[0].getBoundingClientRect();
+
+            cy.get("#choiceInputClipped").then(($control) => {
+                const controlRect = $control[0].getBoundingClientRect();
+
+                getOpenInlineChoiceMenu().then(($menu) => {
+                    const menuRect = $menu[0].getBoundingClientRect();
+                    expect($viewer[0].contains($menu[0])).to.equal(false);
+
+                    expect(controlRect.bottom).to.be.greaterThan(
+                        viewerRect.bottom - 60,
+                    );
+                    expect(menuRect.top).to.be.at.least(controlRect.bottom - 2);
+                    expect(menuRect.bottom).to.be.greaterThan(
+                        viewerRect.bottom + 10,
+                    );
+
+                    const sampleX = Math.min(
+                        menuRect.left + 20,
+                        menuRect.right - 10,
+                    );
+                    const sampleY = viewerRect.bottom + 10;
+
+                    cy.document().then((doc) => {
+                        const hit = doc.elementFromPoint(sampleX, sampleY);
+                        expect(hit).to.not.equal(null);
+                        expect($menu[0].contains(hit)).to.equal(true);
+                    });
+                });
+            });
+        });
+    });
+
+    knownFailure(
+        "#3960",
+        "a choiceInput has no focused prop (CORE-REQUESTS row 42)",
+        "focused state variable updates on focus and blur (non-inline radio)",
+        () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+    <choiceInput name="ci">
+      <label>pick one</label>
+      <choice>cat</choice>
+      <choice>dog</choice>
+    </choiceInput>
+    <p name="fv">focused: <boolean extend="$ci.focused" /></p>
+    `,
+                    },
+                    "*",
+                );
+            });
+
+            cy.get("#fv").should("have.text", "focused: false");
+
+            cy.log("Focus the first radio input: focused becomes true");
+            cy.get("#ci_choice1_input").focus();
+            cy.get("#fv").should("have.text", "focused: true");
+
+            cy.log("Tab to second radio: focused stays true");
+            cy.get("#ci_choice1_input").tab();
+            cy.get("#fv").should("have.text", "focused: true");
+
+            cy.log("Blur the second radio input: focused becomes false");
+            cy.get("#ci_choice2_input").blur();
+            cy.get("#fv").should("have.text", "focused: false");
+        },
+    );
 });

@@ -118,6 +118,10 @@ export default defineConfig(({ mode }) => {
                     // prototype's) to do as `DocViewer` does
                     // (src/source-navigation.ts).
                     "source-navigation": "./src/source-navigation.ts",
+                    // MathJax's output kept out of the tab order, for
+                    // another viewer to do as `DoenetViewer`'s renderers do
+                    // (src/mathjax-tab-order.ts).
+                    "mathjax-tab-order": "./src/mathjax-tab-order.ts",
                 },
                 formats: ["es"],
                 cssFileName: "style",
