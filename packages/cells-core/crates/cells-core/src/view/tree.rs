@@ -123,6 +123,11 @@ impl View {
             // a list.
             let wrapped =
                 is(ty, WRAPPED) && !in_graph && !is_feedback(doc, c) && author_named(doc, c);
+            // It says what it wraps, which no renderer puts on the page,
+            // so a reader of the view tells it from an author's `<span>`.
+            if wrapped {
+                props.insert("wraps".into(), tag.into());
+            }
             if wrapped && self.is_list(doc, c, c) {
                 self.list_items(&mut r, c, &mut children, c);
             } else {

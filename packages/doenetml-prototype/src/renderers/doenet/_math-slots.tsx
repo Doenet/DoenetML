@@ -93,6 +93,25 @@ export function usePlacementDescription() {
     return React.useContext(SlotDescriptionContext);
 }
 
+/** An input's short description: its own, else, when nothing else names
+ * it (no label, no `<label for>`), where it is drawn
+ * (`usePlacementDescription`); undefined when it has neither. */
+export function useShortDescriptionOrPlacement(labelProps: {
+    shortDescription?: string;
+    label?: string;
+    externalLabel?: string;
+    externalLabelElementId?: number | null;
+}): string | undefined {
+    const placement = usePlacementDescription();
+    const own = labelProps.shortDescription?.trim();
+    if (own) return own;
+    const named =
+        !!labelProps.label?.trim() ||
+        !!labelProps.externalLabel?.trim() ||
+        labelProps.externalLabelElementId != null;
+    return named ? undefined : placement || undefined;
+}
+
 /** The placeholder math-expressions reads and writes for a missing
  * operand, so a blank survives being parsed in its place. */
 const BLANK_PLACEHOLDER = "\uFF3F";

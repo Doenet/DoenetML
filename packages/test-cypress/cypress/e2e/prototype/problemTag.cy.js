@@ -88,11 +88,7 @@ function checkBySection(button) {
     cy.get("#fruitInput_button").should("not.exist");
     cy.get("#sum3_button").should("not.exist");
 
-    // DoenetViewer's button shows the answers' verdict at once; the cells
-    // core's waits for the section's own submission: its own known failure
-    // below (#3973).
-    shows(button, "unvalidated");
-    cy.get(button).click();
+    // the button shows at once the verdict of the answers already checked
     shows(button, "correct");
 
     cy.get(twox).type("{end}{backspace}y{enter}", { force: true });
@@ -114,8 +110,7 @@ function checkEachAgain(button) {
     shows(helloButton, "incorrect");
     shows("#fruitInput_button", "correct");
     shows("#sum3_button", "correct");
-    // The section's button stays on the cells core: its own known failure
-    // below (#3973).
+    cy.get(button).should("not.exist");
 }
 
 describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
@@ -258,12 +253,8 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.get("#theProblem_button").should("not.exist");
     });
 
-    knownFailure(
-        "#3973",
-        "turned on, the section's button shows Check Work until it is pressed",
-        "section wide check work turned on shows the verdict of answers already checked",
-        () => {
-            loadPrototype(`
+    it("section wide check work turned on shows the verdict of answers already checked", () => {
+        loadPrototype(`
         <p>Section wide check work: <booleanInput name="swcw" /></p>
         <problem sectionWideCheckWork="$swcw" name="theProblem">
         <title>Problem 1</title>
@@ -271,12 +262,11 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         </problem>
     `);
 
-            answerEach();
-            cy.get("#swcw_input").click({ force: true });
-            cy.get(twoxButton).should("not.exist");
-            shows("#theProblem_button", "correct");
-        },
-    );
+        answerEach();
+        cy.get("#swcw_input").click({ force: true });
+        cy.get(twoxButton).should("not.exist");
+        shows("#theProblem_button", "correct");
+    });
 
     knownFailure(
         "#3973",
@@ -490,16 +480,12 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         shows("#doc_button", "correct");
     });
 
-    knownFailure(
-        "#2934",
-        "after a document-wide check work, the document's button stays unvalidated where it should show correct (CORE-REQUESTS row 53)",
-        "document wide check work supersedes section",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("document wide check work supersedes section", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
         <document documentWideCheckWork="$dwcw" name="theDocument">
         <title>The problem</title>
 
@@ -512,130 +498,120 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
           <title>Sub problem a</title>
           <p>banana: 
           <answer name="fruit">
-            <choiceInput shuffleOrder name="fruitInput">
-              <choice credit="1">banana</choice>
-              <choice>apple</choice>
-              <choice>orange</choice>
-            </choiceInput>
+        <choiceInput shuffleOrder name="fruitInput">
+          <choice credit="1">banana</choice>
+          <choice>apple</choice>
+          <choice>orange</choice>
+        </choiceInput>
           </answer>
           </p>
       
           <p>Numbers that add to 3: <mathInput name="n1" /> <mathInput name="n2" />
           <answer name="sum3">
-            <award referencesAreResponses="$n1 $n2">
-              <when>$n1+$n2=3</when>
-            </award>
+        <award referencesAreResponses="$n1 $n2">
+          <when>$n1+$n2=3</when>
+        </award>
           </answer></p>
         </section>
       
       </document>
     `,
-                    },
-                    "*",
-                );
+                },
+                "*",
+            );
+        });
+
+        cy.get("#dwcw_input").should("not.be.checked");
+
+        cy.get("#theDocument_button").should("not.exist");
+
+        cy.window().then(async (win) => {
+            shows("#twox button.check-work", "unvalidated");
+
+            cy.get("#twox textarea").type("2x{enter}", { force: true });
+            shows("#twox button.check-work", "correct");
+
+            shows("#hello button.check-work", "unvalidated");
+
+            cy.get("#hello input").type("hello{enter}");
+            shows("#hello button.check-work", "correct");
+
+            cy.get("#fruitInput_button").should("not.exist");
+            cy.get("#sum3_button").should("not.exist");
+
+            shows("#subProblem_button", "unvalidated");
+
+            cy.get("#fruitInput").contains(`banana`).click({ force: true });
+            cy.get("#subProblem_button").click();
+
+            cy.get("#subProblem_button").should("contain.text", "50% Correct");
+
+            cy.get("#n1" + " textarea").type("2{enter}", {
+                force: true,
+            });
+            cy.get("#n2" + " textarea").type("1{enter}", {
+                force: true,
             });
 
+            shows("#subProblem_button", "unvalidated");
+
+            cy.get("#subProblem_button").click();
+
+            shows("#subProblem_button", "correct");
+
+            cy.log("switch to document wide check work");
+
+            cy.get("#dwcw_input").click({ force: true });
+            cy.get("#dwcw_input").should("be.checked");
+
+            cy.get("#twox button.check-work").should("not.exist");
+
+            cy.get("#hello button.check-work").should("not.exist");
+
+            cy.get("#fruitInput_button").should("not.exist");
+
+            cy.get("#sum3_button").should("not.exist");
+
+            cy.get("#subProblem_button").should("not.exist");
+
+            shows("#theDocument_button", "correct");
+
+            cy.get("#twox textarea").type("{end}{backspace}y{enter}", {
+                force: true,
+            });
+            cy.get("#twox button.check-work").should("not.exist");
+
+            shows("#theDocument_button", "unvalidated");
+
+            cy.get("#theDocument_button").click();
+            cy.get("#theDocument_button").should("contain.text", "67% Correct");
+
+            cy.get("#hello input").type("2{enter}");
+            cy.get("#hello button.check-work").should("not.exist");
+
+            shows("#theDocument_button", "unvalidated");
+
+            cy.get("#theDocument_button").click();
+            cy.get("#theDocument_button").should("contain.text", "33% Correct");
+
+            cy.log("turn off document wide check work");
+
+            cy.get("#dwcw_input").click({ force: true });
             cy.get("#dwcw_input").should("not.be.checked");
 
+            shows("#twox button.check-work", "incorrect");
+
+            shows("#hello button.check-work", "incorrect");
+
+            cy.get("#fruitInput_button").should("not.exist");
+
+            cy.get("#sum3_button").should("not.exist");
+
+            shows("#subProblem_button", "correct");
+
             cy.get("#theDocument_button").should("not.exist");
-
-            cy.window().then(async (win) => {
-                shows("#twox button.check-work", "unvalidated");
-
-                cy.get("#twox textarea").type("2x{enter}", { force: true });
-                shows("#twox button.check-work", "correct");
-
-                shows("#hello button.check-work", "unvalidated");
-
-                cy.get("#hello input").type("hello{enter}");
-                shows("#hello button.check-work", "correct");
-
-                cy.get("#fruitInput_button").should("not.exist");
-                cy.get("#sum3_button").should("not.exist");
-
-                shows("#subProblem_button", "unvalidated");
-
-                cy.get("#fruitInput").contains(`banana`).click({ force: true });
-                cy.get("#subProblem_button").click();
-
-                cy.get("#subProblem_button").should(
-                    "contain.text",
-                    "50% Correct",
-                );
-
-                cy.get("#n1" + " textarea").type("2{enter}", {
-                    force: true,
-                });
-                cy.get("#n2" + " textarea").type("1{enter}", {
-                    force: true,
-                });
-
-                shows("#subProblem_button", "unvalidated");
-
-                cy.get("#subProblem_button").click();
-
-                shows("#subProblem_button", "correct");
-
-                cy.log("switch to document wide check work");
-
-                cy.get("#dwcw_input").click({ force: true });
-                cy.get("#dwcw_input").should("be.checked");
-
-                cy.get("#twox button.check-work").should("not.exist");
-
-                cy.get("#hello button.check-work").should("not.exist");
-
-                cy.get("#fruitInput_button").should("not.exist");
-
-                cy.get("#sum3_button").should("not.exist");
-
-                cy.get("#subProblem_button").should("not.exist");
-
-                shows("#theDocument_button", "correct");
-
-                cy.get("#twox textarea").type("{end}{backspace}y{enter}", {
-                    force: true,
-                });
-                cy.get("#twox button.check-work").should("not.exist");
-
-                shows("#theDocument_button", "unvalidated");
-
-                cy.get("#theDocument_button").click();
-                cy.get("#theDocument_button").should(
-                    "contain.text",
-                    "67% Correct",
-                );
-
-                cy.get("#hello input").type("2{enter}");
-                cy.get("#hello button.check-work").should("not.exist");
-
-                shows("#theDocument_button", "unvalidated");
-
-                cy.get("#theDocument_button").click();
-                cy.get("#theDocument_button").should(
-                    "contain.text",
-                    "33% Correct",
-                );
-
-                cy.log("turn off document wide check work");
-
-                cy.get("#dwcw_input").click({ force: true });
-                cy.get("#dwcw_input").should("not.be.checked");
-
-                shows("#twox button.check-work", "incorrect");
-
-                shows("#hello button.check-work", "incorrect");
-
-                cy.get("#fruitInput_button").should("not.exist");
-
-                cy.get("#sum3_button").should("not.exist");
-
-                shows("#subProblem_button", "correct");
-
-                cy.get("#theDocument_button").should("not.exist");
-            });
-        },
-    );
+        });
+    });
 
     it("maintain state while reloading problem", () => {
         let doenetML = `<document name="doc">

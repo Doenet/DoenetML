@@ -28,4 +28,17 @@ spec! {
         expect { "n.value" = 1 }
         diagnostics["cells-unsupported-attribute"]
     }
+
+    case "its latex is its rows', each tagged, and its text theirs with their numbers (#4266)" {
+        doenet r#"<me name="e">x^2 + \frac{1}{2}</me>
+                  <md name="d"><mrow name="r">x &= 1</mrow><mrow number>y &= 2</mrow></md>
+                  <p>$e.latex $e.text $d.latex $d.text $r.latex</p>"#;
+        expect {
+            "e.latex" = "x^2 + \\frac{1}{2}",
+            "e.text" = "x² + 1/2",
+            "d.latex" = "\\notag x &= 1\\\\\\tag{1}y &= 2",
+            "d.text" = "x = 1\\\\\ny = 2 (1)",
+            "r.latex" = "x &= 1",
+        }
+    }
 }

@@ -1,4 +1,6 @@
-a constrained point written whole is constrained: cells 39 · essential 10 · constant 21 · instrs 6 · components 4
+a point in a repeat attracted to a point outside it: cells 46 · essential 10 · constant 30 · instrs 2 · components 8
+angles leave a point of three alone, and warn at the constraint: cells 34 · essential 9 · constant 22 · instrs 1 · components 4
+a constrained point written whole is constrained: cells 40 · essential 10 · constant 22 · instrs 6 · components 4
 a constraint with no object is an error at it, and the point is drawn without it: cells 30 · essential 8 · constant 19 · instrs 1 · components 4
 an object in a group in the constraint: cells 43 · essential 16 · constant 21 · instrs 2 · components 12
 a constraint in a group applies: cells 28 · essential 6 · constant 19 · instrs 1 · components 4
@@ -16,7 +18,7 @@ the midpoint of two points: cells 31 · essential 8 · constant 19 · instrs 4 �
 a grid, then a line: cells 34 · essential 6 · constant 25 · instrs 1 · components 4
 an attraction to a grid is used only when near: cells 29 · essential 6 · constant 20 · instrs 1 · components 3
 with grid lines, each coordinate near its own line snaps: cells 29 · essential 6 · constant 20 · instrs 1 · components 3
-a grid's parameters may be bound: cells 39 · essential 11 · constant 21 · instrs 5 · components 4
+a grid's parameters may be bound: cells 40 · essential 11 · constant 22 · instrs 5 · components 4
 a point is held inside its graph: cells 30 · essential 6 · constant 21 · instrs 1 · components 3
 outside a graph, constrainToGraph holds nothing: cells 13 · essential 2 · constant 11 · instrs 0 · components 2
 the nearest of several targets: cells 44 · essential 12 · constant 21 · instrs 3 · components 5

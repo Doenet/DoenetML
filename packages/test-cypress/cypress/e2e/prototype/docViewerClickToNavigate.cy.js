@@ -216,84 +216,74 @@ describe(
             });
         }
 
-        knownFailure(
-            "#2934",
-            "the prototype's graph points report no source range on cmd+click",
-            "cmd+clicking a point inside a graph reports the point's own source range",
-            () => {
-                const doenetML = [
-                    `<graph name="g"><point name="P">(3,4)</point></graph>`,
-                    `<p name="p1">A paragraph.</p>`,
-                ].join("\n");
+        it("cmd+clicking a point inside a graph reports the point's own source range", () => {
+            const doenetML = [
+                `<graph name="g"><point name="P">(3,4)</point></graph>`,
+                `<p name="p1">A paragraph.</p>`,
+            ].join("\n");
 
-                cy.window().then((win) => {
-                    win.postMessage({ usePrototype: true, doenetML }, "*");
-                });
+            cy.window().then((win) => {
+                win.postMessage({ usePrototype: true, doenetML }, "*");
+            });
 
-                cy.get("#p1").should("have.text", "A paragraph.");
-                cy.get("#g").should("exist");
+            cy.get("#p1").should("have.text", "A paragraph.");
+            cy.get("#g").should("exist");
 
-                const expectedStart = doenetML.indexOf("<point");
-                const expectedEnd =
-                    doenetML.indexOf("</point>") + "</point>".length;
+            const expectedStart = doenetML.indexOf("<point");
+            const expectedEnd =
+                doenetML.indexOf("</point>") + "</point>".length;
 
-                clickBoardAtGraphCoords("#g", 3, 4);
+            clickBoardAtGraphCoords("#g", 3, 4);
 
-                cy.wrap(null)
-                    .should(() => {
-                        expect(clickMessages.length).to.be.gte(1);
-                    })
-                    .then(() => {
-                        // Exactly one navigation: the element-level report, with the
-                        // graph-level fallback suppressed (no double navigation).
-                        expect(clickMessages.length).to.equal(1);
-                        const { start, end } = clickMessages[0];
-                        expect(start.offset).to.equal(expectedStart);
-                        expect(end.offset).to.equal(expectedEnd);
-                    });
-            },
-        );
-
-        knownFailure(
-            "#2934",
-            "the prototype's graph points report no source range on cmd+click",
-            "a plain click on a point inside a graph does not navigate",
-            () => {
-                // Covers the in-graph path specifically: without the modifier
-                // neither the element-level report from the JSXGraph drag handlers
-                // nor the graph-level fallback may fire. Two points, so the plain
-                // click and the Cmd+click positive control land on different
-                // elements (see the paragraph version of this test for why).
-                const doenetML = [
-                    `<graph name="g"><point name="P">(3,4)</point><point name="Q">(-5,-6)</point></graph>`,
-                    `<p name="p1">A paragraph.</p>`,
-                ].join("\n");
-
-                cy.window().then((win) => {
-                    win.postMessage({ usePrototype: true, doenetML }, "*");
-                });
-
-                cy.get("#p1").should("have.text", "A paragraph.");
-                cy.get("#g").should("exist");
-
-                const qStart = doenetML.indexOf(`<point name="Q">`);
-
-                // Both points drawn before either click (see clickBoardAtGraphCoords).
-                cy.get("#g").find("ellipse").should("have.length.at.least", 2);
-
-                clickBoardAtGraphCoords("#g", 3, 4, { metaKey: false });
-                clickBoardAtGraphCoords("#g", -5, -6);
-
-                cy.wrap(null).should(() => {
+            cy.wrap(null)
+                .should(() => {
+                    expect(clickMessages.length).to.be.gte(1);
+                })
+                .then(() => {
+                    // Exactly one navigation: the element-level report, with the
+                    // graph-level fallback suppressed (no double navigation).
                     expect(clickMessages.length).to.equal(1);
-                    expect(clickMessages[0].start.offset).to.equal(qStart);
+                    const { start, end } = clickMessages[0];
+                    expect(start.offset).to.equal(expectedStart);
+                    expect(end.offset).to.equal(expectedEnd);
                 });
-            },
-        );
+        });
+
+        it("a plain click on a point inside a graph does not navigate", () => {
+            // Covers the in-graph path specifically: without the modifier
+            // neither the element-level report from the JSXGraph drag handlers
+            // nor the graph-level fallback may fire. Two points, so the plain
+            // click and the Cmd+click positive control land on different
+            // elements (see the paragraph version of this test for why).
+            const doenetML = [
+                `<graph name="g"><point name="P">(3,4)</point><point name="Q">(-5,-6)</point></graph>`,
+                `<p name="p1">A paragraph.</p>`,
+            ].join("\n");
+
+            cy.window().then((win) => {
+                win.postMessage({ usePrototype: true, doenetML }, "*");
+            });
+
+            cy.get("#p1").should("have.text", "A paragraph.");
+            cy.get("#g").should("exist");
+
+            const qStart = doenetML.indexOf(`<point name="Q">`);
+
+            // Both points drawn before either click (see clickBoardAtGraphCoords).
+            cy.get("#g").find("ellipse").should("have.length.at.least", 2);
+
+            clickBoardAtGraphCoords("#g", 3, 4, { metaKey: false });
+            clickBoardAtGraphCoords("#g", -5, -6);
+
+            cy.wrap(null).should(() => {
+                expect(clickMessages.length).to.equal(1);
+                expect(clickMessages[0].start.offset).to.equal(qStart);
+            });
+        });
 
         knownFailure(
-            "#2934",
-            "the prototype's graph points report no source range on cmd+click",
+            "CORE-REQUESTS row 85",
+            "cmd+clicking a point of a copied graph finds no source",
             "cmd+clicking a copied point navigates to the copy source, not the original",
             () => {
                 // The copied point still carries the original <point>'s source

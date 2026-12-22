@@ -539,3 +539,105 @@ fn a_choice_answers_response_is_the_choice_text() {
     doc.submit(a);
     assert_eq!(doc.rendered_text(p), "cat|cat|cat");
 }
+
+/// A response of an answer is held, and typed, as what it records (ADR
+/// 0132): an outside input's text, a choice's text and a recorded value
+/// a `<text>` can be made from; a point it records can't make one
+/// (TYPES-2.1).
+#[test]
+fn a_response_is_typed_as_what_it_records() {
+    let mut doc = load(
+        r#"<textInput name="ti"/><choiceInput name="ci"><choice>dog</choice><choice>cat</choice></choiceInput>
+        <text name="t0">q</text>
+        <answer name="a1"><award><when>$ti = dog</when></award></answer>
+        <answer name="a2"><award><when>$ci = cat</when></award></answer>
+        <answer name="a3"><award><when>true</when></award><considerAsResponses>$t0</considerAsResponses></answer>
+        <p name="p"><text extend="$a1.submittedResponse"/>|<text extend="$a2.submittedResponse"/>|<text extend="$a3.submittedResponse"/></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let ti = doc.resolve_path("ti").unwrap();
+    let id = doc.typed_text("dog");
+    doc.act(ti, "updateImmediateValue", &[id]);
+    doc.act(ti, "updateValue", &[]);
+    let cell = doc.cell("ci", "selectedIndex").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 2.0 }]);
+    for a in ["a1", "a2", "a3"] {
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+    }
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "dog|cat|q");
+    let doc = load(
+        r#"<circle name="c"/><answer name="a"><award><when>$c.center = (0,0)</when></award></answer>
+        <p><text extend="$a.currentResponse"/></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0065"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// The response of an answer whose one input is a choice input that
+/// selects several is the chosen choices' texts, joined by commas: blank
+/// before the first submission, the current ones as chosen (#3762).
+#[test]
+fn a_select_multiple_answers_response_is_the_chosen_texts() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></choiceInput></answer>
+        <p name="p">$a.currentResponse|$a.submittedResponse|$a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "|＿|0");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat, monkey|cat, monkey|0");
+    doc.act(ci, "updateSelectedIndices", &[1.0, 2.0]);
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat, dog|cat, dog|1");
+}
+
+/// An answer in a group an `extend` shows again is the same answer, and
+/// shows its input again, sharing it; a `copyWithState` copy grades an
+/// input of its own (CORE-REQUESTS row 75, #4073).
+#[test]
+fn an_answer_in_an_extended_group_shows_the_input_it_shares() {
+    let mut doc = load(
+        r#"<group name="g"><p>Enter <number name="n">3</number>. <answer name="ans">$n</answer></p></group>
+        <group extend="$g" name="g2"/><group copyWithState="$g" name="g3"/>
+        <p name="p">$g.ans.creditAchieved $g2.ans.creditAchieved $g3.ans.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let input = |doc: &Document, path: &str| {
+        let a = doc.resolve_path(path).unwrap();
+        let [mi] = doc.answer_inputs(a)[..] else {
+            panic!("{path}: one input");
+        };
+        assert!(doc.children(a).count() > 0, "{path} shows its input");
+        doc.comp_cells(mi)[prop::math_input::EXPR]
+    };
+    let (g, g2, g3) = (
+        input(&doc, "g.ans"),
+        input(&doc, "g2.ans"),
+        input(&doc, "g3.ans"),
+    );
+    assert_eq!(g, g2, "the extend shares the input");
+    assert_ne!(g, g3, "the copy has its own");
+    let h = doc.parse_math("3").unwrap();
+    doc.request(&[cells_core::Request { cell: g, value: h }]);
+    let a2 = doc.resolve_path("g2.ans").unwrap();
+    doc.submit(a2);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1 1 0");
+}

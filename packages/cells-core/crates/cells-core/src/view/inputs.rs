@@ -75,6 +75,10 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("showCorrectness", r.bool(c, "showCorrectness").into()),
         ("colorCorrectness", r.bool(c, "colorCorrectness").into()),
         ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
+        // Whether it draws a check-work button: none when the document
+        // submits by itself (`autoSubmit`), as the current core's
+        // `suppressCheckWork` and a matching's `showCheckWork`.
+        ("showCheckWork", (!r.doc.auto_submit()).into()),
         // Its button then sits with its one input, compact unless the
         // input takes a block of its own.
         (
@@ -102,17 +106,47 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let kind = r.doc.component_type(c).slider_kind();
+    let texts = kind == "text";
+    let value: serde_json::Value = if texts {
+        r.text(c, "value").into()
+    } else {
+        r.num(c, "value").into()
+    };
     let mut out = props([
         ("from", r.num(c, "from").into()),
         ("to", r.num(c, "to").into()),
         ("step", r.num(c, "step").into()),
-        ("value", r.num(c, "value").into()),
+        ("value", value.clone()),
     ]);
     presentation(r, c, &mut out);
-    // Its value as written beside it, rounded by its display settings.
-    let display = r.display(c);
-    let value = r.num(c, "value");
-    out.insert("valueForDisplay".into(), display.round_number(value).into());
+    // The values written in it (slider.items), in order, and where it is
+    // among them, from 0 (where among its steps, for a slider of `from`,
+    // `to` and `step`, which has none).
+    let items = super::matching::sequence(r, c, "items");
+    let doc = r.doc;
+    let items: serde_json::Value = if texts {
+        items
+            .iter()
+            .map(|&id| doc.text_of(id).unwrap_or("").to_string())
+            .collect::<Vec<_>>()
+            .into()
+    } else {
+        items.into()
+    };
+    out.insert("numItems".into(), r.num(c, "numItems").into());
+    out.insert("index".into(), r.num(c, "index").into());
+    out.insert("items".into(), items);
+    out.insert("type".into(), kind.into());
+    // Its value as written beside it: a number rounded by its display
+    // settings.
+    let shown = if texts {
+        value
+    } else {
+        let display = r.display(c);
+        display.round_number(r.num(c, "value")).into()
+    };
+    out.insert("valueForDisplay".into(), shown);
     // How it is drawn (#3348): ticks and their labels, previous and next
     // buttons, and its value beside it, by the current core's defaults.
     for (name, fallback) in [
@@ -170,13 +204,32 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .doc
         .attr_text(c, "prefillLatex")
         .filter(|_| untouched && typing.is_none());
+    // Its value shows rounded by its display settings, 10 significant
+    // digits and no small number as zero where it writes none, as the
+    // current core's math input (#3630).
+    let display = {
+        let mut d = r.display(c);
+        let unwritten = |r: &mut Reader<'_>, name: &str| {
+            prop_cell(r.doc, c, name).is_none_or(|k| r.cell(k).is_nan())
+        };
+        if unwritten(r, "displayDigits") && unwritten(r, "displayDecimals") {
+            d.digits = 10.0;
+        }
+        if unwritten(r, "displaySmallAsZero") {
+            d.small_as_zero = 0.0;
+        }
+        d
+    };
     let (text, latex) = match (&typing, expr) {
         _ if prefill_latex.is_some() => {
             let l = prefill_latex.clone().unwrap_or_default();
             (l.clone(), l)
         }
         (Some(t), _) if !t.handle.is_nan() => r.doc.handle_text_latex(t.handle),
-        (_, Some(cell)) if !handle.is_nan() => (r.doc.math_text(cell), r.doc.math_latex(cell)),
+        (_, Some(cell)) if !handle.is_nan() => (
+            r.doc.display_plain_text(cell, &display),
+            r.doc.display_latex(cell, &display),
+        ),
         // NaN shows an empty box, unless `hideNaN` is false (#2996).
         _ if value.is_nan() && !super::graph::flag_or(r.doc, c, "hideNaN", true) => {
             ("NaN".to_string(), "NaN".to_string())
@@ -211,12 +264,17 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let expanded = r.num(c, "expanded") == 1.0;
     out.insert("expanded".into(), expanded.into());
     // Each size as its renderer draws it (`sizeToCSS`): a number of
-    // pixels, or a percentage; one in em, which it can't draw, is not sent.
+    // pixels, a percentage, or a multiple of the font size, sent with its
+    // unit (`em`), which is no share of the space available.
     for name in ["width", "height"] {
         let text = r.text(c, name);
-        let size = crate::components::inputs::text_input::read_size(&text)
-            .filter(|&(_, unit)| unit != "em")
-            .map(|(v, unit)| serde_json::json!({ "size": v, "isAbsolute": unit == "px" }));
+        let size = crate::components::inputs::text_input::read_size(&text).map(|(v, unit)| {
+            if unit == "em" {
+                serde_json::json!({ "size": v, "isAbsolute": true, "unit": "em" })
+            } else {
+                serde_json::json!({ "size": v, "isAbsolute": unit == "px" })
+            }
+        });
         if let Some(size) = size {
             out.insert(name.into(), size);
         }
