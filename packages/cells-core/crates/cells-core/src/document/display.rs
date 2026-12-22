@@ -45,6 +45,25 @@ impl Document {
                 d.decimals = decimals.unwrap_or(f64::NEG_INFINITY);
                 break;
             }
+            // A copy of an answer's response: the digits its answer asks
+            // for its responses (`displayDigitsForResponses`, #2991).
+            if let Some(&owner) = self.components.response_digits.get(&at)
+                && let Some(answer) = self.answer_of_response(owner)
+            {
+                // What it writes, a literal or the echo's cell where a
+                // reference planned it, else 10, the attribute's default.
+                const NAME: &str = "displayDigitsForResponses";
+                let written = self
+                    .attr_text(answer, NAME)
+                    .and_then(|text| text.trim().parse::<f64>().ok())
+                    .filter(|v| v.is_finite());
+                let digits = written
+                    .or_else(|| self.own_setting(answer, NAME, 1.0, &mut reads))
+                    .unwrap_or(10.0);
+                d.digits = digits;
+                d.decimals = f64::NEG_INFINITY;
+                break;
+            }
         }
         let through = |name: &str, if_true: f64, reads: &mut Vec<CellIdx>| {
             chain
@@ -64,6 +83,18 @@ impl Document {
             d.show_blanks = v != 0.0;
         }
         (d, reads)
+    }
+
+    /// The answer whose responses `owner` is: itself, or the parent of a
+    /// `response` it records.
+    fn answer_of_response(&self, owner: CompIdx) -> Option<CompIdx> {
+        use crate::components::{Machinery, Role};
+        let answer = if self.component_type(owner).plays(Role::Response) {
+            self.parent(owner)?
+        } else {
+            owner
+        };
+        (self.component_type(answer).def().machinery == Some(Machinery::Answer)).then_some(answer)
     }
 
     /// Where `c`'s display settings are looked for, nearest first: `c`

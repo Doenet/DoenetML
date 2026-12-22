@@ -47,11 +47,16 @@
     },
     "reference/mathInput.mdx#61743b5c2e": {
         "ref": "#2996",
-        "reason": "functionSymbols is an unsupported attribute on <mathInput>, and a math read with it is read without it after a reload",
+        "reason": "functionSymbols is an unsupported attribute on <mathInput>",
+        "fails": ["after step 2 (typeMath): shows"]
+    },
+    "reference/mathInput.mdx#638a603142": {
+        "ref": "#3630",
+        "reason": "a blank's latex is \uff3f where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
         "fails": [
-            "after step 2 (typeMath): shows",
-            "after a save and reload: <p> (<document> (the document's child 1)'s child 5)'s child 2 is",
-            "after a save and reload: it saves"
+            "after the load: shows",
+            "after step 1 (editMath): shows",
+            "after step 2 (typeMath): shows"
         ]
     },
     "reference/mathInput.mdx#707c444488": {
@@ -70,6 +75,11 @@
         "fails": [
             "after the load: unexpected warning cells-bad-math at \"<mathInput name=\\\"userFraction\\\" prefill=\\\" / \\\""
         ]
+    },
+    "reference/mathInput.mdx#91e8519947": {
+        "ref": "#3630",
+        "reason": "the box shows the value typed as text (x/2), where the JS core shows its LaTeX",
+        "fails": ["after step 1 (typeMath): shows"]
     },
     "reference/mathInput.mdx#9339463853": {
         "ref": "#2996",

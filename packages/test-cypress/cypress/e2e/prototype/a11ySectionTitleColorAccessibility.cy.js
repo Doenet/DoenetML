@@ -6,7 +6,6 @@
  * reason is a known failure naming its issue (`knownFailure` in
  * `./prototype.js`).
  */
-import { knownFailure } from "./prototype";
 import { getDiagnosticsByType } from "../../support/diagnostics";
 
 /**
@@ -210,29 +209,24 @@ describe(
             expectColorContrastA11yFail();
         });
 
-        knownFailure(
-            "#3350",
-            "a section that tracks no progress has full credit on the cells core, so its heading is completedColor, not notStartedColor",
-            "insufficient notStartedColor in light mode emits diagnostic and fails axe",
-            () => {
-                // #444444 against black text is 2.16:1, which fails WCAG AA.
-                postDoenetML({
-                    settleSelector: "#p",
-                    doenetML: `<section name="p" boxed notStartedColor="#444444">
+        it("insufficient notStartedColor in light mode emits diagnostic and fails axe", () => {
+            // #444444 against black text is 2.16:1, which fails WCAG AA.
+            postDoenetML({
+                settleSelector: "#p",
+                doenetML: `<section name="p" boxed notStartedColor="#444444">
   <title>A section</title>
   <p>Content.</p>
 </section>`,
-                });
+            });
 
-                expectHeadingColorDiagnostic({ colorName: "notStartedColor" });
-                cy.get(".section-heading-p").should(
-                    "have.css",
-                    "background-color",
-                    "rgb(68, 68, 68)",
-                );
-                expectColorContrastA11yFail();
-            },
-        );
+            expectHeadingColorDiagnostic({ colorName: "notStartedColor" });
+            cy.get(".section-heading-p").should(
+                "have.css",
+                "background-color",
+                "rgb(68, 68, 68)",
+            );
+            expectColorContrastA11yFail();
+        });
 
         it("sufficient custom notStartedColor in light mode passes axe and has no diagnostic", () => {
             // #d9d9d9 against black text is 14.88:1, well above WCAG AA.
@@ -266,60 +260,50 @@ describe(
             expectColorContrastA11yFail();
         });
 
-        knownFailure(
-            "#3350",
-            "a section that tracks no progress has full credit on the cells core, so its heading is completedColor, not notStartedColor",
-            "insufficient notStartedColorDarkMode emits diagnostic and fails axe",
-            () => {
-                // #a9a9a9 against white text is 2.35:1, which fails WCAG AA.
-                postDoenetML({
-                    darkMode: "dark",
-                    settleSelector: "#p",
-                    doenetML: `<section name="p" boxed notStartedColorDarkMode="#a9a9a9">
+        it("insufficient notStartedColorDarkMode emits diagnostic and fails axe", () => {
+            // #a9a9a9 against white text is 2.35:1, which fails WCAG AA.
+            postDoenetML({
+                darkMode: "dark",
+                settleSelector: "#p",
+                doenetML: `<section name="p" boxed notStartedColorDarkMode="#a9a9a9">
   <title>A section</title>
   <p>Content.</p>
 </section>`,
-                });
+            });
 
-                expectHeadingColorDiagnostic({
-                    colorName: "notStartedColorDarkMode",
-                    modeSuffix: "(dark mode)",
-                });
-                cy.get(".section-heading-p").should(
-                    "have.css",
-                    "background-color",
-                    "rgb(169, 169, 169)",
-                );
-                cy.wait(200);
-                expectColorContrastA11yFail();
-            },
-        );
+            expectHeadingColorDiagnostic({
+                colorName: "notStartedColorDarkMode",
+                modeSuffix: "(dark mode)",
+            });
+            cy.get(".section-heading-p").should(
+                "have.css",
+                "background-color",
+                "rgb(169, 169, 169)",
+            );
+            cy.wait(200);
+            expectColorContrastA11yFail();
+        });
 
-        knownFailure(
-            "#3350",
-            "a section that tracks no progress has full credit on the cells core, so its heading is completedColor, not notStartedColor",
-            "sufficient custom notStartedColorDarkMode passes axe and has no diagnostic",
-            () => {
-                // #1c1c1c against white text is 17.04:1, which passes WCAG AAA.
-                postDoenetML({
-                    darkMode: "dark",
-                    settleSelector: "#p",
-                    doenetML: `<section name="p" boxed notStartedColorDarkMode="#1c1c1c">
+        it("sufficient custom notStartedColorDarkMode passes axe and has no diagnostic", () => {
+            // #1c1c1c against white text is 17.04:1, which passes WCAG AAA.
+            postDoenetML({
+                darkMode: "dark",
+                settleSelector: "#p",
+                doenetML: `<section name="p" boxed notStartedColorDarkMode="#1c1c1c">
   <title>A section</title>
   <p>Content.</p>
 </section>`,
-                });
+            });
 
-                expectNoLevel1AccessibilityIssues();
-                cy.get(".section-heading-p").should(
-                    "have.css",
-                    "background-color",
-                    "rgb(28, 28, 28)",
-                );
-                cy.wait(200);
-                expectColorContrastA11yPass();
-            },
-        );
+            expectNoLevel1AccessibilityIssues();
+            cy.get(".section-heading-p").should(
+                "have.css",
+                "background-color",
+                "rgb(28, 28, 28)",
+            );
+            cy.wait(200);
+            expectColorContrastA11yPass();
+        });
 
         it("insufficient completedColorDarkMode emits diagnostic and fails axe after completion", () => {
             // #a6f19f against white text is 1.34:1, which fails WCAG AA.

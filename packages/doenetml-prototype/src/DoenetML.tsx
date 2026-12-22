@@ -11,7 +11,12 @@ import React from "react";
 // context, which the renderers' `MathJax` reads.
 import { MathJaxContext } from "@doenet/utils/mathjax";
 import { mathjaxConfig } from "@doenet/utils";
-import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
+import type {
+    DiagnosticRecord,
+    ErrorRecord,
+    ReaderStyleOverrides,
+    WarningRecord,
+} from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
 import { IdPrefixContext } from "./renderers/utils";
 import { AnswerResponsesContext } from "./renderers/doenet/_answer-responses";
@@ -171,12 +176,36 @@ export type DoenetMLProps = {
      * would else repeat its host's. */
     prefixForIds?: string;
 
+    /** `DoenetViewer`'s overrides of what the document says, for an
+     * instructor's view: every input disabled, correctness shown, every
+     * solution shown. The cells worker takes them among the flags and draws
+     * by them without the core (`ForceFlags` in the core API's bridge), so
+     * state, saving and grading are as without them. Check work is always
+     * shown on the cells core, so `forceUnsuppressCheckWork` changes
+     * nothing. */
+    forceDisable?: boolean;
+    forceShowCorrectness?: boolean;
+    forceShowSolution?: boolean;
+    forceUnsuppressCheckWork?: boolean;
+
     /** Where an image's Doenet media lives (`DoenetViewer`'s default when
      * none): an image's `doenet:<id>` source is this and its id. */
     doenetImagesUrl?: string;
 
-    // Accepted, inactive (the README's table).
+    // Accepted, inactive (the README's table): taken so that a host
+    // passing `DoenetViewer`'s props compiles, and not read.
     styleOverrides?: ReaderStyleOverrides | null;
+    /** `DoenetViewer`'s; not acted on (#2918). */
+    render?: boolean;
+    /** `DoenetViewer`'s starting values of the JavaScript core's counters;
+     * not acted on (#2918). */
+    initializeCounters?: Record<string, number>;
+    /** @deprecated As in `DoenetViewer`: use `setDiagnosticsCallback`.
+     * Not called. */
+    setErrorsAndWarningsCallback?: (errorsAndWarnings: {
+        errors: ErrorRecord[];
+        warnings: WarningRecord[];
+    }) => void;
     /** Called with the source range of what a Cmd/Ctrl+click in the
      * document landed on, as `DoenetViewer`'s (the editor moves its cursor
      * there). */
@@ -185,6 +214,26 @@ export type DoenetMLProps = {
      * each change, so a host repeating a request passes null between. */
     scrollToSourceOffset?: number | null;
 };
+
+/** `DoenetViewer`'s force props (`DoenetMLProps`). */
+export type ForceProps = Pick<
+    DoenetMLProps,
+    | "forceDisable"
+    | "forceShowCorrectness"
+    | "forceShowSolution"
+    | "forceUnsuppressCheckWork"
+>;
+
+/**
+ * The force props that are on, as the flags the cells worker takes them
+ * among: only those set to `true`, so a document without them has the
+ * flags (and the load) it had before.
+ */
+export function forceFlagsOf(props: ForceProps): ForceProps {
+    return Object.fromEntries(
+        Object.entries(props).filter(([, on]) => on === true),
+    );
+}
 
 /**
  * The locale and catalogs the worker renders the document's words with:
@@ -251,6 +300,10 @@ export function DoenetMLWithStore({
     includeVariantSelector = false,
     onSourcePositionClick,
     scrollToSourceOffset,
+    forceDisable,
+    forceShowCorrectness,
+    forceShowSolution,
+    forceUnsuppressCheckWork,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
     // Click-to-navigate for the editor (`source-navigation.ts`): the
@@ -275,7 +328,16 @@ export function DoenetMLWithStore({
         onSourcePositionClick,
         scrollToSourceOffset,
     });
-    const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
+    const flags: DoenetMLFlags = {
+        ...defaultFlags,
+        ...specifiedFlags,
+        ...forceFlagsOf({
+            forceDisable,
+            forceShowCorrectness,
+            forceShowSolution,
+            forceUnsuppressCheckWork,
+        }),
+    };
     if (
         includeVariantSelector &&
         (flags.allowLocalState || flags.allowLoadState)

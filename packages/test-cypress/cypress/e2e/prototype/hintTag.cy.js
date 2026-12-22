@@ -65,7 +65,7 @@ describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "opening a hint opens its copy too",
+        "opening a hint opens its copy too (CORE-REQUESTS row 49)",
         "copy and overwrite title",
         () => {
             cy.window().then(async (win) => {
@@ -144,7 +144,7 @@ describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "with the readOnly flag, the view doesn't disable a text input",
+        "the core refuses hint and paginator navigation under readOnly (CORE-REQUESTS row 78)",
         "Can open hint in read only mode",
         () => {
             cy.get("#testRunner_toggleControls").click();
