@@ -44,7 +44,11 @@ export function generateHtmlId(
         annotation === "duplicate" ||
         (ancestorChain != null && ancestorChainHasDuplicate(ancestorChain));
     if (!shouldSkip) {
-        return node.data.htmlId ?? `doenet-id-${node.data.id}`;
+        // Read through the augmentation's own type: the test project sees
+        // `ElementData` by another path, where the augmentation does not
+        // merge.
+        const { htmlId } = node.data as { htmlId?: string };
+        return htmlId ?? `doenet-id-${node.data.id}`;
     }
     return undefined;
 }

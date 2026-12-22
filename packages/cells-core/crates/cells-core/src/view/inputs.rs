@@ -284,8 +284,9 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     );
     // A `<label for>` written apart from it names it (#2927): drawn where
     // it is written, its text is the input's accessible name.
-    let mut scratch = r.scratch();
-    let external = external_label(&mut scratch, c);
+    // Read through the reader, so the input is described again when it
+    // changes, as its own label is.
+    let external = external_label(r, c);
     if !external.is_empty() {
         out.insert("externalLabel".into(), external.into());
     }
@@ -320,11 +321,27 @@ fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
 /// is hidden), its `label` attribute, its name when `labelIsName`, its
 /// referent's, or, for the input an answer makes, the answer's.
 ///
-/// As the bridge does, the label's cells are read but not recorded: a
-/// label that changes does not describe its element again.
-pub(crate) fn label(r: &Reader<'_>, c: CompIdx) -> String {
-    let mut scratch = r.scratch();
-    label_of(&mut scratch, c)
+/// Its cells are recorded, so a label that changes describes its element
+/// again (#3398).
+pub(crate) fn label(r: &mut Reader<'_>, c: CompIdx) -> String {
+    label_of(r, c)
+}
+
+/// Record every cell of `c` and of what it holds: the text of a
+/// component in a label is read whole (`Document::rendered_text`), not
+/// through the reader.
+fn record_all(r: &mut Reader<'_>, c: CompIdx) {
+    let doc = r.doc;
+    let mut todo = vec![c];
+    while let Some(k) = todo.pop() {
+        for &cell in doc.comp_cells(k) {
+            r.cell(cell);
+        }
+        todo.extend(doc.children(k).filter_map(|ch| match ch {
+            Child::Component(k) => Some(k),
+            Child::Text(_) => None,
+        }));
+    }
 }
 
 fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
@@ -381,6 +398,7 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
                 {
                     format!("\\({}\\)", r.held_latex(cell))
                 } else {
+                    record_all(r, k);
                     doc.rendered_text(k)
                 }
             }

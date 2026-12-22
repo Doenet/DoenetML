@@ -65,7 +65,7 @@ describe("the mathInput renderer", () => {
         await act(() =>
             root.render(
                 <Provider store={store}>
-                    <MathInput node={node} htmlId="mi" />
+                    <MathInput node={node} htmlId="mi" ancestors="" />
                 </Provider>,
             ),
         );
