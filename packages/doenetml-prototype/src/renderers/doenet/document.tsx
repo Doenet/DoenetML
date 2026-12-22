@@ -5,7 +5,7 @@ import { Element } from "../element";
 import { useAppSelector, useAppStore } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { flatDastSelector } from "../../state/redux-slices/dast";
-import { useContentLocale, useT } from "../../i18n";
+import { useContentLocale, useT, useUiLocale } from "../../i18n";
 
 type DocumentData = {
     props: {
@@ -53,8 +53,11 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
     // `DocViewer` writes them: a screen reader then pronounces it as the
     // core wrote it, and a right-to-left document lays out right to left.
     const content = useContentLocale();
+    // The frame around it is the chrome's, in the reader's language, as
+    // `DoenetViewer`'s outer wrapper.
+    const chrome = useUiLocale();
     return (
-        <div data-theme={theme}>
+        <div data-theme={theme} lang={chrome.locale} dir={chrome.dir}>
             <div
                 className="doenet-viewer"
                 lang={content.locale}

@@ -1,7 +1,7 @@
 a press sets its target to its new value: cells 10 · essential 1 · constant 8 · instrs 1 · components 5
 with no type, a text target takes its new value as text (ACTIONS-1.3): cells 24 · essential 6 · constant 15 · instrs 3 · components 8
 its new value may be math, or a condition: cells 19 · essential 2 · constant 13 · instrs 4 · components 13
-an expression is set on a math's expression, simplified as asked: cells 14 · essential 2 · constant 8 · instrs 4 · components 7
+an expression is set on a math's expression, simplified as asked: cells 15 · essential 2 · constant 9 · instrs 4 · components 7
 a point is set by a tuple, coordinate by coordinate: cells 23 · essential 4 · constant 15 · instrs 4 · components 9
 math text that reads as an expression sets a number to its value: cells 12 · essential 2 · constant 10 · instrs 0 · components 7
 a condition that becomes true presses it, once per rise: cells 32 · essential 7 · constant 19 · instrs 6 · components 6
