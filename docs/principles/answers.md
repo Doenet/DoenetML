@@ -367,13 +367,6 @@ expect:
         - { level: error, marks: $a.currentResponses.mi.value, code: doenet-e0101 }
         - { level: error, marks: $a.currentResponses.nothing, code: doenet-e0101 }
         - { level: error, marks: "$a.currentResponses.ci[2]", code: doenet-e0101 }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "a component that isn't a response is read as a field, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a.currentResponses.other'
 ```
 
 ```yaml case
