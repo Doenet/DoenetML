@@ -259,19 +259,15 @@ expectedFailures:
         fails:
             - 'unexpected error cells-no-default-prop at "<sum><repeat for=\"$s\" valueName=\"v\">$v</repeat></sum>"'
             - "after the load: shows"
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
             - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
             - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
             - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
             - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
             - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
             - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
             - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
             - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
 ```
@@ -304,13 +300,10 @@ expectedFailures:
         ref: "#3011, #3013"
         reason: "resample and addChildren are refused, with a warning at each callAction (cells-action-unsupported): a click draws nothing new and adds nothing"
         fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
             - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
             - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rs\"'
             - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
 ```
 
@@ -350,24 +343,16 @@ expectedFailures:
         reason: "addChildren and resample are refused, with a warning at each callAction (cells-action-unsupported): nothing is added or drawn again"
         fails:
             - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
             - 'after step 1 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - 'after step 1 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
             - 'after step 2 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - 'after step 2 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
             - "after step 3 (drag): shows"
             - 'after step 3 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - 'after step 3 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
             - "after step 4 (drag): shows"
             - 'after step 4 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - 'after step 4 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
             - "after step 5 (drag): shows"
             - 'after step 5 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - 'after step 5 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
             - "after step 6 (drag): shows"
             - 'after step 6 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - 'after step 6 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
             - "after step 7 (drag): shows"
             - 'after step 7 (drag): unexpected warning cells-action-unsupported at "<callAction name=\"addPoint\"'
-            - 'after step 7 (drag): unexpected warning cells-action-unsupported at "<callAction target=\"$s\"'
 ```
