@@ -384,6 +384,46 @@ expect:
 ```
 
 ```yaml case
+name: points or text written inside a polygon or a polyline do nothing, a warning at it
+doenetML: |
+    <graph>
+      <polygon name="pg"><point>(1,2)</point><point>(3,4)</point></polygon>
+      <polyline name="c">(1,2) (3,4) (5,0)</polyline>
+    </graph>
+    <p>$pg.numVertices $c.numVertices</p>
+expect:
+    shows: "[graph: polygon, polyline] 0 0"
+    diagnostics:
+        - { level: warning, marks: "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>", code: doenet-w0107 }
+        - { level: warning, marks: "<polyline name=\"c\">(1,2) (3,4) (5,0)</polyline>", code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#4061"
+        reason: "no warning for a shape's children that do nothing"
+        fails:
+            - 'after the load: no warning at "<polygon name=\"pg\"><point>'
+            - 'after the load: no warning at "<polyline name=\"c\">'
+```
+
+```yaml case
+name: a shape outside a graph draws nothing; at the top level it is silent, in a paragraph a warning
+doenetML: |
+    <polygon name="pg" vertices="(1,2) (3,4) (5,0)"/><rectangle name="r" width="2"/>
+    <p>x <polygon vertices="(1,2) (3,4) (5,0)"/> <polyline vertices="(1,2) (3,4)"/> <rectangle/> y</p>
+    <p>$r.area</p>
+expect:
+    shows: "x y 2"
+    diagnostics:
+        - { level: warning, marks: '<p>x <polygon vertices="(1,2) (3,4) (5,0)"/> <polyline vertices="(1,2) (3,4)"/> <rectangle/> y</p>', code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#4061"
+        reason: "no warning for a shape in a paragraph"
+        fails:
+            - 'after the load: no warning at "<p>x <polygon'
+```
+
+```yaml case
 name: text, a cell or a sequence where a tabular or a row uses none is a warning at it
 doenetML: |
     <tabular>
@@ -1235,6 +1275,22 @@ expect:
     shows: 1 + ＿ ⟦e0104⟧ 2 + ＿ ⟦e0104⟧
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
+```
+
+```yaml case
+principle: VALUES-1.2
+name: a rectangle whose corner names nothing is an error, and the rest of the document shows
+doenetML: <graph><rectangle name="r" vertices="$P"/></graph><p>after</p>
+expect:
+    shows: "[graph: rectangle] ⟦⟧ after"
+    diagnostics:
+        - { level: error, marks: $P }
+expectedFailures:
+    js:
+        ref: "#2688"
+        reason: "the core stops: a rectangle whose vertices name nothing doesn't load"
+        fails:
+            - "does not load: Error: Cannot read properties of undefined"
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload

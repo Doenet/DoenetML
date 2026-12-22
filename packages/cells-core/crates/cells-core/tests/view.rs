@@ -229,6 +229,26 @@ fn a_division_names_the_element_doenetviewer_draws_it_in() {
 }
 
 #[test]
+fn a_division_sends_the_heading_level_doenetviewer_draws_its_title_at() {
+    let doc = load(
+        r#"<section name="s"><section name="ss"><p>a</p></section><problem name="pr"><p>b</p></problem><aside name="inner"><p>c</p></aside></section><aside name="as"><p>d</p></aside><paragraphs name="ps"><p>e</p></paragraphs><problem name="top"><p>f</p></problem>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // The current core's `level`; DoenetViewer draws `h{level + 1}`.
+    assert_eq!(p("s")["divisionDepth"], 1);
+    assert_eq!(p("ss")["divisionDepth"], 2);
+    // Any sectioning ancestor counts, not only a section.
+    assert_eq!(p("pr")["divisionDepth"], 2);
+    assert_eq!(p("top")["divisionDepth"], 1);
+    // Fixed by tag, wherever it is.
+    assert_eq!(p("as")["divisionDepth"], 3);
+    assert_eq!(p("inner")["divisionDepth"], 3);
+    assert_eq!(p("ps")["divisionDepth"], 4);
+}
+
+#[test]
 fn a_list_is_separated_by_commas() {
     let doc =
         load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)
