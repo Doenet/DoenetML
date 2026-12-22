@@ -2,12 +2,9 @@
  * `accessibility/descriptionAccessibility.cy.js`, ported whole to the prototype viewer on
  * the cells core (#2934, #2927): the same cases, each message sent to the
  * prototype, and axe scoped to its document, `.doenet-document`, where
- * `DoenetViewer`'s is `.doenet-viewer`. A case that fails for a recorded
- * reason is a known failure naming its issue (`knownFailure` in
- * `./prototype.js`).
+ * `DoenetViewer`'s is `.doenet-viewer`.
  */
 import { expectNoColorContrastViolations } from "../../support/colorContrast";
-import { knownFailure } from "./prototype";
 
 /**
  * Accessibility coverage for the description panel.
@@ -106,28 +103,13 @@ describe(
             },
         ];
 
-        // An image with no `<description>` draws no panel for its license
-        // and attribution alone (#2920).
-        const panelOfItsOwn = new Set([
-            "attribution with author and original-work links",
-            "dual license (two codes joined with 'or')",
-        ]);
         for (const testCase of cases) {
-            const test = panelOfItsOwn.has(testCase.name)
-                ? (title, fn) =>
-                      knownFailure(
-                          "#2920",
-                          "an image's license and attribution are drawn only with a description",
-                          title,
-                          fn,
-                      )
-                : it;
             for (const darkMode of ["dark", "light"]) {
                 // `displayMode` defaults to block, which renders the `<details>`
                 // variant; `inline` renders the popover. Both are exercised so
                 // neither surface can regress unnoticed.
                 for (const variant of ["block", "inline"]) {
-                    test(`${darkMode} mode, ${variant}: ${testCase.name}`, () => {
+                    it(`${darkMode} mode, ${variant}: ${testCase.name}`, () => {
                         const doenetML = testCase.doenetML.replace(
                             '<image name="im"',
                             `<image name="im" displayMode="${variant}"`,
