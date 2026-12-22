@@ -37,7 +37,7 @@ import {
     writeReferenceChecks,
     type ReferenceSite,
 } from "./referenceChecks";
-import { referenceSites, takeStep, type RunnableCase } from "./runCase";
+import { referenceSites, takeStep, wait, type RunnableCase } from "./runCase";
 import { canonicalShows, shows, showsOf } from "./shows";
 import { readCaseFiles } from "./specCases";
 import { describeValue, valueMatches } from "./values";
@@ -256,7 +256,11 @@ async function compareRoutes(
                     };
                 } else {
                     for (const core of Object.values(cores)) {
-                        await takeStep(core, "js", step);
+                        if (step.do === "wait") {
+                            await wait(core, "js", step.ms);
+                        } else {
+                            await takeStep(core, "js", step);
+                        }
                     }
                 }
                 await compare(when, step.expect.references ?? []);
