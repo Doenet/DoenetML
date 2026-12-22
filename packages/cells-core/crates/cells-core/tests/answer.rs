@@ -585,3 +585,25 @@ fn a_response_is_typed_as_what_it_records() {
         doc.diagnostics()
     );
 }
+
+/// The response of an answer whose one input is a choice input that
+/// selects several is the chosen choices' texts, joined by commas: blank
+/// before the first submission, the current ones as chosen (#3762).
+#[test]
+fn a_select_multiple_answers_response_is_the_chosen_texts() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></choiceInput></answer>
+        <p name="p">$a.currentResponse|$a.submittedResponse|$a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "|＿|0");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat, monkey|cat, monkey|0");
+    doc.act(ci, "updateSelectedIndices", &[1.0, 2.0]);
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat, dog|cat, dog|1");
+}
