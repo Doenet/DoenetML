@@ -57,10 +57,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:section",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:title",
                     "issue": 3960
                 },
@@ -837,10 +833,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:integer",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:mathInput",
                     "issue": 3348
                 },
@@ -1598,14 +1590,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:problem",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:task",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:title",
                     "issue": 3960
                 },
@@ -1666,7 +1650,7 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "style:task:display",
+                    "diff": "style:division:display",
                     "issue": 3960
                 }
             ]
@@ -1719,10 +1703,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:section",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:title",
                     "issue": 3960
                 },
@@ -1733,6 +1713,30 @@
                 {
                     "diff": "style:answer:margin-bottom",
                     "issue": 3348
+                },
+                {
+                    "diff": "style:division:border-left-width",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:border-radius",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:border-top-color",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:border-top-style",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:border-top-width",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:division:margin-top",
+                    "issue": 3960
                 },
                 {
                     "diff": "style:document:margin-bottom",
@@ -1757,30 +1761,6 @@
                 {
                     "diff": "style:mathInput:border-top-width",
                     "issue": 3348
-                },
-                {
-                    "diff": "style:section:border-left-width",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:section:border-radius",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:section:border-top-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:section:border-top-style",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:section:border-top-width",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:section:margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -1830,14 +1810,6 @@
                 },
                 {
                     "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:problem",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:section",
                     "issue": 3960
                 },
                 {
@@ -1948,10 +1920,6 @@
                 },
                 {
                     "diff": "dom:q",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:section",
                     "issue": 3960
                 },
                 {
@@ -2236,10 +2204,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:integer",
                     "issue": 3960
                 },
                 {
