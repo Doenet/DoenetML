@@ -1659,6 +1659,13 @@ impl Engine {
         super::display::super_subscripts_to_unicode(&display.text(&self.exprs[h.index()]))
     }
 
+    /// `h` as text, rounded and written as `display` asks, its scripts
+    /// written with `_` and `^`: what a math input's box shows of a value
+    /// (#3630).
+    pub fn display_plain_text(&self, h: Handle, display: &super::Display) -> String {
+        display.text(&self.exprs[h.index()])
+    }
+
     /// `h` rounded as `display` asks, as the JavaScript math tree in JSON.
     pub fn display_ast_json(&self, h: Handle, display: &super::Display) -> String {
         me::expr::serde::to_js(&display.round(&self.exprs[h.index()])).to_string()
