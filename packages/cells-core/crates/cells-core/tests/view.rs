@@ -337,6 +337,34 @@ fn a_paragraph_div_graph_or_choice_input_that_leads_a_list_item_says_so() {
     }
 }
 
+/// Which child leads a list item turns on which of them hide: hiding the
+/// lead hands the lead to the next, and its element says so again.
+#[test]
+fn hiding_a_list_items_lead_hands_the_lead_to_the_next() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><ol><li><p name="lead" hide="$b">x</p><choiceInput name="ci"><choice>A</choice></choiceInput></li></ol>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let ci = doc.resolve_path("ci").unwrap();
+    let id = v.id_of(ci).unwrap();
+    assert_eq!(props(&root.elements[&id])["renderInlineForListItem"], false);
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: value,
+        value: 1.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&id];
+    let leads = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["renderInlineForListItem"].clone(),
+        (None, Some(whole)) => props(whole)["renderInlineForListItem"].clone(),
+        _ => panic!("the choice input changes"),
+    };
+    assert_eq!(leads, Value::Bool(true));
+}
+
 #[test]
 fn a_list_is_separated_by_commas() {
     let doc =
