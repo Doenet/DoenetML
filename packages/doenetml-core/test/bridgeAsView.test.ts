@@ -2241,6 +2241,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "medium",
                 endBorder: "none",
                 colspan: 1,
+                columnIndex: 0,
                 hAlign: "end",
                 header: true,
             },
@@ -2248,6 +2249,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "medium",
                 endBorder: "major",
                 colspan: 1,
+                columnIndex: 1,
                 hAlign: "center",
                 header: true,
             },
@@ -2256,6 +2258,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "none",
                 endBorder: "major",
                 colspan: 2,
+                columnIndex: 0,
                 hAlign: "start",
                 header: false,
             },
@@ -2263,6 +2266,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "medium",
                 endBorder: "none",
                 colspan: 1,
+                columnIndex: 2,
                 hAlign: "start",
                 header: false,
             },
@@ -2736,6 +2740,10 @@ describe("derived geometry", () => {
             ],
             dashed: false,
             switchable: true,
+            labelForGraph: "",
+            labelHasLatex: false,
+            movable: true,
+            selectedStyle: expect.any(Object),
         });
 
         let payload = send(stable.data.id, "point", "switchPoint", {});
