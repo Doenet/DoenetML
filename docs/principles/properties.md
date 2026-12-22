@@ -860,6 +860,50 @@ doenetML: <section name="a"/><div><section name="b"/></div><section name="c"/><p
 expect: { shows: 1 2 3 }
 ```
 
+```yaml case
+name: sections in a cascade, a div or a group are counted with those around them
+principle: section.number
+doenetML: |
+    <section/><section><subsection name="a"/><cascade><subsection name="b"/></cascade><div><subsection name="c"/><cascade><subsection name="d"/></cascade></div><group><subsection name="e"/></group><subsection name="f"/></section>
+    <cascade><section name="g"/></cascade><section name="h"/>
+    <p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber $f.sectionNumber $g.sectionNumber $h.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "2.1 2.2 2.3 2.4 2.5 2.6 3 4" }] }
+```
+
+```yaml case
+name: titled blocks in a div are counted with those around them, apart from the sections
+principle: problem.number
+doenetML: |
+    <section name="a"/><div><example name="b"/><problem name="c"/><section name="d"/></div><theorem name="e"/><section name="f"/>
+    <p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber $f.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 1 2 2 3 3" }] }
+```
+
+```yaml case
+name: an aside, a theorem, a note and objectives are counted with the titled blocks, and paragraphs with the sections
+principle: PROPERTIES-1.4
+doenetML: |
+    <aside name="a"/><section/><objectives name="o"/><theorem name="t"/><note name="n"/><paragraphs name="q"/>
+    <p name="p">[$a.title] [$t.title] [$n.title] $o.sectionNumber $q.sectionNumber $n.ownNumber</p>
+expect: { showsOf: [{ name: p, shows: "[Aside 1] [Theorem 3] [Note 4] 2 2 4" }] }
+expectedFailures:
+    cells:
+        ref: "#2866"
+        reason: "an aside has no title property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.title"'
+```
+
+```yaml case
+name: a block with includeParentNumber among subsections is numbered among blocks, and a problem in a section has no parent number
+principle: [problem.number, problem.title]
+doenetML: |
+    <section/><section><subsection/><example name="e" includeParentNumber/><subsection name="s"/><example name="f" includeParentNumber/><problem name="q"/><exercise name="r"/></section>
+    <p name="p">[$e.title] [$f.title] $s.sectionNumber [$q.title] [$r.title] $q.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "[Example 2.1] [Example 2.2] 2.2 [Problem 3] [Exercise 4] 3" }] }
+```
+
 ---
 
 ## Tier 3
