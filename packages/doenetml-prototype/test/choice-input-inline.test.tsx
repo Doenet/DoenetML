@@ -250,7 +250,7 @@ describe("an inline choice input inside a block choice", () => {
         await choose("inner", "red");
         expect(shown("inner")).toBe("red");
         const radios = container.querySelectorAll<HTMLInputElement>(
-            "#outer > label > input[type=radio]",
+            "#outer li > label > input[type=radio]",
         );
         expect(radios).toHaveLength(2);
         expect([...radios].map((r) => r.checked)).toEqual([false, false]);

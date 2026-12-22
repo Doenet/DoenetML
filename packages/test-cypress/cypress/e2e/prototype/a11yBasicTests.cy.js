@@ -211,16 +211,12 @@ describe(
         // pass is what confirms the fieldset is still named for assistive technology
         // without one. The last list here puts an input in an `<li>`, the shape
         // where the `<legend>` was doing visible damage.
-        knownFailure(
-            "#3960",
-            "a choice input in a list item draws no label element",
-            "Lists",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("Lists", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
                     <ol>
                         <li>apple</li>
                         <li><p>banana</p></li>
@@ -254,22 +250,21 @@ describe(
                         </choiceInput></li>
                     </ol>
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(".doenet-document").should("contain.text", "apple");
-                // Positively, so a stale id would fail here rather than make the
-                // `not.exist` below pass for the wrong reason.
-                cy.get("#ciInLi > div#ciInLi-label").should("exist");
-                cy.get("#ciInLi > legend").should("not.exist");
+            cy.get(".doenet-document").should("contain.text", "apple");
+            // Positively, so a stale id would fail here rather than make the
+            // `not.exist` below pass for the wrong reason.
+            cy.get("#ciInLi > div#ciInLi-label").should("exist");
+            cy.get("#ciInLi > legend").should("not.exist");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("Images", () => {
             cy.window().then(async (win) => {
@@ -743,16 +738,12 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2927",
-            "axe finds serious violations on the prototype",
-            "inputs with descriptions",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("inputs with descriptions", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p name="p"><mathInput><shortDescription>1+1</shortDescription></mathInput></p>
     <p><textInput><shortDescription>hello</shortDescription></textInput></p>
     <p><textInput expanded><shortDescription>now</shortDescription></textInput></p>
@@ -789,29 +780,24 @@ describe(
     <p><fractionInput><shortDescription>A fraction</shortDescription></fractionInput></p>
 
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p").should("be.visible");
+            cy.get("#p").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
-        knownFailure(
-            "#2927",
-            "axe finds a serious violation on the prototype",
-            "inline choice input menu with selected items",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("inline choice input menu with selected items", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p>
         <choiceInput inline name="ci1"><shortDescription>Favorite fruit</shortDescription>
             <choice>apple 
@@ -849,29 +835,28 @@ describe(
 
 
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(`#ci1`).click();
-                getOpenInlineChoiceMenu().within(() => {
-                    cy.contains("apple").click({ force: true });
-                });
-                cy.get(`#ci1`).click();
+            cy.get(`#ci1`).click();
+            getOpenInlineChoiceMenu().within(() => {
+                cy.contains("apple").click({ force: true });
+            });
+            cy.get(`#ci1`).click();
 
-                // Hover over the banana option
-                getOpenInlineChoiceMenu()
-                    .contains("banana")
-                    .parent()
-                    .parent()
-                    .trigger("mouseover");
+            // Hover over the banana option
+            getOpenInlineChoiceMenu()
+                .contains("banana")
+                .parent()
+                .parent()
+                .trigger("mouseover");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("check work buttons", () => {
             cy.window().then(async (win) => {
