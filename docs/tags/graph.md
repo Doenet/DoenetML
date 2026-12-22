@@ -2906,18 +2906,6 @@ steps:
           renders:
               P: { coords: [-1, -2] }
               l: { anchor: [-1, -2] }
-expectedFailures:
-    cells:
-        ref: "#3293"
-        reason: "a label in a graph isn't drawn, and its anchor and positionFromAnchor are refused"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: it is"
-            - "after the load: renders k: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
-            - "after step 1 (drag): renders P: coords"
-            - "after step 1 (drag): renders l: it is"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<label name=\"l\"'
 ```
 
 ```yaml case
