@@ -1578,6 +1578,45 @@ impl<'c> Builder<'c> {
                 let source = BuiltSource::Alias(self.missing_slot());
                 self.set_source(s, source);
             }
+            // A list of points whole (`$pg.vertices`) shows as a list of
+            // its points (#3447).
+            (Resolved::Comp(c), Some(prop))
+                if !entries
+                    && prop.sel == PropSel::At(PropAt::List)
+                    && self.components.shape(c).lists_points() =>
+            {
+                let targets =
+                    self.port_targets(Resolved::Comp(c), Some(prop), plan, None, scope)?;
+                self.place_point_list(idx, &targets);
+            }
+            // A table's points whole (a segment's `endpoints`) shows as a
+            // list of them (#3447).
+            (Resolved::Comp(c), Some(prop)) if !entries && prop.sel == PropSel::TableList => {
+                let ty = self.components.component_type[c.index()];
+                let points = ty.table_points().unwrap_or(&[]);
+                let targets: Vec<SlotId> = points
+                    .iter()
+                    .flatten()
+                    .map(|name| match ty.prop_index(name) {
+                        Some(pi) => self.slot(c, pi),
+                        None => self.missing_slot(),
+                    })
+                    .collect();
+                self.place_point_list(idx, &targets);
+            }
+            // One point of a list of points (`$pg.vertices[2]`) shows as
+            // that point (#3447).
+            (target, Some(prop))
+                if !entries
+                    && matches!(prop.sel, PropSel::At(PropAt::Item(_)))
+                    && self.lists_points(&target, prop) =>
+            {
+                let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
+                let ty = Role::ListPoint.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+                self.made_point(idx, &targets);
+            }
             // Two cells that are a point (a circle's `center`) show as one.
             (target, Some(prop)) if !entries && prop.is_pair() => {
                 // A point's or a vector's coordinates are as many as it has
@@ -1591,11 +1630,14 @@ impl<'c> Builder<'c> {
             }
             // A list prop of one cell an entry (`$s.values`, `$l.numbers`)
             // shows as a list of its entries, not its first.
-            (Resolved::Comp(c), Some(prop))
-                if !entries && self.value_list_width(c, prop.sel) == Some(1) =>
+            // So does a point's `xs`, its coordinates as a list (#2989).
+            (target, Some(prop))
+                if !entries
+                    && (prop.sel.is_list_parts()
+                        || matches!(target, Resolved::Comp(c)
+                            if self.value_list_width(c, prop.sel) == Some(1))) =>
             {
-                let targets =
-                    self.port_targets(Resolved::Comp(c), Some(prop), plan, None, scope)?;
+                let targets = self.port_targets(target, Some(prop), plan, None, scope)?;
                 self.place_value_list(idx, prop, &targets);
             }
             (target, Some(prop)) => {
@@ -1758,6 +1800,45 @@ impl<'c> Builder<'c> {
             if let Some(pi) = shape.list_slot(n, k + 1, 0) {
                 let s = self.slot(idx, pi);
                 self.set_source(s, BuiltSource::Alias(t));
+            }
+        }
+        for pi in shape.hide_slots(n) {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Const(0.0));
+        }
+        self.rows_of(idx, &[]);
+    }
+
+    /// Whether `prop` of `target` is in a list whose entries are points,
+    /// two cells each: its type's, or the element's own (a `<sort>` of
+    /// points).
+    fn lists_points(&self, target: &Resolved, prop: RefProp) -> bool {
+        prop.of.lists_points()
+            || matches!(target, Resolved::Comp(c) if self.components.shape(*c).lists_points())
+    }
+
+    /// Make `idx`, a `$ref` child naming a list of points whole, a
+    /// `<pointList>` of them: each entry's two cells aliasing two of
+    /// `targets`, with rows of its own; its table props the missing value.
+    fn place_point_list(&mut self, idx: CompIdx, targets: &[SlotId]) {
+        let ty = Role::PointValues.ty();
+        let shape = crate::components::ListShape::new(ty, None);
+        let n_table = ty.prop_defs().len();
+        let n = n_table + shape.list_props(targets.len() / 2);
+        self.components.component_type[idx.index()] = ty;
+        self.n_public[idx.index()] = n as u32;
+        self.allocate_slots(idx, n);
+        let missing = self.missing_slot();
+        for pi in 0..n {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Alias(missing));
+        }
+        for (k, pair) in targets.chunks(2).enumerate() {
+            for (j, &t) in pair.iter().enumerate() {
+                if let Some(pi) = shape.list_slot(n, k + 1, j) {
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Alias(t));
+                }
             }
         }
         for pi in shape.hide_slots(n) {
@@ -2289,6 +2370,21 @@ impl<'c> Builder<'c> {
                     }
                 }
                 Flow::SymExpr(expr, post) => self.sym_source(*expr, *post, inst.scope)?,
+                // A lowered math's text as written, which it shows (#3471);
+                // a symbolic one shows its `expr`.
+                Flow::MathWritten(expr, post) => {
+                    if !self.is_symbolic(comp)
+                        && crate::components::values::math::shows_written(
+                            component_type,
+                            self.compiled.plans,
+                            *expr,
+                        )
+                    {
+                        self.written_source(*expr, *post, inst.scope)?
+                    } else {
+                        BuiltSource::Const(f64::NAN)
+                    }
+                }
                 // A tuple's entry: the handle where the compile typed it
                 // math, else lowered (ADR 0064 §1).
                 Flow::MathEntry(expr) => {

@@ -539,3 +539,49 @@ fn a_choice_answers_response_is_the_choice_text() {
     doc.submit(a);
     assert_eq!(doc.rendered_text(p), "cat|cat|cat");
 }
+
+/// A response of an answer is held, and typed, as what it records (ADR
+/// 0132): an outside input's text, a choice's text and a recorded value
+/// a `<text>` can be made from; a point it records can't make one
+/// (TYPES-2.1).
+#[test]
+fn a_response_is_typed_as_what_it_records() {
+    let mut doc = load(
+        r#"<textInput name="ti"/><choiceInput name="ci"><choice>dog</choice><choice>cat</choice></choiceInput>
+        <text name="t0">q</text>
+        <answer name="a1"><award><when>$ti = dog</when></award></answer>
+        <answer name="a2"><award><when>$ci = cat</when></award></answer>
+        <answer name="a3"><award><when>true</when></award><considerAsResponses>$t0</considerAsResponses></answer>
+        <p name="p"><text extend="$a1.submittedResponse"/>|<text extend="$a2.submittedResponse"/>|<text extend="$a3.submittedResponse"/></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let ti = doc.resolve_path("ti").unwrap();
+    let id = doc.typed_text("dog");
+    doc.act(ti, "updateImmediateValue", &[id]);
+    doc.act(ti, "updateValue", &[]);
+    let cell = doc.cell("ci", "selectedIndex").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 2.0 }]);
+    for a in ["a1", "a2", "a3"] {
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+    }
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "dog|cat|q");
+    let doc = load(
+        r#"<circle name="c"/><answer name="a"><award><when>$c.center = (0,0)</when></award></answer>
+        <p><text extend="$a.currentResponse"/></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0065"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

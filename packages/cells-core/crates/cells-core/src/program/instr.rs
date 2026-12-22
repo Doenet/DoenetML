@@ -378,6 +378,37 @@ pub enum SymKind {
         /// How many (written, value) pairs follow the default.
         n: u8,
     },
+    /// The place, from 1, of the first of the `n` texts after input 0
+    /// that is the text of input 0, letter case and the spaces around
+    /// each ignored, else 0: the choice a choice input bound to a text
+    /// shows chosen (choiceInput.bind, #3695). Every input is a string
+    /// id; a missing one reads as the empty text, which names no place.
+    /// Reads the strings and makes none. The inverse writes the text at
+    /// the place asked to input 0; a place naming no text is refused.
+    TextPlace {
+        /// How many texts follow input 0.
+        n: u8,
+    },
+    /// The place, from 1, of the first of the `n` expressions after input
+    /// 0 that is input 0 as written (`EqualsSyntax`), else 0: the choice
+    /// a choice input bound to a math shows chosen, each choice's text
+    /// read as math (choiceInput.bind). A blank input 0 names no place.
+    /// The inverse writes the expression at the place asked to input 0; a
+    /// place naming none is refused.
+    MathPlace {
+        /// How many expressions follow input 0.
+        n: u8,
+    },
+    /// The place, from 1, of the first of the `n` numbers after input 0
+    /// that is input 0, else 0: the choice a choice input bound to a
+    /// number shows chosen, each choice's text read as a number
+    /// (choiceInput.bind). NaN names no place. The inverse writes the
+    /// number at the place asked to input 0; a place naming none, or a
+    /// NaN, is refused.
+    NumberPlace {
+        /// How many numbers follow input 0.
+        n: u8,
+    },
     /// Input 0 (a string id), unless it is `＿` or the empty text, then
     /// input 1: a text's `valueOnBlank` (VALUES-2.5, VALUES-2.4). Reads the
     /// strings and makes none.
@@ -649,7 +680,8 @@ pub enum SymKind {
     SplitPiece,
     /// Inputs (expression, value, `displayDigits`, `displayDecimals`,
     /// `displaySmallAsZero`, `padZeros`, `avoidScientificNotation`,
-    /// `displayBlanks`): a math's text, its numbers' subscripts and
+    /// `displayBlanks`, and a `<math>`'s text as written, #3471, which it
+    /// shows lowered to numbers): a math's text, its numbers' subscripts and
     /// superscripts in Unicode (`latex` false), or its LaTeX, rounded and
     /// written as its own display settings ask, a NaN setting not given;
     /// a string id it makes (#2987).
@@ -1060,6 +1092,10 @@ impl SymKind {
             SymKind::Substitute { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).
             SymKind::MathText { number: false, .. } => 1,
+            // The text or the math at the place asked, to what it reads.
+            SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
+                1
+            }
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
             // A `<matrix>` of its entries writes each (ADR 0060).
@@ -1120,6 +1156,7 @@ impl SymKind {
                 | SymKind::TextFind { .. }
                 | SymKind::TextEquals { .. }
                 | SymKind::TextChoice { .. }
+                | SymKind::TextPlace { .. }
                 | SymKind::TextOnBlank
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
@@ -1331,7 +1368,8 @@ impl OpSpec {
             OpSpec::Sym(
                 SymKind::Instantiate { .. }
                 | SymKind::InstantiateBlank { .. }
-                | SymKind::SampleTape { .. },
+                | SymKind::SampleTape { .. }
+                | SymKind::MathText { .. },
             ) => usize::MAX,
             OpSpec::Sym(
                 SymKind::IsBlank
@@ -1378,6 +1416,9 @@ impl OpSpec {
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
+            OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
@@ -1410,7 +1451,6 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
-            OpSpec::Sym(SymKind::MathText { .. }) => 8,
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
@@ -1428,6 +1468,8 @@ impl OpSpec {
                 | SymKind::InstantiateBlank { .. }
                 | SymKind::SampleTape { .. },
             ) => true,
+            // A math's written text last, where it has one (#3471).
+            OpSpec::Sym(SymKind::MathText { .. }) => n == 8 || n == 9,
             // A domain and at least one piece, after the input or range.
             OpSpec::Sym(SymKind::EvalFunction) => {
                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
@@ -1675,6 +1717,9 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
+            OpSpec::Sym(SymKind::TextPlace { n: 2 }),
+            OpSpec::Sym(SymKind::MathPlace { n: 2 }),
+            OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
@@ -1907,13 +1952,16 @@ mod arity {
                     SymKind::MathIs { .. } => 96,
                     SymKind::LiveList { .. } => 97,
                     SymKind::EmptyText => 98,
-                    SymKind::NotationText { .. } => 99,
+                    SymKind::TextPlace { .. } => 99,
+                    SymKind::MathPlace { .. } => 100,
+                    SymKind::NumberPlace { .. } => 101,
+                    SymKind::NotationText { .. } => 102,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 128;
+    const N_TAGS: usize = 131;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
@@ -1936,6 +1984,7 @@ mod arity {
                 OpSpec::Sym(SymKind::SampleBezier { .. }) => 1 + 2 * BEZIER_POINT_CELLS,
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
+                OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 _ if spec.arity() == usize::MAX => 2,
                 _ => spec.arity(),
             };

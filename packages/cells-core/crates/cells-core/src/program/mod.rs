@@ -578,6 +578,24 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::Derivative => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.derivative(h, "x").to_value())
         }
+        SymKind::MathPlace { n } => {
+            out[0] = match handle(v(0)) {
+                Some(h) if !engine.is_blank(h) => (0..n as usize)
+                    .find(|&i| handle(v(1 + i)).is_some_and(|c| engine.equals_syntax(h, c)))
+                    .map_or(0.0, |i| (i + 1) as f64),
+                _ => 0.0,
+            };
+        }
+        SymKind::NumberPlace { n } => {
+            let x = v(0);
+            out[0] = if x.is_nan() {
+                0.0
+            } else {
+                (0..n as usize)
+                    .find(|&i| v(1 + i) == x)
+                    .map_or(0.0, |i| (i + 1) as f64)
+            };
+        }
         SymKind::Equals | SymKind::EqualsSyntax => {
             out[0] = match (handle(v(0)), handle(v(1))) {
                 (Some(a), Some(b)) => {
@@ -891,6 +909,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextFind { .. }
         | SymKind::TextEquals { .. }
         | SymKind::TextChoice { .. }
+        | SymKind::TextPlace { .. }
         | SymKind::TextOnBlank
         | SymKind::TextNumber
         | SymKind::TextAsNumber
@@ -1251,6 +1270,24 @@ fn run_text(
                 .find(|&i| text_of(v(2 + 2 * i)) == written)
                 .map_or(v(1), |i| v(3 + 2 * i));
         }
+        SymKind::TextPlace { n } => {
+            let t = texts.as_deref();
+            let text_of = |x: f64| {
+                if is_missing(x) {
+                    ""
+                } else {
+                    t.and_then(|t| t.get(x)).unwrap_or("")
+                }
+            };
+            let written = text_of(v(0)).trim().to_lowercase();
+            out[0] = if written.is_empty() {
+                0.0
+            } else {
+                (0..n as usize)
+                    .find(|&i| text_of(v(1 + i)).trim().to_lowercase() == written)
+                    .map_or(0.0, |i| (i + 1) as f64)
+            };
+        }
         SymKind::TextOnBlank => {
             let t = texts.as_deref();
             let empty =
@@ -1435,7 +1472,12 @@ fn run_text(
             if let Some(x) = given(v(7)) {
                 d.show_blanks = x != 0.0;
             }
-            let shown = match handle(v(0)).filter(|_| !number) {
+            // A math lowered to numbers shows its text as written, its
+            // input 8 where it has one (#3471).
+            let written = (inputs.len() > 8 && !is_missing(v(1)))
+                .then(|| handle(v(8)))
+                .flatten();
+            let shown = match handle(v(0)).or(written).filter(|_| !number) {
                 Some(h) if latex => engine.display_latex(h, &d),
                 Some(h) => engine.display_text(h, &d),
                 None if is_missing(v(1)) || (v(1).is_nan() && is_missing(v(0))) => {

@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState, ReactNode } from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faCircleExclamation,
@@ -9,9 +8,8 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { BasicComponent } from "../types";
 import { Element } from "../element";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { extendAncestorChain, suffixedId, useElementId } from "../utils";
 import {
     CheckWorkButton,
@@ -34,6 +32,7 @@ import {
 import { withValidationState } from "./_input-credit";
 import { useT } from "../../i18n";
 import "./matching.css";
+import { useCoreAction } from "./_core-action";
 
 /** What a dragged item would be dropped on. */
 type DropTarget =
@@ -159,23 +158,11 @@ export const Matching: BasicComponent<MatchingData> = ({
 }) => {
     const SVs = withDefaults(node.data.props);
     const t = useT();
-    const dispatch = useAppDispatch();
     const onServer = useAppSelector(renderingOnServerSelector);
     const id = useElementId(htmlId);
     const inner = extendAncestorChain(ancestors, node.data.id, annotation);
 
-    const callAction = React.useCallback(
-        (actionName: string, args?: Record<string, unknown>) => {
-            const action: Action = {
-                component: node.name,
-                componentIdx: node.data.id,
-                actionName,
-                args: args ?? {},
-            };
-            return dispatch(coreActions.dispatchAction(action));
-        },
-        [dispatch, node.name, node.data.id],
-    );
+    const callAction = useCoreAction(node.name, node.data.id);
 
     /** The child at `index` of the element's children, drawn. */
     function child(index: number | undefined): ReactNode {

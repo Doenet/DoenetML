@@ -52,6 +52,29 @@ pub(crate) mod inline {
     }
 }
 
+impl crate::components::ComponentType {
+    /// Whether this is an inline markup tag ([`inline`]): text around its
+    /// children, which shows their text.
+    pub(crate) fn is_inline_markup(self) -> bool {
+        use crate::components::ComponentType as C;
+        matches!(
+            self,
+            C::Em
+                | C::Alert
+                | C::Term
+                | C::Q
+                | C::Sq
+                | C::C
+                | C::Attr
+                | C::Tag
+                | C::Tagc
+                | C::Tage
+                | C::Delete
+                | C::Insert
+        )
+    }
+}
+
 /// The characters, the break and the rule: no children, no props.
 pub(crate) mod character {
     use crate::components::TextKind;

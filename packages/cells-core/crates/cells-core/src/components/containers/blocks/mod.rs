@@ -146,7 +146,9 @@ pub(crate) mod figure {
             // Its place among the numbered figures and tables, NaN when
             // not numbered.
             figureNumber: aggregate(Count, Figures) { private },
-            figureEnumeration: computed(crate::components::containers::layout::ENUMERATION, [figureNumber]) { text },
+            // That number while it is numbered, NaN while not.
+            figureShown: by_planner { private },
+            figureEnumeration: by_planner { text },
             figureName: by_planner { text },
         }
         presentation { suppressFigureNameInCaption }
@@ -158,16 +160,20 @@ pub(crate) mod figure {
 
     /// Its name: "Figure", then its number when it has one.
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        use crate::components::containers::layout::{
+            counted_name, enumeration, number_flag, shown_number,
+        };
         let mut wiring = ElemWiring::of(ComponentType::Figure);
-        let name = crate::components::containers::layout::counted_name(
-            ctx,
-            &mut wiring,
-            "Figure",
-            Props::PORTS.figureNumber,
-        );
         let attrs = Attrs::of(ctx.record());
+        let numbered = number_flag(attrs.number);
+        let at = Props::PORTS;
+        let shown = shown_number(&mut wiring, &numbered, at.figureNumber, at.numbered);
+        let name = counted_name(ctx, &mut wiring, "Figure", at.figureShown);
+        let enumeration = enumeration(&mut wiring, &numbered, at.figureNumber, at.numbered);
         wiring.set_planned(Planned {
-            numbered: crate::components::containers::layout::number_flag(attrs.number),
+            numbered: numbered.into(),
+            figureShown: shown.into(),
+            figureEnumeration: enumeration.into(),
             figureName: name.into(),
         });
         Ok(wiring)

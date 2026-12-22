@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use super::{Built, Child, CompIdx, Document};
 use crate::build::ScopeId;
-use crate::components::{ActionDecl, AttrKind, Event};
+use crate::components::{ActionDecl, AttrKind, ComponentType, Event};
 use crate::dast::NodeId;
 use crate::index::CellIdx;
 use crate::limits::MAX_FOLLOW_UPS;
@@ -399,8 +399,12 @@ impl Document {
         checked: bool,
         fired: &[(CompIdx, Event)],
     ) -> TickOutcome {
-        // Every request, submit, press and action comes through here.
-        if self.read_only {
+        // Every request, submit, press and action comes through here. A
+        // read-only document refuses them all, but for a reader's
+        // navigation, which changes no work (CORE-REQUESTS row 78, as the
+        // current core's `overrideReadOnly`): turning a paginator's page,
+        // opening or closing a division or a hint.
+        if self.read_only && !(groups.is_empty() && self.is_navigation(requests)) {
             self.drop_pending_typed();
             return TickOutcome {
                 dropped: requests.to_vec(),
@@ -418,6 +422,25 @@ impl Document {
         }
         self.drop_pending_typed();
         out
+    }
+
+    /// Whether `requests` are a reader's navigation and nothing else, which
+    /// a read-only document still takes (CORE-REQUESTS row 78): each on a
+    /// paginator's `currentPage`, a hint's `open` or a division's
+    /// `openState`.
+    fn is_navigation(&self, requests: &[Request]) -> bool {
+        !requests.is_empty()
+            && requests.iter().all(|r| {
+                (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
+                    let prop = match self.component_type(c) {
+                        ComponentType::Paginator => "currentPage",
+                        ComponentType::Hint => "open",
+                        _ => "openState",
+                    };
+                    self.prop_cells(c, prop)
+                        .is_some_and(|cells| cells.contains(&r.cell))
+                })
+            })
     }
 
     /// Drop each typed text (`Document::typed_text`) no tick wrote.
@@ -824,7 +847,16 @@ impl Document {
         // of an answer from anywhere. An input's part in its answer's
         // submit (`submit`) is the answer's act, not the input's.
         let ty = self.component_type(comp);
+        // A read-only document draws everything disabled, but a reader
+        // may still turn its pages (CORE-REQUESTS row 78).
+        let navigation = self.read_only
+            && matches!(
+                ty,
+                ComponentType::Paginator | ComponentType::PaginatorControls
+            )
+            && name == "setPage";
         if checked
+            && !navigation
             && self.comp_disabled(comp)
             && (depth == 0 || ty.is_button() || ty.takes_submissions())
         {

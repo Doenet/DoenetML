@@ -73,6 +73,31 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.5
+name: an error in a case not shown, among text, shows its box at the case's place, the text around it shown
+doenetML: |
+    <section><mathInput name="n" /> before <conditionalContent><case condition="$n = 1">nothing: $nada</case></conditionalContent> after</section>
+expect:
+    shows: "[] before ⟦e0104⟧ after"
+    diagnostics:
+        - { level: error, marks: $nada, code: doenet-e0104 }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1] before nothing: ⟦e0104⟧ after"
+          diagnostics:
+              - { level: error, marks: $nada, code: doenet-e0104 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box at the place of a case not shown"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 name: a selection that can never select is an error in every variant
 doenetML: <selectFromSequence from="1" to="2" numToSelect="3"/>
 variants: [1, 2, 3]
@@ -2338,6 +2363,7 @@ steps:
       name: uv3
       expect:
           showsOf: [ { name: p, shows: "1" } ]
+          references: [ { ref: "$r[1].k", value: 1 } ]
           diagnostics:
               - { level: error, marks: $n.invalid }
               - { level: error, marks: "$l.points[1].bad" }
@@ -2394,17 +2420,12 @@ expectedFailures:
             - 'after step 1 (click): no error at "$P.xs[3]"'
     cells:
         ref: "#2989"
-        reason: "a point has no xs: an error at both references that doesn't quote $P.xs[3], and py changes nothing"
+        reason: "an index past a point's dimension reads its blank third coordinate: no error at $P.xs[3]"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$P.xs[3]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$P.xs[3]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"py\"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
