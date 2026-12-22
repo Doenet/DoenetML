@@ -422,18 +422,6 @@ parsons-empty-row-removed = Empty row removed
 ## The prototype viewer's controls (`packages/doenetml-prototype`) that the
 ## main viewer draws differently or not at all.
 
-# Beside a matrix input's size buttons: how many rows or columns it has.
-matrix-num-rows =
-    { $count ->
-        [one] { $count } row
-       *[other] { $count } rows
-    }
-matrix-num-columns =
-    { $count ->
-        [one] { $count } column
-       *[other] { $count } columns
-    }
-
 # Shown inside a video player by a browser that cannot play it.
 video-not-supported = Your browser does not support the <video> tag.
 

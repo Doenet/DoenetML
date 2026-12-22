@@ -55,10 +55,27 @@ fn a_text_of_a_valueless_component_loads_with_an_error() {
 fn a_group_in_other_value_tags_loads_with_an_error() {
     refused(&[
         r#"<group name="g"><text>x</text></group><p><text>a $g b</text></p>"#,
-        r#"<group name="g"><number>2</number></group><p><math>$g + 1</math></p>"#,
-        r#"<group name="g"><number>2</number></group><p><number>$g + 1</number></p>"#,
         r#"<group name="g"><boolean>true</boolean></group><p><boolean>$g</boolean></p>"#,
     ]);
+}
+
+/// In math a group of one stands in as its component, read as its value
+/// (REFERENCES-1.3, ADR 0076 §5).
+#[test]
+fn a_group_of_one_in_math_is_its_value() {
+    for src in [
+        r#"<group name="g"><number>2</number></group><p name="p"><math>$g + 1</math></p>"#,
+        r#"<group name="g"><number>2</number></group><p name="p"><number>$g + 1</number></p>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code != "cells-no-default-prop"),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+    }
 }
 
 /// What has a value is shown as before: a selection, a sequence.

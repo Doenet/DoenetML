@@ -351,11 +351,7 @@ expectedFailures:
         ref: "#4059, #3320"
         reason: "filled, rigid and preserveSimilarity are unknown properties, and draggable and verticesDraggable read as a number, 1 or 0"
         fails:
-            - "after the load: $a.filled is"
-            - "after the load: $a.rigid is"
             - "after the load: $a.preserveSimilarity is"
-            - "after the load: $b.filled is"
-            - "after the load: $b.rigid is"
             - "after the load: $c.preserveSimilarity is"
 ```
 

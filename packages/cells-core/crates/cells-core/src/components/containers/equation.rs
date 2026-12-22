@@ -31,6 +31,8 @@ pub(crate) mod numbered_equation {
             equationTag: computed(super::TAG, [equationNumber]) { text, rendered },
             // Planned as a display setting is (ADR 0071).
             hide: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         planner: Props,
@@ -50,6 +52,8 @@ pub(crate) mod numbered_display_math {
         props {
             // Planned as a display setting is (ADR 0071).
             hide: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         planner: Props,
@@ -76,6 +80,8 @@ pub(crate) mod math_row {
             numbered: by_planner { rendered },
             equationNumber: aggregate(Count, Equations) { rendered },
             equationTag: by_planner { text, rendered },
+            // Attributes read back as the current core shows them (ADR 0124).
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         }
         attributes {
             number: LiteralFlag,

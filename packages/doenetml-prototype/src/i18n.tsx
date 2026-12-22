@@ -4,9 +4,11 @@
  * a renderer calls `useT()` and then `t(…)` with a
  * literal key, which `npm run lint:i18n` checks against the catalogs.
  *
- * `@doenet/i18n` is external to this package's build (`vite.config.ts`), so
- * the page's bundle holds one copy of it, the one `@doenet/doenetml` holds
- * where both are on a page, as `npm run check:i18n-instances` requires.
+ * They come from `@doenet/doenetml`'s own copy of `@doenet/i18n`
+ * (`@doenet/doenetml/i18n.js`, external to this package's build), so a page
+ * holding both viewers holds one copy, as `npm run check:i18n-instances`
+ * requires: `@doenet/doenetml`'s build bundles its copy, so resolving
+ * `@doenet/i18n` itself would add a second.
  */
 import React from "react";
 import type { DastRoot } from "@doenet/parser";
@@ -23,9 +25,8 @@ import {
     localeResourceKey,
     resolveDocumentLocale,
     resolveUiLocale,
-    type Direction,
-    type Translator,
-} from "@doenet/i18n";
+} from "@doenet/doenetml/i18n.js";
+import type { Direction, Translator } from "@doenet/i18n";
 
 export type { Translator };
 

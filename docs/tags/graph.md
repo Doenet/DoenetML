@@ -1925,13 +1925,6 @@ expect:
     references:
         - { ref: $g1.identicalAxisScales, value: false }
         - { ref: $g2.identicalAxisScales, value: true }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no property identicalAxisScales"
-        fails:
-            - "after the load: $g1.identicalAxisScales is"
-            - "after the load: $g2.identicalAxisScales is"
 ```
 
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
