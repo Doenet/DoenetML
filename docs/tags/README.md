@@ -172,6 +172,15 @@ renders:
     mi: { correctness: partial }
 ```
 
+A list item's description has its `marker`, the text before it: a number and a period (`1.`, `b.`,
+`ii.`, `C.`, `IV.`) in an `<ol>`, a bullet (`•`, `◦`, `▪`) in a `<ul>`
+(`src/test/principles/listItems.ts`):
+
+```yaml
+renders:
+    item2: { marker: "2." }
+```
+
 Outside a graph, `renders` also checks what a division, a solution and a hint draw around their
 content (`src/test/principles/divisions.ts`). A division's (a `<section>`, a `<problem>`, a
 `<part>`, …) are `division`, its kind, the tag written (`section`, `subsection`, `problem`, `part`,
@@ -184,6 +193,15 @@ or a collapsible division, which opens it or closes it:
 ```yaml
 steps:
     - { do: open, name: sol, expect: { renders: { sol: { heading: Solution, open: true } } } }
+```
+
+An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's) description
+has its `description`, the text of the `<description>` it is drawn with, read as `shows` reads text,
+`""` when it has none (an input or an answer with none has no such field) (`src/test/principles/descriptions.ts`):
+
+```yaml
+renders:
+    i: { description: A long description }
 ```
 
 An input's description also says how it is presented, each size as the CSS length its renderer
@@ -257,12 +275,12 @@ source.
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
-  input and a math input are presented, and what a division, a solution and a hint draw around
-  their content. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
+  input and a math input are presented, a list item's marker, what a division, a solution
+  and a hint draw around their content, and the description a component is drawn with. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
   and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
-  angle, a label, the graph itself) has no description yet, and an off-graph indicator isn't
-  described. Grading isn't
+  angle, a label) has no description yet, and an off-graph indicator isn't described; of the graph
+  itself, only its `description` is read. Grading isn't
   checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
   (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
