@@ -527,16 +527,11 @@ fn section_number(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
 }
 
-/// A division's heading level, as the current core's `level`, which
-/// DoenetViewer draws as `h{level + 1}`: fixed for a kind that has one
-/// (an aside, objectives or proof at 3, paragraphs at 4), else one deeper
-/// than its nearest sectioning ancestor's, else 1.
+/// A division's heading level, which DoenetViewer draws as
+/// `h{level + 1}`: one deeper than its nearest sectioning ancestor's,
+/// else 1. An aside, objectives, proof or paragraphs too (aside.depth,
+/// #4149), where the current core fixes it at 3 or 4 (#4152).
 fn division_level(r: &mut Reader<'_>, c: CompIdx) -> usize {
-    match division_kind(r, c) {
-        Some("aside" | "objectives" | "proof") => return 3,
-        Some("paragraphs") => return 4,
-        _ => {}
-    }
     let mut p = r.doc.parent(c);
     while let Some(at) = p {
         if division_kind(r, at).is_some() {

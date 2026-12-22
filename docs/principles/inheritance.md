@@ -1557,14 +1557,6 @@ doenetML: |
     <p>$c.numVertices $r.width</p>
 expect:
     shows: "[graph: point] 3 3"
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on a polyline or a rectangle: an error box after each, which is still drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<polyline name=\"c\" hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<rectangle name=\"r\" hide'
 ```
 
 ## How they are inherited
@@ -3747,20 +3739,9 @@ steps:
 expectedFailures:
   cells:
     ref: "#3844"
-    reason: "a copy takes its container's fixed, not the fixed, fixLocation and headDraggable written on its source"
+    reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
     fails:
-      - "after the load: renders UF: movable"
-      - "after the load: renders UG: movable"
-      - "after the load: renders UHF: movable"
-      - "after the load: renders UK: movable"
       - "after the load: renders UV: headMovable"
-      - "after the load: $UF.fixLocation is"
-      - "after the load: $UG.fixed is"
-      - "after the load: $UHF.fixLocation is"
-      - "after the load: $UK.fixed is"
-      - "after step 1 (setBoolean): renders U: movable"
-      - "after step 1 (setBoolean): $U.fixed is"
-      - "after step 1 (setBoolean): $UH.fixed is"
       - "after step 4 (drag): $UF is"
       - "after step 5 (drag): $UHF is"
       - "after step 6 (drag): $UK is"
@@ -4005,8 +3986,7 @@ with several children is refused: INTERACTION-2.2.
 
 **Related.** PROPERTIES-1.1, REFERENCES-1.8, INHERITANCE-1.7, INTERACTION-2.2.
 
-**Status.** Known violations: #3206 (`$P.label` of a point labelled by `labelIsName` shows nothing
-in a `<p>`), #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
+**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
 
 **Cases.**
 
@@ -4048,11 +4028,6 @@ name: a label from labelIsName in a p
 doenetML: <graph><point name="Pt" labelIsName/></graph><p>$Pt.label</p>
 expect: { shows: "[graph] Pt" }
 expectedFailures:
-    js:
-        ref: "#3206"
-        reason: "the <p> shows nothing"
-        fails:
-            - "after the load: shows"
     cells:
         ref: "#2984"
         reason: "label isn't a property: $Pt.label is an error"

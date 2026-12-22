@@ -302,34 +302,44 @@ impl<'a> Planning<'a> {
                 source
             };
             // `valueOnBlank` (VALUES-2.5): the value, unless it would be
-            // `＿`. A request writes through as before (INTERACTION-1.1).
-            let source = match (def.from, site_attr(d, &sites, "valueOnBlank")) {
-                (PropFrom::Children, Some((si, a)))
-                    if component_type
+            // `＿`; then `valueOnNaN` (#2987): the value, unless it isn't a
+            // number. A request writes through as before (INTERACTION-1.1).
+            let mut source = source;
+            for (name, op) in [
+                ("valueOnBlank", OpSpec::BlankTo),
+                ("valueOnNaN", OpSpec::NanTo),
+            ] {
+                // Read only where the type declares it: elsewhere it is
+                // refused.
+                if def.from != PropFrom::Children
+                    || !component_type
                         .def()
                         .attributes
                         .iter()
-                        .any(|k| k.name == "valueOnBlank") =>
+                        .any(|k| k.name == name)
                 {
-                    let site = &sites[si];
-                    let on_blank = self.rd.plan_value(
-                        &mut self.ar,
-                        site.t,
-                        site.scope,
-                        "valueOnBlank",
-                        d.attr_children(a),
-                        None,
-                    )?;
-                    let on_blank = self.read_at_site(site, on_blank);
-                    let n = component_type.prop_defs().len();
-                    let held = Port::table(n + hidden.len());
-                    hidden.push(source);
-                    let fallback = Port::table(n + hidden.len());
-                    hidden.push(on_blank);
-                    Source::computed(OpSpec::BlankTo, vec![held, fallback])
+                    continue;
                 }
-                _ => source,
-            };
+                let Some((si, a)) = site_attr(d, &sites, name) else {
+                    continue;
+                };
+                let site = &sites[si];
+                let fallback = self.rd.plan_value(
+                    &mut self.ar,
+                    site.t,
+                    site.scope,
+                    name,
+                    d.attr_children(a),
+                    None,
+                )?;
+                let fallback = self.read_at_site(site, fallback);
+                let n = component_type.prop_defs().len();
+                let held = Port::table(n + hidden.len());
+                hidden.push(source);
+                let fallback_port = Port::table(n + hidden.len());
+                hidden.push(fallback);
+                source = Source::computed(op, vec![held, fallback_port]);
+            }
             props[Port::table(pi)] = Some(source);
         }
         let mut props = props.finish();

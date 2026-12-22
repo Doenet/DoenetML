@@ -529,13 +529,27 @@ for (const m of FIXTURES) {
                 record.settled_ms = await deadline(settledLoad(page), LOAD_MS);
                 // How much the page drew: a page that drew next to
                 // nothing is not a fast one (`dom_nodes`), and an error
-                // box is a gap, not a drawing (`error_boxes`).
+                // box is a gap, not a drawing (`error_boxes`): the
+                // prototype's `.dast-error`, and the JS viewer's box, an
+                // unclassed `<div>` that opens with a bold "Error"
+                // (packages/doenetml/src/Viewer/renderers/_error.tsx).
                 Object.assign(
                     record,
                     await page.evaluate(() => ({
                         dom_nodes: document.body.querySelectorAll("*").length,
                         error_boxes:
-                            document.querySelectorAll(".dast-error").length,
+                            document.querySelectorAll(".dast-error").length +
+                            [
+                                ...document.querySelectorAll(
+                                    "div > b:first-child",
+                                ),
+                            ].filter(
+                                (b) =>
+                                    b.textContent === "Error" &&
+                                    b.parentElement!.textContent!.startsWith(
+                                        "Error:",
+                                    ),
+                            ).length,
                     })),
                 );
                 if (core === "cells-prototype")
