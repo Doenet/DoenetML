@@ -25,6 +25,8 @@ component! {
         rowNum: echo(""),
         colNum: echo(""),
         colSpan: echo("1"),
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     presentation { rowNum, colNum, halign, bottomBorder, endBorder, colSpan, prefill }
     planner: Plan(plan),

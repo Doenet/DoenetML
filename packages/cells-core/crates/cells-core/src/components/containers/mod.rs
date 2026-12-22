@@ -234,6 +234,8 @@ containers! {
     hint: ["hint"] {
         props {
             open: attr(0.0) { interactive, rendered },
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
         }
     };
 
@@ -396,6 +398,10 @@ containers! {
     /// alignment and borders, and whether it is a header, are
     /// presentation, as written (ADR 0089).
     row: ["row"] {
+        props {
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
+        }
         presentation { rowNum, header, halign, valign, startBorder, bottomBorder }
     };
 
