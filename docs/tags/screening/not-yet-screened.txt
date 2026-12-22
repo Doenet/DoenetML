@@ -126,12 +126,10 @@ tagSpecific/addChildren.test.ts
 tagSpecific/afterBooleansAndCycles.test.ts
 tagSpecific/angle.test.ts
 tagSpecific/bestfitline.test.ts
-tagSpecific/blockQuote.test.ts
 tagSpecific/booleanlist.test.ts
 tagSpecific/booleanoperators.test.ts
 tagSpecific/booleanoperatorsonmath.test.ts
 tagSpecific/cardSort.test.ts
-tagSpecific/cascade.test.ts
 tagSpecific/circle.test.ts
 tagSpecific/clickTarget.test.ts
 tagSpecific/codeEditor.test.ts
@@ -162,7 +160,6 @@ tagSpecific/functionTag.test.ts
 tagSpecific/functioniterates.test.ts
 tagSpecific/functionoperators.test.ts
 tagSpecific/graph.test.ts
-tagSpecific/image.test.ts
 tagSpecific/indexAfterProperty.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
@@ -209,11 +206,9 @@ tagSpecific/piecewisefunction.test.ts
 tagSpecific/pluralize.test.ts
 tagSpecific/pretzel.test.ts
 tagSpecific/ray.test.ts
-tagSpecific/ref.test.ts
 tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
 tagSpecific/shuffle.test.ts
-tagSpecific/sidebyside.test.ts
 tagSpecific/singlecharactercomponents.test.ts
 tagSpecific/slider.test.ts
 tagSpecific/slopeField.test.ts
@@ -234,7 +229,6 @@ tagSpecific/textPiecesAreMaths.test.ts
 tagSpecific/textlist.test.ts
 tagSpecific/triangle.test.ts
 tagSpecific/unenteredEdits.test.ts
-tagSpecific/video.test.ts
 tagSpecific/when.test.ts
 tagSpecific/withheldContent.test.ts
 utils/cardSort.test.ts
