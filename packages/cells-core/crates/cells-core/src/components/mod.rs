@@ -14,6 +14,7 @@
 pub(crate) mod containers;
 mod decl;
 pub(crate) mod define;
+pub(crate) mod derived;
 pub(crate) mod geometry;
 pub(crate) mod inputs;
 pub mod one_value;
@@ -870,6 +871,16 @@ impl ComponentType {
         }
     }
 
+    /// Where an answer keeps the digits its credit shows, when `sel` is
+    /// its credit (`displayDigitsForCreditAchieved`, #3760).
+    pub fn credit_digits(self, sel: PropSel) -> Option<usize> {
+        let credit = self.prop_index("credit")?;
+        (self.def().machinery == Some(Machinery::Answer)
+            && sel == PropSel::At(PropAt::Position(credit)))
+        .then(|| self.prop_index("displayDigitsForCreditAchieved"))
+        .flatten()
+    }
+
     /// Whether the prop at `sel` is one its element types
     /// ([`PropType::ByElement`]): an answer's `submitted` and `response`,
     /// which planning decides (#3706).
@@ -1027,7 +1038,9 @@ impl ComponentType {
         if let Some(at) = self.prop_at(name) {
             return Some(PropSel::At(at));
         }
-        self.table_list(name).map(|_| PropSel::TableList)
+        self.table_list(name)
+            .map(|_| PropSel::TableList)
+            .or_else(|| self.derived_sel(name))
     }
 
     /// The `Parts` of the table props named `parts`.
@@ -1102,6 +1115,7 @@ impl ComponentType {
                 format!("{}{k}", self.given_coords().map_or("", |c| c[j])).into()
             }
             PropSel::At(PropAt::List) | PropSel::TableList => list_name().into(),
+            PropSel::Derived { op, .. } => derived::DERIVED[op as usize].name.into(),
             PropSel::At(PropAt::Sequence(i)) => self.shape().sequence_name(i).unwrap_or("").into(),
             PropSel::Parts { .. } => {
                 let named = |parts: &[&str]| self.parts_sel(parts) == sel;

@@ -629,6 +629,9 @@ pub enum SymKind {
     MathText {
         /// LaTeX, not text.
         latex: bool,
+        /// A number's: input 0 is not read, the value written as a
+        /// number is (a `<number>`'s, whose value no handle holds).
+        number: bool,
     },
     // An ODE system (`<odeSystem>`, ADR 0118). Inputs, both: the
     // independent variable (a math cell holding a symbol), its initial
@@ -1681,7 +1684,10 @@ mod arity {
                 by: crate::program::text_ops::SplitBy::Letter,
             }),
             OpSpec::Sym(SymKind::SplitPiece),
-            OpSpec::Sym(SymKind::MathText { latex: false }),
+            OpSpec::Sym(SymKind::MathText {
+                latex: false,
+                number: false,
+            }),
             OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),

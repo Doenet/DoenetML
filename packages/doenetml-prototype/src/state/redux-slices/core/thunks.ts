@@ -43,6 +43,12 @@ export function enterErrorState(
     instance.host.setIsInErrorState?.(true);
 }
 
+/** The message of what made a load fail. */
+export function loadErrorMessage(error: unknown): string {
+    const message = error instanceof Error ? error.message : String(error);
+    return message || "The document could not be loaded.";
+}
+
 /**
  * A load failed: unless another load has overtaken it, mark the core as
  * failed, and tell the host, as `DoenetViewer` does, that this load will
@@ -64,9 +70,14 @@ export function failLoad(
     dispatch: (action: unknown) => unknown,
     instance: DoenetInstance,
     generation?: number,
+    /** What failed, shown in place of the document. */
+    error?: unknown,
 ) {
     if (isStaleLoad(instance, generation)) return;
     enterErrorState(dispatch, instance);
+    if (error !== undefined) {
+        dispatch(_coreReducerActions._setLoadError(loadErrorMessage(error)));
+    }
     if (instance.startFailureReportedFor === instance.loadGeneration) return;
     instance.startFailureReportedFor = instance.loadGeneration;
     if (instance.loadSource !== undefined) {
@@ -89,6 +100,7 @@ export function leaveErrorState(
 ) {
     if (!selfSelector(state).inErrorState) return;
     dispatch(_coreReducerActions._setInErrorState(false));
+    dispatch(_coreReducerActions._setLoadError(null));
     instance.host.setIsInErrorState?.(false);
 }
 
@@ -185,7 +197,7 @@ export const coreThunks = {
                     ),
                 );
             } catch (e) {
-                failLoad(dispatch, instance, generation);
+                failLoad(dispatch, instance, generation, e);
                 console.warn("Error while setting flags", e);
             }
         },
@@ -224,9 +236,9 @@ export const coreThunks = {
             try {
                 flatDast = await worker.returnDast();
             } catch (e) {
-                failLoad(dispatch, instance, generation);
+                failLoad(dispatch, instance, generation, e);
                 if (!isStaleLoad(instance, generation)) {
-                    console.warn("Error while retrieving DAST", e);
+                    console.error("Error while retrieving DAST", e);
                 }
                 return;
             }

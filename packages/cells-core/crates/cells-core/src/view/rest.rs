@@ -750,7 +750,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ),
         ("_fractionInputComponent", math_input_box()),
         // A cascade (ADR 0062): a block around the steps it shows, its
-        // `<title>` not drawn; a message a block, when shown.
+        // `<title>` not drawn; a message, when shown, a paragraph, as the
+        // current core's `cascadeMessage` is a `<p>` (`Aliases.js`).
         (
             "cascade",
             Contract {
@@ -762,7 +763,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "cascadeMessage",
             Contract {
-                name: Some("div"),
+                name: Some("p"),
                 ..Contract::default()
             },
         ),

@@ -371,22 +371,6 @@ expect:
         - { ref: $n.math, value: 0.0000000000000050234 }
         - { ref: $m.text, value: "2.500" }
         - { ref: $z.text, value: "NaN" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a number has no text, latex or math property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $n.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$n.latex"'
-            - "after the load: $n.math is"
-            - "after the load: $m.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.latex"'
-            - "after the load: $z.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$n.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$n.math"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.math"'
 ```
 
 ## When it has no number
