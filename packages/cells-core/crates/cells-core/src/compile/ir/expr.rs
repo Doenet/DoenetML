@@ -71,6 +71,16 @@ pub(crate) enum LeafShape {
         /// How many entries it has.
         len: u8,
     },
+    /// A capped list read whole (ADR 0041 decision 2): its live entries,
+    /// `width` cells each, one value an operator makes of its live length
+    /// and its entries (`SymKind::LiveList`), bound as one math leaf.
+    Live {
+        /// Cells per entry.
+        width: u8,
+        /// Alone in parentheses, `($l)`: a tuple of them when more than
+        /// one.
+        tuple: bool,
+    },
     /// A list of entries, `width` cells each.
     List {
         /// Cells per entry: a tuple of them when more than one.
@@ -178,6 +188,7 @@ impl LeafShape {
                 return Some(Tree::Shape(Shape::Tuple, cells));
             }
             LeafShape::List { width, bracket } => (usize::from(width.max(1)), bracket),
+            LeafShape::Live { width, .. } => (usize::from(width.max(1)), Bracketed::None),
         };
         let entry = |cells: Vec<Tree<L>>| match <[Tree<L>; 1]>::try_from(cells) {
             Ok([one]) => one,
@@ -222,7 +233,7 @@ impl LeafShape {
     pub(crate) fn cells_read(self, named: usize) -> usize {
         match self {
             LeafShape::Tuple { len } => named.min(usize::from(len)),
-            LeafShape::List { .. } => named,
+            LeafShape::List { .. } | LeafShape::Live { .. } => named,
         }
     }
 }
