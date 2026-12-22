@@ -3,6 +3,7 @@ import Select, {
     components,
     type MultiValue,
     type MultiValueRemoveProps,
+    type OptionProps,
     type SingleValue,
     type StylesConfig,
 } from "react-select";
@@ -24,6 +25,7 @@ import {
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
+import { ChoiceOptionContext } from "../../utils/choice-option-context";
 import { useT, type Translator } from "../../i18n";
 
 type ChoiceInputData = {
@@ -57,6 +59,9 @@ type ChoiceInputData = {
         /** What the dropdown shows while no choice is chosen. */
         placeHolder?: string;
         disabled?: boolean;
+        /** Whether it leads a list item, drawn beside the item's number,
+         * so without its top margin (the cells view does not send it yet). */
+        renderInlineForListItem?: boolean;
     };
 };
 
@@ -73,6 +78,19 @@ type Option = {
 /** A chosen option's remove button, named by the choice's text (#3972):
  * react-select names it from what it draws, here the choice's content, an
  * element, which reads "Remove [object Object]". */
+/** An option of the inline dropdown, as `DoenetViewer`'s: its content out
+ * of the pointer's way (MathJax would take the click), and, once selected,
+ * in the option's text color for contrast with its dark background. */
+function Option(props: OptionProps<Option, boolean>) {
+    return (
+        <components.Option {...props}>
+            <ChoiceOptionContext.Provider value={!!props.isSelected}>
+                <div style={{ pointerEvents: "none" }}>{props.children}</div>
+            </ChoiceOptionContext.Provider>
+        </components.Option>
+    );
+}
+
 function MultiValueRemove(props: MultiValueRemoveProps<Option, boolean>) {
     const t = useT();
     return (
@@ -229,7 +247,11 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             id={htmlId}
             className={creditClass ? `choice-input ${creditClass}` : undefined}
             style={{
-                margin: "16px 0px",
+                // As `DoenetViewer`'s: no top margin when it leads a list
+                // item, beside the item's number.
+                margin: props.renderInlineForListItem
+                    ? "0 0 16px 0"
+                    : "16px 0px",
                 padding: 0,
                 border: "none",
                 minInlineSize: 0,
@@ -519,7 +541,7 @@ function InlineChoiceInput({
                             value={value}
                             getOptionLabel={(option) => option.label}
                             formatOptionLabel={(option) => option.content}
-                            components={{ MultiValueRemove }}
+                            components={{ MultiValueRemove, Option }}
                             placeholder={placeHolder}
                             isDisabled={disabled}
                             isOptionDisabled={(option) => option.isDisabled}

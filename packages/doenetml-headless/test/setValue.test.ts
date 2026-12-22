@@ -209,10 +209,7 @@ describe("setValue and submit", () => {
         );
     });
 
-    failsOnCells(
-        "#3163",
-        "an answer inside a repeat gets the key a, not r[1].a",
-    )("reaches a component inside a repeat by its path", async () => {
+    it("reaches a component inside a repeat by its path", async () => {
         await withCore(
             `<repeatForSequence name="r" length="3" valueName="v">
                 <group name="g"><answer name="a"><mathInput name="mi" /><award><when>$mi = $v</when></award></answer></group>
@@ -232,37 +229,27 @@ describe("setValue and submit", () => {
         );
     });
 
-    failsOnCells(
-        "#3163",
-        "a name with no stable key is not found (notFound, not noStableKey)",
-    )(
-        "refuses a named component with no stable key, and the inputs of an answer with none",
-        async () => {
-            await withCore(
-                `<p><mathInput name="dup" /></p><p><mathInput name="dup" /></p>
+    it("refuses a named component with no stable key, and the inputs of an answer with none", async () => {
+        await withCore(
+            `<p><mathInput name="dup" /></p><p><mathInput name="dup" /></p>
             <p name="p1"><answer name="same">x</answer></p>
             <p name="p2"><answer name="same">x</answer></p>`,
-                async (core) => {
-                    let error = await refusal(setValue(core, "dup", "1"));
-                    expect(error.code).toBe("noStableKey");
-                    expect(error.message).toContain("not a stable key");
+            async (core) => {
+                let error = await refusal(setValue(core, "dup", "1"));
+                expect(error.code).toBe("noStableKey");
+                expect(error.message).toContain("not a stable key");
 
-                    error = await refusal(
-                        setValue(core, { answer: "same", position: 1 }, "x"),
-                    );
-                    expect(error.code).toBe("noStableKey");
+                error = await refusal(
+                    setValue(core, { answer: "same", position: 1 }, "x"),
+                );
+                expect(error.code).toBe("noStableKey");
 
-                    // A unique path reaches them
-                    await setValue(
-                        core,
-                        { answer: "p2.same", position: 1 },
-                        "x",
-                    );
-                    expect((await credits(core))["p2.same"].ifSubmit).toBe(1);
-                },
-            );
-        },
-    );
+                // A unique path reaches them
+                await setValue(core, { answer: "p2.same", position: 1 }, "x");
+                expect((await credits(core))["p2.same"].ifSubmit).toBe(1);
+            },
+        );
+    });
 
     failsOnCells(
         "#3163",

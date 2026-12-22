@@ -336,7 +336,7 @@ function waitingStore() {
         store: {
             getState: () => ({
                 global: { renderingOnServer: false },
-                dast: { elements: [] },
+                dast: { flatDastRoot: { elements: [] } },
             }),
             subscribe: () => () => {},
             dispatch: () =>

@@ -1,6 +1,6 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useClickTarget } from "./_click-target";
+import { ClickTarget } from "./_click-target";
 import { DescriptionAsDetails, DescriptionPopover } from "./_description";
 import { blockLayout, inlineLayout } from "./_media-layout";
 import { doenetImageUrl } from "../../host";
@@ -57,7 +57,6 @@ export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
     children,
 }) => {
     const props = node.data.props;
-    const click = useClickTarget("image", node.data.id, props.clickTarget);
     const store = useAppStore();
     if (props.hidden) return null;
     const id = htmlId ?? `image-${node.data.id}`;
@@ -98,17 +97,29 @@ export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
         );
     }
 
-    const media = url ? (
+    const img = (
         <img
             id={id}
             src={url}
             style={imageStyle}
             alt={alt}
             aria-details={descriptionId}
-            {...click}
         />
+    );
+    // As the current viewer: the picture is a click target, a block unless
+    // the image is inline, when something waits on its click and its short
+    // description can name the button.
+    const media = url ? (
+        <ClickTarget
+            type="image"
+            id={node.data.id}
+            clickTarget={props.clickTarget && !!alt}
+            block={!inline}
+        >
+            {img}
+        </ClickTarget>
     ) : (
-        <div id={id} style={imageStyle} {...click}>
+        <div id={id} style={imageStyle}>
             {props.shortDescription}
         </div>
     );

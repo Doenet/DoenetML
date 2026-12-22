@@ -365,7 +365,7 @@ reload/host cases, which move to family 7.
      (family 6). The prototype's slider is a native range input whose value is the slider's
      value, not its index.
    - **Ported** whole: `prototype/graphicControlsTag.cy.js` (`tagSpecific/graphicControls.cy.js`;
-     the prototype draws no graph controls panel yet, #3345). `subsetofrealsinput.cy.js` is left
+     the cells core refuses `addControls` yet, #2985). `subsetofrealsinput.cy.js` is left
      for family 7, since it needs host flags and the editor.
    - Add a few new **real pointer drags of JSXGraph points**, because no existing spec covers
      them: the graph specs move objects with `win.callAction1`, not the pointer.

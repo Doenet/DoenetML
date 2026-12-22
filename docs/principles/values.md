@@ -533,13 +533,6 @@ expectedFailures:
 name: a .latex property is read as LaTeX
 doenetML: <math name="mm">y/3</math><math>$mm.latex</math>
 expect: { shows: "\\frac{y}{3} \\frac{y}{3}" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no latex property: an error, and the math is ＿"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$mm.latex"'
 ```
 
 ```yaml case
@@ -1589,15 +1582,6 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>ture</boolean>"'
             - 'after the load: no warning at "<boolean>not x</boolean>"'
             - 'after the load: no warning at "<boolean>x and true</boolean>"'
-    cells:
-        ref: "#3540"
-        reason: "no warning: the word is read as a math, with no diagnostic"
-        fails:
-            - 'after the load: no warning at "<boolean>hello</boolean>"'
-            - 'after the load: no warning at "<boolean>x</boolean>"'
-            - 'after the load: no warning at "<boolean>ture</boolean>"'
-            - 'after the load: no warning at "<boolean>not x</boolean>"'
-            - 'after the load: no warning at "<boolean>x and true</boolean>"'
 ```
 
 ```yaml case
@@ -1619,16 +1603,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
             - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
-            - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
-            - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
-    cells:
-        ref: "#3553"
-        reason: "a number made by a function or by arithmetic is true when it isn't zero, with no warning: true|true|true|false|true"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
-            - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
-            - 'after the load: no warning at "<boolean>2*3</boolean>"'
             - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
             - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
 ```
