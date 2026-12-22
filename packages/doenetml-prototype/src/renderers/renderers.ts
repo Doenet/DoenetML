@@ -127,6 +127,9 @@ const PolylineInGraph = fromGraphRenderers("PolylineInGraph");
 const RayInGraph = fromGraphRenderers("RayInGraph");
 const RegionInGraph = fromGraphRenderers("RegionInGraph");
 const ValueInGraph = fromGraphRenderers("ValueInGraph");
+const LabelRenderer = fromGraphRenderers(
+    "Label",
+) as unknown as BasicComponentWithPassthroughChildren<any>;
 const VectorInGraph = fromGraphRenderers("VectorInGraph");
 
 export type CommonProps = {
@@ -569,9 +572,10 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     angle: { component: AngleInGraph },
     slopeField: { component: FieldInGraph },
     vectorField: { component: FieldInGraph },
-    // A `<label>` placed in a graph (#3344): its text at its anchor, as
-    // a text is. Elsewhere a label is drawn as its owner's, never sent.
-    label: { component: ValueInGraph },
+    // A `<label>` the core sends: in a graph (#3344) its text at its
+    // anchor, as a text is; anywhere else DoenetViewer's span. An input's
+    // or a graph object's label is drawn by its owner, never sent.
+    label: { component: LabelRenderer, passthroughChildren: true },
     // A value placed in a graph is a label at its anchor. One whose core
     // sends no anchor is not drawn (`ValueInGraph`).
     ...Object.fromEntries(

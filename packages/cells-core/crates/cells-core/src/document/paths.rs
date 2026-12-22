@@ -31,6 +31,18 @@ const PLAIN: Lookup<'static> = Lookup {
     into_repeats: true,
 };
 
+/// What a path from the document resolves to, as `$path` resolves it
+/// ([`Built::resolve_root_path`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RootPath {
+    /// The one component it names.
+    Resolved(CompIdx),
+    /// Nothing it names.
+    NotFound,
+    /// More than one component bears its name.
+    NotUnique,
+}
+
 /// Where a path has led: the component it names, and the iteration of a
 /// repeat or a pick of a select a following step picks from.
 #[derive(Debug, Clone, Copy)]
@@ -61,6 +73,35 @@ impl Built {
     pub fn resolve_path_from(&self, path: &str, origin: Option<CompIdx>) -> Option<CompIdx> {
         let at = self.walk(path, origin, PLAIN)?;
         self.walk_end(at)
+    }
+
+    /// Resolve a path from the document as `$path` resolves it (NAMES-1.2,
+    /// REPEATS-1.2): a name that several components visible from where it
+    /// is looked up bear names none of them, and what a repeat makes is
+    /// reached only through an iteration (`r[2].a`, never `a`), unlike
+    /// [`resolve_path`](Self::resolve_path). Not unique when the path is
+    /// a bare name that reaches nothing and more than one component bears
+    /// it.
+    pub fn resolve_root_path(&self, path: &str) -> RootPath {
+        let look = Lookup {
+            into_repeats: false,
+            ..PLAIN
+        };
+        if let Some(c) = self.walk(path, None, look).and_then(|at| self.walk_end(at)) {
+            return RootPath::Resolved(c);
+        }
+        // Only a bare name is told not unique: after a step, where the
+        // name is looked up is that step's, and a count of the whole
+        // document would say nothing of it.
+        if path.contains('.') {
+            return RootPath::NotFound;
+        }
+        let last = &path[..path.find('[').unwrap_or(path.len())];
+        if self.named(last, look).len() > 1 {
+            RootPath::NotUnique
+        } else {
+            RootPath::NotFound
+        }
     }
 
     /// Each component's root name: one of the shortest paths from the

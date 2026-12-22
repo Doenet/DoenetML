@@ -83,6 +83,31 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    it("drags a point by the current core's movePoint, as by its own move", async () => {
+        const core = await factory.create({
+            doenetML: `<graph><point name="P">(1,2)</point><point name="Q">(0,0)</point></graph>`,
+        });
+        const P = await componentIdx(core, "P");
+        const Q = await componentIdx(core, "Q");
+        await core.dispatchAction({
+            componentIdx: P,
+            actionName: "movePoint",
+            args: { x: 3, y: 4 },
+        });
+        await core.dispatchAction({
+            componentIdx: Q,
+            actionName: "move",
+            args: { x: -1, y: 5 },
+        });
+        expect(await core.readProperties(P, ["coords"])).toEqual({
+            coords: [3, 4],
+        });
+        expect(await core.readProperties(Q, ["coords"])).toEqual({
+            coords: [-1, 5],
+        });
+        await core.terminate();
+    });
+
     it("reads the properties of a list with a type, which are a <list>'s", async () => {
         const core = await factory.create({
             doenetML: `<list type="number" name="l">1 2 3</list><list type="point" name="pl">(1,2) (3,4)</list>`,
