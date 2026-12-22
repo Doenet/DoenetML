@@ -18,6 +18,8 @@
  * - A container whose title is drawn in a colored bar (a boxed or
  *   collapsible section) draws its title in a color that shows its progress
  *   (`titleColor`, `titleColorDarkMode`).
+ * - A division's description also has its heading and frame, and a
+ *   solution and a hint have one of their own (`./divisions.ts`).
  *
  * The same description of an input says how it is presented: a text
  * input's box (`expanded`, `width`, and `height` when expanded) and a math
@@ -52,6 +54,16 @@ import type {
     HeadlessFlatDastError,
 } from "@doenet/utils";
 import { LIST_ITEM_FIELDS, describeListItem } from "./listItems";
+import {
+    DIVISION_FIELDS,
+    SECTIONING,
+    describeDisclosure,
+    describeDivision,
+    plainText,
+    type DisclosureDescription,
+    type TextOf,
+    type DivisionDescription,
+} from "./divisions";
 
 /** What a check-work button says. */
 export type CheckWorkState =
@@ -99,7 +111,9 @@ export type InputDescription = {
      * where the core sends none. */
     minWidth?: string;
 };
-export type ContainerDescription = {
+export type ContainerDescription = Partial<
+    Omit<DivisionDescription, "kind">
+> & {
     kind: string;
     checkWork: CheckWork | null;
     /** A list item's marker (`./listItems.ts`). */
@@ -111,7 +125,10 @@ export type ContainerDescription = {
 };
 
 export type CorrectnessDescription =
-    AnswerDescription | InputDescription | ContainerDescription;
+    | AnswerDescription
+    | InputDescription
+    | ContainerDescription
+    | DisclosureDescription;
 
 /** The fields a `renders` check may name for these, and in a `checkWork`. */
 export const CORRECTNESS_FIELDS = new Set([
@@ -122,6 +139,9 @@ export const CORRECTNESS_FIELDS = new Set([
     "titleColorDarkMode",
     // A list item's marker (`./listItems.ts`).
     ...LIST_ITEM_FIELDS,
+    // A division's heading and frame, a solution's and a hint's
+    // (`./divisions.ts`).
+    ...DIVISION_FIELDS,
 ]);
 /** The fields of how an input is presented, in an input's description. */
 export const PRESENTATION_FIELDS = new Set([
@@ -155,32 +175,6 @@ export const INPUTS = new Set([
 function inputKind(name: string): string {
     return name === "_mathListInput" ? "mathInput" : name;
 }
-
-/** The sectioning elements, each drawn by the section's renderer: the
- * cells core sends each as a `division`, the JavaScript core under its own
- * name but a `<section>`'s. Each is described as a `division`. */
-const SECTIONING = new Set([
-    "division",
-    "aside",
-    "article",
-    "subsection",
-    "subsubsection",
-    "problem",
-    "exercise",
-    "example",
-    "theorem",
-    "note",
-    "proof",
-    "question",
-    "activity",
-    "paragraphs",
-    "definition",
-    "part",
-    "task",
-    "objectives",
-    "problems",
-    "exercises",
-]);
 
 /** The elements that hold a check-work button for what is inside them,
  * with section-wide check work. */
@@ -446,6 +440,8 @@ function inputPresentation(
 export function describeCorrectness(
     flatDast: HeadlessFlatDast,
     element: HeadlessFlatDastElement,
+    /** How a division's or a hint's title is read (`./divisions.ts`). */
+    textOf: TextOf = plainText,
 ): CorrectnessDescription | null {
     const props = propsOf(element);
     if (element.name === "answer") {
@@ -461,6 +457,9 @@ export function describeCorrectness(
             ...inputPresentation(element),
         };
     }
+    // A solution and a hint: a disclosure (`./divisions.ts`).
+    const disclosure = describeDisclosure(flatDast, element, textOf);
+    if (disclosure) return disclosure;
     // A container: one of those above, or any element that sends whether
     // it draws a button for the answers in it (`createSubmitAllButton`), as
     // a `<statement>`, an `<introduction>` and a `<conclusion>` do on the
@@ -477,6 +476,10 @@ export function describeCorrectness(
         const description: ContainerDescription = {
             kind: SECTIONING.has(element.name) ? "division" : element.name,
             checkWork,
+            // A division's heading and frame (`./divisions.ts`).
+            ...(SECTIONING.has(element.name)
+                ? describeDivision(flatDast, element, textOf)
+                : {}),
         };
         const item = describeListItem(flatDast, element);
         if (item) description.marker = item.marker;
