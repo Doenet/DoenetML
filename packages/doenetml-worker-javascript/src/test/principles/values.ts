@@ -13,6 +13,9 @@
  *   (`$10`, `10%`) matches only a math with the same units, and never a
  *   number, since math-expressions
  *   evaluates `$10` to `10` and `10%` to `0.1`, and has `10%` equal `0.1`;
+ *   a math that is a number (an entry of a point's coordinates, `0`,
+ *   `3/2`) is equal to one within a number's tolerance too, so a rounding
+ *   error a core leaves near `0` matches, as it does in a number;
  * - a boolean, and a text (or a label's), as they are;
  * - a list entry by entry: each component the reference makes, or each
  *   entry of the one value it makes.
@@ -116,11 +119,40 @@ function sameMath(want: unknown, got: unknown): boolean {
             want.slice(1).every((entry, i) => sameMath(entry, got[i + 1]))
         );
     }
+    if (closeNumbers(want, got)) return true;
     try {
         return me.fromAst(got).equals(me.fromAst(want));
     } catch {
         return false;
     }
+}
+
+/** A math-expressions tree's value, when it is a finite number with no
+ * unit (`3/2`, `pi`), else `null`. */
+function finiteNumber(tree: unknown): number | null {
+    if (unitsOf(tree).length > 0) return null;
+    try {
+        const n = me.fromAst(tree).evaluate_to_constant();
+        return typeof n === "number" && Number.isFinite(n) ? n : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Whether two trees are numbers within the tolerance a number gets (a
+ * difference of at most 1e-12, or 1e-12 of its size when that is more
+ * than 1). math-expressions' `equals` has its own, which is relative: it
+ * has `1.2e-16` equal to `0` but not `1e-15`, so a coordinate a core leaves
+ * a rounding error off `0` (a point turned about a center, `100 cos(π/2)`)
+ * would fail as math where it passes as a number. */
+function closeNumbers(want: unknown, got: unknown): boolean {
+    const w = finiteNumber(want);
+    const g = finiteNumber(got);
+    return (
+        w !== null &&
+        g !== null &&
+        Math.abs(g - w) <= 1e-12 * Math.max(1, Math.abs(w))
+    );
 }
 
 /** Whether one value the reference made is `expected`. */

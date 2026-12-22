@@ -21,7 +21,8 @@ saved and loaded again from what was saved.
 value, and what the reader enters asks the value to change. If it can change, it does, and
 everything that reads it follows; if it can't, the input snaps back to the value. `bindValueTo="$n"`
 binds the same way: both forms work and do the same thing, on every input but a `<choiceInput>`,
-whose children are its choices, so it binds only with `bindValueTo`. Where an input has both, the
+whose children are its choices, and a `<slider>`, whose children are its values: each binds only with
+`bindValueTo`. Where an input has both, the
 child comes first. The child is the form messages and the docs suggest, and the converter writes. A value
 written in place as the input's content, text in a `<textInput>hello</textInput>` or `true` in a
 `<booleanInput>true</booleanInput>`, is a value the input is bound to, as if it were written
@@ -2287,6 +2288,33 @@ steps:
               s: { endpoints: [[2, -1], [4, 5]] }
 ```
 
+```yaml case
+name: a circle dragged by its center moves the points it passes through
+doenetML: |
+    <graph>
+      <point name="A">(-2,0)</point>
+      <point name="B">(2,0)</point>
+      <circle name="c" through="$A $B"/>
+    </graph>
+expect:
+    renders:
+        c: { center: [0, 0], radius: 2 }
+steps:
+    - do: drag
+      name: c
+      to: [1, 1]
+      expect:
+          renders:
+              A: { coords: [-1, 1] }
+              B: { coords: [3, 1] }
+              c: { center: [1, 1], radius: 2 }
+    - do: reload
+      expect:
+          renders:
+              A: { coords: [-1, 1] }
+              B: { coords: [3, 1] }
+```
+
 ### INTERACTION-2.1: derived values are never stored
 
 **Rule.** Only the values the author wrote or the reader entered are stored and saved. A value
@@ -3414,6 +3442,35 @@ expectedFailures:
         fails:
             - "after step 1 (drag): $s.endpoints[1][2] is"
             - "after step 1 (drag): $s.endpoints[2] is"
+```
+
+```yaml case
+name: a circle through a fixed point isn't moved by a drag of its center
+doenetML: |
+    <graph>
+      <point name="A" fixed>(-2,0)</point>
+      <point name="B">(2,0)</point>
+      <circle name="c" through="$A $B"/>
+      <circle name="free" radius="1"/>
+    </graph>
+expect:
+    renders:
+        c: { center: [0, 0], radius: 2 }
+steps:
+    - do: drag
+      name: c
+      to: [2, 2]
+      expect:
+          renders:
+              c: { center: [0, 0], radius: 2 }
+              A: { coords: [-2, 0] }
+              B: { coords: [2, 0] }
+    - do: drag
+      name: free
+      to: [2, 2]
+      expect:
+          renders:
+              free: { center: [2, 2] }
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

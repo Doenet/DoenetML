@@ -74,7 +74,9 @@ expect:
 **Statement.** A segment always has two endpoints. With no `endpoints`, `midpoint`, `slope` or
 `length` written, they are `(1,0)` and `(0,0)`. With one endpoint written and none of the others,
 the second is `(0,0)`. Where `midpoint`, `slope` or `length` is written, what they leave open is
-worked out as lineSegment.defined-by says.
+worked out as lineSegment.defined-by says. An empty `endpoints` (`endpoints=""`) is a list of no
+points, a value a segment takes, with no diagnostic: the endpoints it lacks are worked out the same
+way, so it is the segment with none written.
 
 ```yaml case
 # Pinning: no principle decides where a segment with nothing written is drawn, or the second
@@ -89,6 +91,16 @@ expect:
     renders:
         s: { endpoints: [[1, 0], [0, 0]] }
         t: { endpoints: [[1, 2], [0, 0]] }
+```
+
+```yaml case
+# Pinning: what an empty list makes is decided on #3250 (a list of no points, with no diagnostic,
+# what it lacks coming from the defaults). Both cores agree.
+name: an empty endpoints is no endpoints, with no diagnostic
+doenetML: <graph><lineSegment name="s" endpoints=""/></graph>
+expect:
+    renders:
+        s: { endpoints: [[1, 0], [0, 0]] }
 ```
 
 ### lineSegment.endpoint-not-a-point: an endpoint written as a number is an error; one written as a symbol keeps its math

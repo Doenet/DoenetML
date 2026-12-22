@@ -23,8 +23,8 @@ tags don't follow its category here.
 This record is part A of the `<graph>` spec: the region a graph shows, what it draws around its
 objects, its size and layout, its axis labels and its legend. What a graph holds beyond that is
 another spec's: a function or a shape drawn in it, a label on an object (part B), and a
-free-standing `<label>`, `<text>` or `<math>` placed at an anchor, or a constraint to the graph
-(part C). The tests that read the controls a graph adds for its objects (`addControls`) read them
+free-standing `<label>`, `<text>` or `<math>` placed at an anchor (`graph.anchor`), or a constraint to
+the graph (`point.constraints`). The tests that read the controls a graph adds for its objects (`addControls`) read them
 through the private `graphicalDescendantsForControls`; no statement states them, and `renders`
 doesn't describe them.
 
@@ -68,7 +68,7 @@ doesn't describe them.
 | 2284 | show border | tag spec case | `graph.display: by default the axes, their ticks and tick labels, the border and the navigation bar are drawn`, `graph.display: each turned off` | The border by default, written and turned off. |  |
 | 2311 | graph inside graph renders children in parent graph | tag spec case | `graph.children: bounds written on a graph in a graph are ignored, with a warning at each` | An inner graph with bounds of its own written has the outer graph's bounds, with the outer graph drawn again by `$g1` in another graph. The case writes the same document and checks the inner graph's four bounds (and the warning at each, as decided on #3250). The point constrained to the graph, which the test doesn't check, is part C's. |  |
 | 2352 | fixed graph implies fixAxes | tag spec case | `graph.fix-axes: fixAxes is a property, true for a fixed graph` | `$g.fixAxes` of a fixed graph is true. |  |
-| 2375 | accessibility diagnostic if no short description specified and decorative is not set | open: needs a format feature | `accessibility diagnostics` | A graph with no short description that isn't decorative gets an accessibility diagnostic at its opening tag. |  |
+| 2375 | accessibility diagnostic if no short description specified and decorative is not set | principle case | `DIAGNOSTICS-1.3: a graph, an image and a video with no short description, or an empty or blank one, are each reported at the opening tag`, `DIAGNOSTICS-1.3: a graph written over several lines is reported at its opening tag's name alone` | A graph with no short description that isn't decorative gets a level-1 accessibility diagnostic at its opening tag's name, `<graph`, and no other diagnostic. The message's words aren't the rule (Tier 3). | |
 | 2400 | with description | JavaScript internals | `graph.children` | A graph in a `<p>` holding a `<shortDescription>` and a `<description>`: it reads only which of the graph's children it renders (`childIndicesToRender`, `activeChildren`), which aren't public. How a graph's description is drawn is the accessibility tags' (`<description>`). | internal |
 | 2491 | regularPolygon center control with consecutive moves and no intermediate state read (with $rg.center) | open: another spec | `<regularPolygon>` | Two moves of a regular polygon's center, back to back, with `$rg.center` shown: its center and circumradius after them, `<regularPolygon>`'s. |  |
 | 2497 | regularPolygon center control with consecutive moves and no intermediate state read (without $rg.center) | open: another spec | `<regularPolygon>` | The same, with nothing showing the center. |  |

@@ -39,7 +39,7 @@ file (December 2026). A principle's open questions are issues, named in its Stat
 | [saving.md](saving.md) | SAVING: what a reload restores, what is saved, and how saved state is keyed |
 | [actions.md](actions.md) | ACTIONS: `<updateValue>`, `<callAction>` and triggers |
 | [answers.md](answers.md) | ANSWERS: an answer's responses, its type, its credit, and when submission stops |
-| [diagnostics.md](diagnostics.md) | DIAGNOSTICS: what errors, warnings and infos mean, what a diagnostic says, and where it is reported |
+| [diagnostics.md](diagnostics.md) | DIAGNOSTICS: what errors, warnings and infos mean, what a diagnostic says, where it is reported, and when a component with no accessible name is reported |
 | [editor.md](editor.md) | EDITOR: what autocomplete and context-sensitive help offer, and what the editor shows as a document is edited |
 | [testing-principles.md](testing-principles.md) | how the suite is organized today, and how to tag, sweep and encode principles so they keep holding |
 | [spec-files.md](spec-files.md) | writing spec files: where a statement and its cases go (a principle, a tag spec or a docs example's expectation), and how to write them |
@@ -304,6 +304,14 @@ tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKI
 17. A reader's work survives a reload, and survives content being hidden and shown again.
     (SAVING-2.1, SAVING-1.1)
 
+**Accessibility**
+
+18. A graph, an image, a video, a chart, an input, a `<matching>` or a `<cardSort>` with no short
+    description and no label, and not `decorative`, gets an accessibility diagnostic of level 1: a
+    reader using a screen reader would meet it with no name. It is decided at load, from what is
+    written: one hidden for now is reported too, a label that is a reference blank at load counts
+    as none, and what the reader does adds or removes none. (DIAGNOSTICS-1.3)
+
 ## Cases
 
 A principle's examples are written as cases, under the principle, in its **Cases.** part: documents,
@@ -444,10 +452,11 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
+| `slide` | `name`, `to` | moves the handle of the slider `name` to `to`, a number (or the text, in a slider of texts), and lets go; the slider goes to the nearest value it takes, and takes no text it doesn't hold |
 | `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
-| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment or polyline `name` |
+| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment, polyline, line or circle `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
-| `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it) |
+| `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
 | `typeCell` | `name`, `cell`, `value` (text) | types `value` into the cell at `cell`, an address (`B3`, column letters then a row from 1), of the spreadsheet `name`, and leaves the cell: a cell a `<cell>` is written at or a place none fills; `value: ""` clears it. It edits one cell, as a reader typing does (not a paste over a range). The step fails, unless a check has failed before it, on what isn't a spreadsheet's grid drawn now, and on a cell outside the grid or in a hidden row or column, which no reader can reach. An edit the core refuses (a fixed cell or spreadsheet) leaves the cell as it was; the step itself doesn't fail, so the case checks what is drawn after it |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
@@ -481,17 +490,18 @@ choices, or more or fewer than one choice in an input without `selectMultiple`. 
 sent, and so is the selection the input already has: a reader's renderer sends neither, but the
 core API can, and the core, not the step, refuses the one and finds no change in the other, as a
 disabled input refuses what is typed into it and an entry the same as the value isn't a change; for
-`click`, the button's own action on both (`updateValue`,
+`slide`, `changeValue` with the `value` slid to, on both (a value between the slider's own, or outside
+its range, too, which a renderer rounds first but the core API can be sent); for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or an object's click naming the object clicked (`componentIdx`), as
 the JavaScript renderers send it, on both: a point's `pointClicked`, a polygon's (and a triangle's, a
-rectangle's and a regular polygon's) `polygonClicked`, a segment's `lineSegmentClicked` and a
-polyline's `polylineClicked` (the cells prototype's renderers send no click for a shape yet, and the
+rectangle's and a regular polygon's) `polygonClicked`, a segment's `lineSegmentClicked`, a
+polyline's `polylineClicked`, a line's `lineClicked` and a circle's `circleClicked` (the cells prototype's renderers send no click for a shape yet, and the
 core API's adapter has none to translate: a shape's click step throws on the cells core, #3346); for `submit`, `submitAnswer` on
 both for an answer, a pretzel, a matching or a card sort (and for a component a core refused, an error box), and
 `submitAllAnswers` for any other component, a container's check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
-`moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
+`moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center` (the JavaScript renderer sends the radius and the angles of the points the circle passes through as they were when the drag began too, which the core reads from its state when they aren't sent, and finds the same there; the cells prototype's renderer sends the center alone), `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords` (one of them alone for one endpoint), `movePolygon` (a polygon, a triangle, a rectangle, a regular polygon) or `movePolyline` with `pointCoords`, every vertex, or for one vertex that vertex alone keyed by its index from 0 with `sourceDetails: { vertex }`, as a renderer sends at the
-end of a drag; for `typeCell`, the spreadsheet's `onChange` with `changes: [[row, column, previous,
+end of a drag, and for what is placed at an anchor, `moveText`, `moveMath`, `moveNumber`, `moveLabel`, `moveInput`, `moveButton` or `moveImage` with `x` and `y`; for `typeCell`, the spreadsheet's `onChange` with `changes: [[row, column, previous,
 value]]`, row and column from 0, `previous` sent as `null` (the core doesn't read it) and `value`
 `null` for a cleared cell, as the JavaScript viewer's grid sends it when a reader leaves an edited
 cell (the cells core has no such action, #4286); for `navigate`, the graph's `changeAxisLimits` (the cells core's
@@ -526,8 +536,21 @@ An `expect` has any of:
       case.
 
   Left out, or empty, the document must report none. Accessibility diagnostics (`doenet-a…`) are
-  left out on both sides: no case says anything about them. A diagnostic's `marks` is the source
-  text between the offsets of the `position` the core reports with it (`getDiagnostics`).
+  left out on both sides: `accessibility` checks them. A diagnostic's `marks` is the source text
+  between the offsets of the `position` the core reports with it (`getDiagnostics`).
+
+- `accessibility`: every accessibility diagnostic (`doenet-a…`) the document reports now, in any
+  order, checked **only where a case writes it**, so a case that doesn't is not checked for them
+  (a graph or an input with no name is common in a case about something else). Written, even as
+  `[]`, it must list every one. Each is `{ level, marks }`:
+    - `level`: the level the cores give it, `1` (a component a reader would meet with no name,
+      DIAGNOSTICS-1.3) or `2` (an advisory: math in a short description, `shortDescription.math`).
+    - `marks`: the exact source text it is attached to, as for `diagnostics`: the opening tag's name
+      (`<graph`, `<textInput`, `<answer`) or `<shortDescription`.
+    - `code` (optional): today's code, a note for readers; no runner compares it.
+
+  A failure reads `no accessibility level 1 at "<graph"` or `unexpected accessibility level 1
+  doenet-a0001 at "<graph": …`. Those a reference check's `<setup>` causes are left out.
 
 - `showsOf`: what single drawn components show, each `{ name, shows }`: `name` the
   component, a path from the root as a step's name is (`p`, `sec.p`, `r[2].m`); `shows` what that
@@ -669,6 +692,7 @@ An `expect` has any of:
       a field: check `$g.size` with a reference check.
     - `aspectRatio`: its width over its height, a number, `null` for one that isn't.
     - `displayMode` (`block` or `inline`), `horizontalAlign` (`center`, `left` or `right`).
+    - `description`, `shortDescription` and `decorative`, below.
 
   A graph drawn in a graph is drawn in its parent's board, with its parent's bounds: it is
   described by its `kind` alone, and a check of another field fails, saying so; what is drawn in
@@ -685,9 +709,21 @@ An `expect` has any of:
   circle), movable, as its renderer drags it; for a graph, no axis label (`""`) and the default
   placements (`right`, `top`, `left`), which the cells core doesn't send; for a legend, the
   default `position` (`upperright`) and not `boxed`, which the cells core doesn't send. A
-  legend entry's style a core doesn't send is not sent, as a point's is. Every other kind (a
-  `curve`, an `angle`, a `<label>` placed in a graph) has no description yet: `renders` can check
-  only its `kind`.
+  legend entry's style a core doesn't send is not sent, as a point's is.
+
+  What a graph places at an anchor (a `text`, a `math`, a `number`, a `label`, an input, a button,
+  an `image`; `kind` is its element's name) has these fields:
+    - `anchor`: where it is anchored, `[x, y]` (`null` for a coordinate that isn't a number, or in
+      place of the pair when the anchor isn't a point). The renderers draw nothing at an anchor with
+      a `null` in it.
+    - `positionFromAnchor`: which side of its anchor it is drawn on, in lowercase (`center`, the
+      default, `upperright`, `left`, …).
+    - `text`: what it shows, written and compared as `shows` is.
+    - `movable`: whether a reader can drag it: not when `draggable="false"`, `fixLocation` or
+      `fixed` holds it.
+
+  Every other kind (a `curve`, an `angle`) has no description yet: `renders` can check only its
+  `kind`.
 
   Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
   presented, and what a division, a solution and a hint draw, as the renderers draw it from what
@@ -708,7 +744,7 @@ An `expect` has any of:
       to (inside it, or naming it in `forAnswer`) that the core tells its renderer to show:
       `correct`, `incorrect`, `partial`, or `none` (not just submitted, correctness not shown, or
       `colorCorrectness` off). Which inputs draw it as a color is the renderer's: on the JavaScript
-      core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph isn't described.
+      core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph is described by its anchor instead (above).
 
       The same description says how an input is presented, each size as the CSS length its
       renderer draws it at (`300px`, `50%`, `10em`): a `<textInput>`'s `expanded`, whether it is a box of
@@ -726,9 +762,23 @@ An `expect` has any of:
       "Speed:", labelPosition: start }`. An answer with no input, or several, has none. They are
       what a core sends its renderer: whether the viewer draws the label on that side is not
       checked here (a Cypress test's to check, as #4200's).
+    - A `<slider>`'s (`kind: slider`): `value`, the value its handle is at; `valueShown`, that value
+      as it is written beside the slider (`""` when `showValue` is off); `label` and
+      `labelHasLatex`; `ticks`, whether tick marks are drawn; and `width`, a CSS length. A field a
+      core doesn't send fails the check as not sent. `shows` doesn't show a slider.
     - An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's)
       `description`, the text of the `<description>` it is drawn with (`descriptions.ts`); an input or
       an answer with none has no such field.
+    - What the same components are named by, their accessible name (`descriptions.ts`):
+      `shortDescription`, the text of the `<shortDescription>` they are drawn with (an answer's, its
+      first input's), its spaces collapsed and trimmed as a browser reads an accessible name, `""`
+      with none; one a core doesn't send at all fails a check as not sent, apart from one sent
+      empty. A graph's, an image's and a chart's `decorative`, whether it is drawn as decoration,
+      `false` when not sent. A `<matrixInput>`'s and a `<fractionInput>`'s `boxesNamed`, whether
+      each of its boxes is sent a name of its own (none blank, no two the same; the words aren't
+      compared).
+    - A `<slider>` drawn outside a graph (`kind: slider`): only its `shortDescription`, read as an
+      input's is.
     - A list item's (`kind: li`) `marker`, the text before it: `1.`, `b.`, `ii.` in an `<ol>`, by
       its style and its place among the items drawn; `•`, `◦`, `▪` in a `<ul>` (`listItems.ts`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
@@ -797,7 +847,34 @@ An `expect` has any of:
 
   A name drawn outside a graph that is none of these (a `<text>`, and today a `<matching>`, a
   `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
-  yet, and fails the check saying so.
+  yet, and fails the check saying so, but for its text colors (below).
+
+  Any name drawn as text or as a container outside a graph, and a text, a math, a number or a
+  label in a graph, also has four fields for the colors its words are drawn in, beside whatever
+  else describes it (`textStyles.ts`, beside `graphics.ts`): `textColor` and `textColorDarkMode`,
+  the color of its words in the light and the dark theme, and `backgroundColor` and
+  `backgroundColorDarkMode`, the color drawn behind them, `none` when none is. A color is read as
+  the renderers draw it: from the element's own style, where its renderer reads one (outside a
+  graph, a text, a math, a number, a label, and a point, a line, a vector or an angle drawn as
+  math; in a graph, a text, a math, a number or a label); else from the nearest enclosing
+  element whose color is read so, as CSS inherits it (not in a graph, whose board draws each text
+  on its own, and not past a footnote or a `<prefigure>`, which draw their content in the page's
+  color); else the page's text, style 0's colors, `black` and `white`. No renderer reads a
+  container's style today, so a `<p styleNumber="2">`'s own words read as the page's (#911). A
+  division's title is read inside its division, where its heading is drawn. The background is the
+  element's own, else `none`. A color is compared without case:
+
+  ```yaml
+  renders:
+      p: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A", backgroundColor: none }
+  ```
+
+  A mismatch names the field: `renders p: textColor is "black", expected "#D4042D"`. What an
+  input, a button or an answer draws, and anything inside one, isn't described (their renderers
+  draw a label's and a choice's words in colors of their own), nor words drawn in a link's color,
+  inside a `<ref>`, nor a graph or a graphical object in one (its colors are its `style`'s): a
+  check of one fails saying so. Which renderers read a style is one list in `textStyles.ts`,
+  checked against the renderers' sources by `textStyles.test.ts`.
 
   A check that says `kind: spreadsheet` reads what a `<spreadsheet>` draws, its grid as a reader
   sees it (`spreadsheets.ts`, beside `graphics.ts`). The cores draw a spreadsheet differently,
@@ -851,7 +928,9 @@ An `expect` has any of:
     - `value`: what it is, exactly, compared in a form both cores share: a number at
       full precision (`32.252609`, where `shows` would read `32`; an infinity, `.inf`, only as
       itself); a math, written as text,
-      compared as math through math-expressions (`"(2,3)"`); a boolean or a text as it is; a
+      compared as math through math-expressions (`"(2,3)"`), a math that is a number, or a
+      coordinate that is, within the tolerance a number gets (1e-12, or 1e-12 of its size), so a
+      rounding error a core leaves near 0 doesn't count; a boolean or a text as it is; a
       list, entry by entry (`[2, 3]`).
 
   Before the document is loaded, the runner writes each of the case's reference checks into the
@@ -878,7 +957,7 @@ The rendered document as one line of text, in document order:
 - A value (a math, a number, a text, a list) shows its text, `＿` for a blank. So does an operator
   whose value is a math, a number, a boolean or a text (`<variance>`, `<and>`, `<pluralize>`), a
   function (`<function>`, `<derivative>`), drawn as its formula, and any other element drawn as
-  math (`<interval>`, `<atom>`, a `<line>` outside a graph).
+  math (`<interval>`, `<atom>`, a `<line>` outside a graph, the names in a line's `variables`).
 - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]` for a checked boolean
   input. A `<choiceInput>` shows the texts of the choices selected, in the order it sends them,
   with `, ` between them (`[dog]`, `[cat, dog]`), and `[]` with none selected: its choices

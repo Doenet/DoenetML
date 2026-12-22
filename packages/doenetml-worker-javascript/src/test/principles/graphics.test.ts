@@ -736,6 +736,74 @@ describe("describePolyline", () => {
     });
 });
 
+describe("what is placed at an anchor", () => {
+    const drawn = (name: string, props: Record<string, any>) =>
+        describeDrawn(
+            { type: "element", name, children: [], data: { props } } as any,
+            () => "hi",
+        );
+
+    it("is described alike from the JavaScript core's anchor and the cells core's", () => {
+        const want = {
+            kind: "text",
+            anchor: [3, -0.5],
+            positionFromAnchor: "upperleft",
+            text: "hi",
+            movable: true,
+        };
+        expect(
+            drawn("text", {
+                anchor: ["vector", 3, ["-", ["/", 1, 2]]],
+                positionFromAnchor: "upperLeft",
+                draggable: true,
+                fixed: false,
+                fixLocation: false,
+            }),
+        ).toEqual(want);
+        expect(
+            drawn("text", {
+                numericalAnchor: [3, -0.5],
+                positionFromAnchor: "upperleft",
+            }),
+        ).toEqual(want);
+    });
+
+    it("has a null coordinate for one that isn't a number, and a null anchor for one that isn't a point", () => {
+        expect(drawn("math", { anchor: ["vector", 3, "a"] })).toMatchObject({
+            anchor: [3, null],
+        });
+        expect(drawn("math", { numericalAnchor: [NaN, 1] })).toMatchObject({
+            anchor: [null, 1],
+        });
+        expect(drawn("math", { anchor: "x" })).toMatchObject({ anchor: null });
+    });
+
+    it("isn't movable when draggable, fixed or fixLocation holds it", () => {
+        for (const held of [
+            { draggable: false },
+            { fixed: true },
+            { fixLocation: true },
+        ]) {
+            expect(
+                drawn("number", { numericalAnchor: [0, 0], ...held }),
+            ).toMatchObject({ movable: false });
+        }
+    });
+
+    it("is described by its kind alone when its core sends no anchor", () => {
+        expect(drawn("textInput", {})).toEqual({ kind: "textInput" });
+    });
+
+    it("compares its text as shows does, and has no other field", () => {
+        const text = drawn("text", { numericalAnchor: [0, 0] });
+        expect(rendersDifferences({ text: "hi" }, text)).toEqual([]);
+        expect(rendersDifferences({ text: "ho" }, text)).toHaveLength(1);
+        expect(rendersDifferences({ label: "hi" }, text)).toEqual([
+            "it is drawn as a text, which has no label",
+        ]);
+    });
+});
+
 describe("kindOf", () => {
     function element(name: string): HeadlessFlatDastElement {
         return {
@@ -962,12 +1030,49 @@ const DEFAULT_GRAPH = {
     displayMode: "block",
     horizontalAlign: "center",
     description: "",
+    shortDescription: "",
+    decorative: false,
 };
 
 describe("describeGraph", () => {
     it("describes the default graph alike from the JavaScript core's props and the cells core's", () => {
         expect(describeGraph(JS_GRAPH)).toEqual(DEFAULT_GRAPH);
-        expect(describeGraph(CELLS_GRAPH)).toEqual(DEFAULT_GRAPH);
+        // The cells core sends no short description (#3345): not sent.
+        expect(describeGraph(CELLS_GRAPH)).toEqual({
+            ...DEFAULT_GRAPH,
+            shortDescription: undefined,
+        });
+    });
+
+    it("has the short description sent, apart from one not sent, and whether it is decorative", () => {
+        const named = describeGraph({
+            ...JS_GRAPH,
+            shortDescription: "A parabola",
+        });
+        expect(named).toMatchObject({
+            shortDescription: "A parabola",
+            decorative: false,
+        });
+        expect(describeGraph({ ...JS_GRAPH, decorative: true })).toMatchObject({
+            shortDescription: "",
+            decorative: true,
+        });
+        // The cells core sends neither: not sent, and not decorative.
+        const cells = describeGraph(CELLS_GRAPH);
+        expect(cells).toHaveProperty("shortDescription", undefined);
+        expect(cells).toHaveProperty("decorative", false);
+        expect(
+            rendersDifferences({ shortDescription: "A parabola" }, cells),
+        ).toEqual(['shortDescription is not sent, expected "A parabola"']);
+        expect(
+            rendersDifferences(
+                { shortDescription: "A parabola" },
+                describeGraph(JS_GRAPH),
+            ),
+        ).toEqual(['shortDescription is "", expected "A parabola"']);
+        expect(
+            rendersDifferences({ shortDescription: "A parabola" }, named),
+        ).toEqual([]);
     });
 
     it("has the description its caller reads from the graph's element", () => {
