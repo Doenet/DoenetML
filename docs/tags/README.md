@@ -235,7 +235,8 @@ expect:
   document's end. In a repeat (`$r[2]`), it is written in the template, so in every iteration, and
   the check reads the iteration the path names.
 - `value`: what it is, exactly: a number at full precision; a math, written as text, compared as
-  math through math-expressions; a boolean or a text as it is; a list, entry by entry.
+  math through math-expressions (a coordinate that is a number to within a number's tolerance, so a
+  rounding error near 0 doesn't count); a boolean or a text as it is; a list, entry by entry.
 
 Before the case's document is loaded, the runner writes each of its reference checks into the
 source, in a `<setup>` that is the last child of the element `at` names (or at the document's

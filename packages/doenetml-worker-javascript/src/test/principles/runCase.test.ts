@@ -530,6 +530,100 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a circle dragged by its center, with the points it passes through", async () => {
+                // `c` passes through `A` and `B`, so its drag moves them with
+                // its center: (0,0) to (1,1) moves A (-2,0) to (-1,1) and
+                // B (2,0) to (3,1), the radius kept.
+                const run = (to: unknown, claimA: string, center: number[]) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><point name="A">(-2,0)</point><point name="B">(2,0)</point><circle name="c" through="$A $B"/><circle name="d" center="(5,5)" radius="1"/></graph>',
+                            expect: {
+                                renders: { c: { center: [0, 0], radius: 2 } },
+                            },
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "c",
+                                    to: to as number[],
+                                    expect: {
+                                        renders: {
+                                            c: { center, radius: 2 },
+                                            B: { coords: [3, 1] },
+                                        },
+                                        references: [
+                                            { ref: "$A", value: claimA },
+                                        ],
+                                    },
+                                },
+                                {
+                                    do: "drag",
+                                    name: "d",
+                                    to: [6, 4],
+                                    expect: {
+                                        renders: { d: { center: [6, 4] } },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(await run([1, 1], "(-1,1)", [1, 1])).eq("");
+                // A false claim fails: where A went, or where the center did.
+                expect(await run([1, 1], "(-2,0)", [1, 1])).toMatch(
+                    /^after step 1 \(drag\): \$A is [^\n]*, expected "\(-2,0\)"$/,
+                );
+                expect(await run([1, 1], "(-1,1)", [0, 0])).toMatch(
+                    /^after step 1 \(drag\): renders c: center is [^\n]*$/,
+                );
+                // A circle is dragged by its center, to one point.
+                expect(
+                    await run(
+                        [
+                            [1, 1],
+                            [2, 2],
+                        ],
+                        "(-1,1)",
+                        [1, 1],
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a circle is dragged by its center to a point, \[x, y\]$/,
+                );
+            });
+
+            it("a whole line is dragged to its two points", async () => {
+                const run = (to: unknown) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><line name="l" through="(0,0) (4,0)"/></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "l",
+                                    to: to as number[][],
+                                    expect: {},
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(await run([1, 1])).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <line> is dragged to its two points, \[\[x1, y1\], \[x2, y2\]\]$/,
+                );
+                expect(
+                    await run([
+                        [1, 1],
+                        [5, 1],
+                        [6, 1],
+                    ]),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <line> drawn with 2 points is dragged to 2 points, not 3$/,
+                );
+            });
+
             it("a whole regular polygon dragged", async () => {
                 const doenetML =
                     '<graph><regularPolygon name="s" numVertices="4" center="(0,0)" circumRadius="1"/></graph>';
@@ -574,7 +668,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
-            it("a shape clicked: a polygon, a rectangle, a triangle, a regular polygon, a segment, a polyline", async () => {
+            it("a shape clicked: a polygon, a rectangle, a triangle, a regular polygon, a segment, a polyline, a line, a circle", async () => {
                 const shapes: [string, string][] = [
                     [
                         '<polygon name="s" vertices="(0,0) (1,0) (0,1)"/>',
@@ -593,6 +687,14 @@ for (const core of ["js", "cells"] as CoreName[]) {
                     [
                         '<polyline name="s" vertices="(0,0) (1,0) (0,1)"/>',
                         "polyline.polylineClicked",
+                    ],
+                    [
+                        '<line name="s" through="(0,0) (1,1)"/>',
+                        "line.lineClicked",
+                    ],
+                    [
+                        '<circle name="s" center="(0,0)" radius="1"/>',
+                        "circle.circleClicked",
                     ],
                 ];
                 // `s` clicked, which counts in `n`, and its count claimed;
@@ -1655,6 +1757,8 @@ describe("a click step's action", () => {
         ["regularPolygon", "polygonClicked", { componentIdx: 7 }],
         ["lineSegment", "lineSegmentClicked", { componentIdx: 7 }],
         ["polyline", "polylineClicked", { componentIdx: 7 }],
+        ["line", "lineClicked", { componentIdx: 7 }],
+        ["circle", "circleClicked", { componentIdx: 7 }],
     ])("a <%s> clicked sends %s", (componentType, actionName, args) => {
         for (const core of ["js", "cells"] as CoreName[]) {
             expect(
@@ -1674,9 +1778,9 @@ describe("a click step's action", () => {
                 "js",
                 { do: "click", name: "x", expect: {} },
                 7,
-                "circle",
+                "angle",
             ),
-        ).toThrow("no click for a <circle>");
+        ).toThrow("no click for a <angle>");
     });
 });
 
