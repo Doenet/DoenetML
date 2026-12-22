@@ -622,8 +622,18 @@ function runAction(
         // core's (#3369). A whole drag is a write of the whole prop, which
         // `draggable` governs; one part's, of that item, which the part's
         // flag governs.
+        // `move` as the cells renderer names it, `movePoint` as the
+        // JavaScript core's renderer and a headless `setValue` do, with a
+        // `z` for a point of three dimensions.
         case "point.move":
-            return request({ prop: "coords", value: [args.x, args.y] });
+        case "point.movePoint":
+            return request({
+                prop: "coords",
+                value:
+                    args.z === undefined
+                        ? [args.x, args.y]
+                        : [args.x, args.y, args.z],
+            });
         case "line.moveLine":
             return request({
                 prop: "points",
