@@ -131,14 +131,10 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2921",
-            "the cells core has no anchor or maskLabel on a label",
-            "stand-alone label component has a transparent background by default",
-            () => {
-                const labelText = "STANDALONE_LABEL";
+        it("stand-alone label component has a transparent background by default", () => {
+            const labelText = "STANDALONE_LABEL";
 
-                postDoenetML(`
+            postDoenetML(`
   <text name="loaded">loaded</text>
 
   <graph name="g" xMin="-10" xMax="10" yMin="-10" yMax="10">
@@ -146,24 +142,20 @@ describe(
   </graph>
         `);
 
-                cy.get("#loaded").should("have.text", "loaded");
+            cy.get("#loaded").should("have.text", "loaded");
 
-                cy.window().should((win) => {
-                    const graph = win.document.querySelector(cesc("#g"));
-                    expect(graph, "graph").to.not.equal(null);
+            cy.window().should((win) => {
+                const graph = win.document.querySelector(cesc("#g"));
+                expect(graph, "graph").to.not.equal(null);
 
-                    const labelElement = findLabelElement(graph, labelText);
-                    expect(labelElement, `label ${labelText}`).to.not.equal(
-                        undefined,
-                    );
+                const labelElement = findLabelElement(graph, labelText);
+                expect(labelElement, `label ${labelText}`).to.not.equal(
+                    undefined,
+                );
 
-                    assertBackgroundIsTransparent(
-                        labelElement,
-                        `standalone label`,
-                    );
-                });
-            },
-        );
+                assertBackgroundIsTransparent(labelElement, `standalone label`);
+            });
+        });
 
         knownFailure(
             "#2921",

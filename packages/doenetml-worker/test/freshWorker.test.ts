@@ -1,5 +1,6 @@
 // A worker whose first call is `initialize`: nothing has instantiated the
-// cells core's wasm yet, as in a fresh browser.
+// cells core's wasm yet, as in a fresh browser. Each test imports the
+// worker afresh (`vi.resetModules`), with a wasm instance of its own.
 import { describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -20,28 +21,55 @@ vi.mock("../src/wasmLoading", () => ({
         ),
 }));
 
-const { CellsCoreWorker } = await import("../src/cells/worker");
+const SOURCE = `<booleanInput name="b"/><boolean name="v">$b</boolean>`;
+const ATTEMPT = { activityId: "act", docId: "doc", attemptNumber: 1 };
+
+/** A worker of a module imported afresh, its core not yet instantiated,
+ * initialized as asked. */
+async function fresh(options: { flags: object; initialState?: unknown }) {
+    vi.resetModules();
+    const { CellsCoreWorker } = await import("../src/cells/worker");
+    const worker = new CellsCoreWorker();
+    worker.setCoreType("cells");
+    await worker.setSource({
+        source: SOURCE,
+        dast: normalizeDocumentDast(lezerToDast(SOURCE)),
+    });
+    const reports: any[] = [];
+    worker.setStateReporter((r: any) => reports.push(r.state));
+    await worker.initialize({ ...ATTEMPT, ...options } as any);
+    const root = await worker.returnDast();
+    const element = (name: string) =>
+        (root.elements as any[]).find((e) => e?.name === name);
+    return { worker, reports, element };
+}
 
 describe("a fresh worker", () => {
-    it("initializes with allowLocalState and nothing stored, before any load instantiated the core", async () => {
-        const worker = new CellsCoreWorker();
-        worker.setCoreType("cells");
-        const source = `<number name="n">3</number>`;
-        await worker.setSource({
-            source,
-            dast: normalizeDocumentDast(lezerToDast(source)),
-        });
-        await worker.initialize({
+    it("initializes with allowLocalState and nothing stored", async () => {
+        const { worker, element } = await fresh({
             flags: { allowLocalState: true },
-            activityId: "act",
-            docId: "doc",
-            attemptNumber: 1,
         });
-        const root = await worker.returnDast();
-        expect(
-            (root.elements as any[]).find((e) => e?.name === "number").data
-                .props.text,
-        ).toBe("3");
+        expect(element("boolean").data.props.value).toBe(false);
         expect(await worker.stateRestore()).toBe("none");
+    });
+
+    it("restores a host's initialState", async () => {
+        const first = await fresh({ flags: {} });
+        await first.worker.dispatchAction({
+            component: "booleanInput",
+            actionName: "updateBoolean",
+            componentIdx: first.element("booleanInput").data.id,
+            args: { boolean: true },
+        });
+        await first.worker.flushState();
+        const report = first.reports.at(-1);
+        expect(report).toMatchObject({ coreKind: "cells" });
+
+        const { worker, element } = await fresh({
+            flags: {},
+            initialState: report,
+        });
+        expect(await worker.stateRestore()).toBe("restored");
+        expect(element("boolean").data.props.value).toBe(true);
     });
 });

@@ -593,6 +593,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_from_expr(&self.p.ar, id)
     }
 
+    /// Whether one of `nodes` is an input written there: drawn where it
+    /// is written, it stands for no value (a `<cell>` holding a
+    /// `<mathInput>`, REFERENCES-1.11).
+    pub(crate) fn holds_input(&self, nodes: &[NodeId]) -> bool {
+        let d = self.p.rd.dast;
+        nodes.iter().any(|&n| {
+            d.kind(n) == crate::dast::NodeKind::Element
+                && ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
+        })
+    }
+
     /// The element's own children as written, blanks left out: what a
     /// container's value props read as its content (a `<cell>`'s `text`,
     /// `math`). None written for a clone.
@@ -813,7 +824,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// in a hidden port of `wiring` holding 1 while it holds.
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         let scope = self.scope_for(nodes);
-        let compare = self.p.compare_attrs(&[self.node()])?;
+        let compare = self.p.compare_attrs(&self.extend_chain_nodes())?;
         // An operator written with nothing on one side (`2+ = 3`) is likely
         // a typo: a warning at the element (#3509, DIAGNOSTICS-2.2).
         if let Some(text) = self.dangling_text(nodes) {
@@ -824,6 +835,28 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         self.p
             .plan_condition_content(self.t, scope, nodes, compare, wiring)
+    }
+
+    /// The element's node, then, along its chain of extends, each
+    /// referent's, nearest first: a setting one link doesn't write is the
+    /// next one's (REFERENCES-1.9, #3535).
+    fn extend_chain_nodes(&self) -> Vec<NodeId> {
+        let rd = &self.p.rd;
+        let mut nodes = vec![self.node()];
+        let (mut t, mut row) = (self.t, self.elem());
+        while nodes.len() < 32
+            && row.copy == crate::dast::CopyKind::Extend
+            && let Some(p) = row.extend
+            && let Some((rt, re)) = rd.static_target(&self.p.ar, t, p)
+        {
+            row = rd.referent_row(rt, re);
+            t = rt;
+            if row.node != NodeId::NONE && !nodes.contains(&row.node) {
+                nodes.push(row.node);
+            }
+        }
+        nodes.retain(|&n| n != NodeId::NONE);
+        nodes
     }
 
     /// The text of content `nodes`, when it has an operator written with

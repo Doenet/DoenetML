@@ -51,7 +51,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let id = ctx.intern(prefill.trim());
         (Source::Leaf(Leaf::GivenText(Some(id))), nodes)
     };
-    let (math, number) = match ctx.content_math(&nodes) {
+    // A cell holding an input beside other content draws it
+    // (REFERENCES-1.11): its content is no math, and the input is no value
+    // read there. An input alone is the cell's value.
+    let math = if nodes.len() > 1 && ctx.holds_input(&nodes) {
+        None
+    } else {
+        ctx.content_math(&nodes)
+    };
+    let (math, number) = match math {
         Some(expr) => (
             Wire::from(Source::sym_expr(expr, Post::None)),
             Wire::from(Source::math(expr)),

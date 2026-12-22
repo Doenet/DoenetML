@@ -571,12 +571,6 @@ doenetML: |
     <p><boolean>1.005 = 1</boolean>|<boolean allowedErrorInNumbers="0.01">1.005 = 1</boolean>|<boolean allowedErrorInNumbers="0.01">1.02 = 1</boolean>|<boolean allowedErrorInNumbers="0.01">100.5 = 100</boolean>|<boolean allowedErrorInNumbers="0.01" allowedErrorIsAbsolute>100.5 = 100</boolean>|<boolean allowedErrorInNumbers="1" allowedErrorIsAbsolute>100.5 = 100</boolean></p>
     <p><boolean allowedErrorInNumbers="0.01">1.005x = x</boolean>|<boolean allowedErrorInNumbers="0.01">x^2.01 = x^2</boolean>|<boolean allowedErrorInNumbers="0.01" includeErrorInNumberExponents>x^2.01 = x^2</boolean></p>
 expect: { shows: "false|true|false|true|false|true true|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "allowedErrorInNumbers is ignored between numbers: false|false|false|false|false|false"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

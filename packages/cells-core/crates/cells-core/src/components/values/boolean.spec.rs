@@ -25,6 +25,37 @@ spec! {
         expect { "one.value" = 0, "ten.value" = 0 }
     }
 
+    // Two numbers compare within an allowed error, relative to the
+    // larger or absolute (#3535).
+    case "allowedErrorInNumbers between numbers" {
+        doenet r#"<boolean name="none">1.005 = 1</boolean>
+                  <boolean name="rel" allowedErrorInNumbers="0.01">1.005 = 1</boolean>
+                  <boolean name="far" allowedErrorInNumbers="0.01">1.02 = 1</boolean>
+                  <boolean name="big" allowedErrorInNumbers="0.01">100.5 = 100</boolean>
+                  <boolean name="abs" allowedErrorInNumbers="0.01" allowedErrorIsAbsolute>100.5 = 100</boolean>
+                  <boolean name="abs1" allowedErrorInNumbers="1" allowedErrorIsAbsolute>100.5 = 100</boolean>
+                  <boolean name="ne" allowedErrorInNumbers="0.01">1.005 != 1</boolean>"#;
+        expect {
+            "none.value" = 0, "rel.value" = 1, "far.value" = 0, "big.value" = 1,
+            "abs.value" = 0, "abs1.value" = 1, "ne.value" = 0,
+        }
+    }
+
+    // Along a chain of extends each link's own comparison setting wins,
+    // and one it doesn't write is its referent's (#3535).
+    case "a chain of extends takes the settings it doesn't write from its referents" {
+        doenet r#"<boolean name="b">x+x = 2x</boolean>
+                  <boolean name="b1" extend="$b" symbolicEquality/>
+                  <boolean name="b2" extend="$b1" symbolicEquality="false"/>
+                  <boolean name="b4" extend="$b1" simplifyOnCompare/>
+                  <boolean name="b5" extend="$b4" simplifyOnCompare="false"/>
+                  <boolean name="b6" extend="$b5" simplifyOnCompare="true"/>"#;
+        expect {
+            "b.value" = 1, "b1.value" = 0, "b2.value" = 1,
+            "b4.value" = 1, "b5.value" = 0, "b6.value" = 1,
+        }
+    }
+
     case "conditions over numbers" {
         doenet r#"<numberInput name="n" value="2"><label>n</label></numberInput>
                   <booleanInput name="a"><label>a</label></booleanInput>
@@ -298,6 +329,17 @@ spec! {
                   <boolean name="a">$set=A</boolean>
                   <boolean name="b">$set = A or $set = B</boolean>"#;
         expect { "b.value" = 1 }
+    }
+
+    // VALUES-1.1: two points compare by their coordinates, a point written
+    // in the condition too, and follow them.
+    case "two points compare by their coordinates" {
+        doenet r#"<graph><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>
+                  <boolean name="b">$P = $Q</boolean>
+                  <boolean name="c">$P = <point>(1,2)</point></boolean>"#;
+        expect { "b.value" = 0, "c.value" = 1 }
+        request { "P.x" = 3, "P.y" = 4 }
+        expect { "b.value" = 1, "c.value" = 0 }
     }
 
     // VALUES-1.4: a text where a boolean is wanted is a type mix, and false.
