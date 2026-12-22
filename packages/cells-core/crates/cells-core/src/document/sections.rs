@@ -201,40 +201,56 @@ impl Document {
     pub fn answer_response_names(&self, answer: CompIdx) -> Vec<Option<String>> {
         self.answer_inputs(answer)
             .into_iter()
-            .map(|input| {
-                let own = self.name(input)?.to_string();
-                let mut path = vec![own];
-                let mut below = input;
-                let mut at = self.parent(input);
-                while let Some(c) = at {
-                    if c == answer {
-                        path.reverse();
-                        return Some(path.join("."));
-                    }
-                    if let Some(n) = self.name(c) {
-                        // A repeat: the iteration the input is in, `r[2]`.
-                        let k = self
-                            .structure
-                            .repeats
-                            .iter()
-                            .find(|r| r.comp == c)
-                            .and_then(|r| {
-                                r.iter_scopes
-                                    .iter()
-                                    .position(|&s| s == self.components.scope[below.index()])
-                            });
-                        path.push(match k {
-                            Some(k) => format!("{n}[{}]", k + 1),
-                            None => n.to_string(),
-                        });
-                    }
-                    below = c;
-                    at = self.parent(c);
-                }
-                // Outside the answer: its own name.
-                Some(path.swap_remove(0))
-            })
+            .map(|input| self.response_name(answer, input))
             .collect()
+    }
+
+    /// The source of each response [`answer_recorded`](Self::answer_recorded)
+    /// gives, in its order: the name a field of the answer's responses
+    /// reaches its input by, as [`answer_response_names`](Self::answer_response_names)
+    /// gives it; `None` for a value it records, or an input with no name.
+    /// A submitted event's `responseSources`.
+    pub fn answer_response_sources(&self, answer: CompIdx) -> Vec<Option<String>> {
+        self.answer_recorded(answer)
+            .into_iter()
+            .map(|(_, input)| input.and_then(|input| self.response_name(answer, input)))
+            .collect()
+    }
+
+    /// The name of `input` as a field of `answer`'s responses reaches it
+    /// (ANSWERS-1.2); `None` for an input with no name.
+    fn response_name(&self, answer: CompIdx, input: CompIdx) -> Option<String> {
+        let own = self.name(input)?.to_string();
+        let mut path = vec![own];
+        let mut below = input;
+        let mut at = self.parent(input);
+        while let Some(c) = at {
+            if c == answer {
+                path.reverse();
+                return Some(path.join("."));
+            }
+            if let Some(n) = self.name(c) {
+                // A repeat: the iteration the input is in, `r[2]`.
+                let k = self
+                    .structure
+                    .repeats
+                    .iter()
+                    .find(|r| r.comp == c)
+                    .and_then(|r| {
+                        r.iter_scopes
+                            .iter()
+                            .position(|&s| s == self.components.scope[below.index()])
+                    });
+                path.push(match k {
+                    Some(k) => format!("{n}[{}]", k + 1),
+                    None => n.to_string(),
+                });
+            }
+            below = c;
+            at = self.parent(c);
+        }
+        // Outside the answer: its own name.
+        Some(path.swap_remove(0))
     }
 
     /// A section's full number, such as "2.1": its own `number` cell,
