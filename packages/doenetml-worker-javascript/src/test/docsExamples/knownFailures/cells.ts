@@ -1818,7 +1818,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/regionHalfPlane.mdx#92b338886c": {
+    "reference/regionHalfPlane.mdx#d4aabd244a": {
         ref: "#3981",
         reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
     },

@@ -431,7 +431,7 @@ expectedFailures:
         fails:
             - "after the load: renders c: it is not drawn"
             - 'after the load: unexpected error cells-arity-mismatch at "<circle name=\"c\"'
-            - "after step 1"
+            - "after step 1 (typeMath): renders c: it is not drawn"
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<circle name=\"c\"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<circle name=\"c\"'
 ```

@@ -265,7 +265,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 1 (drag): Error: no drag for a <_error>",
             ],
         },
-        "reference/regionHalfPlane.mdx#92b338886c": {
+        "reference/regionHalfPlane.mdx#d4aabd244a": {
             ref: "#3981",
             reason: "a constraint with a half plane written inside it is an error, and the point is not made",
             fails: [

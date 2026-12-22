@@ -667,25 +667,35 @@ doenetML: |
     <graph><line name="l" through="(1,2) (1,2)"/></graph>
     <p name="p">$l.slope</p>
     <p name="q">$l.equation</p>
+    <p name="xi">$l.xIntercept</p>
+    <p name="yi">$l.yIntercept</p>
 expect:
     showsOf:
         - { name: p, shows: "＿" }
         - { name: q, shows: "＿" }
+        - { name: xi, shows: "＿" }
+        - { name: yi, shows: "＿" }
     diagnostics:
         - { level: warning, marks: 'through="(1,2) (1,2)"' }
 expectedFailures:
     js:
         ref: "#4168"
-        reason: "the slope is NaN, and there is no diagnostic"
+        reason: "the slope and the intercepts are NaN, and there is no diagnostic"
         fails:
             - "after the load: p shows"
+            - "after the load: xi shows"
+            - "after the load: yi shows"
             - 'after the load: no warning at "through=\"(1,2) (1,2)\""'
     cells:
-        ref: "#4168"
-        reason: "the slope is NaN, the equation has no value, and there is no diagnostic"
+        ref: "#4168, #2999"
+        reason: "the slope is NaN, the equation has no value, the intercepts are unknown properties (#2999), and there is no diagnostic"
         fails:
             - "after the load: p shows"
+            - "after the load: xi shows"
+            - "after the load: yi shows"
             - 'after the load: no warning at "through=\"(1,2) (1,2)\""'
+            - 'after the load: unexpected error cells-unknown-prop at "$l.xIntercept"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l.yIntercept"'
 ```
 
 ```yaml case

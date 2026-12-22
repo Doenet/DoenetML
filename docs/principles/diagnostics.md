@@ -548,18 +548,24 @@ expectedFailures:
 name: a circle, a triangle and a half plane outside a graph draw nothing; at the top level silent, in a paragraph a warning
 doenetML: |
     <circle name="c" radius="2"/><triangle name="t"/><regionHalfPlane name="r"/>
-    <p>x <circle radius="1"/> <triangle/> <regionHalfPlane/> y</p>
+    <p>x <circle radius="1"/> y</p>
+    <p>u <triangle/> v</p>
+    <p>w <regionHalfPlane/> z</p>
     <p>$c.radius $t.numVertices</p>
 expect:
-    shows: "x y 2 3"
+    shows: "x y u v w z 2 3"
     diagnostics:
-        - { level: warning, marks: "<p>x <circle radius=\"1\"/> <triangle/> <regionHalfPlane/> y</p>", code: doenet-w0107 }
+        - { level: warning, marks: "<p>x <circle radius=\"1\"/> y</p>", code: doenet-w0107 }
+        - { level: warning, marks: "<p>u <triangle/> v</p>", code: doenet-w0107 }
+        - { level: warning, marks: "<p>w <regionHalfPlane/> z</p>", code: doenet-w0107 }
 expectedFailures:
     cells:
         ref: "#4061"
         reason: "no warning for a shape in a paragraph"
         fails:
-            - 'after the load: no warning at "<p>x <circle radius=\"1\"/> <triangle/> <regionHalfPlane/> y</p>"'
+            - 'after the load: no warning at "<p>x <circle'
+            - 'after the load: no warning at "<p>u <triangle'
+            - 'after the load: no warning at "<p>w <regionHalfPlane'
 ```
 
 ```yaml case
