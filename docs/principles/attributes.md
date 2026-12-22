@@ -141,6 +141,51 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math simplify=\"nonsense\">x+x</math>"'
 ```
 
+```yaml case
+name: a table's number written with no value is true
+doenetML: <table name="t" number><tabular><row><cell>1</cell></row></tabular></table><table name="u"><tabular><row><cell>2</cell></row></tabular></table>
+expect:
+    references:
+        - { ref: $t.tableName, value: Table 1 }
+        - { ref: $u.tableName, value: Table 2 }
+expectedFailures:
+    cells:
+        ref: "#4028"
+        reason: "number with no value is refused as a number, at the whole table; a table has no tableName property (#3001)"
+        fails:
+            - "after the load: $t.tableName is"
+            - "after the load: $u.tableName is"
+            - 'after the load: unexpected error cells-bad-attribute-value at "<table name=\"t\" number>'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: text that isn't a boolean in a table's number is an error, and the table is numbered as if it weren't written
+doenetML: <table name="t" number="maybe"><tabular><row><cell>1</cell></row></tabular></table><table name="u"><tabular><row><cell>2</cell></row></tabular></table>
+expect:
+    references:
+        - { ref: $t.tableName, value: Table 1 }
+        - { ref: $u.tableName, value: Table 2 }
+    diagnostics:
+        - { level: error, marks: number="maybe" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "silent; maybe is read as false, so t is unnumbered"
+        fails:
+            - "after the load: $t.tableName is"
+            - "after the load: $u.tableName is"
+            - 'after the load: no error at "number=\"maybe\""'
+    cells:
+        ref: "#4028"
+        reason: "refused as a number, at the whole table; a table has no tableName property (#3001)"
+        fails:
+            - "after the load: $t.tableName is"
+            - "after the load: $u.tableName is"
+            - 'after the load: no error at "number=\"maybe\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<table name=\"t\" number=\"maybe\">'
+```
+
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept
 
 **Rule.** A value a reader gives an attribute written as plain text, or not written at all,
@@ -226,6 +271,36 @@ steps:
 name: a number attribute that is one reference is its value
 doenetML: <number name="n">-3</number><graph name="g" xMin="$n"/><p>$g.xMin</p>
 expect: { shows: "-3 [graph] -3" }
+```
+
+```yaml case
+name: a cell's alignment that is one reference reads it, and follows it
+doenetML: |
+    <textInput name="a" prefill="end"/>
+    <tabular><row><cell name="c" hAlign="$a">A</cell></row></tabular>
+expect:
+    shows: "[end] A"
+    references:
+        - { ref: $c.hAlign, value: end }
+steps:
+    - do: typeText
+      name: a
+      value: center
+      expect:
+          shows: "[center] A"
+          references:
+              - { ref: $c.hAlign, value: center }
+expectedFailures:
+    cells:
+        ref: "#4032, #4023"
+        reason: "a reference in a layout attribute is cells-banned, and the cell an error box; a cell has no hAlign property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $c.hAlign is"
+            - 'after the load: unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
+            - "after step 1 (typeText): shows"
+            - "after step 1 (typeText): $c.hAlign is"
+            - 'after step 1 (typeText): unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
 ```
 
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references

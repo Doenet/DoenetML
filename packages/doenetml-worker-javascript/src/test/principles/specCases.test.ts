@@ -635,8 +635,13 @@ describe("Spec-file cases", () => {
                 t: { expanded: true, width: "50%", height: "120.5px" },
                 u: { width: "10em" },
                 m: { minWidth: "100px" },
+                // A tabular drawn with no size written.
+                v: { width: null, height: null },
             }),
         ).eqls([]);
+        expect(problems({ m: { minWidth: null } })).eqls([
+            'expect: renders m: minWidth is not a CSS length in px, % or em, such as "300px", "50%" or "10em"',
+        ]);
         expect(
             problems({
                 t: { expanded: "true", width: 300, height: "3cm" },

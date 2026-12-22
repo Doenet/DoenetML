@@ -1099,7 +1099,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'p' has no prop 'styleDescriptionWithNoun'",
     },
     "reference/cell.mdx#bd0fbda5f0": {
-        ref: "#2866",
+        ref: "#4023",
         reason: "cells-unknown-prop: component 'c1' has no prop 'colSpan': presentation read as a prop waits on the attribute echo",
     },
     "reference/choice.mdx#3c7f5483e4": {
@@ -1139,7 +1139,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'I3' has no prop 'columns'",
     },
     "reference/column_table.mdx#2dbb3e34ef": {
-        ref: "#2866",
+        ref: "#4023",
         reason: "cells-unknown-prop: component 'col1' has no prop 'width': presentation read as a prop waits on the attribute echo",
     },
     "reference/constrainTo.mdx#6c8caea6ca": {
@@ -1471,7 +1471,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "doenet-e0002: unsupported tag <split>",
     },
     "reference/tabular.mdx#9315eb150b": {
-        ref: "#2866",
+        ref: "#4023",
         reason: "cells-unknown-prop: component 'tabular1' has no prop 'width': presentation read as a prop waits on the attribute echo",
     },
     "reference/text.mdx#d6efe512f6": {
