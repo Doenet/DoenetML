@@ -1585,6 +1585,10 @@ pub enum AggOp {
     /// credit, but a hand-graded answer's 1 once answered. What a
     /// `<cascade>` reads of a step to tell whether it is complete.
     ProgressCredit,
+    /// The weight a container carries (ANSWERS-1.5, #3703): its written
+    /// weight (`weightWritten`) while its scored items weigh anything,
+    /// else 0; 0 for one that does not aggregate.
+    CarriedWeight,
     /// How many leading steps are complete: whose progress credit is 1,
     /// or that hold nothing scored (ADR 0062).
     Completed,

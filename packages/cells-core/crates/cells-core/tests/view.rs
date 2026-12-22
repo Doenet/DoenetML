@@ -229,6 +229,26 @@ fn a_division_names_the_element_doenetviewer_draws_it_in() {
 }
 
 #[test]
+fn a_division_sends_the_heading_level_doenetviewer_draws_its_title_at() {
+    let doc = load(
+        r#"<section name="s"><section name="ss"><p>a</p></section><problem name="pr"><p>b</p></problem><aside name="inner"><p>c</p></aside></section><aside name="as"><p>d</p></aside><paragraphs name="ps"><p>e</p></paragraphs><problem name="top"><p>f</p></problem>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // The current core's `level`; DoenetViewer draws `h{level + 1}`.
+    assert_eq!(p("s")["divisionDepth"], 1);
+    assert_eq!(p("ss")["divisionDepth"], 2);
+    // Any sectioning ancestor counts, not only a section.
+    assert_eq!(p("pr")["divisionDepth"], 2);
+    assert_eq!(p("top")["divisionDepth"], 1);
+    // Fixed by tag, wherever it is.
+    assert_eq!(p("as")["divisionDepth"], 3);
+    assert_eq!(p("inner")["divisionDepth"], 3);
+    assert_eq!(p("ps")["divisionDepth"], 4);
+}
+
+#[test]
 fn a_list_is_separated_by_commas() {
     let doc =
         load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)
@@ -1260,60 +1280,6 @@ fn a_text_in_an_m_goes_into_its_latex_raw() {
         props(element(&root, &view, &doc, "b"))["latex"],
         "\\text{two words}"
     );
-}
-
-/// A text, a number, a math, an `<m>` and the values drawn as a text or a
-/// number (`<integer>`, `<intComma>`, `<latex>`, `<pluralize>`,
-/// `<extractMathOperator>`) send their text
-/// colors (`selectedStyle`: `textColor`, `backgroundColor` and their
-/// dark-mode colors, as `textRendererStyle` reads them), each its own, so
-/// a renderer colors it as `DoenetViewer` does (#2862).
-#[test]
-fn values_in_text_send_their_text_colors() {
-    let doc = load(
-        r#"<setup><styleDefinition styleNumber="7" textColor="green" backgroundColor="yellow" /></setup>
-<p><text name="t">hi</text> <number name="n">3</number> <math name="x">x</math> <m name="m">y</m></p>
-<p><text name="t7" styleNumber="7">styled</text> <number name="n7" styleNumber="7">4</number> <math name="x7" styleNumber="7">z</math></p>
-<p><integer name="i">7</integer> <intComma name="ic">12345</intComma> <latex name="l">x^2</latex> <pluralize name="pl">one dog</pluralize></p>"#,
-    )
-    .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    let style = |name: &str| {
-        props(element(&root, &view, &doc, name))
-            .get("selectedStyle")
-            .cloned()
-            .unwrap_or_else(|| panic!("{name} sends no selectedStyle"))
-    };
-    for name in ["t", "n", "x", "m", "t7", "n7", "x7", "i", "ic", "l", "pl"] {
-        let s = style(name);
-        let keys: Vec<&String> = s.as_object().unwrap().keys().collect();
-        for key in &keys {
-            assert!(
-                [
-                    "textColor",
-                    "textColorDarkMode",
-                    "backgroundColor",
-                    "backgroundColorDarkMode"
-                ]
-                .contains(&key.as_str()),
-                "{name} sends only text colors, not {key}"
-            );
-        }
-        assert!(s["textColor"].is_string(), "{name}'s text color");
-        assert!(
-            s["textColorDarkMode"].is_string(),
-            "{name}'s dark text color"
-        );
-    }
-    assert_eq!(style("t")["textColor"], style("n")["textColor"]);
-    for name in ["t7", "n7", "x7"] {
-        assert_eq!(style(name)["textColor"], "green", "{name}'s own style");
-        assert_eq!(
-            style(name)["backgroundColor"],
-            "yellow",
-            "{name}'s own style"
-        );
-    }
 }
 
 #[test]
