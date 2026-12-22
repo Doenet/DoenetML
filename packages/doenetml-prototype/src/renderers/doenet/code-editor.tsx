@@ -8,6 +8,10 @@ import {
     renderingOnServerSelector,
 } from "../../state/redux-slices/global";
 import { doenetGlobalConfig } from "../../global-config";
+import { ResizablePanelPair, UiButton } from "@doenet/ui-components";
+import { isMacPlatform, isSaveShortcutKeydown } from "@doenet/utils";
+import { RxUpdate } from "react-icons/rx";
+import { BsExclamationTriangleFill } from "react-icons/bs";
 import "./code-editor.css";
 
 // The editor is loaded when a document first draws one, so a document
@@ -34,7 +38,7 @@ type CodeEditorData = {
         /** Whether the author asked for the DoenetML's results beside it. */
         showResults: boolean;
         showFormatter: boolean;
-        resultsLocation: "bottom" | "start" | "end";
+        resultsLocation: "bottom" | "top" | "start" | "end" | "left" | "right";
     };
 };
 
@@ -46,10 +50,12 @@ const COMMIT_DELAY_MS = 3000;
  * CodeEditor: a DoenetML editor (`@doenet/codemirror`). Each change is the
  * edit in progress (`updateImmediateValue`); it is committed
  * (`updateValue`) when the editor loses focus or typing pauses for three
- * seconds, as the current viewer does. With `showResults`, the committed
- * value is drawn beside it (`resultsLocation`) as a document of its own,
- * with its own store and worker, its ids prefixed by the editor's
- * (`<id>::`), as the current viewer's `EditorViewer` draws it.
+ * seconds, as the current viewer does. Drawn in the current viewer's
+ * editor frame and with its stylesheet: an editor panel, and with
+ * `showResults` a viewer panel beside it (`resultsLocation`), in a
+ * resizable pair. The viewer draws the source as of its Update button
+ * (or Cmd/Ctrl+S) as a document of its own, with its own store and worker,
+ * its ids prefixed by the editor's (`<id>::`).
  */
 export const CodeEditor: BasicComponent<CodeEditorData> = ({
     node,
@@ -60,7 +66,6 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     const darkMode = useAppSelector(darkModeSelector);
     const {
         immediateValue,
-        value,
         width,
         height,
         readOnly,
@@ -124,12 +129,30 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         [dispatch, id, commit],
     );
 
+    // The source the viewer draws: the editor's, as of the last Update, as
+    // the current viewer's editor does it.
+    const [viewerSource, setViewerSource] = React.useState(immediateValue);
+    const codeChanged = text !== viewerSource;
+    const updateViewer = React.useCallback(() => {
+        setViewerSource(text);
+        commit();
+    }, [text, commit]);
+    const updateWord = codeChanged ? "Update" : "Reset";
+    const shortcut = isMacPlatform() ? "cmd+s" : "ctrl+s";
+    // Cmd/Ctrl+S in the editor updates the viewer, as the current viewer's.
+    const onKeyDown = (event: React.KeyboardEvent) => {
+        if (showResults && codeChanged && isSaveShortcutKeydown(event)) {
+            event.preventDefault();
+            updateViewer();
+        }
+    };
+
     const plain = (
-        <pre className="code-editor-plain" style={{ height }}>
+        <pre className="code-editor-plain" style={{ height: "100%" }}>
             {text}
         </pre>
     );
-    const editor = onServer ? (
+    const codeMirror = onServer ? (
         plain
     ) : (
         <React.Suspense fallback={plain}>
@@ -143,31 +166,94 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
             />
         </React.Suspense>
     );
-    const results =
-        showResults && !onServer ? (
-            <div className="code-editor-results">
+    const editorPanel = (
+        <div className="editor-panel" id={htmlId} onKeyDown={onKeyDown}>
+            <div className="editor-and-collapsible-panel">{codeMirror}</div>
+        </div>
+    );
+    const theme = darkMode ? "dark" : "light";
+    const border = "1px solid";
+
+    if (!showResults || onServer) {
+        return (
+            <div>
+                <div data-theme={theme} style={{ display: "contents" }}>
+                    <div
+                        style={{
+                            display: "flex",
+                            width,
+                            height,
+                            border,
+                            boxSizing: "border-box",
+                        }}
+                    >
+                        {editorPanel}
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    const viewerPanel = (
+        <div className="viewer-panel" id={`${htmlId}-viewer-panel`}>
+            <div className="viewer-controls" id={`${htmlId}-viewer-controls`}>
+                {!readOnly && (
+                    <UiButton
+                        data-test="Viewer Update Button"
+                        disabled={!codeChanged}
+                        title={
+                            codeChanged
+                                ? `${updateWord} Viewer ${shortcut}`
+                                : `${updateWord} Viewer`
+                        }
+                        onClick={updateViewer}
+                    >
+                        <RxUpdate /> {updateWord}{" "}
+                        {codeChanged ? (
+                            <BsExclamationTriangleFill
+                                fontSize="18px"
+                                color="var(--mainBlue)"
+                            />
+                        ) : undefined}
+                    </UiButton>
+                )}
+            </div>
+            <div className="viewer" id={`${htmlId}-viewer`} tabIndex={-1}>
                 <React.Suspense fallback={null}>
                     <DoenetML
-                        doenetML={value}
+                        doenetML={viewerSource}
                         activityId={`${htmlId ?? id}`}
                         prefixForIds={`${htmlId ?? `doenet-id-${id}`}::`}
-                        darkMode={darkMode ? "dark" : "light"}
+                        darkMode={theme}
                     />
                 </React.Suspense>
             </div>
-        ) : null;
-    const beside = showResults && resultsLocation !== "bottom";
+        </div>
+    );
+    const location =
+        resultsLocation === "left"
+            ? "start"
+            : resultsLocation === "right"
+              ? "end"
+              : resultsLocation;
+    const viewerFirst = location === "start" || location === "top";
 
     return (
-        <div
-            className={`code-editor${beside ? ` code-editor-${resultsLocation}` : ""}`}
-            id={htmlId}
-            style={{ width }}
-        >
-            <div className="code-editor-source" style={{ height }}>
-                {editor}
+        <div>
+            <div data-theme={theme} style={{ display: "contents" }}>
+                <ResizablePanelPair
+                    panelA={viewerFirst ? viewerPanel : editorPanel}
+                    panelB={viewerFirst ? editorPanel : viewerPanel}
+                    preferredDirection={
+                        location === "bottom" || location === "top"
+                            ? "vertical"
+                            : "horizontal"
+                    }
+                    width={width}
+                    height={height}
+                    border={border}
+                />
             </div>
-            {results}
         </div>
     );
 };

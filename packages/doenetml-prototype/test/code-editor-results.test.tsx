@@ -80,6 +80,12 @@ beforeAll(async () => {
     (globalThis as any).close = () => {};
     doenetGlobalConfig.doenetCellsWorkerUrl = "cells-worker.js";
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    // The panel pair watches its width, which jsdom has no observer of.
+    (globalThis as any).ResizeObserver ??= class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    };
 });
 
 afterAll(() => {
@@ -89,7 +95,7 @@ afterAll(() => {
 });
 
 describe("a code editor's results", () => {
-    it("are its committed value, drawn as a document of its own", async () => {
+    it("are drawn as a document of its own, as of the viewer's Update", async () => {
         const store = createDoenetStore();
         const container = document.createElement("div");
         document.body.append(container);
@@ -110,23 +116,34 @@ describe("a code editor's results", () => {
             await vi.waitFor(
                 () =>
                     expect(
-                        container.querySelector(".code-editor-results")
-                            ?.textContent,
+                        container.querySelector("#ce-viewer")?.textContent,
                     ).toContain("inside"),
                 { timeout: 15_000 },
             );
-            const editor = container.querySelector(".code-editor")!;
-            expect(editor.className).toContain("code-editor-end");
-            expect(editor.id).toBe("ce");
+            // The current viewer's editor frame: the editor panel, then the
+            // viewer panel with its controls.
+            const editor = container.querySelector("#ce")!;
+            expect(editor.className).toBe("editor-panel");
+            const viewerPanel = container.querySelector("#ce-viewer-panel")!;
+            expect(viewerPanel.className).toBe("viewer-panel");
+            expect(
+                editor.compareDocumentPosition(viewerPanel) &
+                    Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBeTruthy();
+            const button = container.querySelector<HTMLButtonElement>(
+                "#ce-viewer-controls button",
+            )!;
+            expect(button.textContent?.trim()).toBe("Reset");
+            expect(button.disabled).toBe(true);
             // The results' ids follow the editor's, so they do not repeat
             // the page's.
-            const results = editor.querySelector(".code-editor-results")!;
+            const results = container.querySelector("#ce-viewer")!;
             expect(results.querySelector(`[id="ce::q"]`)).not.toBe(null);
             expect(container.querySelector("#q")?.textContent).toBe("outside");
             // The results run on a worker of their own.
             expect(InProcessWorker.started).toHaveLength(2);
 
-            // A committed edit is drawn there.
+            // An edit is drawn there once the viewer is updated.
             const elements = store.getState().dast.flatDastRoot.elements;
             const ce = elements.findIndex(
                 (e: any) => e?.type === "element" && e.name === "codeEditor",
@@ -143,10 +160,17 @@ describe("a code editor's results", () => {
                     );
                 });
             }
+            await vi.waitFor(() => {
+                expect(button.textContent?.trim()).toBe("Update");
+                expect(button.disabled).toBe(false);
+            });
+            expect(results.textContent).toContain("inside");
+            await act(async () => button.click());
             await vi.waitFor(
                 () => expect(results.textContent).toContain("changed"),
                 { timeout: 15_000 },
             );
+            expect(button.textContent?.trim()).toBe("Reset");
         } finally {
             await act(async () => root.unmount());
             container.remove();
