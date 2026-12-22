@@ -1437,13 +1437,6 @@ steps:
           shows: "[true] [The fox jumps.]"
           references:
               - { ref: $p.text, value: "[The fox jumps.]" }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p> has no text property"
-        fails:
-            - "after the load: $p.text is"
-            - "after step 1 (setBoolean): $p.text is"
 ```
 
 ```yaml case
@@ -1475,20 +1468,6 @@ steps:
           shows: "[0] birdfish [birdfish]"
           references:
               - { ref: $p.text, value: birdfish }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p>'s text through a conditional is not known before a build: a warning, and no text"
-        fails:
-            - "after the load: shows"
-            - "after the load: $p.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $p.text is"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $p.text is"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
 ```
 
 ```yaml case
@@ -2572,10 +2551,10 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0093 at the reference"
     fails:
       - "after the load: shows"
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2920,6 +2899,9 @@ expectedFailures:
             - "after step 2 (typeMath): $pa1.text is"
             - "after step 2 (typeMath): $pb1.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc"'
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
+            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
+            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
 ```
 
 ```yaml case

@@ -2,7 +2,7 @@
  * `EditorViewer/editorViewer.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  */
-import { knownFailure, tolerateUncaught } from "./prototype";
+import { knownFailure } from "./prototype";
 describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
     beforeEach(() => {
         cy.clearIndexedDB();
@@ -10,8 +10,6 @@ describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
     });
 
     it("search and replace does not close after first replace", () => {
-        // Some runs, not all, as the editor first loads (#2919).
-        tolerateUncaught("#2919", /Typesetting failed/);
         cy.get("#testRunner_toggleControls").click();
         cy.get("#testRunner_showEditor").click();
         cy.wait(100);

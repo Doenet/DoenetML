@@ -533,18 +533,19 @@ reload/host cases, which move to family 7.
        `documentBuildFailure.cy.js`): no
        `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
      - `docViewerClickToNavigate.cy.js` (`DocViewer/clickToNavigate.cy.js`): Cmd+click on
-       a point of a copied graph doesn't report the copy's `$g` range;
-     - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): right-to-left chrome and notation
-       (#2930), nested `<document>` (row 54), `styleDescriptionWithNoun` (row 10),
-       untranslated `returnDiagnostics1` (#3997), no math input preview (#2928);
+       a point of a copied graph finds no source (CORE-REQUESTS row 85);
+     - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): the Arabic check-work label
+       (a catalog gap), math islands not pinned left-to-right (#2930), nested `<document>`
+       (row 54), `styleDescriptionWithNoun` (row 10), the English `args.attributes` in a
+       localized diagnostic (#3997), no math input preview (#2928);
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
        stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
        the placement of an error in a graph).
      - `variantsSingle.cy.js` (`variants/specifysinglevariant.cy.js`): with local state, a
        reload restores the attempt's variant. What each variant selected is read from what
        is drawn (a choice input's choices in the order shown, a selected value), not from
-       `choiceOrder` or `selectedIndices`. All 4 cases are known failures: CORE-REQUESTS
-       rows 71, 75 and 79, and a reload with no variant requested picks a new one (#3996);
+       `choiceOrder` or `selectedIndices`. 3 of the 4 cases are known failures:
+       CORE-REQUESTS rows 71, 75 and 79;
      - `atomTag.cy.js`, `odesystemTag.cy.js`, `submitEvents.cy.ts`, and `videoProgress.cy.js`
        (no video props, CORE-REQUESTS row 66);
      - `pointlocationValidation.cy.js` (`answerValidation/pointlocation.cy.js`): the point is
@@ -620,7 +621,5 @@ The editor specs are **ported**, the prototype drawn inside `DoenetEditor` (the 
 `showEditor` with `usePrototype`): `EditorViewer/*.cy.js` as
 `prototype/editorViewer*.cy.js`, and `accessibility/darkModeEditorAccessibility.cy.js` and
 `darkModeCodeEditorAccessibility.cy.js` as `prototype/a11yDarkModeEditorAccessibility.cy.js`
-and `a11yDarkModeCodeEditorAccessibility.cy.js`. On some runs, not all, the editor's first load
-throws an uncaught MathJax "Typesetting failed" (#2919), so the first case of each editor
-file tolerates that one error (`tolerateUncaught`) and runs its checks. The known failures
-are diagnostics the cells core doesn't give, or gives in other words.
+and `a11yDarkModeCodeEditorAccessibility.cy.js`. The known failures are diagnostics the
+cells core doesn't give, or gives in other words.

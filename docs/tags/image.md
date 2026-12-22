@@ -77,11 +77,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3002"
-        reason: "licenseCodes is refused and an image has no license properties: an error at each"
+        reason: "an image has no licenseNames or licenseUrls property: an error at each"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"i\" source=\"a.png\" licenseCodes=\"CC-BY\"><shortDescription>d</shortDescription></image>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"j\" source=\"a.png\" licenseCodes=\"CC0\"><shortDescription>d</shortDescription></image>"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
             - 'after the load: unexpected error cells-unknown-prop at "$j.licenseNames"'
@@ -98,10 +96,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3002"
-        reason: "licenseCodes and licenseVersion are refused and an image has no license properties"
+        reason: "an image has no licenseNames or licenseUrls property: an error at each"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"i\" source=\"a.png\" licenseCodes=\"cc-By\" licenseVersion=\"3.0\"><shortDescription>d</shortDescription></image>"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
 ```
@@ -125,10 +122,9 @@ expectedFailures:
             - "after the load: unexpected info doenet-i0021"
     cells:
         ref: "#3002"
-        reason: "licenseCodes is refused for any value, with the error at the image, and an image has no license properties"
+        reason: "a code that isn't a license code is dropped, with no error, and an image has no licenseNames property"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"i\" source=\"a.png\" licenseCodes=\"CC-BY bogus\"><shortDescription>d</shortDescription></image>"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
 ```

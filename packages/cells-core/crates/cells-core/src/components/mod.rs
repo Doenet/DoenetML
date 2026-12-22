@@ -170,6 +170,7 @@ component_types! {
     NumberInput => inputs::number_input::DEFINITION,
     Slider => inputs::slider::DEFINITION,
     ItemSlider => inputs::item_slider::DEFINITION,
+    TextSlider => inputs::item_slider::text::DEFINITION,
     RepeatForSequence => structure::repeat_for_sequence::DEFINITION,
     Collect => structure::collect::DEFINITION,
     BooleanInput => inputs::boolean_input::DEFINITION,
@@ -1642,7 +1643,10 @@ impl ComponentType {
         self.response().is_some()
             || matches!(
                 self,
-                ComponentType::NumberInput | ComponentType::Slider | ComponentType::ItemSlider
+                ComponentType::NumberInput
+                    | ComponentType::Slider
+                    | ComponentType::ItemSlider
+                    | ComponentType::TextSlider
             )
     }
 

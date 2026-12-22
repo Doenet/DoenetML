@@ -235,19 +235,13 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $m is"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$q.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$q.y"'
             - "after step 1 (drag): shows"
             - "after step 1 (drag): $m is"
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<repeat for=\"$c\"'
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "$q.x"'
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "$q.y"'
             - "after step 2 (drag): shows"
             - "after step 2 (drag): $m is"
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<repeat for=\"$c\"'
-            - 'after step 2 (drag): unexpected error cells-unknown-prop at "$q.x"'
-            - 'after step 2 (drag): unexpected error cells-unknown-prop at "$q.y"'
+            - "after the load: unexpected error cells-no-default-prop at \"<mean name=\\\"m\\\"><repeat for=\\\"$c\\\" valueName=\\\"q\\\">$q.y</repeat></mean>\""
+            - "after step 1 (drag): unexpected error cells-no-default-prop at \"<mean name=\\\"m\\\"><repeat for=\\\"$c\\\" valueName=\\\"q\\\">$q.y</repeat></mean>\""
+            - "after step 2 (drag): unexpected error cells-no-default-prop at \"<mean name=\\\"m\\\"><repeat for=\\\"$c\\\" valueName=\\\"q\\\">$q.y</repeat></mean>\""
 ```
 
 ```yaml case
