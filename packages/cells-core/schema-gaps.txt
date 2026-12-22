@@ -392,13 +392,11 @@ premise.text                       #3349
 *.widths                           #2866
 *.words                            #2866
 *.xCriticalPoints                  #2866
-*.xIntercept                       #2866
 *.xLabel                           #2866
 *.xs                               #2866
 *.xThreshold                       #2866
 *.xTickScaleFactor                 #2866
 *.yCriticalPoints                  #2866
-*.yIntercept                       #2866
 *.yLabel                           #2866
 *.yThreshold                       #2866
 *.yTickScaleFactor                 #2866
@@ -1359,7 +1357,6 @@ lineSegment.styleNumber            #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866
 list@splitSymbols                  #2866
-list@unordered                     #2866
 list.numItems                      #2866
 list.styleNumber                   #2866
 lorem.styleNumber                  #2866

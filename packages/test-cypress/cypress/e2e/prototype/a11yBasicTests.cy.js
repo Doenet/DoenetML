@@ -541,7 +541,7 @@ describe(
 
         knownFailure(
             "#2927",
-            "axe finds a serious violation on the prototype",
+            "a label in a paragraph isn't drawn",
             "answers with external labels",
             () => {
                 cy.window().then(async (win) => {
@@ -677,7 +677,7 @@ describe(
 
         knownFailure(
             "#2927",
-            "axe finds serious violations on the prototype",
+            "a label in a paragraph isn't drawn",
             "inputs with external labels",
             () => {
                 cy.window().then(async (win) => {

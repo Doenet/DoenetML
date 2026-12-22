@@ -744,6 +744,17 @@ pub(crate) fn number_as_math(text: &str) -> Option<f64> {
 /// Tokenize one run of text. Identifiers are maximal letter runs (`pi` is a
 /// constant, `x`, `ab` are symbols); numbers are decimal literals.
 pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
+    tokenize_with(text, out, false)
+}
+
+/// [`tokenize`], with `scientific` reading a number in scientific
+/// notation (`1E3`, `2.5e-4`) as one literal, as
+/// `parseScientificNotation` asks (ADR 0104).
+pub(crate) fn tokenize_with(
+    text: &str,
+    out: &mut Vec<Token>,
+    scientific: bool,
+) -> Result<(), String> {
     if let Some(word) = crate::sym::engine::reserved_leaf(text) {
         return Err(crate::sym::engine::reserved_leaf_reason(word));
     }
@@ -759,6 +770,15 @@ pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
             let start = i;
             while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
                 i += 1;
+            }
+            if scientific && matches!(chars.get(i), Some('e' | 'E')) {
+                let sign = usize::from(matches!(chars.get(i + 1), Some('+' | '-')));
+                if chars.get(i + 1 + sign).is_some_and(char::is_ascii_digit) {
+                    i += 1 + sign;
+                    while chars.get(i).is_some_and(char::is_ascii_digit) {
+                        i += 1;
+                    }
+                }
             }
             let s: String = chars[start..i].iter().collect();
             out.push(Token::Num(

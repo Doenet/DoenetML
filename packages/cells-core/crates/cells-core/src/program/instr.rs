@@ -392,6 +392,11 @@ pub enum SymKind {
     /// expression for LaTeX that is no math, the missing value for a
     /// missing text. Reads the strings and makes none.
     LatexAsMath,
+    /// How many characters the text of input 0 (a string id) holds as a
+    /// reader sees it, trimmed and each run of spaces and line breaks one
+    /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
+    /// text. Reads the strings and makes none.
+    TextLength,
     /// The letters of the number input 0 is (`1` is `a`, `27` is `aa`, as
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
@@ -1070,6 +1075,7 @@ impl SymKind {
                 | SymKind::TextAsNumber
                 | SymKind::TextAsMath
                 | SymKind::LatexAsMath
+                | SymKind::TextLength
                 | SymKind::Letters
                 | SymKind::LetterNumber
                 | SymKind::LettersLowercase
@@ -1321,6 +1327,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
+            OpSpec::Sym(SymKind::TextLength) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::LettersLowercase) => 1,
@@ -1611,6 +1618,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::LatexAsMath),
+            OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::LineEquation),
             OpSpec::Sym(SymKind::NumberAsMath),
             OpSpec::Sym(SymKind::MaskList),
@@ -1819,13 +1827,14 @@ mod arity {
                     SymKind::ListJoin { .. } => 90,
                     SymKind::MaskList => 91,
                     SymKind::LatexAsMath => 92,
-                    SymKind::MathText { .. } => 93,
+                    SymKind::TextLength => 93,
+                    SymKind::MathText { .. } => 94,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 122;
+    const N_TAGS: usize = 123;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

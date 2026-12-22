@@ -14,6 +14,7 @@ import {
 } from "./_labeled-input";
 import { sliderLabels } from "./_slider-labels";
 import { suffixedId } from "../utils";
+import { useT } from "../../i18n";
 
 type SliderData = {
     props: {
@@ -58,6 +59,7 @@ function written(v: number) {
   ```
  */
 export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
+    const t = useT();
     const dispatch = useAppDispatch();
     // The value the reader moved to, until every action they sent is
     // answered; null when none is waiting.
@@ -221,7 +223,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                         style={{ marginBottom: "12px", marginTop: "5px" }}
                     >
                         <ActionButton
-                            value="Prev"
+                            value={t("slider-previous", undefined, "Prev")}
                             id={suffixedId(htmlId, "-prevbutton")}
                             disabled={disabled || index <= 0}
                             onClick={() =>
@@ -229,7 +231,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                             }
                         ></ActionButton>
                         <ActionButton
-                            value="Next"
+                            value={t("slider-next", undefined, "Next")}
                             id={suffixedId(htmlId, "-nextbutton")}
                             disabled={disabled || index >= numItems - 1}
                             onClick={() =>

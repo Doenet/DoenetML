@@ -277,10 +277,14 @@ fn census() {
     // list's count, none when blank (#2996): seven a math input,
     // `scoring.doenet`'s nine have 63 more, all dead. A text's counts of
     // characters, words and list items, its math and its number (#2988):
-    // 12 more, all dead. A math's `text` and `latex` (#2987), which a
+    // 12 more, all dead.
+    // A section that does not aggregate holds its items' credit all the
+    // same (ANSWERS-1.5, #3656): 1 more live; #3653's props, 1 more live
+    // and 1 more instruction. The
+    // live cap to 241. A math's `text` and `latex` (#2987), which a
     // choice's interface stand-in chooses among the cases' as it does
     // every port: 8 more, dead.
-    assert!(golden[0] <= 239 && golden[1] == 471, "{golden:?}");
+    assert!(golden[0] <= 241 && golden[1] == 472, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

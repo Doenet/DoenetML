@@ -41,7 +41,7 @@ the action reaches it.
 
 
 ```doenet-example
-<callAction actionName="addChildren" target="$g">
+<callAction name="add" actionName="addChildren" target="$g">
   <point>(2,3)</point>
   <label>Add point</label>
 </callAction>
@@ -49,6 +49,13 @@ the action reaches it.
 <graph name="g" size="small">
   <shortDescription>An empty graph to which points can be added</shortDescription>
 </graph>
+```
+
+```yaml expect
+expect: { shows: "Add point [graph:]" }
+steps:
+    - { do: click, name: add, expect: { shows: "Add point [graph: point]" } }
+    - { do: click, name: add, expect: { shows: "Add point [graph: point, point]" } }
 ```
 
 
@@ -64,18 +71,26 @@ is added to the graph at $(2,3)$.
 
 
 ```doenet-example
-<callAction actionName="addChildren" target="$g">
+<callAction name="add" actionName="addChildren" target="$g">
   <point>(2,3)</point>
   <label>Add point</label>
 </callAction>
 
-<callAction actionName="deleteChildren" target="$g" number="1">
+<callAction name="delete" actionName="deleteChildren" target="$g" number="1">
   <label>Delete point</label>
 </callAction>
 
 <graph name="g" size="small">
   <shortDescription>An empty graph to which points can be added or deleted</shortDescription>
 </graph>
+```
+
+```yaml expect
+expect: { shows: "Add point Delete point [graph:]" }
+steps:
+    - { do: click, name: add, expect: { shows: "Add point Delete point [graph: point]" } }
+    - { do: click, name: add, expect: { shows: "Add point Delete point [graph: point, point]" } }
+    - { do: click, name: delete, expect: { shows: "Add point Delete point [graph: point]" } }
 ```
 
 
@@ -123,13 +138,25 @@ button click when grouped together inside a `<triggerSet>{:dn}` component.
 
 
 ```doenet-example
-<callAction actionName="resample" target="$numbers">
+<callAction name="again" actionName="resample" target="$numbers">
   <label>Get new numbers</label>
 </callAction>
 
-<p>
+<p name="p">
   <sampleRandomNumbers name="numbers" from="1" to="1000" numSamples="3"/>
 </p>
+```
+
+```yaml expect
+expect:
+    showsOf:
+        - { name: p, shows: "«a»" }
+steps:
+    - do: click
+      name: again
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠a»" }
 ```
 
 
@@ -153,6 +180,15 @@ is resampled.
 </graph>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $AddPoint.label, value: Add Point }
+        - { ref: $AddPoint.anchor, value: "(-6,4)" }
+steps:
+    - { do: click, name: AddPoint, expect: { shows: "[graph: callAction, point]" } }
+```
+
 
 
 Using the `labelIsName` attribute is a shortcut to adding a 
@@ -172,6 +208,15 @@ separate `<label>{:dn}` child to the `<callAction>{:dn}` component.
     <point>(5,2)</point>
   </callAction>
 </graph>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $AddPoint.label, value: Add Point }
+        - { ref: $AddPoint.anchor, value: "(-6,4)" }
+steps:
+    - { do: click, name: AddPoint, expect: { shows: "[graph: callAction, point]" } }
 ```
 
 
@@ -195,6 +240,15 @@ when the `<callAction>{:dn}` is used inside a `<graph>{:dn}`.
 </graph>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $AddPoint.label, value: Add Point }
+        - { ref: $AddPoint.anchor, value: "(-6,4)" }
+steps:
+    - { do: click, name: AddPoint, expect: { shows: "[graph: callAction, point]" } }
+```
+
 The `actionName` attribute specifies the action to be performed by the `<callAction>{:dn}` component. 
 
 ---
@@ -203,13 +257,25 @@ The `actionName` attribute specifies the action to be performed by the `<callAct
 
 
 ```doenet-editor-horiz
-<callAction actionName="resample" target="$numbers">
+<callAction name="again" actionName="resample" target="$numbers">
   <label>Get new numbers</label>
 </callAction>
 
-<p>
+<p name="p">
   <sampleRandomNumbers name="numbers" from="1" to="1000" numSamples="3"/>
 </p>
+```
+
+```yaml expect
+expect:
+    showsOf:
+        - { name: p, shows: "«a»" }
+steps:
+    - do: click
+      name: again
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠a»" }
 ```
 
 
@@ -227,12 +293,18 @@ the `<sampleRandomNumbers>{:dn}` component to generate a new set of random numbe
 ```doenet-editor-horiz
 <graph name="g">
   <shortDescription>Graph with a button to add a circle and point</shortDescription>
-  <callAction actionName="addChildren" target="$g" anchor="(-5,6)" >
+  <callAction name="add" actionName="addChildren" target="$g" anchor="(-5,6)" >
     <circle/>
     <point/>
     <label>Add circle and point</label>
   </callAction>
 </graph>
+```
+
+```yaml expect
+expect: { shows: "[graph: callAction]" }
+steps:
+    - { do: click, name: add, expect: { shows: "[graph: callAction, circle, point]" } }
 ```
 
 
@@ -248,18 +320,26 @@ one or more children of the target component.
 
 
 ```doenet-editor-horiz
-<callAction actionName="addChildren" target="$g">
+<callAction name="add" actionName="addChildren" target="$g">
   <point>(2,3)</point>
   <label>Add point</label>
 </callAction>
 
-<callAction actionName="deleteChildren" target="$g" number="1">
+<callAction name="delete" actionName="deleteChildren" target="$g" number="1">
   <label>Delete point</label>
 </callAction>
 
 <graph name="g" size="small">
   <shortDescription>An empty graph to which points can be added or deleted</shortDescription>
 </graph>
+```
+
+```yaml expect
+expect: { shows: "Add point Delete point [graph:]" }
+steps:
+    - { do: click, name: add, expect: { shows: "Add point Delete point [graph: point]" } }
+    - { do: click, name: add, expect: { shows: "Add point Delete point [graph: point, point]" } }
+    - { do: click, name: delete, expect: { shows: "Add point Delete point [graph: point]" } }
 ```
 
 
@@ -319,7 +399,7 @@ for the `<callAction>{:dn}` is satisfied.
 
 
 ```doenet-editor-horiz
-<callAction actionName="startAnimation" target="$countUp">
+<callAction name="start" actionName="startAnimation" target="$countUp">
   <label>Start</label>
 </callAction>
 
@@ -336,6 +416,12 @@ for the `<callAction>{:dn}` is satisfied.
 <p><c>animationOn</c> = $countUp.animationOn</p>
 ```
 
+```yaml expect
+expect: { shows: "Start 0 animationOn = false" }
+steps:
+    - { do: click, name: start, expect: { shows: "Start 0 animationOn = true" } }
+```
+
 
 
 The `startAnimation` specification for the `actionName` attribute acts on a 
@@ -349,11 +435,11 @@ target `<animateFromSequence/>{:dn}` component.
 
 
 ```doenet-editor-horiz
-<callAction actionName="stopAnimation" target="$countDown">
+<callAction name="stop" actionName="stopAnimation" target="$countDown">
   <label>Stop</label>
 </callAction>
 
-<callAction actionName="startAnimation" target="$countDown">
+<callAction name="start" actionName="startAnimation" target="$countDown">
   <label>Start</label>
 </callAction>
 
@@ -370,6 +456,13 @@ target `<animateFromSequence/>{:dn}` component.
 <p><c>animationOn</c> = $countDown.animationOn</p>
 ```
 
+```yaml expect
+expect: { shows: "Stop Start 0 animationOn = true" }
+steps:
+    - { do: click, name: stop, expect: { shows: "Stop Start 0 animationOn = false" } }
+    - { do: click, name: start, expect: { shows: "Stop Start 0 animationOn = true" } }
+```
+
 
 
 The `stopAnimation` specification for the `actionName` attribute acts on a 
@@ -383,7 +476,7 @@ target `<animateFromSequence/>{:dn}` component.
 
 
 ```doenet-editor-horiz
-<callAction actionName="toggleAnimation" target="$countUp">
+<callAction name="toggle" actionName="toggleAnimation" target="$countUp">
   <label>Start/Stop</label>
 </callAction>
 
@@ -398,6 +491,13 @@ target `<animateFromSequence/>{:dn}` component.
   animationMode="increase"/>
 
 <p><c>animationOn</c> = $countUp.animationOn</p>
+```
+
+```yaml expect
+expect: { shows: "Start/Stop 0 animationOn = false" }
+steps:
+    - { do: click, name: toggle, expect: { shows: "Start/Stop 0 animationOn = true" } }
+    - { do: click, name: toggle, expect: { shows: "Start/Stop 0 animationOn = false" } }
 ```
 
 
@@ -530,6 +630,15 @@ acts on a target sectional component.
 </graph>
 ```
 
+```yaml expect
+expect: { shows: "Drag the red square into quadrant II or III. [graph: point]" }
+steps:
+    - { do: drag, name: p, to: [-3, 1], expect: { shows: "Drag the red square into quadrant II or III. [graph: point, point]" } }
+    - { do: drag, name: p, to: [-5, 2], expect: { shows: "Drag the red square into quadrant II or III. [graph: point, point]" } }
+    - { do: drag, name: p, to: [4, 2], expect: { shows: "Drag the red square into quadrant II or III. [graph: point, point]" } }
+    - { do: drag, name: p, to: [-4, -2], expect: { shows: "Drag the red square into quadrant II or III. [graph: point, point, point]" } }
+```
+
 
 
 The `triggerWhen` attribute takes a boolean condition that triggers 
@@ -588,6 +697,16 @@ time so that you can clearly see the new `<point>{:dn}` child that appears.
 </callAction>
 ```
 
+```yaml expect
+expect: { shows: "[graph: circle] Trigger a point: Change circle color [false] Trigger a line: [answer]" }
+steps:
+    - { do: click, name: changeColor, expect: { shows: "[graph: circle, point] Trigger a point: Change circle color [false] Trigger a line: [answer]" } }
+    - { do: setBoolean, name: bool, value: true, expect: { shows: "[graph: circle, point, rectangle] Trigger a point: Change circle color [true] Trigger a line: [answer]" } }
+    - { do: setBoolean, name: bool, value: false, expect: { shows: "[graph: circle, point, rectangle, rectangle] Trigger a point: Change circle color [false] Trigger a line: [answer]" } }
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[graph: circle, point, rectangle, rectangle, line] Trigger a point: Change circle color [false] Trigger a line: [answer]" } }
+```
+
 
 
 The `triggerWith` attribute references a named `<callAction>{:dn}`, `<updateValue>{:dn}`, 
@@ -620,6 +739,12 @@ A disabled `<callAction>{:dn}` does not call its action, whether its button is c
   <shortDescription>A graph with a clickable point that triggers adding a circle</shortDescription>
   <point name="p" styleNumber="2">(-6,6)</point>
 </graph>
+```
+
+```yaml expect
+expect: { shows: "Click on the red square to add a circle. [graph: point]" }
+steps:
+    - { do: click, name: p, expect: { shows: "Click on the red square to add a circle. [graph: point, circle]" } }
 ```
 
 

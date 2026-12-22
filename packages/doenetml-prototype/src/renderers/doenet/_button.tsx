@@ -18,6 +18,8 @@ type ButtonData = {
         label: string;
         labelHasLatex: boolean;
         disabled: boolean;
+        /** Its style; `highContrastColor` fills it, as `DoenetViewer`'s. */
+        selectedStyle?: { highContrastColor?: string };
     };
 };
 
@@ -52,7 +54,8 @@ type ButtonData = {
  */
 export const Button: BasicComponent<ButtonData> = ({ node, htmlId }) => {
     const dispatch = useAppDispatch();
-    const { clickAction, label, disabled, labelHasLatex } = node.data.props;
+    const { clickAction, label, disabled, labelHasLatex, selectedStyle } =
+        node.data.props;
 
     const onClick = React.useCallback(() => {
         const action: Action = {
@@ -76,6 +79,7 @@ export const Button: BasicComponent<ButtonData> = ({ node, htmlId }) => {
                 className="doenet-inline-action-button"
                 disabled={disabled}
                 onClick={onClick}
+                fillColor={selectedStyle?.highContrastColor}
             >
                 <span className="doenet-button-label">{displayLabel}</span>
             </UiComponentsButton>
