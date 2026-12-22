@@ -2,10 +2,8 @@
 
 use cells_core::testing::test_utils::load;
 use cells_core::{Document, Request};
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+mod common;
+use common::text;
 
 fn cell(doc: &Document, name: &str, prop: &str) -> cells_core::CellIdx {
     let c = doc.resolve_path(name).unwrap();

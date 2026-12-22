@@ -45,6 +45,10 @@ type AnswerData = {
         submitLabelNoCorrectness?: string;
         forceFullCheckWorkButton?: boolean;
         forceSmallCheckWorkButton?: boolean;
+        /** False when the document submits each entry itself
+         * (`autoSubmit`): no check-work button then. Shown when a core
+         * doesn't say. */
+        showCheckWork?: boolean;
         /** False when the host hides correctness. */
         showCorrectness?: boolean;
         /** Its own label's text, drawn beside the button it draws itself. */
@@ -182,6 +186,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         forceFullCheckWorkButton,
         forceSmallCheckWorkButton,
         showCorrectness = true,
+        showCheckWork = true,
     } = node.data.props;
 
     const dispatch = useAppDispatch();
@@ -228,6 +233,19 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
             <span id={htmlId} style={answerStyle(stacked)}>
                 {inputs}
                 {onServer ? null : responses}
+            </span>
+        );
+    }
+
+    // A document that submits each entry itself (`autoSubmit`) draws no
+    // check-work button, its own or its input's, and Enter in an input
+    // submits nothing more, as in `DoenetViewer`.
+    if (!showCheckWork) {
+        return (
+            <span id={htmlId} style={answerStyle(stacked)}>
+                {inputs}
+                {responses}
+                {description}
             </span>
         );
     }

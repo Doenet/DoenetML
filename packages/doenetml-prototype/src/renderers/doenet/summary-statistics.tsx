@@ -1,6 +1,6 @@
 import React from "react";
 import { BasicComponent } from "../types";
-import { useT } from "../../i18n";
+import { useChromeLangDir, useT } from "../../i18n";
 
 type SummaryStatisticsData = {
     props: {
@@ -18,11 +18,14 @@ export const SummaryStatistics: BasicComponent<SummaryStatisticsData> = ({
     htmlId,
 }) => {
     const t = useT();
+    // The reader's language, re-declared where its direction differs
+    // from the document's (#2930), as `DoenetViewer`'s does.
+    const chromeLangDir = useChromeLangDir();
     const statistics = Object.entries(node.data.props.summaryStatistics ?? {});
     return (
         <div className="summary-statistics">
             <table id={htmlId}>
-                <caption>
+                <caption {...chromeLangDir}>
                     {t(
                         "summary-statistics-caption",
                         undefined,

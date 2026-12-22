@@ -180,10 +180,11 @@ impl<'a> Planning<'a> {
             }
             return self.plan_choice_answer(t, e, el, *ci);
         }
-        // A hand-graded answer records what it considers as responses,
-        // with nothing to check (ADR 0098).
-        let hand = self.rd.hand_graded(el)?;
-        if text_answer || boolean_answer || (awards.is_empty() && !hand) {
+        // A math answer's content beside a `<considerAsResponses>`, with
+        // no award, is compared with the input it adds, or with none
+        // beside a `forAnswer` input (ANSWERS-1.3, #3667); a hand-graded
+        // one records what it considers as responses (ADR 0098).
+        if text_answer || boolean_answer {
             refuse_considered(&considered)?;
         }
         // With several inputs, an award with content is compared with none
@@ -196,6 +197,16 @@ impl<'a> Planning<'a> {
                 .filter_map(|&a| self.rd.award_form(&self.ar, t, a).ok())
                 .collect();
             self.warn_award_type_mix(t, e, el, scope, &inputs, &forms);
+            // Content beside a `forAnswer` input is compared with the
+            // `<textInput>` the answer adds (ANSWERS-1.3, #3667).
+            if inputs.is_empty() && !self.rd.for_answer(t, e).is_empty() && considered.is_empty() {
+                for form in forms.iter().filter(|f| f.when.is_none()) {
+                    self.warn_for_answer_content_of(form.el, true, false, "textInput");
+                }
+                if !text_nodes.is_empty() && !text_nodes.iter().any(|&n| self.rd.is_when_node(n)) {
+                    self.warn_for_answer_content_of(el, true, true, "textInput");
+                }
+            }
             return self.plan_text_answer(t, e, el, text_child, &inputs, &awards);
         }
         if boolean_answer && !several {
@@ -251,6 +262,14 @@ impl<'a> Planning<'a> {
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
             forms.push(self.rd.award_form(&self.ar, t, a)?);
+        }
+        // A `<when>` beside other content is content, compared with none
+        // of several inputs (#3667); beside one, what it compares is not
+        // modelled.
+        if !several && forms.iter().any(|f| f.when_beside) {
+            return Err(Error::Unsupported(
+                "an <award> with both a <when> and content".into(),
+            ));
         }
         let mut never = Vec::new();
         if several {
@@ -447,7 +466,7 @@ impl<'a> Planning<'a> {
                 e,
                 el,
                 form,
-                never.contains(&form.e),
+                (never.contains(&form.e), several),
                 &mut responses,
                 (&awards, j, credited),
             )?);
@@ -1448,6 +1467,18 @@ impl<'a> Planning<'a> {
     /// an input the answer adds, when it adds one, else with none; at the
     /// award that holds it or, for the answer's own content, at the answer.
     fn warn_for_answer_content(&mut self, at: NodeId, added: bool, own_content: bool) {
+        self.warn_for_answer_content_of(at, added, own_content, "mathInput");
+    }
+
+    /// [`Self::warn_for_answer_content`], the input the answer adds a
+    /// `<input>` (a text answer's `<textInput>`, #3667).
+    fn warn_for_answer_content_of(
+        &mut self,
+        at: NodeId,
+        added: bool,
+        own_content: bool,
+        input: &str,
+    ) {
         let what = if own_content {
             "The content written in this `<answer>`"
         } else {
@@ -1455,7 +1486,7 @@ impl<'a> Planning<'a> {
         };
         let message = if added {
             format!(
-                "{what} is compared with a `<mathInput>` the answer adds, not with the input written with `forAnswer`, which is reached only through a `<when>`. Move that input inside the `<answer>`, or compare it in a `<when>`."
+                "{what} is compared with a `<{input}>` the answer adds, not with the input written with `forAnswer`, which is reached only through a `<when>`. Move that input inside the `<answer>`, or compare it in a `<when>`."
             )
         } else {
             format!(
@@ -1465,7 +1496,7 @@ impl<'a> Planning<'a> {
         let args = std::collections::BTreeMap::from([
             ("inputAdded", added.to_string()),
             ("ownContent", own_content.to_string()),
-            ("input", "mathInput".to_string()),
+            ("input", input.to_string()),
         ]);
         self.ar.warn_with(at, "doenet-w0207", &message, args);
     }
@@ -1904,6 +1935,11 @@ impl<'a> Planning<'a> {
             if form.boolean.is_some() {
                 return Err(Error::Unsupported("a <boolean> inside an <award>".into()));
             }
+            if form.when_beside {
+                return Err(Error::Unsupported(
+                    "an <award> with both a <when> and content".into(),
+                ));
+            }
             let mut award_wiring = ElemWiring::of(Role::Award.ty());
             let credit = self.award_credit(t, a, &form.attr_els())?;
             let credit = clamp_credit(&mut award_wiring, credit);
@@ -2094,6 +2130,11 @@ impl<'a> Planning<'a> {
             let mut planned = Vec::with_capacity(awards.len());
             for (j, &a) in awards.iter().enumerate() {
                 let form = self.rd.award_form(&self.ar, t, a)?;
+                if form.when_beside {
+                    return Err(Error::Unsupported(
+                        "an <award> with both a <when> and content".into(),
+                    ));
+                }
                 if form.when.is_some() {
                     return Err(Error::Unsupported(
                         "a <when> in an <award> of a boolean answer".into(),
@@ -2241,7 +2282,7 @@ impl<'a> Planning<'a> {
         answer_e: ElemId,
         answer_el: NodeId,
         form: &AwardForm,
-        never: bool,
+        (never, several): (bool, bool),
         responses: &mut Vec<((u32, ElemId), ElemId)>,
         (awards, j, credited): (&[ElemId], usize, u8),
     ) -> Result<Vec<(u32, ElemId)>> {
@@ -2310,6 +2351,13 @@ impl<'a> Planning<'a> {
                 }) =>
             {
                 wiring.hidden(Source::constant(0.0))
+            }
+            // Beside several inputs, content that can earn credit is one
+            // reference to what holds a `<when>` (an iteration of a repeat
+            // of whens): the condition it holds (answer.when-condition,
+            // #3667).
+            None if several && !never => {
+                self.plan_condition_content(t, form.e, &form.nodes, compare, &mut wiring)?
             }
             None => {
                 let id = self.answer_math(t, form.e, answer_el, &form.nodes)?;

@@ -7,11 +7,8 @@
 mod common;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
+use common::text;
 use common::*;
-
-fn text(doc: &cells_core::Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
 
 /// The value of `prop` of what `path` resolves to.
 fn at(doc: &cells_core::Document, path: &str, prop: &str) -> f64 {

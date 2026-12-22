@@ -75,6 +75,11 @@ pub(crate) trait Graph {
     /// `k`.
     fn writes(&self, node: Self::Node) -> u64;
     fn kind(&self, node: Self::Node) -> NodeKind;
+    /// Whether vector node `node` inverts from any of its outputs, or
+    /// several together, to the same write (a point's constraint program,
+    /// which writes the point asked, constrained): its outputs read
+    /// together are one path to what it writes.
+    fn joint(&self, node: Self::Node) -> bool;
     fn is_essential(&self, cell: Self::Cell) -> bool;
     /// Whether a constant flag holds `cell`, so no request reaches it and
     /// its inverse writes nothing.
@@ -160,6 +165,13 @@ impl Graph for ProgramGraph<'_> {
             Op::Sym(..) => NodeKind::Symbolic,
             _ => NodeKind::Scalar,
         }
+    }
+
+    fn joint(&self, node: InstrIdx) -> bool {
+        matches!(
+            self.instrs[node.index()].op,
+            Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. })
+        )
     }
 
     fn is_essential(&self, cell: CellIdx) -> bool {
@@ -614,7 +626,27 @@ impl<G: Graph> Walker<'_, G> {
                 .map(|c| scratch.count[c.index()] as u32)
                 .collect();
             let vector = graph.kind(node) == NodeKind::Vector;
-            let sum: u32 = counts.iter().sum();
+            // Distinct outputs of one joint vector node (a point's
+            // constrained `x` and `y`, read by its tuple, #4241) invert
+            // together to one write: one path, the largest of their counts.
+            // The same output read twice is two.
+            let mut sum = 0u32;
+            let mut joint: Vec<(G::Node, Vec<G::Cell>, u32)> = Vec::new();
+            for (c, &k) in graph.inputs(node).zip(&counts) {
+                let producer = graph.producer(c).filter(|&p| p != node && graph.joint(p));
+                match producer {
+                    None => sum += k,
+                    Some(p) => match joint.iter_mut().find(|(q, _, _)| *q == p) {
+                        None => joint.push((p, vec![c], k)),
+                        Some((_, read, most)) if !read.contains(&c) => {
+                            read.push(c);
+                            *most = (*most).max(k);
+                        }
+                        Some(_) => sum += k,
+                    },
+                }
+            }
+            let sum = sum + joint.iter().map(|&(_, _, k)| k).sum::<u32>();
             for (out, reads) in graph.output_reads(node) {
                 // A vector node's output takes the largest count of the
                 // inputs it reads; another node's, their sum.

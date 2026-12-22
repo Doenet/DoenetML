@@ -324,4 +324,49 @@ describe("element ids", () => {
         expect(container.querySelector("#b")?.tagName).toBe("DIV");
         await act(() => root.unmount());
     });
+
+    test("a slider's track box takes its authored width, else DoenetViewer's default", async () => {
+        const node = (props: object) =>
+            ({
+                type: "element",
+                name: "slider",
+                attributes: {},
+                children: [],
+                data: {
+                    id: 1,
+                    props: {
+                        label: "",
+                        labelHasLatex: false,
+                        from: 0,
+                        to: 10,
+                        step: 1,
+                        value: 2,
+                        ...props,
+                    },
+                },
+            }) as any;
+        const container = document.createElement("div");
+        const root = createRoot(container);
+        await act(() =>
+            root.render(
+                <Provider store={clientStore()}>
+                    <Slider
+                        node={node({ width: { size: 50, isAbsolute: false } })}
+                        htmlId="pct"
+                        ancestors=""
+                    />
+                    <Slider node={node({})} htmlId="dflt" ancestors="" />
+                </Provider>,
+            ),
+        );
+        const box = (id: string) =>
+            (
+                container.querySelector(`#${id}_input`)!
+                    .parentElement as HTMLElement
+            ).style;
+        expect(box("pct").width).toBe("50%");
+        expect(box("pct").maxWidth).toBe("100%");
+        expect(box("dflt").width).toBe("300px");
+        await act(() => root.unmount());
+    });
 });

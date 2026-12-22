@@ -6,11 +6,8 @@ mod common;
 use cells_core::Document;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
+use common::text;
 use common::*;
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
 
 #[test]
 fn an_intersection_shows_its_points_up_to_its_live_length() {
