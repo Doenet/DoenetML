@@ -2,18 +2,24 @@
 
 The `Viewer parity lock` job in CI runs the parity harness on the fixed
 documents of `documents/` and fails when the two viewers differ in a way that
-`known.json` doesn't record, or when a recorded difference is gone. So a change
-can't make the prototype viewer drift further from the JavaScript viewer
-unnoticed, and a fix must take its record out, as a self-checking known
-failure.
+`known.json` doesn't record. So a change can't make the prototype viewer drift
+further from the JavaScript viewer unnoticed.
+
+A recorded difference that is gone is, for now, a warning (an annotation on the
+run listing what to retire), not a failure: with many streams pushing to
+`claude/cells-exit`, a lock that failed on fixes would have every stream
+re-record this one shared file. Stream L re-records `known.json` with each
+3-hourly re-ranking, in its own commit. **When the streams settle, and before
+#4042 merges, make fixes fail too** (`--strict`, or `PARITY_LOCK_STRICT=1` in
+the job), so each record is a self-checking known failure.
 
 ```bash
 # build the host, then run and check (about a minute locally)
 npm run build -w @doenet/test-cypress
 npm run parity:lock -w @doenet/test-cypress
 
-# after a fix (or an accepted change): rewrite known.json from the run,
-# keeping each record's issue, and review its diff before committing
+# rewrite known.json from the run, keeping each record's issue; review its
+# diff before committing (stream L does this every 3 hours)
 npm run parity:lock -w @doenet/test-cypress -- --record
 ```
 

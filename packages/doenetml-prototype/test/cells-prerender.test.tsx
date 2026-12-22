@@ -132,7 +132,9 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
             resolve(packages, "cells-core/fixtures/sir.doenet"),
         );
         expect(html).toMatch(/<div class="jxgbox" id="[^"]+"/);
-        expect(html).toContain('class="graph-legend"');
+        // The legend is drawn on the board, in the browser; here it is
+        // its anchor, after the board.
+        expect(html).toMatch(/class="jxgbox"[^]*<span id="[^"]+"><\/span>/);
     });
 
     test("the vocabulary uses every component type of the core", async () => {
