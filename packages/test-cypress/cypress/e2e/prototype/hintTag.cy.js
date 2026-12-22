@@ -142,21 +142,17 @@ describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2934",
-        "the core refuses hint and paginator navigation under readOnly (CORE-REQUESTS row 78)",
-        "Can open hint in read only mode",
-        () => {
-            cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_readOnly").click();
-            cy.wait(100);
-            cy.get("#testRunner_toggleControls").click();
+    it("Can open hint in read only mode", () => {
+        cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_readOnly").click();
+        cy.wait(100);
+        cy.get("#testRunner_toggleControls").click();
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
       <hint name="hint1">
         <title>Hello</title>
         <p name="p1">Content</p>
@@ -164,24 +160,23 @@ describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
 
       <p><textInput name="ti" /></p>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#hint1" + " [data-test=hint-heading]").should(
-                "contain.text",
-                "Hello",
+                },
+                "*",
             );
+        });
 
-            cy.get("#p1").should("not.exist");
-            cy.get("#ti_input").should("be.disabled");
+        cy.get("#hint1" + " [data-test=hint-heading]").should(
+            "contain.text",
+            "Hello",
+        );
 
-            cy.get("#hint1" + " [data-test=hint-heading]").click();
-            cy.get("#p1").should("have.text", "Content");
+        cy.get("#p1").should("not.exist");
+        cy.get("#ti_input").should("be.disabled");
 
-            cy.get("#hint1" + " [data-test=hint-heading]").click();
-            cy.get("#p1").should("not.exist");
-        },
-    );
+        cy.get("#hint1" + " [data-test=hint-heading]").click();
+        cy.get("#p1").should("have.text", "Content");
+
+        cy.get("#hint1" + " [data-test=hint-heading]").click();
+        cy.get("#p1").should("not.exist");
+    });
 });

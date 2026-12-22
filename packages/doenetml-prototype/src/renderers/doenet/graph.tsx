@@ -27,6 +27,7 @@ import {
     useAvailableWidth,
 } from "./graph-controls/layout";
 import { useCoreAction } from "./_core-action";
+import { sizeToCss } from "./_size";
 
 (window as any).JSG = JSG;
 
@@ -109,12 +110,7 @@ type GraphLayout = {
 export function graphBoxStyle(props: GraphLayout): React.CSSProperties {
     const width = props.width;
     const style: React.CSSProperties = {
-        width:
-            width && Number.isFinite(width.size) && width.size > 0
-                ? width.isAbsolute
-                    ? `${width.size}px`
-                    : `${width.size}%`
-                : "425px",
+        width: (width && width.size > 0 && sizeToCss(width)) || "425px",
         aspectRatio:
             props.aspectRatio !== undefined &&
             Number.isFinite(props.aspectRatio) &&

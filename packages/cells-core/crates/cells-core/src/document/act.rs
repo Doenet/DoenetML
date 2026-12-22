@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use super::{Built, Child, CompIdx, Document};
 use crate::build::ScopeId;
-use crate::components::{ActionDecl, AttrKind, ComponentType, Event};
+use crate::components::{ActionDecl, AttrKind, Event};
 use crate::dast::NodeId;
 use crate::index::CellIdx;
 use crate::limits::MAX_FOLLOW_UPS;
@@ -428,19 +428,20 @@ impl Document {
     /// a read-only document still takes (CORE-REQUESTS row 78): each on a
     /// paginator's `currentPage`, a hint's `open` or a division's
     /// `openState`.
-    fn is_navigation(&self, requests: &[Request]) -> bool {
-        !requests.is_empty()
-            && requests.iter().all(|r| {
-                (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
-                    let prop = match self.component_type(c) {
-                        ComponentType::Paginator => "currentPage",
-                        ComponentType::Hint => "open",
-                        _ => "openState",
-                    };
+    pub(super) fn is_navigation(&self, requests: &[Request]) -> bool {
+        !requests.is_empty() && requests.iter().all(|r| self.is_navigation_cell(r.cell))
+    }
+
+    /// Whether `cell` is a reader's navigation ([`Self::is_navigation`]).
+    pub(super) fn is_navigation_cell(&self, cell: CellIdx) -> bool {
+        (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
+            let flags = self.component_type(c).def().flags;
+            (flags.navigation || flags.collapsible)
+                && ["currentPage", "open", "openState"].iter().any(|prop| {
                     self.prop_cells(c, prop)
-                        .is_some_and(|cells| cells.contains(&r.cell))
+                        .is_some_and(|cells| cells.contains(&cell))
                 })
-            })
+        })
     }
 
     /// Drop each typed text (`Document::typed_text`) no tick wrote.
@@ -567,11 +568,19 @@ impl Document {
             }
             let before = self.conditions();
             let (acted, math): Collected = Default::default();
-            let Some(requests) = self.run_action(c, "trigger", &[], 0, true, (&acted, &math))
+            // A read-only document, drawn disabled throughout, presses a
+            // button its navigation triggers only for more navigation: an
+            // action that opens a hint acts, and what changes work is not
+            // done (CORE-REQUESTS row 78, #4367).
+            let checked = !self.read_only;
+            let Some(requests) = self.run_action(c, "trigger", &[], 0, checked, (&acted, &math))
             else {
                 continue;
             };
             let requests = self.with_math(requests, math);
+            if self.read_only && !self.is_navigation(&requests) {
+                continue;
+            }
             let acted = self.keyed(&acted.into_inner());
             let mut tick = self.tick(&requests, &[], false);
             self.make_shown_copies(&mut tick);
@@ -615,12 +624,16 @@ impl Document {
     fn press_in_turn(&mut self, comp: CompIdx, children: Vec<Key>) -> TickOutcome {
         let own = self.key(comp);
         let mut out = TickOutcome::default();
-        if self.comp_disabled(comp) {
+        // A read-only document is drawn disabled throughout: each child's
+        // press is then dropped unless it is a reader's navigation
+        // (`tick_and_follow`, CORE-REQUESTS row 78).
+        let disabled = |c: CompIdx| !self.read_only && self.comp_disabled(c);
+        if disabled(comp) {
             return out;
         }
         let enabled: Vec<Key> = children
             .into_iter()
-            .filter(|&key| self.find_key(key).is_some_and(|c| !self.comp_disabled(c)))
+            .filter(|&key| self.find_key(key).is_some_and(|c| !disabled(c)))
             .collect();
         for key in enabled {
             let Some(c) = self.find_key(key) else {
@@ -767,6 +780,11 @@ impl Document {
         let mut out = HashSet::new();
         for &(c, e) in fired {
             out.insert((self.key(c), e));
+            // An event on a reference is one on what it refers to (a
+            // click on `$t` shown in a span is a click on `t`).
+            for r in self.referents(c) {
+                out.insert((self.key(r), e));
+            }
             if let Some(list) = self.parent(c)
                 && self.component_type(list).entry_row().is_some()
             {
@@ -849,12 +867,7 @@ impl Document {
         let ty = self.component_type(comp);
         // A read-only document draws everything disabled, but a reader
         // may still turn its pages (CORE-REQUESTS row 78).
-        let navigation = self.read_only
-            && matches!(
-                ty,
-                ComponentType::Paginator | ComponentType::PaginatorControls
-            )
-            && name == "setPage";
+        let navigation = self.read_only && ty.def().flags.navigation && name == "setPage";
         if checked
             && !navigation
             && self.comp_disabled(comp)
@@ -1029,14 +1042,26 @@ impl Document {
             return false;
         }
         let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
+        let refers: Vec<CompIdx> = self.referents(comp).collect();
         self.components.links.iter().any(|&(c, attr, named)| {
-            named == comp
+            (named == comp || refers.contains(&named))
                 && pressed.contains(&c)
                 && matches!(
                     self.component_type(c).def().attributes[attr as usize].kind,
                     AttrKind::After(Event::Click)
                 )
         })
+    }
+}
+
+impl Document {
+    /// What `c` refers to, and what that refers to in turn: a click on a
+    /// reference is a click on each.
+    fn referents(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        std::iter::successors(self.components.referent(c), |&r| {
+            self.components.referent(r)
+        })
+        .take(64)
     }
 }
 

@@ -1439,8 +1439,17 @@ impl Core {
         if (c as usize) >= self.doc.n_components() {
             return;
         }
+        // Why LaTeX that gave no expression did not parse, for the preview
+        // (CORE-REQUESTS row 37).
+        let error = latex
+            .as_deref()
+            .filter(|l| handle.is_nan() && !l.trim().is_empty())
+            .and_then(|l| self.doc.parse_math_latex_for(CompIdx::new(c), l).err());
         if let Some(view) = self.view.as_mut() {
             view.type_latex(CompIdx::new(c), latex.map(|l| (l, handle, base)));
+            if error.is_some() {
+                view.type_latex_error(CompIdx::new(c), error);
+            }
         }
     }
 

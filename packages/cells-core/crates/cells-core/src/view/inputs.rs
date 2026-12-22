@@ -75,6 +75,10 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("showCorrectness", r.bool(c, "showCorrectness").into()),
         ("colorCorrectness", r.bool(c, "colorCorrectness").into()),
         ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
+        // Whether it draws a check-work button: none when the document
+        // submits by itself (`autoSubmit`), as the current core's
+        // `suppressCheckWork` and a matching's `showCheckWork`.
+        ("showCheckWork", (!r.doc.auto_submit()).into()),
         // Its button then sits with its one input, compact unless the
         // input takes a block of its own.
         (
@@ -102,17 +106,47 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let kind = r.doc.component_type(c).slider_kind();
+    let texts = kind == "text";
+    let value: serde_json::Value = if texts {
+        r.text(c, "value").into()
+    } else {
+        r.num(c, "value").into()
+    };
     let mut out = props([
         ("from", r.num(c, "from").into()),
         ("to", r.num(c, "to").into()),
         ("step", r.num(c, "step").into()),
-        ("value", r.num(c, "value").into()),
+        ("value", value.clone()),
     ]);
     presentation(r, c, &mut out);
-    // Its value as written beside it, rounded by its display settings.
-    let display = r.display(c);
-    let value = r.num(c, "value");
-    out.insert("valueForDisplay".into(), display.round_number(value).into());
+    // The values written in it (slider.items), in order, and where it is
+    // among them, from 0 (where among its steps, for a slider of `from`,
+    // `to` and `step`, which has none).
+    let items = super::matching::sequence(r, c, "items");
+    let doc = r.doc;
+    let items: serde_json::Value = if texts {
+        items
+            .iter()
+            .map(|&id| doc.text_of(id).unwrap_or("").to_string())
+            .collect::<Vec<_>>()
+            .into()
+    } else {
+        items.into()
+    };
+    out.insert("numItems".into(), r.num(c, "numItems").into());
+    out.insert("index".into(), r.num(c, "index").into());
+    out.insert("items".into(), items);
+    out.insert("type".into(), kind.into());
+    // Its value as written beside it: a number rounded by its display
+    // settings.
+    let shown = if texts {
+        value
+    } else {
+        let display = r.display(c);
+        display.round_number(r.num(c, "value")).into()
+    };
+    out.insert("valueForDisplay".into(), shown);
     // How it is drawn (#3348): ticks and their labels, previous and next
     // buttons, and its value beside it, by the current core's defaults.
     for (name, fallback) in [
@@ -170,13 +204,32 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .doc
         .attr_text(c, "prefillLatex")
         .filter(|_| untouched && typing.is_none());
+    // Its value shows rounded by its display settings, 10 significant
+    // digits and no small number as zero where it writes none, as the
+    // current core's math input (#3630).
+    let display = {
+        let mut d = r.display(c);
+        let unwritten = |r: &mut Reader<'_>, name: &str| {
+            prop_cell(r.doc, c, name).is_none_or(|k| r.cell(k).is_nan())
+        };
+        if unwritten(r, "displayDigits") && unwritten(r, "displayDecimals") {
+            d.digits = 10.0;
+        }
+        if unwritten(r, "displaySmallAsZero") {
+            d.small_as_zero = 0.0;
+        }
+        d
+    };
     let (text, latex) = match (&typing, expr) {
         _ if prefill_latex.is_some() => {
             let l = prefill_latex.clone().unwrap_or_default();
             (l.clone(), l)
         }
         (Some(t), _) if !t.handle.is_nan() => r.doc.handle_text_latex(t.handle),
-        (_, Some(cell)) if !handle.is_nan() => (r.doc.math_text(cell), r.doc.math_latex(cell)),
+        (_, Some(cell)) if !handle.is_nan() => (
+            r.doc.display_plain_text(cell, &display),
+            r.doc.display_latex(cell, &display),
+        ),
         // NaN shows an empty box, unless `hideNaN` is false (#2996).
         _ if value.is_nan() && !super::graph::flag_or(r.doc, c, "hideNaN", true) => {
             ("NaN".to_string(), "NaN".to_string())
@@ -184,6 +237,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         _ if value.is_nan() => (String::new(), String::new()),
         _ => (js_number(value), js_number(value)),
     };
+    // Why the LaTeX typed did not parse, shown in its preview
+    // (CORE-REQUESTS row 37).
+    let error = typing
+        .as_ref()
+        .filter(|t| t.handle.is_nan())
+        .and_then(|t| t.error.clone());
     let raw = typing.map_or_else(|| latex.clone(), |t| t.latex);
     let mut out = props([
         ("text", text.into()),
@@ -199,6 +258,37 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             out.insert("minWidth".into(), w.into());
         }
     }
+    // Its own written flag, else its parent's (an answer's), as the
+    // current core's `showPreview` (CORE-REQUESTS row 36).
+    let preview = match r.doc.attr_through(c, "showPreview") {
+        Some(_) => super::graph::flag_or(r.doc, c, "showPreview", false),
+        None => r
+            .doc
+            .parent(c)
+            .is_some_and(|p| super::graph::flag_or(r.doc, p, "showPreview", false)),
+    };
+    out.insert("showPreview".into(), preview.into());
+    if preview {
+        out.insert(
+            "errorMessageRawRenderer".into(),
+            error.map_or(Value::Null, Value::from),
+        );
+    }
+    // The names its editor shows as functions, where one of the attributes
+    // that change them is written (CORE-REQUESTS row 38).
+    let attr = |name: &str| r.doc.attr_through(c, name);
+    let (additional, removed, reset) = (
+        attr("additionalFunctionNames"),
+        attr("removedFunctionNames"),
+        attr("resetFunctionNames"),
+    );
+    if let Some(names) = crate::components::inputs::math_input::effective_function_names(
+        additional.as_deref(),
+        removed.as_deref(),
+        reset.as_deref(),
+    ) {
+        out.insert("effectiveFunctionNames".into(), names.into());
+    }
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
     out
@@ -211,12 +301,17 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let expanded = r.num(c, "expanded") == 1.0;
     out.insert("expanded".into(), expanded.into());
     // Each size as its renderer draws it (`sizeToCSS`): a number of
-    // pixels, or a percentage; one in em, which it can't draw, is not sent.
+    // pixels, a percentage, or a multiple of the font size, sent with its
+    // unit (`em`), which is no share of the space available.
     for name in ["width", "height"] {
         let text = r.text(c, name);
-        let size = crate::components::inputs::text_input::read_size(&text)
-            .filter(|&(_, unit)| unit != "em")
-            .map(|(v, unit)| serde_json::json!({ "size": v, "isAbsolute": unit == "px" }));
+        let size = crate::components::inputs::text_input::read_size(&text).map(|(v, unit)| {
+            if unit == "em" {
+                serde_json::json!({ "size": v, "isAbsolute": true, "unit": "em" })
+            } else {
+                serde_json::json!({ "size": v, "isAbsolute": unit == "px" })
+            }
+        });
         if let Some(size) = size {
             out.insert(name.into(), size);
         }
@@ -274,7 +369,9 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // drawn is theirs; `selectedIndices` are places as shown.
     out.insert("choiceOrder".into(), (1..=n).collect::<Vec<usize>>().into());
     out.insert("choicesDisabled".into(), vec![false; n].into());
-    out.insert("choicesHidden".into(), vec![false; n].into());
+    // A choice its `hide` hides is not drawn (CORE-REQUESTS row 15).
+    let hidden: Vec<bool> = shown.iter().map(|&k| hidden_by_hide(r, k)).collect();
+    out.insert("choicesHidden".into(), hidden.into());
     input_credit(r, c, &mut out);
     out
 }

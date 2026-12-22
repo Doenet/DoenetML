@@ -340,6 +340,11 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(None);
         }
         let ty = row.component_type;
+        // A reactive choice: the text of the case it shows (CHOICES-1.3,
+        // #3837).
+        if let Body::Choice(cid) = row.body {
+            return self.choice_shown(k, cid, wiring, show);
+        }
         let def = ty.def();
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
@@ -403,6 +408,101 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(self.joined_parts(parts))
     }
 
+    /// Reactive choice `k` (a `<conditionalContent>`) as it shows in text:
+    /// the text of the case it shows, the empty text while none holds
+    /// (CHOICES-1.3, #3837). Each case's text is its text pieces as
+    /// written, its references' values as they show, and each `<text>`
+    /// written in it with text alone, that text; a choose by the choice's
+    /// `choice` picks among them. None for a load-time choice and for a
+    /// case holding anything else (an element of other content, a
+    /// reference to what the case itself holds).
+    fn choice_shown(
+        &mut self,
+        k: ElemId,
+        cid: ChoiceId,
+        wiring: &mut ElemWiring,
+        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Result<Option<Source>> {
+        use crate::components::TextKind;
+        let def = self.p.rd.choice(cid);
+        if !def.reactive || def.branches.len() + 1 > crate::limits::MAX_VEC_IN - 1 {
+            return Ok(None);
+        }
+        let d = self.p.rd.dast;
+        let empty = self.p.ar.intern_literal(d, "");
+        let mut texts = vec![wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))))];
+        for &b in &def.branches {
+            let mut parts = Vec::new();
+            for ch in self.p.rd.template_children(b).to_vec() {
+                let source = match ch {
+                    Child::Text(s) => {
+                        let id = self.p.ar.intern_literal(d, d.strings.get(s));
+                        Source::Leaf(Leaf::GivenText(Some(id)))
+                    }
+                    // Planned where the case stands, read from here: one
+                    // naming what the case itself holds is no text known
+                    // here.
+                    Child::Macro(id) => {
+                        let node = self.p.rd.ref_children(b)[id.index()].node;
+                        let Ok(p) = self.p.rd.plan_ref(&mut self.p.ar, b, ROOT_SCOPE, node) else {
+                            return Ok(None);
+                        };
+                        let mut plan = self.p.ar.refs[p.index()].clone();
+                        if plan.hops == 0 {
+                            return Ok(None);
+                        }
+                        plan.hops -= 1;
+                        let p = self.p.ar.push_ref(plan);
+                        show(self, wiring, p)
+                    }
+                    Child::Elem(j) => {
+                        let el = self.p.rd.own_row(b, j);
+                        let text_alone =
+                            matches!(el.component_type.text_kind(), Some(TextKind::Text(_)))
+                                && el.node != NodeId::NONE
+                                && d.attrs(el.node).next().is_none()
+                                && d.children(el.node)
+                                    .iter()
+                                    .all(|&n| d.kind(n) == NodeKind::Text);
+                        if !text_alone {
+                            return Ok(None);
+                        }
+                        let text: String = d.children(el.node).iter().map(|&n| d.str(n)).collect();
+                        let id = self.p.ar.intern_literal(d, &text);
+                        Source::Leaf(Leaf::GivenText(Some(id)))
+                    }
+                };
+                parts.push(wiring.hidden(source));
+            }
+            let Some(joined) = self.joined_parts(parts) else {
+                return Ok(None);
+            };
+            texts.push(wiring.hidden(joined));
+        }
+        // The case shown, 1-based, 0 for none: one more, to pick past the
+        // empty text.
+        let ty = self.p.rd.own_row(self.t, k).component_type;
+        let choice = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            RefProp::named(ty, "choice"),
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        ));
+        let pick = wiring.hidden(Source::op(
+            OpSpec::Add,
+            vec![Arg::Ref(choice, Sel::Whole), Arg::Const(1.0)],
+        ));
+        let n = texts.len();
+        let mut args = vec![pick];
+        args.extend(texts);
+        Ok(Some(Source::vector(
+            crate::program::VecOp::Choose {
+                n: crate::limits::byte(n),
+            },
+            args,
+        )))
+    }
+
     /// The element's children as they show in text (a `<p>`'s and an
     /// `<li>`'s `text`, #3837): a text piece as written, a reference's
     /// value as it shows, an element as it shows in text
@@ -442,24 +542,205 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(self.joined_parts(parts))
     }
 
+    /// Math notation's LaTeX, as the current core writes it (#4266): an
+    /// `<m>`'s or an `<me>`'s children's, or, with `rows` (the row type
+    /// and whether a row writing no `number` is numbered) and children of
+    /// that type, an `<md>`'s rows', `\\\\` apart, each after its
+    /// `\\tag{n}` when it is numbered and `\\notag ` when not; and
+    /// whether it is rows. Of the children, a text piece is as written
+    /// (the first's start and the last's end trimmed), a reference's value
+    /// and an element's its LaTeX, a space between two side by side, and
+    /// an input written there and left empty a blank to write on
+    /// (`MATH_BLANK_LATEX`). In hidden ports of `wiring`. None when only a
+    /// build knows: an element that has no LaTeX or text (a `<p>`), or a
+    /// row's `number` that is a reference.
+    pub(crate) fn notation_latex(
+        &mut self,
+        wiring: &mut ElemWiring,
+        rows: Option<(ComponentType, bool)>,
+    ) -> Result<Option<(Source, bool)>> {
+        let (t, e) = (self.t, self.e);
+        let children = self.elem().children.clone();
+        let row_elems: Vec<ElemId> = match rows {
+            Some((row_type, _)) => children
+                .iter()
+                .filter_map(|ch| match *ch {
+                    Child::Elem(k) if self.p.rd.own_row(t, k).component_type == row_type => Some(k),
+                    _ => None,
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        let Some((row_type, numbered_default)) = rows.filter(|_| !row_elems.is_empty()) else {
+            let scope = self.p.rd.child_scope(t, e);
+            return Ok(match self.latex_parts(&children, scope, wiring)? {
+                Some(parts) => self.joined_parts(parts).map(|s| (s, false)),
+                None => None,
+            });
+        };
+        let mut parts = Vec::new();
+        for (i, &row) in row_elems.iter().enumerate() {
+            if i > 0 {
+                parts.push(self.literal_port(wiring, "\\\\"));
+            }
+            let numbered = match self.written_flag(row, "number") {
+                None => return Ok(None),
+                Some(on) => on.unwrap_or(numbered_default),
+            };
+            if numbered {
+                let Some(tag) = RefProp::named(row_type, "equationTag") else {
+                    return Ok(None);
+                };
+                let p = self.p.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(row)],
+                    Some(tag),
+                    RefDisplay::Spelled(format!("<{}>", row_type.tag()).into()),
+                ));
+                parts.push(self.literal_port(wiring, "\\tag{"));
+                parts.push(wiring.hidden(Source::reference(p)));
+                parts.push(self.literal_port(wiring, "}"));
+            } else {
+                parts.push(self.literal_port(wiring, "\\notag "));
+            }
+            let row_children = self.p.rd.own_row(t, row).children.clone();
+            let scope = self.p.rd.child_scope(t, row);
+            match self.latex_parts(&row_children, scope, wiring)? {
+                Some(row_parts) => parts.extend(row_parts),
+                None => return Ok(None),
+            }
+        }
+        Ok(self.joined_parts(parts).map(|s| (s, true)))
+    }
+
+    /// The pieces of math notation's LaTeX that `children` are
+    /// ([`notation_latex`](Self::notation_latex)), in hidden ports of
+    /// `wiring`; None when an element among them has no LaTeX or text.
+    fn latex_parts(
+        &mut self,
+        children: &[Child],
+        scope: ElemId,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Vec<Port>>> {
+        let d = self.p.rd.dast;
+        let last = children.len().saturating_sub(1);
+        let mut parts = Vec::with_capacity(children.len());
+        let mut after_value = false;
+        for (i, ch) in children.iter().enumerate() {
+            let source = match *ch {
+                Child::Text(s) => {
+                    let mut text = d.strings.get(s);
+                    if i == 0 {
+                        text = text.trim_start();
+                    }
+                    if i == last {
+                        text = text.trim_end();
+                    }
+                    after_value = false;
+                    if !text.is_empty() {
+                        parts.push(self.literal_port(wiring, text));
+                    }
+                    continue;
+                }
+                Child::Macro(id) => {
+                    let node = self.p.rd.ref_children(self.t)[id.index()].node;
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
+                    self.ref_latex(wiring, p)
+                }
+                Child::Elem(k) => match self.elem_latex(k, wiring) {
+                    Some(source) => source,
+                    None => return Ok(None),
+                },
+            };
+            if after_value {
+                parts.push(self.literal_port(wiring, " "));
+            }
+            parts.push(wiring.hidden(source));
+            after_value = true;
+        }
+        Ok(Some(parts))
+    }
+
+    /// The LaTeX of what reference `p` names, in math notation: its
+    /// `latex` when it names an element that has one, a math value's
+    /// LaTeX, else its text.
+    fn ref_latex(&mut self, wiring: &mut ElemWiring, p: RefId) -> Source {
+        if let Some(q) = self.ref_prop(p, "latex") {
+            return Source::reference(q);
+        }
+        if self.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Math)
+            && let Some(id) = self.entry_math(&ListEntry::Ref(p))
+        {
+            let math = wiring.hidden(Source::sym_expr(id, Post::None));
+            return math_latex(math);
+        }
+        self.joined_ref(wiring, p)
+    }
+
+    /// The LaTeX of element `k` written in math notation: its `latex`, or
+    /// its text; an input left empty a blank to write on. None for one
+    /// with neither.
+    fn elem_latex(&mut self, k: ElemId, wiring: &mut ElemWiring) -> Option<Source> {
+        let ty = self.p.rd.own_row(self.t, k).component_type;
+        let spelled = || RefDisplay::Spelled(format!("<{}>", ty.tag()).into());
+        let source = if let Some(prop) = RefProp::named(ty, "latex") {
+            let p =
+                self.p
+                    .ar
+                    .push_ref(RefPlan::made(0, vec![Step::Elem(k)], Some(prop), spelled()));
+            Source::reference(p)
+        } else if ty.def().default_prop.is_some() {
+            let p = self
+                .p
+                .ar
+                .push_ref(RefPlan::made(0, vec![Step::Elem(k)], None, spelled()));
+            self.joined_ref(wiring, p)
+        } else {
+            return None;
+        };
+        if ty.is_input() {
+            let latex = wiring.hidden(source);
+            let blank = self.literal_port(wiring, crate::sym::MATH_BLANK_LATEX);
+            return Some(Source::computed(
+                OpSpec::Sym(SymKind::TextOnBlank),
+                vec![latex, blank],
+            ));
+        }
+        Some(source)
+    }
+
+    /// `text`, a literal, in a hidden port of `wiring`.
+    fn literal_port(&mut self, wiring: &mut ElemWiring, text: &str) -> Port {
+        let d = self.p.rd.dast;
+        let id = self.p.ar.intern_literal(d, text);
+        wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
+    }
+
     /// Whether element `k` of the template is hidden by the `hide` it
     /// writes, a literal (`hide`, `hide="true"`): false when it writes
     /// none; None when it is a reference, which only a build reads.
     fn written_hide(&self, k: ElemId) -> Option<bool> {
+        self.written_flag(k, "hide").map(|on| on.unwrap_or(false))
+    }
+
+    /// The flag `name` element `k` of the template writes, a literal
+    /// (`hide`, `hide="true"`, `hide="false"`): `Some(None)` when it
+    /// writes none; None when it is a reference, which only a build reads.
+    fn written_flag(&self, k: ElemId, name: &str) -> Option<Option<bool>> {
         let rd = &self.p.rd;
-        let node = rd.own_row(self.t, k).attr_node(rd.dast, "hide");
+        let node = rd.own_row(self.t, k).attr_node(rd.dast, name);
         if node == NodeId::NONE {
-            return Some(false);
+            return Some(None);
         }
-        let Some(a) = rd.dast.attr_peek(node, "hide") else {
-            return Some(false);
+        let Some(a) = rd.dast.attr_peek(node, name) else {
+            return Some(None);
         };
         let text = rd.attr_text(a)?;
         let text = text.trim();
         if text.is_empty() || text.eq_ignore_ascii_case("true") {
-            Some(true)
+            Some(Some(true))
         } else if text.eq_ignore_ascii_case("false") {
-            Some(false)
+            Some(Some(false))
         } else {
             None
         }
@@ -741,8 +1022,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `constrain_target` declaration; an error when it names
     /// no component in this template or one of a type that is no target.
     pub(crate) fn constrain_target(&mut self, p: RefId) -> Result<ConstrainTarget> {
-        let target = self.reference_type(p)?.ok_or_else(|| {
-            Error::Unsupported("<constrainTo> must name a component in the same scope".into())
+        // In this template, or up the template nesting by names alone (a
+        // point in a repeat attracted to one outside it).
+        let target = match self.reference_type(p)? {
+            Some(target) => Some(target),
+            None => self
+                .p
+                .rd
+                .static_target(&self.p.ar, self.t, p)
+                .filter(|_| self.p.ar.refs[p.index()].prop.is_none())
+                .map(|(rt, re)| self.p.rd.referent_row(rt, re).component_type),
+        };
+        let target = target.ok_or_else(|| {
+            Error::Unsupported("a constraint's object must name a component by its names".into())
         })?;
         let declared = target
             .def()
@@ -2008,6 +2300,48 @@ impl PlanCtx<'_, '_> {
         self.p.ancestor_prop(self.t, self.e, which, name)
     }
 
+    /// Entry `k` (from 1) of list prop `name` of the answer the element is
+    /// the one input of, written in it (a choice answer's
+    /// `submittedIndices`): the missing value past its live length. None
+    /// where the element is no answer's one input, whose list the answer
+    /// does not plan.
+    pub(crate) fn answer_list_entry(&mut self, name: &str, k: i64) -> Option<Source> {
+        let (at, ae, row) = self.p.rd.enclosing_row(self.t, self.e)?;
+        let answer =
+            |ty: ComponentType| ty.def().machinery == Some(crate::components::Machinery::Answer);
+        if at != self.t || !answer(row.component_type) {
+            return None;
+        }
+        let inputs: Vec<ElemId> = self
+            .p
+            .rd
+            .elem_children(at, ae)
+            .into_iter()
+            .filter(|&k| {
+                self.p
+                    .rd
+                    .owned_row(at, ae, k)
+                    .component_type
+                    .response()
+                    .is_some()
+            })
+            .collect();
+        if inputs != [self.e] {
+            return None;
+        }
+        let Some(Some(Source::Flow(Flow::Alias(Arg::Ref(p, _))))) =
+            self.p.ancestor_prop(self.t, self.e, answer, name)
+        else {
+            return None;
+        };
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.entries.push(EntryIndex {
+            index: IndexPlan::constant(k),
+            width: 1,
+        });
+        Some(Source::reference(self.p.ar.push_ref(plan)))
+    }
+
     /// Prop `name` of the nearest ancestor of the element that may hold a
     /// section-wide check work (its type has `suppressAnswerSubmitButtons`,
     /// ADR 0097), as [`Self::ancestor_prop`] reads it. None when no
@@ -2394,4 +2728,18 @@ pub(crate) struct Correctness {
     pub(crate) show: Source,
     pub(crate) color_written: Source,
     pub(crate) color: Source,
+}
+
+/// The LaTeX of the math in port `math`, written as a math with no
+/// display settings writes it.
+fn math_latex(math: Port) -> Source {
+    let mut args = vec![Arg::Own(math), Arg::Own(math)];
+    args.extend(std::iter::repeat_n(Arg::Const(f64::NAN), 6));
+    Source::op(
+        OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: false,
+        }),
+        args,
+    )
 }

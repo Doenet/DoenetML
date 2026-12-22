@@ -5,6 +5,7 @@ import {
     type SourceNodes,
 } from "./source-navigation";
 import { useSpliceSavedState } from "./splice-get-state";
+import { useVariantIndex } from "./use-variant-index";
 import React from "react";
 // `@doenet/utils`'s context, as `DoenetViewer`'s, so a viewer inside the
 // editor, or on a page with MathJax of its own, shares the page's MathJax
@@ -371,6 +372,15 @@ export function DoenetMLWithStore({
             messageParent: flags.messageParent,
         },
     );
+    // `DoenetViewer`'s pick when the host requests no variant: one at
+    // random, kept until the document or the reader changes (#3996). A
+    // restored state loads at its own saved variant whatever is picked.
+    const variantIndex = useVariantIndex(
+        requestedVariantIndex,
+        doenetML,
+        activityId,
+        userId,
+    );
     const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
     const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
     const answerResponses = React.useMemo(
@@ -438,7 +448,7 @@ export function DoenetMLWithStore({
                                                     requestedVariantIndex:
                                                         includeVariantSelector
                                                             ? variantSelector.index
-                                                            : requestedVariantIndex,
+                                                            : variantIndex,
                                                     initialState:
                                                         initialState ??
                                                         spliceState,

@@ -281,6 +281,9 @@ impl Outlining<'_> {
             None => list_input && ty.handle_sel().is_some(),
             Some(rp) if Some(rp.sel) == ty.handle_sel() => rp.of == ty && list_input,
             Some(rp) if rp.of != ty => false,
+            // A math input's `list`, its entries as a list (#2996): a list
+            // over it reads its items.
+            Some(rp) if rp.sel.derived().is_some() => rp.of.sel_name(rp.sel) == "list",
             Some(rp) => match rp.sel {
                 PropSel::At(PropAt::Position(i)) => !ty.lists_entries() && ty.expr_of(i).is_some(),
                 _ => false,

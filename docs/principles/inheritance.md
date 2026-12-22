@@ -1253,23 +1253,6 @@ steps:
           shows: "Two Three 1 [a] Sol"
           renders:
               sol: { open: true }
-expectedFailures:
-    cells:
-        ref: "#4367"
-        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws"
-        fails:
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders h1: open"
-            - "after step 1 (open): renders h2: open"
-            - "after step 1 (open): renders h3: open"
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
-            - "after step 3 (close): Error: can't close \"h1\""
 ```
 
 ```yaml case
@@ -4293,7 +4276,6 @@ expectedFailures:
         fails:
             - "after the load: renders g3.A: movable"
             - "after the load: $g3.A.fixed is"
-            - "after the load: $g3.fixed is"
 ```
 
 ```yaml case
@@ -4595,39 +4577,6 @@ steps:
       name: g4.ti
       value: that
       expect: { shows: "[this] this [this] this [this] this [that] that" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <group>, nor read as a prop: errors, and typing into g2.ti goes through"
-        fails:
-            - "after the load: shows"
-            - "after the load: $g.disabled is"
-            - "after the load: $g.ti.disabled is"
-            - "after the load: $g2.disabled is"
-            - "after the load: $g2.ti.disabled is"
-            - "after the load: $g3.disabled is"
-            - "after the load: $g3.ti.disabled is"
-            - "after the load: $g4.disabled is"
-            - "after the load: $g4.ti.disabled is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 3 (typeText): shows"
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
-            - "after step 4 (typeText): shows"
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
 ```
 
 ```yaml case
@@ -4999,12 +4948,6 @@ expectedFailures:
     ref: "#3844"
     reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
     fails:
-      - "after the load: $EK.fixed is"
-      - "after step 1 (setBoolean): $E.fixed is"
-      - "after the load: renders UF: movable"
-      - "after the load: renders UG: movable"
-      - "after the load: renders UHF: movable"
-      - "after the load: renders UK: movable"
       - "after the load: renders UV: headMovable"
       - "after step 4 (drag): $UF is"
       - "after step 5 (drag): $UHF is"
@@ -5414,17 +5357,6 @@ steps:
       expect:
           renders:
               bi: { label: 'It is \(\int_a^b f(x)\,dx\)', labelHasLatex: true }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a label has no hide property: an error at each $l.hide, and the label is never hidden"
-        fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$l.hide"'
-            - "after step 1 (click): renders bi: label"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$l.hide"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$l.hide"'
 ```
 
 ```yaml case
@@ -5459,23 +5391,6 @@ steps:
               ci1a: { label: Select an option }
               ci2: { label: Select another option }
               ci2a: { label: Select another option }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a label has no hide property: an error at each $label1.hide and $label2.hide, and the labels are never hidden"
-        fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$label1.hide"'
-            - 'after the load: unexpected error cells-unknown-prop at "$label2.hide"'
-            - "after step 1 (click): renders ci1: label"
-            - "after step 1 (click): renders ci1a: label"
-            - "after step 1 (click): renders ci2: label"
-            - "after step 1 (click): renders ci2a: label"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$label1.hide"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$label2.hide"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$label1.hide"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$label2.hide"'
 ```
 
 ```yaml case
@@ -5560,7 +5475,6 @@ expectedFailures:
         reason: "an updateValue has no label property, and a math in a button's label is shown as its LaTeX"
         fails:
             - "after the load: shows"
-            - "after the load: $uv.label is"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

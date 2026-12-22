@@ -175,6 +175,9 @@ component! {
         // Whether a choice submitted for less than full credit is disabled
         // (#3760), read by its submit.
         disableWrongChoices: Written,
+        // Whether its math inputs show a preview of what is typed, unless
+        // one writes its own (CORE-REQUESTS row 36), read by the view.
+        showPreview: Written,
     }
     actions { submitAnswer: submit }
     machinery: Answer,

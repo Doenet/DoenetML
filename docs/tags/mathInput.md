@@ -867,15 +867,6 @@ steps:
       name: mi
       value: xyz
       expect: { shows: "[xyz] 1; x y z; ＿; x y z; x y z" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no prop list; its vector shows as ( 1, 2 )"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.list"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1173,15 +1164,6 @@ steps:
       expect:
           showsOf: [{ name: p, shows: "5, y, 7|5, NaN, 7" }]
           diagnostics: [{ level: warning, marks: <mathList>$mi.list</mathList> }, { level: warning, marks: <numberList>$mi.list</numberList> }]
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no list property"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.list"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.list"'
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
@@ -1238,8 +1220,6 @@ expectedFailures:
         ref: "#3630"
         reason: "a math's default rounding, and displaySmallAsZero on; the box isn't rounded"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): p shows"
 ```
 
@@ -1277,7 +1257,6 @@ expectedFailures:
             - "after step 1 (typeMath): b3 shows"
             - "after step 2 (drag): b2 shows"
             - "after step 2 (drag): b3 shows"
-            - "after step 3 (typeMath): s2 shows"
 ```
 
 ```yaml case
@@ -1287,13 +1266,6 @@ expect: { showsOf: [{ name: p, shows: "3|3" }] }
 steps:
     - { do: typeMath, name: a, value: "345.15389319", expect: { showsOf: [{ name: a, shows: "[345.15]" }, { name: p, shows: "345.15|345.15" }], references: [{ ref: $a, value: 345.15389319 }] } }
     - { do: drag, name: P, to: [7.936497798143, 1], expect: { showsOf: [{ name: a, shows: "[7.94]" }, { name: p, shows: "7.94|7.94" }], references: [{ ref: $a, value: 7.936497798143 }] } }
-expectedFailures:
-    cells:
-        ref: "#3630, #3603"
-        reason: "the box and the immediate value aren't rounded"
-        fails:
-            - "after step 1 (typeMath): a shows"
-            - "after step 2 (drag): a shows"
 ```
 
 ```yaml case
@@ -1370,10 +1342,8 @@ expectedFailures:
         ref: "#3630"
         reason: "the box shows the value in text notation, unrounded, and a small number not as 0"
         fails:
-            - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): c shows"
 ```
 
 ```yaml case
@@ -1440,12 +1410,6 @@ steps:
           shows: "[7.9365] [graph]"
           references:
               - { ref: $a, value: 7.936497798143 }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "the box isn't rounded by the input's display settings"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -1462,7 +1426,6 @@ expectedFailures:
         reason: "the immediate value isn't rounded, the box doesn't hold an edit, and it isn't rounded after an entry"
         fails:
             - "after step 1 (editMath): a shows"
-            - "after step 2 (typeMath): a shows"
 ```
 
 ```yaml case
@@ -1907,14 +1870,6 @@ steps:
       name: mi
       value: x,y,z
       expect: { shows: "[x, y, z] x, y, z|x, y, z" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no prop list"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.list"'
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case

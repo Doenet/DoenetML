@@ -4,15 +4,15 @@
         "attributes": 4829,
         "missing_by_kind": {
             "attribute echo": 100,
-            "computed": 1419,
-            "meta": 1416,
+            "computed": 1404,
+            "meta": 1415,
             "style": 292
         },
-        "missing_properties": 3227,
+        "missing_properties": 3211,
         "probed_tags": 266,
         "properties": 6372,
         "property_errors": 27,
-        "refused_attributes": 1265,
+        "refused_attributes": 1253,
         "schema_tags_not_in_cells": [
             "else",
             "asList",
@@ -241,7 +241,6 @@
                 "selectMultiple",
                 "shuffleOrder",
                 "preserveLastChoice",
-                "showPreview",
                 "video",
                 "videoCreditLabel"
             ]
@@ -671,12 +670,7 @@
                 ]
             },
             "properties": 21,
-            "refused": [
-                "asToggleButton",
-                "draggable",
-                "anchor",
-                "positionFromAnchor"
-            ]
+            "refused": ["draggable", "anchor", "positionFromAnchor"]
         },
         "br": {
             "attributes": 6,
@@ -954,16 +948,10 @@
             "missing": {
                 "attribute echo": ["feedbackCodes"],
                 "computed": ["math"],
-                "meta": [
-                    "hide",
-                    "styleNumber",
-                    "isResponse",
-                    "hidden",
-                    "doenetML"
-                ]
+                "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
             },
             "properties": 16,
-            "refused": ["hide", "disabled"]
+            "refused": ["disabled"]
         },
         "choiceInput": {
             "attribute_errors": ["bindValueTo: cells-bad-attribute-value"],
@@ -2681,14 +2669,6 @@
             "properties": 31,
             "refused": [
                 "disabled",
-                "authorName",
-                "authorUrl",
-                "imageName",
-                "originalUrl",
-                "licenseName",
-                "licenseUrl",
-                "licenseCodes",
-                "licenseVersion",
                 "asFileName",
                 "mimeType",
                 "draggable",
@@ -3365,7 +3345,7 @@
         "m": {
             "attributes": 10,
             "missing": {
-                "computed": ["anchor", "latex", "text", "math"],
+                "computed": ["anchor", "math"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -3499,9 +3479,7 @@
                     "shortDescription",
                     "focused",
                     "anchor",
-                    "showPreview",
                     "rawRendererValue",
-                    "list",
                     "matrixSize",
                     "matrix",
                     "rows",
@@ -3517,13 +3495,7 @@
                 ]
             },
             "properties": 54,
-            "refused": [
-                "format",
-                "showPreview",
-                "draggable",
-                "anchor",
-                "positionFromAnchor"
-            ]
+            "refused": ["format", "draggable", "anchor", "positionFromAnchor"]
         },
         "matrix": {
             "attributes": 31,
@@ -3672,7 +3644,7 @@
         "md": {
             "attributes": 10,
             "missing": {
-                "computed": ["anchor", "latex", "text"],
+                "computed": ["anchor"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -3709,7 +3681,7 @@
         "mdn": {
             "attributes": 10,
             "missing": {
-                "computed": ["anchor", "latex", "text"],
+                "computed": ["anchor"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -3730,7 +3702,7 @@
         "me": {
             "attributes": 10,
             "missing": {
-                "computed": ["anchor", "latex", "text", "math"],
+                "computed": ["anchor", "math"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -3861,7 +3833,7 @@
         "men": {
             "attributes": 10,
             "missing": {
-                "computed": ["anchor", "latex", "text", "math"],
+                "computed": ["anchor", "math"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -4014,7 +3986,7 @@
         "mrow": {
             "attributes": 11,
             "missing": {
-                "computed": ["anchor", "latex", "text", "math"],
+                "computed": ["anchor", "math"],
                 "meta": [
                     "hide",
                     "styleNumber",
@@ -5640,7 +5612,7 @@
         "slider": {
             "attributes": 24,
             "missing": {
-                "computed": ["label", "items", "numItems"],
+                "computed": ["label", "items"],
                 "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
             },
             "properties": 27,

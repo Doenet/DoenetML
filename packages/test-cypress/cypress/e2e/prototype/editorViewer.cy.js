@@ -9,41 +9,36 @@ describe("Prototype EditorViewer Tests", { tags: ["@group3"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#2919",
-        "the editor's first load throws an uncaught MathJax 'Typesetting failed'",
-        "search and replace does not close after first replace",
-        () => {
-            cy.get("#testRunner_toggleControls").click();
-            cy.get("#testRunner_showEditor").click();
-            cy.wait(100);
-            cy.get("#testRunner_toggleControls").click();
+    it("search and replace does not close after first replace", () => {
+        cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_showEditor").click();
+        cy.wait(100);
+        cy.get("#testRunner_toggleControls").click();
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `<p name="p">An apple a day</p>`,
-                    },
-                    "*",
-                );
-            });
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `<p name="p">An apple a day</p>`,
+                },
+                "*",
+            );
+        });
 
-            cy.get("#p").should("have.text", "An apple a day");
+        cy.get("#p").should("have.text", "An apple a day");
 
-            cy.get(".cm-activeLine").type("{ctrl}f");
-            cy.get("input[name='search']").type("a");
-            cy.get("input[name='replace']").type("x");
-            cy.get("button[name='next']").click();
-            cy.get("button[name='next']").click();
-            cy.get("button[name='replace']").click();
-            cy.get("button[name='replace']").click();
-            cy.get("button[name='replace']").click();
-            cy.get(".cm-activeLine").type("{ctrl}s");
+        cy.get(".cm-activeLine").type("{ctrl}f");
+        cy.get("input[name='search']").type("a");
+        cy.get("input[name='replace']").type("x");
+        cy.get("button[name='next']").click();
+        cy.get("button[name='next']").click();
+        cy.get("button[name='replace']").click();
+        cy.get("button[name='replace']").click();
+        cy.get("button[name='replace']").click();
+        cy.get(".cm-activeLine").type("{ctrl}s");
 
-            cy.get("#p").should("have.text", "xn xpple x day");
-        },
-    );
+        cy.get("#p").should("have.text", "xn xpple x day");
+    });
 
     it("editor update and reset button", () => {
         cy.get("#testRunner_toggleControls").click();

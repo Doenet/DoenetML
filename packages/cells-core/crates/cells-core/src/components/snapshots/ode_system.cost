@@ -1,5 +1,5 @@
 1D linear system: the solution follows its parameter and initial condition: cells 64 · essential 10 · constant 20 · instrs 34 · components 14
-max iterations and chunk size decide how far it reaches: cells 51 · essential 15 · constant 15 · instrs 21 · components 9
+max iterations and chunk size decide how far it reaches: cells 52 · essential 15 · constant 16 · instrs 21 · components 9
 variables: the solution is missing past t0 while they are not distinct symbols: cells 46 · essential 10 · constant 19 · instrs 17 · components 10
 display digits round its LaTeX: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
 an initial time of its own: cells 42 · essential 5 · constant 20 · instrs 17 · components 10

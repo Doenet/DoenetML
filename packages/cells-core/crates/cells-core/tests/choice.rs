@@ -173,3 +173,24 @@ fn an_extend_of_a_choice_with_no_one_component_is_refused() {
         assert_eq!(code, "doenet-e0065", "{cases}");
     }
 }
+
+/// An extend of an interface name that is a group of one list holds that
+/// list's hold flags as the interface's stand-in, the list, has them: the
+/// path is typed as the group's one component, as sealing and the build
+/// make it (ADR 0076 §5). It loaded with a hold flag read off the group,
+/// which the build resolves to the list (CORE-REQUESTS row 32).
+#[test]
+fn an_extend_of_a_group_of_one_through_an_interface_loads() {
+    let doc = load(
+        r#"<conditionalContent name="c"><case condition="true"><group name="x"><list>1 2</list></group></case></conditionalContent><list name="l" extend="$c.x"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(v(&doc, "l", "fixed"), 0.0);
+}
