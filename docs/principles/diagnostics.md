@@ -388,6 +388,26 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<constrainToGrid/>"'
 ```
 
+```yaml case
+name: text or a tag a spreadsheet doesn't use is a warning at the spreadsheet
+doenetML: |
+    <spreadsheet minNumRows="2" minNumColumns="2">hello <cell>a</cell><p>no</p><math>x</math></spreadsheet>
+    <p>end</p>
+expect:
+    shows: "end"
+    diagnostics:
+        - level: warning
+          marks: <spreadsheet minNumRows="2" minNumColumns="2">hello <cell>a</cell><p>no</p><math>x</math></spreadsheet>
+          code: doenet-w0107
+expectedFailures:
+    cells:
+        ref: "#NEW-spreadsheet-unused-child"
+        reason: "no warning, and the text and tags are drawn as cells"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<spreadsheet minNumRows=\"2\" minNumColumns=\"2\">hello'
+```
+
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
 
 **Rule.** The same condition can be reported at different levels, so the level is decided where

@@ -1989,5 +1989,89 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
             ],
         },
+        "reference/cellBlock.mdx#56c7b1ad00": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.cellB2.text is",
+                "after the load: $s.cellC2.text is",
+                "after the load: $s.cellB3.text is",
+                "after the load: $s.cellC4.text is",
+                "after the load: $s.cellA1.text is",
+            ],
+        },
+        "reference/cellBlock.mdx#1a790164ef": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.cellA1.text is",
+                "after the load: $s.cellB3.text is",
+                "after the load: $s.cellD1.text is",
+                "after the load: $s.cellD2.text is",
+                "after the load: $s.cellE3.text is",
+            ],
+        },
+        "reference/spreadsheet.mdx#bacd2446b8": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.numRows is",
+                "after the load: $s.numColumns is",
+            ],
+        },
+        "reference/spreadsheet.mdx#894386426c": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$foods.cellA2"',
+            ],
+        },
+        "reference/spreadsheet.mdx#ebf057d892": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.cellA1.text is",
+                "after the load: $s.cellB1.text is",
+                "after the load: $s.cellC3.text is",
+                "after the load: $s.cellD3.text is",
+                "after the load: $s.cellB3.text is",
+                "after the load: $s.cellB2.text is",
+            ],
+        },
+        "reference/spreadsheet.mdx#e47515b96e": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.numRows is",
+                "after the load: $s.numColumns is",
+            ],
+        },
+        "reference/spreadsheet.mdx#e77ccac659": {
+            ref: "#2970",
+            reason: "a spreadsheet's layout attributes are not properties",
+            fails: [
+                "after the load: $s.rowHeaders is",
+                "after the load: $s.columnHeaders is",
+            ],
+        },
+        "reference/spreadsheet.mdx#60e45601dc": {
+            ref: "#2970",
+            reason: "a spreadsheet's layout attributes are not properties",
+            fails: [
+                "after the load: $s.hiddenRows[1] is",
+                "after the load: $s.hiddenRows[2] is",
+                "after the load: $s.hiddenColumns[1] is",
+                "after the load: $s.hiddenColumns[2] is",
+            ],
+        },
+        "reference/spreadsheet.mdx#e58437bc27": {
+            ref: "#2970",
+            reason: "a spreadsheet's layout attributes are not properties",
+            fails: [
+                "after the load: $s.fixedRowsTop is",
+                "after the load: $s.fixedColumnsLeft is",
+            ],
+        },
     },
 };

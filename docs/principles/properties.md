@@ -253,6 +253,86 @@ steps:
       expect: { shows: "( q, y ) ( q, y ) ( q, y ) [q]" }
 ```
 
+```yaml case
+name: an input bound to a coordinate of a point read from a spreadsheet's cell changes the cell, through a reload too
+principle: SAVING-2.1
+doenetML: |
+    <spreadsheet name="ss"><cell name="coords" prefill="(1, 2)"/></spreadsheet>
+    <graph><point name="P" coords="$(coords.math)"/></graph>
+    <p><mathInput name="x1" bindValueTo="$(P.x1)"/></p>
+expect:
+    shows: "[graph: point] [1]"
+    references:
+        - { ref: $coords.text, value: "(1, 2)" }
+        - { ref: $ss.cellA1.text, value: "(1, 2)" }
+steps:
+    - do: typeMath
+      name: x1
+      value: "3"
+      expect:
+          shows: "[graph: point] [3]"
+          references:
+              - { ref: $coords.text, value: "(3, 2)" }
+              - { ref: $ss.cellA1.text, value: "(3, 2)" }
+    - do: reload
+      expect:
+          shows: "[graph: point] [3]"
+          references:
+              - { ref: $coords.text, value: "(3, 2)" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cell-math-tuple, #3367"
+        reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing; a spreadsheet has no cell properties"
+        fails:
+            - "after the load: shows"
+            - "after the load: $ss.cellA1.text is"
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): $coords.text is"
+            - "after step 1 (typeMath): $ss.cellA1.text is"
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
+            - "after step 2 (reload): shows"
+            - "after step 2 (reload): $coords.text is"
+            - 'after step 2 (reload): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
+```
+
+```yaml case
+name: an input bound to a coordinate of a point read from a spreadsheet's cell holding a math changes the cell
+doenetML: |
+    <cell extend="$ss.cellA1" name="A1"/>
+    <spreadsheet name="ss"><cell name="coords"><math>(1,2)</math></cell></spreadsheet>
+    <graph><point name="P" coords="$(coords.math)"/></graph>
+    <p><mathInput name="x1" bindValueTo="$(P.x1)"/></p>
+expect:
+    shows: "[graph: point] [1]"
+    references:
+        - { ref: $coords.text, value: "(1, 2)" }
+        - { ref: $A1.text, value: "(1, 2)" }
+steps:
+    - do: typeMath
+      name: x1
+      value: "3"
+      expect:
+          shows: "[graph: point] [3]"
+          references:
+              - { ref: $coords.text, value: "(3, 2)" }
+              - { ref: $A1.text, value: "(3, 2)" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cell-math-tuple, #3367"
+        reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing; a spreadsheet has no cell properties"
+        fails:
+            - "after the load: shows"
+            - "after the load: $A1.text is"
+            - 'after the load: unexpected error cells-unknown-prop at "$ss.cellA1"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): $coords.text is"
+            - "after step 1 (typeMath): $A1.text is"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ss.cellA1"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
+```
+
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
 
 **Rule.** Each step after a property reads a property of the value the reference has reached:

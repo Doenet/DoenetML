@@ -14,7 +14,8 @@
  * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
  * one component renders (`renders`: its element's props, described the
  * same way for every core, by `./graphics.ts` in a graph and by
- * `./correctness.ts` outside one), and what a
+ * `./correctness.ts` outside one; a spreadsheet's, by `./spreadsheets.ts`),
+ * and what a
  * reference is, written where the document doesn't have it: each reference
  * check is declared to the core at the load (`references`) and read with
  * `showReference`, its value compared by `./values.ts`. A reload saves the state
@@ -36,6 +37,7 @@ import type {
 } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { shows, showsMatch, showsOf, UnboundDiffers } from "./shows";
+import { isSpreadsheetCheck, spreadsheetFailures } from "./spreadsheets";
 import {
     aKind,
     describe as describeDrawn,
@@ -543,6 +545,18 @@ async function check(
                 continue;
             }
             const idx = resolved.component.componentIdx;
+            // A check of a spreadsheet (`kind: spreadsheet`): what it
+            // draws (`./spreadsheets.ts`).
+            if (isSpreadsheetCheck(want)) {
+                for (const difference of spreadsheetFailures(
+                    flatDast,
+                    idx,
+                    want,
+                )) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
             const element = elementInGraph(flatDast, idx);
             // Outside a graph, how it shows a submission's correctness.
             const outside =

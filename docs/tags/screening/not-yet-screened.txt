@@ -238,7 +238,6 @@ tagSpecific/solveequations.test.ts
 tagSpecific/sort.test.ts
 tagSpecific/sortShuffleOneType.test.ts
 tagSpecific/split.test.ts
-tagSpecific/spreadsheet.test.ts
 tagSpecific/styleDescriptionLocale.test.ts
 tagSpecific/styleOverride.test.ts
 tagSpecific/stylePalette.test.ts

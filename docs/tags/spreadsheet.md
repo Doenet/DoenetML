@@ -1,0 +1,1316 @@
+# `<spreadsheet>`
+
+What a `<spreadsheet>` does, with `<cellBlock>`, the tag that places a block of its cells: the grid
+it draws and its size, its headers, hidden and fixed rows and columns, where each `<cell>` goes
+(loose, in a `<row>`, in a `<column>`, in a `<cellBlock>`, by `rowNum` and `colNum`), what it holds
+and how its cells are reached (`cells`, `cellB3`, `rows`, `columns`, ranges), its formulas
+(`evaluatedCells`), the points in its cells (`pointsInCells`), what a reader types into it, and
+cells copied from one spreadsheet into another. This is a tag spec ([README](README.md)): each
+statement has an id from what it says, `spreadsheet.cell-placement`, and under it the cases that
+check it, run on the JavaScript core and the cells core. A `<cellBlock>` is used only in a
+spreadsheet, so it is stated here, as `spreadsheet.cell-block`.
+
+A spreadsheet's `<cell>`s, `<row>`s and `<column>`s are the tags a `<tabular>` is built from: what a
+cell holds, its `text`, `math` and `number`, and its `prefill` are stated in the tables spec
+(`tabular.cell-values`, `tabular.cell-prefill`), and hold of a cell in a spreadsheet too. Where a
+cell, a row or a column goes is the spreadsheet's own, and is stated here: in a `<tabular>`, `rowNum`
+and `colNum` are ignored (`tabular.row-col-num-ignored`).
+
+What every tag does, a spreadsheet too, is stated by the principles, and checked there; a statement
+here names the principle:
+
+- a child a spreadsheet doesn't use, such as text or a `<p>` loose in it, is a warning at the
+  spreadsheet (DIAGNOSTICS-2.1); a `<cell>` and a `<row>` are used in a spreadsheet without a
+  `<tabular>` around them;
+- a spreadsheet is indexed through `cells`: `$s.cells[1][2]` is a cell, and `$s[1]` names nothing,
+  with a warning (NAMES-1.3);
+- a property with an attribute's name is the attribute's value, written or default
+  (PROPERTIES-2.1): `$s.minNumRows`, `$s.rowHeaders`, `$s.hiddenColumns`;
+- a change written to a cell's `math` or `text`, by an input bound to it, changes what the cell
+  holds, and the spreadsheet with it (PROPERTIES-1.2);
+- `fixed` and `disabled` on a spreadsheet, a row or a cell, or on a container around them, keep the
+  reader from typing into its cells (INHERITANCE-1.1, INHERITANCE-1.4, INHERITANCE-1.5);
+- what a `<repeat>`, a `<group>` or a `<select>` makes in a spreadsheet or a row is cells or rows in
+  their places (PLACEMENT-1.1, PLACEMENT-1.2);
+- `<spreadsheet extend="$s"/>` is the spreadsheet again, its cells shared (REFERENCES-1.9,
+  REFERENCES-2.3), and a reload keeps what the reader typed (SAVING-2.1).
+
+A result reads as the principle cases do: `shows` is what the document shows, which ignores spaces,
+and a reference check is a reference's exact `value`. `shows` doesn't read a spreadsheet's grid:
+`renders` reads what a named spreadsheet draws (`kind: spreadsheet`), its size, the text drawn in
+each cell, its headers, its hidden and fixed rows and columns, its width and height, and which
+cells a reader can type into. The statements are checked both ways: through what is drawn, and
+through the properties that hold it (`$s.numRows`, `$s.cellB3.text`). A cell is reached as a
+`<cell>`, not as a value, so a reference check reads its `text`, `math` or `number`. A reader's
+typing into a cell isn't a step of the case format yet, so what is typed has no cases.
+
+## The grid
+
+### spreadsheet.size: a spreadsheet has at least `minNumRows` rows and `minNumColumns` columns, and grows to hold its cells
+
+**Statement.** A `<spreadsheet>` draws a grid of cells a reader can type into. It has at least
+`minNumRows` rows and `minNumColumns` columns, 4 and 4 by default, and more when a cell is placed
+past them (`spreadsheet.cell-placement`) or a `<column>` lands past them: it has as many rows as
+reach the last row a cell is placed in, and as many columns as reach the last column a cell is
+placed in or a `<column>` lands at, as in a tabular (`tabular.column-placement`: a `<column>` past
+column 1000 lands nowhere). `numRows` and `numColumns` are how many rows and columns it has. They
+follow `minNumRows` and `minNumColumns` as they change.
+
+```yaml case
+name: four rows and four columns by default, or the least written
+doenetML: |
+    <spreadsheet name="s"/>
+    <spreadsheet name="t" minNumRows="2" minNumColumns="6"/>
+    <spreadsheet name="u" minNumRows="0" minNumColumns="0"/>
+expect:
+    references:
+        - { ref: $s.numRows, value: 4 }
+        - { ref: $s.numColumns, value: 4 }
+        - { ref: $t.numRows, value: 2 }
+        - { ref: $t.numColumns, value: 6 }
+        - { ref: $u.numRows, value: 0 }
+        - { ref: $u.numColumns, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has no numRows or numColumns property"
+        fails:
+            - "after the load: $s.numRows is"
+            - "after the load: $s.numColumns is"
+            - "after the load: $t.numRows is"
+            - "after the load: $t.numColumns is"
+            - "after the load: $u.numRows is"
+            - "after the load: $u.numColumns is"
+```
+
+```yaml case
+name: the grid drawn is four rows by four columns by default, or the least written, and grows to hold a cell
+doenetML: |
+    <spreadsheet name="s"/>
+    <spreadsheet name="t" minNumRows="2" minNumColumns="3"/>
+    <spreadsheet name="u" minNumRows="1" minNumColumns="1"><cell rowNum="2" colNum="C">a</cell></spreadsheet>
+expect:
+    renders:
+        s:
+            kind: spreadsheet
+            numRows: 4
+            numColumns: 4
+            rows: [["", "", "", ""], ["", "", "", ""], ["", "", "", ""], ["", "", "", ""]]
+        t: { kind: spreadsheet, numRows: 2, numColumns: 3, rows: [["", "", ""], ["", "", ""]] }
+        u: { kind: spreadsheet, numRows: 2, numColumns: 3, rows: [["", "", ""], ["", "", a]] }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
+        fails:
+            - "after the load: renders s: numRows"
+            - "after the load: renders s: numColumns"
+            - "after the load: renders s: rows"
+            - "after the load: renders t: numRows"
+            - "after the load: renders t: numColumns"
+            - "after the load: renders t: rows"
+            - "after the load: renders u: numRows"
+            - "after the load: renders u: numColumns"
+            - "after the load: renders u: rows"
+```
+
+```yaml case
+name: a cell placed past the least size adds the rows and columns that reach it
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell rowNum="7" colNum="C">a</cell></spreadsheet>
+expect:
+    references:
+        - { ref: $s.numRows, value: 7 }
+        - { ref: $s.numColumns, value: 3 }
+        - { ref: $s.cellC7.text, value: a }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $s.numRows is"
+            - "after the load: $s.numColumns is"
+            - "after the load: $s.cellC7.text is"
+```
+
+```yaml case
+name: a column lands past the least size, with or without cells, and one past column 1000 adds none
+doenetML: |
+    <spreadsheet name="a" minNumColumns="1"><cell>a</cell><column colNum="6"/></spreadsheet>
+    <spreadsheet name="b" minNumColumns="1"><column width="40%"/><column width="60%"/><row><cell>x</cell></row></spreadsheet>
+    <spreadsheet name="c" minNumColumns="2"><column colNum="2000000" width="40%"/><column width="20%"/></spreadsheet>
+expect:
+    references:
+        - { ref: $a.numColumns, value: 6 }
+        - { ref: $b.numColumns, value: 2 }
+        - { ref: $c.numColumns, value: 2 }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $a.numColumns is"
+            - "after the load: $b.numColumns is"
+            - "after the load: $c.numColumns is"
+```
+
+```yaml case
+name: the size follows a least size that changes
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <spreadsheet name="s" minNumRows="$n" minNumColumns="1"/>
+expect:
+    shows: "[2]"
+    references:
+        - { ref: $s.numRows, value: 2 }
+steps:
+    - do: typeMath
+      name: n
+      value: "5"
+      expect:
+          shows: "[5]"
+          references:
+              - { ref: $s.numRows, value: 5 }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has no numRows property"
+        fails:
+            - "after the load: $s.numRows is"
+            - "after step 1 (typeMath): $s.numRows is"
+```
+
+### spreadsheet.layout: headers, hidden rows and columns, and rows and columns that stay in view
+
+**Statement.** A spreadsheet draws a header beside each row, its number from 1, and above each
+column, its letters (`A`, `B`, … `Z`, `AA`, …), unless `rowHeaders` or `columnHeaders` is false;
+both are true by default. `hiddenRows` and `hiddenColumns` are lists of the rows and columns, by
+number from 1, that are not drawn, none by default; the others keep their headers. `fixedRowsTop`
+and `fixedColumnsLeft` are how many rows at the top and columns at the left stay in view as the grid
+scrolls, 0 by default. `width` is how wide it is drawn, the whole line by default, and `height` how
+tall. The cells of a `<row header>` are drawn as headers (`tabular.header`). Each attribute is a
+property with its name (PROPERTIES-2.1).
+
+```yaml case
+name: the defaults
+doenetML: <spreadsheet name="s"/>
+expect:
+    references:
+        - { ref: $s.rowHeaders, value: true }
+        - { ref: $s.columnHeaders, value: true }
+        - { ref: $s.fixedRowsTop, value: 0 }
+        - { ref: $s.fixedColumnsLeft, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet's layout attributes are not properties"
+        fails:
+            - "after the load: $s.rowHeaders is"
+            - "after the load: $s.columnHeaders is"
+            - "after the load: $s.fixedRowsTop is"
+            - "after the load: $s.fixedColumnsLeft is"
+```
+
+```yaml case
+name: the values written
+doenetML: |
+    <spreadsheet name="s" rowHeaders="false" columnHeaders="false" fixedRowsTop="2" fixedColumnsLeft="1"
+      hiddenRows="2 4" hiddenColumns="1"/>
+expect:
+    references:
+        - { ref: $s.rowHeaders, value: false }
+        - { ref: $s.columnHeaders, value: false }
+        - { ref: $s.fixedRowsTop, value: 2 }
+        - { ref: $s.fixedColumnsLeft, value: 1 }
+        - { ref: "$s.hiddenRows[1]", value: 2 }
+        - { ref: "$s.hiddenRows[2]", value: 4 }
+        - { ref: "$s.hiddenColumns[1]", value: 1 }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet's layout attributes are not properties"
+        fails:
+            - "after the load: $s.rowHeaders is"
+            - "after the load: $s.columnHeaders is"
+            - "after the load: $s.fixedRowsTop is"
+            - "after the load: $s.fixedColumnsLeft is"
+            - "after the load: $s.hiddenRows[1] is"
+            - "after the load: $s.hiddenRows[2] is"
+            - "after the load: $s.hiddenColumns[1] is"
+```
+
+```yaml case
+name: the headers drawn, by default numbers and letters, and none when turned off
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="3"/>
+    <spreadsheet name="t" minNumRows="2" minNumColumns="2" rowHeaders="false" columnHeaders="false"/>
+expect:
+    renders:
+        s: { kind: spreadsheet, rowHeaders: ["1", "2"], columnHeaders: [A, B, C] }
+        t: { kind: spreadsheet, rowHeaders: null, columnHeaders: null }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
+        fails:
+            - "after the load: renders s: rowHeaders"
+            - "after the load: renders s: columnHeaders"
+```
+
+```yaml case
+name: hidden rows and columns aren't drawn, and the others keep their headers
+doenetML: |
+    <spreadsheet name="s" minNumRows="3" minNumColumns="3" hiddenRows="2" hiddenColumns="1">
+      <row><cell>a</cell><cell>b</cell><cell>c</cell></row>
+      <row><cell>d</cell><cell>e</cell><cell>f</cell></row>
+      <row><cell>g</cell><cell>h</cell><cell>i</cell></row>
+    </spreadsheet>
+expect:
+    renders:
+        s:
+            kind: spreadsheet
+            numRows: 3
+            numColumns: 3
+            rows: [[b, c], [h, i]]
+            rowHeaders: ["1", "3"]
+            columnHeaders: [B, C]
+            hiddenRows: [2]
+            hiddenColumns: [1]
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
+        fails:
+            - "after the load: renders s: rows"
+            - "after the load: renders s: rowHeaders"
+            - "after the load: renders s: columnHeaders"
+            - "after the load: renders s: hiddenRows"
+            - "after the load: renders s: hiddenColumns"
+```
+
+```yaml case
+name: the rows and columns that stay in view, and the size drawn
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2" fixedRowsTop="1" fixedColumnsLeft="1" width="300px" height="200px"/>
+    <spreadsheet name="t" minNumRows="2" minNumColumns="2"/>
+expect:
+    renders:
+        s: { kind: spreadsheet, fixedRowsTop: 1, fixedColumnsLeft: 1, width: 300px, height: 200px }
+        t: { kind: spreadsheet, fixedRowsTop: 0, fixedColumnsLeft: 0, width: "100%" }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
+        fails:
+            - "after the load: renders s: fixedRowsTop"
+            - "after the load: renders s: fixedColumnsLeft"
+            - "after the load: renders s: width"
+            - "after the load: renders s: height"
+            - "after the load: renders t: width"
+```
+
+```yaml case
+name: the cells of a header row are drawn as headers
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="3">
+      <row header><cell>name</cell><cell>value</cell></row>
+      <row><cell>a</cell><cell>1</cell></row>
+    </spreadsheet>
+expect:
+    renders:
+        s: { kind: spreadsheet, rows: [[name, value, ""], [a, "1", ""]], headerCells: [A1, B1] }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
+        fails:
+            - "after the load: renders s: rows[1]"
+            - "after the load: renders s: rows[2]"
+```
+
+## Where cells go
+
+### spreadsheet.cell-placement: a cell goes where its `rowNum` and `colNum` say, else after the cell before it
+
+**Statement.** A `<cell>` written loose in a spreadsheet is placed at the row its `rowNum` names and
+the column its `colNum` names. Each is a number counted from 1 or letters, in either case (`B` and
+`b` are 2, `AA` is 27). The first cell without them is at row 1, column 1 (`A1`). A cell with
+neither goes in the row of the cell before it, one column to its right. A cell with only `colNum`
+goes in the row of the cell before it, and one with only `rowNum` in the column of the cell before
+it.
+
+```yaml case
+name: cells after the one before, or at their row and column
+doenetML: |
+    <spreadsheet name="s">
+      <cell>first</cell>
+      <cell>second</cell>
+      <cell colNum="C" rowNum="3">hello</cell>
+      <cell>bye</cell>
+      <cell colNum="B">before</cell>
+      <cell rowNum="2">above</cell>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $s.cellA1.text, value: first }
+        - { ref: $s.cellB1.text, value: second }
+        - { ref: $s.cellC3.text, value: hello }
+        - { ref: $s.cellD3.text, value: bye }
+        - { ref: $s.cellB3.text, value: before }
+        - { ref: $s.cellB2.text, value: above }
+        - { ref: $s.cellA2.text, value: "" }
+        - { ref: $s.numRows, value: 4 }
+        - { ref: $s.numColumns, value: 4 }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $s.cellA1.text is"
+            - "after the load: $s.cellB1.text is"
+            - "after the load: $s.cellC3.text is"
+            - "after the load: $s.cellD3.text is"
+            - "after the load: $s.cellB3.text is"
+            - "after the load: $s.cellB2.text is"
+            - "after the load: $s.cellA2.text is"
+            - "after the load: $s.numRows is"
+            - "after the load: $s.numColumns is"
+```
+
+```yaml case
+name: the cells drawn where they are placed
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1">
+      <cell>first</cell>
+      <cell colNum="C" rowNum="3">hello</cell>
+      <cell>bye</cell>
+      <cell colNum="b">before</cell>
+      <cell rowNum="2">above</cell>
+    </spreadsheet>
+expect:
+    renders:
+        s:
+            kind: spreadsheet
+            rows: [[first, "", "", ""], ["", above, "", ""], ["", before, hello, bye]]
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
+        fails:
+            - "after the load: renders s: rows"
+```
+
+```yaml case
+name: a row or column by letters, in either case
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1"><cell rowNum="b" colNum="aa">x</cell></spreadsheet>
+expect:
+    references:
+        - { ref: $s.numRows, value: 2 }
+        - { ref: $s.numColumns, value: 27 }
+        - { ref: $s.cellAA2.text, value: x }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $s.numRows is"
+            - "after the load: $s.numColumns is"
+            - "after the load: $s.cellAA2.text is"
+```
+
+### spreadsheet.place-number: a `rowNum` or `colNum` that isn't whole is rounded; one below 1 is an error
+
+**Statement.** A cell's, a row's, a column's or a cell block's `rowNum` or `colNum` written as a
+number that isn't whole is rounded to the nearest whole number, a half up, as a `<column>`'s
+`colNum` in a tabular is (`tabular.column-placement`, NAMES-1.3): `1.6` and `1.5` are 2, `0.6` is 1.
+One that is below 1 once rounded is an error at the attribute (DIAGNOSTICS-2.8), and the tag is
+placed as if the attribute weren't written.
+
+```yaml case
+name: a rowNum or colNum that isn't whole is rounded, a half up, and the next cell follows it
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="3">
+      <cell rowNum="1.5" colNum="1">h</cell><cell>next</cell><cell rowNum="1" colNum="2.6">c</cell><cell rowNum="0.6" colNum="1">a</cell>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $s.cellA2.text, value: h }
+        - { ref: $s.cellB2.text, value: next }
+        - { ref: $s.cellC1.text, value: c }
+        - { ref: $s.cellA1.text, value: a }
+        - { ref: $s.numRows, value: 2 }
+expectedFailures:
+    js:
+        ref: "#NEW-spreadsheet-place-number"
+        reason: "a rowNum or colNum that isn't whole places the cell nowhere, and the cell after it"
+        fails:
+            - "after the load: $s.cellA2.text is"
+            - "after the load: $s.cellB2.text is"
+            - "after the load: $s.cellC1.text is"
+            - "after the load: $s.cellA1.text is"
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet's cells are not placed, and it has no cell properties"
+        fails:
+            - "after the load: $s.cellA2.text is"
+            - "after the load: $s.cellB2.text is"
+            - "after the load: $s.cellC1.text is"
+            - "after the load: $s.cellA1.text is"
+            - "after the load: $s.numRows is"
+```
+
+```yaml case
+name: a rowNum or colNum below 1 is an error at it, and the cell is placed without it
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2">
+      <cell>a</cell><cell rowNum="0" colNum="2">b</cell><cell rowNum="2" colNum="-1">c</cell>
+    </spreadsheet>
+expect:
+    diagnostics:
+        - { level: error, marks: rowNum="0" }
+        - { level: error, marks: colNum="-1" }
+    references:
+        - { ref: $s.cellA1.text, value: a }
+        - { ref: $s.cellB1.text, value: b }
+        - { ref: $s.cellB2.text, value: c }
+expectedFailures:
+    js:
+        ref: "#NEW-spreadsheet-place-number"
+        reason: "no diagnostic, and a rowNum or colNum below 1 places the cell nowhere"
+        fails:
+            - "after the load: $s.cellB1.text is"
+            - "after the load: $s.cellB2.text is"
+            - 'after the load: no error at "rowNum=\"0\""'
+            - 'after the load: no error at "colNum=\"-1\""'
+    cells:
+        ref: "#3367"
+        reason: "no diagnostic, and a spreadsheet has no cell properties"
+        fails:
+            - "after the load: $s.cellA1.text is"
+            - "after the load: $s.cellB1.text is"
+            - "after the load: $s.cellB2.text is"
+            - 'after the load: no error at "rowNum=\"0\""'
+            - 'after the load: no error at "colNum=\"-1\""'
+```
+
+### spreadsheet.rows-and-columns: a `<row>` places its cells along one row, and a `<column>` down one column
+
+**Statement.** A `<row>` in a spreadsheet places its cells in the row its `rowNum` names, or, without
+one, in the row after the `<row>` before it, the first row when it is the first. Its cells go from
+column 1, each in the column after the one before it, or in the column its `colNum` names. A cell
+written after a `<row>` goes in the next row, from column 1. A `<column>` places its cells the same
+way down one column: it lands as in a tabular (`tabular.column-placement`), at its `colNum` or one
+column past the `<column>` before it, and its cells go from row 1, each in the row after the one
+before it, or in the row its `rowNum` names; two `<column>`s at one column both place their cells
+there. A cell written after a `<column>` goes in the next column, at row 1.
+
+```yaml case
+name: rows place their cells along a row, and a loose cell after them starts the next row
+doenetML: |
+    <spreadsheet name="s">
+      <row><cell>A1</cell><cell>B1</cell><cell colNum="D">D1</cell></row>
+      <row><cell colNum="2">B2</cell><cell>C2</cell></row>
+      <row rowNum="5"><cell>A5</cell><cell colNum="F">F5</cell></row>
+      <row><cell colNum="3">C6</cell><cell>D6</cell></row>
+      <cell>A7</cell>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $s.numRows, value: 7 }
+        - { ref: $s.numColumns, value: 6 }
+        - { ref: $s.cellA1.text, value: A1 }
+        - { ref: $s.cellB1.text, value: B1 }
+        - { ref: $s.cellD1.text, value: D1 }
+        - { ref: $s.cellB2.text, value: B2 }
+        - { ref: $s.cellC2.text, value: C2 }
+        - { ref: $s.cellA5.text, value: A5 }
+        - { ref: $s.cellF5.text, value: F5 }
+        - { ref: $s.cellC6.text, value: C6 }
+        - { ref: $s.cellD6.text, value: D6 }
+        - { ref: $s.cellA7.text, value: A7 }
+        - { ref: $s.cellC1.text, value: "" }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $s.numRows is"
+            - "after the load: $s.numColumns is"
+            - "after the load: $s.cellA1.text is"
+            - "after the load: $s.cellB1.text is"
+            - "after the load: $s.cellD1.text is"
+            - "after the load: $s.cellB2.text is"
+            - "after the load: $s.cellC2.text is"
+            - "after the load: $s.cellA5.text is"
+            - "after the load: $s.cellF5.text is"
+            - "after the load: $s.cellC6.text is"
+            - "after the load: $s.cellD6.text is"
+            - "after the load: $s.cellA7.text is"
+            - "after the load: $s.cellC1.text is"
+```
+
+```yaml case
+name: columns place their cells down a column, and a loose cell after them starts the next column
+doenetML: |
+    <spreadsheet name="s">
+      <column><cell>A1</cell><cell>A2</cell><cell rowNum="D">A4</cell></column>
+      <column><cell rowNum="2">B2</cell><cell>B3</cell></column>
+      <column colNum="5"><cell>E1</cell><cell rowNum="F">E6</cell></column>
+      <column><cell rowNum="3">F3</cell><cell>F4</cell></column>
+      <cell>G1</cell>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $s.numRows, value: 6 }
+        - { ref: $s.numColumns, value: 7 }
+        - { ref: $s.cellA1.text, value: A1 }
+        - { ref: $s.cellA2.text, value: A2 }
+        - { ref: $s.cellA4.text, value: A4 }
+        - { ref: $s.cellB2.text, value: B2 }
+        - { ref: $s.cellB3.text, value: B3 }
+        - { ref: $s.cellE1.text, value: E1 }
+        - { ref: $s.cellE6.text, value: E6 }
+        - { ref: $s.cellF3.text, value: F3 }
+        - { ref: $s.cellF4.text, value: F4 }
+        - { ref: $s.cellG1.text, value: G1 }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $s.numRows is"
+            - "after the load: $s.numColumns is"
+            - "after the load: $s.cellA1.text is"
+            - "after the load: $s.cellA2.text is"
+            - "after the load: $s.cellA4.text is"
+            - "after the load: $s.cellB2.text is"
+            - "after the load: $s.cellB3.text is"
+            - "after the load: $s.cellE1.text is"
+            - "after the load: $s.cellE6.text is"
+            - "after the load: $s.cellF3.text is"
+            - "after the load: $s.cellF4.text is"
+            - "after the load: $s.cellG1.text is"
+```
+
+```yaml case
+name: a column without a colNum lands one past the column before it, a placeholder too, and two at one column both place their cells
+doenetML: |
+    <spreadsheet name="s" minNumColumns="2">
+      <column width="10%"/>
+      <column colNum="3"><cell>p</cell></column>
+      <column><cell>q</cell></column>
+      <column colNum="C"><cell rowNum="2">r</cell></column>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $s.cellC2.text, value: r }
+        - { ref: $s.cellC1.text, value: p }
+        - { ref: $s.cellD1.text, value: q }
+        - { ref: $s.cellA1.text, value: "" }
+        - { ref: $s.numColumns, value: 4 }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $s.cellC2.text is"
+            - "after the load: $s.cellC1.text is"
+            - "after the load: $s.cellD1.text is"
+            - "after the load: $s.cellA1.text is"
+            - "after the load: $s.numColumns is"
+```
+
+```yaml case
+name: cells a repeat makes in a row are placed one after the other
+principle: PLACEMENT-1.1
+doenetML: |
+    <setup><sequence name="q" from="1" to="2"/></setup>
+    <spreadsheet name="s" minNumRows="3" minNumColumns="3">
+      <row><repeat for="$q" valueName="v"><cell>h$v</cell></repeat></row>
+      <row><repeat for="$q" valueName="v"><cell>$v</cell></repeat><cell>z</cell></row>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $s.cellA1.text, value: h1 }
+        - { ref: $s.cellB1.text, value: h2 }
+        - { ref: $s.cellC1.text, value: "" }
+        - { ref: $s.cellB2.text, value: "2" }
+        - { ref: $s.cellC2.text, value: z }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $s.cellA1.text is"
+            - "after the load: $s.cellB1.text is"
+            - "after the load: $s.cellC1.text is"
+            - "after the load: $s.cellB2.text is"
+            - "after the load: $s.cellC2.text is"
+```
+
+### spreadsheet.cell-block: a `<cellBlock>` places its cells, rows and columns from its own corner
+
+**Statement.** A `<cellBlock>` in a spreadsheet holds cells, rows, columns and other cell blocks,
+placed as they would be in a spreadsheet of their own whose first row and column are the block's
+corner: a `rowNum` or `colNum` inside the block counts from that corner, so `rowNum="2"` in a block
+at row 3 is row 4. The block's corner is placed as a loose cell is (`spreadsheet.cell-placement`):
+at its `rowNum` and `colNum`, the row or column it leaves out from the cell or block before it, and
+with neither, one column past the last column the block before it reaches, or the cell before it.
+A cell written after a block goes in the block's first row, one column past the last column the
+block reaches.
+
+```yaml case
+name: blocks place their cells from their corners, and what follows a block goes beside it
+doenetML: |
+    <spreadsheet name="s">
+      <cellBlock rowNum="2" colNum="3">
+        <row rowNum="2"><cell>C3</cell><cell>D3</cell></row>
+        <column colNum="3"><cell>E2</cell><cell>E3</cell></column>
+      </cellBlock>
+      <cell>F2</cell>
+      <cellBlock><cell>G2</cell><cell rowNum="3">G4</cell></cellBlock>
+      <cellBlock rowNum="5"><cell>G5</cell><cell>H5</cell></cellBlock>
+      <cellBlock colNum="A"><cell>A5</cell><cell rowNum="2" colNum="2">B6</cell></cellBlock>
+      <cell>C5</cell>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $s.numRows, value: 6 }
+        - { ref: $s.numColumns, value: 8 }
+        - { ref: $s.cellC3.text, value: C3 }
+        - { ref: $s.cellD3.text, value: D3 }
+        - { ref: $s.cellE2.text, value: E2 }
+        - { ref: $s.cellE3.text, value: E3 }
+        - { ref: $s.cellF2.text, value: F2 }
+        - { ref: $s.cellG2.text, value: G2 }
+        - { ref: $s.cellG4.text, value: G4 }
+        - { ref: $s.cellG5.text, value: G5 }
+        - { ref: $s.cellH5.text, value: H5 }
+        - { ref: $s.cellA5.text, value: A5 }
+        - { ref: $s.cellB6.text, value: B6 }
+        - { ref: $s.cellC5.text, value: C5 }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $s.numRows is"
+            - "after the load: $s.numColumns is"
+            - "after the load: $s.cellC3.text is"
+            - "after the load: $s.cellD3.text is"
+            - "after the load: $s.cellE2.text is"
+            - "after the load: $s.cellE3.text is"
+            - "after the load: $s.cellF2.text is"
+            - "after the load: $s.cellG2.text is"
+            - "after the load: $s.cellG4.text is"
+            - "after the load: $s.cellG5.text is"
+            - "after the load: $s.cellH5.text is"
+            - "after the load: $s.cellA5.text is"
+            - "after the load: $s.cellB6.text is"
+            - "after the load: $s.cellC5.text is"
+```
+
+```yaml case
+name: a block, its rows and columns drawn from its corner
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1">
+      <cellBlock rowNum="2" colNum="B">
+        <row><cell>x</cell><cell>y</cell></row>
+        <column colNum="3"><cell rowNum="2">z</cell></column>
+      </cellBlock>
+      <cell>w</cell>
+    </spreadsheet>
+expect:
+    renders:
+        s:
+            kind: spreadsheet
+            rows: [["", "", "", "", ""], ["", x, y, "", w], ["", "", "", z, ""]]
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
+        fails:
+            - "after the load: renders s: rows"
+```
+
+## What it holds
+
+### spreadsheet.cells: `cells` are its cells row by row, reached by address, by index, by row, by column or by range
+
+**Statement.** A spreadsheet's `cells` are its cells, row by row, every row as long as the grid is
+wide: the `<cell>` placed there, or, at a place no cell fills, an empty cell, whose text is the empty
+text. Each is a cell, with its `text`, `math` and `number` (`tabular.cell-values`), and is read as
+one of them where a value is read: `<text>$s.cellA1</text>` reads its text, `<math>$s.cellA1+1</math>`
+its math, `<number>$s.cellA1+1</number>` its number. A cell is reached by its address,
+`$s.cellB3` (column letters, in either case, then row number), or by index, `$s.cells[3][2]` (row,
+then column). `rows` are the same cells, `$s.rows[3]` the third row; `columns` are the cells column
+by column, `$s.columns[2][3]` the third cell of the second column. A row is also reached as
+`$s.row3` or `$s.rowC`, a column as `$s.column2` or `$s.columnB`, each indexed by the place in it
+(`$s.row3[2]`), and a block as `$s.rangeB2C3`, from one corner to the other, in either order. Each
+follows what its cells hold.
+
+```yaml case
+name: a cell by address, by index, by row and by column
+doenetML: |
+    <spreadsheet name="s" minNumRows="3" minNumColumns="3">
+      <row><cell>A</cell><cell>B</cell><cell>C</cell></row>
+      <row><cell>D</cell><cell>E</cell><cell>F</cell></row>
+      <row><cell>G</cell><cell>H</cell></row>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $s.cellC2.text, value: F }
+        - { ref: $s.cellb2.text, value: E }
+        - { ref: "$s.cells[2][3].text", value: F }
+        - { ref: "$s.rows[2][3].text", value: F }
+        - { ref: "$s.columns[2][3].text", value: H }
+        - { ref: "$s.row2[3].text", value: F }
+        - { ref: "$s.rowB[3].text", value: F }
+        - { ref: "$s.column2[3].text", value: H }
+        - { ref: "$s.columnC[1].text", value: C }
+        - { ref: $s.cellC3.text, value: "" }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $s.cellC2.text is"
+            - "after the load: $s.cellb2.text is"
+            - "after the load: $s.cells[2][3].text is"
+            - "after the load: $s.rows[2][3].text is"
+            - "after the load: $s.columns[2][3].text is"
+            - "after the load: $s.row2[3].text is"
+            - "after the load: $s.rowB[3].text is"
+            - "after the load: $s.column2[3].text is"
+            - "after the load: $s.columnC[1].text is"
+            - "after the load: $s.cellC3.text is"
+```
+
+```yaml case
+name: a cell where a value is read is read as its text, math or number
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>7</cell><cell>x</cell></spreadsheet>
+    <p><text>$s.cellA1 B</text> <math simplify>$s.cellA1+1</math> <number>$s.cellA1+1</number> <math>$s.cellB1^2</math></p>
+expect:
+    shows: "7 B 8 8 x^{2}"
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellB1"'
+```
+
+### spreadsheet.evaluated-cells: a cell whose text starts with `=` is a formula, and `evaluatedCells` holds its result
+
+**Statement.** A cell whose text starts with `=` holds a formula, written as in a spreadsheet
+program: addresses (`A1`), ranges (`A1:B2`), arithmetic and the usual spreadsheet functions
+(`SUM`). The spreadsheet draws a formula's result in its place. `evaluatedCells` are the cells with
+each formula replaced by its result, a number for a number, and every other cell as it is; a
+formula that can't be computed gives its error, as text: `#DIV/0!` for a division by zero,
+`#VALUE!` for arithmetic on a word, `#NAME?` for a function that doesn't exist, `#ERROR!` for a
+formula that can't be read. `evaluatedCells` is reached as `cells` is, each name with `evaluated`
+before it: `$s.evaluatedCellC1`, `$s.evaluatedCells[1][3]`, `evaluatedRows`, `evaluatedColumns`,
+`$s.evaluatedRow1`, `$s.evaluatedColumnC`, `$s.evaluatedRangeA1B2`. Its entries are cells: a result's
+`text` is the result written as text. `cells` keep the formula as written.
+
+```yaml case
+name: formulas, their errors, and the cells that aren't formulas
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1">
+      <row><cell>2</cell><cell>3</cell><cell>= A1 + B1</cell><cell>=A1/0</cell><cell>=SUM(A1:B1)</cell><cell>x</cell><cell>=A1*F1</cell><cell>=FOO(1)</cell><cell>=A1+</cell></row>
+    </spreadsheet>
+    <p><number>$s.evaluatedCellC1</number> <text>$s.evaluatedCellD1</text> <number>$s.evaluatedCells[1][5]</number> <text>$s.evaluatedCellF1</text> <text>$s.evaluatedCellG1</text> <text>$s.evaluatedCellH1</text> <text>$s.evaluatedCellI1</text> <text>$s.evaluatedCellA1</text></p>
+expect:
+    shows: "5 #DIV/0! 5 x #VALUE! #NAME? #ERROR! 2"
+    references:
+        - { ref: $s.cellC1.text, value: "= A1 + B1" }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet has no evaluatedCells: cells-unknown-prop"
+        fails:
+            - "after the load: shows"
+            - "after the load: $s.cellC1.text is"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellC1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellD1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCells[1][5]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellF1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellG1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellH1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellI1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellA1"'
+```
+
+```yaml case
+name: a formula is drawn as its result
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="3">
+      <row><cell>2</cell><cell>3</cell><cell>= A1 + B1</cell></row>
+      <row><cell>=A1/0</cell><cell>=SUM(A1:C1)</cell><cell>x</cell></row>
+    </spreadsheet>
+expect:
+    renders:
+        s: { kind: spreadsheet, rows: [["2", "3", "5"], ["#DIV/0!", "10", x]] }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet is drawn as a plain table of its cells, formulas as written"
+        fails:
+            - "after the load: renders s: rows[1][3]"
+            - "after the load: renders s: rows[2][1]"
+            - "after the load: renders s: rows[2][2]"
+```
+
+```yaml case
+name: a result's text is the result written as text
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1"><cell>2</cell><cell>=A1*3</cell></spreadsheet>
+expect:
+    references:
+        - { ref: $s.evaluatedCellB1.text, value: "6" }
+        - { ref: $s.evaluatedCellB1.number, value: 6 }
+expectedFailures:
+    js:
+        ref: "#1295"
+        reason: "a result's text is a number, so its number is NaN"
+        fails:
+            - "after the load: $s.evaluatedCellB1.number is"
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $s.evaluatedCellB1.text is"
+            - "after the load: $s.evaluatedCellB1.number is"
+```
+
+### spreadsheet.points-in-cells: `pointsInCells` reads each cell as a point
+
+**Statement.** `pointsInCells` are the spreadsheet's cells, each read as a point: a cell whose text
+reads as coordinates, `(1,2)`, is that point, and any other a point with no coordinates (`＿`). It is
+reached as `cells` is, each name with `pointsIn` before it: `$s.pointsInCellA1`,
+`$s.pointsInCells[2][1]`, `pointsInRows`, `pointsInColumns`, `$s.pointsInColumn1`. A point in a
+cell may be drawn in a graph.
+
+```yaml case
+name: the cells read as points
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1">
+      <row><cell>(1,2)</cell><cell>3</cell></row>
+      <row><cell>(3,4)</cell></row>
+    </spreadsheet>
+    <graph>$s.pointsInCellA1</graph>
+expect:
+    shows: "[graph: point]"
+    references:
+        - { ref: $s.pointsInCellA1, value: "(1,2)" }
+        - { ref: "$s.pointsInCells[2][1]", value: "(3,4)" }
+        - { ref: "$s.pointsInRows[1][1]", value: "(1,2)" }
+        - { ref: "$s.pointsInColumns[1][2]", value: "(3,4)" }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet has no pointsInCells: cells-unknown-prop, and the graph draws a number"
+        fails:
+            - "after the load: shows"
+            - "after the load: $s.pointsInCellA1 is"
+            - "after the load: $s.pointsInCells[2][1] is"
+            - "after the load: $s.pointsInRows[1][1] is"
+            - "after the load: $s.pointsInColumns[1][2] is"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.pointsInCellA1"'
+```
+
+### spreadsheet.prefill-reference: a cell's `prefill` may be a reference, and the cell holds its text
+
+**Statement.** A cell's `prefill` (`tabular.cell-prefill`) may be written as a reference, to a
+text, a number, a boolean or a math: an empty cell holds the text of what it references, and follows
+it as it changes until the reader types into the cell. What the reader types doesn't change what the
+prefill references.
+
+```yaml case
+name: a prefill from a text, a number and a boolean
+doenetML: |
+    <text name="t1">hello</text> <number name="n1">5</number> <boolean name="b1">true</boolean>
+    <spreadsheet name="s" minNumRows="2" minNumColumns="3">
+      <row><cell prefill="$t1"/><cell prefill="$n1"/><cell prefill="$b1"/></row>
+    </spreadsheet>
+expect:
+    shows: "hello 5 true"
+    references:
+        - { ref: $s.cellA1.text, value: hello }
+        - { ref: $s.cellB1.text, value: "5" }
+        - { ref: $s.cellC1.text, value: "true" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cell-prefill-reference"
+        reason: "a reference in a cell's prefill is refused (cells-banned), and a spreadsheet has no cell properties"
+        fails:
+            - "after the load: shows"
+            - "after the load: $s.cellA1.text is"
+            - "after the load: $s.cellB1.text is"
+            - "after the load: $s.cellC1.text is"
+            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$t1\"/>"'
+            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$n1\"/>"'
+            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$b1\"/>"'
+```
+
+## What the reader types
+
+### spreadsheet.reader-edits: a reader types into any cell, and what they type is the cell's text
+
+**Statement.** A reader can type into any cell of a spreadsheet that isn't fixed or disabled
+(INHERITANCE-1.1, INHERITANCE-1.4): a cell written in it, or a place no cell fills, past the cells
+written too. What they type is the cell's text, so `cells`, `evaluatedCells`, `pointsInCells` and
+every reference to the cell follow it (`$s.cellB3`, `<cell extend="$s.cellB3"/>`), and so does the
+`<cell>` written at that place, with its references and extends (PROPERTIES-1.2, REFERENCES-1.4); a
+formula typed is computed. Clearing a cell leaves the empty text. A cell copied into another
+spreadsheet is the same cell, so typing into either changes both. What the reader typed is saved
+and restored (SAVING-2.1). A grid a reader can type into is drawn as one; a fixed cell, and a cell of a fixed row, is drawn
+as one they can't type into, and a fixed or disabled spreadsheet as a grid they can't type into
+at all. A cell of a header row can still be typed into.
+
+```yaml case
+name: fixed cells, a fixed row's cells, and a fixed or disabled spreadsheet can't be typed into
+principle: [INHERITANCE-1.1, INHERITANCE-1.4]
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2">
+      <row header><cell fixed>locked</cell><cell>open</cell></row>
+      <row fixed><cell>held</cell></row>
+    </spreadsheet>
+    <spreadsheet name="f" fixed minNumRows="1" minNumColumns="1"/>
+    <spreadsheet name="d" disabled minNumRows="1" minNumColumns="1"/>
+    <section fixed><spreadsheet name="i" minNumRows="1" minNumColumns="1"/></section>
+expect:
+    renders:
+        s: { kind: spreadsheet, editable: true, fixedCells: [A1, A2], headerCells: [A1, B1] }
+        f: { kind: spreadsheet, editable: false }
+        d: { kind: spreadsheet, editable: false }
+        i: { kind: spreadsheet, editable: false }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
+        fails:
+            - "after the load: renders s: editable"
+            - "after the load: renders s: fixedCells"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<spreadsheet name=\"d\" disabled minNumRows=\"1\" minNumColumns=\"1\"/>"'
+```
+
+## Copies
+
+### spreadsheet.extend: `<spreadsheet extend="$s"/>` is the same spreadsheet
+
+**Statement.** `<spreadsheet extend="$s"/>` is the spreadsheet again: the same cells in the same
+places, shared, so what is typed into either is in both (REFERENCES-1.9, REFERENCES-2.3). Its size
+and its layout attributes are the source's, unless written on the extend (REFERENCES-1.5).
+
+```yaml case
+name: an extend has the same cells, made by a repeat too
+doenetML: |
+    <setup><sequence name="q" from="1" to="2"/></setup>
+    <spreadsheet name="s" minNumRows="2" minNumColumns="3">
+      <row><cell>a</cell><repeat for="$q" valueName="v"><cell>$v</cell></repeat></row>
+      <cell rowNum="2">b</cell>
+    </spreadsheet>
+    <spreadsheet name="t" extend="$s"/>
+expect:
+    references:
+        - { ref: $t.cellA1.text, value: a }
+        - { ref: $t.cellC1.text, value: "2" }
+        - { ref: $t.cellA2.text, value: b }
+        - { ref: $t.numRows, value: 2 }
+        - { ref: $t.numColumns, value: 3 }
+expectedFailures:
+    cells:
+        ref: "#3868, #3367"
+        reason: "an extend of a spreadsheet holding a repeat is refused, and a spreadsheet has no cell properties"
+        fails:
+            - "after the load: $t.cellA1.text is"
+            - "after the load: $t.cellC1.text is"
+            - "after the load: $t.cellA2.text is"
+            - "after the load: $t.numRows is"
+            - "after the load: $t.numColumns is"
+            - 'after the load: unexpected error cells-uncopyable-type at "<spreadsheet name=\"t\" extend=\"$s\"/>"'
+```
+
+### spreadsheet.copied-cells: cells, rows, columns and ranges copied into a spreadsheet are placed there, and stay linked
+
+**Statement.** A reference to cells of a spreadsheet, written in another spreadsheet, places them
+there: `$s.row2` as a `<row>`, `$s.columnB` as a `<column>`, and `$s.rangeC3D4` or `$s.cells` as a
+`<cellBlock>`, each where such a tag written there would go (`spreadsheet.rows-and-columns`,
+`spreadsheet.cell-block`). A copied cell keeps its place in what is copied, not the `rowNum` or
+`colNum` it was written with. An extend placed by its own attributes, `<row extend="$s.row2"
+rowNum="3"/>`, `<column extend="$s.column3" colNum="5"/>`, `<cellBlock extend="$s.rangeD2C1"
+rowNum="3" colNum="1"/>`, goes where they say. A `<cell extend="$c"/>` is the cell again, with the
+`rowNum` and `colNum` of the cell it extends unless it writes its own (REFERENCES-1.5). Copied cells
+stay linked to their sources (`spreadsheet.reader-edits`), and an index from a value that changes
+follows it (`<cell extend="$s.row1[$n]"/>`).
+
+```yaml case
+name: ranges, rows and columns copied into a spreadsheet
+doenetML: |
+    <spreadsheet name="s">
+      <row><cell>A1</cell><cell>B1</cell><cell>C1</cell><cell>D1</cell></row>
+      <row><cell>A2</cell><cell>B2</cell><cell>C2</cell><cell>D2</cell></row>
+      <row><cell>A3</cell><cell>B3</cell><cell>C3</cell><cell>D3</cell></row>
+      <row><cell>A4</cell><cell>B4</cell><cell>C4</cell><cell>D4</cell></row>
+    </spreadsheet>
+    <spreadsheet name="t">
+      $s.rangeC3D4
+      $s.rangeA1B4
+      <cellBlock rowNum="3" colNum="1" extend="$s.rangeD2C1"/>
+    </spreadsheet>
+    <spreadsheet name="u">
+      <row extend="$s.row2" rowNum="3"/>
+      <column extend="$s.column3" colNum="5"/>
+      $s.rowA
+      $s.columnB
+    </spreadsheet>
+    <spreadsheet name="v"><cellBlock extend="$s.cells" rowNum="3" colNum="2"/></spreadsheet>
+expect:
+    references:
+        - { ref: $t.numRows, value: 4 }
+        - { ref: $t.numColumns, value: 4 }
+        - { ref: $t.cellA1.text, value: C3 }
+        - { ref: $t.cellB2.text, value: D4 }
+        - { ref: $t.cellC1.text, value: A1 }
+        - { ref: $t.cellD4.text, value: B4 }
+        - { ref: $t.cellA3.text, value: C1 }
+        - { ref: $t.cellB4.text, value: D2 }
+        - { ref: $u.numColumns, value: 6 }
+        - { ref: $u.cellA3.text, value: A2 }
+        - { ref: $u.cellA4.text, value: A1 }
+        - { ref: $u.cellE2.text, value: C2 }
+        - { ref: $u.cellF4.text, value: B4 }
+        - { ref: $u.cellA1.text, value: "" }
+        - { ref: $v.numRows, value: 6 }
+        - { ref: $v.cellB3.text, value: A1 }
+        - { ref: $v.cellE6.text, value: D4 }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $t.numRows is"
+            - "after the load: $t.numColumns is"
+            - "after the load: $t.cellA1.text is"
+            - "after the load: $t.cellB2.text is"
+            - "after the load: $t.cellC1.text is"
+            - "after the load: $t.cellD4.text is"
+            - "after the load: $t.cellA3.text is"
+            - "after the load: $t.cellB4.text is"
+            - "after the load: $u.numColumns is"
+            - "after the load: $u.cellA3.text is"
+            - "after the load: $u.cellA4.text is"
+            - "after the load: $u.cellE2.text is"
+            - "after the load: $u.cellF4.text is"
+            - "after the load: $u.cellA1.text is"
+            - "after the load: $v.numRows is"
+            - "after the load: $v.cellB3.text is"
+            - "after the load: $v.cellE6.text is"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeC3D4"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeA1B4"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeD2C1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.row2"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.column3"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.rowA"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.columnB"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cells"'
+```
+
+```yaml case
+name: copied cells keep their place in the range, not the rowNum or colNum they were written with
+doenetML: |
+    <spreadsheet name="s"><cell colNum="5">alpha</cell><cell>beta</cell><cell rowNum="2">gamma</cell></spreadsheet>
+    <spreadsheet name="t">
+      $s.rangeE1F2
+      <cellBlock extend="$s.rangeE1F2" colNum="4"/>
+      <cellBlock extend="$s.rangeE1F2" rowNum="3"/>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $t.cellA1.text, value: alpha }
+        - { ref: $t.cellB1.text, value: beta }
+        - { ref: $t.cellB2.text, value: gamma }
+        - { ref: $t.cellA2.text, value: "" }
+        - { ref: $t.cellD1.text, value: alpha }
+        - { ref: $t.cellE2.text, value: gamma }
+        - { ref: $t.cellD3.text, value: alpha }
+        - { ref: $t.cellE4.text, value: gamma }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $t.cellA1.text is"
+            - "after the load: $t.cellB1.text is"
+            - "after the load: $t.cellB2.text is"
+            - "after the load: $t.cellA2.text is"
+            - "after the load: $t.cellD1.text is"
+            - "after the load: $t.cellE2.text is"
+            - "after the load: $t.cellD3.text is"
+            - "after the load: $t.cellE4.text is"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeE1F2"'
+```
+
+```yaml case
+name: an extend of a cell takes its source's place unless it writes its own
+doenetML: |
+    <spreadsheet name="s"><cell name="c1">first</cell><cell name="c2" colNum="C" rowNum="3">hello</cell></spreadsheet>
+    <spreadsheet name="t">
+      <cell extend="$c2"/>
+      <cell colNum="2" rowNum="4" extend="$c1"/>
+      <cell extend="$s.cellA1" rowNum="2"/>
+    </spreadsheet>
+    <cell extend="$s.cellC3" name="out"/>
+expect:
+    references:
+        - { ref: $t.cellC3.text, value: hello }
+        - { ref: $t.cellB4.text, value: first }
+        - { ref: $t.cellB2.text, value: first }
+        - { ref: $t.cellA1.text, value: "" }
+        - { ref: $out.text, value: hello }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: $t.cellC3.text is"
+            - "after the load: $t.cellB4.text is"
+            - "after the load: $t.cellB2.text is"
+            - "after the load: $t.cellA1.text is"
+            - "after the load: $out.text is"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellC3"'
+```
+
+```yaml case
+name: a cell copied by an index from an input follows the input, and is missing while the index is past the end
+principle: REFERENCES-1.1
+doenetML: |
+    <spreadsheet name="s" minNumRows="3" minNumColumns="3">
+      <row><cell>A</cell><cell>B</cell><cell>C</cell></row>
+      <row><cell>D</cell><cell>E</cell><cell>F</cell></row>
+      <row><cell>G</cell><cell>H</cell><cell>I</cell></row>
+    </spreadsheet>
+    <mathInput name="n" prefill="1"/>
+    <spreadsheet name="r" minNumRows="0" minNumColumns="0"><cell extend="$s.row1[$n]"/><cell extend="$s.rows[1][$n]"/><cell extend="$s.cells[$n][2]"/><cell extend="$s.columns[2][$n]"/><cell extend="$s.column2[$n]"/></spreadsheet>
+    <spreadsheet name="w" minNumRows="0" minNumColumns="0">$s.columns[$n]</spreadsheet>
+    <spreadsheet name="v" minNumRows="0" minNumColumns="0">$s.rows[$n]</spreadsheet>
+expect:
+    shows: "[1]"
+    references:
+        - { ref: $r.cellA1.text, value: A }
+        - { ref: $r.cellB1.text, value: A }
+        - { ref: $r.cellC1.text, value: B }
+        - { ref: $r.cellD1.text, value: B }
+        - { ref: $r.cellE1.text, value: B }
+        - { ref: $w.cellA3.text, value: G }
+        - { ref: $v.cellC1.text, value: C }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          shows: "[3]"
+          references:
+              - { ref: $r.cellA1.text, value: C }
+              - { ref: $r.cellB1.text, value: C }
+              - { ref: $r.cellC1.text, value: H }
+              - { ref: $r.cellD1.text, value: H }
+              - { ref: $r.cellE1.text, value: H }
+              - { ref: $w.cellA3.text, value: I }
+              - { ref: $v.cellC1.text, value: I }
+    - do: typeMath
+      name: n
+      value: "4"
+      expect:
+          shows: "[4]"
+          diagnostics:
+              - { level: info, marks: '<cell extend="$s.row1[$n]"/>' }
+              - { level: info, marks: '<cell extend="$s.rows[1][$n]"/>' }
+              - { level: info, marks: '<cell extend="$s.cells[$n][2]"/>' }
+              - { level: info, marks: '<cell extend="$s.columns[2][$n]"/>' }
+              - { level: info, marks: '<cell extend="$s.column2[$n]"/>' }
+          references:
+              - { ref: $r.cellA1.text, value: "" }
+              - { ref: $w.numRows, value: 0 }
+              - { ref: $v.numRows, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        fails:
+            - "after the load: shows"
+            - "after the load: $r.cellA1.text is"
+            - "after the load: $r.cellB1.text is"
+            - "after the load: $r.cellC1.text is"
+            - "after the load: $r.cellD1.text is"
+            - "after the load: $r.cellE1.text is"
+            - "after the load: $w.cellA3.text is"
+            - "after the load: $v.cellC1.text is"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.row1[$n]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.rows[1][$n]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cells[$n][2]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.columns[2][$n]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.column2[$n]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.columns[$n]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.rows[$n]"'
+            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): $r.cellA1.text is"
+            - "after step 1 (typeMath): $r.cellB1.text is"
+            - "after step 1 (typeMath): $r.cellC1.text is"
+            - "after step 1 (typeMath): $r.cellD1.text is"
+            - "after step 1 (typeMath): $r.cellE1.text is"
+            - "after step 1 (typeMath): $w.cellA3.text is"
+            - "after step 1 (typeMath): $v.cellC1.text is"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.row1[$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.rows[1][$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.cells[$n][2]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.columns[2][$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.column2[$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.columns[$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
+            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): $r.cellA1.text is"
+            - "after step 2 (typeMath): $w.numRows is"
+            - "after step 2 (typeMath): $v.numRows is"
+            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.row1[$n]\"/>"'
+            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.rows[1][$n]\"/>"'
+            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.cells[$n][2]\"/>"'
+            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.columns[2][$n]\"/>"'
+            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.column2[$n]\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.row1[$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.rows[1][$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.cells[$n][2]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.columns[2][$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.column2[$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.columns[$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
+```
+
+## Open items
+
+- **Typing into a cell.** The case format has no step for a reader typing into a spreadsheet's cell,
+  so `spreadsheet.reader-edits`, and what `fixed` and `disabled` refuse there, have no cases yet.
+- **A column's width** in a spreadsheet, as drawn, isn't read by `renders`: no statement yet.
+- **Size properties.** `$s.width` and `$s.height` show nothing on the JavaScript core (#4006): no
+  case reads them.
+- **A cell placed twice.** A cell placed where another already is replaces it in the grid; whether
+  that is a warning is open.
+- **A place past the grid.** What `$s.cellE9` is, past the grid's size, and its diagnostic, is open.
+- **A `<row>` after loose cells.** A `<row>` without `rowNum` goes in the row after the `<row>` before
+  it, which a loose cell between them doesn't change: whether it should follow that cell is open.
+- **A word in `rowNum` or `colNum`** that isn't letters (`!`), and a `minNumRows` or `minNumColumns`
+  that isn't a whole number, or is below 0: no statement yet.
+- **An index into a range** (`$s.rangeB2C3[1][2]`): no statement yet.
+- **Children written inside an extend**, and `addChildren` and `deleteChildren`, the actions that add
+  cells and rows to a spreadsheet: no statement yet (#2701).
+- **A `<dataFrame>`** in a spreadsheet supplies its cells: it isn't a tag of the schema, and has no
+  statement.
+- The meta properties every tag has (`hidden`, `disabled`, `fixed`, `fixLocation`, `styleNumber`,
+  `isResponse`, `doenetML`), and `<cellBlock>`'s `rowNum` and `colNum` as properties, are the
+  principles' (PROPERTIES-2.1).

@@ -27,7 +27,14 @@ spreadsheet, so what is added through it is added to the spreadsheet it extends.
 
 
 ```doenet-editor-horiz
-<spreadsheet/>      
+<spreadsheet name="s"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.numRows, value: 4 }
+        - { ref: $s.numColumns, value: 4 }
 ```
 
 
@@ -57,6 +64,11 @@ Without any additional attributes, the default `<spreadsheet>{:dn}` is $4$ rows 
 <p>foods.cellA2 = $foods.cellA2</p>
 ```
 
+```yaml expect
+expect:
+    shows: "foods.cellA2 = broccoli"
+```
+
 
 Values stored within individual cells of a `<spreadsheet>{:dn}` can be accessed using the following
 notation: `spreadsheetName.cell##` where `##` is the column letter and row number of the cell. 
@@ -71,7 +83,7 @@ For example, `$foods.cellA2` refers to the cell in the first column and second r
 
 
 ```doenet-editor-horiz
-<spreadsheet>   
+<spreadsheet name="s">
   <cell>first</cell>
   <cell>second</cell>
   <cell colNum="C" rowNum="3">hello</cell>
@@ -79,6 +91,17 @@ For example, `$foods.cellA2` refers to the cell in the first column and second r
   <cell colNum="B">before</cell>
   <cell rowNum="2">above</cell>
 </spreadsheet>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.cellA1.text, value: first }
+        - { ref: $s.cellB1.text, value: second }
+        - { ref: $s.cellC3.text, value: hello }
+        - { ref: $s.cellD3.text, value: bye }
+        - { ref: $s.cellB3.text, value: before }
+        - { ref: $s.cellB2.text, value: above }
 ```
 
 
@@ -318,7 +341,14 @@ that row, and adding it to the `<spreadsheet>{:dn}` itself makes the whole grid 
 
 
 ```doenet-example
-<spreadsheet minNumRows="2" minNumColumns="6"/>     
+<spreadsheet name="s" minNumRows="2" minNumColumns="6"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.numRows, value: 2 }
+        - { ref: $s.numColumns, value: 6 }
 ```
 
 
@@ -355,7 +385,14 @@ physical measurement (`6in`); a `height` takes those same absolute sizes. See
 
 
 ```doenet-example
-<spreadsheet rowHeaders="false" columnHeaders="false"/> 
+<spreadsheet name="s" rowHeaders="false" columnHeaders="false"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.rowHeaders, value: false }
+        - { ref: $s.columnHeaders, value: false }
 ```
 
 
@@ -370,7 +407,16 @@ In this example, the `rowHeaders` and `columnHeaders` are suppressed by setting 
 
 
 ```doenet-example
-<spreadsheet hiddenRows="2 4" hiddenColumns="1 3"/>
+<spreadsheet name="s" hiddenRows="2 4" hiddenColumns="1 3"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: "$s.hiddenRows[1]", value: 2 }
+        - { ref: "$s.hiddenRows[2]", value: 4 }
+        - { ref: "$s.hiddenColumns[1]", value: 1 }
+        - { ref: "$s.hiddenColumns[2]", value: 3 }
 ```
 
 
@@ -385,7 +431,14 @@ Individual rows and columns may be hidden using the `hiddenRows` and `hiddenColu
 
 
 ```doenet-example
-<spreadsheet fixedRowsTop="2" fixedColumnsLeft="2" minNumRows="20" minNumColumns="20"/>
+<spreadsheet name="s" fixedRowsTop="2" fixedColumnsLeft="2" minNumRows="20" minNumColumns="20"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.fixedRowsTop, value: 2 }
+        - { ref: $s.fixedColumnsLeft, value: 2 }
 ```
 
 
