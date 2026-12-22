@@ -915,6 +915,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
         | SymKind::LatexAsMath
+        | SymKind::NotationText { .. }
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
@@ -1289,7 +1290,8 @@ fn run_text(
         }
         SymKind::TextOnBlank => {
             let t = texts.as_deref();
-            let empty = is_missing(v(0)) || t.and_then(|t| t.get(v(0))).unwrap_or("").is_empty();
+            let empty =
+                is_missing(v(0)) || matches!(t.and_then(|t| t.get(v(0))).unwrap_or(""), "" | BLANK);
             out[0] = if empty { v(1) } else { v(0) };
         }
         SymKind::TextNumber => {
@@ -1329,6 +1331,18 @@ fn run_text(
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 engine.math_of_latex(text).to_value()
+            };
+        }
+        SymKind::NotationText { rows } => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let shown = engine.notation_text(latex, rows);
+                match texts {
+                    Some(t) => t.intern(&shown),
+                    None => f64::NAN,
+                }
             };
         }
         SymKind::LetterNumber => {
