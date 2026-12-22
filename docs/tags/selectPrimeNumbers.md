@@ -331,10 +331,4 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "«≠a»" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a change of range draws the same primes while they stay in it: a draw depends only on its seed"
-        fails:
-            - 'after step 1 (typeMath): p shows'
 ```

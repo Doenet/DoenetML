@@ -17,7 +17,7 @@ import {
     validationState,
 } from "./_check-work";
 import { processLabelWithMath } from "./_labeled-input";
-import { DescriptionPopover } from "./_description";
+import { childDescription } from "./_description";
 import {
     cardTextOf,
     type MatchingSVs,
@@ -1638,16 +1638,11 @@ export const Matching: BasicComponent<MatchingData> = ({
 
     const descriptionChild =
         SVs.descriptionChildInd !== -1 && child(SVs.descriptionChildInd);
-    let descriptionId: string | undefined = undefined;
-    let description: ReactNode = null;
-    if (descriptionChild) {
-        descriptionId = `${id}-description-content`;
-        description = (
-            <DescriptionPopover>
-                <div id={descriptionId}>{descriptionChild}</div>
-            </DescriptionPopover>
-        );
-    }
+    const { descriptionId, description } = childDescription(
+        descriptionChild,
+        id,
+        true,
+    );
 
     /**
      * Check Work refuses while a choice is pending: it is never applied for

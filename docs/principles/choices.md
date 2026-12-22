@@ -2785,23 +2785,17 @@ expectedFailures:
         reason: "a bare reference to a <conditionalContent> is refused, and a <p> has no text property"
         fails:
             - "after the load: shows"
-            - "after the load: $pa.text is"
             - "after the load: $pa1.text is"
             - "after the load: $pb1.text is"
             - 'after the load: unexpected error cells-banned at "$cc"'
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $pa.text is"
             - "after step 1 (typeMath): $pa1.text is"
             - "after step 1 (typeMath): $pb1.text is"
             - 'after step 1 (typeMath): unexpected error cells-banned at "$cc"'
             - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $pa.text is"
             - "after step 2 (typeMath): $pa1.text is"
             - "after step 2 (typeMath): $pb1.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc"'
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
-            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
-            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
 ```
 
 ```yaml case
