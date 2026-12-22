@@ -1,4 +1,5 @@
 import React from "react";
+import { Element } from "../element";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { _ServerSafeMath } from "./_server-safe-math";
@@ -17,6 +18,9 @@ export type InputLabelProps = {
     externalLabel?: string;
     /** The credit it shows once its answer is submitted (ADR 0077). */
     creditAchieved?: number;
+    /** Its own `<label>` child, as an element the view sends apart, with
+     * its markup; drawn by the label renderer, as `DoenetViewer` draws it. */
+    labelElementId?: number;
 };
 
 /** What names a control with these label props, and what describes it,
@@ -165,12 +169,16 @@ function inputLabel(htmlId: string | undefined, labelProps: InputLabelProps) {
             }
         >
             {/* `DoenetViewer`'s `<label>` component draws its own span. */}
-            <span>
-                {processLabelWithMath(
-                    labelProps.label,
-                    labelProps.labelHasLatex,
-                )}
-            </span>
+            {labelProps.labelElementId != null ? (
+                <Element id={labelProps.labelElementId} />
+            ) : (
+                <span>
+                    {processLabelWithMath(
+                        labelProps.label,
+                        labelProps.labelHasLatex,
+                    )}
+                </span>
+            )}
         </label>
     );
 }
