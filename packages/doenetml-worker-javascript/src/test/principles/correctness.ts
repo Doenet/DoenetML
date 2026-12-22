@@ -462,14 +462,19 @@ export function describeCorrectness(
     const props = propsOf(element);
     if (element.name === "answer") {
         // An answer's description is drawn with the input it makes or
-        // holds (the JavaScript core moves it there), else with the answer.
-        let description = descriptionOf(flatDast, element, textOf);
+        // holds (the JavaScript core moves it there): read there first,
+        // else on the answer itself.
+        let description = "";
         for (const child of element.children ?? []) {
-            if (description !== "" || typeof child === "string") break;
+            if (typeof child === "string") continue;
             const inner = (flatDast.elements as any)[child.id];
             if (inner?.type === "element" && INPUTS.has(inner.name)) {
                 description = descriptionOf(flatDast, inner, textOf);
+                if (description !== "") break;
             }
+        }
+        if (description === "") {
+            description = descriptionOf(flatDast, element, textOf);
         }
         return {
             kind: "answer",

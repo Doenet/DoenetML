@@ -22,8 +22,8 @@ without its marker. What marker an item is drawn with is read with `renders` (`m
 its number and a period: `1.`. `marker` sets the style by its first character: `1` numbers, `a`
 lowercase letters (`a.`, `b.`), `i` lowercase roman numerals (`i.`, `ii.`), `A` uppercase letters,
 `I` uppercase roman numerals. Without `marker`, a list's style follows its `level`, written, or else
-its depth among the lists it is in (a list in a `<part>` or another division drawn as a list item
-starting at depth 2): `1.`, then `a.` in a list inside an item, then `i.`, `A.`, `I.`, and around
+its depth among the lists it is in (a list in a `<part>`, a division drawn as a list item, starting
+at depth 2): `1.`, then `a.` in a list inside an item, then `i.`, `A.`, `I.`, and around
 again. An item's number is its place among the items drawn: a hidden `<li>` takes none, and the
 items after it are numbered as if it weren't there (INHERITANCE-1.12). The `<li>`s a `<repeat>` or
 another composite makes in the list are its own items, numbered among the others, with no commas

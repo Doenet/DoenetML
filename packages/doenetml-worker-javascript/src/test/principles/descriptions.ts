@@ -2,11 +2,12 @@
  * The `<description>` a component is given, as the cases check it
  * (`renders` in `docs/tags/README.md`): `description`, the text of the
  * description an image, a video, a graph, a chart, an input or an answer
- * (through its input) is drawn with, read as `shows` reads text; `""` when it has none (for an input,
- * no field at all). Both cores send a
- * description as a `description` element among the component's children
- * (the JavaScript viewer draws it in a closed disclosure the reader opens,
- * `utils/Description.tsx`); a core that sends none gives `""`.
+ * (through its input) is drawn with, read as `shows` reads text; `""` when
+ * it has none (for an input or an answer, no field at all). The
+ * JavaScript core sends a description as a `description` element among
+ * the component's children (its viewer draws it in a closed disclosure the
+ * reader opens, `utils/Description.tsx`); the cells core sends none
+ * (#4134), which reads as `""`.
  */
 import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 
@@ -49,7 +50,7 @@ export function descriptionOf(
                     typeof c === "string" ? c : textOf(flatDast, c.id),
                 )
                 .join("");
-            return text.replace(/\s+/g, " ").trim();
+            return text.replace(/[^\S\u00a0]+/g, " ").trim();
         }
     }
     return "";

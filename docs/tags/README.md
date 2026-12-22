@@ -191,9 +191,9 @@ steps:
     - { do: open, name: sol, expect: { renders: { sol: { heading: Solution, open: true } } } }
 ```
 
-An image's, a video's, a graph's, a chart's and an input's description has its `description`, the
-text of the `<description>` it is drawn with, read as `shows` reads text, `""` when it has none (an
-input with none has no such field) (`src/test/principles/descriptions.ts`):
+An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's) description
+has its `description`, the text of the `<description>` it is drawn with, read as `shows` reads text,
+`""` when it has none (an input or an answer with none has no such field) (`src/test/principles/descriptions.ts`):
 
 ```yaml
 renders:
@@ -275,8 +275,8 @@ source.
   and a hint draw around their content, and the description a component is drawn with. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
   and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
-  angle, a label, the graph itself) has no description yet, and an off-graph indicator isn't
-  described. Grading isn't
+  angle, a label) has no description yet, and an off-graph indicator isn't described; of the graph
+  itself, only its `description` is read. Grading isn't
   checked yet.
 
 ## Running them

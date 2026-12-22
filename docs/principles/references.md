@@ -1381,7 +1381,8 @@ makes, why an extend can't change it, and what to write instead.
   holds) are the extend's own, as `hide` is, and so is being open: the extend of a collapsible
   section, a solution or a hint opens and closes on its own, its `open` saved for it (SAVING-2.2),
   while the content and the reader's work in it stay shared. It starts open or closed as its own
-  `startOpen` says, else as its source is written to start. A `<list>` and a `<spreadsheet>` add in the same way:
+  `startOpen` says, else as its source is written to start. So does a collapsible section, a
+  solution or a hint shown again inside an extended container, at any depth. A `<list>` and a `<spreadsheet>` add in the same way:
   the source's entries or rows, shared, then the extend's own. A `<list>` made from any collection
   adds too. A `<matrix>`'s `<row>` is part of one value, and can't. A `<list>`'s `type` decides how
   its entries are read and held, so `type` on its extend is an error at the attribute, whatever its

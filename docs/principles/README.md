@@ -641,8 +641,9 @@ An `expect` has any of:
       line tall: a check of its `height` fails saying so). A `<mathInput>`'s `minWidth`, the least
       width of its box. A size a core doesn't send fails the check as not sent
       (`width is not sent, expected "300px"`).
-    - An image's, a video's, a graph's, a chart's and an input's `description`, the text of the
-      `<description>` it is drawn with (`descriptions.ts`).
+    - An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's)
+      `description`, the text of the `<description>` it is drawn with (`descriptions.ts`); an input or
+      an answer with none has no such field.
     - A list item's (`kind: li`) `marker`, the text before it: `1.`, `b.`, `ii.` in an `<ol>`, by
       its style and its place among the items drawn; `•`, `◦`, `▪` in a `<ul>` (`listItems.ts`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and

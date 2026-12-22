@@ -57,6 +57,11 @@ describe("a list item's marker", () => {
         expect(marker(ol({}), 3)).toBe("2.");
         expect(marker(ol({ marker: "a" }), 3)).toBe("b.");
         expect(marker(ol({ marker: "I" }), 3)).toBe("II.");
+        expect(marker(ol({ marker: "A" }), 3)).toBe("B.");
+        // A marker that is no style falls back to the level's.
+        expect(marker(ol({ marker: "x" }), 3)).toBe("2.");
+        // An ordered list that doesn't send `numbered` is numbered.
+        expect(marker(ol({ numbered: undefined }), 1)).toBe("1.");
         expect(marker(ol({ level: 2 }), 1)).toBe("a.");
         expect(marker(ol({ level: 3 }), 3)).toBe("ii.");
         const ul = (props: Record<string, unknown>) =>

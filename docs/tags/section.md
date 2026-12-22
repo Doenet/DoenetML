@@ -413,7 +413,8 @@ expectedFailures:
 reader's work in it shared, but is opened and closed on its own: closing it doesn't close its
 source, nor the other way, and a reload keeps each as the reader left it (REFERENCES-1.9,
 SAVING-2.2). It starts as its own `startOpen` says, else as its source is written to start, and
-`startOpen` on it keeps applying to it after a click on either.
+`startOpen` on it keeps applying to it after a click on either. So does a collapsible section shown
+again inside an extended container.
 
 ```yaml case
 name: closing an extended section leaves its source open, and a reload keeps each

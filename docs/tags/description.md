@@ -11,8 +11,7 @@ core.
 
 ### description.stray: a description written where nothing takes it isn't drawn, with a warning
 
-**Statement.** A `<description>` written directly in a `<p>`, a `<div>` or the document, where
-nothing takes it, is a child that isn't taken: it isn't drawn, with a warning at the tag it is in
+**Statement.** A `<description>` written directly where nothing takes it, as in a `<p>`, is a child that isn't taken: it isn't drawn, with a warning at the tag it is in
 (DIAGNOSTICS-2.1). A reference to a description where nothing takes one acts exactly as a
 description written there, whatever it holds: it isn't drawn, with a warning at the reference.
 
@@ -92,7 +91,7 @@ expectedFailures:
 name: a reference to a description in a graph describes the graph
 doenetML: <setup><description name="d"><p>A long description</p></description></setup><graph name="g"><shortDescription>sd</shortDescription>$d</graph>
 expect:
-    shows: "[graph]"
+    shows: "[graph:]"
     renders:
         g: { description: A long description }
 expectedFailures:

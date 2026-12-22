@@ -80,7 +80,7 @@ expectedFailures:
 **Statement.** A `<solution>` made by `extend` shows its source's content again, but is opened and
 closed on its own: opening it doesn't open its source, nor the other way, and a reload keeps each as
 the reader left it (REFERENCES-1.9, SAVING-2.2). So does a solution shown again inside an extended
-container, at any depth.
+container, at any depth: in it, or in a container inside it.
 
 ```yaml case
 name: opening an extended solution leaves its source closed, and a reload keeps each
@@ -146,4 +146,29 @@ expectedFailures:
             - "after step 1 (open): renders sec.sol: open"
             - "after step 2 (reload): shows"
             - "after step 2 (reload): renders sec.sol: open"
+```
+
+```yaml case
+name: a solution two levels inside an extended section opens on its own
+doenetML: <section name="sec"><div name="dv"><solution name="sol"><p>x</p></solution></div></section><section name="sec2" extend="$sec"/><p>end</p>
+expect:
+    shows: end
+    renders:
+        sec.dv.sol: { open: false }
+        sec2.dv.sol: { open: false }
+steps:
+    - { do: open, name: sec2.dv.sol, expect: { shows: x end, renders: { sec.dv.sol: { open: false }, sec2.dv.sol: { open: true } } } }
+expectedFailures:
+    js:
+        ref: "#4132"
+        reason: "the solution in the extend shares its source's open: opening one opens both"
+        fails:
+            - "after step 1 (open): shows"
+            - "after step 1 (open): renders sec.dv.sol: open"
+    cells:
+        ref: "#4133"
+        reason: "the solution in the extend shares its source's open: opening one opens both"
+        fails:
+            - "after step 1 (open): shows"
+            - "after step 1 (open): renders sec.dv.sol: open"
 ```

@@ -345,7 +345,11 @@ function renderer(flatDast: HeadlessFlatDast) {
         // `_missing`), drawn as a blank.
         if (el.name === "_missing") return BLANK;
         if (el.name === "graph") {
-            const kinds = drawnInGraph(flatDast, el).map(kindOf);
+            // A graph's description is drawn closed, apart from what it
+            // draws (`GraphFrame.tsx`): not one of its kinds.
+            const kinds = drawnInGraph(flatDast, el)
+                .map(kindOf)
+                .filter((k) => k !== "description");
             const listed = kinds.length > 0 ? ` ${kinds.join(", ")}` : "";
             return `[graph:${listed}]${boxesInside(el)}`;
         }

@@ -87,10 +87,13 @@ export function nativeMarker(style: string, n: number): string {
 }
 
 /** The style the JavaScript core's `list.tsx` gives a list. */
-function jsStyle(props: Record<string, any>): string {
+function jsStyle(props: Record<string, any>, name: string): string {
     const level = typeof props.level === "number" ? props.level : 1;
     const marker = typeof props.marker === "string" ? props.marker : "";
-    if (props.numbered === true) {
+    if (
+        props.numbered === true ||
+        (props.numbered === undefined && name === "ol")
+    ) {
         if (marker !== "") {
             const first = marker[0];
             if (first === "1") return "decimal";
@@ -159,5 +162,5 @@ export function describeListItem(
         place += 1;
         if (child.id === id) break;
     }
-    return { marker: nativeMarker(jsStyle(propsOf(list)), place) };
+    return { marker: nativeMarker(jsStyle(propsOf(list), list.name), place) };
 }

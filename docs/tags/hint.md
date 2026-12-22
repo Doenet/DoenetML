@@ -74,8 +74,8 @@ expectedFailures:
 
 **Statement.** A `<hint>` made by `extend` shows its source's content again, but is opened and
 closed on its own: opening it doesn't open its source, nor the other way, and a reload keeps each as
-the reader left it (REFERENCES-1.9, SAVING-2.2). A title written in the extend replaces the source's
-for it (REFERENCES-1.7).
+the reader left it (REFERENCES-1.9, SAVING-2.2). So does a hint shown again inside an extended
+container. A title written in the extend replaces the source's for it (REFERENCES-1.7).
 
 ```yaml case
 name: opening an extended hint leaves its source closed, and a reload keeps each

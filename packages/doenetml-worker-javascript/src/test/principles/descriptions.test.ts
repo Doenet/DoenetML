@@ -47,13 +47,24 @@ describe("a component's description", () => {
 
     it("is an answer's input's, where the JavaScript core moves it", () => {
         const d = dast([
-            ["answer", {}, [1]],
+            ["answer", {}, ["\n  ", 1]],
             ["mathInput", {}, [2]],
             ["description", {}, ["Use m/s."]],
         ]);
         expect(describeCorrectness(d, (d.elements as any)[0])).toMatchObject({
             kind: "answer",
             description: "Use m/s.",
+        });
+        // On the answer itself, when no input has one.
+        const own = dast([
+            ["answer", {}, [1, 2]],
+            ["mathInput", {}],
+            ["description", {}, ["Own."]],
+        ]);
+        expect(
+            describeCorrectness(own, (own.elements as any)[0]),
+        ).toMatchObject({
+            description: "Own.",
         });
         const none = dast([["answer", {}]]);
         expect(

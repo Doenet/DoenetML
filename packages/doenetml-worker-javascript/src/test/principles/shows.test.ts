@@ -576,6 +576,14 @@ describe("shows", () => {
         ).toBe("|5, , y");
     });
 
+    it("leaves a graph's description out of the kinds it draws", () => {
+        const d = flat({
+            name: "graph",
+            children: [{ name: "description", children: ["hidden"] }],
+        });
+        expect(shows(d)).toBe("[graph:]");
+    });
+
     it("shows nothing of a description an image draws closed, and a stray one as written", () => {
         const d = flat({
             name: "image",
