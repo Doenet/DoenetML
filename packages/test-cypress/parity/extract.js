@@ -132,6 +132,10 @@ function extractDocument() {
         if (rs) return rs[1];
         if (/^JXG[a-zA-Z]*\d/.test(c)) return null;
         if (/[0-9a-f]{6,}/i.test(c)) return null;
+        // a class that carries a component's id (the JS viewer's
+        // `section-heading-_id_2`): keep its stem
+        const id = /^(.+?)-_?id_\w+$/.exec(c);
+        if (id) return id[1];
         return c;
     }
     function ownText(el) {
