@@ -303,7 +303,6 @@ and <tagc>section</tagc> to close one.</p>`,
 
         // What the prototype lacks, by case (#3349).
         const missing = {
-            matching: "the prototype has no matching",
             cardSort: "the prototype has no cardSort",
         };
         for (const testCase of cases) {
@@ -352,7 +351,7 @@ and <tagc>section</tagc> to close one.</p>`,
         for (const mode of ["dark", "light"]) {
             knownFailure(
                 "#3349",
-                "the prototype has no matching",
+                "the prototype's matching has no focus ring or drop-target outline as DoenetViewer's",
                 `${mode} mode: matching focus ring and drop-target outline reach 3:1`,
                 () => {
                     waitForCypressHarness();
@@ -767,74 +766,64 @@ describe(
             cy.contains("This document contains errors!").should("be.visible");
         }
 
-        knownFailure(
-            "#3960",
-            "the prototype draws no error banner",
-            "light mode: error banner passes color-contrast",
-            () => {
-                loadAndWaitForErrorBanner("light");
-                cy.checkA11y(
-                    [".doenet-document"],
-                    {
-                        runOnly: { type: "rule", values: ["color-contrast"] },
-                        includedImpacts: [
-                            "critical",
-                            "serious",
-                            "moderate",
-                            "minor",
-                        ],
-                    },
-                    (violations) => {
-                        expect(
-                            violations,
-                            JSON.stringify(
-                                violations.map((v) => ({
-                                    id: v.id,
-                                    nodes: v.nodes.map((n) => n.html),
-                                })),
-                                null,
-                                2,
-                            ),
-                        ).to.have.length(0);
-                    },
-                    true,
-                );
-            },
-        );
+        it("light mode: error banner passes color-contrast", () => {
+            loadAndWaitForErrorBanner("light");
+            cy.checkA11y(
+                [".doenet-document"],
+                {
+                    runOnly: { type: "rule", values: ["color-contrast"] },
+                    includedImpacts: [
+                        "critical",
+                        "serious",
+                        "moderate",
+                        "minor",
+                    ],
+                },
+                (violations) => {
+                    expect(
+                        violations,
+                        JSON.stringify(
+                            violations.map((v) => ({
+                                id: v.id,
+                                nodes: v.nodes.map((n) => n.html),
+                            })),
+                            null,
+                            2,
+                        ),
+                    ).to.have.length(0);
+                },
+                true,
+            );
+        });
 
-        knownFailure(
-            "#3960",
-            "the prototype draws no error banner",
-            "dark mode: error banner passes color-contrast",
-            () => {
-                loadAndWaitForErrorBanner("dark");
-                cy.checkA11y(
-                    [".doenet-document"],
-                    {
-                        runOnly: { type: "rule", values: ["color-contrast"] },
-                        includedImpacts: [
-                            "critical",
-                            "serious",
-                            "moderate",
-                            "minor",
-                        ],
-                    },
-                    (violations) => {
-                        expect(
-                            violations,
-                            JSON.stringify(
-                                violations.map((v) => ({
-                                    id: v.id,
-                                    nodes: v.nodes.map((n) => n.html),
-                                })),
-                                null,
-                                2,
-                            ),
-                        ).to.have.length(0);
-                    },
-                    true,
-                );
-            },
-        );
+        it("dark mode: error banner passes color-contrast", () => {
+            loadAndWaitForErrorBanner("dark");
+            cy.checkA11y(
+                [".doenet-document"],
+                {
+                    runOnly: { type: "rule", values: ["color-contrast"] },
+                    includedImpacts: [
+                        "critical",
+                        "serious",
+                        "moderate",
+                        "minor",
+                    ],
+                },
+                (violations) => {
+                    expect(
+                        violations,
+                        JSON.stringify(
+                            violations.map((v) => ({
+                                id: v.id,
+                                nodes: v.nodes.map((n) => n.html),
+                            })),
+                            null,
+                            2,
+                        ),
+                    ).to.have.length(0);
+                },
+                true,
+            );
+        });
     },
 );

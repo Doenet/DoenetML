@@ -533,13 +533,6 @@ expectedFailures:
 name: a .latex property is read as LaTeX
 doenetML: <math name="mm">y/3</math><math>$mm.latex</math>
 expect: { shows: "\\frac{y}{3} \\frac{y}{3}" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no latex property: an error, and the math is ＿"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$mm.latex"'
 ```
 
 ```yaml case
@@ -883,6 +876,35 @@ expectedFailures:
         reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
         fails:
             - "unexpected info doenet-i0054"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a polygon's or a polyline's vertex that names nothing is a blank, not drawn and still counted
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="$P (1,2) (3,0)"/>
+      <polyline name="c" vertices="(1,2) $P (3,0)"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[null, null], [1, 2], [3, 0]] }
+        c: { vertices: [[1, 2], [null, null], [3, 0]] }
+    references:
+        - { ref: $pg.numVertices, value: 3 }
+        - { ref: $c.numVertices, value: 3 }
+    diagnostics:
+        - { level: error, marks: $P }
+        - { level: error, marks: $P }
+expectedFailures:
+    js:
+        ref: "#4064"
+        reason: "the vertex is drawn at (0, 0), and numVertices is NaN"
+        fails:
+            - "after the load: renders pg: vertices"
+            - "after the load: renders c: vertices"
+            - "after the load: $pg.numVertices is"
+            - "after the load: $c.numVertices is"
 ```
 
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
@@ -1589,15 +1611,6 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>ture</boolean>"'
             - 'after the load: no warning at "<boolean>not x</boolean>"'
             - 'after the load: no warning at "<boolean>x and true</boolean>"'
-    cells:
-        ref: "#3540"
-        reason: "no warning: the word is read as a math, with no diagnostic"
-        fails:
-            - 'after the load: no warning at "<boolean>hello</boolean>"'
-            - 'after the load: no warning at "<boolean>x</boolean>"'
-            - 'after the load: no warning at "<boolean>ture</boolean>"'
-            - 'after the load: no warning at "<boolean>not x</boolean>"'
-            - 'after the load: no warning at "<boolean>x and true</boolean>"'
 ```
 
 ```yaml case
@@ -1619,16 +1632,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
             - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
-            - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
-            - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
-    cells:
-        ref: "#3553"
-        reason: "a number made by a function or by arithmetic is true when it isn't zero, with no warning: true|true|true|false|true"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
-            - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
-            - 'after the load: no warning at "<boolean>2*3</boolean>"'
             - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
             - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
 ```

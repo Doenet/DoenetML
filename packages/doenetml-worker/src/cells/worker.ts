@@ -480,7 +480,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                     componentIdx: answer.component,
                     componentType: "answer",
                     answerNumber: answer.answerNumber,
-                    rootName: answer.name ?? null,
+                    rootName: answer.rootName,
                 },
                 result: {
                     ...answer.submitted,

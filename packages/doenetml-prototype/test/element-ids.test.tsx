@@ -116,6 +116,10 @@ function textModeElements(elements: FlatElement[], rootId: number) {
         // shown, and for now not at all (a note in their place, #3349).
         if (["graph", "hint", "solution", "matching"].includes(element.name))
             return;
+        // A closed collapsible division draws its content only once it is
+        // opened too, as `DoenetViewer`'s does.
+        const props = (element.data as any).props;
+        if (props?.collapsible && !props?.open) return;
         for (const child of element.children) {
             if (typeof child === "object") {
                 visit(child.id);

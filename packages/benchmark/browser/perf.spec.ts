@@ -527,6 +527,17 @@ for (const m of FIXTURES) {
                 );
                 stage = "settle";
                 record.settled_ms = await deadline(settledLoad(page), LOAD_MS);
+                // How much the page drew: a page that drew next to
+                // nothing is not a fast one (`dom_nodes`), and an error
+                // box is a gap, not a drawing (`error_boxes`).
+                Object.assign(
+                    record,
+                    await page.evaluate(() => ({
+                        dom_nodes: document.body.querySelectorAll("*").length,
+                        error_boxes:
+                            document.querySelectorAll(".dast-error").length,
+                    })),
+                );
                 if (core === "cells-prototype")
                     record.load_breakdown = await page.evaluate(() =>
                         (window as any).__bench.loadBreakdown(),
