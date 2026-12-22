@@ -111,7 +111,7 @@ doenetML: |
     <section name="sec">
       <p name="p1">Hidden text: <text hide>secret</text></p>
       <p extend="$p1"/>
-      <p hide name="p3">Hidden paragraph: <text hide>top secret</text></p>
+      <p hide name="p3">Hidden paragraph with hidden text: <text hide>top secret</text></p>
       <p extend="$p3"/>
     </section>
     <collect name="c1" componentType="p" from="$sec"/>
@@ -123,6 +123,8 @@ expect:
         - { ref: "$c1[4].hidden", value: true }
         - { ref: "$c2[3].hidden", value: true }
         - { ref: "$c2[4].hidden", value: true }
+        - { ref: "$c2[3].text", value: "Hidden paragraph with hidden text: " }
+        - { ref: "$c2[4].text", value: "Hidden paragraph with hidden text: " }
 expectedFailures:
     js:
         ref: "#4360"
@@ -140,8 +142,10 @@ expectedFailures:
             - "after the load: $c1[4].hidden is"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\"'
+            - "after the load: $c2[3].text is"
+            - "after the load: $c2[4].text is"
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -252,7 +256,7 @@ doenetML: |
     <mathInput name="length" prefill="2"/>
     <mathInput name="mult" prefill="2"/>
     <div name="d">
-      <graph><repeatForSequence name="r1" length="$length" valueName="x"><point>($x, $mult$x)</point></repeatForSequence><line>y=x/3</line></graph>
+      <graph><setup><sequence name="seq" to="$length"/></setup><repeat name="r1" for="$seq" valueName="x"><point>($x, $mult$x)</point></repeat><line>y=x/3</line></graph>
       <graph><setup><collect componentType="point" from="$r1" name="c1"/></setup><repeat for="$c1" valueName="pt"><point>($pt.x+1, 1.5$pt.y)</point></repeat></graph>
     </div>
     <graph name="g3"><collect componentType="point" from="$d"/></graph>
@@ -303,7 +307,7 @@ doenetML: |
     <mathInput name="length" prefill="2"/>
     <mathInput name="mult" prefill="2"/>
     <section name="d">
-      <group><repeatForSequence name="r1" length="$length" valueName="x"><point>($x, $mult$x)</point></repeatForSequence></group>
+      <group><setup><sequence name="seq" to="$length"/></setup><repeat name="r1" for="$seq" valueName="x"><point>($x, $mult$x)</point></repeat></group>
       <group><setup><collect componentType="point" from="$r1" name="c1"/></setup><repeat for="$c1" valueName="pt"><point>($pt.x+1, 1.5$pt.y)</point></repeat></group>
     </section>
     <group name="g3"><collect componentType="point" from="$d"/></group>
@@ -637,7 +641,7 @@ doenetML: |
     <section hide name="sec">
       <p name="p1">Hidden text: <text hide>secret</text></p>
       <p extend="$p1"/>
-      <p hide name="p3">Hidden paragraph: <text hide>top secret</text></p>
+      <p hide name="p3">Hidden paragraph with hidden text: <text hide>top secret</text></p>
       <p extend="$p3"/>
     </section>
     <collect name="c1" componentType="p" from="$sec"/>
@@ -650,6 +654,8 @@ expect:
         - { ref: "$c1[4].hidden", value: true }
         - { ref: "$c2[3].hidden", value: true }
         - { ref: "$c2[4].hidden", value: true }
+        - { ref: "$c2[3].text", value: "Hidden paragraph with hidden text: " }
+        - { ref: "$c2[4].text", value: "Hidden paragraph with hidden text: " }
 expectedFailures:
     js:
         ref: "#4360"
@@ -668,8 +674,10 @@ expectedFailures:
             - "after the load: $c1[4].hidden is"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\"'
+            - "after the load: $c2[3].text is"
+            - "after the load: $c2[4].text is"
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case

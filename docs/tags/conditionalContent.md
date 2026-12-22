@@ -683,27 +683,45 @@ name: an extend of a conditional whose branches show text and references shows t
 doenetML: |
     <setup><text name="animal1">fox</text><text name="verb1">jumps</text><text name="animal2">elephant</text><text name="verb2">trumpets</text></setup>
     <mathInput name="n" />
-    <p>a: <conditionalContent name="cc"><case condition="$n > 0">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>
-    <p>pieces: <conditionalContent extend="$cc" name="cc2" /></p>
-expect: { shows: "[] a: The elephant trumpets. pieces: The elephant trumpets." }
+    <p name="pa">a: <conditionalContent name="cc"><case condition="$n > 0">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>
+    <p name="pPieces">pieces: <conditionalContent extend="$cc" name="cc2" /></p>
+expect:
+    shows: "[] a: The elephant trumpets. pieces: The elephant trumpets."
+    references:
+        - { ref: $pa.text, value: "a: The elephant trumpets." }
+        - { ref: $pPieces.text, value: "pieces: The elephant trumpets." }
 steps:
     - do: typeMath
       name: n
       value: "1"
-      expect: { shows: "[1] a: The fox jumps. pieces: The fox jumps." }
+      expect:
+          shows: "[1] a: The fox jumps. pieces: The fox jumps."
+          references:
+              - { ref: $pa.text, value: "a: The fox jumps." }
+              - { ref: $pPieces.text, value: "pieces: The fox jumps." }
     - do: typeMath
       name: n
       value: "0"
-      expect: { shows: "[0] a: The elephant trumpets. pieces: The elephant trumpets." }
+      expect:
+          shows: "[0] a: The elephant trumpets. pieces: The elephant trumpets."
+          references:
+              - { ref: $pa.text, value: "a: The elephant trumpets." }
+              - { ref: $pPieces.text, value: "pieces: The elephant trumpets." }
 expectedFailures:
     cells:
-        ref: "#3881"
-        reason: "an extend of a <conditionalContent> is refused"
+        ref: "#3881, #3837"
+        reason: "an extend of a <conditionalContent> is refused, and a <p> has no text property"
         fails:
             - "after the load: shows"
+            - "after the load: $pa.text is"
+            - "after the load: $pPieces.text is"
             - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
             - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): $pa.text is"
+            - "after step 1 (typeMath): $pPieces.text is"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
             - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): $pa.text is"
+            - "after step 2 (typeMath): $pPieces.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
 ```

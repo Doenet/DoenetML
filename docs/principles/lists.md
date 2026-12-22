@@ -671,6 +671,51 @@ expectedFailures:
 ```
 
 ```yaml case
+name: what is typed in an entry of a reference to a group holding a collect of inputs, or a reference to one, goes to its source, and references to its values follow
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <p><repeatForSequence length="$n" name="r"><mathInput name="mi"/></repeatForSequence></p>
+    <group name="g3"><collect name="col" componentType="mathInput" from="$r"/></group>
+    <group name="g3a">$col</group>
+    <p><group name="w">$g3</group></p>
+    <p><group name="w2">$g3a</group></p>
+    <group name="al1"><list type="math" name="values1"><repeat for="$col" valueName="v">$v.value</repeat></list></group>
+    <p>1a: <group name="al1a"><list name="values1a" extend="$values1"/></group></p>
+    <p>1b: <group name="al1b" extend="$al1"/></p>
+    <p>1c: <group>$values1a</group></p>
+    <p>1d: $al1a</p>
+    <p>1e: $al1b</p>
+expect: { shows: "[1] [] [] [] [] [] ＿ 1a: ＿ 1b: ＿ 1c: ＿ 1d: ＿ 1e: ＿" }
+steps:
+    - { do: typeMath, name: "r[1].mi", value: "x", expect: { shows: "[1] [x] [x] [x] [x] [x] x 1a: x 1b: x 1c: x 1d: x 1e: x" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] [x], [], [] [x], [], [] [x], [], [] [x], [], [] [x], [], [] x, ＿, ＿ 1a: x, ＿, ＿ 1b: x, ＿, ＿ 1c: x, ＿, ＿ 1d: x, ＿, ＿ 1e: x, ＿, ＿" } }
+    - { do: typeMath, name: "w[2]", value: "y", expect: { shows: "[3] [x], [y], [] [x], [y], [] [x], [y], [] [x], [y], [] [x], [y], [] x, y, ＿ 1a: x, y, ＿ 1b: x, y, ＿ 1c: x, y, ＿ 1d: x, y, ＿ 1e: x, y, ＿" } }
+    - { do: typeMath, name: "w2[3]", value: "z", expect: { shows: "[3] [x], [y], [z] [x], [y], [z] [x], [y], [z] [x], [y], [z] [x], [y], [z] x, y, z 1a: x, y, z 1b: x, y, z 1c: x, y, z 1d: x, y, z 1e: x, y, z" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0] 1a: 1b: 1c: 1d: 1e:" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [x], [y] [x], [y] [x], [y] [x], [y] [x], [y] x, y 1a: x, y 1b: x, y 1c: x, y 1d: x, y 1e: x, y" } }
+    - { do: typeMath, name: "w[1]", value: "u", expect: { shows: "[2] [u], [y] [u], [y] [u], [y] [u], [y] [u], [y] u, y 1a: u, y 1b: u, y 1c: u, y 1d: u, y 1e: u, y" } }
+    - { do: typeMath, name: "w2[2]", value: "v", expect: { shows: "[2] [u], [v] [u], [v] [u], [v] [u], [v] [u], [v] u, v 1a: u, v 1b: u, v 1c: u, v 1d: u, v 1e: u, v" } }
+expectedFailures:
+    cells:
+        ref: "#3015, #3847, #3868"
+        reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$col\" valueName=\"v\">$v.value</repeat>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$col"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$col\" valueName=\"v\">$v.value</repeat>"'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$col\" valueName=\"v\">$v.value</repeat>"'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
+```
+
+```yaml case
 principle: LISTS-2.2
 name: a polygon's vertices read a collect of points as its entries
 doenetML: |
