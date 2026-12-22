@@ -533,8 +533,8 @@ LISTS-1.7, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2, INHERITANCE-2.4.
 **Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error). Known
 violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the
 linked input for `$g` where it should read its value; a wrapper of one isn't typed at load as its
-input's value; a wrapper of several where a value other than a math's content is read is read, not a
-mismatch, also when it is an item of a list read where a value is read (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what a wrapper
+input's value; a wrapper of several is read, not a mismatch, in places other than a
+math's content, and also as an item of a list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what a wrapper
 holds is counted as the document runs; a wrapper of one input in a `<sort>` is sorted as a linked
 input), #3015 (the cells core: a bare reference to a group in a math is an error, and an extend of
 one a blank), #3163 (the cells core: a list holding a group of several, read where a value is read, and a
