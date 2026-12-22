@@ -20,6 +20,40 @@
     function board() {
         return Object.values(window.JXG?.boards ?? {})[0] ?? null;
     }
+    /** The visible JSXGraph point drawn nearest user coordinates `xy` on
+     * board `b`, to the pixel; at one place the largest, the marker the
+     * reader sees rather than a polygon's or segment's vertex under it, and
+     * among those the later, drawn on top and grabbed by the pointer. As
+     * js.html's. */
+    function nearestDrawnPoint(b, xy) {
+        const c = new window.JXG.Coords(window.JXG.COORDS_BY_USER, xy, b)
+            .scrCoords;
+        let best = null;
+        let bestD = Infinity;
+        let bestSize = -1;
+        for (const o of b.objectsList) {
+            if (
+                o.elType !== "point" ||
+                o.visProp.fillopacity === 0 ||
+                !o.visProp.visible ||
+                !o.rendNode
+            )
+                continue;
+            const d = Math.round(
+                Math.hypot(
+                    o.coords.scrCoords[1] - c[1],
+                    o.coords.scrCoords[2] - c[2],
+                ),
+            );
+            const size = Number(o.visProp.size) || 0;
+            if (d < bestD || (d === bestD && size >= bestSize)) {
+                best = o;
+                bestD = d;
+                bestSize = size;
+            }
+        }
+        return best;
+    }
     /** Whether the page runs the cells core; read once the page's hook is
      * there, which may be after this adapter is installed. */
     function cells() {
@@ -59,34 +93,31 @@
             return performance.now() - t0;
         },
         /**
-         * Client coordinates of a named point, from the coordinates the core
-         * last returned (the viewer's flat DAST). The prototype lets JSXGraph
-         * move a dragged point before the core answers, so the JSXGraph
-         * element's own position would time JSXGraph alone; the JS viewer
-         * drags a hidden shadow point and moves the visible one only on the
-         * core's answer, which is what this measures for the Rust core.
+         * Client coordinates of a named point as drawn: the centre of the
+         * SVG node of the visible JSXGraph point at the coordinates the
+         * core gives it when it is located, read each frame. The JS
+         * viewer's adapter reads its point the same way, so a drag's
+         * latency is, in both, the frame the dragged point is drawn at its
+         * new place, whether JSXGraph or the core's answer put it there.
          * Each located point is kept by name for `position`.
          */
         async locate(name) {
             const b = board();
             if (!b) return null;
             const idx = await window.__rust.resolve(name);
-            if (idx === -1 || !window.__rust.pointCoords(idx)) return null;
-            (this._pts ??= new Map()).set(name, { board: b, idx });
+            const xy = idx === -1 ? null : window.__rust.pointCoords(idx);
+            if (!xy) return null;
+            const el = nearestDrawnPoint(b, xy);
+            if (!el) return null;
+            (this._pts ??= new Map()).set(name, { board: b, el });
             return this.position(name);
         },
         position(name) {
             const p = this._pts?.get(name);
-            const xy = p && window.__rust.pointCoords(p.idx);
-            if (!xy) return null;
+            if (!p?.el?.rendNode) return null;
             p.board.containerObj.scrollIntoView({ block: "center" });
-            const r = p.board.containerObj.getBoundingClientRect();
-            const c = new window.JXG.Coords(
-                window.JXG.COORDS_BY_USER,
-                xy,
-                p.board,
-            ).scrCoords;
-            return [r.left + c[1], r.top + c[2]];
+            const r = p.el.rendNode.getBoundingClientRect();
+            return [r.left + r.width / 2, r.top + r.height / 2];
         },
         async act(step) {
             const componentIdx = await window.__rust.resolve(step.target);
