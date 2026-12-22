@@ -27,7 +27,9 @@
         &.collapsible:not([open]) {
             > .summary .heading,
             > .heading {
-                @apply border-gray-300 border-b-2 rounded-b-md;
+                @apply border-gray-300 rounded-b-md;
+                border-bottom-width: 2px;
+                border-bottom-style: solid;
             }
         }
         > .content {

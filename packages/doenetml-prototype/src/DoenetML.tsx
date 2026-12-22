@@ -7,6 +7,7 @@ import { MathJaxContext } from "@doenet/utils/mathjax";
 import { mathjaxConfig } from "@doenet/utils";
 import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
+import { IdPrefixContext } from "./renderers/utils";
 import { Provider } from "react-redux";
 import type { DoenetStore } from "./state/store";
 import { useDoenetStore } from "./state/use-doenet-store";
@@ -111,11 +112,17 @@ export type DoenetMLProps = {
      * wait for the page's own, as `DoenetViewer`'s. */
     mathjaxUrl?: string;
     useExistingMathjax?: boolean;
+    /** What the document's html ids start with, as `DoenetViewer`'s: for a
+     * document drawn inside another (a code editor's results), whose ids
+     * would else repeat its host's. */
+    prefixForIds?: string;
+
+    /** Where an image's Doenet media lives (`DoenetViewer`'s default when
+     * none): an image's `doenet:<id>` source is this and its id. */
+    doenetImagesUrl?: string;
 
     // Accepted, inactive (the README's table).
-    prefixForIds?: string;
     doenetViewerUrl?: string;
-    doenetImagesUrl?: string;
     uiLocale?: string | null;
     resolvedUiLocaleCallback?: (uiLocale: string) => void;
     styleOverrides?: ReaderStyleOverrides | null;
@@ -179,50 +186,55 @@ export function DoenetMLWithStore({
     darkMode,
     documentLocale,
     localeResources,
+    prefixForIds = "",
+    doenetImagesUrl,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
 
     return (
         <Provider store={store}>
-            <MathJaxContext
-                config={mathjaxConfig}
-                version={4}
-                src={mathjaxUrl}
-                useExistingMathJax={useExistingMathjax}
-            >
-                <PageViewer
-                    source={doenetML}
-                    flags={flags}
-                    darkMode={darkMode || "system"}
-                    attempt={{
-                        activityId,
-                        docId,
-                        attemptNumber,
-                        requestedVariantIndex,
-                        initialState,
-                        localeData: localeDataFor(
-                            documentLocale,
-                            localeResources,
-                        ),
-                    }}
-                    host={{
-                        activityId,
-                        docId,
-                        attemptNumber,
-                        userId,
-                        messageParent: flags.messageParent,
-                        reportScoreAndStateCallback,
-                        setIsInErrorState,
-                        generatedVariantCallback,
-                        documentStructureCallback,
-                        initializedCallback,
-                        setDiagnosticsCallback,
-                        coreStartFailedCallback,
-                        onInit,
-                    }}
-                />
-            </MathJaxContext>
+            <IdPrefixContext.Provider value={prefixForIds}>
+                <MathJaxContext
+                    config={mathjaxConfig}
+                    version={4}
+                    src={mathjaxUrl}
+                    useExistingMathJax={useExistingMathjax}
+                >
+                    <PageViewer
+                        source={doenetML}
+                        flags={flags}
+                        darkMode={darkMode || "system"}
+                        attempt={{
+                            activityId,
+                            docId,
+                            attemptNumber,
+                            requestedVariantIndex,
+                            initialState,
+                            localeData: localeDataFor(
+                                documentLocale,
+                                localeResources,
+                            ),
+                        }}
+                        host={{
+                            activityId,
+                            docId,
+                            attemptNumber,
+                            userId,
+                            messageParent: flags.messageParent,
+                            reportScoreAndStateCallback,
+                            setIsInErrorState,
+                            generatedVariantCallback,
+                            documentStructureCallback,
+                            initializedCallback,
+                            setDiagnosticsCallback,
+                            coreStartFailedCallback,
+                            onInit,
+                            doenetImagesUrl,
+                        }}
+                    />
+                </MathJaxContext>
+            </IdPrefixContext.Provider>
         </Provider>
     );
 }

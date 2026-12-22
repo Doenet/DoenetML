@@ -8,13 +8,14 @@ import { elementsArraySelector } from "../../state/redux-slices/dast";
 import {
     AnswerJustSubmittedContext,
     AnswerSubmitContext,
+    DelegatedCheckWorkContext,
 } from "./_input-credit";
 import {
     CheckWorkButton,
     useSubmitWithPending,
     validationState,
 } from "./_check-work";
-import { suffixedId } from "../utils";
+import { IdPrefixContext, suffixedId } from "../utils";
 
 type AnswerData = {
     props: {
@@ -45,7 +46,16 @@ type AnswerData = {
 /** What an answer's button needs of the one input it sits with: its HTML
  * id, and whether it takes a block of its own (a choice input that is
  * not inline, an expanded text input). */
-type InputChild = { htmlId: string; block: boolean };
+type InputChild = { htmlId: string; block: boolean; drawsButton: boolean };
+
+/** The inputs that draw a delegated check-work button in their own row
+ * (`LabeledInput`), as `DoenetViewer`'s do. */
+const DRAWS_BUTTON = new Set([
+    "mathInput",
+    "textInput",
+    "booleanInput",
+    "numberInput",
+]);
 
 type StoredElement = {
     type?: string;
@@ -59,7 +69,8 @@ function useInputChild(
     children: readonly unknown[],
     wanted: boolean,
 ): InputChild | null {
-    return useAppSelector(
+    const prefix = React.useContext(IdPrefixContext);
+    const found = useAppSelector(
         (state) => {
             if (!wanted) return null;
             const elements = elementsArraySelector(state) as unknown[];
@@ -77,6 +88,9 @@ function useInputChild(
                 const props = element.data?.props ?? {};
                 return {
                     htmlId: element.data?.htmlId ?? `doenet-id-${id}`,
+                    drawsButton:
+                        DRAWS_BUTTON.has(element.name) ||
+                        (element.name === "choiceInput" && !props.inline),
                     block:
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&
@@ -85,7 +99,17 @@ function useInputChild(
             }
             return null;
         },
-        (a, b) => a?.htmlId === b?.htmlId && a?.block === b?.block,
+        (a, b) =>
+            a?.htmlId === b?.htmlId &&
+            a?.block === b?.block &&
+            a?.drawsButton === b?.drawsButton,
+    );
+    return React.useMemo(
+        () =>
+            found && prefix
+                ? { ...found, htmlId: prefix + found.htmlId }
+                : found,
+        [found, prefix],
     );
 }
 
@@ -145,7 +169,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     // A container's section-wide check work submits it.
     if (onServer || (delegateCheckWork && !toInput)) {
         return (
-            <span className="answer-input" id={htmlId}>
+            <span id={htmlId} style={answerStyle(false)}>
                 {inputs}
             </span>
         );
@@ -162,30 +186,50 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         (showCorrectness ? submitLabel : submitLabelNoCorrectness) ??
         (showCorrectness ? "Check Work" : "Submit Response");
 
+    const button = (
+        <CheckWorkButton
+            id={suffixedId(input ? input.htmlId : htmlId, "_button")}
+            state={validationState({
+                justSubmitted: submitted,
+                numAttemptsLeft,
+                creditAchieved,
+            })}
+            creditAchieved={creditAchieved}
+            showCorrectness={showCorrectness}
+            label={label}
+            showText={showText}
+            disabled={disabled}
+            numAttemptsLeft={numAttemptsLeft}
+            pending={pending}
+            onSubmit={submitWithPending}
+        />
+    );
+    // An input that draws the button in its own row gets it from here.
+    const delegated = input?.drawsButton
+        ? { htmlId: input.htmlId, button }
+        : null;
+
     return (
-        <span className="answer-input" id={htmlId}>
+        <span id={htmlId} style={answerStyle(Boolean(input?.block))}>
             <AnswerSubmitContext.Provider
                 value={disabled ? null : submitWithPending}
             >
-                {inputs}
+                <DelegatedCheckWorkContext.Provider value={delegated}>
+                    {inputs}
+                </DelegatedCheckWorkContext.Provider>
             </AnswerSubmitContext.Provider>
-            <CheckWorkButton
-                // The input's own when it sits with one, as `DoenetViewer`.
-                id={suffixedId(input ? input.htmlId : htmlId, "_button")}
-                state={validationState({
-                    justSubmitted: submitted,
-                    numAttemptsLeft,
-                    creditAchieved,
-                })}
-                creditAchieved={creditAchieved}
-                showCorrectness={showCorrectness}
-                label={label}
-                showText={showText}
-                disabled={disabled}
-                numAttemptsLeft={numAttemptsLeft}
-                pending={pending}
-                onSubmit={submitWithPending}
-            />
+            {delegated ? null : button}
         </span>
     );
 };
+
+/** An answer's box, as `DoenetViewer`'s: inline, so its inputs and button
+ * flow with the sentence around them, unless it holds a block input,
+ * which stacks them. */
+function answerStyle(block: boolean): React.CSSProperties {
+    return {
+        marginBottom: "4px",
+        display: block ? "flex" : "inline",
+        alignItems: "start",
+    };
+}

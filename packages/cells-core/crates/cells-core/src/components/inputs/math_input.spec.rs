@@ -106,8 +106,21 @@ spec! {
     }
 
     // ADR 0098: only a literal `splitSymbols`.
-    case "splitSymbols written with a reference is refused" {
+    case "splitSymbols written with a reference is an error at it" {
         doenet r#"<booleanInput name="b"/><mathInput name="mi" splitSymbols="$b"/>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-e0090"]
+    }
+
+    // #2996: what is typed, the prefill and prefillLatex are read with the
+    // input's settings; x, y and z are its entries; numItems counts a list
+    // input's items.
+    case "reading settings, prefillLatex and entries" {
+        doenet r#"<mathInput name="a" prefill="5E+1" parseScientificNotation/>
+                  <mathInput name="b" prefillLatex="x^{2}"/>
+                  <mathInput name="c" prefill="(1,2)"/>
+                  <mathInput name="d" list/>
+                  <mathInput name="e" list prefill="1,2,3"/>"#;
+        expect { "a.value" = 50, "b.expr" = "x^2", "c.x" = "1", "c.y" = "2",
+                 "d.numItems" = 0, "e.numItems" = 3 }
     }
 }

@@ -1,4 +1,10 @@
 .doenet-document {
+    .slider label {
+        @apply max-w-full gap-1 inline-flex items-baseline;
+        &.input-label-end {
+            flex-direction: row-reverse;
+        }
+    }
     .slider .slider-value {
         @apply ml-1;
     }
@@ -17,6 +23,6 @@
         @apply absolute -translate-x-1/2 whitespace-nowrap;
     }
     .slider .slider-control {
-        @apply px-1 mx-1 border rounded cursor-pointer;
+        @apply px-1 mx-1 border border-solid rounded cursor-pointer;
     }
 }

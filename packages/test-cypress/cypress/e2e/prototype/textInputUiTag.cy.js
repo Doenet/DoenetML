@@ -199,47 +199,42 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
             .trim();
     }
 
-    knownFailure(
-        "#3348",
-        "the prototype has no expanded text input or its width and height",
-        "puts an expanded input's check-work button below it, at full size",
-        () => {
-            loadPrototype(`
+    it("puts an expanded input's check-work button below it, at full size", () => {
+        loadPrototype(`
     <p><answer name="big" handGraded><textInput name="bigTi" expanded /></answer></p>
     <p><answer name="small" handGraded><textInput name="smallTi" /></answer></p>
     `);
 
-            cy.get("#bigTi_input").should("exist");
+        cy.get("#bigTi_input").should("exist");
 
-            // An expanded input fills its column, so a button beside it would be
-            // squeezed to nothing: it goes underneath instead.
-            cy.get("#bigTi_button").then(($btn) => {
-                const btn = $btn[0];
-                const win = btn.ownerDocument.defaultView;
-                const input = win.document.getElementById("bigTi_input");
-                const btnBox = btn.getBoundingClientRect();
-                const inputBox = input.getBoundingClientRect();
-                expect(btnBox.top).to.be.at.least(inputBox.bottom - 1);
-                // Full-size button: the label rides along with the icon, and it is
-                // the default for an expanded input, with no `forceFullCheckWorkButton`.
-                expect(visibleButtonLabel(btn)).to.contain("Submit Response");
-                // Nothing is clipped — a wrapped label grows the button instead.
-                expect(btn.scrollHeight).to.be.at.most(btn.clientHeight);
-            });
+        // An expanded input fills its column, so a button beside it would be
+        // squeezed to nothing: it goes underneath instead.
+        cy.get("#bigTi_button").then(($btn) => {
+            const btn = $btn[0];
+            const win = btn.ownerDocument.defaultView;
+            const input = win.document.getElementById("bigTi_input");
+            const btnBox = btn.getBoundingClientRect();
+            const inputBox = input.getBoundingClientRect();
+            expect(btnBox.top).to.be.at.least(inputBox.bottom - 1);
+            // Full-size button: the label rides along with the icon, and it is
+            // the default for an expanded input, with no `forceFullCheckWorkButton`.
+            expect(visibleButtonLabel(btn)).to.contain("Submit Response");
+            // Nothing is clipped — a wrapped label grows the button instead.
+            expect(btn.scrollHeight).to.be.at.most(btn.clientHeight);
+        });
 
-            // A word-sized input keeps the small button beside it, on the same line.
-            cy.get("#smallTi_button").then(($btn) => {
-                const btn = $btn[0];
-                const win = btn.ownerDocument.defaultView;
-                const input = win.document.getElementById("smallTi_input");
-                const btnBox = btn.getBoundingClientRect();
-                const inputBox = input.getBoundingClientRect();
-                expect(btnBox.left).to.be.greaterThan(inputBox.left);
-                expect(btnBox.top).to.be.lessThan(inputBox.bottom);
-                expect(visibleButtonLabel(btn)).to.equal("");
-            });
-        },
-    );
+        // A word-sized input keeps the small button beside it, on the same line.
+        cy.get("#smallTi_button").then(($btn) => {
+            const btn = $btn[0];
+            const win = btn.ownerDocument.defaultView;
+            const input = win.document.getElementById("smallTi_input");
+            const btnBox = btn.getBoundingClientRect();
+            const inputBox = input.getBoundingClientRect();
+            expect(btnBox.left).to.be.greaterThan(inputBox.left);
+            expect(btnBox.top).to.be.lessThan(inputBox.bottom);
+            expect(visibleButtonLabel(btn)).to.equal("");
+        });
+    });
 
     it("lets forceSmallCheckWorkButton shrink an expanded input's button", () => {
         loadPrototype(`
@@ -309,30 +304,26 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3347",
-        "a text input placed in a graph",
-        "styles disabled graph textInput like other disabled text inputs",
-        () => {
-            function expectMatchingStyles() {
-                for (let property of [
-                    "background-color",
-                    "border-top-color",
-                    "cursor",
-                ]) {
-                    cy.get("@plainInput")
-                        .invoke("css", property)
-                        .then((plainValue) => {
-                            cy.get("@graphInput").should(
-                                "have.css",
-                                property,
-                                plainValue,
-                            );
-                        });
-                }
+    it("styles disabled graph textInput like other disabled text inputs", () => {
+        function expectMatchingStyles() {
+            for (let property of [
+                "background-color",
+                "border-top-color",
+                "cursor",
+            ]) {
+                cy.get("@plainInput")
+                    .invoke("css", property)
+                    .then((plainValue) => {
+                        cy.get("@graphInput").should(
+                            "have.css",
+                            property,
+                            plainValue,
+                        );
+                    });
             }
+        }
 
-            loadPrototype(`
+        loadPrototype(`
     <booleanInput name="toggleDisabled" prefill="true">
       <label>Disable graph input</label>
     </booleanInput>
@@ -342,29 +333,25 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
     </graph>
     `);
 
-            cy.get("#plain_input").as("plainInput");
-            cy.get("#g")
-                .find("input")
-                .should("have.length", 1)
-                .as("graphInput");
+        cy.get("#plain_input").as("plainInput");
+        cy.get("#g").find("input").should("have.length", 1).as("graphInput");
 
-            cy.get("@plainInput").should("be.disabled");
-            cy.get("@graphInput").should("be.disabled");
-            expectMatchingStyles();
+        cy.get("@plainInput").should("be.disabled");
+        cy.get("@graphInput").should("be.disabled");
+        expectMatchingStyles();
 
-            cy.get("#toggleDisabled_input").click({ force: true });
+        cy.get("#toggleDisabled_input").click({ force: true });
 
-            cy.get("@plainInput").should("not.be.disabled");
-            cy.get("@graphInput").should("not.be.disabled");
-            expectMatchingStyles();
+        cy.get("@plainInput").should("not.be.disabled");
+        cy.get("@graphInput").should("not.be.disabled");
+        expectMatchingStyles();
 
-            cy.get("#toggleDisabled_input").click({ force: true });
+        cy.get("#toggleDisabled_input").click({ force: true });
 
-            cy.get("@plainInput").should("be.disabled");
-            cy.get("@graphInput").should("be.disabled");
-            expectMatchingStyles();
-        },
-    );
+        cy.get("@plainInput").should("be.disabled");
+        cy.get("@graphInput").should("be.disabled");
+        expectMatchingStyles();
+    });
 
     knownFailure(
         "#3344",
@@ -472,12 +459,8 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#ti_input").should("not.have.attr", "aria-details");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no labelPosition",
-        "labelPosition start and end",
-        () => {
-            loadPrototype(`
+    it("labelPosition start and end", () => {
+        loadPrototype(`
     <p>Start label:
     <textInput name="tl" labelPosition="start">
       <label>start</label>
@@ -491,19 +474,18 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
     </p>
                     `);
 
-            cy.log("Test start: label before input");
-            cy.get("#tl")
-                .children()
-                .eq(0)
-                .should("have.attr", "id", "tl-input-label");
+        cy.log("Test start: label before input");
+        cy.get("#tl")
+            .children()
+            .eq(0)
+            .should("have.attr", "id", "tl-input-label");
 
-            cy.log("Test end: label after input");
-            cy.get("#tr")
-                .children()
-                .last()
-                .should("have.attr", "id", "tr-input-label");
-        },
-    );
+        cy.log("Test end: label after input");
+        cy.get("#tr")
+            .children()
+            .last()
+            .should("have.attr", "id", "tr-input-label");
+    });
 
     knownFailure(
         "#3677",

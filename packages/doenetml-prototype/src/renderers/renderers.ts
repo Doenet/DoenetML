@@ -69,6 +69,8 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    Embed,
+    Spreadsheet,
     Insert,
     Delete,
     Matching,
@@ -92,10 +94,6 @@ import {
     Chart,
     OrbitalDiagramInput,
 } from "./doenet";
-export {
-    PRETEXT_TEXT_MODE_COMPONENTS,
-    PRETEXT_GRAPH_MODE_COMPONENTS,
-} from "@doenet/doenetml-to-pretext/pretext-xml";
 
 export type CommonProps = {
     monitorVisibility?: boolean;
@@ -219,7 +217,8 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     table: { component: Table, passthroughChildren: true },
     tabular: { component: Tabular, passthroughChildren: true },
     cell: { component: Cell, passthroughChildren: true },
-    caption: PassThroughWithoutTagConverter,
+    // A span, as the JavaScript viewer draws it (`containerInline`).
+    caption: passThroughWithRenamedTag("span"),
     conclusion: passThroughWithRenamedTag("div"),
     // cell: passThroughWithRenamedTag("td"),
     _fragment: { component: _Fragment, passthroughChildren: true },
@@ -400,6 +399,11 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     variance: { component: M },
     vector: { component: M },
     video: { component: Video, passthroughChildren: true },
+    // A GeoGebra material; the cells core has no `<embed>` yet (#2920).
+    embed: { component: Embed },
+    // A Handsontable grid; the cells core sends a spreadsheet as a
+    // `tabular` for now (#2923).
+    spreadsheet: { component: Spreadsheet },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
@@ -417,8 +421,9 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     _pretzelResponse: { component: PretzelResponse },
     // parsons viewer group
     parsons: { component: Parsons },
-    // A block is drawn by its problem, in the column it sits in.
-    block: PassThroughWithoutTagConverter,
+    // A block is drawn by its problem, in the column it sits in: a span of
+    // its content, as the current viewer's `containerInline`.
+    block: passThroughWithRenamedTag("span"),
     anyOrder: PassThroughWithoutTagConverter,
     // structure viewer group
     paginator: { component: Paginator, passthroughChildren: true },

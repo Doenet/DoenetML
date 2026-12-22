@@ -219,6 +219,17 @@ export class CellsBridge {
      * walk does not reach comes last, in the table's order.
      */
     answers(): number[] {
+        // The answers are the build's: the tree changes only in a rebuild
+        // (`_afterTick`), so they are found once per build.
+        if (this._answers) return this._answers;
+        this._answers = this._findAnswers();
+        return this._answers;
+    }
+
+    /** `answers`, found by a walk of the tree; cached until a rebuild. */
+    _answers: number[] | null = null;
+
+    _findAnswers(): number[] {
         const t = this.table;
         t.sync();
         const out: number[] = [];
@@ -274,6 +285,7 @@ export class CellsBridge {
             this.table.reload();
             this._readDiagnostics();
             this._interactive = null;
+            this._answers = null;
             this._componentById.clear();
             this._idByComponent.clear();
             this._assignIds();
