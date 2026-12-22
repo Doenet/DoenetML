@@ -86,9 +86,6 @@ struct Outlining<'a> {
     /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
     /// which no `extend` attribute marks.
     ref_copies: HashSet<(TemplateId, ElemId)>,
-    /// By (template, copy), the container copies holding a clone of a
-    /// repeat whose items follow its table (ADR 0091): at most one each.
-    derived_clones: HashSet<(TemplateId, ElemId)>,
     /// The elements holding one of the parser's error nodes (ADR 0096).
     parse_holders: HashSet<NodeId>,
     /// Whether the element whose children are being outlined, or the
@@ -163,7 +160,6 @@ impl<'a> Outlining<'a> {
             over_iterations: Vec::new(),
             clone_stops: HashMap::new(),
             ref_copies: HashSet::new(),
-            derived_clones: HashSet::new(),
             parse_holders: blank_text::parse_holders(dast),
             blank_receiver: true,
             scientific_answer: false,

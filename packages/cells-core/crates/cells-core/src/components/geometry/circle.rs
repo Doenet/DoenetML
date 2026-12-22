@@ -117,6 +117,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let center = match attrs.center {
+        // A number (`center="3"`), a point of one coordinate, is no
+        // center: an error at the attribute, and the center blank; the
+        // circle is made (#4070).
+        Some(PointAttr::OtherDims(ref coords, Error::BadMath { ref text, .. }))
+            if coords.len() == 1 && text.trim().parse::<f64>().is_ok() =>
+        {
+            let error = Error::BadMath {
+                text: text.clone(),
+                reason: "a number is no point".into(),
+            };
+            ctx.error_not_boxing(&error.at_attr("center"));
+            Some(GivenPoint::Tuple([Source::absent(), Source::absent()]))
+        }
         // Not a point (`center="A"`): no center.
         Some(
             PointAttr::NotAPoint(Error::BadMath { .. })

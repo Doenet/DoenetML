@@ -3206,6 +3206,45 @@ fn a_matrix_row_or_column_in_text_is_its_entries() {
     assert_eq!(name, "math");
 }
 
+/// A matching item's text has its white space collapsed to single spaces
+/// and trimmed, as the current core's `clean` (`B: a dog`).
+#[test]
+fn a_matching_items_text_collapses_its_white_space() {
+    let doc = load(
+        r#"<matching name="m" shuffleOrder="false"><match><premise>  big
+   cat </premise><response>  a   dog  </response></match></matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["premiseSlotTexts"], serde_json::json!(["big cat"]));
+    assert_eq!(p["responseSlotTexts"], serde_json::json!(["a dog"]));
+}
+
+/// A matching with `showItemFeedback` sends the places shown of the
+/// premises to check again just after a submission, as the core computes
+/// them (#3349); none before one.
+#[test]
+fn a_matching_sends_its_item_feedback() {
+    let mut doc = load(
+        r#"<matching name="m" shuffleOrder="false" showItemFeedback><match><premise>A</premise><response>1</response></match><match><premise>B</premise><response>2</response></match></matching>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["itemFeedback"], serde_json::json!([]));
+    assert_eq!(p["numItemFeedback"], 0);
+    // A matched to 2 (wrong), B to 2 (right), then submitted.
+    doc.act(m, "setMatch", &[1.0, 2.0]);
+    doc.act(m, "setMatch", &[2.0, 2.0]);
+    doc.act(m, "submitAnswer", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["itemFeedback"], serde_json::json!([1]));
+    assert_eq!(p["numItemFeedback"], 1);
+}
+
 /// A reference to a component an action waits on a click of is a click
 /// target too, and a click on it is a click on what it refers to
 /// (CORE-REQUESTS 40), whatever type it is.
@@ -3216,26 +3255,25 @@ fn a_reference_to_a_clicked_component_is_a_click_target() {
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
-    let copies: Vec<(String, bool, cells_core::CompIdx)> = match &root.elements
-        [&element_id(&root, &v, &doc, "p")]
-    {
-        FlatDastElement::Element { children, .. } => children
-            .iter()
-            .filter_map(|c| match c {
-                FlatDastContent::Element(e) => Some(e.id),
-                FlatDastContent::Text(_) => None,
-            })
-            .map(|id| match &root.elements[&id] {
-                FlatDastElement::Element { name, data, .. } => (
-                    name.clone(),
-                    data.props["clickTarget"] == true,
-                    v.component_of(id).unwrap(),
-                ),
-                FlatDastElement::Error { .. } => panic!("an error box"),
-            })
-            .collect(),
-        FlatDastElement::Error { .. } => panic!("an error box"),
-    };
+    let copies: Vec<(String, bool, cells_core::CompIdx)> =
+        match &root.elements[&element_id(&root, &v, &doc, "p")] {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .filter_map(|c| match c {
+                    FlatDastContent::Element(e) => Some(e.id),
+                    FlatDastContent::Text(_) => None,
+                })
+                .map(|id| match &root.elements[&id] {
+                    FlatDastElement::Element { name, data, .. } => (
+                        name.clone(),
+                        data.props["clickTarget"] == true,
+                        v.component_of(id).unwrap(),
+                    ),
+                    FlatDastElement::Error { .. } => panic!("an error box"),
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        };
     let names: Vec<(&str, bool)> = copies.iter().map(|(n, t, _)| (n.as_str(), *t)).collect();
     assert_eq!(names, [("text", true), ("number", true)]);
     doc.act(copies[0].2, "textClicked", &[]);
@@ -3262,4 +3300,24 @@ fn a_graph_says_if_it_is_decorative_and_a_description_is_trimmed() {
         props(element(&root, &v, &doc, "i"))["shortDescription"],
         "an image"
     );
+}
+
+/// An extend is a component of its own: a click on it is no click on its
+/// source (REFERENCES-2.3), and it is no click target for an action that
+/// waits on its source.
+#[test]
+fn a_click_on_an_extend_is_its_own() {
+    let mut doc = load(
+        r#"<graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><number name="n">0</number><updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$P"/>"#,
+    )
+    .unwrap();
+    let (p, q) = (
+        doc.resolve_path("P").unwrap(),
+        doc.resolve_path("Q").unwrap(),
+    );
+    assert!(doc.click_target(p) && !doc.click_target(q));
+    doc.act(q, "pointClicked", &[]);
+    assert_eq!(doc.value("n", "value"), Some(0.0));
+    doc.act(p, "pointClicked", &[]);
+    assert_eq!(doc.value("n", "value"), Some(1.0));
 }

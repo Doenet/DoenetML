@@ -116,3 +116,22 @@ export function useDescription(
         ),
     };
 }
+
+/**
+ * An image's or a video's `<description>`, as the current viewer draws it:
+ * in a `<div>` its owner's `aria-details` names, behind a button when the
+ * owner is inline, else in a disclosure; nothing when there is no content.
+ */
+export function childDescription(
+    content: React.ReactNode,
+    ownerId: string,
+    inline: boolean,
+) {
+    if (!content) {
+        return { descriptionId: undefined, description: null };
+    }
+    const descriptionId = `${ownerId}-description-content`;
+    const box = <div id={descriptionId}>{content}</div>;
+    const Wrapper = inline ? DescriptionPopover : DescriptionAsDetails;
+    return { descriptionId, description: <Wrapper>{box}</Wrapper> };
+}
