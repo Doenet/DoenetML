@@ -600,18 +600,24 @@ describe("what a viewer is sent under exam flags (#3307)", () => {
         ).toEqual([]);
     });
 
-    it("sends no answer information for any case or docs example", async () => {
-        const failures: string[] = [];
-        for (const source of SOURCES) {
-            for (const leak of await leaks(source)) {
-                failures.push(`${source.name}: ${leak}`);
-            }
-        }
-        expect(failures).toEqual([]);
-        // A guard against marking nothing: 324 sources had something to
-        // mark when this was written.
-        expect(checkedSources).toBeGreaterThan(200);
-    }, 600_000);
+    describe("sends no answer information for any case or docs example", () => {
+        // One test per source, so a source that stalls names itself: its
+        // name goes to stderr before it runs, unbuffered, and the reporter
+        // shows each source as it finishes.
+        it.each(SOURCES)("$name", { timeout: 120_000 }, async (source) => {
+            process.stderr.write(`visibility: ${source.name}\n`);
+            const failures = (await leaks(source)).map(
+                (leak) => `${source.name}: ${leak}`,
+            );
+            expect(failures).toEqual([]);
+        });
+
+        it("checked sources that had something to mark", () => {
+            // A guard against marking nothing: 324 sources had something
+            // to mark when this was written.
+            expect(checkedSources).toBeGreaterThan(200);
+        });
+    });
 
     describe("the order an author wrote shuffled choices and blocks in", () => {
         /** Each source with shuffled choices or blocks to check, and
