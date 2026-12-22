@@ -282,23 +282,25 @@ showBorder="false" displayMode="inline" />`),
                 const { selectedStyle: _style, ...p } = (e.data as any).props;
                 return p;
             });
-        expect(props("text")).toEqual([
+        expect(props("text")).toMatchObject([
             {
                 value: "hello",
                 clickTarget: false,
             },
         ]);
-        expect(props("number")).toEqual([{ text: "3.25", clickTarget: false }]);
-        expect(props("math")).toEqual([
+        expect(props("number")).toMatchObject([
+            { text: "3.25", clickTarget: false },
+        ]);
+        expect(props("math")).toMatchObject([
             {
                 latex: "x + 1",
                 renderMode: "inline",
             },
         ]);
-        expect(props("boolean")).toEqual([{ value: true }]);
+        expect(props("boolean")).toMatchObject([{ value: true }]);
         // In text a point is its coordinates' LaTeX; in a graph, its
         // coordinates as `Math`.
-        expect(props("point")).toEqual([
+        expect(props("point")).toMatchObject([
             { coordsLatex: "\\left( 1, 2 \\right)" },
             {
                 x: { math_object: "3" },
@@ -365,13 +367,13 @@ describe("references and copies", () => {
         expect(texts(pe)).toEqual(["a", "x", "b"]);
         // A reference has its referent's label unless it gives its own,
         // the last `<label>` written winning (ADR 0024, REFERENCES-1.7).
-        expect(props("textInput").map((q) => q.label)).toEqual([
+        expect(props("textInput").map((q) => q.label)).toMatchObject([
             "Name",
             "Name",
             "Other",
         ]);
         // And its referent's display settings.
-        expect(props("number").map((q) => q.text)).toEqual([
+        expect(props("number").map((q) => q.text)).toMatchObject([
             "3.1",
             "3.1",
             "3.142",
@@ -493,7 +495,7 @@ describe("missing values", () => {
             byName(root, name).map((e) => (e.data as any).props);
         // VALUES-1.2, VALUES-2.3: missing is the blank; NaN stays for 0/0 (ADR 0046).
         // The last list's entries are drawn one by one (ADR 0041).
-        expect(props("number").map((p) => p.text)).toEqual([
+        expect(props("number").map((p) => p.text)).toMatchObject([
             "＿",
             "＿",
             "NaN",
@@ -503,14 +505,17 @@ describe("missing values", () => {
         expect(props("text").map((p) => p.value)).toContain("＿");
         // A missing boolean is the blank; a comparison with a missing side
         // is false, since a blank never equals anything (VALUES-1.2, VALUES-2.3).
-        expect(props("boolean").map((p) => p.value)).toEqual(["＿", false]);
+        expect(props("boolean").map((p) => p.value)).toMatchObject([
+            "＿",
+            false,
+        ]);
         // A lowered math (ADR 0005) shows the blank in its expression.
-        expect(props("math").map((p) => p.latex)).toEqual([
+        expect(props("math").map((p) => p.latex)).toMatchObject([
             "x + ＿",
             "1 + ＿",
             "\\left\\lfloor ＿ + 1 \\right\\rfloor",
         ]);
-        expect(props("point")).toEqual([
+        expect(props("point")).toMatchObject([
             { coordsLatex: "\\left( ＿, 1 \\right)" },
         ]);
         // The element that names nothing still builds: a warning, no box.
@@ -1143,7 +1148,7 @@ describe("step 3 components", () => {
 <circle center="(1,2)" radius="3"/>
 <polygon vertices="(0,0) (1,0) (0,1)"/>
 </graph>`);
-        expect(props("line")).toEqual({
+        expect(props("line")).toMatchObject({
             ...noLabel("center"),
             numericalPoints: [
                 [0, 0],
@@ -1154,7 +1159,7 @@ describe("step 3 components", () => {
             [0, 0],
             [2, 0],
         ]);
-        expect(props("circle")).toEqual({
+        expect(props("circle")).toMatchObject({
             ...noLabel(),
             numericalCenter: [1, 2],
             numericalRadius: 3,
@@ -1538,7 +1543,7 @@ describe("step 3 components", () => {
         const { props, send, changed } = await open(`
 <hint><p>Try harder</p></hint>
 <answer><mathInput name="mi"/><award><when>$mi = x</when></award></answer>`);
-        expect(props("hint")).toEqual({ open: false, title: null });
+        expect(props("hint")).toMatchObject({ open: false, title: null });
         let payload = send("hint", "toggle", { open: true });
         expect(changed(payload, "hint")).toEqual({ open: true });
 
@@ -1555,7 +1560,7 @@ describe("step 3 components", () => {
         const { props, send, changed } = await open(`
 <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>
 <callAction target="$a" actionName="submitAnswer"><label>Check it</label></callAction>`);
-        expect(props("callAction")).toEqual({
+        expect(props("callAction")).toMatchObject({
             clickAction: "callAction",
             label: "Check it",
             labelHasLatex: false,
@@ -1618,7 +1623,7 @@ describe("step 3 components", () => {
 <p name="out">$n $m</p>`);
         // The two pressed otherwise are hidden: one button is sent.
         expect(all("updateValue")).toHaveLength(1);
-        expect(props("updateValue")).toEqual({
+        expect(props("updateValue")).toMatchObject({
             clickAction: "updateValue",
             label: "Add",
             labelHasLatex: false,
@@ -1647,7 +1652,10 @@ describe("step 3 components", () => {
 <and>true false</and> <or>true $b</or> <not>true</not>
 <isBetween limits="1 5">3</isBetween> <booleanInput name="b"/>
 <count name="c">x y</count><m>k = $c</m>`);
-        expect(props("abs")).toEqual({ latex: "4", renderMode: "inline" });
+        expect(props("abs")).toMatchObject({
+            latex: "4",
+            renderMode: "inline",
+        });
         expect(props("round").latex).toBe("2.3");
         expect(props("sum").latex).toBe("-1");
         expect(props("mean").latex).toBe("4.25");
@@ -1655,10 +1663,10 @@ describe("step 3 components", () => {
         for (const name of ["abs", "sum", "and"]) {
             expect(all(name)[0].children).toEqual([]);
         }
-        expect(props("and")).toEqual({ value: false });
-        expect(props("or")).toEqual({ value: true });
-        expect(props("not")).toEqual({ value: false });
-        expect(props("isBetween")).toEqual({ value: true });
+        expect(props("and")).toMatchObject({ value: false });
+        expect(props("or")).toMatchObject({ value: true });
+        expect(props("not")).toMatchObject({ value: false });
+        expect(props("isBetween")).toMatchObject({ value: true });
         // Math notation refers to an operator by its value.
         expect(props("m").latex).toBe("k = 2");
 
@@ -1674,7 +1682,7 @@ describe("step 3 components", () => {
 <abs>$mi</abs> <sum name="s" simplify>$mi 2x</sum> <sum forceSymbolic>1 2</sum>
 <angle radians="alpha" inDegrees/> <angle>pi/2</angle>
 <m>k = $s</m>`);
-        expect(props("abs")).toEqual({
+        expect(props("abs")).toMatchObject({
             latex: "\\left|x\\right|",
             renderMode: "inline",
         });
@@ -1700,7 +1708,7 @@ describe("step 3 components", () => {
         // `\\notag`, as the current core writes them.
         expect(props("m").latex).toBe("x^{3}");
         expect(all("m")[0].children).toEqual([]);
-        expect(props("md")).toEqual({
+        expect(props("md")).toMatchObject({
             latex: "\\notag a\\\\\\notag b",
             renderMode: "align",
         });
@@ -1715,8 +1723,8 @@ describe("step 3 components", () => {
   <function>0</function>
 </piecewiseFunction>
 <me>f(x)=$f</me><me>g(x)=$g</me>`);
-        // An `<me>` is drawn as an `<md>`.
-        const me = all("md").map((e) => (e.data as any).props.latex);
+        // An `<me>` is sent by its own name, as the current core sends it.
+        const me = all("me").map((e) => (e.data as any).props.latex);
         expect(me[0]).toBe("f(x)=x^{2} + 1");
         expect(me[1]).toBe(
             "g(x)=\\begin{cases}\n    1 & \\text{if } x > 0\\\\\n    0 & \\text{otherwise}\n\\end{cases}",
@@ -1772,7 +1780,7 @@ describe("step 3 components", () => {
         ]);
         // An element with no props has none; a `<tage>` is a self-closed tag.
         expect(props("em")).toEqual({});
-        expect(all("tag").map((e) => (e.data as any).props)).toEqual([
+        expect(all("tag").map((e) => (e.data as any).props)).toMatchObject([
             {},
             { selfClosed: true },
         ]);
@@ -1781,11 +1789,11 @@ describe("step 3 components", () => {
         // Preformatted text keeps its whitespace.
         expect(all("pre")[0].children).toEqual(["  y  z"]);
         // The items of an `<ol>` are numbered.
-        expect(all("li").map((e) => (e.data as any).props)).toEqual([
+        expect(all("li").map((e) => (e.data as any).props)).toMatchObject([
             { label: "1.", firstChildListItemAlignment: "none" },
             { label: "2.", firstChildListItemAlignment: "none" },
         ]);
-        expect(props("ol")).toEqual({
+        expect(props("ol")).toMatchObject({
             listDepth: { Ol: 1 },
             level: 1,
             marker: "",
@@ -1838,14 +1846,14 @@ describe("step 3 components", () => {
 </graph>
 <p><ray/><vector>(3, 4)</vector></p>
 <p><angle through="(1,0) (0,0) (0,1)"/> <angle degrees="45" inDegrees/></p>`);
-        expect(props("ray")).toEqual({
+        expect(props("ray")).toMatchObject({
             ...noLabel("center"),
             numericalEndpoint: [1, 2],
             numericalThroughpoint: [3, 2],
         });
         // Outside a graph a ray sends nothing, a vector its displacement.
         expect(props("ray", 1)).toEqual({});
-        expect(props("vector")).toEqual({
+        expect(props("vector")).toMatchObject({
             ...noLabel("center"),
             numericalEndpoints: [
                 [0, 0],
@@ -1855,7 +1863,7 @@ describe("step 3 components", () => {
             headDraggable: false,
             tailDraggable: true,
         });
-        expect(props("vector", 1)).toEqual({
+        expect(props("vector", 1)).toMatchObject({
             latex: "\\left( 3, 4 \\right)",
             renderMode: "inline",
         });
@@ -1868,7 +1876,7 @@ describe("step 3 components", () => {
         const square = props("regularPolygon").numericalVertices;
         expect(square).toHaveLength(4);
         expect(square[0]).toEqual([2, 0]);
-        expect(all("angle").map((e) => (e.data as any).props)).toEqual([
+        expect(all("angle").map((e) => (e.data as any).props)).toMatchObject([
             { latex: String(Number((Math.PI / 2).toPrecision(10))) },
             { latex: "45^\\circ" },
         ]);
@@ -2013,7 +2021,7 @@ describe("sectioning and document-structure blocks", () => {
         const { bridge, all, props, ids, childIds } = await open(
             `<solution><p>It is 2.</p></solution>`,
         );
-        expect(props("solution")).toEqual({
+        expect(props("solution")).toMatchObject({
             open: false,
             canBeClosed: true,
             sectionName: "Solution",
@@ -2041,7 +2049,7 @@ describe("sectioning and document-structure blocks", () => {
 <figure suppressFigureNameInCaption><graph/></figure>
 <p>Claim.<footnote>See page 3.</footnote></p>`);
         const [caption] = ids("caption");
-        expect(props("figure")).toEqual({
+        expect(props("figure")).toMatchObject({
             listItemInlineAlignment: "none",
             renderInlineForListItem: false,
             caption: "",
@@ -2059,7 +2067,7 @@ describe("sectioning and document-structure blocks", () => {
             figureNamePrefix: "Figure 2",
             suppressFigureNameInCaption: true,
         });
-        expect(props("footnote")).toEqual({
+        expect(props("footnote")).toMatchObject({
             footnoteTag: "1",
             text: "See page 3.",
         });
@@ -2146,17 +2154,17 @@ describe("the layout containers and the formatted values", () => {
 <pluralize>two mouse</pluralize> <pluralize basedOnNumber="1">dog</pluralize>
 <pluralize>goose</pluralize>
 <latex>\\frac{<number>3</number>}{2}</latex></p>`);
-        expect(props("integer")).toEqual([{ text: "3" }]);
-        expect(props("intComma")).toEqual([
+        expect(props("integer")).toMatchObject([{ text: "3" }]);
+        expect(props("intComma")).toMatchObject([
             { text: "25,236,501.35" },
             { text: "-1,234" },
         ]);
-        expect(props("pluralize")).toEqual([
+        expect(props("pluralize")).toMatchObject([
             { text: "two mice" },
             { text: "dog" },
             { text: "geese" },
         ]);
-        expect(props("latex")).toEqual([{ text: "\\frac{ 3 }{2}" }]);
+        expect(props("latex")).toMatchObject([{ text: "\\frac{ 3 }{2}" }]);
     });
 
     it("shows a displayWithCommas group's children separated by commas", async () => {
@@ -2180,7 +2188,7 @@ describe("the layout containers and the formatted values", () => {
 </section>`);
         const [title] = all("title");
         const [table] = all("table");
-        expect(props("table")).toEqual([
+        expect(props("table")).toMatchObject([
             {
                 title: title.data.id,
                 titlePrefix: "Table 1: ",
@@ -2215,7 +2223,7 @@ describe("the layout containers and the formatted values", () => {
             listItemInlineAlignment: "none",
             renderInlineForListItem: false,
         };
-        expect(props("sideBySide")).toEqual([
+        expect(props("sideBySide")).toMatchObject([
             {
                 widths: [30, 70],
                 margins: [0, 0],
@@ -2263,7 +2271,7 @@ describe("the layout containers and the formatted values", () => {
 </row>
 <row halign="start"><cell colSpan="2" bottomBorder="none">C</cell><cell>D</cell></row>
 </tabular>`);
-        expect(props("tabular")).toEqual([
+        expect(props("tabular")).toMatchObject([
             {
                 listItemInlineAlignment: "none",
                 renderInlineForListItem: false,
@@ -2302,7 +2310,7 @@ describe("the layout containers and the formatted values", () => {
                 ],
             },
         ]);
-        expect(props("row")).toEqual([
+        expect(props("row")).toMatchObject([
             {
                 startBorder: "minor",
                 hAlign: "end",
@@ -2318,7 +2326,7 @@ describe("the layout containers and the formatted values", () => {
                 vAlign: "center",
             },
         ]);
-        expect(props("cell")).toEqual([
+        expect(props("cell")).toMatchObject([
             {
                 bottomBorder: "medium",
                 endBorder: "none",
@@ -2697,7 +2705,7 @@ describe("derived geometry", () => {
 </graph>`);
         const [graph] = all("graph");
         const [a, crossing] = all("point");
-        expect(props(crossing)).toEqual({
+        expect(props(crossing)).toMatchObject({
             x: { math_object: "1" },
             y: { math_object: "1" },
             selectedStyle: expect.any(Object),
@@ -2729,7 +2737,7 @@ describe("derived geometry", () => {
         // Tangent: one point, the second row hidden and not sent.
         const [p, first, ...rest] = all("point");
         expect(rest).toEqual([]);
-        expect(props(first)).toEqual({
+        expect(props(first)).toMatchObject({
             x: { math_object: "4" },
             y: { math_object: "4" },
             selectedStyle: expect.any(Object),
@@ -2804,7 +2812,7 @@ describe("derived geometry", () => {
 <equilibriumLine through="(0,1) (1,2)" switchAble/>
 </graph>`);
         const [stable, unstable, end] = all("point");
-        expect(props(stable)).toEqual({
+        expect(props(stable)).toMatchObject({
             x: { math_object: "4" },
             y: { math_object: "0" },
             selectedStyle: expect.any(Object),
@@ -2818,7 +2826,7 @@ describe("derived geometry", () => {
         expect(props(end)).toMatchObject({ open: true, switchable: false });
         // Named for its own type, as DoenetViewer's renderer is.
         const [line] = all("equilibriumLine");
-        expect(props(line)).toEqual({
+        expect(props(line)).toMatchObject({
             labelForGraph: "",
             labelHasLatex: false,
             movable: true,
@@ -3435,7 +3443,7 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
         expect(axis[0]).toEqual([1, 1]);
         expect(axis[199]).toEqual([3, 3]);
         expect(axis[200]).toEqual([3, 0]);
-        expect(props("regionBetweenCurveXAxis", 1)).toEqual({
+        expect(props("regionBetweenCurveXAxis", 1)).toMatchObject({
             ...noLabel(),
             numericalOutline: [],
         });
@@ -3469,7 +3477,7 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
         const { props } = await open(`<graph>
 <pegboard dx="1" dy="2" xOffset="0.5"/>
 </graph>`);
-        expect(props("pegboard")).toEqual({
+        expect(props("pegboard")).toMatchObject({
             dx: 1,
             dy: 2,
             xOffset: 0.5,

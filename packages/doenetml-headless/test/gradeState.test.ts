@@ -252,10 +252,7 @@ describe("gradeState", () => {
         }
     });
 
-    failsOnCells(
-        "#3163",
-        "a problem with nothing to answer is weighted, so the document's credit is 0.5, not 0",
-    )("gives full credit for whatever weighs nothing", async () => {
+    it("gives full credit for whatever weighs nothing", async () => {
         // The document's own value, passed through (see the README)
         for (const [doenetML, credit] of [
             [`<p>No answers.</p>`, 1],

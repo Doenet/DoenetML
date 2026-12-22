@@ -1446,6 +1446,23 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                     continue;
                 }
+                // `$s[1][2]`: a pick whose every option holds one component,
+                // of types that join, stands for it, and the index reads
+                // into it, through the choice's interface (LISTS-2.4,
+                // #3894).
+                if let At::SelectPick(cid) = at
+                    && let def = self.choice(cid)
+                    && !def.branches.is_empty()
+                    && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                    && self.branches_type(&def.branches).is_some()
+                {
+                    let b = def.branches[0];
+                    let x = self.one_elem(b).expect("each option holds one");
+                    steps.push(Step::Iface(cid, Box::new([])));
+                    cur_t = b;
+                    at = At::Elem(x);
+                    after_iface = true;
+                }
                 let At::Elem(e) = at else {
                     if matches!(at, At::SelectPick(_)) {
                         return Err(Error::Banned(format!(
