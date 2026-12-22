@@ -102,7 +102,6 @@ premise.text                       #3349
 *@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
 *@showCoordsWhenDragging           #2866
-*@showPreview                      #2866
 *@simplifyOnCompare                #2866
 *@symbolicEquality                 #2866
 *@textType                         #2866
@@ -147,7 +146,6 @@ premise.text                       #3349
 *.coeffVar2                        #2866
 *.colNum                           #2866
 *.colorCorrectness                 #2866
-*.columnHeaders                    #2866
 *.columns                          #2866
 *.completedColorRequiresCredit     #2866
 *.conditionSatisfied               #2866
@@ -184,8 +182,6 @@ premise.text                       #3349
 *.f                                #2866
 *.feedbackCodes                    #2866
 *.fillStyleDescription             #2866
-*.fixedColumnsLeft                 #2866
-*.fixedRowsTop                     #2866
 *.focused                          #2866
 *.footnoteTag                      #2866
 *.forceNumeric                     #2866
@@ -226,8 +222,6 @@ premise.text                       #3349
 *.maxNumber                        #2866
 *.minimumLocations                 #2866
 *.minimumValues                    #2866
-*.minNumColumns                    #2866
-*.minNumRows                       #2866
 *.nextLabel                        #2866
 *.number                           #2866
 *.numCharacters                    #2866
@@ -268,13 +262,11 @@ premise.text                       #3349
 *.resetFunctionNames               #2866
 *.rightHandSides                   #2866
 *.rigid                            #2866
-*.rowHeaders                       #2866
 *.rowNum                           #2866
 *.secondsWatched                   #2866
 *.shortDescription                 #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866
-*.showPreview                      #2866
 *.simplify                         #2866
 *.simplifyOnCompare                #2866
 *.splitSymbols                     #2866
@@ -1799,11 +1791,8 @@ sortIndices.styleNumber            #2866
 span.styleNumber                   #2866
 split.styleNumber                  #2866
 spreadsheet.height                 #2866
-spreadsheet.numColumns             #2866
-spreadsheet.numRows                #2866
 spreadsheet.rows                   #2866
 spreadsheet.styleNumber            #2866
-spreadsheet.width                  #2866
 sq.styleNumber                     #2866
 sq.text                            #2866
 stack.styleNumber                  #2866

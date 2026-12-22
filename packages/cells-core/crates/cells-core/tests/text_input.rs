@@ -179,3 +179,24 @@ fn a_text_extending_a_text_places_as_text() {
     .unwrap();
     assert_eq!(doc.rendered_text(doc.resolve_path("p1").unwrap()), "hello");
 }
+
+/// An extend shares what its referent holds even when it writes settings
+/// of its own (`expanded`, a size, `hide`): what is typed in either is
+/// both's (REFERENCES-1.9, textInput.expanded). One writing its own
+/// `prefill` holds its own text, as a math input's does.
+#[test]
+fn an_extend_writing_settings_shares_the_text() {
+    let mut doc = load(
+        r#"<textInput name="ti" expanded/><textInput name="y" extend="$ti" expanded="false"/>
+        <textInput name="z" extend="$ti" width="50px"/><textInput name="q" extend="$ti" prefill="own"/>"#,
+    )
+    .unwrap();
+    type_text(&mut doc, "ti", "abc");
+    for name in ["y", "z"] {
+        assert_eq!(text(&doc, name), "abc", "{name}");
+    }
+    assert_eq!(text(&doc, "q"), "own");
+    type_text(&mut doc, "y", "def");
+    assert_eq!(text(&doc, "ti"), "def");
+    assert_eq!(text(&doc, "z"), "def");
+}

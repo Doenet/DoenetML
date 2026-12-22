@@ -541,10 +541,10 @@ pub enum Error {
         /// The container copy's element in that template.
         elem: u32,
     },
-    /// A load-time choice reads a value a student can change (ADR 0037).
-    #[error(
-        "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
-    )]
+    /// A load-time choice reads a value a student can change (ADR 0037):
+    /// with what it reaches, `doenet-e0070` at the attribute (CHOICES-2.3),
+    /// as the current core words it.
+    #[error("{}", choice_not_constant(tag, attr, text, reason, reference, changeable.as_deref(), *sampler))]
     ChoiceNotConstant {
         /// The choice's tag.
         tag: String,
@@ -554,6 +554,12 @@ pub enum Error {
         text: String,
         /// What it reads that a student can change.
         reason: String,
+        /// The reference in the attribute that reaches it, as written.
+        reference: String,
+        /// The tag of what it reaches that changes, when known.
+        changeable: Option<String>,
+        /// Whether that is a sampler, which draws again.
+        sampler: bool,
     },
     /// A load-time choice that some draw or some scope could not make
     /// (ADR 0014, ADR 0037).
@@ -657,5 +663,30 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl From<serde_json::Error> for Error {
     fn from(e: serde_json::Error) -> Error {
         Error::Json(Arc::new(e))
+    }
+}
+
+/// The message of [`Error::ChoiceNotConstant`]: as `doenet-e0070` words it
+/// when what changes is known, else with the reason.
+fn choice_not_constant(
+    tag: &str,
+    attr: &str,
+    text: &str,
+    reason: &str,
+    reference: &str,
+    changeable: Option<&str>,
+    sampler: bool,
+) -> String {
+    const FROM: &str = "What a random selection chooses from must come from what the author wrote: literals, other random selections (not samplers), content that can't change, and a repeat's `indexName`.";
+    match changeable {
+        Some(c) if sampler => format!(
+            "`{attr}` of `<{tag}>` reads `{reference}`, which reaches a `<{c}>`, a sampler, which draws again when what it reads changes or when it is resampled. {FROM}"
+        ),
+        Some(c) => format!(
+            "`{attr}` of `<{tag}>` reads `{reference}`, which reaches a `<{c}>` that a reader can change. {FROM}"
+        ),
+        None => format!(
+            "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
+        ),
     }
 }

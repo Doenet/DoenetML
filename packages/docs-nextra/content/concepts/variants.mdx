@@ -1,0 +1,65 @@
+# Variants
+
+A document that makes choices when it loads, with a [`<select>{:dn}`](../reference/select),
+a [`<selectFromSequence>{:dn}`](../reference/selectFromSequence), a
+[`<selectPrimeNumbers>{:dn}`](../reference/selectPrimeNumbers) or a
+[`<selectRandomNumbers>{:dn}`](../reference/selectRandomNumbers), has **variants**: each
+variant is one way those choices come out. Students given different variants see different
+numbers or different questions, and a student given the same variant again sees the same ones.
+How many variants a document has, and what they are named, is set with a
+[`<variantControl>{:dn}`](../reference/variantControl).
+
+## Unique variants
+
+By default a document's variants are **unique**: each variant is a different combination of the
+document's choices, and the document has as many variants as there are combinations. A
+`<selectFromSequence>{:dn}` of one number from 1 to 5 gives five variants, one for each number,
+and no two of them are alike. Two such selections side by side give 25 variants, one for each
+pair.
+
+To do that, Doenet counts the combinations when the document loads, before anything in it is
+computed. It can count them when each choice is decided by values written in the document:
+
+```doenet
+<selectFromSequence from="1" to="5" />
+<select numToSelect="2">
+  <option>apple</option>
+  <option>banana</option>
+  <option>cherry</option>
+</select>
+```
+
+Sorting the picks (`sort`) doesn't get in the way: sorted picks are still combinations Doenet
+can count.
+
+## When some variants may repeat
+
+Doenet can't count the combinations of a choice that depends on something it can't know before
+the document loads. Then it doesn't promise that every variant is different: two variants may
+come out the same. The document still works, and each variant still makes its own choices; only
+the guarantee is gone. An info at the choice says which part of it stopped the count.
+
+These stop the count today:
+
+- **A reference in a parameter**: `from`, `to`, `numToSelect` or `exclude` written as a
+  reference, such as `to="$n"`, even when what it names is itself a choice. On a
+  `<selectRandomNumbers>{:dn}`, a reference in `numToSelect` stops the count only when its
+  `type` draws whole numbers (`discreteUniform`, `binomial`, `poisson` or `hypergeometric`),
+  whose values may repeat.
+- **`excludeCombinations`**, which leaves out some combinations.
+- **`selectWeight` or `selectForVariants`** on the options of a `<select>{:dn}`, which change
+  how often each option is picked.
+- **`coprime`**, which leaves out picks that share a factor. A `coprime` that can't matter, as
+  on a single pick, doesn't stop the count.
+
+```doenet
+<selectFromSequence name="n" from="2" to="4" />
+<selectFromSequence from="1" to="$n" />
+```
+
+Here the second selection reads the first, so Doenet can't count its combinations, and some
+variants may repeat.
+
+A choice that is in error has no such info: its error says what to fix.
+
+If repeated variants matter, write the parameters as values where you can.
