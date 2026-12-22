@@ -192,16 +192,16 @@ function extractDocument({ unwrapComposites = false } = {}) {
         let g = f.return;
         while (g && typeof g.type === "string") g = g.return;
         const n = g?.memoizedProps?.node;
-        // An author's own `<span>` is a `span` element too. Until the view
-        // marks its wrapper, tell them apart by what they hold and their
+        // An author's own `<span>` is a `span` element too. For a view
+        // that doesn't mark its wrapper yet, tell them apart by what they hold and their
         // names: the wrapper holds its items (components) and carries the
         // list's or composite's id, an author's unnamed span a generated
         // `_id_N` (an author's named span holding components is the case
         // this gets wrong)
+        if (!n || typeof n !== "object" || n.type !== "element") return false;
+        // the view marks its wrapper with the wrapped tag (Y2, #4042)
+        if (n.data?.props?.wraps) return true;
         return (
-            !!n &&
-            typeof n === "object" &&
-            n.type === "element" &&
             n.name === "span" &&
             !/^_id_/.test(el.id) &&
             Array.isArray(n.children) &&
