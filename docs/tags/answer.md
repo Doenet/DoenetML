@@ -4964,7 +4964,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -4993,7 +4993,7 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
             - 'unexpected error cells-dynamic-index at "<answer name=\"a3\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case

@@ -169,7 +169,7 @@ impl<'a> Planning<'a> {
     }
 
     /// What each reference among `toks` reads, where the templates tell.
-    fn ref_kinds(&self, t: TemplateId, toks: &[Token]) -> Vec<RefKind> {
+    pub(super) fn ref_kinds(&self, t: TemplateId, toks: &[Token]) -> Vec<RefKind> {
         toks.iter()
             .filter_map(|tok| match tok {
                 Token::Cell(p) => Some(*p),

@@ -566,7 +566,6 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused on a label (an error), and an answer's own input with no name isn't reported (#4246)"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ansLabeled\">1+1=</label>"'
             - 'after the load: no accessibility level 1 at "<answer"'
 ```
 
@@ -587,8 +586,6 @@ expectedFailures:
         reason: "for is refused on a label: an error, and no warning; the answer is refused (two text inputs)"
         fails:
             - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ans\">Prompt</label>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\" handGraded><textInput name=\"first\"/><textInput name=\"second\"/></answer>"'
 ```
 
 ```yaml case
