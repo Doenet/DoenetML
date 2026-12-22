@@ -203,6 +203,9 @@ pub enum SymKind {
     SetRelation {
         /// Which relation.
         rel: crate::sym::SetRel,
+        /// Which inputs name a list (bit 0 input 0, bit 1 input 1): the
+        /// set of its entries, one of one entry included (boolean.lists).
+        lists: u8,
     },
     /// The position (from 1) an index operator finds among `n` inputs
     /// compared as text (ADR 0053, ADR 0108): a value's text as
@@ -1563,6 +1566,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::SetRelation {
                 rel: crate::sym::SetRel::ElementOf,
+                lists: 0,
             }),
             OpSpec::Sym(SymKind::IsBlank),
             OpSpec::Sym(SymKind::TextFind {

@@ -26,28 +26,17 @@
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"AddPoint\\\""
         ]
     },
-    "reference/callAction.mdx#c7dfc52ec1": {
-        "ref": "#3011",
-        "reason": "resample is refused (cells-action-unsupported): the numbers stay",
-        "fails": [
-            "after the load: unexpected warning cells-action-unsupported at \"<callAction name=\\\"again\\\"",
-            "after step 1 (click): p shows",
-            "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"again\\\""
-        ]
-    },
     "reference/callAction.mdx#d9af29b099": {
         "ref": "#3013, #2983, #2982",
         "reason": "addChildren is refused (the rectangle it adds is no tag: its attributes are unsupported), a circle has no styleNumber property, so changeColor refuses its write, and disabled is an unsupported attribute on an updateValue",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after the load: unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction  \\n  triggerWith=\\\"$changeColor\\\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction \\n  triggerWith=\\\"$bool\\\"",
             "after the load: unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\"",
             "after the load: unexpected warning cells-action-unsupported at \"<callAction \\n  triggerWith=\\\"$ans\\\"",
             "after step 1 (click): shows",
-            "after step 1 (click): unexpected error cells-unsupported-attribute at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after step 1 (click): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction  \\n  triggerWith=\\\"$changeColor\\\"",
@@ -55,7 +44,6 @@
             "after step 1 (click): unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\"",
             "after step 1 (click): unexpected warning cells-action-unsupported at \"<callAction \\n  triggerWith=\\\"$ans\\\"",
             "after step 2 (setBoolean): shows",
-            "after step 2 (setBoolean): unexpected error cells-unsupported-attribute at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after step 2 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after step 2 (setBoolean): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 2 (setBoolean): unexpected warning cells-action-unsupported at \"<callAction  \\n  triggerWith=\\\"$changeColor\\\"",
@@ -63,14 +51,12 @@
             "after step 2 (setBoolean): unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\"",
             "after step 2 (setBoolean): unexpected warning cells-action-unsupported at \"<callAction \\n  triggerWith=\\\"$ans\\\"",
             "after step 3 (setBoolean): shows",
-            "after step 3 (setBoolean): unexpected error cells-unsupported-attribute at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after step 3 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after step 3 (setBoolean): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 3 (setBoolean): unexpected warning cells-action-unsupported at \"<callAction  \\n  triggerWith=\\\"$changeColor\\\"",
             "after step 3 (setBoolean): unexpected warning cells-action-unsupported at \"<callAction \\n  triggerWith=\\\"$bool\\\"",
             "after step 3 (setBoolean): unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\"",
             "after step 3 (setBoolean): unexpected warning cells-action-unsupported at \"<callAction \\n  triggerWith=\\\"$ans\\\"",
-            "after step 4 (typeMath): unexpected error cells-unsupported-attribute at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after step 4 (typeMath): unexpected warning doenet-w0223 at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after step 4 (typeMath): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 4 (typeMath): unexpected warning cells-action-unsupported at \"<callAction  \\n  triggerWith=\\\"$changeColor\\\"",
@@ -78,7 +64,6 @@
             "after step 4 (typeMath): unexpected error cells-unsupported-attribute at \"<rectangle width=\\\"4\\\"",
             "after step 4 (typeMath): unexpected warning cells-action-unsupported at \"<callAction \\n  triggerWith=\\\"$ans\\\"",
             "after step 5 (submit): shows",
-            "after step 5 (submit): unexpected error cells-unsupported-attribute at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after step 5 (submit): unexpected warning doenet-w0223 at \"<updateValue \\n  name=\\\"changeColor\\\"",
             "after step 5 (submit): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 5 (submit): unexpected warning cells-action-unsupported at \"<callAction  \\n  triggerWith=\\\"$changeColor\\\"",

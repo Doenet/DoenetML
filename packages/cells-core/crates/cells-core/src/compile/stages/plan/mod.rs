@@ -597,7 +597,25 @@ impl<'a> Planning<'a> {
         // holds, read from the values it names as they are (ANSWERS-1.3).
         let node = self.rd.own_row(t, e).node;
         if component_type.plays(Role::When) && node != NodeId::NONE {
-            let compare = self.compare_attrs(&[node])?;
+            // A `<when>` inside a `<when>` takes the settings it does not
+            // write from the whens around it, their award and their
+            // answer, nearest first.
+            let mut els = vec![node];
+            let (mut at, mut ae) = (t, e);
+            while let Some((pt, pe, row)) = self.rd.enclosing_row(at, ae) {
+                let ty = row.component_type;
+                if !(ty.plays(Role::When) || ty.plays(Role::Award) || ty.tag() == "answer") {
+                    break;
+                }
+                if row.node != NodeId::NONE {
+                    els.push(row.node);
+                }
+                if ty.tag() == "answer" {
+                    break;
+                }
+                (at, ae) = (pt, pe);
+            }
+            let compare = self.compare_attrs(&els)?;
             return self.plan_when(t, e, node, compare);
         }
         let (mut at, mut ae) = (t, e);

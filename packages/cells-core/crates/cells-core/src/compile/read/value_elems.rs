@@ -24,9 +24,27 @@ impl SourceReader<'_> {
     /// type with no default prop has no value of its own.
     pub(in crate::compile) fn is_value_element(&self, owner: ComponentType, n: NodeId) -> bool {
         let def = owner.def();
-        matches!(def.children.kind, ChildrenKind::Math | ChildrenKind::Value)
-            && !def.flags.joins_elements
-            && self.is_value_element_in(&def.children, n)
+        if !matches!(def.children.kind, ChildrenKind::Math | ChildrenKind::Value)
+            || def.flags.joins_elements
+        {
+            return false;
+        }
+        // In a `<boolean>`, a `<list>` is the typed list outlining settles
+        // it as, whose value is its entries, compared in the engine as a
+        // reference to it is (#3536), as in a `<when>` (#3668).
+        if owner.plays(crate::components::Role::BooleanValue) && self.is_list_element(n) {
+            return true;
+        }
+        self.is_value_element_in(&def.children, n)
+    }
+
+    /// Whether `n` is a `<list>` written as content.
+    fn is_list_element(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        d.kind(n) == NodeKind::Element
+            && !self.is_not_content(n)
+            && ComponentType::from_tag(d.str(n))
+                .is_some_and(crate::components::values::list::is_list)
     }
 
     /// Whether element child `n` of an element of type `owner` is a
@@ -50,12 +68,7 @@ impl SourceReader<'_> {
     pub(in crate::compile) fn is_when_value_element(&self, n: NodeId) -> bool {
         // A `<list>` is the typed list outlining settles it as, whose
         // value is its entries (#3668).
-        let d = self.dast;
-        if d.kind(n) == NodeKind::Element
-            && !self.is_not_content(n)
-            && ComponentType::from_tag(d.str(n))
-                .is_some_and(crate::components::values::list::is_list)
-        {
+        if self.is_list_element(n) {
             return true;
         }
         self.is_value_element_in(&ChildrenDecl::RENDERED, n)
