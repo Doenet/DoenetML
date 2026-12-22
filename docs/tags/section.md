@@ -398,14 +398,6 @@ expectedFailures:
             - "after step 1 (close): renders s: open"
             - "after step 2 (reload): shows"
             - "after step 2 (reload): renders s: open"
-    cells:
-        ref: "#4084"
-        reason: "an extended section shares its source's open state: closing either closes both"
-        fails:
-            - "after step 1 (close): shows"
-            - "after step 1 (close): renders s: open"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): renders s: open"
 ```
 
 ```yaml case
@@ -419,12 +411,6 @@ expectedFailures:
     js:
         ref: "#4132"
         reason: "the extend shares its source's open: closing s closes t"
-        fails:
-            - "after step 1 (close): shows"
-            - "after step 1 (close): renders t: open"
-    cells:
-        ref: "#4084"
-        reason: "an extended section shares its source's open state: closing either closes both"
         fails:
             - "after step 1 (close): shows"
             - "after step 1 (close): renders t: open"
@@ -475,14 +461,6 @@ expectedFailures:
     js:
         ref: "#4132"
         reason: "the extend shares its source's open: closing t closes s"
-        fails:
-            - "after step 2 (close): shows"
-            - "after step 2 (close): renders s: open"
-            - "after step 3 (reload): shows"
-            - "after step 3 (reload): renders s: open"
-    cells:
-        ref: "#4084"
-        reason: "an extended section shares its source's open state: closing either closes both"
         fails:
             - "after step 2 (close): shows"
             - "after step 2 (close): renders s: open"
