@@ -48,6 +48,16 @@ impl SourceReader<'_> {
     /// Whether `n`, a child of a `<when>`, is an element in a value
     /// position: its content is a condition (ADR 0113).
     pub(in crate::compile) fn is_when_value_element(&self, n: NodeId) -> bool {
+        // A `<list>` is the typed list outlining settles it as, whose
+        // value is its entries (#3668).
+        let d = self.dast;
+        if d.kind(n) == NodeKind::Element
+            && !self.is_not_content(n)
+            && ComponentType::from_tag(d.str(n))
+                .is_some_and(crate::components::values::list::is_list)
+        {
+            return true;
+        }
         self.is_value_element_in(&ChildrenDecl::RENDERED, n)
     }
 

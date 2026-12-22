@@ -5,7 +5,11 @@ import { BasicComponent } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
-import type { OrbitalRow } from "./orbital-diagram";
+import {
+    OrbitalSvgBox,
+    orbitalRowStyle,
+    type OrbitalRow,
+} from "./orbital-diagram";
 
 type OrbitalDiagramInputData = {
     props: InputLabelProps & {
@@ -33,21 +37,6 @@ const CONTROLS: [action: string, idName: string, label: string][] = [
     ["addDownArrow", "adddownarrow", "Add Down Arrow"],
     ["removeArrow", "removearrow", "Remove Arrow"],
 ];
-
-const ORBITAL_ARROW_STYLE: React.CSSProperties = {
-    fill: "none",
-    stroke: "var(--canvasText)",
-    strokeWidth: "2",
-};
-
-/** Each arrow's polyline, by its place in the box and its direction, as the
- * current viewer draws them. */
-const ARROW_POINTS: Record<string, string>[] = [
-    { U: "6,14 12,6 18,14 12,6 12,35", D: "6,26 12,34 18,26 12,34 12,5" },
-    { U: "22,14 28,6 34,14 28,6 28,35", D: "22,26 28,34 34,26 28,34 28,5" },
-    { U: "38,14 44,6 50,14 44,6 44,35", D: "38,26 44,34 50,26 44,34 44,5" },
-];
-const ARROW_ID_PREFIX = ["first", "second", "third"];
 
 /**
  * OrbitalDiagramInput: an orbital diagram a student builds, as the current
@@ -200,19 +189,7 @@ function InputRow({
     deselect: (e: React.FocusEvent) => void;
     name: string;
 }) {
-    const rowStyle: React.CSSProperties = {
-        width: "800px",
-        height: "44px",
-        display: "flex",
-        backgroundColor: "var(--revealButtonSurface)",
-        marginTop: "2px",
-        marginBottom: "2px",
-        padding: "2px",
-        border:
-            selectedRow === rowNumber
-                ? "var(--mainBlue) solid 2px"
-                : "var(--canvas) solid 2px",
-    };
+    const rowStyle = orbitalRowStyle(selectedRow === rowNumber);
     // What the student types shows at once; the core's label follows.
     const [text, setText] = React.useState(row.orbitalText);
     React.useEffect(() => setText(row.orbitalText), [row.orbitalText]);
@@ -240,76 +217,19 @@ function InputRow({
                 aria-label={`Label for row ${label}`}
             />
             {row.boxes.map((arrows, b) => (
-                <InputBox
+                <OrbitalSvgBox
                     key={`OrbitalBox${rowNumber}-${b}`}
                     boxNum={b}
                     rowNumber={rowNumber}
                     arrows={arrows}
                     isSelected={selectedRow === rowNumber && selectedBox === b}
-                    setSelectedBox={setSelectedBox}
+                    onClick={(e) => {
+                        setSelectedBox(b, rowNumber);
+                        e.stopPropagation();
+                    }}
                     name={name}
                 />
             ))}
         </div>
-    );
-}
-
-function InputBox({
-    boxNum,
-    arrows = "",
-    setSelectedBox,
-    isSelected,
-    rowNumber,
-    name,
-}: {
-    boxNum: number;
-    arrows?: string;
-    setSelectedBox: (index: number, rowNumber?: number) => void;
-    isSelected: boolean;
-    rowNumber: number;
-    name: string;
-}) {
-    const marks = arrows.split("").slice(0, 3);
-    const boxWidth = marks[2] ? 56 : 40;
-    return (
-        <svg
-            id={`orbitalbox${name}${rowNumber}-${boxNum}`}
-            tabIndex={-1}
-            onClick={(e) => {
-                setSelectedBox(boxNum, rowNumber);
-                e.stopPropagation();
-            }}
-            width={boxWidth}
-            height="40"
-            style={{ margin: "2px" }}
-        >
-            <rect
-                x="0"
-                y="0"
-                rx="4"
-                ry="4"
-                width={boxWidth}
-                height="40"
-                style={{
-                    fill: "var(--canvas)",
-                    stroke: isSelected
-                        ? "var(--mainBlue)"
-                        : "var(--canvasText)",
-                    strokeWidth: isSelected ? "6px" : "2px",
-                    fillOpacity: "1",
-                    strokeOpacity: "1",
-                }}
-            />
-            {marks.map((mark, place) =>
-                ARROW_POINTS[place][mark] ? (
-                    <polyline
-                        key={`orbitalbox${ARROW_ID_PREFIX[place]}${mark}${boxNum}`}
-                        id={`${ARROW_ID_PREFIX[place]}${mark === "U" ? "Up" : "Down"}${boxNum}`}
-                        points={ARROW_POINTS[place][mark]}
-                        style={ORBITAL_ARROW_STYLE}
-                    />
-                ) : null,
-            )}
-        </svg>
     );
 }
