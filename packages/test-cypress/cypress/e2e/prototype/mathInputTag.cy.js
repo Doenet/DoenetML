@@ -161,6 +161,34 @@ describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#mi .mq-editable-field").should("not.contain.text", "\uff3f");
     });
 
+    it("a math label kept out of sight is not a tab stop", () => {
+        // MathJax gives every expression it typesets a tab stop; the hidden
+        // label's is taken away, so a keyboard user does not land on nothing.
+        loadPrototype(`
+    <p><m name="m">y = <textInput name="ti">
+      <label>the <m>x^2</m> coefficient</label>
+    </textInput> x^2</m></p>
+    <p><m name="m2">z = <mathInput name="mi">
+      <label>the <m>z</m> value</label>
+    </mathInput></m></p>
+    `);
+
+        cy.get("#m .doenet-math-slot label mjx-container").should(
+            "have.attr",
+            "tabindex",
+            "-1",
+        );
+        cy.get("#m .doenet-math-slot input").should(
+            "have.attr",
+            "aria-labelledby",
+        );
+        cy.get("#m2 .doenet-math-slot label mjx-container").should(
+            "have.attr",
+            "tabindex",
+            "-1",
+        );
+    });
+
     it("an expression slow to typeset stays typeset while an input in it is typed in", () => {
         // An expression whose typeset takes longer than a frame is typeset
         // asynchronously while its input is edited. Handed to the
