@@ -1372,16 +1372,12 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2934",
-        "a held-back step's shown cascadeMessage keeps its top margin (16px where 0px is expected); it passed on bfff2263",
-        "a held-back step's cascadeMessage shares the row with its number",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a held-back step's cascadeMessage shares the row with its number", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
         <problems name="problems">
             <cascade name="cascade">
                 <problem name="problem1">
@@ -1394,39 +1390,38 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
             </cascade>
         </problems>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#problem2").should("exist");
-            cy.get("#msg2").should("be.visible");
-            cy.get("#lead2").should("not.exist");
+        cy.get("#problem2").should("exist");
+        cy.get("#msg2").should("be.visible");
+        cy.get("#lead2").should("not.exist");
 
-            // The margin the item suppresses for whichever child leads it. Without
-            // the suppression the message is a margin below its own number.
-            cy.get("#msg2").should("have.css", "margin-top", "0px");
+        // The margin the item suppresses for whichever child leads it. Without
+        // the suppression the message is a margin below its own number.
+        cy.get("#msg2").should("have.css", "margin-top", "0px");
 
-            // And it really renders on the item's first row. Measured rather than
-            // taken from the margin, because the row is what a reader sees and more
-            // than one thing could push the message off it.
-            cy.get("#problem2").should(($item) => {
-                const item = $item[0];
-                const message = item.ownerDocument.getElementById("msg2");
-                const offset =
-                    message.getBoundingClientRect().top -
-                    item.getBoundingClientRect().top;
-                expect(
-                    offset,
-                    "the cascadeMessage starts on its item's first row",
-                ).to.be.closeTo(0, 2);
-            });
+        // And it really renders on the item's first row. Measured rather than
+        // taken from the margin, because the row is what a reader sees and more
+        // than one thing could push the message off it.
+        cy.get("#problem2").should(($item) => {
+            const item = $item[0];
+            const message = item.ownerDocument.getElementById("msg2");
+            const offset =
+                message.getBoundingClientRect().top -
+                item.getBoundingClientRect().top;
+            expect(
+                offset,
+                "the cascadeMessage starts on its item's first row",
+            ).to.be.closeTo(0, 2);
+        });
 
-            // It is the ordinary grid item now: number in the fixed first column,
-            // content in the second. This is the layout it had dropped out of.
-            verifyUntitledUnboxedListItemUsesGridLayout("problem2", 2);
-        },
-    );
+        // It is the ordinary grid item now: number in the fixed first column,
+        // content in the second. This is the layout it had dropped out of.
+        verifyUntitledUnboxedListItemUsesGridLayout("problem2", 2);
+    });
 
     it("list-item numbers align across first-child types at narrow width (#1482)", () => {
         cy.viewport(500, 800);
