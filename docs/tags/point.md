@@ -2893,8 +2893,9 @@ expect:
 **Statement.** A point is drawn in its style, as every graphical object is (INHERITANCE-1.11);
 what is a point's own is its marker. Its style gives the marker's color (`markerColor`, and
 `markerColorDarkMode` in the dark theme), its shape (`markerStyle`), its size (`markerSize`, 5 in
-the styles that come with DoenetML) and its opacity (`markerOpacity`), and each may be written on
-the point. The shapes are `circle`, `square`, `triangle` (also written `triangleUp`),
+the styles that come with DoenetML) and its opacity (`markerOpacity`). The shape, the size and
+whether it is filled (`markerFilled`) may be written on the point; its colors and its opacity are its
+style's only (INHERITANCE-1.11). The shapes are `circle`, `square`, `triangle` (also written `triangleUp`),
 `triangleDown`, `triangleLeft`, `triangleRight`, `diamond`, `cross` and `plus`. A marker is drawn
 filled, but not with `markerFilled="false"`, and a `cross` or a `plus`, which has no inside, never.
 

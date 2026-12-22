@@ -25,6 +25,11 @@ produces a list the same length as its input.
 <cumulativeSum>30 45 12 60</cumulativeSum>
 ```
 
+```yaml expect
+expect:
+    shows: "30, 75, 87, 147"
+```
+
 
 
 Each entry is the total of everything up to and including it, so the last entry equals
@@ -44,6 +49,11 @@ the `<sum>{:dn}` of the whole list.
 
 <p>Running totals: $cum</p>
 <p>After three subpopulations: $cum[3]</p>
+```
+
+```yaml expect
+expect:
+    shows: "30, 45, 12, 60 30, 75, 87, 147 Running totals: 30, 75, 87, 147 After three subpopulations: 87"
 ```
 
 
@@ -73,6 +83,11 @@ The result behaves like any other list: individual entries are available with
 <p>These approach <m>\pi^2/6 \approx 1.6449</m>.</p>
 ```
 
+```yaml expect
+expect:
+    shows: 'Partial sums of 1/n^2: 1, 1.25, 1.3611, 1.4236, 1.4636, 1.4914 These approach \pi^2/6 \approx 1.6449.'
+```
+
 
 
 Rounding attributes such as `displayDigits` are passed through to every value in
@@ -89,6 +104,11 @@ the result.
 <list name="terms">x y z</list>
 
 <p><cumulativeSum>$terms</cumulativeSum></p>
+```
+
+```yaml expect
+expect:
+    shows: "x, y, z x, x + y, x + y + z"
 ```
 
 
