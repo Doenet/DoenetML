@@ -1187,8 +1187,10 @@ two endpoints the drag leaves, and its midpoint, slope and length follow them. W
 is what every change does (INTERACTION-1.2): an endpoint written from a point moves that point, and
 a `midpoint`, `slope` or `length` written from another value is written back to it. A vertical
 segment placed by both a `slope` and a `length` is written back with the slope `Infinity` going up
-and `-Infinity` going down, and the length the distance between its endpoints, never negative. A
-point extending an endpoint (`<point extend="$s.endpoints[1]"/>`) is that endpoint, so dragging it
+and `-Infinity` going down, and the length the distance between its endpoints, never negative. One
+whose second endpoint is dragged to the left of its first, where a slope points to the right, has
+its length written back negative, which points it the other way (lineSegment.defined-by), so the
+endpoint stays where it was dropped; its `length` property stays the distance. A point extending an endpoint (`<point extend="$s.endpoints[1]"/>`) is that endpoint, so dragging it
 is dragging that endpoint's handle: the endpoint moves alone and the other holds, also for a
 segment placed by a `slope`, a `length` or a `midpoint`. A whole drag of a segment whose endpoint
 is written from a point that is constrained moves the segment by where that point lands, and one
@@ -1617,6 +1619,32 @@ expectedFailures:
             - "after step 2 (drag): renders s: endpoints"
             - "after step 2 (drag): $m is"
             - "after a save and reload: <document>"
+```
+
+```yaml case
+name: a segment placed by a slope and a length, its second endpoint dragged to the left, writes back a negative length and keeps the drop
+doenetML: |
+    <number name="m">0</number>
+    <number name="L">3</number>
+    <graph><lineSegment name="l" slope="$m" length="$L"/></graph>
+expect:
+    renders:
+        l: { endpoints: [[0, 0], [3, 0]] }
+    references:
+        - { ref: $L, value: 3 }
+        - { ref: $l.length, value: 3 }
+steps:
+    - do: drag
+      name: l
+      part: 2
+      to: [-2, 0]
+      expect:
+          renders:
+              l: { endpoints: [[0, 0], [-2, 0]] }
+          references:
+              - { ref: $m, value: 0 }
+              - { ref: $L, value: -2 }
+              - { ref: $l.length, value: 2 }
 ```
 
 ```yaml case
