@@ -45,11 +45,19 @@ impl Planning<'_> {
                 self.rd
                     .plan_with_prop(&mut self.ar, t, source, count_name)?,
             );
+        let node = self.rd.own_row(t, e).node;
         for name in ["draggable", "verticesDraggable"] {
             let Some(port) = own_ty.prop_index(name) else {
                 continue;
             };
-            props[port] = if source_ty.prop_index(name).is_some() {
+            // Written on the shape itself, as a literal: its own.
+            let written = (node != NodeId::NONE)
+                .then(|| self.rd.dast.attr(node, name))
+                .flatten()
+                .filter(|&a| self.rd.attr_text(a).is_some());
+            props[port] = if written.is_some() {
+                Source::constant(f64::from(u8::from(self.rd.attr_flag(node, name))))
+            } else if source_ty.prop_index(name).is_some() {
                 Source::reference(self.rd.plan_with_prop(&mut self.ar, t, source, name)?)
             } else {
                 Source::constant(1.0)

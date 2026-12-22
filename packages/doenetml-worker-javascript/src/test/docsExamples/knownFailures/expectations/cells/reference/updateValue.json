@@ -80,10 +80,8 @@
         "fails": [
             "after the load: $p.styleNumber is",
             "after the load: unexpected error cells-unknown-prop",
-            "after the load: unexpected error cells-unsupported-attribute",
             "after step 1 (click): $p.styleNumber is",
-            "after step 1 (click): unexpected error cells-unknown-prop",
-            "after step 1 (click): unexpected error cells-unsupported-attribute"
+            "after step 1 (click): unexpected error cells-unknown-prop"
         ]
     }
 }
