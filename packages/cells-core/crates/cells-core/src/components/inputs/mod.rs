@@ -140,6 +140,8 @@ pub mod boolean_input {
         alternate_names {
             immediateValueChanged: valueChanged,
         }
+        // Drawn as a button that stays pressed (booleanInput.toggle-button).
+        presentation { asToggleButton }
         attributes {
             prefill: Value,
             bindValueTo: Ref,
@@ -173,6 +175,28 @@ pub mod boolean_input {
                 ));
             }
         };
+        // A toggle button draws its label in the button: where it sits is
+        // ignored, a warning (booleanInput.label-position, #4212).
+        let toggle = ctx
+            .written_attr_text("asToggleButton")
+            .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
+        if toggle && ctx.written_attr_text("labelPosition").is_some() {
+            // a toggle button's label is in it (#4212): the attribute does
+            // nothing, as the current core says
+            ctx.warn_at_attribute(
+                "labelPosition",
+                "doenet-w0217",
+                "The `labelPosition` attribute is ignored: a `<booleanInput>` reads it only when `asToggleButton` is `false`, and here `asToggleButton` is `true`.",
+                &[
+                    ("attribute", "labelPosition".into()),
+                    ("componentType", "booleanInput".into()),
+                    ("mode", "asToggleButton".into()),
+                    ("values", "`false`".into()),
+                    ("value", "true".into()),
+                    ("written", "true".into()),
+                ],
+            );
+        }
         let mut wiring = ElemWiring::of(crate::components::ComponentType::BooleanInput);
         wiring.set_planned(Planned {
             value,
