@@ -128,7 +128,11 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         expect(html).toMatch(
             /<div class="jsxgraph-container" id="jsxgraph-board-\d+">/,
         );
-        expect(html).toContain('class="graph-legend"');
+        // The legend is drawn on the board, in the browser; here it is
+        // its anchor, in the graph's container after the board.
+        expect(html).toMatch(
+            /class="graph-container"[^]*class="jsxgraph-container"[^]*<span id="[^"]+"><\/span>/,
+        );
     });
 
     test("the vocabulary uses every component type of the core", async () => {
