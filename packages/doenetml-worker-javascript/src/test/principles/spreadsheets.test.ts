@@ -571,7 +571,8 @@ const DRAWN: Record<CoreName, Record<string, unknown>> = {
         hiddenColumns: [],
         fixedRowsTop: 0,
         width: "300px",
-        height: null,
+        // 40px and 23px a row, as the JavaScript core sizes it.
+        height: "109px",
         editable: false,
         fixedCells: [],
         headerCells: [],

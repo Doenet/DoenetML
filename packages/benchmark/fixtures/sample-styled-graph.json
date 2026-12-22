@@ -1,0 +1,10 @@
+{
+    "name": "sample-styled-graph",
+    "tier": "sample",
+    "mechanism": "graph: styled points, lines and shapes, unnamed (first render only)",
+    "source": {
+        "file": "sample-styled-graph.doenet"
+    },
+    "steps": [],
+    "notes": "From packages/docs-nextra/content/guides/styling-components.mdx, the example at line 250. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}
