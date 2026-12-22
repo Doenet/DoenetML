@@ -86,8 +86,12 @@ describe("analyze", () => {
             node: nodeAt(analysis, `<conditionalContent name="cc"`),
             unresolved: [{ name: "msg", index: [] }],
         });
+        // Bare, a name every branch declares stops at the choice too
+        // (CHOICES-1.5).
         expect(analysis.resolvePath(path("msg"), end)).toEqual({
-            status: "notFound",
+            status: "resolved",
+            node: nodeAt(analysis, `<conditionalContent name="cc"`),
+            unresolved: [{ name: "msg", index: [] }],
         });
         // Under the graph only.
         const graph = nodeAt(analysis, `<graph name="g">`);
@@ -117,7 +121,9 @@ describe("analyze", () => {
         const analysis = core.analyze(ACTIVITY);
         expect(
             analysis.namesUnder(nodeAt(analysis, `<section name="sec">`)),
-        ).toEqual(["g", "P", "l", "ans", "mi", "rep", "cc", "end"]);
+            // A name every branch of a choice declares is visible outside it
+            // (CHOICES-1.5).
+        ).toEqual(["g", "P", "l", "ans", "mi", "rep", "cc", "msg", "end"]);
         expect(analysis.namesUnder(nodeAt(analysis, `<graph`))).toEqual([
             "P",
             "l",

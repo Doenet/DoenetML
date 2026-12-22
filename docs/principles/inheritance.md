@@ -1014,10 +1014,9 @@ expect: { shows: "c y 4 a, x + 1, 3" }
 expectedFailures:
     cells:
         ref: "#3946"
-        reason: "a <text>, <math> or <number> has no text property: an error at each reference"
+        reason: "a <math> or <number> has no text property: an error at each reference"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$m.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$n.text"'
 ```
@@ -1991,19 +1990,6 @@ steps:
     - { do: typeMath, name: mj, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
     - { do: typeMath, name: mk, value: "5", expect: { shows: "[1] [2] [3] [4]" } }
     - { do: typeMath, name: free, value: "5", expect: { shows: "[1] [2] [3] [5]" } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled on a tabular, a row or a cell is cells-unsupported-attribute, and the inputs take what is typed"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - 'unexpected error cells-unsupported-attribute at "<tabular disabled>'
-            - 'unexpected error cells-unsupported-attribute at "<row disabled>'
-            - 'unexpected error cells-unsupported-attribute at "<cell disabled>'
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
@@ -2416,12 +2402,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (drag): shows"
-    cells:
-        ref: "#3204"
-        reason: "$Q.fixed reports false; the drag is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -2451,14 +2431,6 @@ expectedFailures:
     js:
         ref: "#3204"
         reason: "typing 5 changes m and r, with no warning"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-    cells:
-        ref: "#3204"
-        reason: "typing 5 changes r, not m, with no warning"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$r</mathInput>"'
             - "after step 1 (typeMath): shows"
@@ -2985,12 +2957,6 @@ steps:
       name: Q
       to: [3, 4]
       expect: { shows: "[graph] [graph] (1,2) (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the copy is fixed by its source's graph: the drag is refused"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -3094,12 +3060,6 @@ steps:
               XH: { coords: [2, 2] }
 expectedFailures:
     js:
-        ref: "#3204"
-        reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
-        fails:
-            - "after the load: renders XF: movable"
-            - "after the load: $XF.fixLocation is"
-    cells:
         ref: "#3204"
         reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
         fails:

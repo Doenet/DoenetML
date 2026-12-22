@@ -44,6 +44,7 @@ impl Outlining<'_> {
             match results[k].take().expect("each list settled") {
                 Ok(s) => {
                     self.list_hint(t, e);
+                    self.list_brackets(t, e, s.ty);
                     // A list of components holds its `$ref` items too.
                     if s.ty.plays(Role::ItemList) {
                         self.add_item_refs(t, e);
@@ -70,16 +71,20 @@ impl Outlining<'_> {
                     if s.ty.over_iterations().is_some() {
                         self.over_iterations.push((t, e));
                     }
+                    // Both are about the `type` written, which they mark.
                     if let Some(written) = s.unknown_type {
-                        let error = Error::ListTypeUnknown(written);
+                        let error = Error::ListTypeUnknown(written).at_attr("type");
                         self.ar.warnings.push(Diagnostic::error(Some(node), &error));
                     }
                     if let Some(t) = s.case_warning {
-                        self.ar.warn(
-                            node,
-                            "doenet-w0197",
-                            &format!("a type is a tag name, `{t}`: applied as `type=\"{t}\"`"),
-                        );
+                        self.ar.warnings.push(Diagnostic {
+                            attribute: Some("type".into()),
+                            ..Diagnostic::warning(
+                                "doenet-w0197",
+                                Some(node),
+                                format!("a type is a tag name, `{t}`: applied as `type=\"{t}\"`"),
+                            )
+                        });
                     }
                 }
                 Err(error) => {
@@ -130,6 +135,34 @@ impl Outlining<'_> {
             ),
             _ => return,
         };
+    }
+
+    /// The diagnostic that the brackets in `<list>` `e` of template `t`,
+    /// settled as `ty`, don't balance, so its text was split ignoring
+    /// them (`doenet-i0058`): for a list of texts, where an unbalanced
+    /// bracket is valid text and often meant (`a) apple, b) banana`), an
+    /// info that explains the reading; for any other, whose entry with an
+    /// unbalanced bracket is no valid value, a warning (DIAGNOSTICS-2.2).
+    fn list_brackets(&mut self, t: TemplateId, e: ElemId, ty: ComponentType) {
+        let d = self.dast;
+        let node = self.outlined(t).elems[e.index()].node;
+        let text = d
+            .children(node)
+            .iter()
+            .filter(|&&c| d.kind(c) == NodeKind::Text)
+            .flat_map(|&c| d.str(c).chars());
+        if crate::components::values::list::brackets_balance(text) {
+            return;
+        }
+        let message = format!(
+            "The brackets in the list of `<{}>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.",
+            d.str(node)
+        );
+        if ty.list_entry() == Some(crate::components::EntryKind::Text) {
+            self.ar.warn(node, "doenet-i0058", &message);
+        } else {
+            self.ar.warn_as_warning(node, "doenet-i0058", &message);
+        }
     }
 
     /// Whether a graph is above element `e` of template `t`, in its

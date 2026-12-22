@@ -78,6 +78,9 @@ pub(in crate::compile) struct Arenas {
     /// when directly inside a pair (LISTS-2.9): read where the reference
     /// names a list.
     pub(in crate::compile) list_brackets: HashMap<RefId, Bracketed>,
+    /// The answers whose implicit input takes a list, as their content
+    /// is one (ANSWERS-1.8), by node.
+    pub(in crate::compile) list_answers: Vec<NodeId>,
     /// Every string's canonical id, over the DAST table and then
     /// `extra_strings`; built when first needed. A cache.
     string_ids: Option<HashMap<String, StrId>>,
@@ -383,6 +386,25 @@ impl Arenas {
         message: &str,
     ) -> Warned {
         self.warn_with(node, code, message, BTreeMap::new())
+    }
+
+    /// A warning about the element at `node`, reported as a warning
+    /// whatever its code: one the current core reports as an info in one
+    /// place and as a warning in another (`doenet-i0058`).
+    pub(in crate::compile) fn warn_as_warning(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+    ) {
+        let d = Diagnostic::warning(code, Some(node), message.into());
+        if !self
+            .warnings
+            .iter()
+            .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
+        {
+            self.warnings.push(d);
+        }
     }
 
     /// A diagnostic at attribute `attr` of the element at `node`, which a
