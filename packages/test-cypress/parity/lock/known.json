@@ -29,10 +29,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:tage",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:textInput",
                     "issue": 3348
                 },
@@ -74,16 +70,7 @@
         },
         "lock-0a315d9b5a": {
             "origin": "docs/reference/title.mdx:101",
-            "known": [
-                {
-                    "diff": "dom:hint",
-                    "issue": 3350
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-0edc1aab2b": {
             "origin": "cypress/accessibility/darkModeRendererAccessibility.cy.js:109",
@@ -235,14 +222,6 @@
             "origin": "docs/reference/lineSegment.mdx:181",
             "known": [
                 {
-                    "diff": "dom:booleanInput",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:label",
-                    "issue": 3348
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -290,10 +269,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:m",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:mathInput",
                     "issue": 3348
                 },
@@ -313,16 +288,7 @@
         },
         "lock-5130c08456": {
             "origin": "cypress/tagSpecific/booleaninput.cy.js:502",
-            "known": [
-                {
-                    "diff": "dom:booleanInput",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:label",
-                    "issue": 3348
-                }
-            ]
+            "known": []
         },
         "lock-52d4d97725": {
             "origin": "docs/reference/image.mdx:355",
@@ -468,16 +434,8 @@
                     "note": "group hide unsupported"
                 },
                 {
-                    "diff": "dom:booleanInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:label",
-                    "issue": 3348
                 },
                 {
                     "diff": "pixels",
@@ -614,10 +572,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "style:choiceInput:font-size",
-                    "issue": 2991
-                },
-                {
                     "diff": "style:choiceInput:padding-left",
                     "issue": 3960
                 },
@@ -630,20 +584,8 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:choiceInput:white-space",
-                    "issue": 2991
-                },
-                {
-                    "diff": "style:division:display",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:division:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:division:margin-top",
-                    "issue": 3960
+                    "diff": "style:division:background-color",
+                    "issue": 3350
                 }
             ]
         },
@@ -665,10 +607,6 @@
                 {
                     "diff": "dom:label",
                     "issue": 3348
-                },
-                {
-                    "diff": "dom:m",
-                    "issue": 3960
                 },
                 {
                     "diff": "dom:mathInput",
@@ -703,16 +641,7 @@
         },
         "lock-8d180df6e5": {
             "origin": "docs/reference/problem.mdx:115",
-            "known": [
-                {
-                    "diff": "dom:division",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-9160cd0e78": {
             "origin": "docs/reference/product.mdx:81",
@@ -780,10 +709,6 @@
                     "issue": 3350
                 },
                 {
-                    "diff": "dom:hint",
-                    "issue": 3350
-                },
-                {
                     "diff": "dom:label",
                     "issue": 3348
                 },
@@ -800,10 +725,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:solution",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:span",
                     "issue": 3960
                 },
@@ -817,14 +738,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:text:font-size",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:text:font-weight",
                     "issue": 3960
                 }
             ]
@@ -872,6 +785,16 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:aside:font-size",
+                    "issue": 3350,
+                    "note": "division port (b9a469f0), Y2 investigating"
+                },
+                {
+                    "diff": "style:aside:vertical-align",
+                    "issue": 3350,
+                    "note": "division port (b9a469f0), Y2 investigating"
                 }
             ]
         },
@@ -923,10 +846,6 @@
         "lock-b84aeeabbc": {
             "origin": "tags/answer.md:7743",
             "known": [
-                {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
                 {
                     "diff": "dom:updateValue",
                     "issue": 3348
@@ -1043,14 +962,6 @@
         "lock-f1597c66a7": {
             "origin": "docs/reference/equilibriumLine.mdx:63",
             "known": [
-                {
-                    "diff": "dom:booleanInput",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:label",
-                    "issue": 3348
-                },
                 {
                     "diff": "pixels",
                     "issue": 3960

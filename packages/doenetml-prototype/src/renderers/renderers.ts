@@ -1,4 +1,5 @@
 import React from "react";
+import { Label } from "./doenet/label";
 import type { GraphRenderers } from "./graph-renderers";
 import { graphRenderers, loadGraphRenderers } from "./load-graph-renderers";
 import { BasicComponent, BasicComponentWithPassthroughChildren } from "./types";
@@ -127,9 +128,6 @@ const PolylineInGraph = fromGraphRenderers("PolylineInGraph");
 const RayInGraph = fromGraphRenderers("RayInGraph");
 const RegionInGraph = fromGraphRenderers("RegionInGraph");
 const ValueInGraph = fromGraphRenderers("ValueInGraph");
-const LabelRenderer = fromGraphRenderers(
-    "Label",
-) as unknown as BasicComponentWithPassthroughChildren<any>;
 const VectorInGraph = fromGraphRenderers("VectorInGraph");
 
 export type CommonProps = {
@@ -236,6 +234,10 @@ const GraphOnly: Component = renderAs(null, { wrapInSpanWithId: true });
  * tag name uniquely determines the component to render.
  */
 export const TEXT_MODE_COMPONENTS: RendererObject = {
+    // A `<label>` outside a graph, as DoenetViewer's span: an input's or
+    // an answer's own label, which it draws in its `<label for>`
+    // (`labelElementId`), or one written apart.
+    label: { component: Label, passthroughChildren: true },
     row: { component: Row, passthroughChildren: true },
     table: { component: Table, passthroughChildren: true },
     tabular: { component: Tabular, passthroughChildren: true },
@@ -337,6 +339,14 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     // `containerBlock`).
     premise: passThroughWithRenamedTag("div"),
     response: passThroughWithRenamedTag("div"),
+    // A `<match>` outside a matching shows its premise and response, as
+    // the current viewer's group does; the view calls its response
+    // `matchResponse`.
+    match: passThroughWithRenamedTag("span"),
+    matchResponse: passThroughWithRenamedTag("div"),
+    // An `<option>` outside a `<select>` draws nothing, as in the current
+    // viewer, which keeps its content for the select to choose from.
+    option: renderAs(null),
     card: passThroughWithRenamedTag("div"),
     // A `<description>` its owner draws where it belongs (a video's
     // disclosure, a matching's popover): a block of its content, as the
@@ -572,10 +582,9 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     angle: { component: AngleInGraph },
     slopeField: { component: FieldInGraph },
     vectorField: { component: FieldInGraph },
-    // A `<label>` the core sends: in a graph (#3344) its text at its
-    // anchor, as a text is; anywhere else DoenetViewer's span. An input's
-    // or a graph object's label is drawn by its owner, never sent.
-    label: { component: LabelRenderer, passthroughChildren: true },
+    // A `<label>` the core sends in a graph (#3344): its text at its
+    // anchor, as a text is.
+    label: { component: ValueInGraph },
     // A value placed in a graph is a label at its anchor. One whose core
     // sends no anchor is not drawn (`ValueInGraph`).
     ...Object.fromEntries(

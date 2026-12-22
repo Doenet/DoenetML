@@ -72,6 +72,7 @@ const DRAWS_BUTTON = new Set([
     "textInput",
     "booleanInput",
     "numberInput",
+    "fractionInput",
 ]);
 
 type StoredElement = {

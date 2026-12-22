@@ -133,7 +133,7 @@ describe(
 
         knownFailure(
             "#2921",
-            "a graph's stand-alone label isn't drawn as DoenetViewer draws it",
+            "the cells core has no anchor or maskLabel on a label",
             "stand-alone label component has a transparent background by default",
             () => {
                 const labelText = "STANDALONE_LABEL";
@@ -167,7 +167,7 @@ describe(
 
         knownFailure(
             "#2921",
-            "a point's label has no mask background with maskLabel",
+            "the cells core has no maskLabel on a point",
             'point label with maskLabel="true" has an opaque mask background',
             () => {
                 const pointLabel = "POINT_MASKED_LABEL";
@@ -204,7 +204,7 @@ describe(
 
         knownFailure(
             "#2921",
-            "a point's label has no mask background with maskLabel",
+            "the cells core has no maskLabel on a point",
             'point label with maskLabel="true" keeps an opaque mask background in dark mode',
             () => {
                 const pointLabel = "POINT_MASKED_LABEL_DARK";
@@ -248,7 +248,7 @@ describe(
 
         knownFailure(
             "#2921",
-            "a graph's stand-alone label isn't drawn as DoenetViewer draws it",
+            "the cells core has no anchor or maskLabel on a label",
             'stand-alone label with maskLabel="true" has an opaque mask background',
             () => {
                 const labelText = "STANDALONE_MASKED_LABEL";

@@ -30,6 +30,15 @@ export type MessageKey =
     | "footnote-show"
     | "footnote-hide"
     | "description-more-information"
+    | "image-attribution-image"
+    | "image-attribution-title"
+    | "image-attribution-by"
+    | "image-attribution-author-only"
+    | "image-attribution-public-domain"
+    | "image-attribution-licensed"
+    | "image-attribution-cc-license"
+    | "image-attribution-named-license"
+    | "image-attribution-or"
     | "slider-previous"
     | "slider-next"
     | "keyboard-open"
@@ -820,6 +829,24 @@ export type MessageKey =
     | "editor-options"
     | "editor-format-as-doenetml"
     | "editor-format-as-xml"
+    | "editor-pretty-print"
+    | "editor-as-doenetml"
+    | "editor-as-xml"
+    | "editor-refresh"
+    | "editor-refresh-title"
+    | "editor-refresh-unchanged"
+    | "editor-version"
+    | "editor-errors-heading"
+    | "editor-diagnostics"
+    | "editor-export"
+    | "editor-export-title"
+    | "editor-export-out-of-sync"
+    | "editor-convert-failed"
+    | "editor-exported"
+    | "editor-copy-to-clipboard"
+    | "editor-close"
+    | "editor-download"
+    | "editor-download-all"
     | "editor-diagnostic-line"
     | "editor-no-errors"
     | "editor-no-warnings"
@@ -895,6 +922,15 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "footnote-show",
     "footnote-hide",
     "description-more-information",
+    "image-attribution-image",
+    "image-attribution-title",
+    "image-attribution-by",
+    "image-attribution-author-only",
+    "image-attribution-public-domain",
+    "image-attribution-licensed",
+    "image-attribution-cc-license",
+    "image-attribution-named-license",
+    "image-attribution-or",
     "slider-previous",
     "slider-next",
     "keyboard-open",
@@ -1685,6 +1721,24 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "editor-options",
     "editor-format-as-doenetml",
     "editor-format-as-xml",
+    "editor-pretty-print",
+    "editor-as-doenetml",
+    "editor-as-xml",
+    "editor-refresh",
+    "editor-refresh-title",
+    "editor-refresh-unchanged",
+    "editor-version",
+    "editor-errors-heading",
+    "editor-diagnostics",
+    "editor-export",
+    "editor-export-title",
+    "editor-export-out-of-sync",
+    "editor-convert-failed",
+    "editor-exported",
+    "editor-copy-to-clipboard",
+    "editor-close",
+    "editor-download",
+    "editor-download-all",
     "editor-diagnostic-line",
     "editor-no-errors",
     "editor-no-warnings",

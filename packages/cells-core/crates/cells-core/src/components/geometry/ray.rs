@@ -26,6 +26,9 @@ component! {
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     combined_props {
         endpoint: [endpointX, endpointY],

@@ -23,7 +23,7 @@ export const P: BasicComponentWithPassthroughChildren<{
             style={leadsListItem ? { marginTop: 0 } : undefined}
         >
             {children}
-            <SubmitAllButton node={node as any} htmlId={htmlId} />
+            <SubmitAllButton node={node as any} htmlId={htmlId} unwrapped />
         </div>
     );
 };

@@ -251,6 +251,54 @@ fn a_division_sends_the_heading_level_doenetviewer_draws_its_title_at() {
 }
 
 #[test]
+fn a_division_says_its_heading_level() {
+    let doc = load(
+        r#"<section name="s"><problem name="p"><aside name="a"><subsection name="u"/></aside></problem><proof name="pf"/><paragraphs name="ps"/></section><section name="w" level="5"><example name="e"/></section>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    for (name, level) in [
+        ("s", 1),
+        ("p", 2),
+        // An aside, a proof or a paragraphs is one below the division it
+        // is in, as a section is (aside.depth, #4149).
+        ("a", 3),
+        ("u", 4),
+        ("pf", 2),
+        ("ps", 2),
+        // A written `level` wins, and its children count from it.
+        ("w", 5),
+        ("e", 6),
+    ] {
+        assert_eq!(p(name)["level"], level, "{name}");
+        assert_eq!(p(name)["divisionDepth"], level, "{name}");
+    }
+}
+
+#[test]
+fn a_division_shown_as_a_list_item_says_so() {
+    let doc = load(
+        r#"<problems><problem name="a"><p>x</p></problem><problem name="b">Text</problem><problem name="c"><title>T</title><p>y</p></problem><problem name="d"><graph/></problem></problems><section name="s"><p>z</p></section>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    assert_eq!(p("a")["isListItem"], true);
+    assert_eq!(p("a")["useListItemGridLayout"], true);
+    assert_eq!(p("a")["firstVisibleChildAdjustedForListItem"], true);
+    assert_eq!(p("a")["firstChildListItemAlignment"], "baseline");
+    // Text leads it: a grid, but no component's margin to drop.
+    assert_eq!(p("b")["useListItemGridLayout"], true);
+    assert_eq!(p("b")["firstVisibleChildAdjustedForListItem"], false);
+    // A titled item hangs its number beside its heading instead.
+    assert_eq!(p("c")["isListItem"], true);
+    assert_eq!(p("c")["useListItemGridLayout"], false);
+    assert_eq!(p("d")["firstChildListItemAlignment"], "flex-start");
+    assert_eq!(p("s")["isListItem"], false);
+}
+
+#[test]
 fn a_list_is_separated_by_commas() {
     let doc =
         load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)
@@ -471,6 +519,25 @@ fn a_graph_draws_what_is_in_it() {
         prop("n", "numericalAnchor"),
         Some(serde_json::json!([3.0, 4.0]))
     );
+}
+
+/// A graph leading a list item says so, through a `<sideBySide>` too, as
+/// DoenetViewer's graph drops its top margin there (#3345).
+#[test]
+fn a_graph_leading_a_list_item_says_so() {
+    let doc = load(
+        r#"<ol><li><sideBySide><graph name="g1"/><graph name="g2"/></sideBySide></li></ol>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("renderInlineForListItem")
+            .cloned()
+    };
+    assert_eq!(prop("g1"), Some(true.into()));
+    assert_eq!(prop("h"), Some(false.into()));
 }
 
 /// A graph sends its short description, its accessible name (#3345).
@@ -1282,6 +1349,70 @@ fn a_text_in_an_m_goes_into_its_latex_raw() {
 }
 
 #[test]
+fn a_legend_pairs_its_labels_with_what_the_graph_draws() {
+    let doc = load(
+        r#"<graph>
+<point name="p" styleNumber="2">(1,2)</point>
+<point name="q" styleNumber="2">(2,2)</point>
+<repeat hide for="1"><line through="(0,0) (1,3)" styleNumber="4"/></repeat>
+<line name="l1" through="(0,0) (1,1)" />
+<line name="l2" through="(0,1) (1,2)" styleNumber="3" />
+<circle name="c" styleNumber="3"/>
+<legend name="lg"><label>A</label><label>B \(x^2\)</label><label>C</label><label>D</label></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &view, &doc, "lg"));
+    let elements = lg["legendElements"].as_array().expect("legend elements");
+    let style = |name: &str| props(element(&root, &view, &doc, name))["selectedStyle"].clone();
+    // A, the first point; B and C, the lines of styles 1 and 3 (the
+    // second point and the circle share a style already taken, the hidden
+    // line is not drawn); D, nothing left.
+    assert_eq!(elements.len(), 3, "{elements:?}");
+    assert_eq!(elements[0]["swatchType"], "marker");
+    assert_eq!(elements[0]["markerColor"], style("p")["markerColor"]);
+    assert_eq!(elements[0]["markerStyle"], style("p")["markerStyle"]);
+    assert_eq!(
+        elements[0]["label"],
+        serde_json::json!({ "value": "A", "hasLatex": false })
+    );
+    assert_eq!(elements[1]["swatchType"], "line");
+    assert_eq!(elements[1]["lineColor"], style("l1")["lineColor"]);
+    assert_eq!(elements[1]["lineWidth"], style("l1")["lineWidth"]);
+    assert_eq!(
+        elements[1]["label"],
+        serde_json::json!({ "value": "B \\(x^2\\)", "hasLatex": true })
+    );
+    assert_eq!(elements[2]["lineColor"], style("l2")["lineColor"]);
+    assert_eq!(
+        elements[2]["lineColorDarkMode"],
+        style("l2")["lineColorDarkMode"]
+    );
+}
+
+#[test]
+fn a_legend_takes_the_labels_a_repeat_makes() {
+    let doc = load(
+        r#"<graph>
+<function styleNumber="1">x</function>
+<function styleNumber="2">x^2</function>
+<legend name="lg"><repeatForSequence length="2" indexName="i"><label>curve $i</label></repeatForSequence></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let lg = props(element(&root, &view, &doc, "lg"));
+    let labels: Vec<&Value> = lg["legendElements"]
+        .as_array()
+        .expect("legend elements")
+        .iter()
+        .map(|e| &e["label"]["value"])
+        .collect();
+    assert_eq!(labels, ["curve 1", "curve 2"]);
+}
+
+#[test]
 fn a_label_that_labels_nothing_shows_its_text_where_it_is_written() {
     let text_at_top = |source: &str| {
         let doc = load(source).unwrap();
@@ -1523,6 +1654,33 @@ fn values_with_a_style_number_send_their_text_colors() {
 }
 
 #[test]
+fn a_graph_object_sends_the_layer_it_is_drawn_on() {
+    let doc = load(
+        r#"<graph>
+<point name="p" layer="2">(1,2)</point>
+<line name="l" through="(0,0) (1,1)" />
+<point name="q" extend="$p" />
+<legend name="lg" layer="3"><label>A</label></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let layer = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("layer")
+            .cloned()
+    };
+    assert_eq!(layer("p"), Some(Value::from(2.0)));
+    assert_eq!(
+        layer("q"),
+        Some(Value::from(2.0)),
+        "a copy's, its referent's"
+    );
+    assert_eq!(layer("l"), None, "none written");
+    assert_eq!(layer("lg"), Some(Value::from(3.0)));
+}
+
+#[test]
 fn an_me_is_sent_by_its_own_name() {
     let doc =
         load(r#"<me name="e">x \\ y</me><md name="d"><mrow>x</mrow><mrow>y</mrow></md>"#).unwrap();
@@ -1552,4 +1710,43 @@ fn an_empty_input_written_in_math_notation_is_a_blank_to_write_on() {
     assert_eq!(latex("v"), Value::from("x = y^2 + 3"));
     // A reference to an input shows its value.
     assert_ne!(latex("r"), Value::from(format!("x = {blank}")));
+}
+
+#[test]
+fn the_input_an_answer_makes_puts_its_label_where_its_tag_does() {
+    let doc = load(
+        r#"<p><answer name="a1"><label>1+1=</label>2</answer></p>
+<p><answer name="a2" type="text"><label>Say hi:</label>hi</answer></p>
+<p><answer name="a3"><label>Pick:</label><choice credit="1">yes</choice><choice>no</choice></answer></p>
+<p><answer name="a4" type="boolean"><label>True?</label>true</answer></p>
+<p><mathInput name="w"><label>W</label></mathInput></p>
+<p><textInput name="e" labelPosition="end"><label>E</label></textInput></p>"#,
+    )
+    .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let mut sent: Vec<(String, String, String)> = root
+        .elements
+        .values()
+        .filter_map(|e| match e {
+            FlatDastElement::Element { name, data, .. } => {
+                let position = data.props.get("labelPosition")?.as_str()?.to_string();
+                let label = data.props.get("label")?.as_str()?.to_string();
+                Some((label, name.clone(), position))
+            }
+            FlatDastElement::Error { .. } => None,
+        })
+        .collect();
+    sent.sort();
+    let want = |l: &str, n: &str, p: &str| (l.to_string(), n.to_string(), p.to_string());
+    assert_eq!(
+        sent,
+        vec![
+            want("1+1=", "mathInput", "start"),
+            want("E", "textInput", "end"),
+            want("Pick:", "choiceInput", "start"),
+            want("Say hi:", "textInput", "start"),
+            want("True?", "booleanInput", "end"),
+            want("W", "mathInput", "start"),
+        ]
+    );
 }

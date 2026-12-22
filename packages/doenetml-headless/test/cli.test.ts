@@ -134,10 +134,7 @@ describe("doenet-headless CLI", () => {
         expect(graded.stdout).toContain("Diagnostics: 1 error");
     });
 
-    failsOnCells(
-        "#3163",
-        "the state, made with a math answer set through setValue, grades differently (the mathInput's updateRawValue is not translated)",
-    )("grades a saved state, as text and as JSON", async () => {
+    it("grades a saved state, as text and as JSON", async () => {
         const text = await runCli([
             "grade",
             docFile,

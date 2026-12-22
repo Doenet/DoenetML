@@ -85,6 +85,26 @@ footnote-hide = Hide footnote
 description-more-information = more information
 
 
+## Media attribution
+
+# The sentence under an image's description that credits its author and
+# license, as `DoenetViewer` writes it. Each placeable is a link or a phrase
+# from the messages below: `$work` is the work's title or the word for an
+# image, `$author` its author, `$licenses` one license or several joined by
+# `image-attribution-or`.
+image-attribution-image = Image
+image-attribution-title = “{ $title }”
+image-attribution-by = { $work } by { $author }
+image-attribution-author-only = { $work }.
+image-attribution-public-domain = { $work } is in the public domain ({ $licenses }).
+image-attribution-licensed = { $work } is licensed under { $licenses }.
+# A Creative Commons license, named by its code: "a CC BY 4.0 license".
+image-attribution-cc-license = a { $license } license
+# Any other license known by name: "the GNU Free Documentation License".
+image-attribution-named-license = the { $license }
+# Dual licensing: "CC BY or the GFDL". Applied pairwise for more than two.
+image-attribution-or = { $first } or { $second }
+
 ## Controls
 
 slider-previous = Prev

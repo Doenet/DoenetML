@@ -192,12 +192,16 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The last `<name>` child of element `e` of template `t`, as written,
-    /// for a `name` of [`CHILD_PROPS`], when its type has no prop of that
-    /// name (ADR 0075): `$P.label`, `$s.title`, `$f.caption`,
-    /// `$g.shortDescription`.
+    /// for a `name` of [`CHILD_PROPS`] (ADR 0075): `$P.label`, `$s.title`,
+    /// `$f.caption`, `$g.shortDescription`. A `<label>` child is read
+    /// before a `label` prop, which stands for a label where there is no
+    /// child (INHERITANCE-1.9): the child keeps its markup. The others are
+    /// read when the type has no prop of that name.
     pub(super) fn prop_child(&self, t: TemplateId, e: ElemId, name: &str) -> Option<ElemId> {
         let el = &self.outlined(t).elems[e.index()];
-        if !CHILD_PROPS.contains(&name) || el.component_type.prop_index(name).is_some() {
+        if !CHILD_PROPS.contains(&name)
+            || (name != "label" && el.component_type.prop_index(name).is_some())
+        {
             return None;
         }
         // Of several, the one its parent does not supersede (REFERENCES-1.7).
@@ -858,6 +862,8 @@ impl<'a> SourceReader<'a> {
             after_iface = true;
         }
         for (i, &part) in parts.iter().enumerate() {
+            // An index after an interface name: read by the index loop.
+            let mut index_after_iface = false;
             // An element outlined as a box (an earlier compile's, or one
             // outlining could not read) has no props, children or items: a
             // path through it ends at it, and reads as undefined when built
@@ -954,17 +960,29 @@ impl<'a> SourceReader<'a> {
                     cur_t = tpl;
                     at = At::Elem(x);
                     after_iface = true;
-                    if d.part_indices(part).next().is_some() {
+                    // An index reads into the component the interface
+                    // name stands for, in whichever branch is chosen
+                    // (#3894): not yet into a choice or a repeat there.
+                    if d.part_indices(part).next().is_none() {
+                        continue;
+                    }
+                    if let At::Elem(x) = at
+                        && matches!(
+                            self.outlined(cur_t).elems[x.index()].body,
+                            Body::Choice(_) | Body::Repeat { .. }
+                        )
+                    {
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
                         )));
                     }
-                    continue;
+                    index_after_iface = true;
                 }
                 // A descendant of an interface name: the interface path
                 // goes on through it, read in whichever branch is chosen.
                 if let At::Elem(e) = at
                     && after_iface
+                    && !index_after_iface
                     && let Some(child) = self.child_named(cur_t, e, names[i])?
                     && let Some(Step::Iface(_, path)) = steps.last_mut()
                 {
@@ -976,238 +994,158 @@ impl<'a> SourceReader<'a> {
                     longer.push(id);
                     *path = longer.into_boxed_slice();
                     at = At::Elem(child);
-                    if d.part_indices(part).next().is_some() {
+                    // An index reads into the component the interface
+                    // name stands for, in whichever branch is chosen
+                    // (#3894): not yet into a choice or a repeat there.
+                    if d.part_indices(part).next().is_none() {
+                        continue;
+                    }
+                    if let At::Elem(x) = at
+                        && matches!(
+                            self.outlined(cur_t).elems[x.index()].body,
+                            Body::Choice(_) | Body::Repeat { .. }
+                        )
+                    {
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
                         )));
                     }
-                    continue;
+                    index_after_iface = true;
                 }
-                match at {
-                    // A select's pick always takes the choice branch above.
-                    At::Iteration | At::SelectPick(_) => {
-                        let e = self
-                            .child_named(cur_t, ROOT_SCOPE, names[i])?
-                            .ok_or_else(|| Error::UnknownName(display.to_string()))?;
-                        steps.push(Step::Elem(e));
-                        at = At::Elem(e);
-                    }
-                    // `$rp.vertices`, `$rp.vertices[2]`, `$rp.vertex2`: a
-                    // repeat-like type's items by the names it gives them
-                    // (ADR 0091), read as `$rp` and `$rp[2]` are.
-                    At::Elem(e)
-                        if let Some(k) = (!after_iface)
-                            .then(|| self.item_by_name(cur_t, e, name))
-                            .flatten() =>
-                    {
-                        if let (Some(k), &Body::Repeat { template }) =
-                            (k, &self.outlined(cur_t).elems[e.index()].body)
-                        {
-                            if d.part_indices(part).next().is_some() {
-                                return Err(Error::PathTooDeep(display.to_string()));
-                            }
-                            steps.push(Step::Iter(IndexPlan::constant(k)));
-                            cur_t = template;
-                            at = At::Iteration;
+                if !index_after_iface {
+                    match at {
+                        // A select's pick always takes the choice branch above.
+                        At::Iteration | At::SelectPick(_) => {
+                            let e = self
+                                .child_named(cur_t, ROOT_SCOPE, names[i])?
+                                .ok_or_else(|| Error::UnknownName(display.to_string()))?;
+                            steps.push(Step::Elem(e));
+                            at = At::Elem(e);
                         }
-                    }
-                    // A descendant of the component: `$g.p`.
-                    At::Elem(e)
-                        if let Some(child) = (!after_iface)
-                            .then(|| self.child_named(cur_t, e, names[i]))
-                            .transpose()?
-                            .flatten() =>
-                    {
-                        steps.push(Step::Elem(child));
-                        at = At::Elem(child);
-                    }
-                    // `$P.label` of a type with no `label` prop: its
-                    // `<label>` child, the last, a component of it (ADR
-                    // 0024, ADR 0075), read as any reference to one is; a
-                    // title, a caption and a short description the same.
-                    At::Elem(e)
-                        if let Some(child) = (!after_iface)
-                            .then(|| self.prop_child(cur_t, e, name))
-                            .flatten() =>
-                    {
-                        steps.push(Step::Elem(child));
-                        at = At::Elem(child);
-                    }
-                    At::Elem(e) => {
-                        let component_type = self.outlined(cur_t).elems[e.index()].component_type;
-                        let component_type = match self.outlined(cur_t).elems[e.index()].body {
-                            // After `$c[k]` the component is a collected copy.
-                            Body::Collect {
-                                component_type: ck, ..
-                            } if steps.len() > 1 => ck,
-                            // After `$pl[k]` the component is the list's row
-                            // for that entry (ADR 0041, decision 4).
-                            _ if matches!(
-                                steps.last(),
-                                Some(Step::Item(Collection::ListPoints, _))
-                            ) =>
+                        // `$rp.vertices`, `$rp.vertices[2]`, `$rp.vertex2`: a
+                        // repeat-like type's items by the names it gives them
+                        // (ADR 0091), read as `$rp` and `$rp[2]` are.
+                        At::Elem(e)
+                            if let Some(k) = (!after_iface)
+                                .then(|| self.item_by_name(cur_t, e, name))
+                                .flatten() =>
+                        {
+                            if let (Some(k), &Body::Repeat { template }) =
+                                (k, &self.outlined(cur_t).elems[e.index()].body)
                             {
-                                Role::ListPoint.ty()
-                            }
-                            // After `$l[$k]` of a list of components, one
-                            // of its items, all of one type.
-                            _ if matches!(steps.last(), Some(Step::Item(Collection::Items, _))) => {
-                                self.item_type_through(ar, cur_t, e)
-                                    .unwrap_or(component_type)
-                            }
-                            _ => component_type,
-                        };
-                        // `$l.points[1]`, `$l.points[$k][2]`, `$l.points[2].y`:
-                        // points of a list, by any index (ADR 0041). The prop is
-                        // found once per type and spelling (`prop_sel`).
-                        let sel = ar.prop_sel(self.dast, component_type, names[i]);
-                        let prop_of = |sel| RefProp::of(component_type, sel);
-                        // `$c.nextControls[2]`, `$c.nextControls[2][1]`,
-                        // `$c.nextControls[2].x`: a point of a named
-                        // sequence of points, and `$c.controlVectors[2][2]`
-                        // the same, a group naming the sequence by its
-                        // second index (ADR 0091). Any index of the point
-                        // is an entry of the whole sequence (ADR 0041).
-                        if let Some((s, indices)) = self.point_sequence(
-                            ar,
-                            t,
-                            scope,
-                            component_type,
-                            sel,
-                            names[i],
-                            part,
-                            display,
-                        )? {
-                            let mut indices = indices.into_iter();
-                            let Some(point) = indices.next() else {
-                                if i + 1 != parts.len() {
+                                if d.part_indices(part).next().is_some() {
                                     return Err(Error::PathTooDeep(display.to_string()));
                                 }
-                                prop = Some(prop_of(PropSel::At(PropAt::Sequence(s))));
-                                break;
-                            };
-                            let coord = match (indices.next(), parts.get(i + 1)) {
-                                (Some(expr), None) => {
-                                    Some(self.plan_entry_index(ar, t, scope, expr, display)?)
-                                }
-                                (None, Some(_)) if i + 2 == parts.len() => Some(
-                                    IndexPlan::constant(match d.strings.get(names[i + 1]).trim() {
-                                        "x" | "1" => 1,
-                                        "y" | "2" => 2,
-                                        _ => {
-                                            return Err(Error::PathTooDeep(display.to_string()));
-                                        }
-                                    }),
-                                ),
-                                (None, None) => None,
-                                _ => return Err(Error::PathTooDeep(display.to_string())),
-                            };
-                            if indices.next().is_some() {
-                                return Err(Error::PathTooDeep(display.to_string()));
+                                steps.push(Step::Iter(IndexPlan::constant(k)));
+                                cur_t = template;
+                                at = At::Iteration;
                             }
-                            let point = self.plan_entry_index(ar, t, scope, point, display)?;
-                            prop = Some(prop_of(PropSel::At(PropAt::Sequence(s))));
-                            entries.push(EntryIndex {
-                                index: point,
-                                width: 2,
-                            });
-                            if let Some(coord) = coord {
-                                entries.push(EntryIndex {
-                                    index: coord,
-                                    width: 1,
-                                });
-                            }
-                            break;
                         }
-                        // `$l.numbers[k]`: an entry of a value list, its
-                        // count known only to the build (ADR 0041); or of
-                        // one of its named sequences, `$s.means[2]` (ADR
-                        // 0086).
-                        let named = matches!(sel, Some(PropSel::At(PropAt::Sequence(_))));
-                        if named
-                            || sel == Some(PropSel::At(PropAt::List))
-                                && component_type.list_width() == 1
+                        // A descendant of the component: `$g.p`.
+                        At::Elem(e)
+                            if let Some(child) = (!after_iface)
+                                .then(|| self.child_named(cur_t, e, names[i]))
+                                .transpose()?
+                                .flatten() =>
                         {
-                            let mut indices = d.part_indices(part);
-                            if let Some(first) = indices.next() {
-                                if indices.next().is_some() || i + 1 != parts.len() {
-                                    return Err(Error::PathTooDeep(display.to_string()));
-                                }
-                                let index = self.plan_entry_index(ar, t, scope, first, display)?;
-                                entries.push(EntryIndex { index, width: 1 });
-                            } else if i + 1 != parts.len() {
-                                return Err(Error::PathTooDeep(display.to_string()));
-                            }
-                            prop = sel.map(prop_of);
-                            break;
+                            steps.push(Step::Elem(child));
+                            at = At::Elem(child);
                         }
-                        // A list's points are as many as the element has: an
-                        // index past them is the missing value when built.
-                        let list = component_type
-                            .given_coords()
-                            .filter(|_| component_type.lists_points())
-                            .filter(|_| sel == Some(PropSel::At(PropAt::List)));
-                        let items = (sel == Some(PropSel::TableList))
-                            .then(|| component_type.table_points())
-                            .flatten();
-                        if list.is_some() || items.is_some() {
-                            let items = items.unwrap_or(&[]);
-                            let mut indices = d.part_indices(part);
-                            let Some(first) = indices.next() else {
-                                if i + 1 != parts.len() {
+                        // `$P.label` of a type with no `label` prop: its
+                        // `<label>` child, the last, a component of it (ADR
+                        // 0024, ADR 0075), read as any reference to one is; a
+                        // title, a caption and a short description the same.
+                        At::Elem(e)
+                            if let Some(child) = (!after_iface)
+                                .then(|| self.prop_child(cur_t, e, name))
+                                .flatten() =>
+                        {
+                            steps.push(Step::Elem(child));
+                            at = At::Elem(child);
+                        }
+                        At::Elem(e) => {
+                            let component_type =
+                                self.outlined(cur_t).elems[e.index()].component_type;
+                            let component_type = match self.outlined(cur_t).elems[e.index()].body {
+                                // After `$c[k]` the component is a collected copy.
+                                Body::Collect {
+                                    component_type: ck, ..
+                                } if steps.len() > 1 => ck,
+                                // After `$pl[k]` the component is the list's row
+                                // for that entry (ADR 0041, decision 4).
+                                _ if matches!(
+                                    steps.last(),
+                                    Some(Step::Item(Collection::ListPoints, _))
+                                ) =>
+                                {
+                                    Role::ListPoint.ty()
+                                }
+                                // After `$l[$k]` of a list of components, one
+                                // of its items, all of one type.
+                                _ if matches!(
+                                    steps.last(),
+                                    Some(Step::Item(Collection::Items, _))
+                                ) =>
+                                {
+                                    self.item_type_through(ar, cur_t, e)
+                                        .unwrap_or(component_type)
+                                }
+                                _ => component_type,
+                            };
+                            // `$l.points[1]`, `$l.points[$k][2]`, `$l.points[2].y`:
+                            // points of a list, by any index (ADR 0041). The prop is
+                            // found once per type and spelling (`prop_sel`).
+                            let sel = ar.prop_sel(self.dast, component_type, names[i]);
+                            let prop_of = |sel| RefProp::of(component_type, sel);
+                            // `$c.nextControls[2]`, `$c.nextControls[2][1]`,
+                            // `$c.nextControls[2].x`: a point of a named
+                            // sequence of points, and `$c.controlVectors[2][2]`
+                            // the same, a group naming the sequence by its
+                            // second index (ADR 0091). Any index of the point
+                            // is an entry of the whole sequence (ADR 0041).
+                            if let Some((s, indices)) = self.point_sequence(
+                                ar,
+                                t,
+                                scope,
+                                component_type,
+                                sel,
+                                names[i],
+                                part,
+                                display,
+                            )? {
+                                let mut indices = indices.into_iter();
+                                let Some(point) = indices.next() else {
+                                    if i + 1 != parts.len() {
+                                        return Err(Error::PathTooDeep(display.to_string()));
+                                    }
+                                    prop = Some(prop_of(PropSel::At(PropAt::Sequence(s))));
+                                    break;
+                                };
+                                let coord = match (indices.next(), parts.get(i + 1)) {
+                                    (Some(expr), None) => {
+                                        Some(self.plan_entry_index(ar, t, scope, expr, display)?)
+                                    }
+                                    (None, Some(_)) if i + 2 == parts.len() => {
+                                        Some(IndexPlan::constant(
+                                            match d.strings.get(names[i + 1]).trim() {
+                                                "x" | "1" => 1,
+                                                "y" | "2" => 2,
+                                                _ => {
+                                                    return Err(Error::PathTooDeep(
+                                                        display.to_string(),
+                                                    ));
+                                                }
+                                            },
+                                        ))
+                                    }
+                                    (None, None) => None,
+                                    _ => return Err(Error::PathTooDeep(display.to_string())),
+                                };
+                                if indices.next().is_some() {
                                     return Err(Error::PathTooDeep(display.to_string()));
                                 }
-                                prop = sel.map(prop_of);
-                                break;
-                            };
-                            let second = indices.next();
-                            if indices.next().is_some() {
-                                return Err(Error::PathTooDeep(display.to_string()));
-                            }
-                            let point = self.plan_entry_index(ar, t, scope, first, display)?;
-                            // The coordinate: a second index, or `.x`, `.y`
-                            // after the point.
-                            let coord = match (second, parts.get(i + 1)) {
-                                (Some(expr), None) => {
-                                    Some(self.plan_entry_index(ar, t, scope, expr, display)?)
-                                }
-                                (None, Some(_)) if i + 2 == parts.len() => Some(
-                                    IndexPlan::constant(match d.strings.get(names[i + 1]).trim() {
-                                        "x" | "1" => 1,
-                                        "y" | "2" => 2,
-                                        _ => {
-                                            return Err(Error::PathTooDeep(display.to_string()));
-                                        }
-                                    }),
-                                ),
-                                (None, None) => None,
-                                _ => return Err(Error::PathTooDeep(display.to_string())),
-                            };
-                            // A literal point is the element's own: of a
-                            // list, at any position (past the points it has
-                            // is the missing value when built); of a
-                            // table, one it has.
-                            let fixed = point.constant_value().filter(|&k| {
-                                k >= 1 && (list.is_some() || k as usize <= items.len())
-                            });
-                            let Some(k) = fixed else {
-                                // Any other is an entry of the whole list's
-                                // points (ADR 0041).
-                                let whole = match list {
-                                    Some(_) => PropSel::At(PropAt::List),
-                                    None => {
-                                        let flat: Vec<&str> =
-                                            items.iter().flatten().copied().collect();
-                                        if flat.len() > crate::components::MAX_PARTS {
-                                            return Err(Error::Unsupported(format!(
-                                                "'${display}': an index other than a literal into more than {} points",
-                                                crate::components::MAX_PARTS / 2
-                                            )));
-                                        }
-                                        component_type.parts_sel(&flat)
-                                    }
-                                };
-                                prop = Some(prop_of(whole));
+                                let point = self.plan_entry_index(ar, t, scope, point, display)?;
+                                prop = Some(prop_of(PropSel::At(PropAt::Sequence(s))));
                                 entries.push(EntryIndex {
                                     index: point,
                                     width: 2,
@@ -1219,204 +1157,315 @@ impl<'a> SourceReader<'a> {
                                     });
                                 }
                                 break;
-                            };
-                            let k = k as usize;
-                            let point_sel = match list {
-                                Some(_) => PropSel::At(PropAt::Item(k)),
-                                None => component_type.parts_sel(&items[k - 1]),
-                            };
-                            let coord_sel = |j: usize| match list {
-                                Some(_) => PropSel::At(PropAt::Coord(k, j)),
-                                None => {
-                                    PropSel::At(PropAt::Position(point_sel.parts()[j] as usize))
+                            }
+                            // `$l.numbers[k]`: an entry of a value list, its
+                            // count known only to the build (ADR 0041); or of
+                            // one of its named sequences, `$s.means[2]` (ADR
+                            // 0086).
+                            let named = matches!(sel, Some(PropSel::At(PropAt::Sequence(_))));
+                            if named
+                                || sel == Some(PropSel::At(PropAt::List))
+                                    && component_type.list_width() == 1
+                            {
+                                let mut indices = d.part_indices(part);
+                                if let Some(first) = indices.next() {
+                                    if indices.next().is_some() || i + 1 != parts.len() {
+                                        return Err(Error::PathTooDeep(display.to_string()));
+                                    }
+                                    let index =
+                                        self.plan_entry_index(ar, t, scope, first, display)?;
+                                    entries.push(EntryIndex { index, width: 1 });
+                                } else if i + 1 != parts.len() {
+                                    return Err(Error::PathTooDeep(display.to_string()));
                                 }
-                            };
-                            prop = Some(prop_of(match coord {
-                                None => point_sel,
-                                Some(coord) => match coord.entry_in(2) {
-                                    Some(j) => coord_sel(j - 1),
-                                    None => {
+                                prop = sel.map(prop_of);
+                                break;
+                            }
+                            // A list's points are as many as the element has: an
+                            // index past them is the missing value when built.
+                            let list = component_type
+                                .given_coords()
+                                .filter(|_| component_type.lists_points())
+                                .filter(|_| sel == Some(PropSel::At(PropAt::List)));
+                            let items = (sel == Some(PropSel::TableList))
+                                .then(|| component_type.table_points())
+                                .flatten();
+                            if list.is_some() || items.is_some() {
+                                let items = items.unwrap_or(&[]);
+                                let mut indices = d.part_indices(part);
+                                let Some(first) = indices.next() else {
+                                    if i + 1 != parts.len() {
+                                        return Err(Error::PathTooDeep(display.to_string()));
+                                    }
+                                    prop = sel.map(prop_of);
+                                    break;
+                                };
+                                let second = indices.next();
+                                if indices.next().is_some() {
+                                    return Err(Error::PathTooDeep(display.to_string()));
+                                }
+                                let point = self.plan_entry_index(ar, t, scope, first, display)?;
+                                // The coordinate: a second index, or `.x`, `.y`
+                                // after the point.
+                                let coord = match (second, parts.get(i + 1)) {
+                                    (Some(expr), None) => {
+                                        Some(self.plan_entry_index(ar, t, scope, expr, display)?)
+                                    }
+                                    (None, Some(_)) if i + 2 == parts.len() => {
+                                        Some(IndexPlan::constant(
+                                            match d.strings.get(names[i + 1]).trim() {
+                                                "x" | "1" => 1,
+                                                "y" | "2" => 2,
+                                                _ => {
+                                                    return Err(Error::PathTooDeep(
+                                                        display.to_string(),
+                                                    ));
+                                                }
+                                            },
+                                        ))
+                                    }
+                                    (None, None) => None,
+                                    _ => return Err(Error::PathTooDeep(display.to_string())),
+                                };
+                                // A literal point is the element's own: of a
+                                // list, at any position (past the points it has
+                                // is the missing value when built); of a
+                                // table, one it has.
+                                let fixed = point.constant_value().filter(|&k| {
+                                    k >= 1 && (list.is_some() || k as usize <= items.len())
+                                });
+                                let Some(k) = fixed else {
+                                    // Any other is an entry of the whole list's
+                                    // points (ADR 0041).
+                                    let whole = match list {
+                                        Some(_) => PropSel::At(PropAt::List),
+                                        None => {
+                                            let flat: Vec<&str> =
+                                                items.iter().flatten().copied().collect();
+                                            if flat.len() > crate::components::MAX_PARTS {
+                                                return Err(Error::Unsupported(format!(
+                                                    "'${display}': an index other than a literal into more than {} points",
+                                                    crate::components::MAX_PARTS / 2
+                                                )));
+                                            }
+                                            component_type.parts_sel(&flat)
+                                        }
+                                    };
+                                    prop = Some(prop_of(whole));
+                                    entries.push(EntryIndex {
+                                        index: point,
+                                        width: 2,
+                                    });
+                                    if let Some(coord) = coord {
                                         entries.push(EntryIndex {
                                             index: coord,
                                             width: 1,
                                         });
-                                        point_sel
                                     }
-                                },
-                            }));
-                            break;
-                        }
-                        // The coordinates of a point-valued prop: a combined prop
-                        // (`center`) or a list's point (`vertex3`).
-                        let given_item = |sel: Option<PropSel>| match sel {
-                            Some(PropSel::At(PropAt::Item(k))) => {
-                                component_type.lists_points().then_some(k)
+                                    break;
+                                };
+                                let k = k as usize;
+                                let point_sel = match list {
+                                    Some(_) => PropSel::At(PropAt::Item(k)),
+                                    None => component_type.parts_sel(&items[k - 1]),
+                                };
+                                let coord_sel = |j: usize| match list {
+                                    Some(_) => PropSel::At(PropAt::Coord(k, j)),
+                                    None => {
+                                        PropSel::At(PropAt::Position(point_sel.parts()[j] as usize))
+                                    }
+                                };
+                                prop = Some(prop_of(match coord {
+                                    None => point_sel,
+                                    Some(coord) => match coord.entry_in(2) {
+                                        Some(j) => coord_sel(j - 1),
+                                        None => {
+                                            entries.push(EntryIndex {
+                                                index: coord,
+                                                width: 1,
+                                            });
+                                            point_sel
+                                        }
+                                    },
+                                }));
+                                break;
                             }
-                            _ => None,
-                        };
-                        let point_parts =
-                            matches!(sel, Some(PropSel::Parts { .. })) || given_item(sel).is_some();
-                        // Coordinate `j` (0-based) of the point-valued prop.
-                        let part_sel = |j: usize| match (sel, given_item(sel)) {
-                            (Some(s @ PropSel::Parts { .. }), _) => s
-                                .parts()
-                                .get(j)
-                                .map(|&pi| PropSel::At(PropAt::Position(pi as usize))),
-                            (_, Some(k)) => (j < 2).then_some(PropSel::At(PropAt::Coord(k, j))),
-                            _ => None,
-                        };
-                        // `$l.point1[2]`: a coordinate of a point-valued prop.
-                        if let (true, Some(expr)) = (point_parts, d.part_indices(part).next()) {
-                            if d.part_indices(part).nth(1).is_some() || i + 1 != parts.len() {
-                                return Err(Error::PathTooDeep(display.to_string()));
-                            }
-                            let index = self.plan_entry_index(ar, t, scope, expr, display)?;
-                            let n = match sel {
-                                Some(s @ PropSel::Parts { .. }) => s.parts().len(),
-                                _ => 2,
-                            };
-                            // A literal in range is that coordinate; any
-                            // other index an entry (ADR 0041).
-                            prop = match index.entry_in(n) {
-                                Some(k) => part_sel(k - 1).map(prop_of),
-                                None => {
-                                    entries.push(EntryIndex { index, width: 1 });
-                                    sel.map(prop_of)
+                            // The coordinates of a point-valued prop: a combined prop
+                            // (`center`) or a list's point (`vertex3`).
+                            let given_item = |sel: Option<PropSel>| match sel {
+                                Some(PropSel::At(PropAt::Item(k))) => {
+                                    component_type.lists_points().then_some(k)
                                 }
+                                _ => None,
                             };
-                            break;
-                        }
-                        // `$f.maxima[1][2]`, `$S.points[2]`: entries inside
-                        // the value a one-cell prop holds, entry then entry
-                        // (ADR 0041, decision 2: a sequence with no cap stays
-                        // inside the handle; a number is a sequence of one).
-                        if let Some(one @ PropSel::At(PropAt::Position(_))) = sel
-                            && d.part_indices(part).next().is_some()
-                        {
-                            if i + 1 != parts.len() {
-                                return Err(Error::PathTooDeep(display.to_string()));
-                            }
-                            // A number or a boolean is a sequence of one: a
-                            // literal index past it names nothing, an error
-                            // at load (NAMES-1.3, DIAGNOSTICS-2.7).
-                            let scalar = component_type
-                                .prop_type(name)
-                                .and_then(|pt| pt.value_kind())
-                                .is_some_and(|k| {
-                                    matches!(k, ValueKind::Number | ValueKind::Boolean)
-                                });
-                            for expr in d.part_indices(part) {
+                            let point_parts = matches!(sel, Some(PropSel::Parts { .. }))
+                                || given_item(sel).is_some();
+                            // Coordinate `j` (0-based) of the point-valued prop.
+                            let part_sel = |j: usize| match (sel, given_item(sel)) {
+                                (Some(s @ PropSel::Parts { .. }), _) => s
+                                    .parts()
+                                    .get(j)
+                                    .map(|&pi| PropSel::At(PropAt::Position(pi as usize))),
+                                (_, Some(k)) => (j < 2).then_some(PropSel::At(PropAt::Coord(k, j))),
+                                _ => None,
+                            };
+                            // `$l.point1[2]`: a coordinate of a point-valued prop.
+                            if let (true, Some(expr)) = (point_parts, d.part_indices(part).next()) {
+                                if d.part_indices(part).nth(1).is_some() || i + 1 != parts.len() {
+                                    return Err(Error::PathTooDeep(display.to_string()));
+                                }
                                 let index = self.plan_entry_index(ar, t, scope, expr, display)?;
-                                if scalar
-                                    && let Some(entry) = index.constant_value()
-                                    && index.entry_in(1).is_none()
-                                {
-                                    return Err(Error::NoEntry {
-                                        display: display.to_string(),
-                                        entry,
-                                        referent: format!("${}.{name}", self.elem_label(cur_t, e)),
-                                        has: "has 1 entry".into(),
+                                let n = match sel {
+                                    Some(s @ PropSel::Parts { .. }) => s.parts().len(),
+                                    _ => 2,
+                                };
+                                // A literal in range is that coordinate; any
+                                // other index an entry (ADR 0041).
+                                prop = match index.entry_in(n) {
+                                    Some(k) => part_sel(k - 1).map(prop_of),
+                                    None => {
+                                        entries.push(EntryIndex { index, width: 1 });
+                                        sel.map(prop_of)
+                                    }
+                                };
+                                break;
+                            }
+                            // `$f.maxima[1][2]`, `$S.points[2]`: entries inside
+                            // the value a one-cell prop holds, entry then entry
+                            // (ADR 0041, decision 2: a sequence with no cap stays
+                            // inside the handle; a number is a sequence of one).
+                            if let Some(one @ PropSel::At(PropAt::Position(_))) = sel
+                                && d.part_indices(part).next().is_some()
+                            {
+                                if i + 1 != parts.len() {
+                                    return Err(Error::PathTooDeep(display.to_string()));
+                                }
+                                // A number or a boolean is a sequence of one: a
+                                // literal index past it names nothing, an error
+                                // at load (NAMES-1.3, DIAGNOSTICS-2.7).
+                                let scalar = component_type
+                                    .prop_type(name)
+                                    .and_then(|pt| pt.value_kind())
+                                    .is_some_and(|k| {
+                                        matches!(k, ValueKind::Number | ValueKind::Boolean)
+                                    });
+                                for expr in d.part_indices(part) {
+                                    let index =
+                                        self.plan_entry_index(ar, t, scope, expr, display)?;
+                                    if scalar
+                                        && let Some(entry) = index.constant_value()
+                                        && index.entry_in(1).is_none()
+                                    {
+                                        return Err(Error::NoEntry {
+                                            display: display.to_string(),
+                                            entry,
+                                            referent: format!(
+                                                "${}.{name}",
+                                                self.elem_label(cur_t, e)
+                                            ),
+                                            has: "has 1 entry".into(),
+                                        });
+                                    }
+                                    entries.push(EntryIndex {
+                                        index,
+                                        width: EntryIndex::IN_HANDLE,
                                     });
                                 }
-                                entries.push(EntryIndex {
+                                prop = Some(prop_of(one));
+                                break;
+                            }
+                            if d.part_indices(part).next().is_some() {
+                                // An index on a prop the type lacks names
+                                // nothing, as the prop alone does (ADR 0046).
+                                if sel.is_none() {
+                                    return Err(Error::UnknownProp {
+                                        name: self.elem_label(cur_t, e),
+                                        prop: component_type.canonical_prop(name).into(),
+                                    });
+                                }
+                                return Err(Error::PathTooDeep(display.to_string()));
+                            }
+                            // A prop name, or a coordinate of a point-valued prop
+                            // (`$c.center.y`), which must end the path.
+                            if i + 1 != parts.len() {
+                                if !point_parts {
+                                    return Err(Error::PathTooDeep(display.to_string()));
+                                }
+                                let coord = d.strings.get(names[i + 1]).trim();
+                                let j = match coord {
+                                    "x" | "1" => 0,
+                                    "y" | "2" => 1,
+                                    _ => return Err(Error::PathTooDeep(display.to_string())),
+                                };
+                                if i + 2 != parts.len() {
+                                    return Err(Error::PathTooDeep(display.to_string()));
+                                }
+                                prop = part_sel(j).map(prop_of);
+                                break;
+                            }
+                            // `$m.x2`, `$m.y`: an entry of the value a math
+                            // or a math input holds, by the current core's
+                            // names (ADR 0041).
+                            if sel.is_none()
+                                && let Some(k) = named_entry(name)
+                                && let Some(n) = self.held_entries(ar, cur_t, e)
+                            {
+                                let index = IndexPlan::constant(k);
+                                prop = Some(self.held_entry(
                                     index,
-                                    width: EntryIndex::IN_HANDLE,
+                                    n,
+                                    (cur_t, e),
+                                    display,
+                                    &mut entries,
+                                )?);
+                                break;
+                            }
+                            // A scalar written as one has no coordinates
+                            // (LISTS-1.3, #3241): `$m.x` of `x+1` names nothing.
+                            if sel.is_none()
+                                && named_entry(name).is_some()
+                                && self.holds_scalar(cur_t, e)
+                            {
+                                return Err(Error::UnknownProp {
+                                    name: self.elem_label(cur_t, e),
+                                    prop: name.into(),
                                 });
                             }
-                            prop = Some(prop_of(one));
-                            break;
-                        }
-                        if d.part_indices(part).next().is_some() {
-                            // An index on a prop the type lacks names
-                            // nothing, as the prop alone does (ADR 0046).
-                            if sel.is_none() {
+                            // A `<matrix>` has no coordinates: `.x` names
+                            // nothing on it (LISTS-1.3, #3241).
+                            if sel.is_none()
+                                && !component_type.def().flags.matrix
+                                && let Some(hsel) = component_type.handle_sel()
+                                && let Some(k) = named_entry(name)
+                            {
+                                entries.push(EntryIndex {
+                                    index: IndexPlan::constant(k),
+                                    width: EntryIndex::IN_HANDLE,
+                                });
+                                prop = Some(prop_of(hsel));
+                                break;
+                            }
+                            // A selection that picks one is no collection and
+                            // has no count (CHOICES-1.8).
+                            let sel = sel.filter(|_| {
+                                component_type.canonical_prop(name) != "numItems"
+                                    || !self.selects_one(cur_t, e)
+                            });
+                            // A list's text and its older count name are no
+                            // props of it (LISTS-2.3).
+                            let sel = sel.filter(|_| {
+                                !(crate::components::values::list::is_settled_list(component_type)
+                                    && crate::components::values::list::names_nothing(name))
+                            });
+                            let Some(sel) = sel else {
                                 return Err(Error::UnknownProp {
                                     name: self.elem_label(cur_t, e),
                                     prop: component_type.canonical_prop(name).into(),
                                 });
-                            }
-                            return Err(Error::PathTooDeep(display.to_string()));
-                        }
-                        // A prop name, or a coordinate of a point-valued prop
-                        // (`$c.center.y`), which must end the path.
-                        if i + 1 != parts.len() {
-                            if !point_parts {
-                                return Err(Error::PathTooDeep(display.to_string()));
-                            }
-                            let coord = d.strings.get(names[i + 1]).trim();
-                            let j = match coord {
-                                "x" | "1" => 0,
-                                "y" | "2" => 1,
-                                _ => return Err(Error::PathTooDeep(display.to_string())),
                             };
-                            if i + 2 != parts.len() {
-                                return Err(Error::PathTooDeep(display.to_string()));
-                            }
-                            prop = part_sel(j).map(prop_of);
+                            prop = Some(prop_of(sel));
                             break;
                         }
-                        // `$m.x2`, `$m.y`: an entry of the value a math
-                        // or a math input holds, by the current core's
-                        // names (ADR 0041).
-                        if sel.is_none()
-                            && let Some(k) = named_entry(name)
-                            && let Some(n) = self.held_entries(ar, cur_t, e)
-                        {
-                            let index = IndexPlan::constant(k);
-                            prop = Some(self.held_entry(
-                                index,
-                                n,
-                                (cur_t, e),
-                                display,
-                                &mut entries,
-                            )?);
-                            break;
-                        }
-                        // A scalar written as one has no coordinates
-                        // (LISTS-1.3, #3241): `$m.x` of `x+1` names nothing.
-                        if sel.is_none()
-                            && named_entry(name).is_some()
-                            && self.holds_scalar(cur_t, e)
-                        {
-                            return Err(Error::UnknownProp {
-                                name: self.elem_label(cur_t, e),
-                                prop: name.into(),
-                            });
-                        }
-                        // A `<matrix>` has no coordinates: `.x` names
-                        // nothing on it (LISTS-1.3, #3241).
-                        if sel.is_none()
-                            && !component_type.def().flags.matrix
-                            && let Some(hsel) = component_type.handle_sel()
-                            && let Some(k) = named_entry(name)
-                        {
-                            entries.push(EntryIndex {
-                                index: IndexPlan::constant(k),
-                                width: EntryIndex::IN_HANDLE,
-                            });
-                            prop = Some(prop_of(hsel));
-                            break;
-                        }
-                        // A selection that picks one is no collection and
-                        // has no count (CHOICES-1.8).
-                        let sel = sel.filter(|_| {
-                            component_type.canonical_prop(name) != "numItems"
-                                || !self.selects_one(cur_t, e)
-                        });
-                        // A list's text and its older count name are no
-                        // props of it (LISTS-2.3).
-                        let sel = sel.filter(|_| {
-                            !(crate::components::values::list::is_settled_list(component_type)
-                                && crate::components::values::list::names_nothing(name))
-                        });
-                        let Some(sel) = sel else {
-                            return Err(Error::UnknownProp {
-                                name: self.elem_label(cur_t, e),
-                                prop: component_type.canonical_prop(name).into(),
-                            });
-                        };
-                        prop = Some(prop_of(sel));
-                        break;
                     }
                 }
             }

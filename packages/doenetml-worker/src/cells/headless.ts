@@ -50,6 +50,10 @@ export type CellsApiHeadlessCoreFactoryOptions = {
     wasm?: LoadCoreOptions["wasm"] | (() => Promise<LoadCoreOptions["wasm"]>);
 };
 
+/** The core API's name for a property the headless contract reads by the
+ * JavaScript core's name. */
+const HEADLESS_PROPERTY_NAMES: Record<string, string> = { xs: "coords" };
+
 /** What `serializeState` writes into `coreInfo`, and creation reads back. */
 type CellsCoreInfo = {
     variantIndex?: number;
@@ -148,12 +152,19 @@ async function createCore(
     let now = 0;
     // Whether the clock is in the state: it has moved, here or before.
     let clockUsed = false;
+    // Whether the state was last changed by a submission: what a viewer's
+    // report of the state says (`onSubmission`), so a state this core
+    // writes says what the viewer's would. A core made from a saved state
+    // says what that state said until the state changes, so a save and
+    // reload saves the same state again, as the JavaScript core's does.
+    let onSubmission = false;
     let saved: SavedState | undefined;
     if (savedState) {
         if (typeof savedState.coreState !== "string") {
             throw Error("The saved state has no `coreState` string.");
         }
         saved = JSON.parse(savedState.coreState) as SavedState;
+        onSubmission = savedState.onSubmission === true;
         const info = readCoreInfo(savedState.coreInfo);
         if (typeof info.variantIndex === "number") {
             variantIndex = info.variantIndex;
@@ -317,7 +328,26 @@ async function createCore(
                 );
             }
             const result = runAction(doc, type, action, typedLatex);
-            if (result && !result.ok) throw failed(result);
+            if (result && !result.ok) {
+                const error = failed(result);
+                // A component with nothing to submit refuses the check-work
+                // button's action: the headless contract's error for an
+                // action a component does not have.
+                if (
+                    action.actionName === "submitAllAnswers" &&
+                    !(error instanceof WebAssembly.RuntimeError)
+                ) {
+                    throw Error(
+                        `A <${type}> has no action "submitAllAnswers". ${error.message}`,
+                    );
+                }
+                throw error;
+            }
+            if (result?.stateChanged) {
+                onSubmission = (result.answers ?? []).some(
+                    (answer) => answer.submitted !== undefined,
+                );
+            }
             return {
                 refusedChanges: (result?.refusedChanges ?? []).flatMap(
                     ({ component, prop, reason }) =>
@@ -363,7 +393,22 @@ async function createCore(
 
         async readProperties(componentIdx, propertyNames) {
             live();
-            return doc.readProperties(componentIdx, propertyNames);
+            // The headless contract reads a point's coordinates by the
+            // JavaScript core's name, `xs`; the core API names them
+            // `coords`.
+            const names = propertyNames.map(
+                (name) => HEADLESS_PROPERTY_NAMES[name] ?? name,
+            );
+            const read = doc.readProperties(componentIdx, names);
+            for (const [i, name] of propertyNames.entries()) {
+                if (names[i] !== name && names[i] in read) {
+                    read[name] = read[names[i]];
+                    if (!propertyNames.includes(names[i])) {
+                        delete read[names[i]];
+                    }
+                }
+            }
+            return read;
         },
 
         async getFlatDast() {
@@ -450,6 +495,7 @@ async function createCore(
                 coreInfo: JSON.stringify(coreInfo),
                 coreState: JSON.stringify(state),
                 attemptNumber,
+                onSubmission,
             };
         },
 
@@ -468,6 +514,7 @@ async function createCore(
             for (let steps = 0; ; steps++) {
                 const told = doc.setTime(now);
                 if (!told.ok) throw failed(told);
+                if (told.stateChanged) onSubmission = false;
                 if (told.nextWakeAt === undefined || told.nextWakeAt > end) {
                     break;
                 }

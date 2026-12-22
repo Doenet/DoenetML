@@ -633,12 +633,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3960",
-        "the cells view sends no text colors (1117342f) until the core stops styling a list's text as style 1",
-        "inline choiceInput options use their style text color",
-        () => {
-            loadPrototype(`
+    it("inline choiceInput options use their style text color", () => {
+        loadPrototype(`
     <setup>
         <styleDefinition styleNumber="2" textColor="green" />
         <styleDefinition styleNumber="3" textColor="red" />
@@ -651,24 +647,23 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </choiceInput>
     `);
 
-            const green = "rgb(0, 128, 0)";
-            const red = "rgb(255, 0, 0)";
-            const black = "rgb(0, 0, 0)";
+        const green = "rgb(0, 128, 0)";
+        const red = "rgb(255, 0, 0)";
+        const black = "rgb(0, 0, 0)";
 
-            cy.get("#ci").click();
-            openInlineChoiceMenu().within(() => {
-                cy.contains("apple").should("have.css", "color", green);
-                cy.contains("banana").should("have.css", "color", red);
-                cy.contains("cherry").should("have.css", "color", black);
-            });
-            openInlineChoiceMenu().within(() => {
-                cy.contains("apple").click({ force: true });
-            });
-            cy.get('#ci [class*="-single-value"], #ci [class*="-singleValue"]')
-                .contains("apple")
-                .should("have.css", "color", green);
-        },
-    );
+        cy.get("#ci").click();
+        openInlineChoiceMenu().within(() => {
+            cy.contains("apple").should("have.css", "color", green);
+            cy.contains("banana").should("have.css", "color", red);
+            cy.contains("cherry").should("have.css", "color", black);
+        });
+        openInlineChoiceMenu().within(() => {
+            cy.contains("apple").click({ force: true });
+        });
+        cy.get('#ci [class*="-single-value"], #ci [class*="-singleValue"]')
+            .contains("apple")
+            .should("have.css", "color", green);
+    });
 
     it("inline choiceInput exposes choice text to assistive technology", () => {
         loadPrototype(`

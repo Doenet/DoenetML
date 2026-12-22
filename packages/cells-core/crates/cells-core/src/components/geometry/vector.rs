@@ -54,6 +54,9 @@ component! {
         numDimensions: by_planner { rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     combined_props {
         // Each its first `numDimensions` (`TextKind::Coords`).

@@ -70,13 +70,5 @@
         "fails": [
             "after the load: unexpected error cells-unknown-prop at \"$A.styleNumber\""
         ]
-    },
-    "reference/label.mdx#c8861d7f95": {
-        "ref": "#3001",
-        "reason": "for is an unsupported attribute on <label>: an error box in place of the label",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<label for"
-        ]
     }
 }

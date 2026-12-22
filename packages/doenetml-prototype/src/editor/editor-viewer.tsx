@@ -20,6 +20,7 @@ import { ButtonGroup } from "./components/ui/button-group";
 import { Dropdown } from "./components/ui/dropdown";
 import { isSaveShortcutKeydown, isMacPlatform } from "@doenet/utils";
 import { doenetGlobalConfig } from "../global-config";
+import { useT } from "../i18n";
 
 // Injected by vite
 declare const DOENETML_VERSION: string;
@@ -74,6 +75,7 @@ export function EditorViewer({
     store: givenStore,
 }: EditorViewerProps) {
     // The viewer's and the diagnostics' store: one per editor.
+    const t = useT();
     const store = useDoenetStore(givenStore);
     const [sourceForRender, setSourceForRender] = React.useState(doenetML);
     const [sourceInEditor, setSourceInEditor] = React.useState(doenetML);
@@ -170,7 +172,7 @@ export function EditorViewer({
                                 variant="secondary"
                                 onClick={doPrettyPrint}
                             >
-                                Pretty Print
+                                {t("editor-pretty-print")}
                             </Button>
                             <Dropdown.Toggle size="sm" split />
                         </ButtonGroup>
@@ -179,13 +181,13 @@ export function EditorViewer({
                                 active={formatMode === "doenetml"}
                                 onClick={() => setFormatMode("doenetml")}
                             >
-                                as DoenetML
+                                {t("editor-as-doenetml")}
                             </Dropdown.Item>
                             <Dropdown.Item
                                 active={formatMode === "xml"}
                                 onClick={() => setFormatMode("xml")}
                             >
-                                as XML
+                                {t("editor-as-xml")}
                             </Dropdown.Item>
                         </Dropdown.Menu>
                     </Dropdown>
@@ -196,12 +198,12 @@ export function EditorViewer({
                         className="icon-button"
                         title={
                             canRefresh
-                                ? 'Warning: The exported code and the code in the editor are out of sync. Press "Refresh" before you download to synchronize them.'
-                                : "Export in various formats"
+                                ? t("editor-export-out-of-sync")
+                                : t("editor-export-title")
                         }
                     >
                         {canRefresh ? <VscWarning /> : <VscCloudDownload />}{" "}
-                        Export
+                        {t("editor-export")}
                     </Dropdown.Toggle>
                     <Dropdown.Menu>
                         <DownloadMarkdownDropdownItem
@@ -234,16 +236,20 @@ export function EditorViewer({
                         disabled={!canRefresh}
                         title={
                             canRefresh
-                                ? `Refresh the rendered code ${
-                                      isMacPlatform() ? "cmd+s" : "ctrl+s"
-                                  }`
-                                : "The code has not changed since the last render"
+                                ? t("editor-refresh-title", {
+                                      shortcut: isMacPlatform()
+                                          ? "cmd+s"
+                                          : "ctrl+s",
+                                  })
+                                : t("editor-refresh-unchanged")
                         }
                         onClick={doRefresh}
                     >
-                        <VscRefresh /> Refresh
+                        <VscRefresh /> {t("editor-refresh")}
                     </Button>
-                    <div>Version: {DOENETML_VERSION}</div>
+                    <div>
+                        {t("editor-version", { version: DOENETML_VERSION })}
+                    </div>
                 </div>
                 {errorsVisible && (
                     <Alert
@@ -254,7 +260,9 @@ export function EditorViewer({
                         }}
                         dismissible
                     >
-                        <Alert.Heading>Errors</Alert.Heading>
+                        <Alert.Heading>
+                            {t("editor-errors-heading")}
+                        </Alert.Heading>
                         {errors.map((error, i) => (
                             <p key={i}>{error}</p>
                         ))}
