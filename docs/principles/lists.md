@@ -29,8 +29,7 @@ Every list is written with `<list>`. The typed list tags (`<mathList>`, `<number
 selection of several, a `<collect>`, a `<sort>` or a `<shuffle>` are shown separated by commas: in
 text, on screen, inside a `<math>`, and inside `<m>`, `<me>` and `<md>`. `displayWithCommas="false"`
 shows them with nothing between them instead, on screen and in a `<text>`'s value; inside `<m>`,
-`<me>` and `<md>` they keep spaces between them. What an item holds is its own and keeps its
-spaces (an iteration of `$v $v` shows `1 1`). It only changes how the items are shown, never what
+`<me>` and `<md>` they keep spaces between them. It only changes how the items are shown, never what
 they are: in a `<math>`, in brackets a list is its items, with commas or without (LISTS-2.9), and
 outside brackets it is a type mismatch (LISTS-1.7).
 
@@ -753,7 +752,6 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: INTERACTION-1.2
 name: one drag of a sorted point past its neighbor keeps moving the point it started on
 doenetML: |
   <setup><point name="A">(1,1)</point><point name="B">(3,1)</point><sort name="s" sortByComponent="1">$A $B</sort></setup>
@@ -776,7 +774,7 @@ expectedFailures:
       - "after step 1 (drag): shows"
   cells:
     ref: "#4313"
-    reason: "an index into a sort of points is a number, so the extend is an error (cells-arity-mismatch), with #4175's infos"
+    reason: "an index into a sort of points is a number, so the extend is an error (cells-arity-mismatch), with #4175's infos, and the drag step refuses a path on what is in error"
     fails:
       - "after the load: shows"
       - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" extend=\"$s[1]\"/>"'

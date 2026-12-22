@@ -418,6 +418,9 @@ for (const core of ["js", "cells"] as CoreName[]) {
 
             it("a point dragged along a path: where each point renders", async () => {
                 // `P` passes over `Q`'s place on its way; only `P` moves.
+                // (Which actions the step sends is the unit test's, "a drag
+                // step with a path"; this checks where the drag leaves each
+                // point.)
                 const along = (claim: Expectation): RunnableCase => ({
                     doenetML:
                         '<graph><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>',
@@ -2347,6 +2350,11 @@ describe("a drag step with a path", () => {
                 componentIdx: 3,
                 actionName: "movePoint",
                 args: { x: 4, y: 5, transient: true, skippable: true },
+            },
+            {
+                componentIdx: 3,
+                actionName: "movePoint",
+                args: { x: 5, y: 5, transient: true, skippable: true },
             },
             { componentIdx: 3, actionName: "movePoint", args: { x: 5, y: 5 } },
         ]);

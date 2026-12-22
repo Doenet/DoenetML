@@ -347,13 +347,15 @@ const ANCHOR_DRAGS: Record<string, string> = {
  * A point's drag may pass through `path` on its way to `to`, in one drag
  * from press to release: the moves each core's renderer sends while the
  * pointer moves (`inProgress`, for each place of `path`), then the one it
- * sends at the end. The JavaScript renderer (`point.tsx`) sends each move
- * on the way as transient, and the last one not; the cells prototype's
- * (`graph-point.tsx`) sends a `move` for each, and nothing more when the
- * pointer is let go. */
+ * sends at the end. The JavaScript renderer (`point.tsx`) sends a
+ * transient move at each place the pointer reaches, `to` included, and
+ * at the release the last one again, not transient (`atRelease`); the
+ * cells prototype's (`graph-point.tsx`) sends a `move` for each place, and
+ * nothing more when the pointer is let go. */
 function drag(
     pointAction: string,
     inProgress: (at: number[]) => Record<string, unknown>,
+    atRelease: boolean,
 ): (
     componentIdx: number,
     componentType: string,
@@ -381,7 +383,7 @@ function drag(
             );
         }
         return [
-            ...path.map((at) => ({
+            ...(atRelease ? [...path, to as number[]] : path).map((at) => ({
                 componentIdx,
                 actionName: pointAction,
                 args: inProgress(at),
@@ -759,12 +761,16 @@ const DRIVERS: Record<
         ],
         submit: submitAnswer,
         typeCell: typeCell,
-        drag: drag("movePoint", ([x, y]) => ({
-            x,
-            y,
-            transient: true,
-            skippable: true,
-        })),
+        drag: drag(
+            "movePoint",
+            ([x, y]) => ({
+                x,
+                y,
+                transient: true,
+                skippable: true,
+            }),
+            true,
+        ),
         navigate: navigate("changeAxisLimits"),
     },
     cells: {
@@ -791,7 +797,7 @@ const DRIVERS: Record<
         ],
         submit: submitAnswer,
         typeCell: typeCell,
-        drag: drag("move", ([x, y]) => ({ x, y })),
+        drag: drag("move", ([x, y]) => ({ x, y }), false),
         navigate: navigate("changeBoundingBox"),
     },
 };
