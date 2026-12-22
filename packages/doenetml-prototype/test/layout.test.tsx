@@ -54,6 +54,14 @@ async function open(source: string) {
         normalizeDocumentDast(lezerToDast(source)),
     );
     const flat = bridge.flatDast();
+    // The worker's flat DAST carries the load's diagnostics as a viewer's
+    // records; the test bridge keeps the core's.
+    (flat as any).diagnostics = (bridge as any).diagnostics?.map(
+        (d: { kind: string; message: string }) => ({
+            type: d.kind,
+            message: d.message,
+        }),
+    );
     store.dispatch(_dastReducerActions._setFlatDastRoot(flat as any));
     const send = (action: any) => {
         const response = bridge.dispatch(action);
@@ -134,4 +142,16 @@ test("a list item draws no marker of its own: its list draws one (#3958)", async
         expect(li.querySelector(".list-label")).toBeNull();
         expect(li.textContent).not.toMatch(/•|1\./);
     }
+});
+
+test("a document with an error is drawn under DoenetViewer's banner", async () => {
+    await open(`<p>Fine</p><bogus/>`);
+    const viewer = container.querySelector(".doenet-viewer")!;
+    const banner = viewer.children[1];
+    expect(banner.textContent).toBe("This document contains errors!");
+    expect(banner.querySelector("b")).not.toBeNull();
+    expect(viewer.children[2].classList).toContain("doenet-document");
+
+    await open(`<p>Fine</p>`);
+    expect(container.textContent).not.toContain("contains errors");
 });
