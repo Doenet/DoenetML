@@ -175,13 +175,15 @@ fn undefined_inverse_drops_the_request() {
     assert_eq!(bits(&doc), before);
 }
 
+/// Two requests in one tick writing one value: the first wins
+/// (INTERACTION-2.4, ADR 0006's amendment of 2026-12-18).
 #[test]
-fn conflicting_requests_last_wins() {
+fn conflicting_requests_first_wins() {
     let mut doc =
         load(r#"<numberInput name="n" value="0"/><number name="neg">-$n</number>"#).unwrap();
     let tick =
         doc.request_unchecked(&[req(&doc, "n", "value", 1.0), req(&doc, "neg", "value", 5.0)]);
-    assert_eq!(doc.value("n", "value"), Some(-5.0));
+    assert_eq!(doc.value("n", "value"), Some(1.0));
     let n = doc.cell("n", "value").unwrap();
     assert_eq!(tick.changed.iter().filter(|&&c| c == n).count(), 1);
 }

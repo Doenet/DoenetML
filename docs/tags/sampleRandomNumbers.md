@@ -597,12 +597,12 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "variance=\"-1\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"c\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"d\"'
             - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"again\"'
             - "after step 1 (click): Error: no click for a <_error>"
+            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.4\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"2.5\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"0.4\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.5\""'
 ```
 
 ## Reported moments

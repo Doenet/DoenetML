@@ -1091,3 +1091,20 @@ fn a_tabular_and_its_rows_send_their_own_alignment_and_borders() {
     // Not written on the row: its tabular's.
     assert_eq!(r["bottomBorder"], Value::from("medium"));
 }
+
+/// A text in typeset math goes into its LaTeX raw, nothing escaped, and
+/// `\text{$t}` gives upright words (VALUES-2.7, #4048).
+#[test]
+fn a_text_in_an_m_goes_into_its_latex_raw() {
+    let doc = load(
+        r#"<setup><text name="t">x^2</text><text name="w">two words</text></setup>
+<p><m name="a">$t + 1</m><m name="b">\text{$w}</m></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &view, &doc, "a"))["latex"], "x^2 + 1");
+    assert_eq!(
+        props(element(&root, &view, &doc, "b"))["latex"],
+        "\\text{two words}"
+    );
+}

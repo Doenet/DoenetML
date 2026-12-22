@@ -68,6 +68,9 @@ pub(crate) struct Plans {
     pub(crate) expr_class: Vec<ExprId>,
     /// The document's variant components and variants (ADR 0085).
     pub(crate) variants: Arc<crate::compile::variants::Variants>,
+    /// The answers whose implicit input takes a list (ANSWERS-1.8), by
+    /// node.
+    pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
 }
 
 impl Compiled {
