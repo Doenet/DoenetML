@@ -1,22 +1,18 @@
 /**
  * Memory benchmark for embedded DoenetML.
  *
- * Serves the built `@doenet/standalone` bundle locally, loads it in headless
- * Chromium under several embedding scenarios, and reports memory per scenario:
+ * Serves the prototype viewer's page on the cells core locally, loads it in
+ * headless Chromium under several embedding scenarios, and reports memory per
+ * scenario:
  *
  *   - blank      baseline browser with no DoenetML
- *   - direct-N   N viewers sharing one realm (renderDoenetViewerToContainer)
- *   - iframe-N   N viewers in one iframe each (as @doenet/doenetml-iframe
- *                and PreTeXt embed them)
+ *   - iframe-N   N viewers in one same-origin iframe each
  *
  * Primary metric (Linux only): PSS summed over the whole browser process
  * tree, read from /proc/<pid>/smaps_rollup. PSS divides shared pages among
  * the processes sharing them, so the total is not inflated by shared
  * memory the way summed RSS would be. On other platforms only the
  * renderer-reported JS heap is available.
- *
- * The baseline numbers in https://github.com/Doenet/DoenetML/issues/1441
- * were produced with this harness.
  *
  * Document-scaling scenarios (`repeat-S`) render one viewer with a generated
  * document containing S `<repeatForSequence>` iterations (~5 components plus
@@ -25,7 +21,7 @@
  * Usage:
  *   npm run benchmark -w @doenet/memory-benchmark
  *   node src/measure.mjs [--counts 1,4] [--sizes 25,250]
- *                        [--doenetml path/to/doc.doenetml]
+ *                        [--doenetml path/to/doc.doenetml] [--only regex]
  */
 import fs from "node:fs";
 import http from "node:http";
@@ -37,16 +33,15 @@ import { chromium } from "playwright";
 
 const HERE = import.meta.dirname;
 const require = createRequire(import.meta.url);
-const STANDALONE_DIST = path.resolve(HERE, "../../standalone/dist");
-// The prototype viewer's page, for `--core rust` and `--core cells`; it
+// The prototype viewer's page (packages/benchmark's, at ?core=cells); it
 // loads the core workers from /doenetml-worker/.
-const RUST_VIEWER_DIST = path.resolve(
+const VIEWER_DIST = path.resolve(
     HERE,
     "../../benchmark/browser/rust-viewer/dist",
 );
 const PAGES = path.resolve(HERE, "../pages");
-// The core worker bundle, served same-origin for the workers-* scenarios so
-// they can boot raw workers without going through a viewer.
+// The core worker bundle, served at /doenetml-worker/ for what the cells
+// worker's folder lacks.
 const WORKER_DIST = path.dirname(
     require.resolve("@doenet/doenetml-worker/index.js"),
 );
@@ -55,32 +50,6 @@ const WORKER_DIST = path.dirname(
 const CELLS_WORKER_DIST = path.dirname(
     require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
 );
-// Comlink (the worker's RPC layer), served to the workers-* page.
-const COMLINK_ESM = require.resolve("comlink/dist/esm/comlink.mjs");
-
-/**
- * Bundle the windowed-mounting page (pages-src/windowed.jsx) with esbuild
- * (hoisted at the repo root as a vite dependency) and return its source.
- * Unlike the other scenario pages, this one uses the REAL
- * `@doenet/doenetml-iframe` component — the parking logic under measurement
- * lives in that wrapper, so a hand-rolled mimic would measure the browser,
- * not the feature. Resolves to the package's built `dist/` via its exports
- * map (the wireit dependency builds it first).
- */
-async function buildWindowedPageScript() {
-    const esbuild = require("esbuild");
-    const result = await esbuild.build({
-        entryPoints: [path.resolve(HERE, "../pages-src/windowed.jsx")],
-        bundle: true,
-        write: false,
-        format: "esm",
-        target: "es2022",
-        define: { "process.env.NODE_ENV": '"production"' },
-        logLevel: "silent",
-    });
-    return result.outputFiles[0].text;
-}
-
 const DEFAULT_DOENETML = `
 <p>What is <m>1+1</m>? <answer name="ans"><mathInput/>2</answer></p>
 <graph size="small"><point name="P">(1,2)</point></graph>
@@ -119,10 +88,6 @@ function parseArgs() {
         sizes: [25, 250],
         doenetML: DEFAULT_DOENETML,
         only: null,
-        // Which core's viewer the scenarios embed: the JS core through the
-        // standalone bundle, or the Rust or the cells core through the
-        // prototype viewer.
-        core: "javascript",
     };
     for (let i = 0; i < args.length; i++) {
         if (args[i] === "--counts") {
@@ -131,12 +96,6 @@ function parseArgs() {
             opts.sizes = args[++i].split(",").filter(Boolean).map(Number);
         } else if (args[i] === "--doenetml") {
             opts.doenetML = fs.readFileSync(args[++i], "utf8");
-        } else if (args[i] === "--core") {
-            opts.core = args[++i];
-            if (!["javascript", "rust", "cells"].includes(opts.core)) {
-                console.error(`--core must be javascript, rust or cells`);
-                process.exit(1);
-            }
         } else if (args[i] === "--only") {
             // Regex over scenario names; non-matching scenarios are skipped.
             opts.only = new RegExp(args[++i]);
@@ -148,16 +107,8 @@ function parseArgs() {
     return opts;
 }
 
-/**
- * Serve the standalone dist and the scenario pages on an ephemeral port.
- *
- * `cors: true` adds `Access-Control-Allow-Origin: *` so this server can stand in
- * for the jsdelivr CDN in the cross-origin scenario (jsdelivr serves package
- * files with CORS). A second instance with `cors` set serves `/standalone/*` to
- * an iframe whose realm origin is the *main* server — modelling how PreTeXt and
- * doenet.org load `@doenet/standalone` cross-origin from a CDN.
- */
-function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
+/** Serve the viewer page, the core workers and the scenario pages on an ephemeral port. */
+function startServer(docs) {
     const MIME = {
         ".js": "text/javascript",
         ".mjs": "text/javascript",
@@ -169,23 +120,6 @@ function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
     };
     const server = http.createServer((req, res) => {
         const url = new URL(req.url, "http://localhost");
-        const corsHeaders = cors ? { "access-control-allow-origin": "*" } : {};
-        if (url.pathname in json) {
-            res.writeHead(200, {
-                "content-type": "application/json",
-                ...corsHeaders,
-            });
-            res.end(JSON.stringify(json[url.pathname]));
-            return;
-        }
-        if (url.pathname in extra) {
-            // In-memory generated assets (e.g. the esbuild-built windowed
-            // page script).
-            const { content, type } = extra[url.pathname];
-            res.writeHead(200, { "content-type": type, ...corsHeaders });
-            res.end(content);
-            return;
-        }
         if (url.pathname === "/doenetml-source") {
             // Scenario pages fetch their document source from here; ?doc=
             // selects among the default and generated repeat documents.
@@ -195,32 +129,21 @@ function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
                 res.end("unknown doc: " + doc);
                 return;
             }
-            res.writeHead(200, {
-                "content-type": "text/plain",
-                ...corsHeaders,
-            });
+            res.writeHead(200, { "content-type": "text/plain" });
             res.end(docs[doc]);
             return;
         }
         let root, rel;
-        if (url.pathname.startsWith("/standalone/")) {
-            root = STANDALONE_DIST;
-            rel = url.pathname.slice("/standalone/".length);
-        } else if (url.pathname.startsWith("/worker/")) {
-            root = WORKER_DIST;
-            rel = url.pathname.slice("/worker/".length);
-        } else if (url.pathname.startsWith("/doenetml-worker/")) {
+        if (url.pathname.startsWith("/doenetml-worker/")) {
             // Where the prototype's page loads the core workers from.
             rel = url.pathname.slice("/doenetml-worker/".length);
             root = fs.existsSync(path.join(CELLS_WORKER_DIST, rel))
                 ? CELLS_WORKER_DIST
                 : WORKER_DIST;
         } else if (url.pathname.startsWith("/rust/")) {
-            root = RUST_VIEWER_DIST;
+            // The page's path in packages/benchmark's build.
+            root = VIEWER_DIST;
             rel = url.pathname.slice("/rust/".length) || "index.html";
-        } else if (url.pathname === "/comlink.mjs") {
-            root = path.dirname(COMLINK_ESM);
-            rel = path.basename(COMLINK_ESM);
         } else {
             root = PAGES;
             rel = url.pathname.replace(/^\//, "");
@@ -239,7 +162,6 @@ function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
             "content-type":
                 MIME[path.extname(filePath)] ?? "application/octet-stream",
             "cache-control": "no-store",
-            ...corsHeaders,
         });
         fs.createReadStream(filePath).pipe(res);
     });
@@ -427,22 +349,9 @@ async function runScenario({ name, url, expectInitialized }, idx) {
 
 const opts = parseArgs();
 
-if (
-    opts.core === "javascript" &&
-    !fs.existsSync(path.join(STANDALONE_DIST, "doenet-standalone.js"))
-) {
+if (!fs.existsSync(path.join(VIEWER_DIST, "index.html"))) {
     console.error(
-        `Built standalone bundle not found at ${STANDALONE_DIST}.\n` +
-            "Run: npm run build -w @doenet/standalone",
-    );
-    process.exit(1);
-}
-if (
-    (opts.core === "rust" || opts.core === "cells") &&
-    !fs.existsSync(path.join(RUST_VIEWER_DIST, "index.html"))
-) {
-    console.error(
-        `Built prototype viewer page not found at ${RUST_VIEWER_DIST}.\n` +
+        `Built prototype viewer page not found at ${VIEWER_DIST}.\n` +
             "Run: npm run build:rust-viewer -w @doenet/benchmark",
     );
     process.exit(1);
@@ -460,158 +369,43 @@ for (const size of opts.sizes) {
     docs[`repeat-${size}`] = makeRepeatDoc(size);
 }
 
-// Normalized DAST of the empty document, for the workers-* scenarios' minimal
-// (document-independent) core handshake.
-const parser = await import("@doenet/parser");
-const emptyDast = parser.normalizeDocumentDast(parser.lezerToDast(""), true);
-
-// The windowed page's script is bundled from @doenet/doenetml-iframe's
-// build, which only the JS core's windowed-* scenarios need.
-const needWindowed =
-    opts.core === "javascript" &&
-    (!opts.only ||
-        ["windowed-8-3", "windowed-16-3"].some((n) => opts.only.test(n)));
-const { server, port } = await startServer(docs, {
-    json: { "/empty-dast.json": emptyDast },
-    extra: needWindowed
-        ? {
-              "/windowed.js": {
-                  content: await buildWindowedPageScript(),
-                  type: "text/javascript",
-              },
-          }
-        : {},
-});
+const { server, port } = await startServer(docs);
 const base = `http://127.0.0.1:${port}`;
-// Second, CORS-enabled server on a different port = a different origin. It
-// stands in for the jsdelivr CDN: the `iframe-xorigin-*` scenarios load
-// `@doenet/standalone` from here into an iframe whose realm origin is `base`,
-// so the worker (co-located with the bundle) is cross-origin to the realm —
-// the situation PreTeXt and doenet.org are actually in.
-const { server: cdnServer, port: cdnPort } = await startServer(docs, {
-    cors: true,
-});
-const cdnBase = `http://127.0.0.1:${cdnPort}`;
-// The cells and Rust cores' viewers have no embed API, so only the scenarios
-// that put each viewer in its own same-origin iframe have an equivalent; the
-// rest (one realm, shared workers, raw workers, windowed mounting) are the JS
-// core's.
-const iframeScenarios = (page) => [
+// The prototype viewer has no embed API, so each viewer is a same-origin
+// iframe of its page.
+const scenarios = [
     { name: "blank", url: `${base}/blank.html`, expectInitialized: 0 },
     ...opts.counts.map((n) => ({
         name: `iframe-${n}`,
-        url: `${base}/${page}?n=${n}`,
+        url: `${base}/cells-iframes.html?n=${n}`,
         expectInitialized: n,
     })),
     ...opts.sizes.map((size) => ({
         name: `repeat-${size}`,
-        url: `${base}/${page}?n=1&doc=repeat-${size}`,
+        url: `${base}/cells-iframes.html?n=1&doc=repeat-${size}`,
         expectInitialized: 1,
     })),
-];
-const javascriptScenarios = [
-    { name: "blank", url: `${base}/blank.html`, expectInitialized: 0 },
-    ...opts.counts.flatMap((n) => [
-        {
-            name: `direct-${n}`,
-            url: `${base}/direct.html?n=${n}`,
-            expectInitialized: n,
-        },
-        {
-            name: `iframe-${n}`,
-            url: `${base}/iframes.html?n=${n}`,
-            expectInitialized: n,
-        },
-        {
-            // Same as iframe-N, but the bundle (and its co-located worker) is
-            // served cross-origin from the CDN server.
-            name: `iframe-xorigin-${n}`,
-            url: `${base}/iframes.html?n=${n}&cdn=${encodeURIComponent(cdnBase)}`,
-            expectInitialized: n,
-        },
-        {
-            // Same as direct-N, but with the shared core-worker host (#1466)
-            // opted in: cores multiplex onto shared workers instead of one
-            // dedicated worker per viewer.
-            name: `shared-${n}`,
-            url: `${base}/direct.html?n=${n}&shared=1`,
-            expectInitialized: n,
-        },
-        {
-            // The full deployment model (#1466 milestone 3): cross-origin CDN
-            // bundle AND the parent-owned shared host worker, so the iframes'
-            // cores multiplex onto one worker (as doenetml-iframe's
-            // useSharedCoreWorker arranges).
-            name: `iframe-shared-${n}`,
-            url: `${base}/iframes.html?n=${n}&cdn=${encodeURIComponent(cdnBase)}&shared=1`,
-            expectInitialized: n,
-        },
-    ]),
-    // Per-worker fixed floor: N raw core workers, no viewers/documents.
-    // `parse` = worker script evaluated only; `init` = + WASM compile and the
-    // document-independent JS-core handshake on an empty document (no
-    // generateDast). The marginal cost per `init` worker is the per-instance
-    // share a multiplexed/shared worker (#1441 stream E) would eliminate.
-    ...opts.counts.flatMap((n) => [
-        {
-            name: `workers-parse-${n}`,
-            url: `${base}/workers.html?n=${n}&stage=parse`,
-            expectInitialized: n,
-        },
-        {
-            name: `workers-init-${n}`,
-            url: `${base}/workers.html?n=${n}&stage=init`,
-            expectInitialized: n,
-        },
-    ]),
-    // Windowed mounting (#1441 stream B): N real `@doenet/doenetml-iframe`
-    // viewers with mountPolicy {mode:"windowed", maxLiveViewers:3}; the page
-    // settles at ~3 live realms with the rest parked (state flushed, iframe
-    // replaced by a placeholder). Fixed counts rather than opts.counts: the
-    // headline is the marginal cost per additional PARKED instance
-    // ((windowed-16-3 − windowed-8-3)/8), which should be ≈ 0 MB.
-    ...[8, 16].map((count) => ({
-        name: `windowed-${count}-3`,
-        url: `${base}/windowed.html?n=${count}&keep=3`,
-        expectInitialized: 1,
-    })),
-    // Document-scaling: one viewer, generated large document.
-    ...opts.sizes.map((size) => ({
-        name: `repeat-${size}`,
-        url: `${base}/direct.html?n=1&doc=repeat-${size}`,
-        expectInitialized: 1,
-    })),
-];
-const scenarios = (
-    opts.core === "javascript"
-        ? javascriptScenarios
-        : iframeScenarios(`${opts.core}-iframes.html`).filter(
-              // The Rust core has no repeat: it drops the repeat documents'
-              // iterations, so their rows would measure an empty document.
-              (s) => !(opts.core === "rust" && s.name.startsWith("repeat-")),
-          )
-).filter((s) => !opts.only || opts.only.test(s.name));
+].filter((s) => !opts.only || opts.only.test(s.name));
 
 const results = [];
 for (let i = 0; i < scenarios.length; i++) {
     const s = scenarios[i];
     process.stderr.write(`Running ${s.name} ...\n`);
     try {
-        results.push({ core: opts.core, ...(await runScenario(s, i)) });
+        results.push({ core: "cells", ...(await runScenario(s, i)) });
     } catch (e) {
         results.push({
-            core: opts.core,
+            core: "cells",
             name: s.name,
             error: String(e).slice(0, 300),
         });
     }
 }
 server.close();
-cdnServer.close();
 
 console.log(JSON.stringify(results, null, 2));
 
-// Human-readable summary with per-instance marginal costs.
+// Human-readable summary with per-viewer marginal costs.
 const byName = Object.fromEntries(results.map((r) => [r.name, r]));
 console.error("\nscenario     totalPSS(MB)  jsHeap(MB)  workers  frames");
 for (const r of results) {
@@ -625,39 +419,16 @@ for (const r of results) {
 }
 const [lo, hi] = opts.counts;
 if (hi > lo) {
-    for (const kind of [
-        "direct",
-        "iframe",
-        "iframe-xorigin",
-        "shared",
-        "iframe-shared",
-        "workers-parse",
-        "workers-init",
-    ]) {
-        const a = byName[`${kind}-${lo}`];
-        const b = byName[`${kind}-${hi}`];
-        if (a?.totalPssMB != null && b?.totalPssMB != null) {
-            const marginal = Math.round(
-                (b.totalPssMB - a.totalPssMB) / (hi - lo),
-            );
-            console.error(
-                `marginal cost per additional ${kind} instance: ~${marginal} MB`,
-            );
-        }
+    const a = byName[`iframe-${lo}`];
+    const b = byName[`iframe-${hi}`];
+    if (a?.totalPssMB != null && b?.totalPssMB != null) {
+        const marginal = Math.round((b.totalPssMB - a.totalPssMB) / (hi - lo));
+        console.error(
+            `marginal cost per additional viewer: ~${marginal} MB (budget 20 MB)`,
+        );
     }
 }
-const windowedLo = byName["windowed-8-3"];
-const windowedHi = byName["windowed-16-3"];
-if (windowedLo?.totalPssMB != null && windowedHi?.totalPssMB != null) {
-    console.error(
-        `marginal cost per additional PARKED instance (windowed@3): ~${Math.round(
-            (windowedHi.totalPssMB - windowedLo.totalPssMB) / 8,
-        )} MB`,
-    );
-}
-// One viewer with the small document: in its own realm for the JS core, in
-// an iframe for the Rust and cells cores (the only embedding they have).
-const small = byName["direct-1"] ?? byName["iframe-1"];
+const small = byName["iframe-1"];
 for (const size of opts.sizes) {
     const big = byName[`repeat-${size}`];
     if (small?.totalPssMB != null && big?.totalPssMB != null) {
