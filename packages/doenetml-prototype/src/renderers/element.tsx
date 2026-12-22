@@ -11,6 +11,7 @@ import type {
 import { AncestorChain, extendAncestorChain, generateHtmlId } from "./utils";
 import { renderModeSelector } from "../state/redux-slices/global";
 import type { RendererObject } from "./renderers";
+import { useIdPrefix } from "../viewer/id-prefix";
 
 const NO_ELEMENTS = Symbol("NO_ELEMENTS");
 
@@ -60,6 +61,7 @@ export const Element = React.memo(
             return elementsArray[id];
         });
         const renderMode = useAppSelector(renderModeSelector);
+        const idPrefix = useIdPrefix();
         // Rendered again once the PreTeXt renderers have loaded.
         const [, pretextLoaded] = React.useReducer((n: number) => n + 1, 0);
         const waitsForPretext = renderMode !== "doenet" && !pretextRenderers;
@@ -124,7 +126,9 @@ export const Element = React.memo(
               )
             : undefined;
 
-        const htmlId = generateHtmlId(value, annotation, ancestors);
+        const generatedId = generateHtmlId(value, annotation, ancestors);
+        const htmlId =
+            generatedId === undefined ? undefined : idPrefix + generatedId;
 
         if (Component.monitorVisibility) {
             return (

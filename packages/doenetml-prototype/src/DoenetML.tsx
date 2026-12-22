@@ -30,6 +30,7 @@ import {
     DEFAULT_DOENET_VIEWER_URL,
     HostUrlsProvider,
 } from "./viewer/host-urls";
+import { IdPrefixProvider } from "./viewer/id-prefix";
 import { darkModeSelector } from "./state/redux-slices/global/slice";
 
 export type DoenetMLFlags = {
@@ -139,8 +140,11 @@ export type DoenetMLProps = {
      * in `DoenetViewer`: `https://doenet.org/activityViewer` by default. */
     doenetViewerUrl?: string;
 
-    // Accepted, inactive (the README's table).
+    /** Put before the HTML id of each element the document draws, as in
+     * `DoenetViewer`, so documents on one page can share names. */
     prefixForIds?: string;
+
+    // Accepted, inactive (the README's table).
     doenetImagesUrl?: string;
     resolvedUiLocaleCallback?: (uiLocale: string) => void;
     styleOverrides?: ReaderStyleOverrides | null;
@@ -207,6 +211,7 @@ export function DoenetMLWithStore({
     addVirtualKeyboard = true,
     externalVirtualKeyboardProvided = false,
     doenetViewerUrl = DEFAULT_DOENET_VIEWER_URL,
+    prefixForIds = "",
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
@@ -242,37 +247,39 @@ export function DoenetMLWithStore({
                             useExistingMathJax={useExistingMathjax}
                         >
                             <HostUrlsProvider value={hostUrls}>
-                                <PageViewer
-                                    source={doenetML}
-                                    flags={flags}
-                                    darkMode={darkMode || "system"}
-                                    attempt={{
-                                        activityId,
-                                        docId,
-                                        attemptNumber,
-                                        requestedVariantIndex,
-                                        initialState,
-                                        localeData: localeDataFor(
-                                            documentLocale,
-                                            localeResources,
-                                        ),
-                                    }}
-                                    host={{
-                                        activityId,
-                                        docId,
-                                        attemptNumber,
-                                        userId,
-                                        messageParent: flags.messageParent,
-                                        reportScoreAndStateCallback,
-                                        setIsInErrorState,
-                                        generatedVariantCallback,
-                                        documentStructureCallback,
-                                        initializedCallback,
-                                        setDiagnosticsCallback,
-                                        coreStartFailedCallback,
-                                        onInit,
-                                    }}
-                                />
+                                <IdPrefixProvider value={prefixForIds}>
+                                    <PageViewer
+                                        source={doenetML}
+                                        flags={flags}
+                                        darkMode={darkMode || "system"}
+                                        attempt={{
+                                            activityId,
+                                            docId,
+                                            attemptNumber,
+                                            requestedVariantIndex,
+                                            initialState,
+                                            localeData: localeDataFor(
+                                                documentLocale,
+                                                localeResources,
+                                            ),
+                                        }}
+                                        host={{
+                                            activityId,
+                                            docId,
+                                            attemptNumber,
+                                            userId,
+                                            messageParent: flags.messageParent,
+                                            reportScoreAndStateCallback,
+                                            setIsInErrorState,
+                                            generatedVariantCallback,
+                                            documentStructureCallback,
+                                            initializedCallback,
+                                            setDiagnosticsCallback,
+                                            coreStartFailedCallback,
+                                            onInit,
+                                        }}
+                                    />
+                                </IdPrefixProvider>
                             </HostUrlsProvider>
                         </MathJaxContext>
                     </DocumentI18nProvider>

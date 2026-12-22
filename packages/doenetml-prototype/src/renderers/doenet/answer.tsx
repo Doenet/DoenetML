@@ -17,6 +17,7 @@ import {
 } from "./_check-work";
 import { suffixedId } from "../utils";
 import { useContentT } from "../../i18n";
+import { useIdPrefix } from "../../viewer/id-prefix";
 
 type AnswerData = {
     props: {
@@ -61,6 +62,7 @@ function useInputChild(
     children: readonly unknown[],
     wanted: boolean,
 ): InputChild | null {
+    const prefix = useIdPrefix();
     return useAppSelector(
         (state) => {
             if (!wanted) return null;
@@ -78,7 +80,8 @@ function useInputChild(
                 }
                 const props = element.data?.props ?? {};
                 return {
-                    htmlId: element.data?.htmlId ?? `doenet-id-${id}`,
+                    htmlId:
+                        prefix + (element.data?.htmlId ?? `doenet-id-${id}`),
                     block:
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&
