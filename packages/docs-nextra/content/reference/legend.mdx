@@ -57,7 +57,7 @@ attributes in the order in which they are defined within the `<graph>{:dn}`.
   <line name="line1" styleNumber="3">y = 4</line>
   <line name="line2" styleNumber="4">y = -x + 2</line>
   <line name="line3" styleNumber="2">y = 1/2 x - 1</line>
-  <legend>
+  <legend name="lg">
     <label forObject="$line3">
       $line3.equation
     </label>
@@ -71,14 +71,23 @@ attributes in the order in which they are defined within the `<graph>{:dn}`.
 </graph>      
 ```
 
+```yaml expect
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: line, style: { lineColor: "#D4042D" } }
+                - { swatch: line, style: { lineColor: "#a6510c" } }
+                - { swatch: line, style: { lineColor: "#644CD6" } }
+```
+
 
 
 By default, `<label>{:dn}` children are assigned to graphical objects with unique `styleNumber` 
 attributes in the order in which they are defined within the `<graph>{:dn}`.
 
-This default order can be altered in the following way: use the `forObject` attribute 
-within each `<label>{:dn}` child, and as its input list the name of the component the 
-label is attached to (no need to include the `$`).
+This default order can be altered by giving each `<label>{:dn}` child a `forObject` attribute: 
+a reference to the component the label is for, such as `forObject="$line3"`.
 
 
 

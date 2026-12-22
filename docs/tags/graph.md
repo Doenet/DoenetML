@@ -426,7 +426,13 @@ the graph can still be dragged. A `fixed` graph refuses every change (INHERITANC
 `fixAxes` too, and the objects in it are fixed as well (INHERITANCE-1.5). `fixAxes` is a property
 of the graph (PROPERTIES-2.1), true for a fixed graph: `fixAxes="false"` on a fixed graph is
 ignored, with a warning at it (DIAGNOSTICS-2.8). An extend or a copy of a graph with `fixAxes` has
-it too (REFERENCES-1.5, INHERITANCE-1.7).
+it too (REFERENCES-1.5, INHERITANCE-1.7). `fixAxes` refuses a change to a bound or a scale through
+an input bound to it (`xMin`, `xMax`, `yMin`, `yMax`, `xScale`, `yScale`): the input snaps back.
+Such an input can never write, so with `fixAxes` written it is a warning at the input
+(INTERACTION-1.1), as decided on #3250; it isn't an error, and the input still shows the value.
+When `fixAxes` comes from a value that can change, it is an info at the input while `fixAxes` is
+true (DIAGNOSTICS-2.2). An input that is itself `disabled` or `fixed`, written on it or inherited,
+gets neither (INTERACTION-1.1).
 
 ```yaml case
 name: a graph with fixAxes refuses a pan, and a graph without it pans
@@ -638,6 +644,182 @@ expectedFailures:
         fails:
             - "after the load: $g.fixAxes is"
             - 'after the load: no warning at "fixAxes=\"false\""'
+```
+
+```yaml case
+name: an input bound to a bound or a scale of a graph with fixAxes is refused, with a warning at it
+principle: INTERACTION-1.1
+doenetML: |
+    <graph name="g" fixAxes/><graph name="free"/>
+    <mathInput name="mi" bindValueTo="$g.yMin"/>
+    <mathInput name="mx" bindValueTo="$g.xScale"/>
+    <mathInput name="my" bindValueTo="$g.yScale"/>
+    <mathInput name="mf" bindValueTo="$free.yMin"/>
+expect:
+    showsOf:
+        - { name: mi, shows: "[-10]" }
+        - { name: mx, shows: "[20]" }
+        - { name: my, shows: "[20]" }
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi" bindValueTo="$g.yMin"/>' }
+        - { level: warning, marks: '<mathInput name="mx" bindValueTo="$g.xScale"/>' }
+        - { level: warning, marks: '<mathInput name="my" bindValueTo="$g.yScale"/>' }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-4"
+      expect:
+          showsOf:
+              - { name: mi, shows: "[-10]" }
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$g.yMin"/>' }
+              - { level: warning, marks: '<mathInput name="mx" bindValueTo="$g.xScale"/>' }
+              - { level: warning, marks: '<mathInput name="my" bindValueTo="$g.yScale"/>' }
+    - do: typeMath
+      name: mx
+      value: "10"
+      expect:
+          showsOf:
+              - { name: mx, shows: "[20]" }
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$g.yMin"/>' }
+              - { level: warning, marks: '<mathInput name="mx" bindValueTo="$g.xScale"/>' }
+              - { level: warning, marks: '<mathInput name="my" bindValueTo="$g.yScale"/>' }
+    - do: typeMath
+      name: my
+      value: "30"
+      expect:
+          showsOf:
+              - { name: my, shows: "[20]" }
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$g.yMin"/>' }
+              - { level: warning, marks: '<mathInput name="mx" bindValueTo="$g.xScale"/>' }
+              - { level: warning, marks: '<mathInput name="my" bindValueTo="$g.yScale"/>' }
+    - do: typeMath
+      name: mf
+      value: "-4"
+      expect:
+          renders:
+              free: { yMin: -4, yMax: 10 }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$g.yMin"/>' }
+              - { level: warning, marks: '<mathInput name="mx" bindValueTo="$g.xScale"/>' }
+              - { level: warning, marks: '<mathInput name="my" bindValueTo="$g.yScale"/>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the input bound to yMin (the scale inputs have theirs)"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+```
+
+```yaml case
+name: with fixAxes from an input, an input bound to a bound or a scale is an info while fixAxes is true
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <graph name="g" fixAxes="$b"/>
+    <mathInput name="mi" bindValueTo="$g.xMin"/>
+    <mathInput name="ms" bindValueTo="$g.yScale"/>
+expect:
+    renders:
+        g: { navigable: false }
+    diagnostics:
+        - { level: info, marks: '<mathInput name="mi" bindValueTo="$g.xMin"/>' }
+        - { level: info, marks: '<mathInput name="ms" bindValueTo="$g.yScale"/>' }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-4"
+      expect:
+          showsOf:
+              - { name: mi, shows: "[-10]" }
+          renders:
+              g: { xMin: -10 }
+          diagnostics:
+              - { level: info, marks: '<mathInput name="mi" bindValueTo="$g.xMin"/>' }
+              - { level: info, marks: '<mathInput name="ms" bindValueTo="$g.yScale"/>' }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          renders:
+              g: { navigable: true }
+    - do: typeMath
+      name: mi
+      value: "-4"
+      expect:
+          showsOf:
+              - { name: mi, shows: "[-4]" }
+          renders:
+              g: { xMin: -4 }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no info at a binding that can't write while fixAxes is true"
+        fails:
+            - 'after the load: no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
+            - 'after the load: no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no info at a binding that can't write while fixAxes is true"
+        fails:
+            - 'after the load: no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
+            - 'after the load: no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
+```
+
+```yaml case
+name: an input that is itself disabled or fixed, bound to a bound or a scale of a graph with fixAxes, gets no warning
+principle: INTERACTION-1.1
+doenetML: |
+    <graph name="g" fixAxes/>
+    <mathInput name="md" bindValueTo="$g.yMin" disabled/>
+    <mathInput name="mx" bindValueTo="$g.xScale" fixed/>
+    <section fixed><mathInput name="mn" bindValueTo="$g.xMax"/></section>
+expect:
+    showsOf:
+        - { name: md, shows: "[-10]" }
+        - { name: mx, shows: "[20]" }
+        - { name: mn, shows: "[10]" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <mathInput>: an error"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"md\"'
 ```
 
 ## Changes through an input
@@ -1974,7 +2156,9 @@ those in a `<group>` in it (PLACEMENT-1.2), and what it can place at an anchor (
 `<p>`, a `<section>`) isn't drawn, with a warning at the graph. A graph written inside a graph is
 drawn in the outer graph, in the outer graph's region: its objects are drawn there, and
 navigating it, or changing its bounds or scales through an input bound to them, changes the outer
-graph's.
+graph's. Bounds written on the inner graph are ignored, since it is drawn on the outer graph's axes:
+its bounds are the outer graph's, and each bound written on it is a warning at that bound
+(DIAGNOSTICS-2.8), as decided on #3250.
 
 ```yaml case
 name: the objects in it, in a group, and what it places at an anchor
@@ -2052,6 +2236,48 @@ steps:
           references:
               - { ref: $g2.xMin, value: 0 }
               - { ref: $g2.xScale, value: 10 }
+```
+
+```yaml case
+name: bounds written on a graph in a graph are ignored, with a warning at each
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g1">
+        <graph name="g1inner" xMin="-2" xMax="5" yMin="-3" yMax="4"><point name="P">(6,9)</point></graph>
+    </graph>
+    <graph name="g2" xMin="-15" xMax="15" yMin="-15" yMax="15">$g1</graph>
+expect:
+    renders:
+        g1: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+        g2: { xMin: -15, xMax: 15, yMin: -15, yMax: 15 }
+        P: { coords: [6, 9] }
+    references:
+        - { ref: $g1inner.xMin, value: -10 }
+        - { ref: $g1inner.xMax, value: 10 }
+        - { ref: $g1inner.yMin, value: -10 }
+        - { ref: $g1inner.yMax, value: 10 }
+    diagnostics:
+        - { level: warning, marks: 'xMin="-2"' }
+        - { level: warning, marks: 'xMax="5"' }
+        - { level: warning, marks: 'yMin="-3"' }
+        - { level: warning, marks: 'yMax="4"' }
+expectedFailures:
+    js:
+        ref: "#4131"
+        reason: "no warning at the ignored bounds"
+        fails:
+            - 'after the load: no warning at "xMin=\"-2\""'
+            - 'after the load: no warning at "xMax=\"5\""'
+            - 'after the load: no warning at "yMin=\"-3\""'
+            - 'after the load: no warning at "yMax=\"4\""'
+    cells:
+        ref: "#4131"
+        reason: "no warning at the ignored bounds"
+        fails:
+            - 'after the load: no warning at "xMin=\"-2\""'
+            - 'after the load: no warning at "xMax=\"5\""'
+            - 'after the load: no warning at "yMin=\"-3\""'
+            - 'after the load: no warning at "yMax=\"4\""'
 ```
 
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item

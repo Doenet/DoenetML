@@ -203,9 +203,31 @@ is included, the rendered object is centered at the point specified. Otherwise, 
 component is centered at $(0,0)$. 
 
 
-Note that `<mathInput/>{:dn}` components cannot be placed on a `<graph>{:dn}`. 
-Instead, a `<textInput/>{:dn}` can be included, and basic math expressions can be 
-performed for math entered into a `<textInput/>{:dn}`.
+Inputs can be placed on a graph too. What is typed into the `<textInput/>{:dn}` above is 
+text, which the `<math>{:dn}` above the graph reads as math. A `<mathInput/>{:dn}` can be 
+placed on a graph as well, and what is typed into it is math already:
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>A graph with a math input placed on it</shortDescription>
+  <mathInput name="mi" prefill="x^2">
+    <label>Type an expression</label>
+  </mathInput>
+</graph>
+<p>Twice what you typed: <math>2$mi</math></p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: mathInput] Twice what you typed: 2 x^{2}"
+steps:
+    - do: typeMath
+      name: mi
+      value: x+1
+      expect:
+          shows: "[graph: mathInput] Twice what you typed: 2 (x + 1)"
+```
 
 
 

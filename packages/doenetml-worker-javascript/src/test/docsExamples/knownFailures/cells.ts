@@ -505,6 +505,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/legend.mdx#344e11bb02": {
+        ref: "#3001",
+        reason: "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
+    },
     "reference/legend.mdx#73b5954000": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
@@ -516,10 +520,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/legend.mdx#dd8dc54d15": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'position' is not supported on <legend> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/legend.mdx#df9bdea43a": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/legend.mdx#f2bc2d548f": {
         ref: "#3001",

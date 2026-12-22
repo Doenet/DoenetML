@@ -142,6 +142,11 @@ A checkbox is rendered by the `<booleanInput>{:dn}` component. The `<booleanInpu
 </updateValue>
 ```
 
+```yaml expect
+expect:
+    shows: "n = 1 Add 1 to n"
+```
+
 
 
 The `<updateValue>{:dn}` component, when triggered based on a button click 
@@ -277,10 +282,11 @@ steps:
 
 
 
-Although a `<mathInput/>{:dn}` cannot be placed on a `<graph>{:dn}`, a `<textInput/>{:dn}` can be 
-placed on a graph to gather basic numerical or algebraic responses. These responses can then be 
-redefined as a `<math>{:dn}` for use in an `<award>{:dn}`. The `<textInput/>{:dn}` on the graph 
-can take a `<label>{:dn}` child to prompt the desired input.
+An input placed on a `<graph>{:dn}`, such as this `<textInput/>{:dn}`, can take a `<label>{:dn}` 
+child to prompt the desired input. What is typed into a `<textInput/>{:dn}` is text, so here it 
+is made a `<math>{:dn}` for use in an `<award>{:dn}`. A `<mathInput/>{:dn}` can be placed on a 
+graph too, with its label, and what is typed into it is math already (see
+[an example on the `<graph>{:dn}` page](graph#example-components-that-can-be-placed-on-a-graphdn)).
 
 
 

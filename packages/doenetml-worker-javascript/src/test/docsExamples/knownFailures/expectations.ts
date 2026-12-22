@@ -2134,6 +2134,21 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
             ],
         },
+        "reference/label.mdx#5ddd6f3498": {
+            ref: "#3993",
+            reason: "the button's label is sent with labelHasLatex false, so its math shows as LaTeX source",
+            fails: ["after the load: shows"],
+        },
+        "reference/legend.mdx#344e11bb02": {
+            ref: "#3292, #4068",
+            reason: "forObject is refused, with error boxes (#3292), and the entries have no style (#4068)",
+            fails: [
+                "after the load: renders lg: entry 1: style.lineColor",
+                "after the load: renders lg: entry 2: style.lineColor",
+                "after the load: renders lg: entry 3: style.lineColor",
+                'after the load: unexpected error cells-unsupported-attribute at "<label forObject',
+            ],
+        },
         "reference/yLabel.mdx#903d7fc1a4": {
             ref: "#3000, #3294",
             reason: "the y-axis label isn't drawn (#3000), and its alignment isn't sent to the renderer (#3294)",
