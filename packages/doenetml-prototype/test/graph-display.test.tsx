@@ -113,6 +113,17 @@ describe("a graph's layout", () => {
         expect(description.getAttribute("role")).toBeNull();
         expect(description.getAttribute("aria-label")).toBeNull();
     });
+    test("once its core sends decorative, is named as DoenetViewer's is", () => {
+        drawGraph({ decorative: false, shortDescription: "" });
+        const description = host.querySelector<HTMLElement>("#g-description")!;
+        expect(description.getAttribute("role")).toBe("img");
+        expect(description.getAttribute("aria-label")).toBe("");
+        expect(description.getAttribute("aria-hidden")).toBe("false");
+        redraw({ decorative: true, shortDescription: "" });
+        expect(description.getAttribute("role")).toBeNull();
+        expect(description.getAttribute("aria-label")).toBeNull();
+        expect(description.getAttribute("aria-hidden")).toBe("true");
+    });
     test("is as wide and as tall as the core settled, with or without a border", () => {
         drawGraph({
             width: { size: 425, isAbsolute: true },

@@ -88,6 +88,8 @@ type GraphLayout = {
     shortDescription?: string;
     /** It leads a list item, drawn beside the item's number. */
     renderInlineForListItem?: boolean;
+    /** Hidden from screen readers (DoenetViewer's `decorative`). */
+    decorative?: boolean;
     /** Its controls panel (#3345): see `GraphControlsProps`. */
     addControls?: GraphControlsProps["addControls"];
     controlsPosition?: GraphControlsProps["controlsPosition"];
@@ -365,11 +367,23 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     );
     // A graph with a controls panel is a group, as `DoenetViewer`'s is.
     const withControls = hasGraphControls(props);
+    // DoenetViewer's: an image named by its short description (empty when
+    // it has none), a group with controls, nothing a screen reader sees
+    // when decorative. Until the core sends `decorative`, an undescribed
+    // graph gets no role, so a decorative one is not an unnamed image.
+    const knowsDecorative = typeof props.decorative === "boolean";
     const role = withControls
         ? "group"
-        : props.shortDescription
-          ? "img"
-          : undefined;
+        : props.decorative
+          ? undefined
+          : props.shortDescription || knowsDecorative
+            ? "img"
+            : undefined;
+    const ariaLabel = props.decorative
+        ? undefined
+        : knowsDecorative
+          ? (props.shortDescription ?? "")
+          : props.shortDescription || undefined;
 
     return (
         <div
@@ -393,9 +407,9 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                     // Named for a screen reader only when a core sends what
                     // it shows; an image with no name is an axe violation.
                     role={role}
-                    aria-label={props.shortDescription || undefined}
+                    aria-label={ariaLabel}
                     // Written out, as DoenetViewer's is (until `decorative`).
-                    aria-hidden={false}
+                    aria-hidden={props.decorative === true}
                     style={{ maxWidth: "100%" }}
                 >
                     <GraphWithControls
