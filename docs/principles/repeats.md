@@ -866,14 +866,6 @@ expect: { shows: "2, 3, 5, x" }
 name: points are one type, and a property after the value is each point's
 doenetML: <setup><point name="A">(1,2)</point><point name="B">(3,4)</point></setup><p><repeat for="$A $B" valueName="v">$v.x</repeat></p>
 expect: { shows: "1, 3" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for of several references is cells-unsupported, and $v.x is cells-unknown-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$A $B\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.x"'
 ```
 
 ```yaml case

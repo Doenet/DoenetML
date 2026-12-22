@@ -172,6 +172,18 @@ fn a_shuffle_of_components_shows_each_once() {
     }
 }
 
+/// A point list extending another element's list of points (a line's
+/// `points`) makes its points itself: every prop of a point's table is
+/// defined on them, not only the coordinates, the made-point constants
+/// and the presentation settings, so a prop a point gains loads.
+#[test]
+fn a_point_list_over_a_lines_points_defines_every_prop_of_its_points() {
+    load(
+        r#"<graph><line name="l" through="(1,2) (4,7)"/><list type="point" extend="$l.points" name="Ps"/></graph>"#,
+    )
+    .unwrap();
+}
+
 #[test]
 fn a_list_emptied_as_a_whole_loads_and_empties() {
     // An `<updateValue>` whose new value is nothing makes an operation that
