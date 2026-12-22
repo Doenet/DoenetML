@@ -94,6 +94,43 @@ describe("initializing the cells worker", () => {
         expect(worker._cells.variant()?.index).toBe(1);
     });
 
+    it("reports the variant it loaded as, and restores a state at that variant whatever is requested", async () => {
+        const source = `${SELECT}<booleanInput name="b"/>`;
+        const worker = await start(source);
+        const reports: any[] = [];
+        worker.setStateReporter((r: any) => reports.push(r.state));
+        await worker.initialize({ flags: FLAGS, requestedVariantIndex: 3 });
+        const root = await worker.returnDast();
+        const atThree = shown(root);
+        await check(worker, root, true);
+        await worker.flushState();
+        const report = reports.at(-1);
+        expect(report.variantIndex).toBe(3);
+
+        // A reload that asks for another variant, as a host that picks one
+        // at random each visit does, draws the saved one.
+        const again = await start(source);
+        await again.initialize({
+            flags: FLAGS,
+            requestedVariantIndex: 5,
+            initialState: report,
+        });
+        expect(shown(await again.returnDast())).toEqual(atThree);
+        expect(again._cells.variant()?.index).toBe(3);
+        expect(await again.stateRestore()).toBe("restored");
+
+        // A report without one (an earlier release's) loads as requested.
+        const { variantIndex: _, ...older } = report;
+        const asked = await start(source);
+        await asked.initialize({
+            flags: FLAGS,
+            requestedVariantIndex: 5,
+            initialState: older,
+        });
+        await asked.returnDast();
+        expect(asked._cells.variant()?.index).toBe(5);
+    });
+
     // Every consumer of the core API loads the first variant when it names
     // none (ADR 0120, drift 3), where this worker loaded at seed 0.
     it("loads the first variant when no variant is requested", async () => {
@@ -116,6 +153,9 @@ describe("initializing the cells worker", () => {
             requestedVariantIndex: 3,
         });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         await check(worker, root, true);
         await worker.flushState();
         expect(reports).toHaveLength(1);
@@ -169,8 +209,39 @@ describe("state reports", () => {
         worker.setStateReporter((r) => reports.push(r.state));
         await worker.initialize({ flags: FLAGS });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         return { worker, root, reports };
     }
+
+    it("reports once at a load that restored nothing, as the JavaScript core does, but not at a restore or under readOnly", async () => {
+        const worker = await start(SOURCE);
+        const reports: CellsStateReport[] = [];
+        worker.setStateReporter((r) => reports.push(r.state));
+        await worker.initialize({ flags: FLAGS });
+        await worker.returnDast();
+        await worker.flushState();
+        expect(reports).toHaveLength(1);
+        expect(reports[0].onSubmission).toBe(false);
+
+        const restored = await start(SOURCE);
+        const after: CellsStateReport[] = [];
+        restored.setStateReporter((r) => after.push(r.state));
+        await restored.initialize({ flags: FLAGS, initialState: reports[0] });
+        await restored.returnDast();
+        await restored.flushState();
+        expect(await restored.stateRestore()).toBe("restored");
+        expect(after).toHaveLength(0);
+
+        const readOnly = await start(SOURCE);
+        const none: CellsStateReport[] = [];
+        readOnly.setStateReporter((r) => none.push(r.state));
+        await readOnly.initialize({ flags: { ...FLAGS, readOnly: true } });
+        await readOnly.returnDast();
+        await readOnly.flushState();
+        expect(none).toHaveLength(0);
+    });
 
     it("reports once, a while after the last of a run of ticks", async () => {
         vi.useFakeTimers();
@@ -432,6 +503,52 @@ describe("the host's readOnly flag", () => {
     });
 });
 
+describe("the host's readOnly flag, for a reader's navigation", () => {
+    it("still turns a paginator's pages, from enabled controls", async () => {
+        const worker = await start(
+            `<paginator name="pgn"><section><p>One</p></section><section><p>Two</p></section></paginator>
+<paginatorControls name="pc" paginator="$pgn"/>`,
+        );
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const all = (name: string) =>
+            (root.elements as any[]).filter((e) => e?.name === name);
+        const controls = all("paginatorControls")[0];
+        const paginator = all("paginator")[0];
+        expect(controls.data.props.disabledDirectly ?? false).toBe(false);
+        expect(paginator.data.props.currentPage).toBe(1);
+        const response = await worker.dispatchAction({
+            component: "paginatorControls",
+            actionName: "setPage",
+            componentIdx: controls.data.id,
+            args: { number: 2 },
+        });
+        expect(response.payload[paginator.data.id]?.changedState).toMatchObject(
+            { currentPage: 2 },
+        );
+    });
+});
+
+describe("the host's readOnly flag, for a hint", () => {
+    it("still opens a hint", async () => {
+        const worker = await start(
+            `<hint name="h"><title>Hello</title><p>Content</p></hint>`,
+        );
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const hint = (root.elements as any[]).find((e) => e?.name === "hint");
+        const response = await worker.dispatchAction({
+            component: "hint",
+            actionName: "revealHint",
+            componentIdx: hint.data.id,
+            args: {},
+        });
+        expect(response.payload[hint.data.id]?.changedState).toMatchObject({
+            open: true,
+        });
+    });
+});
+
 describe("the host's behavior flags", () => {
     const SOURCE = `<booleanInput name="b"/>
 <answer name="a"><award><when>$b</when></award></answer>`;
@@ -442,6 +559,9 @@ describe("the host's behavior flags", () => {
         worker.setStateReporter((r) => reports.push(r));
         await worker.initialize({ flags: { ...FLAGS, ...flags } });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         const element = (name: string) =>
             (root.elements as any[]).find((e) => e?.name === name);
         return { worker, reports, element };
@@ -470,6 +590,13 @@ describe("the host's behavior flags", () => {
         for (const none of [null, undefined, "", " ", "x", NaN]) {
             expect(attemptsCap(none)).toBeUndefined();
         }
+    });
+
+    it("draws an answer without its check-work button under autoSubmit (showCheckWork)", async () => {
+        const plain = await loaded({});
+        expect(plain.element("answer").data.props.showCheckWork).toBe(true);
+        const auto = await loaded({ autoSubmit: true });
+        expect(auto.element("answer").data.props.showCheckWork).toBe(false);
     });
 
     it("submits an answer as its response changes with autoSubmit, and reports it as a submission", async () => {
@@ -691,6 +818,9 @@ describe("saved state, local and the host's", () => {
             initialState,
         });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         const props = (name: string) =>
             (root.elements as any[]).find((e) => e?.name === name).data.props;
         return { worker, root, reports, props };
@@ -1518,6 +1648,21 @@ describe("the force flags", () => {
         expect(errors).toEqual(plain.errors);
     });
 
+    it("readOnly and forceDisable leave a paginator's controls as written", async () => {
+        const source = `<paginatorControls paginator="$pgn" name="pc"/><paginatorControls paginator="$pgn" name="off" disabled/><paginator name="pgn"><section><p>one</p></section><section><p>two</p></section></paginator><textInput name="ti"/>`;
+        for (const flags of [{ readOnly: true }, { forceDisable: true }]) {
+            const worker = await start(source);
+            await worker.initialize({ flags: { ...FLAGS, ...flags } });
+            const root = await worker.returnDast();
+            const all = (name: string) =>
+                (root.elements as any[]).filter((e) => e?.name === name);
+            expect(
+                all("paginatorControls").map((e) => e.data.props.disabled),
+            ).toEqual([false, true]);
+            expect(all("textInput")[0].data.props.disabled).toBe(true);
+        }
+    });
+
     it("readOnly draws every input disabled, as forceDisable does", async () => {
         const plain = await drawn({});
         const { props, errors } = await drawn({ readOnly: true });
@@ -1724,6 +1869,8 @@ describe("a student's work through a save and a reload", () => {
         },
         {
             kind: "matrix",
+            // A 1×2 matrix's value was restored as the list `[1, 2]` (#2996,
+            // CORE-REQUESTS row 1), fixed in the core since.
             source: `<matrixInput name="m" numRows="1" numColumns="2"/><answer><award><when>$m = <matrix><row><cell>1</cell><cell>2</cell></row></matrix></when></award></answer>`,
             steps: [
                 // Its boxes are sent as math inputs.

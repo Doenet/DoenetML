@@ -547,6 +547,21 @@ impl Document {
         }
     }
 
+    /// The math cell component `c` shows, of its prop `expr` (port
+    /// index): that cell where it holds an expression, else, for a math
+    /// lowered to numbers, its text as written with its leaves' values in
+    /// it (`written`, #3471); none where it shows its number.
+    pub(crate) fn shown_expr(&self, c: CompIdx, expr: usize) -> Option<CellIdx> {
+        let cells = self.comp_cells(c);
+        let held = |pi: usize| {
+            cells
+                .get(pi)
+                .copied()
+                .filter(|cell| !self.cells[cell.index()].is_nan())
+        };
+        held(expr).or_else(|| held(self.component_type(c).prop_index("written")?))
+    }
+
     /// The text a component shows, as the current core's `text` state
     /// variable reads it: text children and inline values, through the
     /// active case of a reactive choice only.
@@ -711,10 +726,8 @@ impl Document {
             }
             Some(TextKind::Math(expr, pi)) if self.has_display_settings(c) => {
                 let (display, _) = self.display_settings(c);
-                match cells.get(expr) {
-                    Some(&e) if !self.cells[e.index()].is_nan() => {
-                        out.push_str(&self.display_text(e, &display))
-                    }
+                match self.shown_expr(c, expr) {
+                    Some(e) => out.push_str(&self.display_text(e, &display)),
                     _ => {
                         let v = value(pi).unwrap_or(f64::NAN);
                         if crate::program::is_missing(v) {
@@ -737,9 +750,9 @@ impl Document {
                     out.push_str(&self.held_display_text(cell, &self.display_settings(c).0));
                 }
             }
-            Some(TextKind::Math(expr, pi)) => match cells.get(expr) {
-                Some(&e) if !self.cells[e.index()].is_nan() => out.push_str(&self.math_text(e)),
-                _ => out.push_str(&format_number(value(pi).unwrap_or(f64::NAN))),
+            Some(TextKind::Math(expr, pi)) => match self.shown_expr(c, expr) {
+                Some(e) => out.push_str(&self.math_text(e)),
+                None => out.push_str(&format_number(value(pi).unwrap_or(f64::NAN))),
             },
             // Rounded by its settings, as a math value (ADR 0071): a
             // point's or a vector's coordinates (ADR 0107).

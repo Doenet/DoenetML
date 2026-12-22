@@ -208,11 +208,8 @@ expectedFailures:
         reason: "isLatex is unsupported on a <text>: an error box, and the math is ＿"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text extend=\"$ti.value\" isLatex/>"'
             - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<text extend=\"$ti.value\" isLatex/>"'
             - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<text extend=\"$ti.value\" isLatex/>"'
 ```
 
 ### textInput.bound: bound to a number, a math or a boolean, it shows the value as a text and writes what is entered back as that type
@@ -469,15 +466,6 @@ steps:
               - { ref: $p, value: apple }
               - { ref: $p.immediateValue, value: cherry }
               - { ref: $q, value: cherry }
-expectedFailures:
-    cells:
-        ref: "#3612"
-        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans"
-        fails:
-            - "after step 1 (editText): $q.valueChanged is"
-            - "after step 1 (editText): $q.immediateValueChanged is"
-            - "after step 2 (typeText): $c.valueChanged is"
-            - "after step 2 (typeText): $c.immediateValueChanged is"
 ```
 
 ### textInput.characters: `numCharacters` and `characters` count what a reader sees as characters
@@ -577,13 +565,8 @@ expectedFailures:
             - "after the load: $ti.words[3] is"
             - "after step 1 (typeText): $ti.words[1] is"
             - "after step 1 (typeText): $ti.words[2] is"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.numWords"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$e.numWords"'
-            - "after step 2 (typeText): shows"
             - "after step 2 (typeText): $ti.words[3] is"
             - "after step 2 (typeText): $ti.words[4] is"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.numWords"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.numWords"'
 ```
 
 ### textInput.list: `numListItems` and `list` are the items commas outside brackets separate
@@ -674,8 +657,6 @@ expectedFailures:
             - "after step 3 (typeText): $ti.list[2] is"
             - "after step 3 (typeText): $ti.list[3] is"
             - "after step 3 (typeText): $l.numItems is"
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$ti.numListItems"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$e.numListItems"'
             - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
 ```
 

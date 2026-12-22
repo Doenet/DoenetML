@@ -638,6 +638,16 @@ impl Document {
         }
     }
 
+    /// [`Self::display_text`], its scripts written with `_` and `^`: what
+    /// a math input's box shows of a value (#3630).
+    pub fn display_plain_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        match self.math_at(cell) {
+            MathAt::Missing => crate::document::table::BLANK.into(),
+            MathAt::Nothing => String::new(),
+            MathAt::Expr(h) => self.math.engine.display_plain_text(h, display),
+        }
+    }
+
     /// The expression a math cell holds, rounded as `display` asks, as the
     /// JavaScript math tree in JSON: a math's `valueForDisplay`. Empty for
     /// a NaN handle.
