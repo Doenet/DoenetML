@@ -1410,6 +1410,10 @@ pub struct Flags {
     /// Has a `numComponents` prop that `numValues` does not name (a
     /// matrix's): every other type with one reads `numValues` as it.
     pub no_num_values: bool,
+    /// Lends its items the owned children it declares (ADR 0080, #4255):
+    /// a point list's constraints, owned by a point, constrain each of its
+    /// points. The outline leaves such a child to it, as to the owner.
+    pub lends_owned: bool,
     /// A repeat-like type whose items are wired from its table alone, no
     /// state of their own (ADR 0091): a copy that aliases its table, an
     /// `extend` of it or a clone in a copied container, has the same
@@ -1579,6 +1583,9 @@ pub enum Collection {
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
+    /// The rows of a `<tabular>`, through the structure around them, each
+    /// with the cells of its own, through the structure around them.
+    TableRows,
 }
 
 /// An operator over a collection's ports.
@@ -1591,6 +1598,15 @@ pub enum AggOp {
     PercentCredit,
     /// How many items the collection holds.
     Count,
+    /// A tabular's `numColumns` (`tabular.num-columns`): the furthest
+    /// column any of its active rows reaches, each cell covering its span
+    /// (the port at `span` of each cell), or any `<column>` lands at (its
+    /// own port at `reach`), whichever is larger.
+    NumColumns {
+        /// The position of the tabular's port holding the furthest
+        /// column a `<column>` lands at.
+        reach: u8,
+    },
     /// The matrix of the boxes' expressions (ADR 0045), `rows` by `cols`,
     /// the element's own ports at those positions
     /// ([`SymKind::Grid`](crate::program::SymKind::Grid)).
@@ -1832,4 +1848,17 @@ impl DragDecl {
             .find(|(p, _)| *p == prop)
             .map_or(prop, |(_, to)| to)
     }
+}
+
+/// The part of a tabular a type is ([`ComponentType::table_part`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TablePart {
+    /// `<tabular>`.
+    Tabular,
+    /// `<row>`.
+    Row,
+    /// `<cell>`.
+    Cell,
+    /// `<column>`.
+    Column,
 }

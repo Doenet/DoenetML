@@ -71,6 +71,17 @@ impl crate::components::ComponentType {
     /// `kind` (ADR 0074): a structural sequence of letters is one whose
     /// items are texts; a `<repeatForSequence>` of letters or math repeats
     /// over values counted when compiled.
+    /// The type a `<repeatForSequence>` of numbers is when it writes a
+    /// literal `exclude` (#3003): one whose values are counted when
+    /// compiled, as a typed one's are; any other type as it is.
+    pub(crate) fn excluding(self) -> crate::components::ComponentType {
+        use crate::components::ComponentType as T;
+        match self {
+            T::RepeatForSequence => T::RepeatForTypedSequence,
+            other => other,
+        }
+    }
+
     pub(crate) fn typed(self, kind: SeqKind) -> crate::components::ComponentType {
         use crate::components::ComponentType as T;
         match (self, kind) {

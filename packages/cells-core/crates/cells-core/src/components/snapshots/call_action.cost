@@ -1,7 +1,8 @@
-submits the answer it names: cells 37 · essential 10 · constant 14 · instrs 12 · components 6
-presses the update value it names: cells 9 · essential 1 · constant 7 · instrs 1 · components 7
-presses the trigger set it names, and a trigger set presses it: cells 11 · essential 2 · constant 7 · instrs 2 · components 14
+submits the answer it names: cells 39 · essential 10 · constant 16 · instrs 12 · components 6
+presses the update value it names: cells 11 · essential 1 · constant 9 · instrs 1 · components 7
+presses the trigger set it names, and a trigger set presses it: cells 15 · essential 2 · constant 11 · instrs 2 · components 14
 an action its target does not have is an error, and does nothing: cells 13 · essential 2 · constant 11 · instrs 0 · components 4
-an action that would change which components exist is a warning: cells 15 · essential 1 · constant 14 · instrs 0 · components 5
-resample on a sampler draws again: cells 17 · essential 1 · constant 13 · instrs 2 · components 6
-with no target it does nothing: cells 7 · essential 0 · constant 7 · instrs 0 · components 4
+an action that would change which components exist is a warning: cells 16 · essential 1 · constant 15 · instrs 0 · components 5
+resample on a sampler draws again: cells 18 · essential 1 · constant 14 · instrs 2 · components 6
+with no target it does nothing: cells 8 · essential 0 · constant 8 · instrs 0 · components 4
+its label is its name with labelIsName: cells 14 · essential 1 · constant 12 · instrs 1 · components 7

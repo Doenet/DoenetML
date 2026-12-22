@@ -51,4 +51,12 @@ spec! {
         request { "n.value" = 1 }
         expect { "a.linkText" = "(＿)" }
     }
+
+    // ref.text (#4150): what has no title or number to show is `???`, with
+    // a warning to write the link's text.
+    case "to what shows nothing a link could name, ??? with a warning" {
+        doenet r#"<p name="p">x</p><p><ref name="r" to="$p"/></p>"#;
+        expect { "r.linkText" = "???" }
+        diagnostics["cells-ref-no-text"]
+    }
 }

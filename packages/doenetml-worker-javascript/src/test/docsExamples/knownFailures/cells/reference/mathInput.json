@@ -15,14 +15,6 @@
         "ref": "#2996",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/mathInput.mdx#638a603142": {
-        "ref": "#2996",
-        "reason": "cells-unknown-prop: component 'mi1' has no prop 'latex'"
-    },
-    "reference/mathInput.mdx#91e8519947": {
-        "ref": "#2996",
-        "reason": "cells-unknown-prop: component 'mi1' has no prop 'text'"
-    },
     "reference/mathInput.mdx#b3b9fdeb08": {
         "ref": "#2996",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"

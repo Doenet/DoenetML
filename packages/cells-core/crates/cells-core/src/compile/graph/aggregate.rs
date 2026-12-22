@@ -61,6 +61,7 @@ impl<'c> Stamp<'c> {
         }
         self.check_work_credits(root);
         self.number_all(root);
+        self.num_columns_all();
         self.grids();
         self.value_lists();
     }

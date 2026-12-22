@@ -1,0 +1,167 @@
+//! The rules a `<tabular>`'s layout settings are read by, which the
+//! planners of a tabular, a row, a cell and a column (their properties,
+//! #4023) and the view (what is drawn, `view/layout.rs`) both follow
+//! (`docs/tags/tabular.md`): the words each setting takes, how many columns
+//! a cell covers, and the column a `<column>` lands at.
+
+/// The vertical alignments a row or a tabular takes, the default first.
+pub(crate) const VALIGNS: &[&str] = &["middle", "top", "bottom"];
+/// The horizontal alignments, the default first.
+pub(crate) const HALIGNS: &[&str] = &["start", "center", "end", "justify"];
+/// The border weights, the default first.
+pub(crate) const BORDERS: &[&str] = &["none", "minor", "medium", "major"];
+
+/// The most columns a cell covers, and the last column a `<column>` lands
+/// at, as HTML clamps `colspan`.
+pub(crate) const MAX_COLUMNS: usize = 1000;
+
+/// A setting as written, in any case: the word it is, or none when it is
+/// no word of `values` (an error at the attribute, read as not written,
+/// DIAGNOSTICS-2.8).
+pub(crate) fn vocabulary(text: &str, values: &'static [&'static str]) -> Option<&'static str> {
+    let l = text.trim().to_lowercase();
+    values.iter().find(|v| **v == l).copied()
+}
+
+/// The vocabulary a setting of name `name` takes (any case), and its
+/// default; none for a name that is no setting.
+pub(crate) fn setting_words(name: &str) -> Option<&'static [&'static str]> {
+    let n = name.to_ascii_lowercase();
+    match n.as_str() {
+        "halign" => Some(HALIGNS),
+        "valign" => Some(VALIGNS),
+        "topborder" | "startborder" | "bottomborder" | "endborder" => Some(BORDERS),
+        _ => None,
+    }
+}
+
+/// `x` rounded to the nearest whole number, a half up (NAMES-1.3).
+pub(crate) fn round_half_up(x: f64) -> f64 {
+    (x + 0.5).floor()
+}
+
+/// A cell's `colSpan` as its property reads it: the number written,
+/// rounded to the nearest whole number, a half up; NaN for one that is no
+/// number; 1 when not written.
+pub(crate) fn col_span_value(written: Option<&str>) -> f64 {
+    match written {
+        None => 1.0,
+        Some(text) => match text.trim().parse::<f64>() {
+            Ok(n) if n.is_finite() => round_half_up(n),
+            _ => crate::compile::api::NO_VALUE,
+        },
+    }
+}
+
+/// How many columns a cell covers (`tabular.num-columns`): its `colSpan`
+/// rounded, at least 1 and at most [`MAX_COLUMNS`]; 1 for a word.
+pub(crate) fn col_span(written: Option<&str>) -> usize {
+    let v = col_span_value(written);
+    if v.is_nan() || v < 1.0 {
+        1
+    } else if v > MAX_COLUMNS as f64 {
+        MAX_COLUMNS
+    } else {
+        v as usize
+    }
+}
+
+/// A `<column>`'s `colNum` as written (`tabular.column-placement`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum ColNum {
+    /// Not written: one past the column before it.
+    Next,
+    /// The column it names, from 1, rounded, a half up.
+    At(f64),
+    /// One that names no column (it rounds below 1, or is no number or
+    /// letters): an error at the attribute, read as not written.
+    Bad,
+}
+
+/// A `colNum` as written: a number, rounded to the nearest whole one, a
+/// half up, or letters (`B` is 2, `AA` 27), in any case.
+pub(crate) fn col_num(written: Option<&str>) -> ColNum {
+    let Some(text) = written else {
+        return ColNum::Next;
+    };
+    let t = text.trim();
+    if let Ok(n) = t.parse::<f64>() {
+        let n = if n.is_finite() { round_half_up(n) } else { n };
+        return if n.is_finite() && n >= 1.0 {
+            ColNum::At(n)
+        } else {
+            ColNum::Bad
+        };
+    }
+    if t.is_empty() || !t.chars().all(|c| c.is_ascii_alphabetic()) {
+        return ColNum::Bad;
+    }
+    let n = t.chars().fold(0.0, |n: f64, c| {
+        n * 26.0 + f64::from(c.to_ascii_uppercase() as u8 - b'A' + 1)
+    });
+    ColNum::At(n)
+}
+
+/// The column each `<column>` lands at, in order: its `colNum`, else one
+/// past the one before it (the first at column 1); none for one past
+/// [`MAX_COLUMNS`], which places it nowhere, the next still landing one
+/// past it.
+pub(crate) fn place_columns(col_nums: impl IntoIterator<Item = ColNum>) -> Vec<Option<usize>> {
+    let mut prev = 0.0;
+    col_nums
+        .into_iter()
+        .map(|c| {
+            let at = match c {
+                ColNum::At(n) => n,
+                ColNum::Next | ColNum::Bad => prev + 1.0,
+            };
+            prev = at;
+            (at <= MAX_COLUMNS as f64).then_some(at as usize)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_col_span_is_rounded_and_clamped() {
+        assert_eq!(col_span(None), 1);
+        assert_eq!(col_span(Some("2.2")), 2);
+        assert_eq!(col_span(Some("2.5")), 3);
+        assert_eq!(col_span(Some("0")), 1);
+        assert_eq!(col_span(Some("-2")), 1);
+        assert_eq!(col_span(Some("x")), 1);
+        assert_eq!(col_span(Some("2000000")), MAX_COLUMNS);
+        assert_eq!(col_span_value(Some("2.5")), 3.0);
+        assert!(col_span_value(Some("x")).is_nan());
+    }
+
+    #[test]
+    fn columns_land_at_their_col_num_or_one_past_the_one_before() {
+        let place = |nums: &[Option<&str>]| place_columns(nums.iter().map(|n| col_num(*n)));
+        assert_eq!(place(&[Some("3")]), vec![Some(3)]);
+        assert_eq!(place(&[Some("B"), None]), vec![Some(2), Some(3)]);
+        assert_eq!(place(&[Some("2.4"), None]), vec![Some(2), Some(3)]);
+        assert_eq!(place(&[Some("2.5")]), vec![Some(3)]);
+        assert_eq!(
+            place(&[None, Some("0"), Some("-2"), Some("2000000")]),
+            vec![Some(1), Some(2), Some(3), None]
+        );
+        assert_eq!(place(&[Some("1000"), None]), vec![Some(1000), None]);
+        assert_eq!(
+            place(&[None, None, Some("0.6"), None]),
+            vec![Some(1), Some(2), Some(1), Some(2)]
+        );
+        assert_eq!(col_num(Some("0.4")), ColNum::Bad);
+        assert_eq!(col_num(Some("aa")), ColNum::At(27.0));
+    }
+
+    #[test]
+    fn a_setting_is_read_in_any_case_and_one_it_does_not_take_is_none() {
+        assert_eq!(vocabulary(" End ", HALIGNS), Some("end"));
+        assert_eq!(vocabulary("middle", HALIGNS), None);
+        assert_eq!(vocabulary("Top", VALIGNS), Some("top"));
+    }
+}

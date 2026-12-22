@@ -352,7 +352,10 @@ describe("property requests", () => {
             idOf(doc, p),
         );
         expect(names(element(doc, mi).data.writable)).toContain("value");
-        expect(element(doc, m).data.writable).toEqual([]);
+        // A math's value is computed from what is written; only where it
+        // is drawn in a graph, its anchor, takes a request, as on the
+        // JavaScript core.
+        expect(names(element(doc, m).data.writable)).toEqual(["anchor"]);
         const result = doc.request([
             { component: mi, prop: "value", value: "x+1" },
             { component: ti, prop: "value", value: "hello" },

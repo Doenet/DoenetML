@@ -1024,6 +1024,20 @@ impl Reader<'_> {
                 continue;
             }
             let tag = d.str(n);
+            // A `<group>` of members puts them among its parent's
+            // (PLACEMENT-1.2): `<point><group><constrainToGrid/></group>`.
+            if let Some(members) = self.grouped_members(n, decl) {
+                for m in members {
+                    let member = self.parse_member(ar, t, scope, m, decl, None)?;
+                    let g = decl
+                        .groups
+                        .iter()
+                        .position(|g| g.types.contains(&member.component_type))
+                        .expect("a member's group");
+                    children.groups[g].push(member);
+                }
+                continue;
+            }
             if let Some(g) = decl.groups.iter().position(|g| g.name == tag) {
                 for &m in d.children(n) {
                     if d.kind(m) == NodeKind::Element {
@@ -1031,6 +1045,17 @@ impl Reader<'_> {
                         children.groups[g].push(member);
                     }
                 }
+                continue;
+            }
+            // In a list, an element no group takes is an entry (a point
+            // list's `<point>`, beside its constraints, #4255).
+            if decl.kind == ChildrenKind::List
+                && !decl
+                    .groups
+                    .iter()
+                    .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                content.push(n);
                 continue;
             }
             // An element in a value position is content, read as a
@@ -1076,6 +1101,49 @@ impl Reader<'_> {
             }
         };
         Ok(children)
+    }
+
+    /// The members a `<group>` (a type looked through, choosing nothing)
+    /// written with no attribute but a name holds, when it holds members
+    /// of `decl`'s groups and nothing else; None otherwise. Nested groups
+    /// are looked through too.
+    fn grouped_members(&self, n: NodeId, decl: &ChildrenDecl) -> Option<Vec<NodeId>> {
+        let d = self.dast;
+        let looked_through = ComponentType::from_tag(d.str(n)).is_some_and(|k| {
+            matches!(
+                k.structure_kind(),
+                Some(StructureKind::Transparent { choice: None })
+            )
+        });
+        if !looked_through || d.attrs(n).any(|a| d.attr_name(a) != "name") {
+            return None;
+        }
+        let mut out = Vec::new();
+        for &m in d.children(n) {
+            if self.is_not_content(m) {
+                continue;
+            }
+            if d.kind(m) == NodeKind::Text && d.str(m).trim().is_empty() {
+                continue;
+            }
+            if d.kind(m) != NodeKind::Element {
+                return None;
+            }
+            if let Some(inner) = self.grouped_members(m, decl) {
+                out.extend(inner);
+                continue;
+            }
+            let tag = d.str(m);
+            if !decl
+                .groups
+                .iter()
+                .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                return None;
+            }
+            out.push(m);
+        }
+        (!out.is_empty()).then_some(out)
     }
 
     /// Element child `n` as a member of a group of `decl` (of group `g`

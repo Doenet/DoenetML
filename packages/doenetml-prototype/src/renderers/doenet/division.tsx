@@ -2,11 +2,10 @@ import React from "react";
 import { SubmitAllButton } from "./_check-work";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { Element } from "../element";
-import type { Action, XrefLabel } from "@doenet/doenetml-worker";
+import type { XrefLabel } from "@doenet/doenetml-worker";
 import { cesc } from "@doenet/utils";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconProp } from "@fortawesome/fontawesome-svg-core";
@@ -14,10 +13,11 @@ import {
     faCaretDown as twirlIsOpen,
     faCaretRight as twirlIsClosed,
 } from "@fortawesome/free-solid-svg-icons";
-import { suffixedId } from "../utils";
+import { suffixedId, useElementId } from "../utils";
 import { ClickToToggle, DisclosureButton } from "./_disclosure";
 
 import "../../../../doenetml/src/Viewer/renderers/section.css";
+import { useCoreAction } from "./_core-action";
 
 type DivisionData = {
     props: {
@@ -204,7 +204,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     htmlId,
 }) => {
     const elmType = node.name;
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(elmType, node.data.id);
     const darkMode = useAppSelector(darkModeSelector);
     const {
         collapsible,
@@ -226,7 +226,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
         darkMode && titleColorDarkMode != null
             ? titleColorDarkMode
             : titleColor;
-    const id = htmlId ?? String(node.data.id);
+    const id = useElementId(htmlId);
 
     useListItemNumberStyles({
         id: htmlId,
@@ -314,13 +314,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     // in the box and a key on the button ask the core alike. Whether it is
     // open is the core's (ADR 0084).
     const toggle = () => {
-        const action: Action = {
-            component: elmType,
-            actionName: open ? "closeSection" : "revealSection",
-            componentIdx: node.data.id,
-            args: {},
-        };
-        dispatch(coreActions.dispatchAction(action));
+        send(open ? "closeSection" : "revealSection");
     };
     const shown = !collapsible || open;
     const headingInner = collapsible ? (

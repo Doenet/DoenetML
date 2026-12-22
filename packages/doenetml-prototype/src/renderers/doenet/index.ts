@@ -1,7 +1,6 @@
 export * from "./_button";
 export * from "./_fragment";
 export * from "./_omit";
-export * from "./_pass-through-with-logging";
 export * from "./_pass-through-with-tag";
 export * from "./angle";
 export * from "./answer";
@@ -15,7 +14,6 @@ export * from "./division";
 export * from "./document";
 export * from "./edit-markup";
 export * from "./c";
-export * from "./em";
 export * from "./feedback";
 export * from "./figure";
 export * from "./footnote";

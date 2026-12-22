@@ -9,14 +9,12 @@ import Select, {
     type SingleValue,
     type StylesConfig,
 } from "react-select";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import {
     darkModeSelector,
     renderingOnServerSelector,
 } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
 import {
     accessibleName,
@@ -24,14 +22,13 @@ import {
     processLabelWithMath,
 } from "./_labeled-input";
 import {
-    creditSuffix,
     useDelegatedCheckWork,
-    useInputCreditClass,
     useInputValidationState,
+    withValidationState,
 } from "./_input-credit";
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
-import { suffixedId } from "../utils";
+import { suffixedId, useElementId } from "../utils";
 import { useDescription } from "./_description";
 import { useElementHtmlId } from "./ref";
 import { ChoiceOptionContext } from "../../utils/choice-option-context";
@@ -42,6 +39,8 @@ import {
     usePlacementDescription,
     useMathSlotEditing,
 } from "./_math-slots";
+import { useCoreAction } from "./_core-action";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
 
 type ChoiceInputData = {
     props: {
@@ -145,11 +144,16 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     ancestors,
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("choiceInput", node.data.id);
     const componentId = node.data.id;
+    // Names its radio group: one of its own without an `htmlId`, so two
+    // inputs' radios never join one group.
+    const groupName = useElementId(htmlId);
     const props = node.data.props;
-    const creditClass = useInputCreditClass(props.creditAchieved);
     const validationState = useInputValidationState(props.creditAchieved);
+    // The outline its credit draws (`_input-credit.css`), once its answer
+    // was just submitted.
+    const creditClass = CREDIT_CLASS[validationState ?? "unvalidated"];
     const checkWork = useDelegatedCheckWork(htmlId);
     const { descriptionId, description } = useDescription(props, htmlId);
 
@@ -178,13 +182,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     }
 
     function sendSelected(selectedIndices: number[]) {
-        const action: Action = {
-            component: "choiceInput",
-            componentIdx: componentId,
-            actionName: "updateSelectedIndices",
-            args: { selectedIndices },
-        };
-        dispatch(coreActions.dispatchAction(action));
+        send("updateSelectedIndices", { selectedIndices });
     }
 
     function handleChange(displayIdx: number, checked: boolean) {
@@ -243,7 +241,6 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 selectMultiple={props.selectMultiple}
                 placeHolder={props.placeHolder ?? ""}
                 disabled={!!props.disabled}
-                creditClass={creditClass}
                 validationState={validationState ?? "unvalidated"}
                 label={displayLabel}
                 descriptionId={descriptionId}
@@ -328,7 +325,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                                 )}
                                 // The input's own id names its group, as
                                 // `DoenetViewer`'s (a checkbox's too).
-                                name={htmlId ?? `choice-input-${componentId}`}
+                                name={groupName}
                                 value={choice.displayIdx + 1}
                                 checked={choice.isSelected}
                                 disabled={choice.isDisabled}
@@ -518,6 +515,13 @@ const SELECT_STYLES = (
     }),
 });
 
+/** The class a block choice input takes for the credit it shows. */
+const CREDIT_CLASS: Record<string, string | undefined> = {
+    correct: "input-credit-correct",
+    partialcorrect: "input-credit-partial",
+    incorrect: "input-credit-incorrect",
+};
+
 function InlineChoiceInput({
     htmlId,
     options,
@@ -525,7 +529,6 @@ function InlineChoiceInput({
     selectMultiple,
     placeHolder,
     disabled,
-    creditClass,
     validationState,
     label,
     descriptionId,
@@ -542,8 +545,7 @@ function InlineChoiceInput({
     selectMultiple: boolean;
     placeHolder: string;
     disabled: boolean;
-    creditClass?: string;
-    validationState: string;
+    validationState: ReturnType<typeof useInputValidationState> & string;
     label: React.ReactNode;
     descriptionId?: string;
     descriptionPopover?: React.ReactNode;
@@ -592,7 +594,6 @@ function InlineChoiceInput({
         .filter(Boolean)
         .join(" ");
     const t = useT();
-    const suffix = creditSuffix(creditClass, t);
     // Its name without a label of its own: a `<label for>` written apart
     // from it, else its short description (#2927), with the credit shown.
     // In an expression, one nothing else names is described by its place in
@@ -605,8 +606,7 @@ function InlineChoiceInput({
         shortDescription:
             shortDescription || (!label && !externalLabel ? placement : ""),
     });
-    const base = named.name ?? "";
-    const description = suffix ? (base ? base + " " : "") + suffix : base;
+    const description = withValidationState(named.name, validationState, t);
     // A selected choice now hidden has no option, so drops out.
     const value = selectedIndices
         .map((index) => options.find((option) => option.value === index))
@@ -624,9 +624,15 @@ function InlineChoiceInput({
     // step with it. Outside a slot these are no-ops.
     const inMathSlot = useInMathSlot();
     const slotEditing = useMathSlotEditing();
+    // Out of sight in a slot, its label's math is no tab stop, as in
+    // `DoenetViewer` (its `useMathJaxOutOfTabOrder`): a keyboard user would
+    // land on nothing they can see. The ref is attached only there.
+    const slotLabelRef = React.useRef<HTMLLabelElement>(null);
+    useMathJaxOutOfTabOrder(slotLabelRef);
 
     const labelComponent = label ? (
         <label
+            ref={inMathSlot ? slotLabelRef : undefined}
             id={labelId}
             htmlFor={inputId}
             className={inMathSlot ? "visually-hidden" : undefined}

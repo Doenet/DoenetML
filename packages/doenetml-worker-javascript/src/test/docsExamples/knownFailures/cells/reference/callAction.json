@@ -1,8 +1,4 @@
 {
-    "reference/callAction.mdx#09e22d281e": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <ref> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/callAction.mdx#456453a272": {
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'p' has no prop 'styleDescriptionWithNoun'"

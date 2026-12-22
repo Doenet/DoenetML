@@ -2,13 +2,5 @@
     "reference/answer.mdx#0e5abc8a4b": {
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'"
-    },
-    "reference/answer.mdx#58fdb52773": {
-        "ref": "#2991",
-        "reason": "cells-unsupported-attribute: attribute 'displayDigitsForResponses' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/answer.mdx#bdd73946bb": {
-        "ref": "#3473",
-        "reason": "cells-unsupported: unsupported: an evaluation inside math read with `format`, `splitSymbols` or `functionSymbols`"
     }
 }

@@ -435,3 +435,86 @@ fn choice_inputs_for_an_answer_are_compared_by_its_when() {
         assert_eq!(doc.value("ans", "creditAchieved"), Some(credit));
     }
 }
+
+/// A copied award's `<when>` reads its references under the copy (ADR
+/// 0130): each answer holding the when, written or copied, credits from
+/// its own submission, and an award in a `<setup>` copied into several
+/// answers is each one's own (#3705).
+#[test]
+fn a_copied_award_with_a_when_credits_from_its_own_answer() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/>
+        <answer name="a1"><award name="aw1"><when>$mi = 2</when></award></answer>
+        <answer name="a2"><award copy="$aw1"/></answer>
+        <setup><award name="aw"><when>$mi = 2</when></award></setup>
+        <answer name="b"><award copy="$aw" credit="0.5"/></answer>"#,
+    )
+    .unwrap();
+    let credits =
+        |doc: &Document| ["a1", "a2", "b"].map(|a| doc.value(a, "creditAchieved").unwrap());
+    common::type_into(&mut doc, "mi", "2");
+    let a1 = doc.resolve_path("a1").unwrap();
+    doc.submit(a1);
+    assert_eq!(credits(&doc), [1.0, 0.0, 0.0]);
+    for a in ["a2", "b"] {
+        let a = doc.resolve_path(a).unwrap();
+        doc.submit(a);
+    }
+    assert_eq!(credits(&doc), [1.0, 1.0, 0.5]);
+    common::type_into(&mut doc, "mi", "3");
+    let a2 = doc.resolve_path("a2").unwrap();
+    doc.submit(a2);
+    assert_eq!(credits(&doc), [1.0, 0.0, 0.5]);
+}
+
+/// An entry of a list that `<considerAsResponses>` names is a response,
+/// whether its index is written or read from a number, and one past the
+/// list's end is a missing one (#3680).
+#[test]
+fn a_list_entry_considered_as_a_response_is_recorded() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<number name="five">5</number> <list name="ml">x y</list> <list name="tl" type="text">a b</list>
+        <answer name="a"><award><when>true</when></award><considerAsResponses>$tl[2]</considerAsResponses></answer>
+        <answer name="b"><award><when>true</when></award><considerAsResponses>$ml[$five]</considerAsResponses></answer>
+        <answer name="c"><award><when>true</when></award><considerAsResponses>$ml[1]</considerAsResponses></answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    for a in ["a", "b", "c"] {
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+        assert_eq!(doc.value(a, "numSubmittedResponses"), Some(1.0), "{a}");
+    }
+}
+
+/// A response read from its answer, by reference or in a math made from
+/// it, shows the digits the answer's `displayDigitsForResponses` asks, 10
+/// without it (#2991).
+#[test]
+fn a_response_shows_the_digits_its_answer_asks() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<answer name="d"><mathInput name="md"/>1.23456789</answer>
+        <answer name="s" displayDigitsForResponses="3"><mathInput name="ms"/>1.23456789</answer>
+        <p name="p"><math extend="$d.currentResponse"/> | <math extend="$s.currentResponse"/> $s.submittedResponse</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    common::type_into(&mut doc, "md", "1.23456789");
+    common::type_into(&mut doc, "ms", "1.23456789");
+    let s = doc.resolve_path("s").unwrap();
+    doc.submit(s);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1.23456789 | 1.23 1.23");
+}

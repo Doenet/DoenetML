@@ -27,6 +27,8 @@ component! {
         activityUrlPostfix: by_planner { text },
         // Attributes read back as the current core shows them (ADR 0124).
         textType: echo("type-global"),
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     // Drawn as a button rather than a link (#3350).
     presentation { createButton }
@@ -90,10 +92,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     )
                     .into()
                 }
-                None => text(ctx, "???"),
+                None => no_link_text(ctx),
             },
         },
-        (_, None) if url == "#" => text(ctx, "???"),
+        (_, None) if url == "#" => no_link_text(ctx),
         (_, None) => text(ctx, &url),
     };
     wiring.set_planned(Planned {
@@ -103,6 +105,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         activityUrlPostfix: text(ctx, &postfix),
     });
     Ok(wiring)
+}
+
+/// The text of a ref with no content whose target shows nothing a link
+/// could name (ref.text, #4150): `???`, with a warning to write the
+/// link's text.
+fn no_link_text(ctx: &mut PlanCtx<'_, '_>) -> Wire {
+    ctx.warn(
+        "cells-ref-no-text",
+        "This <ref> has no content, and what it links to has no title or number to show: it shows ???. Write the link's text inside the <ref>.",
+    );
+    Source::Leaf(Leaf::GivenText(Some(ctx.intern("???")))).into()
 }
 
 /// The activity and what follows it of a `doenet:` address

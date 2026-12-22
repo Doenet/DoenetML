@@ -19,6 +19,10 @@ component! {
         // NaN when not written: no maximum.
         maxNumber: by_planner,
     }
+    alternate_names {
+        // Its count, as a collection's is named (LISTS-2.3, #3003).
+        numItems: count,
+    }
     presentation { asList }
     machinery: Collect,
 }

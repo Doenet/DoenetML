@@ -1,8 +1,6 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useAppSelector } from "../../state/hooks";
 import {
     darkModeSelector,
     renderingOnServerSelector,
@@ -35,6 +33,8 @@ import VariantSelect from "./_variant-select";
 import { useT } from "../../i18n";
 import "./code-editor.css";
 import "./code-editor-help.css";
+import { useCoreAction } from "./_core-action";
+import { useElementId } from "../utils";
 
 // The editor is loaded when a document first draws one, so a document
 // without one does not load it.
@@ -105,7 +105,6 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
     const onServer = useAppSelector(renderingOnServerSelector);
     const darkMode = useAppSelector(darkModeSelector);
     const {
@@ -119,6 +118,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         initialOpenTab = "first",
     } = node.data.props;
     const id = node.data.id;
+    const send = useCoreAction("codeEditor", id);
 
     // What the editor holds: the core's edit, unless it is one the student
     // typed (the core's answer to a keystroke may arrive after the next),
@@ -145,14 +145,8 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         }
         if (!pending.current) return;
         pending.current = false;
-        const action: Action = {
-            component: "codeEditor",
-            componentIdx: id,
-            actionName: "updateValue",
-            args: {},
-        };
-        dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, id]);
+        send("updateValue");
+    }, [send]);
     React.useEffect(() => commit, [commit]);
 
     const onChange = React.useCallback(
@@ -162,17 +156,11 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
             typed.current.add(source);
             setText(source);
             pending.current = true;
-            const action: Action = {
-                component: "codeEditor",
-                componentIdx: id,
-                actionName: "updateImmediateValue",
-                args: { text: source },
-            };
-            dispatch(coreActions.dispatchAction(action));
+            send("updateImmediateValue", { text: source });
             if (timer.current !== null) window.clearTimeout(timer.current);
             timer.current = window.setTimeout(commit, COMMIT_DELAY_MS);
         },
-        [dispatch, id, commit],
+        [send, commit],
     );
 
     // The source the viewer draws: the editor's, as of the last Update, as
@@ -186,7 +174,10 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     const [documentInteracted, setDocumentInteracted] = React.useState(false);
     const [viewerResetNum, setViewerResetNum] = React.useState(0);
     const [responses, setResponses] = React.useState<SubmittedResponse[]>([]);
-    const activityId = `${htmlId ?? id}`;
+    // Its id, and its results document's: one of its own when it has no
+    // `htmlId`, so two editors' results don't share their ids or messages.
+    const elementId = useElementId(htmlId);
+    const activityId = elementId;
     React.useEffect(() => {
         function listener(event: MessageEvent) {
             if (event.data?.subject !== "SPLICE.sendEvent") return;
@@ -521,7 +512,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                         key={viewerResetNum}
                         doenetML={viewerSource}
                         activityId={activityId}
-                        prefixForIds={`${htmlId ?? `doenet-id-${id}`}::`}
+                        prefixForIds={`${elementId}::`}
                         darkMode={theme}
                         setDiagnosticsCallback={setDiagnostics}
                         requestedVariantIndex={variants.index}

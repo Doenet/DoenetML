@@ -9,11 +9,14 @@ use std::sync::OnceLock;
 use serde_json::{Value, json};
 
 use crate::components::ComponentType;
-use crate::document::{Child, CompIdx, Document};
+use crate::document::{CompIdx, Document};
 
 use super::inputs;
+use super::kinds::{TRANSPARENT, is};
 use super::layout;
-use super::read::{Reader, flag, is_tag, kept_child, prop_cell, shown_parent, superseded};
+use super::read::{
+    Reader, flag, hidden_by_hide, is_tag, kept_child, prop_cell, shown_parent, superseded,
+};
 use super::values::js_number;
 
 /// An element's props, by name.
@@ -228,7 +231,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 Contract {
                     props: Some(|r, c| {
                         props([
-                            ("label", li_label(r.doc, c).into()),
+                            ("label", li_label(r, c).into()),
                             (
                                 "firstChildListItemAlignment",
                                 first_child_list_item_alignment(r.doc, c).into(),
@@ -671,6 +674,16 @@ fn division_props(
     let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
     let level = division_level(r, c);
     let prefix = title_prefix(r, c, number, &label, title.is_some());
+    // An untitled division that is no list item is headed by its automatic
+    // title, `{label} {codeNumber}` (section.heading): its name and its
+    // number only as its title attributes ask. A list item's number is its
+    // marker, whatever they say.
+    let (label, number) = if title.is_none() && !r.doc.is_list_item(c) {
+        untitled_heading(r, c, number, label)
+    } else {
+        (label, number.to_string())
+    };
+    let number = number.as_str();
     let mut out = props([
         ("title", title.map_or(Value::Null, Value::from)),
         ("titlePrefix", prefix.into()),
@@ -690,11 +703,46 @@ fn division_props(
     ]);
     open_state(r, c, &mut out);
     out.insert("boxed".into(), boxed.into());
-    list_item_division(r.doc, c, &mut out);
+    list_item_division(r, c, &mut out);
     if boxed || out.get("collapsible") == Some(&Value::Bool(true)) {
         title_colors(r, c, &mut out);
     }
     out
+}
+
+/// The name and the number an untitled division's heading shows, as its
+/// `title` composes them (section.title): its name (its `renameTo`, else
+/// `word`) unless `includeAutoNameIfNoTitle="false"` or `noAutoTitle`
+/// leaves it out, and its number the same by `includeAutoNumberIfNoTitle`;
+/// `includeAutoName` and `includeAutoNumber` put each back.
+fn untitled_heading(
+    r: &mut Reader<'_>,
+    c: CompIdx,
+    number: &str,
+    word: String,
+) -> (String, String) {
+    let doc = r.doc;
+    let written_off = |name: &str| {
+        doc.attr_text(c, name)
+            .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+    };
+    let no_auto = flag(doc, c, "noAutoTitle");
+    let with_name =
+        flag(doc, c, "includeAutoName") || (!written_off("includeAutoNameIfNoTitle") && !no_auto);
+    let with_number = flag(doc, c, "includeAutoNumber")
+        || (!written_off("includeAutoNumberIfNoTitle") && !no_auto);
+    let name = doc
+        .attr_text(c, "renameTo")
+        .map(|n| n.trim().to_string())
+        .unwrap_or(word);
+    (
+        if with_name { name } else { String::new() },
+        if with_number {
+            number.to_string()
+        } else {
+            String::new()
+        },
+    )
 }
 
 /// What a titled division's heading shows before its title
@@ -728,8 +776,12 @@ fn title_prefix(r: &mut Reader<'_>, c: CompIdx, number: &str, word: &str, titled
 /// (`useListItemGridLayout`), the lead's top margin dropped when it is a
 /// component (`firstVisibleChildAdjustedForListItem`), and where the
 /// number lines up with it (`firstChildListItemAlignment`).
-fn list_item_division(doc: &Document, c: CompIdx, out: &mut Props) {
-    let lead = doc.first_visible_child(c);
+fn list_item_division(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    // A step its cascade holds back shows none of its children, so it is
+    // led by none, as the current core's `firstVisibleChild` is null then.
+    let held = r.revealed(c) == crate::document::Revealed::Heading;
+    let lead = doc.first_visible_child(c).filter(|_| !held);
     out.insert("isListItem".into(), doc.is_list_item(c).into());
     out.insert("useListItemGridLayout".into(), lead.is_some().into());
     out.insert(
@@ -738,7 +790,11 @@ fn list_item_division(doc: &Document, c: CompIdx, out: &mut Props) {
     );
     out.insert(
         "firstChildListItemAlignment".into(),
-        doc.first_child_list_item_alignment(c).into(),
+        if held {
+            "none".into()
+        } else {
+            doc.first_child_list_item_alignment(c).into()
+        },
     );
 }
 
@@ -953,20 +1009,116 @@ fn first_child_list_item_alignment(doc: &Document, li: CompIdx) -> &'static str 
     }
 }
 
-/// An item's marker: its place among its `<ol>`'s items, or a bullet.
-fn li_label(doc: &Document, c: CompIdx) -> String {
-    let Some(parent) = doc.parent(c).filter(|&p| is_tag(doc, p, "ol")) else {
+/// An item's marker, as the current core's `list.tsx` draws it: in an
+/// `<ol>`, its place among the list's items shown (a hidden one takes no
+/// number; those a repeat makes are the list's own), in the style of the
+/// list's level, `1.`, `a.`, `i.`, `A.`, `I.` and around again; in a
+/// `<ul>`, the level's bullet, `•`, `◦`, `▪` and around again (#4126).
+fn li_label(r: &mut Reader<'_>, c: CompIdx) -> String {
+    const NUMBERED: [fn(usize) -> String; 5] = [
+        |n| n.to_string(),
+        |n| alpha(n),
+        |n| roman(n),
+        |n| alpha(n).to_uppercase(),
+        |n| roman(n).to_uppercase(),
+    ];
+    const BULLETS: [&str; 3] = ["•", "◦", "▪"];
+    let doc = r.doc;
+    let Some(list) = item_list(doc, c) else {
         return "•".into();
     };
-    let position = doc
-        .children(parent)
-        .filter_map(|child| match child {
-            Child::Component(k) if is_tag(doc, k, "li") => Some(k),
-            _ => None,
-        })
-        .position(|k| k == c);
-    // Not among its parent's children: JavaScript's `findIndex` gives -1.
-    format!("{}.", position.map_or(0, |i| i + 1))
+    let level = list_level(doc, list);
+    if !is_tag(doc, list, "ol") {
+        return BULLETS[(level - 1) % BULLETS.len()].into();
+    }
+    let mut place = 0;
+    for k in super::layout::child_components(doc, list) {
+        if k == c {
+            return format!("{}.", NUMBERED[(level - 1) % NUMBERED.len()](place + 1));
+        }
+        if is_tag(doc, k, "li") && !hidden_by_hide(r, k) {
+            place += 1;
+        }
+    }
+    // Not among its list's items: JavaScript's `findIndex` gives -1.
+    "0.".into()
+}
+
+/// The `<ol>` or `<ul>` an item is in: the nearest component above it a
+/// view does not look through (a repeat, a group).
+fn item_list(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    let mut p = doc.parent(c);
+    while let Some(at) = p {
+        if is_tag(doc, at, "ol") || is_tag(doc, at, "ul") {
+            return Some(at);
+        }
+        if !is(doc.component_type(at), TRANSPARENT) {
+            return None;
+        }
+        p = doc.parent(at);
+    }
+    None
+}
+
+/// A list's level, as the current core counts it: one past the list
+/// around it; with none, 2 in a division that is a list's item (a
+/// `<part>`), else 1.
+fn list_level(doc: &Document, list: CompIdx) -> usize {
+    let mut p = doc.parent(list);
+    let mut division = None;
+    while let Some(at) = p {
+        if is_tag(doc, at, "ol") || is_tag(doc, at, "ul") {
+            return list_level(doc, at) + 1;
+        }
+        if division.is_none() && doc.component_type(at).def().numbered.is_some() {
+            division = Some(at);
+        }
+        p = doc.parent(at);
+    }
+    if division.is_some_and(|d| doc.is_list_item(d)) {
+        2
+    } else {
+        1
+    }
+}
+
+/// `n` in letters, `a` to `z`, then `aa`.
+fn alpha(mut n: usize) -> String {
+    let mut out = Vec::new();
+    while n > 0 {
+        n -= 1;
+        out.push(b'a' + (n % 26) as u8);
+        n /= 26;
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap_or_default()
+}
+
+/// `n` in lowercase Roman numerals.
+fn roman(mut n: usize) -> String {
+    const PARTS: [(usize, &str); 13] = [
+        (1000, "m"),
+        (900, "cm"),
+        (500, "d"),
+        (400, "cd"),
+        (100, "c"),
+        (90, "xc"),
+        (50, "l"),
+        (40, "xl"),
+        (10, "x"),
+        (9, "ix"),
+        (5, "v"),
+        (4, "iv"),
+        (1, "i"),
+    ];
+    let mut out = String::new();
+    for (value, letters) in PARTS {
+        while n >= value {
+            out.push_str(letters);
+            n -= value;
+        }
+    }
+    out
 }
 
 /// The name of a text that is an atom's `orbitalDiagram` or
