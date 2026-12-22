@@ -69,6 +69,20 @@ is the number that tracks the renderers; the unmasked count follows it. Renderer
 ranked on the same masked differences, and a document's pixels count toward a renderer
 only when it holds no error box (`maskedSame` in `report.mjs`).
 
+## Accepted differences
+
+Where DoenetViewer and the spec (docs/principles, docs/tags) disagree, the spec wins (the
+user's standing rule); these differences are expected and not reported as gaps:
+
+- **Unnamed composite spans.** DoenetViewer wraps every composite in text (a list, a
+  `repeat`, each repeat iteration, a copy of a composite) in an id-only `<span>`; the
+  prototype wraps only one its author names (`data.props.wraps` marks it). The extra spans are
+  invisible to layout, CSS and the accessibility tree, and no author reference can target
+  one, so `extract.js` unwraps them on both sides.
+- **SAVING-2.4.** DoenetViewer keeps an edit typed and not entered at a reload and when its
+  input is hidden; the spec and the cells core enter it. (Disabled, and shown again after
+  being withheld, agree: both enter it.)
+
 ## Corpus
 
 `corpus.mjs` gathers, deduplicated by DoenetML:

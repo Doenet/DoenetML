@@ -161,6 +161,9 @@ expectedFailures:
             - "after the load: $pa.text is"
             - 'after the load: no warning at "asList=\"false\""'
             - 'after the load: unexpected warning doenet-w0108 at "<collect componentType=\"text\" from=\"$p\" asList='
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pd\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\"/></p>\""
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pw\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\" displayWithCommas=\\\"false\\\"/></p>\""
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\" asList=\\\"false\\\"/></p>\""
 ```
 
 ```yaml case
@@ -688,17 +691,17 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-uncopyable-type at "$col"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$col\" valueName=\"v\">$v.value</repeat>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"al1b\" extend=\"$al1\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$col"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$col\" valueName=\"v\">$v.value</repeat>"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group name=\"al1b\" extend=\"$al1\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$col\" valueName=\"v\">$v.value</repeat>"'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group name=\"al1b\" extend=\"$al1\"/>"'
             - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
+            - "after the load: unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\"><repeat for=\\\"$col\\\" valueName=\\\"v\\\">$v.value</repeat></list>\""
+            - "after the load: unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
+            - "after step 1 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
+            - "after step 2 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
 ```
 
 ```yaml case

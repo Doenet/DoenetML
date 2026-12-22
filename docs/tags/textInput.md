@@ -912,17 +912,6 @@ expect:
         a: { expanded: true }
     diagnostics:
         - { level: warning, marks: height="50%" }
-expectedFailures:
-    js:
-        ref: "#1789"
-        reason: "a percentage height is sent with no diagnostic"
-        fails:
-            - 'after the load: no warning at "height=\"50%\""'
-    cells:
-        ref: "#2995"
-        reason: "a percentage height is sent with no warning"
-        fails:
-            - 'after the load: no warning at "height=\"50%\""'
 ```
 
 ```yaml case
@@ -937,12 +926,7 @@ expect:
 expectedFailures:
     js:
         ref: "#1791"
-        reason: "a percentage width on a one-line input is sent with no diagnostic"
-        fails:
-            - 'after the load: no warning at "width=\"50%\""'
-    cells:
-        ref: "#2995"
-        reason: "a percentage width on a one-line input is sent with no warning"
+        reason: "warned of only where expanded=\"false\" is written: one not written can come from an <answer>"
         fails:
             - 'after the load: no warning at "width=\"50%\""'
 ```
