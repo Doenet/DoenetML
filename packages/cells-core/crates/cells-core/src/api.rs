@@ -434,6 +434,10 @@ pub struct Submission {
     pub response: Vec<Value>,
     /// The responses, as text.
     pub response_text: Vec<String>,
+    /// Where each response comes from: the name a field of the answer's
+    /// responses reaches its input by (`ti`, `sec1.m`, ANSWERS-1.2), or
+    /// none for a value the answer records or an input with no name.
+    pub response_sources: Vec<Option<String>>,
     /// The type of each response.
     pub component_types: Vec<String>,
 }

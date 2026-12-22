@@ -648,6 +648,21 @@ impl Core {
             .collect()
     }
 
+    /// The source of each response an answer records, in the order of
+    /// `answer_submitted`: the name a field of its responses reaches its
+    /// input by (ANSWERS-1.2), "" for a value it records or an input with
+    /// no name. A submitted event's `responseSources`.
+    pub fn answer_response_sources(&self, answer: u32) -> Vec<String> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .answer_response_sources(CompIdx::new(answer))
+            .into_iter()
+            .map(Option::unwrap_or_default)
+            .collect()
+    }
+
     /// An answer's submitted cells, one per response it records (a blank
     /// `response=` records none).
     pub fn answer_submitted(&self, answer: u32) -> Vec<u32> {

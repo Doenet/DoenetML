@@ -1013,6 +1013,7 @@ describe("events for a host", () => {
             result: {
                 response: ["y"],
                 responseText: ["y"],
+                responseSources: ["mi"],
                 componentTypes: ["math"],
                 creditAchieved: 0,
                 numSubmissions: 1,
@@ -1028,6 +1029,33 @@ describe("events for a host", () => {
             numAttemptsLeft: 1,
         });
         expect(Number.isNaN(Date.parse(submitted[0].timestamp))).toBe(false);
+    });
+
+    it("names each response's source as a field of the responses reaches it, null for none", async () => {
+        const sources = async (source: string) => {
+            const { worker, id, parsed } = await recording(source);
+            await worker.dispatchAction({
+                component: "answer",
+                actionName: "submitAnswer",
+                componentIdx: id("answer"),
+                args: {},
+            });
+            return parsed().find((e) => e.verb === "submitted")?.result
+                .responseSources;
+        };
+        expect(
+            await sources(
+                `<answer name="a"><textInput name="ti"/><award>hi</award></answer>`,
+            ),
+        ).toEqual(["ti"]);
+        expect(
+            await sources(`<answer><textInput/><award>hi</award></answer>`),
+        ).toEqual([null]);
+        expect(
+            await sources(
+                `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer>`,
+            ),
+        ).toEqual(["s.m"]);
     });
 
     it("records a drag as the JavaScript core does", async () => {

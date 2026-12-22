@@ -1175,6 +1175,8 @@ describe("verbs and credit", () => {
                 submitted: {
                     response: [["+", "x", 1]],
                     responseText: ["x + 1"],
+                    // Named by the path a field of the responses reaches it by.
+                    responseSources: ["mi"],
                     componentTypes: ["math"],
                 },
             },

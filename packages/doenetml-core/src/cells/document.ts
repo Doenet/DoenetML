@@ -1295,11 +1295,17 @@ export class CellsDocument implements DoenetDocument {
                 this._reportedCounts,
                 this._answerNumbers,
             )) {
-                const { response, responseText, componentTypes } =
+                const {
+                    response,
+                    responseText,
+                    responseSources,
+                    componentTypes,
+                } =
                     event.result as unknown as Required<AnswerChange>["submitted"];
                 submitted.set(event.object.componentIdx as number, {
                     response,
                     responseText,
+                    responseSources,
                     componentTypes,
                 });
             }
