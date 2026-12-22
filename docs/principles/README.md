@@ -406,7 +406,7 @@ variants), then the check:
 |---|---|
 | `shows` | `after the load: shows` |
 | `showsOf` | `after the load: p shows`, or `after the load: showsOf p:` when nothing is drawn for it |
-| `renders` | `after the load: renders P: movable`, the field after the name (`style.markerColor`) |
+| `renders` | `after the load: renders P: movable`, the field after the name (`style.markerColor`); in a tabular, its path (`renders t: rows[2].cells[1].hAlign`), or `renders t: rows:` for a list's length |
 | a reference | `after step 1 (drag): $P.x is` (`$P.x at $sec is` for one written elsewhere) |
 | a diagnostic missing | `after the load: no warning at "<point name=\"P\">[5,6]</point>"`, its marks as JSON |
 | a diagnostic not expected | `after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"` |
@@ -417,6 +417,8 @@ goes on with a letter, digit, `_` or `-`, or with `.` and one of them, or `[`: `
 shows` names `after the load: shows "…"` but not `after the load: showsOf p: …`; `renders P:
 style.markerColor` names neither `renders P2: …`, `renders P-2: …` nor `renders P:
 style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`, nor `$P` `$P.x is`.
+An entry ending in an index ends mid-path where the line goes on with `.` and a letter, digit or
+`_`, or with `[`: `renders t: rows[1]` doesn't name `renders t: rows[1].cells[2].hAlign …`.
 The test of a listed case fails when no entry of `fails` names a failure line (a check that passed
 and now fails, or a new reason to fail: the message prints those lines), and when an entry names
 no failure line (fixed: remove the entry, or the whole expected failure when nothing fails; or,
@@ -518,8 +520,9 @@ An `expect` has any of:
   sent with, which the cores don't send alike: check its value, or what it `renders`, instead.
 
 - `renders`: what components render, by name: what a graph draws, and, outside a graph, how an
-  answer, an input or a container shows a submission's correctness, how an input is presented, and
-  what a division, a solution and a hint draw around their content (below). Each name, a path from the root as a step's name is, maps to the fields of its
+  answer, an input or a container shows a submission's correctness, how an input is presented,
+  what a division, a solution and a hint draw around their content, and what a tabular and a table
+  draw (below). Each name, a path from the root as a step's name is, maps to the fields of its
   description that the case checks. **Only the fields written are compared**; the others aren't
   checked, so a case names what it is about:
 
@@ -658,6 +661,57 @@ An `expect` has any of:
       box too); `collapsible`; and `open` (a division that isn't collapsible is always open). A
       `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (a solution's
       "Solution", a hint's title, else "Hint") and `open`.
+
+  Outside a graph, `renders` also describes what a `<tabular>` and a `<table>` draw, as their
+  renderers draw it from what each core sends (`tables.ts`, beside `graphics.ts`):
+    - A `<tabular>`'s, `kind: tabular`: `width` and `height`, as CSS draws them (`100%`, `300px`;
+      `null` when unset); `topBorder`, the line drawn over it; `numColumns`, how many columns are
+      drawn (the furthest a row reaches, or the number of columns the core sends, whichever is
+      larger); `columns`, one entry per column, each with `width` and `topBorder` (`none` when it
+      draws none; a column's alignment and end border are drawn on its cells), and no entry when no
+      `<column>` lands at a column; and `rows`, in the order drawn, leaving out a hidden row or cell. A row has `vAlign` (`top`, `middle`, `bottom`; the
+      cells core's `center` is drawn as `middle`), `startBorder` and `cells`. A cell has `text`,
+      what it draws as `shows` reads it (an empty cell draws the text its core sends for it, as the
+      JavaScript core's renderer does with a `prefill`); `col`, the column it starts in, counted
+      from 1, one past the last column the cell before it covers; `span`, the columns it covers,
+      from 1 to 1000 as HTML draws a `colspan`; `header`, whether it is drawn as a header cell; and
+      `hAlign`, `bottomBorder` and `endBorder`. A border is `none`, `minor`, `medium` or `major`.
+    - `rows`, `cells` and `columns` are lists, compared entry by entry: **their length is always
+      compared**, and each entry in the fields it names (`{}` checks only that it is there).
+      Anything drawn in a tabular or a row that isn't a row or a cell (the commas of a list between
+      rows, an element, an error box) is an entry of its own in its place, with `kind` (`text`,
+      `error`, or the element's name) and `text`; an entry written with no `kind` is a row, a cell
+      or a column.
+    - A `<table>`'s, `kind: table`: `heading`, what it draws above its content (its name and
+      number with the separator before a title, as the core composes them, then the title:
+      `Table 2: Results`; `Table 2` with no title; the title alone, or `""`, with
+      `suppressTableNameInTitle`); `title`, the title drawn, `null` with none; `tabular`, the
+      tabular drawn in its content, described as a named tabular is and compared field by field
+      the same way, `null` when it draws none; and `caption`, the text of the `<caption>` drawn in
+      its content, outside any tabular, `null` with none. (Its content is drawn below the heading,
+      its children in the order written; no renderer draws a table's caption anywhere but in its
+      place there.) A table whose content draws no tabular (rows drawn bare, a graph) or several,
+      or no caption or several, fails a check expecting one, saying what its content draws:
+      `renders t: tabular: no tabular drawn, expected one (it draws a row, a row)`; one expecting
+      `null` fails when one is drawn.
+
+    A text (`text`, `heading`, `title`, `caption`) is compared as `shows` compares it, spaces aside:
+
+    ```yaml
+    renders:
+        t:
+            numColumns: 3
+            rows:
+                - cells: [{ text: A, col: 1, span: 2, header: true, hAlign: center }, { col: 3 }]
+                - { vAlign: top, cells: [{ text: "7", bottomBorder: minor }] }
+        tb: { heading: "Table 1: Data", title: Data, caption: Totals, tabular: { numColumns: 2 } }
+    ```
+
+    A mismatch names the path to what differs, its indices counted from 1: `renders t:
+    rows[2].cells[1].text is "", expected "7"`; a list of another length says what is drawn there:
+    `renders t: rows: 3 drawn (a row, the text ",", a row), expected 2`; in a table's tabular,
+    the path starts `tabular.`: `renders tb: tabular.rows[1].cells[2].text is "E", expected
+    "F"`.
 
   A name drawn outside a graph that is none of these (a `<text>`, and today a `<matching>`, a
   `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
