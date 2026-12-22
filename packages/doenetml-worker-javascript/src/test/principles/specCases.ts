@@ -206,7 +206,9 @@ function differsProblems(expectations: [string, any][]): string[] {
                 (s: any) => s?.shows,
             ),
         ].filter((t): t is string => typeof t === "string");
-        // Whitespace aside, as the runner reads a check (`canonicalShows`).
+        // Whitespace aside, roughly as the runner reads a check
+        // (`canonicalShows`, which keeps a no-break space): enough to find
+        // the names written.
         for (const text of texts.map((t) => t.replace(/\s+/g, ""))) {
             for (const [, differs, name] of text.matchAll(/«(≠?)(\w+)»/gu)) {
                 if (!differs) written.add(name);

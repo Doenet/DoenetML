@@ -518,10 +518,9 @@ expect: { shows: "\\frac{x+1}{2} \\frac{x + 1}{2}" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "isLatex is unsupported on a <text>: an error, and the math is ＿"
+        reason: "a math reading a text with isLatex reads it as text notation: ＿"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"tl\" isLatex>\\frac{x+1}{2'
 ```
 
 ```yaml case
@@ -2120,11 +2119,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#2988"
-        reason: "a text has no numCharacters property"
+        ref: "#21"
+        reason: "the spaces are kept: it shows the text as written, and numCharacters is 9"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.numCharacters"'
 ```
 
 ```yaml case

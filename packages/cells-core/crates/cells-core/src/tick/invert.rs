@@ -51,12 +51,12 @@ const REALIZED_TOL: f64 = 1e-6;
 #[derive(Debug, Clone, Default)]
 pub struct Inversion {
     /// (essential cell, value), in resolution order, one entry per cell
-    /// (a later write to the same cell replaces the earlier one in place).
+    /// (the first write to a cell wins; a later one is not kept).
     pub writes: Vec<(CellIdx, f64)>,
     /// Requests that could not be inverted or landed on a constant.
     pub dropped: Vec<Request>,
     /// Whether two requests wrote one essential cell two different
-    /// values (the later one is in `writes`). A point group whose
+    /// values (the first one is in `writes`). A point group whose
     /// lookahead does is dropped whole (ADR 0006).
     pub conflicting: bool,
 }
@@ -109,14 +109,25 @@ pub fn invert_requests(
         write_index: HashMap::default(),
         inversion: Inversion::default(),
         origin: HashMap::default(),
+        rank: 0,
+        next_rank: 0,
+        pending_rank: HashMap::default(),
+        write_rank: Vec::new(),
     };
+    // Point groups rank before scalar requests: a drag's points are what
+    // was asked, and scalar requests beside them are what a snap added
+    // (members a sticky group moves along), so the drag's writes win.
+    engine.next_rank = groups.iter().map(|g| 2 * g.len() as u32).sum();
     if let ([r], []) = (requests, groups.as_slice()) {
+        engine.asked();
         engine.walk(r.cell, r.value, *r);
     } else {
         for &r in requests {
+            engine.asked();
             engine.push(r.cell, r.value, r);
         }
     }
+    engine.next_rank = 0;
     engine.inversion.dropped.extend(unknown);
     engine
         .inversion
@@ -138,7 +149,7 @@ pub fn invert_requests(
                 cell: CellIdx::new(0),
                 value: f64::NAN,
             });
-        engine.push_group(g.clone(), origin);
+        engine.push_group(g.clone(), origin, true);
     }
     engine.run();
     engine.inversion
@@ -209,6 +220,15 @@ struct RequestEngine<'a> {
     /// The renderer's request each pending cell descends from, for the
     /// dropped list.
     origin: HashMap<CellIdx, Request>,
+    /// The rank of what is being pushed: the place, among the requests
+    /// asked (a point's x before its y), of the one it descends from.
+    rank: u32,
+    /// The next rank a request asked takes.
+    next_rank: u32,
+    /// The rank of each pending cell.
+    pending_rank: HashMap<CellIdx, u32>,
+    /// The rank of each write in `inversion.writes`, by position.
+    write_rank: Vec<u32>,
 }
 
 impl RequestEngine<'_> {
@@ -227,11 +247,22 @@ impl RequestEngine<'_> {
                         if !same_write(*earlier, value) {
                             self.inversion.conflicting = true;
                         }
-                        *earlier = value;
+                        // One drag or entry writing one value twice: the
+                        // first write wins (INTERACTION-2.4), first by the
+                        // request it descends from, for a point its first
+                        // coordinate's, whatever order they resolve in.
+                        let rank = self.write_rank.get(i).copied().unwrap_or(u32::MAX);
+                        if self.rank < rank {
+                            *earlier = value;
+                            if let Some(r) = self.write_rank.get_mut(i) {
+                                *r = self.rank;
+                            }
+                        }
                     }
                     None => {
                         self.write_index.insert(cell, self.inversion.writes.len());
                         self.inversion.writes.push((cell, value));
+                        self.write_rank.push(self.rank);
                     }
                 }
             } else {
@@ -241,6 +272,8 @@ impl RequestEngine<'_> {
         };
         self.pending.insert(cell, value);
         self.origin.insert(cell, origin);
+        let rank = self.pending_rank.entry(cell).or_insert(self.rank);
+        *rank = (*rank).min(self.rank);
         if self.queued.insert(p) {
             self.heap.push(p);
         }
@@ -279,7 +312,7 @@ impl RequestEngine<'_> {
     /// values (the vertices `$P` and `3$P` of a shape dragged whole, which
     /// one shift cannot move together) is dropped whole: whichever write
     /// came later would land it elsewhere than asked (ADR 0006).
-    fn push_group(&mut self, mut pts: Vec<PointRequest>, origin: Request) {
+    fn push_group(&mut self, mut pts: Vec<PointRequest>, origin: Request, top: bool) {
         if pts.len() >= 2 {
             let reqs: Vec<(CellIdx, f64)> = pts
                 .iter()
@@ -327,10 +360,24 @@ impl RequestEngine<'_> {
                 }
             }
         }
+        // A point's coordinates asked at the top rank as requests of their
+        // own, its x before its y; from an inverse, at the inverse's rank.
         for p in pts {
+            if top {
+                self.asked();
+            }
             self.push(p.cells[0], p.values[0], origin);
+            if top {
+                self.asked();
+            }
             self.push(p.cells[1], p.values[1], origin);
         }
+    }
+
+    /// Start the next request asked: what it pushes takes the next rank.
+    fn asked(&mut self) {
+        self.rank = self.next_rank;
+        self.next_rank += 1;
     }
 
     /// What cell `c` holds once this inversion lands, as far as it is
@@ -363,13 +410,21 @@ impl RequestEngine<'_> {
             let n_out = ins.op.n_out();
             desired.clear();
             let mut origin = None;
+            let mut rank = u32::MAX;
             for k in 0..n_out {
                 let c = ins.out.offset(k);
                 let d = self.pending.remove(&c);
                 if d.is_some() {
                     origin = origin.or_else(|| self.origin.remove(&c));
                 }
+                if let Some(r) = self.pending_rank.remove(&c) {
+                    rank = rank.min(r);
+                }
                 desired.push(d);
+            }
+            // What this inverse writes descends from its earliest asker.
+            if rank != u32::MAX {
+                self.rank = rank;
             }
             let origin = origin.unwrap_or(Request {
                 cell: ins.out,
@@ -729,7 +784,7 @@ impl RequestEngine<'_> {
             }
             let groups = std::mem::take(&mut produced.groups);
             for g in groups {
-                self.push_group(g, origin);
+                self.push_group(g, origin, false);
             }
         }
     }

@@ -275,8 +275,10 @@ fn census() {
     // live, and 1 more cell. A raise of the live cap to 239.
     // A math input's entries `x`, `y` and `z`, and `numItems`, its
     // list's count, none when blank (#2996): seven a math input,
-    // `scoring.doenet`'s nine have 63 more, all dead.
-    assert!(golden[0] <= 239 && golden[1] == 451, "{golden:?}");
+    // `scoring.doenet`'s nine have 63 more, all dead. A text's counts of
+    // characters, words and list items, its math and its number (#2988):
+    // 12 more, all dead.
+    assert!(golden[0] <= 239 && golden[1] == 463, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

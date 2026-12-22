@@ -7,8 +7,8 @@ export function useTextRendererStyle(
 ) {
     const darkMode = useSelector(darkModeSelector);
 
-    // The Rust core sends no `selectedStyle` for math, so the text keeps
-    // the color it inherits.
+    // Without a `selectedStyle` (the Rust core sends none for most
+    // values), the text keeps the color it inherits.
     if (!style) return {};
     return textRendererStyle(darkMode ? "dark" : "light", style);
 }

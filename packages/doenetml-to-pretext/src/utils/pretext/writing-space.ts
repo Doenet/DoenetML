@@ -185,11 +185,7 @@ export function addWritingSpace(flatDast: FlatDastRoot) {
     const divisions: FlatDastElement[] = [];
     let perDivision = true;
     for (const input of expandedInputs) {
-        const division = findAncestor(
-            input,
-            parents,
-            (element) => element.name === "division",
-        );
+        const division = findAncestor(input, parents, isSectioningDivision);
         if (division && !containsDivision(division, flatDast)) {
             divisions.push(division);
         } else {
@@ -443,7 +439,41 @@ export function refTo(element: FlatDastElement): AnnotatedElementRef {
     return { id: element.data.id, annotation: "original" };
 }
 
-/** Whether `container` has a division somewhere inside it. */
+/**
+ * The divisions that are statements or lists, not sections. The current
+ * core sends each under its own name (a `<problem>`, a `<problems>`); the
+ * core API sends every one as a `division` with that name as its
+ * `divisionType`.
+ */
+const NOT_SECTIONING = new Set([
+    "problem",
+    "exercise",
+    "example",
+    "definition",
+    "theorem",
+    "question",
+    "activity",
+    "remark",
+    "aside",
+    "note",
+    "proof",
+    "problems",
+    "exercises",
+    "paragraphs",
+]);
+
+/** Whether `element` is a section-like division: one that can become a
+ * printout of its own. */
+function isSectioningDivision(element: FlatDastElement): boolean {
+    if (element.name !== "division") {
+        return false;
+    }
+    const type = (element.data.props as { divisionType?: unknown })
+        .divisionType;
+    return typeof type !== "string" || !NOT_SECTIONING.has(type);
+}
+
+/** Whether `container` has a sectioning division somewhere inside it. */
 function containsDivision(
     container: FlatDastElement | FlatDastRoot,
     flatDast: FlatDastRoot,
@@ -454,7 +484,7 @@ function containsDivision(
             return false;
         }
         return (
-            element.name === "division" || containsDivision(element, flatDast)
+            isSectioningDivision(element) || containsDivision(element, flatDast)
         );
     });
 }

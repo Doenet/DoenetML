@@ -665,15 +665,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 1" }
-expectedFailures:
-    cells:
-        ref: "#3669"
-        reason: "an <award> outside an <answer> is cells-unsupported, so its copy is boxed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<award name=\"aw\">hello</award>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<answer name=\"a\"><textInput'
-            - 'after step 1 (typeText): Error: "ti" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -1436,17 +1427,6 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3669"
-        reason: "an <award> outside an <answer> is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<award name=\"out\">hello</award>'
-            - 'unexpected error cells-unsupported at "<award name=\"sum\">x+x</award>'
-            - 'unexpected error cells-boxed-referent at "<answer name=\"b\"><textInput name=\"tj\'
-            - 'unexpected error cells-boxed-referent at "<answer name=\"c\"><mathInput name=\"mi\'
-            - 'after step 2 (typeText): Error: "tj" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -3175,11 +3155,11 @@ expectedFailures:
         reason: "an award outside an answer, and a copy of one with a <when>, are refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<award name=\"when\"><when>$mi = 2</when></'
-            - 'unexpected error cells-unsupported at "<award name=\"src\" referencesAreResponses=\"'
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award copy=\"$when\"/></'
             - 'unexpected error cells-unsupported at "<answer name=\"b\"><award copy=\"$src\"/></'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<award name=\"src\" referencesAreResponses=\"$mi2\"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<award name=\"src\" referencesAreResponses=\"$mi2\"'
 ```
 
 ```yaml case
@@ -3239,8 +3219,6 @@ expectedFailures:
         reason: "cells-unsupported at the answer holding it, not e0078 at the award"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<award extend=\"$aw\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award'
 ```
 
 ```yaml case
@@ -3271,6 +3249,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<choice extend=\"$c\"/>"'
+            - 'after the load: unexpected error doenet-e0078 at "<choiceInput><choice extend=\"$c\"/><choice>d</choice></choiceInput>"'
 ```
 
 ```yaml case
@@ -3287,13 +3266,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "an award outside an answer is refused, and a copyWithState of a choice is no error"
+        reason: "the award's error box is shown inside the answer, and the choice's error marks and boxes the whole choiceInput"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<award name=\"aw2\" copyWithState=\"$aw\"/>'
             - 'after the load: no error at "<choice copyWithState=\"$c\"/>'
-            - 'unexpected error cells-unsupported at "<award name=\"aw\"><when>$mi = 2</when></'
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><award name=\"aw2\"'
+            - 'after the load: unexpected error doenet-e0078 at "<choiceInput name=\"ci\"><choice name=\"c\">'
 ```
 
 ```yaml case
@@ -3306,12 +3283,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "an award outside an answer is refused, and the extend is cells-unsupported, not ANSWERS-2.2's error"
+        reason: "the error box is shown inside the answer, after it, not before it"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<award extend=\"$r[1].aw\"/>'
-            - 'unexpected error cells-unsupported at "<award name=\"aw\"><when>$mi = $v</when></'
-            - 'unexpected error cells-unsupported at "<answer><award extend=\"$r[1].aw\"/></answer>'
 ```
 
 ```yaml case
@@ -3329,7 +3303,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<Award name=\"aw2\" copy=\"$aw\"/>'
-            - 'unexpected error cells-unsupported at "<award name=\"aw\"><when>$mi = 2</when></'
             - 'unexpected error cells-unsupported at "<answer name=\"ans\"><Award name=\"aw2\"'
 ```
 
@@ -3348,7 +3321,6 @@ expectedFailures:
         reason: "an award outside an answer, and a copy of one with a <when>, are refused; the bare reference is ＿"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<award name=\"aw\"><when>$mi = 2</when></'
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award copy=\"$aw\"'
 ```
 
@@ -3396,9 +3368,6 @@ expectedFailures:
         reason: "an award outside an answer, and a copy of one, are refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<award name=\"text\"><text>hi</text></award>'
-            - 'unexpected error cells-unsupported at "<award name=\"boolean\"><boolean>true</'
-            - 'unexpected error cells-unsupported at "<award name=\"when\"><when>$mi = 2</when></'
             - 'unexpected error cells-unsupported at "<answer name=\"t\"><award copy=\"$text\"/></'
             - 'unexpected error cells-unsupported at "<answer name=\"b\"><award copy=\"$boolean\"/>'
             - 'unexpected error cells-unsupported at "<answer name=\"w\"><award copy=\"$when\"><'

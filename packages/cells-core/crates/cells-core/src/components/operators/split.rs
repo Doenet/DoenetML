@@ -64,9 +64,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 fn item(ctx: &mut ItemCtx<'_>) -> prop::text::Planned {
     let at = Props::PORTS;
     let args = vec![ctx.owner(at.original), ctx.index(), ctx.owner(at.by)];
-    prop::text::Planned {
-        value: Wire::computed(OpSpec::Sym(SymKind::SplitPiece), args),
-    }
+    crate::components::values::text::planned(
+        Wire::computed(OpSpec::Sym(SymKind::SplitPiece), args),
+        false,
+    )
 }
 
 #[cfg(test)]

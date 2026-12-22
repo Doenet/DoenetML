@@ -86,6 +86,18 @@ spec! {
         expect { "c.value" = 8 }
     }
 
+    case "with one pick, a bare name is the pick's (CHOICES-1.5)" {
+        doenet r#"<select name="s"><option><number name="v">7</number></option><option><number name="v">7</number></option></select>
+                  <number name="c">$v + 1</number>"#;
+        expect { "c.value" = 8 }
+    }
+
+    case "with several picks, a bare name stays private" {
+        doenet r#"<select numToSelect="2"><option><number name="v">7</number></option><option><number name="v">7</number></option></select>
+                  <number name="c">$v</number>"#;
+        diagnostics["doenet-w0104"]
+    }
+
     case "pieces written in it are options of math" {
         doenet r#"<select name="s">x y z</select><math name="m">$s</math>"#;
         expect { "m.expr" = "z" }
