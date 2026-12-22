@@ -788,13 +788,13 @@
                 },
                 {
                     "diff": "style:aside:font-size",
-                    "issue": 3350,
-                    "note": "division port (b9a469f0), Y2 investigating"
+                    "issue": 4152,
+                    "note": "an aside is a level below its division (aside.depth, #4149), so a top-level one is an h2 where the JS core's is an h4"
                 },
                 {
                     "diff": "style:aside:vertical-align",
-                    "issue": 3350,
-                    "note": "division port (b9a469f0), Y2 investigating"
+                    "issue": 4152,
+                    "note": "an aside is a level below its division (aside.depth, #4149), so a top-level one is an h2 where the JS core's is an h4"
                 }
             ]
         },
