@@ -14,7 +14,8 @@ What it shares with the other list operators is the principles': its items are f
 
 **Statement.** A standardDeviation is the standard deviation of its items' values as a sample, dividing by one less than
 the number of items; with `population`, it divides by the number of items. One item has no sample
-standard deviation: `NaN`; its population standard deviation is `0`.
+standard deviation: `NaN`; its population standard deviation is `0`. No items is a blank: a warning at the standardDeviation when the DoenetML shows it has no items, and an
+info when a value leaves it none for now (DIAGNOSTICS-2.2).
 
 ```yaml case
 name: the sample standard deviation, or the population's
@@ -38,4 +39,38 @@ expectedFailures:
         reason: "NaN is shown \\mathrm{NaN}"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a reference to a list is its entries
+doenetML: <list name="l" type="number">4 1 3 2</list><p><standardDeviation>$l</standardDeviation></p>
+expect: { shows: "4, 1, 3, 2 1.29" }
+expectedFailures:
+    cells:
+        ref: "#4233"
+        reason: "every digit is shown, not the default rounding"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items written is a blank, with a warning
+doenetML: <p>a<standardDeviation/>b</p>
+expect:
+    shows: "a＿b"
+    diagnostics:
+        - { level: warning, marks: <standardDeviation/> }
+expectedFailures:
+    js:
+        ref: "#4235"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<standardDeviation/>"'
+    cells:
+        ref: "#4235"
+        reason: "NaN, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<standardDeviation/>"'
 ```

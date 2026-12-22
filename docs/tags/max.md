@@ -12,8 +12,10 @@ What it shares with the other list operators is the principles': its items are f
 
 ### max.value: the largest of the items, or an expression when one has no numerical value
 
-**Statement.** A max of numbers is the largest of them. When an item has no numerical value, it is
-an expression, `max(…)` of the items as written.
+**Statement.** A max compares its items by value, exact values included, as LISTS-2.5 compares
+them, and gives the largest: `1/2 0.3` gives `0.3`, and a list of exact fractions its largest fraction.
+When an item has no numerical value, it is an expression, `max(…)` of the items as written. No items is a blank: a warning at the max when the DoenetML shows it has no items, and an
+info when a value leaves it none for now (DIAGNOSTICS-2.2).
 
 ```yaml case
 name: the largest of numbers
@@ -36,4 +38,80 @@ steps:
       name: mi
       value: "9"
       expect: { shows: "[9] 9" }
+```
+
+```yaml case
+name: a reference to a list is its entries
+doenetML: <list name="l" type="number">4 1 3 2</list><p><max>$l</max></p>
+expect: { shows: "4, 1, 3, 2 4" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items written is a blank, with a warning
+doenetML: <p>a<max/>b</p>
+expect:
+    shows: "a＿b"
+    diagnostics:
+        - { level: warning, marks: <max/> }
+expectedFailures:
+    js:
+        ref: "#4235"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<max/>"'
+    cells:
+        ref: "#4235"
+        reason: "NaN, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<max/>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items for now, from a value, is a blank, with an info
+doenetML: <mathInput name="n" prefill="2"/><p><max><sequence length="$n"/></max></p>
+expect: { shows: "[2] 2" }
+steps:
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0] ＿"
+          diagnostics:
+              - { level: info, marks: <max><sequence length="$n"/></max> }
+expectedFailures:
+    js:
+        ref: "#4235"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<max><sequence length=\"$n\"/></max>"'
+    cells:
+        ref: "#4176"
+        reason: "a <sequence> among the items is an error, cells-no-default-prop, so the info can't be seen (#4235)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<max><sequence length=\"$n\"/></max>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "<max><sequence length=\"$n\"/></max>"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<max><sequence length=\"$n\"/></max>"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: exact values are compared by value, and the largest is given
+doenetML: <list name="l">1/2 0.3 2/3</list><p><max>$l</max></p>
+expect: { shows: "\\frac{1}{2}, 0.3, \\frac{2}{3} \\frac{2}{3}" }
+expectedFailures:
+    js:
+        ref: "#4236"
+        reason: "left unevaluated: max(1/2, 0.3, 2/3)"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4236"
+        reason: "left unevaluated: max(1/2, 0.3, 2/3)"
+        fails:
+            - "after the load: shows"
 ```

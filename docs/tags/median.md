@@ -14,7 +14,8 @@ What it shares with the other list operators is the principles': its items are f
 
 **Statement.** A median orders its items' values and gives the middle one, or, for an even number
 of items, the mean of the two in the middle. The order written doesn't matter. A median is a
-number: an item with no numerical value makes it `NaN`, and a blank item a blank (VALUES-2.3).
+number: an item with no numerical value makes it `NaN`, and a blank item a blank (VALUES-2.3). No items is a blank: a warning at the median when the DoenetML shows it has no items, and an
+info when a value leaves it none for now (DIAGNOSTICS-2.2).
 
 ```yaml case
 name: the middle value, or the mean of the two middle ones, whatever the order written
@@ -56,4 +57,32 @@ steps:
       name: mi
       value: "7"
       expect: { shows: "[7] 7" }
+```
+
+```yaml case
+name: a reference to a list is its entries
+doenetML: <list name="l" type="number">4 1 3 2</list><p><median>$l</median></p>
+expect: { shows: "4, 1, 3, 2 2.5" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items written is a blank, with a warning
+doenetML: <p>a<median/>b</p>
+expect:
+    shows: "a＿b"
+    diagnostics:
+        - { level: warning, marks: <median/> }
+expectedFailures:
+    js:
+        ref: "#4235"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<median/>"'
+    cells:
+        ref: "#4235"
+        reason: "NaN, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<median/>"'
 ```

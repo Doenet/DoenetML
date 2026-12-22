@@ -16,8 +16,10 @@ it can't add, an error at load at the tag (LISTS-2.5); a sum with a blank in it 
 **Statement.** A sum adds its items' values. Numbers give a number, shown with the default rounding
 of a number (`0.1 0.2` is `0.3`); `forceNumeric` gives a number even from exact values. Items with
 no numerical value give an expression of the sum (`x 2 x` is `x + 2 + x`, as written); a blank item
-stays in it as a blank (`1 + ＿`). The result reads as a number where one is read: in an attribute,
-a `<number>` or a comparison.
+stays in it as a blank (`1 + ＿`). Exact values stay exact and the sum isn't simplified:
+`1/2 1/3` is `1/2 + 1/3`. No items is `0`, the empty sum: a warning at the sum when the DoenetML
+shows it has no items, and nothing when a value leaves it none (DIAGNOSTICS-2.2). The result reads
+as a number where one is read: in an attribute, a `<number>` or a comparison.
 
 ```yaml case
 name: numbers give a number, shown with the default rounding
@@ -68,4 +70,66 @@ steps:
       name: mi
       value: "3"
       expect: { shows: "[3] 4 8 1, 2, 3, 4 true" }
+```
+
+```yaml case
+# Pinning: both cores leave an exact sum unsimplified, and the maintainer kept it (#3250).
+name: exact values stay exact, and the sum isn't simplified
+doenetML: <p><sum>1/2 1/3</sum></p>
+expect: { shows: "\\frac{1}{2} + \\frac{1}{3}" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items written is 0, with a warning
+doenetML: <p>a<sum/>b</p>
+expect:
+    shows: "a0b"
+    diagnostics:
+        - { level: warning, marks: <sum/> }
+expectedFailures:
+    js:
+        ref: "#4235"
+        reason: "no warning, and a blank, not 0"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<sum/>"'
+    cells:
+        ref: "#4235"
+        reason: "NaN, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<sum/>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items for now, from a value, is 0, with nothing said
+doenetML: <mathInput name="n" prefill="2"/><p><sum><sequence length="$n"/></sum></p>
+expect: { shows: "[2] 3" }
+steps:
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] 0" }
+expectedFailures:
+    js:
+        ref: "#4235"
+        reason: "a blank, not 0"
+        fails:
+            - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#4176"
+        reason: "a <sequence> among the items is an error, cells-no-default-prop: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<sum><sequence length=\"$n\"/></sum>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sum><sequence length=\"$n\"/></sum>"'
+```
+
+```yaml case
+name: a reference to a list is its entries
+doenetML: <list name="l" type="number">4 1 3 2</list><p><sum>$l</sum></p>
+expect: { shows: "4, 1, 3, 2 10" }
 ```

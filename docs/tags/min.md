@@ -12,8 +12,10 @@ What it shares with the other list operators is the principles': its items are f
 
 ### min.value: the smallest of the items, or an expression when one has no numerical value
 
-**Statement.** A min of numbers is the smallest of them. When an item has no numerical value, it is
-an expression, `min(…)` of the items as written.
+**Statement.** A min compares its items by value, exact values included, as LISTS-2.5 compares
+them, and gives the smallest: `1/2 0.3` gives `0.3`, and a list of exact fractions its smallest fraction.
+When an item has no numerical value, it is an expression, `min(…)` of the items as written. No items is a blank: a warning at the min when the DoenetML shows it has no items, and an
+info when a value leaves it none for now (DIAGNOSTICS-2.2).
 
 ```yaml case
 name: the smallest of numbers
@@ -36,4 +38,50 @@ steps:
       name: mi
       value: "9"
       expect: { shows: "[9] 3" }
+```
+
+```yaml case
+name: a reference to a list is its entries
+doenetML: <list name="l" type="number">4 1 3 2</list><p><min>$l</min></p>
+expect: { shows: "4, 1, 3, 2 1" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items written is a blank, with a warning
+doenetML: <p>a<min/>b</p>
+expect:
+    shows: "a＿b"
+    diagnostics:
+        - { level: warning, marks: <min/> }
+expectedFailures:
+    js:
+        ref: "#4235"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<min/>"'
+    cells:
+        ref: "#4235"
+        reason: "NaN, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<min/>"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: exact values are compared by value, and the smallest is given
+doenetML: <list name="l">1/2 0.3 2/3</list><p><min>$l</min></p>
+expect: { shows: "\\frac{1}{2}, 0.3, \\frac{2}{3} 0.3" }
+expectedFailures:
+    js:
+        ref: "#4236"
+        reason: "left unevaluated: min(1/2, 0.3, 2/3)"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4236"
+        reason: "left unevaluated: min(1/2, 0.3, 2/3)"
+        fails:
+            - "after the load: shows"
 ```

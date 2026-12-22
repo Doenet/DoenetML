@@ -35,3 +35,9 @@ steps:
       value: "2500000"
       expect: { shows: "[2500000] 2,500,000" }
 ```
+
+```yaml case
+name: around another tag or a reference, the number it gives
+doenetML: <number name="n">1234567</number><p><intComma>$n</intComma> <intComma><round>1234.567</round></intComma> <intComma><sum>1000 234</sum></intComma> <intComma><round numDecimals="2">12345.678</round></intComma></p>
+expect: { shows: "1234567 1,234,567 1,235 1,234 12,345.68" }
+```
