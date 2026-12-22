@@ -234,7 +234,16 @@ export function compareRenders(js, proto) {
     // viewer's document root must not pair with a bare `div` the prototype's
     // graph draws, or a timing change in one renderer's markup moves which
     // elements pair, and their style differences with it.
-    const key = (n) => `${n.comp}\0${lineOf(n)}`;
+    // The two document roots are one line whatever their markup (`div` and
+    // `div.doenet-document`), so the root can't pair with a graph's bare
+    // `div` and shift every element after it; a difference in the roots'
+    // markup is reported once below.
+    const rootA = rootOf(A);
+    const rootB = rootOf(B);
+    const key = (n) =>
+        n === rootA || n === rootB
+            ? "\0document root"
+            : `${n.comp}\0${lineOf(n)}`;
     const parts = diffArrays(A.map(key), B.map(key));
     const dom = []; // {side, comp, line}
     const styles = []; // {comp, sig, prop, old, new}
@@ -246,8 +255,10 @@ export function compareRenders(js, proto) {
     // what differs between the two document roots: an inherited difference
     // equal to one of these comes from the page, not from the renderer it
     // shows up in (the roots themselves rarely match: `div` vs `article`)
-    const rootA = rootOf(A);
-    const rootB = rootOf(B);
+    if (rootA && rootB && lineOf(rootA) !== lineOf(rootB)) {
+        dom.push({ side: "old", comp: "document", line: lineOf(rootA) });
+        dom.push({ side: "new", comp: "document", line: lineOf(rootB) });
+    }
     const pageDiff =
         (rootA && rootB && styleDiff(rootA.style, rootB.style)) || {};
     for (const [prop, [o, v]] of Object.entries(pageDiff)) {
@@ -282,6 +293,8 @@ export function compareRenders(js, proto) {
         } else {
             for (let k = 0; k < n; k++, ia++, ib++) {
                 matched.set(ia, ib);
+                // the roots' style differences are the page's, reported above
+                if (A[ia] === rootA) continue;
                 const sd = styleDiff(A[ia].style, B[ib].style);
                 if (!sd) continue;
                 diffs.set(ia, sd);
