@@ -5732,20 +5732,20 @@ enabled: it belongs to no answer.
 
 ```yaml case
 name: disableAfterCorrect disables the inputs inside after a correct submission
-doenetML: <answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$mi.disabled</p>
-expect: { shows: "[answer] false" }
+doenetML: <answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$mi.disabled $mi</p>
+expect: { shows: "[answer] false ＿" }
 steps:
     - do: typeMath
       name: mi
       value: x
-      expect: { shows: "[answer] false" }
+      expect: { shows: "[answer] false x" }
     - do: submit
       name: a
-      expect: { shows: "[answer] true" }
+      expect: { shows: "[answer] true x" }
     - do: typeMath
       name: mi
       value: y
-      expect: { shows: "[answer] true" }
+      expect: { shows: "[answer] true x" }
 expectedFailures:
     cells:
         ref: "#2982"
