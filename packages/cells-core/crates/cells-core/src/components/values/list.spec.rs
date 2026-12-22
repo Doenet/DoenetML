@@ -24,6 +24,14 @@ spec! {
         expect { "t.numItems" = 3, "l.numItems" = 3, "n.value" = 4 }
     }
 
+    // DIAGNOSTICS-2.1: a point's constraint written in a list is left
+    // out, with a warning at the list, and the list is made without it.
+    case "a constraint written in a list is left out, with a warning" {
+        doenet r#"<graph><list type="point" name="pl"><constrainToGrid/>(1.2,2.1) (3.4,4.4)</list></graph>"#;
+        diagnostics["doenet-w0107"]
+        expect { "pl.numComponents" = 2 }
+    }
+
     case "a literal type names the entry type" {
         doenet r#"<list name="l" type="number">1 2 3</list><number name="s">$l[1] + $l[3]</number>"#;
         expect { "l.numItems" = 3, "s.value" = 4 }

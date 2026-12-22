@@ -300,6 +300,17 @@ spec! {
         expect { "b.value" = 1 }
     }
 
+    // VALUES-1.1: two points compare by their coordinates, a point written
+    // in the condition too, and follow them.
+    case "two points compare by their coordinates" {
+        doenet r#"<graph><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>
+                  <boolean name="b">$P = $Q</boolean>
+                  <boolean name="c">$P = <point>(1,2)</point></boolean>"#;
+        expect { "b.value" = 0, "c.value" = 1 }
+        request { "P.x" = 3, "P.y" = 4 }
+        expect { "b.value" = 1, "c.value" = 0 }
+    }
+
     // VALUES-1.4: a text where a boolean is wanted is a type mix, and false.
     case "a text element alone is a type mix" {
         doenet r#"<boolean name="b"><text>true</text></boolean>"#;

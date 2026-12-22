@@ -369,6 +369,77 @@ fn hiding_a_list_items_lead_hands_the_lead_to_the_next() {
     assert_eq!(leads, Value::Bool(true));
 }
 
+/// Check work turned off takes the section's button away: the view sends
+/// no removal, so it sends `false` over the `true` it sent while check
+/// work was on (#3973).
+#[test]
+fn check_work_turned_off_takes_the_sections_button_away() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><problem name="s" sectionWideCheckWork="$b"><answer name="a">x</answer></problem>"#,
+    )
+    .unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let s = doc.resolve_path("s").unwrap();
+    let id = v.id_of(s).unwrap();
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    let button_after = |doc: &mut Document, v: &mut View, on: f64| {
+        let tick = doc.request(&[Request {
+            cell: value,
+            value: on,
+        }]);
+        let diff = v.after_tick(doc, &tick);
+        let changed = &diff.elements[&id];
+        match (&changed.changed_state, &changed.new_flat_dast_element) {
+            (Some(state), _) => state["createSubmitAllButton"].clone(),
+            (None, Some(whole)) => props(whole)["createSubmitAllButton"].clone(),
+            _ => panic!("the section changes"),
+        }
+    };
+    assert_eq!(button_after(&mut doc, &mut v, 1.0), Value::Bool(true));
+    assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
+}
+
+/// A label outside a graph is a click target when an action waits on a
+/// click on it, as the current core's label is (#4019).
+#[test]
+fn a_label_an_action_waits_on_is_a_click_target() {
+    let doc = load(
+        r#"<p><label name="lab">a label</label> <label name="other">other</label></p><number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$lab" hide />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "lab"))["clickTarget"], true);
+    assert_eq!(
+        props(element(&root, &v, &doc, "other"))["clickTarget"],
+        false
+    );
+}
+
+/// An image sends where it came from as written, as the current core
+/// sends it to its renderer (#2920): text, null when not written; the
+/// license codes it names, lower-cased; the license version, `4.0` unless
+/// written.
+#[test]
+fn an_image_sends_its_author_and_license() {
+    let doc = load(
+        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(element(&root, &v, &doc, "a"));
+    assert_eq!(a["authorName"], "Ann");
+    assert_eq!(a["authorUrl"], "https://a.example");
+    assert_eq!(a["imageName"], "Sun");
+    assert_eq!(a["originalUrl"], "https://o.example");
+    assert_eq!(a["licenseCodes"], serde_json::json!(["cc-by-sa", "mit"]));
+    assert_eq!(a["licenseVersion"], "3.0");
+    let b = props(element(&root, &v, &doc, "b"));
+    assert_eq!(b["authorName"], Value::Null);
+    assert_eq!(b["licenseCodes"], Value::Null);
+    assert_eq!(b["licenseVersion"], "4.0");
+}
+
 #[test]
 fn a_list_is_separated_by_commas() {
     let doc =
@@ -2576,4 +2647,83 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
     .map(Value::from)
     .collect();
     assert_eq!(names, want);
+}
+
+/// An input written in a cell beside other content is drawn there, with no
+/// error: the cell's content is then no math (REFERENCES-1.11; the
+/// benchmark's hardware-assignment-2).
+#[test]
+fn an_input_in_a_cell_beside_math_is_drawn() {
+    let doc = load(
+        r#"<tabular><row><cell name="c"><mathInput name="q"/><m>\div 2</m></cell></row></tabular>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-e0100"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert!(shown(&root).contains(&"mathInput".to_string()));
+}
+
+/// A definition's value written as a reference to a `<text>` of literal
+/// text, the one element of its name, is that text, known at load
+/// (styleDefinition.reference).
+#[test]
+fn a_style_value_from_a_literal_text_is_its_text() {
+    let doc = load(
+        r#"<setup><text name="c">green</text><styleDefinition styleNumber="7" textColor="$c" /></setup>
+<p><text name="t7" styleNumber="7">styled</text></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &view, &doc, "t7"))["selectedStyle"].clone();
+    assert_eq!(s["textColor"], "green");
+}
+
+#[test]
+fn an_element_names_the_dast_node_it_was_built_from() {
+    // An attribute nothing reads gives a diagnostic on the element's node.
+    let doc = load(
+        r#"<p name="p" bogusP="1">one <math name="m" bogusM="1">x</math></p>
+<p><answer name="a"><label>A</label>x</answer></p>"#,
+    )
+    .unwrap();
+    let node_of = |attr: &str| {
+        doc.diagnostics()
+            .iter()
+            .find(|d| d.message.contains(attr))
+            .and_then(|d| serde_json::to_value(d.node).ok())
+            .unwrap_or_else(|| panic!("no diagnostic for {attr}"))
+    };
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let node = |e: &FlatDastElement| match e {
+        FlatDastElement::Element { data, .. } => data.node,
+        FlatDastElement::Error { data, .. } => data.node,
+    };
+    let p = node(element(&root, &v, &doc, "p"));
+    let m = node(element(&root, &v, &doc, "m"));
+    assert!(p.is_some() && m.is_some() && p != m);
+    assert_eq!(Value::from(p.unwrap()), node_of("bogusP"));
+    assert_eq!(Value::from(m.unwrap()), node_of("bogusM"));
+    // The input the answer makes is built from no node of its own.
+    let made = match element(&root, &v, &doc, "a") {
+        FlatDastElement::Element { children, .. } => children
+            .iter()
+            .find_map(|c| match c {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap(),
+        FlatDastElement::Error { .. } => panic!(),
+    };
+    assert_eq!(node(&root.elements[&made]), None);
 }

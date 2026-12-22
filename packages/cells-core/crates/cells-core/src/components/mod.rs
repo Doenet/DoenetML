@@ -2104,7 +2104,9 @@ mod tests {
         // its `feedbackCodes` name in the definitions around it, then its
         // `feedbackText`. The copy of a repeat (#3464) and `<matching>`
         // (#3497) added two more.
-        const PLAN_CTX_METHODS: usize = 97;
+        // `holds_input` says a cell's content holds an input it draws
+        // (REFERENCES-1.11), which it does not read as math.
+        const PLAN_CTX_METHODS: usize = 98;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -1117,19 +1117,6 @@ steps:
       expect:
           renders:
               P: { coords: [-2, 0] }
-expectedFailures:
-    cells:
-        ref: "#3981"
-        reason: "a constraint whose object isn't a reference removes its point"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders P: it is"
-            - "after the load: renders Q: it is"
-            - "after the load: renders R: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"R\"'
-            - "after step 1 (drag): Error"
 ```
 
 ```yaml case
@@ -1550,10 +1537,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#4255"
-        reason: "the list is refused, with an error"
+        reason: "the constraint is left out of the list, with a warning: the points aren't constrained"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\" name=\"pl\">'
+            - 'after the load: unexpected warning doenet-w0107 at "<list type=\"point\" name=\"pl\"><constrainToGrid/>(1.2,2.1) (3.4,4.4)</list>"'
 ```
 
 ```yaml case
@@ -1569,16 +1556,6 @@ expect:
     diagnostics:
         - { level: warning, marks: '<graph><constrainToGrid/><point name="P">(1.2,2.9)</point></graph>' }
         - { level: warning, marks: '<p name="p">a<constrainTo>$P</constrainTo></p>' }
-expectedFailures:
-    cells:
-        ref: "#4254"
-        reason: "an error at each constraint, with a box, not a warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>"'
-            - 'after the load: no warning at "<p name=\"p\">a<constrainTo>$P</constrainTo></p>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainToGrid/>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$P</constrainTo>"'
 ```
 
 ```yaml case
@@ -1617,27 +1594,6 @@ steps:
       expect:
           renders:
               Q: { coords: [-4, 1] }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders Q: coords"
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>0, pi/2, pi, 3pi/2</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles center=\"(1,1)\">'
-            - "after step 1 (drag): renders P: coords"
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, pi/2, pi, 3pi/2</constrainToAngles>"'
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles center=\"(1,1)\">'
-            - "after step 2 (drag): renders P: coords"
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, pi/2, pi, 3pi/2</constrainToAngles>"'
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles center=\"(1,1)\">'
-            - "after step 3 (drag): renders P: coords"
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, pi/2, pi, 3pi/2</constrainToAngles>"'
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles center=\"(1,1)\">'
-            - "after step 4 (drag): renders Q: coords"
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, pi/2, pi, 3pi/2</constrainToAngles>"'
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles center=\"(1,1)\">'
 ```
 
 ```yaml case
@@ -1698,51 +1654,6 @@ steps:
       expect:
           renders:
               V: { coords: [5, 0] }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders Q: coords"
-            - "after the load: renders R: coords"
-            - "after the load: renders S: coords"
-            - "after the load: renders U: coords"
-            - "after the load: renders V: coords"
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 1 (drag): renders P: coords"
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 2 (drag): renders Q: coords"
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 3 (drag): renders R: coords"
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 3 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 4 (drag): renders S: coords"
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 4 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 5 (drag): renders U: coords"
-            - 'after step 5 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 5 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 5 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 5 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
-            - "after step 6 (drag): renders V: coords"
-            - 'after step 6 (drag): unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
-            - 'after step 6 (drag): unexpected error doenet-e0002 at "<constrainToAngles>'
-            - 'after step 6 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0, $a</constrainToAngles>"'
-            - 'after step 6 (drag): unexpected error doenet-e0002 at "<constrainToAngles>0 $a</constrainToAngles>"'
 ```
 
 ```yaml case
@@ -1764,11 +1675,8 @@ expectedFailures:
         ref: "#2962"
         reason: "constrainToAngles isn't supported, and its point has no coordinates"
         fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders Q: coords"
             - 'after the load: no warning at "<constrainToAngles>0 / pi</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>0 / pi</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>0, pi</constrainToAngles>"'
+            - 'after the load: unexpected warning doenet-w0222 at "<point name=\"P\">(-3,4)<constrainToAngles>0 / pi</'
 ```
 
 ```yaml case
@@ -1784,15 +1692,6 @@ steps:
       expect:
           renders:
               P: { coords: [-5, 0] }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - "after the load: renders P: coords"
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>-pi, pi/2</constrainToAngles>"'
-            - "after step 1 (drag): renders P: coords"
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>-pi, pi/2</constrainToAngles>"'
 ```
 
 ```yaml case
@@ -1841,28 +1740,9 @@ expectedFailures:
         ref: "#2962, #2989"
         reason: "constrainToAngles and attractToAngles aren't supported, and a point has only two coordinates"
         fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders N: coords"
-            - "after the load: renders M: coords"
-            - "after the load: $P.constraintUsed is"
-            - "after the load: $N.constraintUsed is"
-            - "after the load: $M.constraintUsed is"
             - "after the load: $T is"
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>$a</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles center=\"($a,0)\">0</constrainToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<attractToAngles center=\"($a,0)\">0</attractToAngles>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"T\"'
-            - "after step 1 (typeMath): renders P: coords"
-            - "after step 1 (typeMath): renders N: coords"
-            - "after step 1 (typeMath): $P.constraintUsed is"
-            - "after step 1 (typeMath): $N.constraintUsed is"
-            - "after step 1 (typeMath): $M.constraintUsed is"
             - "after step 1 (typeMath): $T is"
-            - 'after step 1 (typeMath): unexpected error doenet-e0002 at "<constrainToAngles>$a</constrainToAngles>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0002 at "<constrainToAngles center=\"($a,0)\">0</constrainToAngles>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0002 at "<attractToAngles center=\"($a,0)\">0</attractToAngles>"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<point name=\"T\"'
 ```
 
 ### point.attraction: an attraction moves a point only when it is near
@@ -2380,24 +2260,6 @@ steps:
       expect:
           renders:
               A: { coords: [5, 0.4] }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "attractToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - "after the load: renders A: coords"
-            - "after the load: renders B: coords"
-            - "after the load: $A.constraintUsed is"
-            - "after the load: $B.constraintUsed is"
-            - 'after the load: unexpected error doenet-e0002 at "<attractToAngles>0</attractToAngles>"'
-            - 'after the load: unexpected error doenet-e0002 at "<attractToAngles threshold=\"5\">0</attractToAngles>"'
-            - "after step 1 (drag): $A.constraintUsed is"
-            - "after step 1 (drag): $A.y is"
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<attractToAngles>0</attractToAngles>"'
-            - 'after step 1 (drag): unexpected error doenet-e0002 at "<attractToAngles threshold=\"5\">0</attractToAngles>"'
-            - "after step 2 (drag): renders A: coords"
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<attractToAngles>0</attractToAngles>"'
-            - 'after step 2 (drag): unexpected error doenet-e0002 at "<attractToAngles threshold=\"5\">0</attractToAngles>"'
 ```
 
 ## References

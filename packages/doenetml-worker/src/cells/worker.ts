@@ -22,7 +22,7 @@ import type {
     DoenetCoreWorker,
     LoadedVariant,
 } from "../coreWorkerInterface";
-import { CellsSession } from "./session";
+import { CellsSession, theCore } from "./session";
 import type { DisplayFlags } from "../../../doenetml-core/src/cells/bridge/bridge";
 import {
     type CellsEvent,
@@ -31,7 +31,8 @@ import {
     actionEvent,
     experiencedEvent,
     inputEvent,
-    INPUT_ENTRIES,
+    inputEntry,
+    boxValue,
 } from "../../../doenetml-core/src/cells/bridge/events";
 import type {
     CallResult,
@@ -178,6 +179,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             this._saveEvents = flags.allowSaveEvents !== false;
             this._solutionDisplayMode = displayFlags(flags).solutionDisplayMode;
             this._localState = flags.allowLocalState === true;
+            // A state is read by the core's release (`Core.release_id`):
+            // the wasm is instantiated first, as no load may have yet.
+            await theCore();
             // As the JavaScript viewer: the state kept locally first, then
             // the host's, which `allowLoadState` false refuses to load. A
             // local state that does not read is ignored, unannounced.
@@ -392,8 +396,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             // An input's value, read before an entry and after it: the
             // current core records an entry that changed it (`answered`,
             // `selected`).
-            const entry =
-                INPUT_ENTRIES[`${action.component}.${action.actionName}`];
+            const entry = this._cells.bridge
+                ? inputEntry(this._cells.bridge, action)
+                : undefined;
             const read = (prop?: string) => {
                 if (!prop) return undefined;
                 try {
@@ -405,11 +410,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                     return undefined;
                 }
             };
-            const before = entry ? read(entry.prop) : undefined;
+            const value = () =>
+                entry?.box && this._cells.bridge
+                    ? boxValue(this._cells.bridge, action.componentIdx)
+                    : read(entry?.prop);
+            const before = entry ? value() : undefined;
             const { response, result } = this._cells.dispatch(action, current);
             if (entry && current() && this._cells.bridge) {
                 const event = inputEvent(this._cells.bridge, action, before, {
-                    value: read(entry.prop),
+                    value: value(),
                     text: read(entry.textProp),
                 });
                 if (event) this._recordEvent(event);

@@ -84,6 +84,7 @@ impl View {
                 data: ErrorData {
                     id,
                     position: None,
+                    node: dast_node_of(doc, c),
                     diagnostic: found.map(|i| i as u32),
                 },
             }
@@ -132,6 +133,7 @@ impl View {
                 data: ElementData {
                     id,
                     html_id: self.html_id_of.get(c.index()).cloned().flatten(),
+                    node: dast_node_of(doc, c),
                     props,
                     writable: Vec::new(),
                 },
@@ -251,6 +253,7 @@ impl View {
         let key = format!("rebuild:{}:{}:{}", d.code, node_text(d.node), d.message);
         let message = d.message.clone();
         let error_type = (d.kind == DiagnosticKind::Warning).then_some(ErrorType::Warning);
+        let node = d.node.map(|n| n.index() as u32);
         let id = self.id_for_key(key);
         self.note_before(id);
         self.sent.insert(
@@ -263,6 +266,7 @@ impl View {
                 data: ErrorData {
                     id,
                     position: None,
+                    node,
                     diagnostic: None,
                 },
             },
@@ -299,6 +303,7 @@ impl View {
                 d.message
             );
             let message = d.message.clone();
+            let node = d.node.map(|n| n.index() as u32);
             let id = self.id_for_key(key);
             // A rebuild may number the diagnostics anew: the box is sent
             // again when the one it shows moved.
@@ -319,6 +324,7 @@ impl View {
                         data: ErrorData {
                             id,
                             position: None,
+                            node,
                             diagnostic,
                         },
                     },
@@ -674,6 +680,13 @@ pub(super) fn labels_nothing(doc: &Document, owner: CompIdx) -> bool {
                 | "tabular"
                 | "row"
         )
+}
+
+/// The DAST node `c` was built from, as a diagnostic numbers it; None for
+/// one built from no node of its own.
+fn dast_node_of(doc: &Document, c: CompIdx) -> Option<u32> {
+    let node = doc.components.dast_node[c.index()];
+    (node != crate::dast::NodeId::NONE).then(|| node.index() as u32)
 }
 
 /// Trim the white space at the start of `out[start..]` and at its end,

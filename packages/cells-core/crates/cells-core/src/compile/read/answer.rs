@@ -4,6 +4,16 @@
 
 use crate::compile::*;
 
+/// What tells apart the values an answer records (ADR 0098): the element
+/// a reference names, in its template, and the prop it reads; or, for a
+/// reference through an index, its path as [`Reader::value_key`] writes
+/// it (#3679).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::compile) enum ValueKey {
+    Static(TemplateId, ElemId, Option<RefProp>),
+    Path(String),
+}
+
 /// The `type` of an `<answer>`: what it compares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::compile) enum AnswerType {
@@ -628,6 +638,82 @@ impl SourceReader<'_> {
                 boolean: None,
             }),
         }
+    }
+
+    /// What tells apart the values an answer records (ADR 0098): the
+    /// element reference `p` names and the prop it reads, or, through an
+    /// index, its path (#3679). None for a reference that names nothing,
+    /// or a value that is a list, which no math holds.
+    pub(in crate::compile) fn value_key(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ValueKey> {
+        match self.ref_value_kind(ar, t, p)? {
+            ValueKind::Number
+            | ValueKind::Math
+            | ValueKind::Point
+            | ValueKind::Boolean
+            | ValueKind::Text => {}
+            ValueKind::List => return None,
+        }
+        if let Some((at, x, prop)) = self.value_target(ar, t, p) {
+            return Some(ValueKey::Static(at, x, prop));
+        }
+        self.path_key(ar, t, p, 0).map(ValueKey::Path)
+    }
+
+    /// The path reference `p`, planned from template `t`, takes, as text
+    /// that is the same for two references reaching the same component by
+    /// the same path however written (ANSWERS-2.1, #3679): an index that
+    /// reads a cell is the element it reads, `$mis[$holder.hk]` the same
+    /// as `$mis[$hk]`; an index of several terms is its terms.
+    fn path_key(&self, ar: &Arenas, t: TemplateId, p: RefId, depth: u32) -> Option<String> {
+        use std::fmt::Write;
+        let plan = &ar.refs[p.index()];
+        if depth > 8 || plan.names_nothing() {
+            return None;
+        }
+        let index = |ix: &IndexPlan| -> Option<String> {
+            let mut s = String::new();
+            for term in &ix.terms {
+                match term {
+                    IndexTerm::Const(k) => write!(s, "{k};").ok()?,
+                    IndexTerm::Iter(h) => write!(s, "i{h};").ok()?,
+                    IndexTerm::Cell(q) => {
+                        let q_plan = &ar.refs[q.index()];
+                        match self.static_target(ar, t, *q) {
+                            Some((qt, x)) => write!(
+                                s,
+                                "c{}.{}.{:?};",
+                                qt.index(),
+                                x.index(),
+                                q_plan.prop
+                            )
+                            .ok()?,
+                            None => write!(s, "({});", self.path_key(ar, t, *q, depth + 1)?).ok()?,
+                        }
+                    }
+                }
+            }
+            Some(s)
+        };
+        let mut s = format!("t{}", self.template_up(t, plan.hops).index());
+        for step in &plan.steps {
+            match step {
+                Step::Elem(e) => write!(s, "/e{}", e.index()).ok()?,
+                Step::Iter(ix) => write!(s, "/[{}]", index(ix)?).ok()?,
+                Step::Item(c, ix) => write!(s, "/{c:?}[{}]", index(ix)?).ok()?,
+                Step::Iface(c, names) => write!(s, "/{c:?}{names:?}").ok()?,
+                Step::Nothing => return None,
+            }
+        }
+        write!(s, "/{:?}", plan.prop).ok()?;
+        for entry in &plan.entries {
+            write!(s, "/w{}[{}]", entry.width, index(&entry.index)?).ok()?;
+        }
+        Some(s)
     }
 
     /// The value reference `p` reads, as an answer records it (ADR 0098):

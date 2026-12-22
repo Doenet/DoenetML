@@ -159,7 +159,7 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
 
     knownFailure(
         "#2927",
-        "a label in a paragraph is sent as its children, with no label element of its own (#4019)",
+        "an image's click target has no aria-details for its description",
         "number, label, image, and a reference to a text",
         () => {
             cy.window().then(async (win) => {

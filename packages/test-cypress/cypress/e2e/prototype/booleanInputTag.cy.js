@@ -87,16 +87,12 @@ describe(
             cy.get("#v2").should("have.text", "true");
         });
 
-        knownFailure(
-            "#3348",
-            "the cells core's label has no hide prop, so hiding it does nothing",
-            "boolean input with math in label",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("boolean input with math in label", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p><booleanInput name="atb" ><label name="label1">It is <m>\\int_a^b f(x)\\,dx</m></label></booleanInput></p>
     <p><booleanInput name="bi" asToggleButton="$atb"><label name="label2">Hello <math>a/b</math></label></booleanInput></p>
 
@@ -105,67 +101,66 @@ describe(
     <p><updateValue target="$label1.hide" newValue="!$label1.hide" type="boolean" name="toggleLabels"><label>Toggle labels</label></updateValue>
     <updateValue triggerWith="$toggleLabels" target="$label2.hide" newValue="!$label2.hide" type="boolean" /></p>
     `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.log("Test values displayed in browser");
-
-                cy.get("#atb_input").should("not.be.checked");
-                cy.get("#bi_input").should("not.be.checked");
-                cy.get("#v").should("have.text", "false");
-                cy.get("#atb").should(
-                    "contain.text",
-                    `It is ${toMathJaxString(`∫baf⁡(x) dx`, { noInvisibleTimes: true })}`,
+                    },
+                    "*",
                 );
-                cy.get("#bi").should(
-                    "contain.text",
-                    `Hello ${toMathJaxString(`ab`, { noInvisibleTimes: true })}`,
-                );
+            });
 
-                cy.log("set as toggle button");
-                cy.get("#atb" + " .checkmark").click();
+            cy.log("Test values displayed in browser");
 
-                cy.log("Test values displayed in browser");
-                cy.get("#v").should("have.text", "true");
-                cy.get("#atb_input").should("be.checked");
-                // TODO: how to check the renderer if ToggleButton is selected
-                //cy.get(('#bi_input')).should('be.checked');
-                cy.get("#atb").should(
-                    "contain.text",
-                    `It is ${toMathJaxString(`∫baf⁡(x) dx`, { noInvisibleTimes: true })}`,
-                );
-                cy.get("#bi").should(
-                    "contain.text",
-                    `Hello ${toMathJaxString(`ab`, { noInvisibleTimes: true })}`,
-                );
+            cy.get("#atb_input").should("not.be.checked");
+            cy.get("#bi_input").should("not.be.checked");
+            cy.get("#v").should("have.text", "false");
+            cy.get("#atb").should(
+                "contain.text",
+                `It is ${toMathJaxString(`∫baf⁡(x) dx`, { noInvisibleTimes: true })}`,
+            );
+            cy.get("#bi").should(
+                "contain.text",
+                `Hello ${toMathJaxString(`ab`, { noInvisibleTimes: true })}`,
+            );
 
-                cy.log("hide labels");
-                cy.get("#toggleLabels").click();
+            cy.log("set as toggle button");
+            cy.get("#atb" + " .checkmark").click();
 
-                cy.get("#atb").should(
-                    "not.contain.text",
-                    `It is ${toMathJaxString(`∫baf⁡(x) dx`, { noInvisibleTimes: true })}`,
-                );
-                cy.get("#bi").should(
-                    "not.contain.text",
-                    `Hello ${toMathJaxString(`ab`, { noInvisibleTimes: true })}`,
-                );
+            cy.log("Test values displayed in browser");
+            cy.get("#v").should("have.text", "true");
+            cy.get("#atb_input").should("be.checked");
+            // TODO: how to check the renderer if ToggleButton is selected
+            //cy.get(('#bi_input')).should('be.checked');
+            cy.get("#atb").should(
+                "contain.text",
+                `It is ${toMathJaxString(`∫baf⁡(x) dx`, { noInvisibleTimes: true })}`,
+            );
+            cy.get("#bi").should(
+                "contain.text",
+                `Hello ${toMathJaxString(`ab`, { noInvisibleTimes: true })}`,
+            );
 
-                cy.log("show labels again");
-                cy.get("#toggleLabels").click();
+            cy.log("hide labels");
+            cy.get("#toggleLabels").click();
 
-                cy.get("#atb").should(
-                    "contain.text",
-                    `It is ${toMathJaxString(`∫baf⁡(x) dx`, { noInvisibleTimes: true })}`,
-                );
-                cy.get("#bi").should(
-                    "contain.text",
-                    `Hello ${toMathJaxString(`ab`, { noInvisibleTimes: true })}`,
-                );
-            },
-        );
+            cy.get("#atb").should(
+                "not.contain.text",
+                `It is ${toMathJaxString(`∫baf⁡(x) dx`, { noInvisibleTimes: true })}`,
+            );
+            cy.get("#bi").should(
+                "not.contain.text",
+                `Hello ${toMathJaxString(`ab`, { noInvisibleTimes: true })}`,
+            );
+
+            cy.log("show labels again");
+            cy.get("#toggleLabels").click();
+
+            cy.get("#atb").should(
+                "contain.text",
+                `It is ${toMathJaxString(`∫baf⁡(x) dx`, { noInvisibleTimes: true })}`,
+            );
+            cy.get("#bi").should(
+                "contain.text",
+                `Hello ${toMathJaxString(`ab`, { noInvisibleTimes: true })}`,
+            );
+        });
 
         it("boolean input with labelIsName", () => {
             cy.window().then(async (win) => {
