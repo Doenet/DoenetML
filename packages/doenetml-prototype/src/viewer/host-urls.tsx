@@ -3,7 +3,8 @@
  * takes them: `doenetViewerUrl`, where a link to another activity goes
  * (`getURLFromRef` in `packages/doenetml/src/Viewer/renderers/ref.tsx`),
  * and `doenetImagesUrl`, where an image from Doenet's media library is
- * (`getUrlForImage` in its `image.tsx`).
+ * (`getUrlForImage` in its `image.tsx`); and `requestScrollTo`, with
+ * which a link within the document scrolls a host's pane.
  */
 import React from "react";
 
@@ -12,7 +13,14 @@ export const DEFAULT_DOENET_VIEWER_URL = "https://doenet.org/activityViewer";
 /** `DoenetViewer`'s default. */
 export const DEFAULT_DOENET_IMAGES_URL = "https://doenet.org/api/media";
 
-export type HostUrls = { doenetViewerUrl: string; doenetImagesUrl: string };
+export type HostUrls = {
+    doenetViewerUrl: string;
+    doenetImagesUrl: string;
+    /** Scrolls the document's pane to an offset, for a host that scrolls
+     * it itself (`DoenetViewer`'s `requestScrollTo`); none, the browser
+     * scrolls. */
+    requestScrollTo?: (offset: number) => void;
+};
 
 const HostUrlsContext = React.createContext<HostUrls>({
     doenetViewerUrl: DEFAULT_DOENET_VIEWER_URL,

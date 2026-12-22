@@ -147,6 +147,9 @@ export type DoenetMLProps = {
     /** Where an image's `doenet:<id>` source is, as in `DoenetViewer`:
      * `https://doenet.org/api/media` by default. */
     doenetImagesUrl?: string;
+    /** Asked to scroll the document's pane to an offset when a link
+     * within the document is followed, as in `DoenetViewer`. */
+    requestScrollTo?: (offset: number) => void;
     /** Put before the HTML id of each element the document draws, as in
      * `DoenetViewer`, so documents on one page can share names. */
     prefixForIds?: string;
@@ -156,7 +159,6 @@ export type DoenetMLProps = {
     showAnswerResponseButton?: boolean;
     answerResponseCounts?: Record<string, number>;
     fetchExternalDoenetML?: (arg: string) => Promise<string>;
-    requestScrollTo?: (offset: number) => void;
     onSourcePositionClick?: (position: SourcePosition) => void;
     scrollToSourceOffset?: number | null;
 };
@@ -218,6 +220,7 @@ export function DoenetMLWithStore({
     doenetViewerUrl = DEFAULT_DOENET_VIEWER_URL,
     prefixForIds = "",
     doenetImagesUrl = DEFAULT_DOENET_IMAGES_URL,
+    requestScrollTo,
     resolvedUiLocaleCallback,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
@@ -225,8 +228,8 @@ export function DoenetMLWithStore({
     const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
     const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
     const hostUrls = React.useMemo(
-        () => ({ doenetViewerUrl, doenetImagesUrl }),
-        [doenetViewerUrl, doenetImagesUrl],
+        () => ({ doenetViewerUrl, doenetImagesUrl, requestScrollTo }),
+        [doenetViewerUrl, doenetImagesUrl, requestScrollTo],
     );
 
     return (

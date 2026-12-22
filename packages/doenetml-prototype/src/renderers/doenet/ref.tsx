@@ -41,11 +41,21 @@ export function useElementHtmlId(id: number | null | undefined) {
 }
 
 /** Scroll the element `target` names into view, without changing the
- * page's address, which a host may own; false when there is none. */
-function scrollTo(target: string): boolean {
+ * page's address, which a host may own; false when there is none. A host
+ * that scrolls for the document (`requestScrollTo`, as the editor's
+ * viewer pane, or a page around an iframe) is asked to, with the
+ * element's offset, as `DoenetViewer`'s ref does. */
+function scrollTo(
+    target: string,
+    requestScrollTo?: (offset: number) => void,
+): boolean {
     const element = document.getElementById(target);
     if (!element) return false;
-    element.scrollIntoView({ block: "start" });
+    if (requestScrollTo) {
+        requestScrollTo(element.offsetTop);
+    } else {
+        element.scrollIntoView({ block: "start" });
+    }
     return true;
 }
 
@@ -68,7 +78,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
         activityUrlPostfix,
     } = node.data.props;
     const target = useElementHtmlId(targetId);
-    const { doenetViewerUrl } = useHostUrls();
+    const { doenetViewerUrl, requestScrollTo } = useHostUrls();
     // Another activity's link goes to the host's viewer, in a new tab, as
     // in `DoenetViewer`.
     const url = activityId
@@ -83,7 +93,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
                     id={`${htmlId}_button`}
                     onClick={() => {
                         if (target != null) {
-                            scrollTo(target);
+                            scrollTo(target, requestScrollTo);
                         } else if (url) {
                             window.open(url, "_blank");
                         }
@@ -101,7 +111,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
                 id={htmlId}
                 href={`#${target}`}
                 onClick={(e) => {
-                    if (scrollTo(target)) e.preventDefault();
+                    if (scrollTo(target, requestScrollTo)) e.preventDefault();
                 }}
             >
                 {children}
