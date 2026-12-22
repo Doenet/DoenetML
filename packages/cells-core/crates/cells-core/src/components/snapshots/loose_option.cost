@@ -1,0 +1,3 @@
+a select of options copied from a setup picks one of them: cells 7 · essential 0 · constant 7 · instrs 0 · components 9
+a copied option keeps its selectWeight: cells 7 · essential 0 · constant 7 · instrs 0 · components 7
+an option copy that names no option is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3

@@ -102,6 +102,7 @@ impl<'a> Planning<'a> {
         let boolean_answer = !text_answer && self.rd.answer_is_boolean(t, e, el);
         let mut inputs = Vec::new();
         let mut awards = Vec::new();
+        let mut boxed_awards = false;
         let mut considered = Vec::new();
         // The synthetic children outlining made are planned below.
         for k in self.rd.elem_children(t, e) {
@@ -113,7 +114,16 @@ impl<'a> Planning<'a> {
             }
             match self.rd.owned_row(t, e, k).component_type {
                 ty if ty.response().is_some() => inputs.push(k),
-                ty if ty.plays(Role::Award) => awards.push(k),
+                // An award made with `extend` or `copyWithState` is an
+                // error at it, boxed in its place (ANSWERS-2.2); the
+                // answer plans its other awards.
+                ty if ty.plays(Role::Award) => match self.made_by_reference(node, "answer") {
+                    Some(error) => {
+                        self.box_in_place(t, k, error);
+                        boxed_awards = true;
+                    }
+                    None => awards.push(k),
+                },
                 // The values it records beside its inputs (ADR 0098).
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
                 // The text a text answer compares with (ADR 0067).
@@ -231,8 +241,9 @@ impl<'a> Planning<'a> {
         }
         // A hand-graded answer may have nothing to check: its response is
         // recorded, never credited (ADR 0098).
+        // One whose awards are boxed is the same: the error is at them.
         let nothing = text_nodes.is_empty() && awards.is_empty();
-        if nothing && !own_ignored && !self.rd.hand_graded(el)? {
+        if nothing && !boxed_awards && !own_ignored && !self.rd.hand_graded(el)? {
             return Err(Error::Unsupported(
                 "an <answer> with nothing to check".into(),
             ));
@@ -349,6 +360,22 @@ impl<'a> Planning<'a> {
             }
             (true, None, []) => {
                 made_input = true;
+                // The input takes a list where what it is compared with is
+                // one (ANSWERS-1.8).
+                let contents: Vec<Vec<NodeId>> = std::iter::once(text_nodes.clone())
+                    .chain(
+                        forms
+                            .iter()
+                            .filter(|f| f.when.is_none())
+                            .map(|f| f.nodes.clone()),
+                    )
+                    .collect();
+                if contents
+                    .iter()
+                    .any(|nodes| self.content_is_list(t, scope, nodes))
+                {
+                    self.ar.list_answers.push(el);
+                }
                 let mi = self.plan_implicit_input(t, e)?;
                 Source::alias(Arg::Elem(mi, math_input::Props::PORTS.expr))
             }
@@ -378,7 +405,9 @@ impl<'a> Planning<'a> {
             self.plan_written_responses(t, e, &mut responses);
             self.plan_iteration_responses(t, e);
             self.plan_considered(t, e, &considered, &responses)?;
-            let eq = self.equals_op(&[el])?;
+            let mut compare = self.compare_attrs(&[el])?;
+            compare.unordered |= self.content_unordered(t, scope, &text_nodes);
+            let eq = compare.content_equals();
             let one_input = made_input || inputs.len() == 1;
             let props = self.answer_props(
                 t,
@@ -489,6 +518,35 @@ impl<'a> Planning<'a> {
     /// attempts left are that container's then, else its own
     /// `maxNumAttempts` less its submissions.
     #[allow(clippy::too_many_arguments)]
+    /// The error of an `<award>` or a `<choice>` at `node` made with
+    /// `extend` or `copyWithState`, inside an `<owner>`: it records that
+    /// one's submissions, so only `copy` writes it again (ANSWERS-2.2).
+    /// None for one written or copied.
+    pub(super) fn made_by_reference(&self, node: NodeId, owner: &str) -> Option<Error> {
+        let d = self.rd.dast;
+        let (how, a) = d.attrs(node).find_map(|a| {
+            let name = d.attr_name(a);
+            ["extend", "copyWithState"]
+                .into_iter()
+                .find(|how| name.eq_ignore_ascii_case(how))
+                .map(|how| (how, a))
+        })?;
+        let written: String = d
+            .attr_children(a)
+            .iter()
+            .map(|&m| match d.kind(m) {
+                NodeKind::Macro => format!("${}", d.macro_display(m)),
+                _ => d.str(m).to_string(),
+            })
+            .collect();
+        Some(Error::ExtendAwardOrChoice {
+            tag: d.str(node).to_string(),
+            owner: owner.to_string(),
+            how: how.to_string(),
+            written: written.trim().to_string(),
+        })
+    }
+
     fn answer_props(
         &mut self,
         t: TemplateId,
@@ -681,7 +739,7 @@ impl<'a> Planning<'a> {
             let credit = wiring.hidden(credit);
             Source::computed(OpSpec::Mul, vec![credit, ever])
         };
-        let (num_feedbacks, feedback) = self.answer_feedback(t, e, wiring);
+        let feedbacks = self.answer_feedback(t, e, wiring);
         let own = self
             .parsed
             .record_ref(t, e)
@@ -722,8 +780,9 @@ impl<'a> Planning<'a> {
                     ports.delegateCheckWorkToInput,
                 ],
             ),
-            numFeedbacks: num_feedbacks,
-            feedback,
+            numFeedbacks: feedbacks.count,
+            feedback: feedbacks.first,
+            feedbacks: feedbacks.all,
             showCorrectness: correctness.show,
             colorCorrectness: correctness.color,
             colorCorrectnessWritten: correctness.color_written,
@@ -739,10 +798,13 @@ impl<'a> Planning<'a> {
     }
 
     /// An answer's feedbacks (the structure-pages group): how many its
-    /// awards show, and the first, from the first award showing one, else
-    /// the empty text, as the current core's `feedbacks` joins its awards'.
-    /// It reads only the awards that may show one ([`Self::may_show_feedback`]),
-    /// two ports each, and none past [`MAX_FEEDBACK_AWARDS`] of them: an
+    /// awards show, the first, from the first award showing one, else the
+    /// empty text, and all of them, each award's in the order written,
+    /// joined by spaces (the current core's `feedbacks`, each a feedback,
+    /// #2991). A choice answer's are its choice input's: its submitted
+    /// choice's (`feedback.choice-feedback`, #2993). It reads only the
+    /// awards that may show one ([`Self::may_show_feedback`]), three
+    /// ports each, and none past [`MAX_FEEDBACK_AWARDS`] of them: an
     /// element has fewer than 256 ports (`Port`), and the answer's own
     /// grading takes some for each award too.
     fn answer_feedback(
@@ -750,21 +812,36 @@ impl<'a> Planning<'a> {
         t: TemplateId,
         e: ElemId,
         wiring: &mut ElemWiring,
-    ) -> (Source, Source) {
+    ) -> AnswerFeedback {
         let d = self.rd.dast;
-        let awards: Vec<ElemId> = self
-            .rd
-            .elem_children(t, e)
+        let empty = self.ar.intern_literal(d, "");
+        let none = || AnswerFeedback {
+            count: Source::constant(0.0),
+            first: Source::Leaf(Leaf::GivenText(Some(empty))),
+            all: Source::Leaf(Leaf::GivenText(Some(empty))),
+        };
+        let children = self.rd.elem_children(t, e);
+        if let Some(&ci) = children.iter().find(|&&k| {
+            let ty = self.rd.owned_row(t, e, k).component_type;
+            matches!(ty.response(), Some(ResponseKind::Index(_)))
+                || ty.plays(Role::ImplicitChoiceInput)
+        }) {
+            let at = choice_input::Props::PORTS;
+            return AnswerFeedback {
+                count: Source::alias(Arg::Elem(ci, at.numFeedbacks)),
+                first: Source::Leaf(Leaf::GivenText(Some(empty))),
+                all: Source::alias(Arg::Elem(ci, at.feedbacks)),
+            };
+        }
+        let awards: Vec<ElemId> = children
             .into_iter()
             .filter(|&k| self.rd.owned_row(t, e, k).component_type.plays(Role::Award))
+            // A boxed award (one made with `extend`, ANSWERS-2.2) gives none.
+            .filter(|&k| !self.tables[t.index()].is_box(k))
             .filter(|&k| self.may_show_feedback(t, k))
             .collect();
-        let empty = self.ar.intern_literal(d, "");
         if awards.is_empty() || awards.len() > MAX_FEEDBACK_AWARDS {
-            return (
-                Source::constant(0.0),
-                Source::Leaf(Leaf::GivenText(Some(empty))),
-            );
+            return none();
         }
         let at = award::Props::PORTS;
         // How many each shows: 0 when not awarded, so the first award
@@ -796,15 +873,21 @@ impl<'a> Planning<'a> {
                 .iter()
                 .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedback)))),
         );
-        (
-            Source::own(total),
-            Source::computed(
+        // Each award's feedbacks, empty while it shows none.
+        let each: Vec<Port> = awards
+            .iter()
+            .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedbacks))))
+            .collect();
+        AnswerFeedback {
+            count: Source::own(total),
+            first: Source::computed(
                 OpSpec::Vec(VecOp::Choose {
                     n: byte(awards.len() + 1),
                 }),
                 branches,
             ),
-        )
+            all: Source::computed(crate::program::texts::words_joined(each.len()), each),
+        }
     }
 
     /// Whether award `a` of template `t` may show feedback: whether it, or
@@ -858,41 +941,12 @@ impl<'a> Planning<'a> {
         let codes = literal("feedbackCodes");
         let text = literal("feedbackText");
         let mut texts = Vec::new();
-        if let Some(codes) = &codes {
-            let defined = self.feedback_definitions(t, a);
-            let mut unknown = Vec::new();
-            for written in codes.split(|c: char| c.is_whitespace() || c == ',') {
-                let code = written.trim().to_lowercase();
-                if code.is_empty() {
-                    continue;
-                }
-                match defined.iter().rev().find(|(c, _)| *c == code) {
-                    Some((_, text)) => texts.push(text.clone()),
-                    None => unknown.push(written.trim().to_string()),
-                }
-            }
-            // A code that names no text gives none: a warning at the
-            // attribute (feedback.codes).
-            if !unknown.is_empty()
-                && let Some(&el) = els
-                    .iter()
-                    .find(|&&el| d.attr_peek(el, "feedbackCodes").is_some())
-            {
-                self.ar.warn_at_attr(
-                    el,
-                    "feedbackCodes",
-                    "cells-unknown-feedback-code",
-                    &format!(
-                        "No feedback is defined for the code{} {}: define it with a `<feedbackDefinition>`, or use a built-in code.",
-                        if unknown.len() == 1 { "" } else { "s" },
-                        unknown
-                            .iter()
-                            .map(|c| format!("`{c}`"))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                );
-            }
+        if let Some(codes) = &codes
+            && let Some(&el) = els
+                .iter()
+                .find(|&&el| d.attr_peek(el, "feedbackCodes").is_some())
+        {
+            texts = self.feedback_code_texts(t, a, el, codes);
         }
         texts.extend(text.clone());
         let empty = self.ar.intern_literal(d, "");
@@ -900,11 +954,21 @@ impl<'a> Planning<'a> {
             Some(text) => Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, text)))),
             None => Source::Leaf(Leaf::GivenText(Some(empty))),
         };
-        let Some(first) = texts.first() else {
+        // The host's `showFeedback` false: it gives none, as the current
+        // core hides each feedback (#2993).
+        if !self.host.show_feedback {
             return AwardFeedback {
                 text: text_source,
                 count: Source::constant(0.0),
                 first: Source::Leaf(Leaf::GivenText(Some(empty))),
+                all: Source::Leaf(Leaf::GivenText(Some(empty))),
+            };
+        }
+        let Some(first) = texts.first() else {
+            return AwardFeedback {
+                text: text_source,
+                count: Source::constant(0.0),
+                first: Source::constant(crate::program::MISSING),
                 all: Source::Leaf(Leaf::GivenText(Some(empty))),
             };
         };
@@ -916,7 +980,7 @@ impl<'a> Planning<'a> {
         let pick = wiring.hidden(Source::computed_k(OpSpec::Add, shows, 1.0));
         let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
         // Its first feedback is missing while it shows none.
-        let missing = wiring.hidden(Source::Leaf(Leaf::GivenText(None)));
+        let missing = wiring.hidden(Source::constant(crate::program::MISSING));
         let first = self.ar.intern_literal(d, first);
         let first = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(first))));
         let all = self.ar.intern_literal(d, &texts.join(" "));
@@ -930,6 +994,51 @@ impl<'a> Planning<'a> {
             ),
             all: Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, all]),
         }
+    }
+
+    /// The texts the codes `codes` (written in `feedbackCodes` on node
+    /// `el`) name for element `a` of template `t`, an award or a choice
+    /// (`feedback.codes`): each code matched without regard to case in the
+    /// definitions around `a` ([`Self::feedback_definitions`]), in the
+    /// order written. A code that names no text gives none: a warning at
+    /// the attribute.
+    pub(super) fn feedback_code_texts(
+        &mut self,
+        t: TemplateId,
+        a: ElemId,
+        el: NodeId,
+        codes: &str,
+    ) -> Vec<String> {
+        let defined = self.feedback_definitions(t, a);
+        let mut texts = Vec::new();
+        let mut unknown = Vec::new();
+        for written in codes.split(|c: char| c.is_whitespace() || c == ',') {
+            let code = written.trim().to_lowercase();
+            if code.is_empty() {
+                continue;
+            }
+            match defined.iter().rev().find(|(c, _)| *c == code) {
+                Some((_, text)) => texts.push(text.clone()),
+                None => unknown.push(written.trim().to_string()),
+            }
+        }
+        if !unknown.is_empty() {
+            self.ar.warn_at_attr(
+                el,
+                "feedbackCodes",
+                "cells-unknown-feedback-code",
+                &format!(
+                    "No feedback is defined for the code{} {}: define it with a `<feedbackDefinition>`, or use a built-in code.",
+                    if unknown.len() == 1 { "" } else { "s" },
+                    unknown
+                        .iter()
+                        .map(|c| format!("`{c}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            );
+        }
+        texts
     }
 
     /// The feedback definitions award `a` of template `t` reads, each a
@@ -1918,6 +2027,8 @@ impl<'a> Planning<'a> {
             None => {
                 let id = self.answer_math(t, form.e, answer_el, &form.nodes)?;
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
+                let mut compare = compare;
+                compare.unordered |= self.content_unordered(t, form.e, &form.nodes);
                 wiring.hidden(Source::op(
                     OpSpec::Sym(compare.content_equals()),
                     vec![
@@ -2305,6 +2416,42 @@ impl<'a> Planning<'a> {
     }
 
     /// Plans answer `e`'s implicit input, which outlining made.
+    /// Whether content `nodes`, an answer's or an award's, is a list
+    /// (ANSWERS-1.8): one `<list>`, one reference to a list, or values
+    /// separated by a comma outside brackets.
+    fn content_is_list(&mut self, t: TemplateId, scope: ElemId, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        let kept: Vec<NodeId> = nodes
+            .iter()
+            .copied()
+            .filter(|&n| !self.rd.is_blank(n))
+            .collect();
+        if let [n] = kept[..] {
+            match d.kind(n) {
+                crate::dast::NodeKind::Element => {
+                    return crate::components::ComponentType::from_tag(d.str(n))
+                        .is_some_and(crate::components::values::list::is_list);
+                }
+                crate::dast::NodeKind::Macro => {
+                    return self
+                        .rd
+                        .plan_ref(&mut self.ar, t, scope, n)
+                        .is_ok_and(|p| self.rd.names_a_list(&self.ar, t, p));
+                }
+                _ => {}
+            }
+        }
+        let mut text = String::new();
+        for &n in &kept {
+            match d.kind(n) {
+                crate::dast::NodeKind::Text => text.push_str(d.str(n)),
+                // A reference or an element is one value here.
+                _ => text.push_str(" x "),
+            }
+        }
+        crate::components::one_value::comma_outside_brackets(&text)
+    }
+
     fn plan_implicit_input(&mut self, t: TemplateId, e: ElemId) -> Result<ElemId> {
         let mi = self
             .rd
@@ -2471,11 +2618,6 @@ impl<'a> Planning<'a> {
             }
         }
     }
-
-    /// The equality an answer or award compares with.
-    fn equals_op(&self, els: &[NodeId]) -> Result<SymKind> {
-        Ok(self.compare_attrs(els)?.content_equals())
-    }
 }
 
 /// The number literal math text with no reference evaluates to (`1/6`),
@@ -2501,6 +2643,16 @@ pub(in crate::compile) fn clamp_credit(wiring: &mut ElemWiring, credit: Source) 
 }
 
 /// An award's feedback props, as `Planning::award_feedback` plans them.
+/// An answer's feedbacks ([`Planning::answer_feedback`]).
+struct AnswerFeedback {
+    /// How many it shows.
+    count: Source,
+    /// The first, else the empty text.
+    first: Source,
+    /// All of them, joined by spaces.
+    all: Source,
+}
+
 struct AwardFeedback {
     /// Its `feedbackText`, as written.
     text: Source,

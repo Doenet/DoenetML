@@ -9,10 +9,12 @@ use crate::dast::NodeId;
 use crate::document::{Child, CompIdx, Document};
 
 use super::elements::Props;
-use super::read::{Reader, children_of_type, flag, hidden_by_hide, is_tag, list_cells, prop_cell};
+use super::read::{
+    Reader, children_of_type, flag, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
+};
 use super::values::{is_display_math, js_number};
 
-/// What a button is sent: its click, its label.
+/// What a button is sent: its click, its label, its style.
 pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
     let label = label(r, c);
     props([
@@ -20,6 +22,8 @@ pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props
         ("label", label.into()),
         ("labelHasLatex", false.into()),
         ("disabled", r.bool(c, "disabled").into()),
+        // The style DoenetViewer fills it with (its `highContrastColor`).
+        ("selectedStyle", Value::Object(super::graph::style_of(r, c))),
     ])
 }
 
@@ -346,7 +350,7 @@ fn record_all(r: &mut Reader<'_>, c: CompIdx) {
 
 fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
-    if let Some(last) = children_of_type(doc, c, "label").last().copied() {
+    if let Some(last) = kept_child(doc, c, "label") {
         return if hidden_by_hide(r, last) {
             String::new()
         } else {
@@ -475,8 +479,8 @@ fn input_short_description(doc: &Document, c: CompIdx) -> String {
         && let Some(parent) = doc.parent(c)
         && is_tag(doc, parent, "answer")
     {
-        return match children_of_type(doc, parent, "shortDescription").last() {
-            Some(&k) => doc.rendered_text(k),
+        return match kept_child(doc, parent, "shortDescription") {
+            Some(k) => doc.rendered_text(k),
             None => doc
                 .attr_text(parent, "shortDescription")
                 .unwrap_or_default(),

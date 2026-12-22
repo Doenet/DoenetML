@@ -1292,65 +1292,57 @@ describe(
             },
         );
 
-        knownFailure(
-            "#3960",
-            "a feedback has no html id",
-            "feedback, solution, hint",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-    <problem name="prob1">
-        <answer name="ans"><label>What is 2+2?</label>4</answer>
-        <feedback name="feedback1" condition="$ans = 4">Good job!</feedback>
-        <hint>Think about pairs.</hint>
-        <solution>The solution is 4 because 2 plus 2 equals 4.</solution>
-    </problem>
+        it("feedback, solution, hint", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+<problem name="prob1">
+    <answer name="ans"><label>What is 2+2?</label>4</answer>
+    <feedback name="feedback1" condition="$ans = 4">Good job!</feedback>
+    <hint>Think about pairs.</hint>
+    <solution>The solution is 4 because 2 plus 2 equals 4.</solution>
+</problem>
 
-    <problem name="prob2">
-        <answer name="ans2"><label>What is 3+3?</label>6</answer>
+<problem name="prob2">
+    <answer name="ans2"><label>What is 3+3?</label>6</answer>
 
-        <hint name="hint2">
-            <title>Clever hint</title>
-            <p>Remember your addition.</p>
-        </hint>
+    <hint name="hint2">
+        <title>Clever hint</title>
+        <p>Remember your addition.</p>
+    </hint>
 
-        <solution name="solution2">
-            <p>The solution is 6 because 3 plus 3 equals 6.</p>
-        </solution>
+    <solution name="solution2">
+        <p>The solution is 6 because 3 plus 3 equals 6.</p>
+    </solution>
 
-    </problem>
+</problem>
   `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#prob1").should("be.visible");
-
-                cy.get("#ans textarea").type("4{enter}", { force: true });
-
-                cy.get("#feedback1").should("contain.text", "Good job!");
-
-                cy.get("#hint2").click();
-                cy.get("#hint2").should(
-                    "contain.text",
-                    "Remember your addition.",
+                    },
+                    "*",
                 );
+            });
 
-                cy.get("#solution2").click();
-                cy.get("#solution2").should(
-                    "contain.text",
-                    "The solution is 6 because 3 plus 3 equals 6.",
-                );
+            cy.get("#prob1").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    // onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#ans textarea").type("4{enter}", { force: true });
+
+            cy.get("#feedback1").should("contain.text", "Good job!");
+
+            cy.get("#hint2").click();
+            cy.get("#hint2").should("contain.text", "Remember your addition.");
+
+            cy.get("#solution2").click();
+            cy.get("#solution2").should(
+                "contain.text",
+                "The solution is 6 because 3 plus 3 equals 6.",
+            );
+
+            cy.checkAccessibility([".doenet-document"], {
+                // onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("sideBySide", () => {
             cy.window().then(async (win) => {
@@ -1468,16 +1460,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2927",
-            "axe finds a serious violation on the prototype",
-            "buttons",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("buttons", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <math name="x">0</math>
 
     <p name="p">
@@ -1489,18 +1477,17 @@ describe(
         <updateValue target="$x" newValue="$x+1" styleNumber="6"><label>Increment x</label></updateValue>
     </p>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p").should("be.visible");
+            cy.get("#p").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("text color contrast", () => {
             cy.window().then(async (win) => {

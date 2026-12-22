@@ -301,6 +301,10 @@ pub enum Sep {
     /// Nothing: the texts written one after the other, as a text answer's
     /// content of text and references is (ADR 0067).
     Empty,
+    /// A space between the texts that are not empty, those that are (or
+    /// hold no text) left out: an answer's `feedbacks`, its awards' and
+    /// choices' feedbacks, of which those not given are empty (#2993).
+    Words,
 }
 
 impl Sep {
@@ -310,8 +314,20 @@ impl Sep {
             Sep::Dot => ".",
             Sep::Space => " ",
             Sep::Empty => "",
+            Sep::Words => " ",
         }
     }
+}
+
+/// The texts of `n` inputs (at most 64) joined by spaces, those that are
+/// empty left out ([`Sep::Words`]): an answer's or a choice input's
+/// feedbacks (#2993).
+pub(crate) fn words_joined(n: usize) -> super::OpSpec {
+    super::OpSpec::Sym(super::SymKind::JoinWith {
+        n: u8::try_from(n).expect("a join reads at most 64 inputs"),
+        kinds: 0,
+        sep: Sep::Words,
+    })
 }
 
 /// The letters of `n` from 1 (`a` 1, `z` 26, `aa` 27), as the current

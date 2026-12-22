@@ -243,7 +243,8 @@ describe("element ids", () => {
         ]) {
             expect(container.querySelector(`#${id}`)?.tagName).toBe(tag);
         }
-        expect(container.querySelector("#b")?.tagName).toBe("SPAN");
+        // DoenetViewer's inline-block wrapper.
+        expect(container.querySelector("#b")?.tagName).toBe("DIV");
         await act(() => root.unmount());
     });
 });

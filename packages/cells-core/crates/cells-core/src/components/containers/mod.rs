@@ -237,6 +237,13 @@ containers! {
         }
     };
 
+    /// `<option>` outside a `<select>`: an unrendered container, what an
+    /// `<option copy>` in a select copies (COPIES-1.1, #3900).
+    loose_option: ["option"] {
+        renders: Never,
+        scored: Skip,
+    };
+
     /// `<setup>`: an unrendered container.
     setup: ["setup"] with [style_holder] {
         renders: Never,
@@ -274,6 +281,9 @@ pub(crate) mod group {
 #[cfg(all(test, feature = "testing"))]
 #[path = "group.spec.rs"]
 mod group_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "loose_option.spec.rs"]
+mod loose_option_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "setup.spec.rs"]
 mod setup_spec;
@@ -384,6 +394,9 @@ containers! {
     /// graph's curves appear.
     legend: ["legend"] {
         renders: InGraph,
+        // A `<label>` per curve: of what describes it, only its title and
+        // short description are read once (REFERENCES-1.7).
+        read_once { Title, ShortDescription, Caption }
     };
 }
 

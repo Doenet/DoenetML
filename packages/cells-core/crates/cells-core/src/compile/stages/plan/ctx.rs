@@ -483,6 +483,13 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Arg::Ref(self.with_prop(p, prop)?, Sel::Whole))
     }
 
+    /// The plan the component reference `p` stands in as (ADR 0076 §5):
+    /// a group of one's element, or a reactive choice's chosen one-element
+    /// case. None for any other reference.
+    pub(crate) fn stand_in(&mut self, p: RefId) -> Option<RefId> {
+        self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
+    }
+
     /// The component type of the element a reference names, when it
     /// names one in this template (`$l`, not `$l.x` or `$r[2]`), as
     /// outlining settled it (a `<math>` may be a point).
@@ -1087,6 +1094,23 @@ impl<'a> PlanCtx<'_, 'a> {
         found.map(str::to_string)
     }
 
+    /// The reference the element extends, as written, when it is an
+    /// `extend` written in the source.
+    pub(crate) fn extend_shown(&self) -> Option<String> {
+        let p = self.elem().extend?;
+        (self.node() != NodeId::NONE && self.elem().copy == crate::dast::CopyKind::Extend)
+            .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
+    }
+
+    /// Whether the element writes an element of tag `tag` among its own
+    /// children.
+    pub(crate) fn writes_child(&self, tag: &str) -> bool {
+        let d = self.p.rd.dast;
+        self.content_nodes()
+            .into_iter()
+            .any(|n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == tag)
+    }
+
     pub(crate) fn type_mix(&mut self, at: Option<RefId>, message: &str) -> Source {
         // A reference the compile made itself (an element child's) is
         // warned at the element.
@@ -1262,6 +1286,8 @@ impl<'a> PlanCtx<'_, 'a> {
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
+            // A boxed child plays nothing: its error is its own.
+            .filter(|&x| !self.p.tables[self.t.index()].is_box(x))
             .filter(|&x| {
                 self.p
                     .rd
@@ -1535,6 +1561,29 @@ impl Inner {
 /// What a section reads of the tree around it (ADR 0058): an ancestor's
 /// prop, and its `<title>` child's text.
 impl PlanCtx<'_, '_> {
+    /// The element's feedbacks (a `<choice>`'s, #2993): the texts the
+    /// codes `codes` of its `feedbackCodes` name in the
+    /// `<feedbackDefinition>`s around it (`feedback.codes`), in the order
+    /// written, one that names none giving none, with a warning; then its
+    /// `feedbackText`, `text`. None while the host's `showFeedback` flag
+    /// is false.
+    pub(crate) fn feedback_texts(
+        &mut self,
+        codes: Option<&str>,
+        text: Option<&str>,
+    ) -> Vec<String> {
+        if !self.p.host.show_feedback {
+            return Vec::new();
+        }
+        let node = self.node();
+        let mut texts = match codes {
+            Some(codes) => self.p.feedback_code_texts(self.t, self.e, node, codes),
+            None => Vec::new(),
+        };
+        texts.extend(text.map(str::to_string));
+        texts
+    }
+
     /// Prop `name` of the nearest ancestor of the element whose type
     /// `which` accepts, as a reference up the tree read where the element
     /// sits (ADR 0050: a dependency in the tree), through the repeats and
@@ -1629,30 +1678,54 @@ impl PlanCtx<'_, '_> {
         None
     }
 
-    /// The element's last child of type `ty` (a section's `<title>`, the
-    /// one the current core reads), whose ports its planner reads.
-    pub(crate) fn last_child(&self, ty: ComponentType) -> Option<Inner> {
+    /// The element's child of type `ty` it uses (a section's `<title>`):
+    /// of several, the one not superseded (REFERENCES-1.7), whose ports
+    /// its planner reads.
+    pub(crate) fn kept_child(&self, ty: ComponentType) -> Option<Inner> {
+        self.kept_child_elem(ty).map(Inner)
+    }
+
+    /// Whether it supersedes a child of type `ty` (REFERENCES-1.7): writes
+    /// more than one of a child it uses only one of.
+    pub(crate) fn supersedes(&self, ty: ComponentType) -> bool {
         self.p
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
-            .rfind(|&x| self.p.rd.owned_row(self.t, self.e, x).component_type == ty)
-            .map(Inner)
+            .any(|x| {
+                self.p.rd.superseded(self.t, x)
+                    && self.p.rd.owned_row(self.t, self.e, x).component_type == ty
+            })
     }
 
-    /// The text of the element's last child of type `ty` (a section's
-    /// `<title>`, the one the current core reads): `Some(Some(text))` when
-    /// it holds literal text alone, `Some(None)` when it holds anything
-    /// else, None when the element has no such child. A clone (a child of
-    /// a container copy) holds its original's.
-    pub(crate) fn last_child_text(&self, ty: ComponentType) -> Option<Option<String>> {
-        let d = self.p.rd.dast;
-        let x = self
-            .p
+    /// Whether `p`, a plan naming one of its element children (a
+    /// [`ListPiece::Element`]), names one it supersedes (REFERENCES-1.7).
+    pub(crate) fn superseded_ref(&self, p: RefId) -> bool {
+        self.p
+            .rd
+            .plan_elem_target(&self.p.ar, self.t, p)
+            .is_some_and(|x| self.p.rd.superseded(self.t, x))
+    }
+
+    fn kept_child_elem(&self, ty: ComponentType) -> Option<ElemId> {
+        self.p
             .rd
             .elem_children(self.t, self.e)
             .into_iter()
-            .rfind(|&x| self.p.rd.owned_row(self.t, self.e, x).component_type == ty)?;
+            .find(|&x| {
+                !self.p.rd.superseded(self.t, x)
+                    && self.p.rd.owned_row(self.t, self.e, x).component_type == ty
+            })
+    }
+
+    /// The text of the element's child of type `ty` it uses
+    /// ([`Self::kept_child`]): `Some(Some(text))` when
+    /// it holds literal text alone, `Some(None)` when it holds anything
+    /// else, None when the element has no such child. A clone (a child of
+    /// a container copy) holds its original's.
+    pub(crate) fn kept_child_text(&self, ty: ComponentType) -> Option<Option<String>> {
+        let d = self.p.rd.dast;
+        let x = self.kept_child_elem(ty)?;
         let mut row = self.p.rd.owned_row(self.t, self.e, x);
         while row.node == NodeId::NONE {
             let original = row.extend.and_then(|p| match &self.p.ar.refs[p.index()] {

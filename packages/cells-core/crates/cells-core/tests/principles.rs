@@ -1144,6 +1144,26 @@ fn lists_2_8_an_extend_of_a_type_in_another_case_warns_once() {
     assert_eq!(warnings, 1, "{:?}", doc.diagnostics());
 }
 
+/// NAMES-2.1: an attribute resolves as if it were written in a child of its
+/// tag, so a child of the tag with the name comes first; on a copy, only
+/// the children written inside it, not its clones.
+#[test]
+fn names_2_1_an_attribute_sees_its_tags_children_first() {
+    let doc = load(
+        r#"<p name="q" hide="$h"><boolean name="h">true</boolean></p><boolean name="h">false</boolean>
+           <boolean name="g">false</boolean><p name="orig">hi</p>
+           <p name="c" copy="$orig" hide="$g"><boolean name="g">true</boolean></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-w0105"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.value("q", "hide"), Some(1.0));
+    assert_eq!(doc.value("c", "hide"), Some(1.0));
+}
+
 /// NAMES-1.2: from outside, a name inside a component of the same name is
 /// behind it; inside, the same-named child comes first.
 #[test]
@@ -1227,5 +1247,52 @@ fn references_1_9_an_extend_of_an_answer_is_the_same_answer() {
             r#"{a}<answer extend="$a"><award><when>$mi = y</when></award></answer>"#
         )),
         ["doenet-e0084"]
+    );
+}
+
+/// CHOICES-1.5: over a repeat whose iterations hold several components,
+/// the item is a record: a name after it (`$d.P`) names that component of
+/// its iteration, from any depth in the body and through a group holding
+/// the repeat, and follows a length the reader enters. Read whole it is
+/// refused, not shown empty.
+#[test]
+fn choices_1_5_a_name_after_a_record_item_names_its_component() {
+    let doc = load(
+        r#"<repeat name="data" for="1 2" valueName="k"><point name="P">($k, 0)</point><text name="L">P$k</text></repeat>
+           <p name="a"><repeat for="$data" valueName="d">$d.P.x</repeat></p>
+           <p name="b"><repeat for="$data" valueName="d"><repeat for="5 6" valueName="z">[$d.L $z]</repeat></repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "1, 2");
+    assert_eq!(text(&doc, "b"), "[P1 5], [P1 6], [P2 5], [P2 6]");
+    let doc = load(
+        r#"<setup><group name="g"><repeat for="1 2 3" valueName="k"><point name="P">($k, 0)</point><text name="L">P$k</text></repeat></group></setup>
+           <p name="a"><repeat for="$g" valueName="d" indexName="i">[$i $d.L]</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "[1 P1], [2 P2], [3 P3]");
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="2"><label>n</label></mathInput><repeatForSequence name="data" length="$mi" valueName="k"><number name="N">$k^2</number><text>x</text></repeatForSequence>
+           <p name="a"><repeat for="$data" valueName="d">$d.N</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "1, 4");
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-i0054"),
+        "an iteration's own position names something always"
+    );
+    type_into(&mut doc, "mi", "3");
+    assert_eq!(text(&doc, "a"), "1, 4, 9");
+    let doc = load(
+        r#"<repeat name="data" for="1 2" valueName="k"><point>($k, 0)</point><text>a</text></repeat>
+           <p><repeat for="$data" valueName="d">$d</repeat></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == DiagnosticKind::Error && d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
     );
 }

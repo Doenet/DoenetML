@@ -30,10 +30,39 @@ import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCor
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
 
 // The editor itself is not what is tested: a plain text area stands in.
+/** The editor's cursor moves, as CodeMirror reports it. */
+const moveCursor = { to: (_offset: number) => {} };
 vi.mock("@doenet/codemirror", () => ({
-    CodeMirror: ({ value }: { value: string }) => (
-        <textarea readOnly value={value} />
-    ),
+    CodeMirror: ({
+        value,
+        onCursorChange,
+        languageServerRef,
+    }: {
+        value: string;
+        onCursorChange?: (s: { main: { head: number } }) => void;
+        languageServerRef?: { current: unknown };
+    }) => {
+        // A language server that describes the tag at the cursor.
+        if (languageServerRef) {
+            languageServerRef.current = {
+                documentUri: "doc",
+                lsp: {
+                    requestContextHelp: async (_uri: string, offset: number) =>
+                        offset === 1
+                            ? {
+                                  kind: "element",
+                                  elementName: "p",
+                                  summary: "A paragraph of inline content",
+                                  docsSlug: "p",
+                              }
+                            : { kind: "none" },
+                },
+            };
+        }
+        moveCursor.to = (offset) =>
+            onCursorChange?.({ main: { head: offset } });
+        return <textarea readOnly value={value} />;
+    },
 }));
 
 /** A `Worker` running the cells core on this thread. */
@@ -80,6 +109,12 @@ beforeAll(async () => {
     (globalThis as any).close = () => {};
     doenetGlobalConfig.doenetCellsWorkerUrl = "cells-worker.js";
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    // The panel pair watches its width, which jsdom has no observer of.
+    (globalThis as any).ResizeObserver ??= class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    };
 });
 
 afterAll(() => {
@@ -89,7 +124,7 @@ afterAll(() => {
 });
 
 describe("a code editor's results", () => {
-    it("are its committed value, drawn as a document of its own", async () => {
+    it("are drawn as a document of its own, as of the viewer's Update", async () => {
         const store = createDoenetStore();
         const container = document.createElement("div");
         document.body.append(container);
@@ -110,23 +145,34 @@ describe("a code editor's results", () => {
             await vi.waitFor(
                 () =>
                     expect(
-                        container.querySelector(".code-editor-results")
-                            ?.textContent,
+                        container.querySelector("#ce-viewer")?.textContent,
                     ).toContain("inside"),
                 { timeout: 15_000 },
             );
-            const editor = container.querySelector(".code-editor")!;
-            expect(editor.className).toContain("code-editor-end");
-            expect(editor.id).toBe("ce");
+            // The current viewer's editor frame: the editor panel, then the
+            // viewer panel with its controls.
+            const editor = container.querySelector("#ce")!;
+            expect(editor.className).toBe("editor-panel");
+            const viewerPanel = container.querySelector("#ce-viewer-panel")!;
+            expect(viewerPanel.className).toBe("viewer-panel");
+            expect(
+                editor.compareDocumentPosition(viewerPanel) &
+                    Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBeTruthy();
+            const button = container.querySelector<HTMLButtonElement>(
+                "#ce-viewer-controls button",
+            )!;
+            expect(button.textContent?.trim()).toBe("Reset");
+            expect(button.disabled).toBe(true);
             // The results' ids follow the editor's, so they do not repeat
             // the page's.
-            const results = editor.querySelector(".code-editor-results")!;
+            const results = container.querySelector("#ce-viewer")!;
             expect(results.querySelector(`[id="ce::q"]`)).not.toBe(null);
             expect(container.querySelector("#q")?.textContent).toBe("outside");
             // The results run on a worker of their own.
             expect(InProcessWorker.started).toHaveLength(2);
 
-            // A committed edit is drawn there.
+            // An edit is drawn there once the viewer is updated.
             const elements = store.getState().dast.flatDastRoot.elements;
             const ce = elements.findIndex(
                 (e: any) => e?.type === "element" && e.name === "codeEditor",
@@ -143,9 +189,107 @@ describe("a code editor's results", () => {
                     );
                 });
             }
+            await vi.waitFor(() => {
+                expect(button.textContent?.trim()).toBe("Update");
+                expect(button.disabled).toBe(false);
+            });
+            expect(results.textContent).toContain("inside");
+            await act(async () => button.click());
             await vi.waitFor(
                 () => expect(results.textContent).toContain("changed"),
                 { timeout: 15_000 },
+            );
+            expect(button.textContent?.trim()).toBe("Reset");
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    }, 40_000);
+
+    it("lists the diagnostics of the document it draws, by tab", async () => {
+        const store = createDoenetStore();
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () =>
+                root.render(
+                    <DoenetMLWithStore
+                        store={store}
+                        doenetML={
+                            `<codeEditor name="ce" showResults ` +
+                            `prefill="&lt;p>a&lt;/p>&lt;bogusTag/>"/>`
+                        }
+                    />,
+                ),
+            );
+            const errorsTab = () =>
+                container.querySelector<HTMLButtonElement>(
+                    '[data-test="footer-tab-errors"]',
+                )!;
+            await vi.waitFor(
+                () =>
+                    expect(
+                        Number(
+                            errorsTab().querySelector(".diagnostic-tab-count")
+                                ?.textContent,
+                        ),
+                    ).toBeGreaterThan(0),
+                { timeout: 15_000 },
+            );
+            // The panel opens on context help; the errors tab shows the
+            // errors, and pressed again closes the panel.
+            expect(container.querySelector(".help-placeholder")).not.toBeNull();
+            await act(async () => errorsTab().click());
+            await vi.waitFor(() =>
+                expect(
+                    container.querySelector('[data-test="Error 0"]')
+                        ?.textContent,
+                ).toContain("bogusTag"),
+            );
+            await act(async () => errorsTab().click());
+            expect(
+                container.querySelector(".diagnostics-response-tabs-panels"),
+            ).toBeNull();
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    }, 40_000);
+
+    it("shows context help for the tag at the cursor", async () => {
+        const store = createDoenetStore();
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () =>
+                root.render(
+                    <DoenetMLWithStore
+                        store={store}
+                        doenetML={`<codeEditor name="ce" prefill="&lt;p>a&lt;/p>"/>`}
+                    />,
+                ),
+            );
+            await vi.waitFor(
+                () =>
+                    expect(
+                        container.querySelector("#ce .help-placeholder"),
+                    ).not.toBeNull(),
+                { timeout: 15_000 },
+            );
+            await act(async () => moveCursor.to(1));
+            await vi.waitFor(() =>
+                expect(
+                    container.querySelector("#ce .help-element-title")
+                        ?.textContent,
+                ).toBe("<p> — A paragraph of inline content"),
+            );
+            await act(async () => moveCursor.to(5));
+            await vi.waitFor(() =>
+                expect(
+                    container.querySelector("#ce .help-placeholder"),
+                ).not.toBeNull(),
             );
         } finally {
             await act(async () => root.unmount());

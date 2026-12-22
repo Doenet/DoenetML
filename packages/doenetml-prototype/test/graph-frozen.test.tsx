@@ -133,7 +133,7 @@ describe("a graph drawn from the view frozen", () => {
             /read.only|not extensible|frozen/i.test(String(e)),
         );
         expect(readOnly).toEqual([]);
-        const board = Object.values(JXG.boards).at(-1) as any;
+        const board = Object.values((JXG as any).boards).at(-1) as any;
         expect(board).toBeTruthy();
         const types = new Set(
             board.objectsList.map((o: any) => o.elType as string),
