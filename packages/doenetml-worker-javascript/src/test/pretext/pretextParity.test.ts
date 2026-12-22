@@ -142,10 +142,12 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // drawn at random beyond what the variant fixes) can't be
                 // compared: it is left out. A draw with few outcomes can
                 // repeat by chance, so a difference not on the list (one
-                // that would fail) is run again several times before it
-                // counts.
+                // that would fail) is run again before it counts, often
+                // enough that no draw in the docs repeats every time: with
+                // five more runs, an outcome drawn about a third of the time did.
+                // An update runs fewer, since it reruns every difference.
                 if (current !== throughApi) {
-                    const runs = known[key] && !UPDATE ? 1 : 5;
+                    const runs = UPDATE ? 5 : known[key] ? 1 : 20;
                     for (let run = 0; run < runs; run++) {
                         const [again, apiAgain] = [
                             await throughCurrent(example.source),
