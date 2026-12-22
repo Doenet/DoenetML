@@ -573,8 +573,10 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .and_then(|t| t.strip_prefix("doenet:"))
         .map(|rest| rest.split_at(rest.find(['?', '#']).unwrap_or(rest.len())))
         .map(|(id, postfix)| (id.to_string(), postfix.to_string()));
+    // A web address, or a fragment of this page (`#n`), which the current
+    // core sends as written.
     let url = to
-        .filter(|t| t.starts_with("http:") || t.starts_with("https:"))
+        .filter(|t| t.starts_with("http:") || t.starts_with("https:") || t.starts_with('#'))
         .map_or(Value::Null, Value::from);
     let target = r
         .doc
