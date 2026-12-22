@@ -11,7 +11,12 @@ import React from "react";
 // context, which the renderers' `MathJax` reads.
 import { MathJaxContext } from "@doenet/utils/mathjax";
 import { mathjaxConfig } from "@doenet/utils";
-import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
+import type {
+    DiagnosticRecord,
+    ErrorRecord,
+    ReaderStyleOverrides,
+    WarningRecord,
+} from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
 import { IdPrefixContext } from "./renderers/utils";
 import { AnswerResponsesContext } from "./renderers/doenet/_answer-responses";
@@ -175,8 +180,26 @@ export type DoenetMLProps = {
      * none): an image's `doenet:<id>` source is this and its id. */
     doenetImagesUrl?: string;
 
-    // Accepted, inactive (the README's table).
+    // Accepted, inactive (the README's table): taken so that a host
+    // passing `DoenetViewer`'s props compiles, and not read.
     styleOverrides?: ReaderStyleOverrides | null;
+    /** `DoenetViewer`'s; not acted on (#2918). */
+    render?: boolean;
+    /** `DoenetViewer`'s overrides of what the document says (an
+     * instructor's view); not acted on (#2918). */
+    forceDisable?: boolean;
+    forceShowCorrectness?: boolean;
+    forceShowSolution?: boolean;
+    forceUnsuppressCheckWork?: boolean;
+    /** `DoenetViewer`'s starting values of the JavaScript core's counters;
+     * not acted on (#2918). */
+    initializeCounters?: Record<string, number>;
+    /** @deprecated As in `DoenetViewer`: use `setDiagnosticsCallback`.
+     * Not called. */
+    setErrorsAndWarningsCallback?: (errorsAndWarnings: {
+        errors: ErrorRecord[];
+        warnings: WarningRecord[];
+    }) => void;
     /** Called with the source range of what a Cmd/Ctrl+click in the
      * document landed on, as `DoenetViewer`'s (the editor moves its cursor
      * there). */

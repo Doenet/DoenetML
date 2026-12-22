@@ -1,0 +1,300 @@
+# Switching `@doenet/doenetml` to the prototype viewer
+
+The decision: the prototype viewer (this package, on the cells core)
+replaces the current viewer under the same name, `@doenet/doenetml`. It
+has not happened yet. This page lists what is ready, the exact edits that
+flip each consumer, what the package would export, and what to check
+after. Until the switch nothing user-facing changes: every opt-in below
+defaults to the current viewer, and no published package's exports, API
+or defaults differ.
+
+Contents:
+
+1. [Opt-ins today](#1-opt-ins-today): how to run each consumer on the
+   prototype now, and the check that shows it works.
+2. [API parity](#2-api-parity): every prop, callback, export and entry
+   point of `@doenet/doenetml` against the prototype's.
+3. [The package at the switch](#3-the-package-at-the-switch): names,
+   exports, the CSS that still lives in `packages/doenetml`, and the
+   circular import to break.
+4. [The flip, consumer by consumer](#4-the-flip-consumer-by-consumer): the
+   edits, in order.
+5. [Checks after the flip](#5-checks-after-the-flip).
+6. [Dry run](#6-dry-run): every default flipped in a container, what broke.
+
+## 1. Opt-ins today
+
+Every consumer has an opt-in, and each defaults to the current viewer.
+
+| Consumer | Opt-in | Default | End-to-end check |
+| --- | --- | --- | --- |
+| `docs-nextra` | `NEXT_PUBLIC_DOENET_VIEWER=prototype` (`npm run dev:prototype`, `npm run build:prototype`): the iframe wrapper loads `public/bundle-prototype/`, the prototype's standalone bundle | `@doenet/standalone` (`/bundle/` in dev, the CDN's `dev` in production) | `test-cypress` `e2e/prototype/standaloneBundle.cy.js` draws `sum.mdx`'s examples with that bundle; the dry run builds the site with it (§6) |
+| `@doenet/standalone` (PreTeXt pages) | Load the prototype's standalone bundle, `@doenet/doenetml-prototype`'s `dist-standalone/` (`npm run build:standalone -w @doenet/doenetml-prototype`), in its place: same globals (`renderDoenetViewerToContainer`, `renderDoenetEditorToContainer`, `getDoenetStylePalette(s)`), same `data-doenet-*` attributes | `@doenet/standalone` | `e2e/prototype/standaloneBundle.cy.js` (`public/prototype-standalone-page.html`); `test/standalone.test.ts` (attributes, worker URL, scoped CSS) |
+| `@doenet/doenetml-iframe` | `standaloneUrl` and `cssUrl` naming the prototype's standalone bundle | `@doenet/standalone@<version>` from jsDelivr | `doenetml-iframe` `test/cypress/component/DoenetViewer.prototypeBundle.cy.tsx` (viewers and an editor on the cells core) |
+| `vscode-extension` preview | Build with `VITE_DOENET_VIEWER=prototype` (after `npm run build -w @doenet/doenetml-prototype`): `src/preview-window/viewer.ts` resolves to `viewer-prototype.ts`, the prototype's single-file build | `@doenet/doenetml/doenetml-inline-worker.js` | `test-cypress` `e2e/prototype/inlineWorker.cy.js` runs a document on the single-file build with no worker file served; the dry run builds the preview with it (§6) |
+| `test-viewer` | `?viewer=prototype`, or a build with `VITE_DOENET_VIEWER=prototype`; the "Use DoenetML Prototype" checkbox switches | old viewer | manual (a development page) |
+| `test-cypress` (`CypressTest`) | A message's `usePrototype: true` (what the `e2e/prototype/` specs send); `?viewer=prototype` or a build with `VITE_DOENET_VIEWER=prototype` makes it the default for every spec (`src/viewer-choice.ts`) | old viewer | the `e2e/prototype/` specs; the dry run builds with the default flipped and runs the smoke specs (§6) |
+
+The single-file build (`doenetml-inline-worker.js`) now carries the cells
+core's worker and its WASM inlined, as it carried the JavaScript core's:
+`src/index-inline-worker.ts` boots `cells-worker.js` from a blob URL and
+hands it the WASM as a `data:` URL in `self.__doenetCellsWasmUrl`, the
+cells file's rung of the WASM ladder in `@doenet/doenetml-worker`'s
+`src/wasmLoading.ts`. It used to set the cells worker to `null`, so no
+document could load from it.
+
+## 2. API parity
+
+### `DoenetViewer`'s props
+
+The [README's table](../README.md#the-host-api-doenetviewers-props) says,
+prop by prop, what the prototype does with each of `DoenetViewer`'s props
+and names the issue for each gap. `DoenetML`'s prop type
+(`DoenetMLProps`) takes every one of them by name, so a TypeScript host
+that passes `DoenetViewer`'s props compiles against the prototype
+(`test/exports.test.ts`). The ones it takes and does not act on:
+
+| Prop | Status | Why, and what it needs |
+| --- | --- | --- |
+| `forceDisable`, `forceShowCorrectness`, `forceShowSolution`, `forceUnsuppressCheckWork` | Taken, not acted on (#2918) | An instructor's overrides of what the document says. `DocViewer` rewrites the renderer state the JavaScript core sends (`forceRendererState`). They never reach the core there (state, saving and grading are untouched). The prototype's renderers draw the view as it comes, so the place for them is the bridge's display layer (`packages/doenetml-core/src/cells/bridge`), which already withholds by `displayFlags(flags)`: the four become display overrides there, and `forceDisable` also refuses the inputs' actions. Stream A owns it and takes it on when scheduled. doenet.org's instructor views need them before the switch. |
+| `initializeCounters` | Taken, not acted on (#2918) | The JavaScript core's starting counter values (numbering across a multi-document activity). The cells core has no counters to start; needed only if a host numbers across documents. |
+| `render` | Taken, not acted on (#2918) | `render={false}` runs the core without drawing. No host in this repository passes it except `CypressTest` (its "render" control). |
+| `styleOverrides` | Taken, not acted on (#2929) | A reader's style remapping, resolved in the core. |
+| `setErrorsAndWarningsCallback` | Taken, not called | Deprecated in `DoenetViewer` for `setDiagnosticsCallback`, which the prototype calls. |
+
+Behavior that differs although the prop is taken (from the README's
+table): `requestedVariantIndex` absent loads seed 0 rather than a random
+variant; `generatedVariantCallback` is not called for documents whose
+variants come from a `<problem>`, `<section>`, repeat, … (the cells core
+reports only top-level selects); `initialState` from another core or
+release is refused; `SPLICE.getState` is not posted, so a host that
+supplies state only on request (rather than in `initialState`) gets a
+fresh document; `SPLICE.submitAllAnswers` is not answered.
+
+### `DoenetEditor`'s props
+
+The prototype's `DoenetEditor` (`src/doenet-editor.tsx`) is
+`@doenet/doenetml`'s editor with the prototype's `DoenetML` as its
+viewer, so it takes every prop and the ref of the current one but
+`viewerComponent`; `test/exports.test.ts` checks the names, and
+`test/viewer-props.test.ts` that `DoenetML` takes everything the editor
+hands its viewer (`EditorEmbeddedViewerProps`). The editor-only props
+(`width`, `height`, `viewerLocation`, `backgroundColor`, `showViewer`,
+`doenetmlChangeCallback`, `immediateDoenetmlChangeCallback`,
+`diagnosticsSummaryCallback`, `id`, `readOnly`, `showFormatter`,
+`showDiagnostics`, `showErrorsWarnings`, `showResponses`, `showHelp`,
+`border`, `initialDiagnostics`, `initialErrors`, `initialWarnings`,
+`docsURL`, `initialOpenTab`) are the editor's own and work as they do.
+
+### Exports and entry points
+
+| `@doenet/doenetml` | Prototype |
+| --- | --- |
+| `DoenetViewer` | `DoenetViewer` (= `DoenetML`) |
+| `DoenetEditor`, `DoenetEditorHandle` | the same names (`src/doenet-editor.tsx`) |
+| `DiagnosticsTabId`, `EditorEmbeddedViewerProps` | re-exported from `@doenet/doenetml` |
+| the `@doenet/utils` re-exports (`getStylePalettes`, `getStylePalette`, `mathjaxConfig`, `cidFromText`, `retrieveTextFileForCid`, `serializedComponentsReplacer`/`Reviver`, the media-license functions, their types) | the same, from `@doenet/utils` |
+| `setLocaleLoaders`, `fetchLocaleLoaders`, `LocaleLoader(s)` | the same, from the copy of `@doenet/i18n` the viewer reads (`@doenet/doenetml/i18n.js`) |
+| entry `doenetml-inline-worker.js` | the same entry, now with the cells worker inlined |
+| entry `doenetml-external-worker.js` (`setExternalCoreWorkerUrl`, `hostProvidedWorkerUrl`) | the same entry (`src/index-external-worker.ts`): `setExternalCoreWorkerUrl(…/index.js)` points the cells worker at `cells-worker.js` beside it |
+| entry `codemirror.js` | the same (`export * from "@doenet/codemirror"`) |
+| entry `i18n.js`, `source-navigation.js` | the same names, re-exporting `@doenet/doenetml`'s for now (§3) |
+| `style.css` | `style.css` (the prototype's; see §3 for the editor's) |
+| `fonts/`, `doenetml-worker/` | `doenetml-worker/` with `cells-worker.js` and `cells_wasm_bg.wasm` beside `index.js`; no `fonts/` yet (§3) |
+
+Only the prototype's own additions have no counterpart: `DoenetML`,
+`EditorViewer`, `setCellsWorkerUrl`, `hostProvidedCellsWorkerUrl`.
+`test/exports.test.ts` fails if `@doenet/doenetml` gains an export the
+prototype lacks.
+
+### The standalone API
+
+The prototype's standalone bundle has `@doenet/standalone`'s globals and
+reads the same `data-doenet-*` attributes (`viewerAttributes` in
+`standalone/index.tsx`, which now passes `add-virtual-keyboard`,
+`mathjax-url`, `use-existing-mathjax` and `ui-locale` through as
+`@doenet/standalone` does; it dropped them before). What it does not have
+yet, all of it `@doenet/standalone`'s own machinery rather than the
+viewer's:
+
+- `renderDoenetEditorToContainer` draws the prototype's own `EditorViewer`
+  (no diagnostics tabs, a Refresh button), not `DoenetEditor`; its handle's
+  calls do nothing. Kept so to leave `@doenet/doenetml` out of the bundle;
+  at the switch the bundle has the editor anyway (§3), and this becomes
+  `DoenetEditor`.
+- Coordinated mode (`coordinator.js`, the parent-page boot queue and the
+  shared core pool of `@doenet/doenetml-iframe`'s `shared-core-pool.ts`):
+  the pool shares one JavaScript core worker; the cells core runs one
+  worker per document.
+- Version pinning (`pinPackageVersion`, the pinned chunk URLs) and the
+  first-copy global (`installFirstCopyGlobal`): the prototype bundle is one
+  file with nothing to pin but `doenetml-worker/`.
+- The message catalogs served beside the bundle (`locales/`).
+
+### `CypressTest`'s controls
+
+`CypressTest` now gives the prototype the same props it gives
+`DoenetViewer` (one `viewerProps` object): `attemptNumber`,
+`requestedVariantIndex`, `activityId`, `documentStructureCallback`,
+`onSourcePositionClick`, `scrollToSourceOffset`, `fetchExternalDoenetML`,
+`showAnswerResponseButton`/`answerResponseCounts`, `addVirtualKeyboard`,
+`documentLocale` and `uiLocale` were the ones the prototype was not given.
+`render` alone is the old viewer's. With `showEditor`, the prototype's
+`DoenetEditor` is drawn.
+
+## 3. The package at the switch
+
+### Names
+
+- `packages/doenetml-prototype` takes the name `@doenet/doenetml` and its
+  version line (0.8), loses `"private": true` in the published
+  `dist/package.json` (it is already `private` in the source, as
+  `packages/doenetml` is; `transformPackageJson` removes it), and gets
+  `packages/doenetml`'s `publish` script.
+- `packages/doenetml` takes a private, unpublished name,
+  `@doenet/doenetml-classic`, and stays in the workspace as long as the
+  prototype draws its editor and its stylesheets come from there.
+
+### The circular import
+
+The prototype imports three things from `@doenet/doenetml`, which it
+leaves external in its build (`vite.config.ts`, `EXTERNAL_DEPS`):
+
+- `@doenet/doenetml` — the editor (`DoenetEditor`, `src/doenet-editor.tsx`)
+  and two types;
+- `@doenet/doenetml/i18n.js` — the copy of `@doenet/i18n` the editor and
+  the viewer share (`src/i18n.tsx`);
+- `@doenet/doenetml/source-navigation.js` — click-to-navigate
+  (`src/source-navigation.ts`).
+
+After the rename these name the package itself. The switch commit
+re-points them at `@doenet/doenetml-classic` and **bundles** it (remove
+`@doenet/doenetml` from `EXTERNAL_DEPS` and `EXTERNAL_WITH_SUBPATHS`):
+hosts will no longer install the old package beside the new one. One copy
+of `@doenet/i18n` stays on the page, because only the bundled classic
+editor and the viewer read it; `npm run check:i18n-instances` checks it.
+The classic package's `style.css` (the editor's) is then imported by
+`src/doenet-editor.tsx`, so `style.css` carries it.
+
+### The CSS in `packages/doenetml`
+
+The prototype imports 18 stylesheets from `packages/doenetml/src`, in 19
+imports (the "19 CSS files" of the 17:50 audit counts the imports), by
+relative path (the build's `files` list `../doenetml/src/Viewer/renderers/**/*.css`):
+
+| Stylesheet (`packages/doenetml/src/…`) | Imported by (`src/…`) |
+| --- | --- |
+| `viewer.css` | `styles/layout.css` (`@import`) |
+| `Viewer/renderers/editMarkup.css` | `styles/layout.css` (`@import`) |
+| `Viewer/renderers/button.css` | `renderers/doenet/_button.tsx` |
+| `Viewer/renderers/booleanInput.css` | `renderers/doenet/boolean-input.tsx` |
+| `Viewer/renderers/choiceInput.css` | `renderers/doenet/choice-input.tsx` |
+| `Viewer/renderers/feedback.css` | `renderers/doenet/feedback.tsx` |
+| `Viewer/renderers/fractionInput.css` | `renderers/doenet/fraction-input.tsx` |
+| `Viewer/renderers/hint.css` | `renderers/doenet/hint.tsx` |
+| `Viewer/renderers/list.css` | `renderers/doenet/li.tsx` |
+| `Viewer/renderers/math.css` | `renderers/doenet/m.tsx` |
+| `Viewer/renderers/mathInput.css` | `renderers/doenet/math-input.tsx`, `renderers/doenet/fraction-input.tsx` |
+| `Viewer/renderers/matrixInput.css` | `renderers/doenet/matrix-input.tsx` |
+| `Viewer/renderers/section.css` | `renderers/doenet/division.tsx` |
+| `Viewer/renderers/solution.css` | `renderers/doenet/solution.tsx` |
+| `Viewer/renderers/textInput.css` | `renderers/doenet/text-input.tsx` |
+| `Viewer/renderers/utils/AnswerResponseButton.css` | `renderers/doenet/_answer-responses.tsx` |
+| `Viewer/renderers/utils/checkWork.css` | `renderers/doenet/_check-work.tsx` |
+| `Viewer/renderers/utils/clickTarget.css` | `renderers/doenet/_click-target.tsx` |
+
+(`mathInput.css` is imported twice; none of the 18 `@import`s another.)
+
+Proposal: they do not move at the switch. While the classic package is in
+the workspace, both viewers read one copy, and a fix to the shared look
+reaches both. They move in the release after, when the classic viewer is
+dropped:
+
+1. `git mv` each into `src/styles/legacy/` with its directory structure
+   (`legacy/Viewer/renderers/…`), so blame follows.
+2. Rewrite the 19 imports (one `sed` over the paths above) and drop
+   `../doenetml/src/Viewer/renderers/**/*.css` from the `files` of
+   `build` and `build:standalone` in `package.json`.
+3. Check: `npm run build` and `build:standalone`, then diff
+   `dist/style.css` and `dist-standalone/style.css` against the build
+   before the move: only the source-map paths change.
+
+Moving them earlier would mean the classic viewer imports from the
+prototype, the reverse of the dependency, or two copies that drift.
+
+`fonts/` (the old package copies its fonts beside `style.css`): the
+prototype's stylesheet loads none of those fonts itself; check at the
+switch that no host reads `@doenet/doenetml/fonts/…` (the VS Code preview
+and `test-cypress` copy them for the old viewer's stylesheet).
+
+## 4. The flip, consumer by consumer
+
+The switch commit, in this order. Each step is a few lines; the opt-ins of
+§1 are what each becomes by default.
+
+1. **Packages.** Rename as in §3: `packages/doenetml/package.json` `name`
+   → `@doenet/doenetml-classic`; `packages/doenetml-prototype/package.json`
+   `name` → `@doenet/doenetml`, `version` → the 0.8 line, add the
+   `publish` script. Update every workspace `dependencies` entry and every
+   wireit `../doenetml:build` / `../doenetml-prototype:build` reference
+   (`grep -rn '"\.\./doenetml\(-prototype\)\?:build' packages/*/package.json`).
+2. **The prototype's build.** `vite.config.ts`: bundle
+   `@doenet/doenetml-classic` (out of `EXTERNAL_DEPS`); in `src/`,
+   `@doenet/doenetml` → `@doenet/doenetml-classic` in
+   `doenet-editor.tsx`, `i18n.tsx`, `source-navigation.ts`,
+   `i18n-entry.ts`, `source-navigation-entry.ts`, `index.ts`;
+   `src/doenet-editor.tsx` imports `@doenet/doenetml-classic/style.css`.
+3. **`@doenet/standalone`.** `src/index.tsx` already imports
+   `DoenetViewer`, `DoenetEditor`, `setExternalCoreWorkerUrl`,
+   `hostProvidedWorkerUrl`, `setLocaleLoaders`, `fetchLocaleLoaders` from
+   `@doenet/doenetml/doenetml-external-worker.js`, which after step 1 is
+   the prototype's entry with those names. Add the cells worker and its
+   WASM to the `doenetml-worker/` it copies (`vite.config.ts`, from
+   `@doenet/doenetml-worker/dist-cells/`), and drop coordinated mode's
+   shared core pool for the cells core (§2, the standalone API).
+4. **`@doenet/doenetml-iframe`.** No source change: it loads
+   `@doenet/standalone@<version>`, which is the prototype from step 3.
+   Its version gates (`src/version-gates.ts`) treat 0.8 as modern.
+5. **`docs-nextra`.** No change needed once `@doenet/standalone` is the
+   prototype; drop the `prototype` branch of `versionProps` and the
+   `*:prototype` scripts.
+6. **`vscode-extension`.** `src/preview-window/viewer.ts` already imports
+   `@doenet/doenetml/doenetml-inline-worker.js`, the prototype's after
+   step 1; delete `viewer-prototype.ts` and the alias in
+   `vite.preview-window.config.mts`, and import
+   `@doenet/doenetml/style.css` as before.
+7. **`test-viewer`, `test-cypress`.** Flip `defaultUsePrototype` (or
+   delete the old-viewer branch once the classic viewer goes): the
+   `CypressTest` specs that test the old viewer's own behavior move to
+   `@doenet/doenetml-classic`'s own Cypress suite or are retired with it.
+8. **Changesets.** One changeset for the published packages that carry
+   the change (see the `changesets` skill): `@doenet/doenetml`,
+   `@doenet/standalone`, `@doenet/doenetml-iframe`, the VS Code
+   extension — a minor (0.x) bump, with the API notes of §2.
+
+To revert: revert the one commit. No opt-in is removed before the switch
+has shipped.
+
+## 5. Checks after the flip
+
+- `npm run build:all`, then `tsc -p .` and `tsc -p test` in the new
+  `@doenet/doenetml` (the export and prop checks of `test/exports.test.ts`
+  hold for the classic package's names).
+- `npm run check:i18n-instances` (one `@doenet/i18n` on a page with the
+  editor), `npm run check:size -w @doenet/standalone` (the bundle now
+  carries the cells WASM beside it, not inside).
+- Vitest: `@doenet/doenetml` (the prototype's suite), `@doenet/standalone`,
+  `@doenet/doenetml-worker`.
+- Cypress: `test-cypress` groups 1–5 (every spec now on the prototype;
+  the parity dashboard, `packages/test-cypress/parity`, says which are
+  expected to fail), `doenetml-iframe`'s component specs, and the
+  standalone e2e (`e2e/standalone/`).
+- The docs site: `npm run build -w docs-nextra`, and its example checks
+  (the `yaml expect` blocks).
+- By hand: a PreTeXt page with `@doenet/standalone` from a local build
+  (coordinated mode off and on), the VS Code preview (`F5` with the
+  extension), doenet.org's activity viewer against a local bundle.
+
+## 6. Dry run
+
+Filled in below.

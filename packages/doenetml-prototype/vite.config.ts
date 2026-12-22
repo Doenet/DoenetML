@@ -102,7 +102,14 @@ export default defineConfig({
                 },
             ],
         }),
-        dts({ rollupTypes: true }),
+        dts({
+            rollupTypes: true,
+            // The `@doenet/*` packages stay package names in the
+            // declarations, as in `packages/doenetml/vite.config.ts`: as
+            // relative paths into this repository the rollup could not
+            // resolve them (`dist/codemirror.d.ts`).
+            pathsToAliases: false,
+        }),
         visualizer() as PluginOption,
         suppressLogPlugin(),
     ],
@@ -119,6 +126,12 @@ export default defineConfig({
             entry: {
                 index: "./src/index.ts",
                 "doenetml-inline-worker": "./src/index-inline-worker.ts",
+                // The other entries `@doenet/doenetml` has, by its names, so
+                // that this package can take its place (docs/switch-plan.md).
+                "doenetml-external-worker": "./src/index-external-worker.ts",
+                codemirror: "./src/codemirror.ts",
+                i18n: "./src/i18n-entry.ts",
+                "source-navigation": "./src/source-navigation-entry.ts",
             },
             formats: ["es"],
             cssFileName: "style",
