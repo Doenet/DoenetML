@@ -251,8 +251,7 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
 - Which tags a short description names, and what it reads as: the `<shortDescription>` spec
   (`shortDescription.names`, `shortDescription.slider`). Math in a short description is an
   advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
-- An accessibility diagnostic about something else, as a division's heading color that is too
-  faint to read, isn't covered here.
+- A title color too faint to read: the `<section>` spec (`section.title-contrast`).
 
 **Why.** A reader using a screen reader can't use what has no name, and a reader meets content an
 author's document reveals later (a later step, a case chosen by an answer): reporting it only once it

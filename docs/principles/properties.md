@@ -820,10 +820,14 @@ expectedFailures:
 ### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section
 
 **Rule.** Within a section, the sections inside it (`<section>` and its subsections, `<paragraphs>`,
-`<problems>`) are numbered among themselves, 1, 2, 3, …, and the titled blocks (`<aside>`,
+`<problems>`, `<exercises>`) are numbered among themselves, 1, 2, 3, …, and the titled blocks (`<aside>`,
 `<definition>`, `<example>`, `<problem>`, …) share another counter, also from 1, as PreTeXt numbers
 them. A block's `sectionNumber` includes its section's number only with `includeParentNumber`.
 Containers that show no number of their own (a `<div>`, a `<cascade>`) don't interrupt either count.
+Titled blocks inside a titled block are numbered from 1 within it. Sections in a block that isn't a
+division (a `<blockQuote>`, an `<li>`, a `<sideBySide>`, a `<paginator>`, a `<hint>`, a `<solution>`,
+a `<proof>`, a `<span>`) are numbered from 1 there. After any of these, the count around it goes on
+from where it was. A section that extends another is numbered where it is shown.
 
 **Examples.**
 | Written | Result |
@@ -838,7 +842,8 @@ Containers that show no number of their own (a `<div>`, a `<cascade>`) don't int
 
 **Related.** PROPERTIES-1.4.
 
-**Status.** Holds.
+**Status.** Known violation: #4377 (the cells core: a section inside an extend of a `<div>` reads the
+source's number).
 
 **Cases.**
 
@@ -905,6 +910,89 @@ expect: { showsOf: [{ name: p, shows: "[Example 2.1] [Example 2.2] 2.2 [Problem 
 ```
 
 ---
+
+```yaml case
+name: a problems and an exercises are numbered among the sections, and what is in them from 1
+doenetML: <section name="a"/><exercises name="b"><exercise name="x"/></exercises><section name="c"/><problems name="d"><problem name="y"/><problem name="z"/></problems><section name="e"/><p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber|$x.sectionNumber $y.sectionNumber $z.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 3 4 5|1 1 2" }] }
+```
+
+```yaml case
+name: sections in a block that isn't a division are numbered from 1, and the count around it goes on
+doenetML: |
+    <section name="a"/>
+    <blockQuote><section name="b1"/><section name="b2"/></blockQuote>
+    <ul><li><section name="c1"/><section name="c2"/></li></ul>
+    <proof><section name="d1"/><section name="d2"/></proof>
+    <sideBySide><section name="f1"/><section name="f2"/></sideBySide>
+    <paginator><section name="g1"/><section name="g2"/></paginator>
+    <hint><section name="h1"/><section name="h2"/></hint>
+    <span><section name="i1"/><section name="i2"/></span>
+    <section name="z"/>
+    <p name="p">$a.sectionNumber|$b1.sectionNumber $b2.sectionNumber|$c1.sectionNumber $c2.sectionNumber|$d1.sectionNumber $d2.sectionNumber|$f1.sectionNumber $f2.sectionNumber|$g1.sectionNumber $g2.sectionNumber|$h1.sectionNumber $h2.sectionNumber|$i1.sectionNumber $i2.sectionNumber|$z.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1|1 2|1 2|1 2|1 2|1 2|1 2|1 2|2" }] }
+```
+
+```yaml case
+name: sections in a solution are numbered from 1, and the count around it goes on
+doenetML: <section name="a"/><solution name="s"><section name="b"/><section name="c"/></solution><section name="z"/><p name="p">$a.sectionNumber $z.sectionNumber|$b.sectionNumber $c.sectionNumber</p>
+expect: {}
+steps:
+    - { do: open, name: s, expect: { showsOf: [{ name: p, shows: "1 2|1 2" }] } }
+```
+
+```yaml case
+name: titled blocks in a titled block are numbered from 1 within it, and the count around it goes on
+doenetML: <example name="a"/><theorem name="b"><example name="c"/><example name="d"/></theorem><example name="e"/><p name="p">$a.sectionNumber $b.sectionNumber|$c.sectionNumber $d.sectionNumber|$e.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2|1 2|3" }] }
+```
+
+```yaml case
+name: a section that extends a later one is numbered where it is shown
+doenetML: <section name="x" extend="$later"/><section name="mid"/><section name="later"><p>hi</p></section><p name="p">$x.sectionNumber $mid.sectionNumber $later.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 3" }] }
+```
+
+```yaml case
+name: a div and a cascade in a block that isn't a division don't interrupt its count
+doenetML: <section name="a"/><blockQuote><section name="b"/><div><section name="c"/></div><cascade><div><section name="d"/></div></cascade><section name="e"/></blockQuote><section name="z"/><p name="p">$a.sectionNumber|$b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber|$z.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1|1 2 3 4|2" }] }
+```
+
+```yaml case
+name: a reference to a section, or an extend of a repeated section, is numbered where it is shown, as the sections before it change
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent condition="$b"><section/><section/></conditionalContent>
+    $later
+    <repeatForSequence name="r" length="2"><section name="x"/></repeatForSequence>
+    <section extend="$r[2].x" name="c"/>
+    <section name="s"/>
+    <section name="later"/>
+    <p name="p">$r[2].x.sectionNumber $c.sectionNumber $s.sectionNumber $later.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "3 4 5 6" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5 6 7 8" }] } }
+```
+
+```yaml case
+name: a section in an extend of a div is numbered where it is shown
+doenetML: <div extend="$d" name="e"/><section name="s"/><div name="d"><section name="y"/></div><p name="p">$e.y.sectionNumber $s.sectionNumber $d.y.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 3" }] }
+expectedFailures:
+    cells:
+        ref: "#4377"
+        reason: "the source's number is read"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a section shown while a section in a block has some number is no cycle, since the block counts from 1
+principle: NAMES-1.7
+doenetML: <conditionalContent condition="$s.sectionNumber = 1"><section name="x"><p>hi</p></section></conditionalContent><blockQuote><section name="s"/></blockQuote><p name="p">$s.sectionNumber</p>
+expect: { shows: hi 1 }
+```
 
 ## Tier 3
 

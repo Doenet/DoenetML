@@ -5497,7 +5497,9 @@ expectedFailures:
 
 A reference or a copy shows its source's label unless it writes its own; a copy shows the label its
 source showed, its name included, and `labelIsName` written on the copy doesn't change it. A
-property reference has no label. A reference to a label keeps its markup: `$l`, and `$P.label`, in a
+property reference has no label. A `<label>` child comes first even when it is hidden, or holds only an
+empty `<m>`: the object then shows no label, not its name. A `_` or a `^` in a label's text is shown
+as written; only math is typeset. A reference to a label keeps its markup: `$l`, and `$P.label`, in a
 `<p>` are the label with its `<em>` and math; in a `<text>`, a `<boolean>`, an input or a graph,
 where a string is wanted, it is the label's text. `$l.value` is the label's text, its math kept as
 math (PROPERTIES-1.1).
@@ -5517,7 +5519,7 @@ with several children is refused: INTERACTION-2.2.
 
 **Related.** PROPERTIES-1.1, REFERENCES-1.8, INHERITANCE-1.7, INTERACTION-2.2.
 
-**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
+**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`); #4376 (the cells core refuses `hide` on a label, and draws a label of an empty math as its delimiters); #4375 (the cells core: the value of a label that holds math).
 
 **Cases.**
 
@@ -5846,6 +5848,45 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
             - 'after the load: unexpected error cells-unknown-prop at "$P.label"'
             - 'after the load: unexpected error cells-unknown-prop at "$ps[1].label"'
+```
+
+```yaml case
+name: a label child that is empty or hidden is the label, not the name, whatever labelIsName says
+doenetML: <graph><point name="Pa" labelIsName><label><m></m></label></point><point name="Pb" labelIsName><label hide>H</label></point></graph><p name="p">[$Pa.label] [$Pb.label]</p>
+expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { Pa: { label: "" }, Pb: { label: "" } } }
+expectedFailures:
+    cells:
+        ref: "#4376"
+        reason: "an empty math is drawn as LaTeX's delimiters, and hide on a label is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders Pa: label"
+            - "after the load: renders Pb: label"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label hide>H</label>"'
+```
+
+```yaml case
+name: an underscore and a caret in a label's text are shown as written
+doenetML: <textInput name="i"><label>a_b^c</label></textInput><graph><point name="P"><label>a_b^c</label></point></graph><p name="p">$i.label $P.label</p>
+expect: { showsOf: [{ name: p, shows: a_b^c a_b^c }] }
+```
+
+```yaml case
+name: an input's label is empty while its label child is hidden, though it has labelIsName
+doenetML: <booleanInput name="h"/><textInput name="ti" labelIsName><label hide="$h">T</label></textInput><p name="p">[$ti.label]</p>
+expect: { showsOf: [{ name: p, shows: "[T]" }] }
+steps:
+    - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "[]" }] } }
+    - { do: setBoolean, name: h, value: false, expect: { showsOf: [{ name: p, shows: "[T]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4376"
+        reason: "hide on a label is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
+            - "after step 1 (setBoolean): p shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

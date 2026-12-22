@@ -52,3 +52,41 @@ expectedFailures:
             - "after the load: renders a: depth"
             - 'after the load: unexpected error cells-unsupported-attribute at "<aside name=\"a\" level=\"5\"><title>A</title><p>x</p></aside>"'
 ```
+
+## Opening
+
+### aside.open: an `<aside>` starts closed, and opens and closes when its heading is clicked
+
+**Statement.** An `<aside>` is collapsible, as a section with `collapsible` is (`section.collapsible`), but
+starts closed. `$a.open` is whether it is open.
+
+```yaml case
+name: an aside starts closed, and opens and closes
+doenetML: <aside name="a"><title>T</title><p>hi</p></aside><p name="p">$a.open</p>
+expect: { showsOf: [{ name: a, shows: T }, { name: p, shows: "false" }] }
+steps:
+    - { do: open, name: a, expect: { showsOf: [{ name: a, shows: T hi }, { name: p, shows: "true" }] } }
+    - { do: close, name: a, expect: { showsOf: [{ name: a, shows: T }, { name: p, shows: "false" }] } }
+expectedFailures:
+    cells:
+        ref: "#4085, #4084"
+        reason: "open is 0 or 1, and no step opens it"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (open): Error"
+```
+
+```yaml case
+name: an aside opens in a read-only document
+flags: { readOnly: true }
+doenetML: <aside name="a"><title>T</title><p>hi</p></aside>
+expect: { showsOf: [{ name: a, shows: T }] }
+steps:
+    - { do: open, name: a, expect: { showsOf: [{ name: a, shows: T hi }] } }
+expectedFailures:
+    cells:
+        ref: "#4084"
+        reason: "no step opens it"
+        fails:
+            - "after step 1 (open): Error"
+```

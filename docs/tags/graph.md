@@ -1356,7 +1356,7 @@ steps:
 `medium`; `dense` is denser; `none` or `false` draws none. The keyword is read without case
 (ATTRIBUTES-1.1). Two numbers, `grid="1 2"`, draw grid lines that far apart across and up; a
 number may be any math (`pi/2`), and the two may be separated by a comma, as any list of two
-(LISTS-1.6). It may come from a reference, a text that is one of the keywords or two numbers, and
+(LISTS-1.6). It may come from a reference, a boolean, or a text that is one of the keywords or two numbers, and
 follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7). A value that is
 none of these (`foo`, one number, a spacing that isn't positive) is an error at the attribute, and
 the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a
@@ -1658,13 +1658,22 @@ expectedFailures:
             - 'after the load: no info at "grid=\"$t\""'
 ```
 
+```yaml case
+name: a grid from a boolean is medium when it is true, and none when it is false
+doenetML: <booleanInput name="b" prefill="true"/><graph name="g" grid="$b"/>
+expect: { renders: { g: { grid: medium } } }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { renders: { g: { grid: none } } } }
+```
+
 ## Size
 
 ### graph.size: a graph is drawn at one of five widths, `medium` unless written, and at its aspect ratio
 
 **Statement.** A graph is drawn at one of five widths, its `size`: `tiny`, `small`, `medium` (the
 default), `large` or `full`, 70, 255, 425, 595 or 850 pixels wide; the keyword is read without case
-(ATTRIBUTES-1.1). A `width` written instead is drawn at the size nearest it, a percentage of the
+(ATTRIBUTES-1.1). A `width` written instead is drawn at the size nearest it, the smaller when it is halfway between
+two, a percentage of the
 width available as a percentage of `full`. Its height is its width over its `aspectRatio`, 1
 unless written, a number or a fraction (`2/1`). `size` and `width` may come from a reference, and
 follow it (ATTRIBUTES-1.2). With `size` written, a `width` is ignored, with a warning at it
@@ -1913,12 +1922,21 @@ expectedFailures:
             - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" width=\"bad\"/>"'
 ```
 
+```yaml case
+name: a width halfway between two sizes is drawn at the smaller
+doenetML: <graph name="a" width="340px"/><graph name="b" width="510px"/>
+expect: { renders: { a: { width: 255px }, b: { width: 425px } } }
+```
+
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up
 
 **Statement.** With `identicalAxisScales`, a unit across is drawn as long as a unit up: the
 graph's aspect ratio is its `xScale` over its `yScale`. When `aspectRatio` is written too, the
 bounds not written follow from it: with `xMin` and `xMax` written, the y range is centered where
-it would be and as tall as the ratio says; with none written, x runs from −10 to 10. When a reader
+it would be and as tall as the ratio says; with none written, x runs from −10 to 10. A range with one of its bounds written starts, or ends,
+there, and is as long as it would be. With only the y range written, the x range is as long as the
+ratio says. Without `aspectRatio`, a bound not written keeps its default, and the ratio follows the
+bounds as they change. When a reader
 navigates, or changes a scale through an input bound to it (which changes only that range, around
 its center), the aspect ratio follows the new bounds unless `aspectRatio` is written. With
 `aspectRatio` and all four bounds written, and the ratio not what the bounds give, the range too
@@ -2108,6 +2126,32 @@ expect: { renders: { g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 } } }
 steps:
     - { do: typeMath, name: mi, value: "-5", expect: { renders: { g: { xMin: -5, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 0.75 } } } }
     - { do: typeMath, name: ma, value: "0", expect: { renders: { g: { xMin: -5, xMax: 10, yMin: -10, yMax: 0, aspectRatio: 1.5 } } } }
+```
+
+```yaml case
+name: one bound written, with no aspect ratio, leaves the others at their defaults, and the ratio follows
+doenetML: <graph name="g" identicalAxisScales xMin="0"/>
+expect: { renders: { g: { xMin: 0, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 0.5 } } }
+```
+
+```yaml case
+name: with an aspect ratio, one bound written keeps its range as long as with none written, and starts or ends it there
+doenetML: <graph name="g" identicalAxisScales aspectRatio="2" xMin="0"/><graph name="h" identicalAxisScales aspectRatio="2" xMax="0"/>
+expect: { renders: { g: { xMin: 0, xMax: 20, yMin: -5, yMax: 5, aspectRatio: 2 }, h: { xMin: -20, xMax: 0, yMin: -5, yMax: 5, aspectRatio: 2 } } }
+```
+
+```yaml case
+name: with an aspect ratio, the y range written gives the length of the x range, centered or from the bound written
+doenetML: <graph name="g" identicalAxisScales aspectRatio="2" yMin="0" yMax="4"/><graph name="h" identicalAxisScales aspectRatio="2" yMin="0" yMax="4" xMin="1"/>
+expect: { renders: { g: { xMin: -4, xMax: 4, yMin: 0, yMax: 4, aspectRatio: 2 }, h: { xMin: 1, xMax: 9, yMin: 0, yMax: 4, aspectRatio: 2 } } }
+```
+
+```yaml case
+name: the ratio follows a bound from an input
+doenetML: <mathInput name="n" prefill="10"/><graph name="g" identicalAxisScales xMax="$n"/>
+expect: { renders: { g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 1 } } }
+steps:
+    - { do: typeMath, name: n, value: "30", expect: { renders: { g: { xMin: -10, xMax: 30, yMin: -10, yMax: 10, aspectRatio: 2 } } } }
 ```
 
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page

@@ -8055,7 +8055,8 @@ and is drawn boxed or collapsible shows it in its title's color, by default gray
 until everything in it is complete, then green (`var(--lightGreen)`); an author can set the colors.
 A hand-graded answer counts there once its response is submitted, so the title turns green when the
 other answers are correct and the hand-graded one is submitted, though its credit stays 0. With
-`completedColorRequiresCredit`, the title waits for the credit instead.
+`completedColorRequiresCredit`, the title waits for the credit instead; it passes down from a
+section to the sections in it, unless one writes its own.
 
 ```yaml case
 name: a hand-graded answer records what is submitted and earns nothing
@@ -8190,6 +8191,30 @@ expectedFailures:
             - "after the load: renders s: titleColor"
             - "after step 2 (submit): renders s: titleColor"
             - "after step 4 (submit): renders s: titleColor"
+```
+
+```yaml case
+name: completedColorRequiresCredit passes down from a section, and false written inside turns it off
+doenetML: |
+    <section completedColorRequiresCredit>
+        <exercise name="e" boxed><answer name="a" handGraded type="text"/></exercise>
+        <exercise name="f" boxed completedColorRequiresCredit="false"><answer name="b" handGraded type="text"/></exercise>
+    </section>
+expect: { renders: { e: { titleColor: "var(--mainGray)" }, f: { titleColor: "var(--mainGray)" } } }
+steps:
+    - { do: typeText, name: a, value: Because, expect: {} }
+    - { do: submit, name: a, expect: { renders: { e: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeText, name: b, value: Because, expect: {} }
+    - { do: submit, name: b, expect: { renders: { f: { titleColor: "var(--lightGreen)" } } } }
+expectedFailures:
+    cells:
+        ref: "#3880"
+        reason: "no title color is sent"
+        fails:
+            - "after the load: renders e: titleColor"
+            - "after the load: renders f: titleColor"
+            - "after step 2 (submit): renders e: titleColor"
+            - "after step 4 (submit): renders f: titleColor"
 ```
 
 ### answer.show-correctness: whether an answer shows its correctness passes down from its containers
@@ -8907,7 +8932,9 @@ expectedFailures:
 **Statement.** A container with `sectionWideCheckWork` (a `<section>`, a `<problem>`, a `<p>`, an
 `<li>`, an `<ol>` or a `<ul>`, a `<div>`, a `<span>`, the `<document>`) has one check-work button,
 which submits every answer in it, at any level, and only those. `$s.numSubmissions` counts its
-clicks, and the container scores as one part, weighted by what it holds (ANSWERS-1.5). An answer
+clicks, and the container scores as one part, weighted by what it holds (ANSWERS-1.5): its
+`aggregateScores` is true, and `aggregateScores="false"` written on it does nothing, with a warning
+at it (DIAGNOSTICS-2.8). An answer
 in it can still be submitted on its own, by a `<callAction>`, say, and so can a container with check
 work nested in it: such a submission uses none of the container's attempts.
 
@@ -9379,6 +9406,38 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
             - "after step 2 (submit): p shows"
+```
+
+```yaml case
+name: a section with sectionWideCheckWork reads aggregateScores as true
+doenetML: <section name="s" sectionWideCheckWork><answer>2</answer></section><section name="t"><answer>2</answer></section><p name="p">$s.aggregateScores $t.aggregateScores</p>
+expect: { showsOf: [{ name: p, shows: "true false" }] }
+expectedFailures:
+    cells:
+        ref: "#4347"
+        reason: "aggregateScores is 1 or 0"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: aggregateScores false with sectionWideCheckWork does nothing, with a warning
+doenetML: <section name="s" sectionWideCheckWork aggregateScores="false"><answer>2</answer></section><p name="p">$s.aggregateScores</p>
+expect:
+    showsOf: [{ name: p, shows: "true" }]
+    diagnostics: [{ level: warning, marks: aggregateScores="false" }]
+expectedFailures:
+    js:
+        ref: "#4373"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "aggregateScores=\"false\""'
+    cells:
+        ref: "#4373, #4347"
+        reason: "no warning, and aggregateScores is 1"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "aggregateScores=\"false\""'
 ```
 
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it

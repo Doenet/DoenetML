@@ -1082,10 +1082,14 @@ written in place, which takes a change.
 | `<number name="n">3.14159</number><p><number copy="$n.value" displayDigits="2"/></p>` | shows `3.14 3.1` |
 | `<math name="m" simplify>x+x</math><p><math name="c" copy="$m.value"/></p>` | shows `2x 2x` |
 
+**Exceptions.** A copy of an object's `label`, where the label is a `<label>` tag
+(`<label copy="$ti.label"/>`), has DoenetML to paste: it is a copy of that tag, with its markup, and
+a reference in it keeps its referent (COPIES-1.6).
+
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value).
+value), #3982 (the cells core doesn't draw a label in a paragraph).
 
 **Cases.**
 
@@ -1156,6 +1160,21 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"a\"><number copy=\"$s[1]\"/></mathInput>"'
+```
+
+```yaml case
+name: a copy of an input's label is a copy of its label tag, and a reference in it keeps its referent
+doenetML: <textInput name="ti" prefill="x"><label>T <em>$ti</em></label></textInput><p name="p"><label copy="$ti.label"/></p>
+expect: { showsOf: [{ name: p, shows: T x }] }
+steps:
+    - { do: typeText, name: ti, value: "y", expect: { showsOf: [{ name: p, shows: T y }] } }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "a label in a paragraph is not drawn"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeText): p shows"
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
