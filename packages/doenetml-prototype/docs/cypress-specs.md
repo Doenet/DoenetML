@@ -465,8 +465,8 @@ reload/host cases, which move to family 7.
      - `tagSpecific/updatevalue.cy.js`
      - `tagSpecific/image.cy.js`: **ported** whole in `prototype/imageTag.cy.js`, its reads
        of the internal `widthForGraph` left out. Known failures: an image in a graph (no
-       `anchor`, and a width written with a reference reads ＿), attribution (CORE-REQUESTS
-       row 5) and a source written with a reference (row 24).
+       `anchor`, and a width written with a reference reads ＿; CORE-REQUESTS row 72),
+       including the graph image whose source is written with a reference.
      - `tagSpecific/ref.cy.js`: **ported** in `prototype/refTag.cy.js`, but for the five
        cases skipped in the original. Clicking a ref to a section doesn't set the URL's hash,
        a known failure.
