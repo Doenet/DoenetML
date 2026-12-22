@@ -29,6 +29,14 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$e.latex"'
 ```
 
+```yaml case
+name: a reference and an input in it are read as in an m
+doenetML: <number name="n">3</number><me>x = $n + <mathInput name="mi"/></me>
+expect: { shows: "3 x = 3 + ＿" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "3 x = 3 + 5" } }
+```
+
 ## Numbering
 
 ### me.number: a `<men>` is numbered among the document's equations, and a reference shows its number

@@ -6,8 +6,8 @@ whose rows are numbered. This is a tag spec ([README](README.md)): each statemen
 what it says, `md.rows` or `md.number`, and under it the cases that check it, run on the JavaScript
 core and the cells core.
 
-A result reads as `m.md`'s do: `shows` reads the display as text from its LaTeX, rows joined by
-`\\` and each unnumbered row marked `\notag`.
+A result reads as `m.md`'s do: `shows` reads the display as text from its LaTeX, rows joined by `\\`
+and each unnumbered row marked `\notag`.
 
 ## Rows
 
@@ -21,6 +21,14 @@ break, a numbered row's number after it.
 name: an md draws its rows, aligned, with no numbers
 doenetML: <md name="d"><mrow>x &= 1</mrow><mrow>y &= 2</mrow></md>
 expect: { shows: "\\notag x & = 1\\\\\\notag y & = 2" }
+```
+
+```yaml case
+name: a reference and an input in it are read as in an m
+doenetML: <number name="n">3</number><md><mrow>x &= $n + <mathInput name="mi"/></mrow></md>
+expect: { shows: "3 \\notag x & = 3 + ＿" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "3 \\notag x & = 3 + 5" } }
 ```
 
 ## Numbering

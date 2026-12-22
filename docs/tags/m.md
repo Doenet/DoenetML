@@ -25,8 +25,8 @@ doesn't read as a math is open.
 
 ```yaml case
 name: an m draws its LaTeX commands and commas as written
-doenetML: <p><m>3 \times 4 \cdot 5 \div 2</m>, <m>\frac{1}{2} \approx 0.5</m>, <m>50\% \mathrm{kg}</m>, <m>\left(x\right) \text{ cm}</m>, <m>1,000 + (1,2)</m>, <m><intComma>25236501.35</intComma></m></p>
-expect: { shows: "3 4 5 \\div 2, \\frac{1}{2} \\approx 0.5, 50\\% \\mathrm{kg}, (x) \\text{ cm}, 1,000 + (1,2), 25,236,501.35" }
+doenetML: <p><m>3 \times 4 \cdot 5 \div 2</m>, <m>\frac{1}{2} \approx 0.5</m>, <m>50\% \mathrm{kg}</m>, <m>\left(x\right) \text{ cm}</m>, <m>\{1, 2\} + \tfrac{1}{4}</m>, <m>1,000 + (1,2)</m>, <m><intComma>25236501.35</intComma></m></p>
+expect: { shows: "3 4 5 \\div 2, \\frac{1}{2} \\approx 0.5, 50\\% \\mathrm{kg}, (x) \\text{ cm}, \\{1, 2\\} + \\tfrac{1}{4}, 1,000 + (1,2), 25,236,501.35" }
 ```
 
 ```yaml case
@@ -49,7 +49,7 @@ expectedFailures:
 ### m.values: a reference, a value or a text written in an `<m>` puts its value in the LaTeX
 
 **Statement.** A reference in an `<m>` puts the value it names in the LaTeX, and follows it as it
-changes. A `<math>` or a `<number>` written in it puts its value, typeset; a `<boolean>` its
+changes; two written side by side are typeset side by side. A `<math>` or a `<number>` written in it puts its value, typeset; a `<boolean>` its
 `true` or `false`; a `<text>` its characters, raw, as if written there (#3250, VALUES-2.7).
 
 ```yaml case
@@ -97,8 +97,8 @@ expectedFailures:
 
 **Statement.** An input written in an `<m>` is drawn in the math: while it is empty, the LaTeX has a
 blank in its place, and once it is filled, its value; cleared, it is a blank again. `$m.latex`
-holds the value of each input and reference in it. A hidden input contributes nothing
-(INHERITANCE-1.12). A `<shortDescription>` in the input changes nothing drawn.
+holds the value of each input and reference in it. An empty hidden input leaves no blank
+(INHERITANCE-1.12); what a filled hidden input contributes is open. A `<shortDescription>` in the input changes nothing drawn.
 
 ```yaml case
 name: an empty input is a blank, a filled one its value, and cleared a blank again
@@ -153,6 +153,21 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a filled text input goes in as its text
+doenetML: <m>y = <textInput name="ti"/></m>
+expect: { shows: "y = ＿" }
+steps:
+    - { do: typeText, name: ti, value: "abc", expect: { shows: "y = abc" } }
+expectedFailures:
+    cells:
+        ref: "#4272"
+        reason: "the empty text input leaves \\text{}, and the filled one is wrapped in \\text{}"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeText): shows"
+```
+
+```yaml case
 name: LaTeX typed into an input goes into the math as LaTeX
 doenetML: <m name="a">x = <mathInput name="mi"/></m><p>{$a.latex}</p>
 expect: { shows: "x = ＿ {x = \\underline{\\hspace{2em}}}" }
@@ -170,7 +185,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a hidden input contributes nothing
+name: an empty hidden input leaves no blank
 doenetML: <m>x = <mathInput name="mi" hide/></m>
 expect: { shows: "x =" }
 expectedFailures:
@@ -226,5 +241,7 @@ These are not decided, so no case pins them:
 - **An `<m>` read as a text** (`<text>$m</text>`): the text of its math, or its LaTeX.
 - **`$m.text` for LaTeX that doesn't read as a math** (`\approx`, a chain of `\div`): `text` is
   pinned only for LaTeX that reads as a math.
+- **A filled hidden input in an `<m>`** (`<mathInput hide prefill="2"/>`): both cores put its value
+  in the math; INHERITANCE-1.12 has a hidden child read inside a value take part in it.
 - **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math. That a reader can choose in
   it is #4269.
