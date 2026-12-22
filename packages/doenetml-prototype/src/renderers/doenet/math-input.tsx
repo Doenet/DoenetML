@@ -109,13 +109,32 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         return null;
     }
     const aria = ariaProps(labelProps);
+    // MathQuill's textarea is named by `aria-labelledby`, which
+    // `EditableMathField` merges from these ids and its own mathspeak span's,
+    // as in `DoenetViewer` (#2927): the label beside the field, else a
+    // visually hidden copy of the short description. A label written apart
+    // names it through `aria-label` until the core sends that label's id.
+    const inputId = suffixedId(htmlId, "_input");
+    const hasLabel = !!labelProps.label?.trim();
+    const labelId = hasLabel ? suffixedId(htmlId, "-input-label") : undefined;
+    const shortDescription = labelProps.shortDescription?.trim();
+    const shortDescriptionId =
+        !hasLabel && !labelProps.externalLabel?.trim() && shortDescription
+            ? suffixedId(htmlId, "-short-description")
+            : undefined;
     return (
         <LabeledInput
             className="math-input"
             htmlId={htmlId}
             labelProps={labelProps}
             server={text}
+            labelFor={{ controlId: inputId, labelId }}
         >
+            {shortDescriptionId && (
+                <span id={shortDescriptionId} className="visually-hidden">
+                    {shortDescription}
+                </span>
+            )}
             <EditableMathField
                 latex={fromCore}
                 config={{
@@ -131,8 +150,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                     substituteTextarea: () => {
                         const textarea = document.createElement("textarea");
                         // Its field, as `DoenetViewer` names it.
-                        const id = suffixedId(htmlId, "_input");
-                        if (id) textarea.id = id;
+                        if (inputId) textarea.id = inputId;
                         // MathQuill sets these on the textarea it would make
                         // itself; phone keyboards would otherwise capitalize
                         // and autocorrect mathematics.
@@ -140,7 +158,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                         textarea.setAttribute("autocomplete", "off");
                         textarea.setAttribute("autocorrect", "off");
                         textarea.spellcheck = false;
-                        if (aria["aria-label"]) {
+                        if (aria["aria-label"] && !shortDescriptionId) {
                             textarea.setAttribute(
                                 "aria-label",
                                 aria["aria-label"],
@@ -151,8 +169,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                 }}
                 aria-description={aria["aria-description"]}
                 aria-details={undefined}
-                labelIds={undefined}
-                shortDescriptionId={undefined}
+                labelIds={labelId ? [labelId] : undefined}
+                shortDescriptionId={shortDescriptionId}
                 onChange={undefined}
                 mathquillDidMount={(field: MathField) => {
                     mathField.current = field;

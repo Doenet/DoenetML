@@ -242,90 +242,91 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         },
     };
 
+    // The kinds whose input an answer out of attempts, or correct with
+    // `disableAfterCorrect`, doesn't yet disable on the cells core; a choice
+    // input's is.
+    const stillEnabled = new Set(["math", "text", "boolean"]);
+    const unlessDisabled = (kind, issue, reason) =>
+        stillEnabled.has(kind)
+            ? (title, fn) => knownFailure(issue, reason, title, fn)
+            : it;
+
     for (const [kind, { doenetML, enter, field }] of Object.entries(kinds)) {
-        knownFailure(
+        unlessDisabled(
+            kind,
             "#3305",
             "an answer out of attempts doesn't disable its input and button",
-            `maximum number of attempts, ${kind}`,
-            () => {
-                loadPrototype(`
+        )(`maximum number of attempts, ${kind}`, () => {
+            loadPrototype(`
   <text name="a">a</text>
   <p>${doenetML("free", "")}</p>
   <p>${doenetML("two", 'maxNumAttempts="2"')}</p>
   <p>${doenetML("twoFull", 'maxNumAttempts="2" forceFullCheckWorkButton')}</p>
   `);
-                cy.get("#a").should("have.text", "a"); // loaded
+            cy.get("#a").should("have.text", "a"); // loaded
 
-                for (const name of ["free", "two", "twoFull"]) {
-                    // An incorrect response first, so that the boolean's is a
-                    // change.
-                    enter(name, true);
-                    shows(`#${name} button.check-work`, "correct");
-                    enter(name, false);
-                    shows(`#${name} button.check-work`, "incorrect");
-                }
+            for (const name of ["free", "two", "twoFull"]) {
+                // An incorrect response first, so that the boolean's is a
+                // change.
+                enter(name, true);
+                shows(`#${name} button.check-work`, "correct");
+                enter(name, false);
+                shows(`#${name} button.check-work`, "incorrect");
+            }
 
-                cy.log(
-                    "Two attempts used: the input and its button are disabled",
-                );
-                for (const name of ["two", "twoFull"]) {
-                    cy.get(field(name)).should("be.disabled");
-                    cy.get(`#${name} button.check-work`).should("be.disabled");
-                }
-                cy.get(field("free")).should("not.be.disabled");
-                enter("free", true);
-                shows("#free button.check-work", "correct");
-                shows("#two button.check-work", "incorrect");
-            },
-        );
+            cy.log("Two attempts used: the input and its button are disabled");
+            for (const name of ["two", "twoFull"]) {
+                cy.get(field(name)).should("be.disabled");
+                cy.get(`#${name} button.check-work`).should("be.disabled");
+            }
+            cy.get(field("free")).should("not.be.disabled");
+            enter("free", true);
+            shows("#free button.check-work", "correct");
+            shows("#two button.check-work", "incorrect");
+        });
 
-        knownFailure(
+        unlessDisabled(
+            kind,
             "#2991",
             "an answer has no disableAfterCorrect on the cells core",
-            `disable after correct, ${kind}`,
-            () => {
-                loadPrototype(`
+        )(`disable after correct, ${kind}`, () => {
+            loadPrototype(`
   <text name="a">a</text>
   <p>${doenetML("free", "")}</p>
   <p>${doenetML("once", "disableAfterCorrect")}</p>
   <p>${doenetML("onceFull", "disableAfterCorrect forceFullCheckWorkButton")}</p>
   `);
-                cy.get("#a").should("have.text", "a"); // loaded
+            cy.get("#a").should("have.text", "a"); // loaded
 
-                for (const name of ["free", "once", "onceFull"]) {
-                    enter(name, false);
-                    shows(`#${name} button.check-work`, "incorrect");
-                }
+            for (const name of ["free", "once", "onceFull"]) {
+                enter(name, false);
+                shows(`#${name} button.check-work`, "incorrect");
+            }
 
-                cy.log("An incorrect response leaves them enabled");
-                for (const name of ["once", "onceFull"]) {
-                    cy.get(field(name)).should("not.be.disabled");
-                }
+            cy.log("An incorrect response leaves them enabled");
+            for (const name of ["once", "onceFull"]) {
+                cy.get(field(name)).should("not.be.disabled");
+            }
 
-                for (const name of ["free", "once", "onceFull"]) {
-                    enter(name, true);
-                    shows(`#${name} button.check-work`, "correct");
-                }
+            for (const name of ["free", "once", "onceFull"]) {
+                enter(name, true);
+                shows(`#${name} button.check-work`, "correct");
+            }
 
-                cy.log("Correct: disabled, but the plain answer is not");
-                for (const name of ["once", "onceFull"]) {
-                    cy.get(field(name)).should("be.disabled");
-                    cy.get(`#${name} button.check-work`).should("be.disabled");
-                }
-                cy.get(field("free")).should("not.be.disabled");
-                enter("free", false);
-                shows("#free button.check-work", "incorrect");
-                shows("#once button.check-work", "correct");
-            },
-        );
+            cy.log("Correct: disabled, but the plain answer is not");
+            for (const name of ["once", "onceFull"]) {
+                cy.get(field(name)).should("be.disabled");
+                cy.get(`#${name} button.check-work`).should("be.disabled");
+            }
+            cy.get(field("free")).should("not.be.disabled");
+            enter("free", false);
+            shows("#free button.check-work", "incorrect");
+            shows("#once button.check-work", "correct");
+        });
     }
 
-    knownFailure(
-        "#2991",
-        "an answer has no disableAfterCorrect on the cells core",
-        "disable after correct, depends on external",
-        () => {
-            loadPrototype(`
+    it("disable after correct, depends on external", () => {
+        loadPrototype(`
   <p>Enter x: <mathInput name="mi" /></p>
   <p>Correct if x is <mathInput name="target" prefill="x" /></p>
   <p><answer name="ans" disableAfterCorrect>
@@ -333,20 +334,19 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
   </answer></p>
   `);
 
-            cy.get("#mi textarea").type("y{enter}", { force: true });
-            cy.get("#ans_button").click();
-            shows("#ans_button", "incorrect");
+        cy.get("#mi textarea").type("y{enter}", { force: true });
+        cy.get("#ans_button").click();
+        shows("#ans_button", "incorrect");
 
-            cy.log("Changing what is correct makes the response correct");
-            cy.get("#target textarea").type("{end}{backspace}y{enter}", {
-                force: true,
-            });
-            shows("#ans_button", "unvalidated");
-            cy.get("#ans_button").click();
-            shows("#ans_button", "correct");
-            cy.get("#ans_button").should("be.disabled");
-        },
-    );
+        cy.log("Changing what is correct makes the response correct");
+        cy.get("#target textarea").type("{end}{backspace}y{enter}", {
+            force: true,
+        });
+        shows("#ans_button", "unvalidated");
+        cy.get("#ans_button").click();
+        shows("#ans_button", "correct");
+        cy.get("#ans_button").should("be.disabled");
+    });
 
     knownFailure(
         "#2991",

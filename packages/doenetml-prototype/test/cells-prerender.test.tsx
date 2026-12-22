@@ -168,7 +168,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         ]);
         // The reference's box stands in its place in the paragraph.
         expect(html).toMatch(
-            /<div class="para" id="[^"]+">a <span class="dast-error"[^>]*>[^<]*<\/span> b<\/div>/,
+            /<div class="para" id="[^"]+" role="paragraph">a <span class="dast-error"[^>]*>[^<]*<\/span> b<\/div>/,
         );
     });
 
@@ -182,13 +182,15 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
                 `<module><moduleAttributes><text name="who">you</text></moduleAttributes><p>Hi $who</p></module>`,
         );
         expect(html).toMatch(
-            /<div class="paginator"[^>]*><div class="para" id="[^"]+">page one<\/div><\/div>/,
+            /<div class="paginator"[^>]*><div class="para" id="[^"]+" role="paragraph">page one<\/div><\/div>/,
         );
         expect(html).not.toContain("page two");
         expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Back<\/button>/);
         expect(html).toContain("Page 1 of 2");
         expect(html).toMatch(/<button[^>]*>Next<\/button>/);
-        expect(html).toMatch(/<div class="para" id="[^"]+">Hi .*you.*<\/div>/);
+        expect(html).toMatch(
+            /<div class="para" id="[^"]+" role="paragraph">Hi .*you.*<\/div>/,
+        );
         // The module's attribute is shown only where it is referenced.
         expect(html.match(/you/g)).toHaveLength(1);
     });

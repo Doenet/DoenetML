@@ -253,7 +253,7 @@ function keepNestedControlsApart(e: React.MouseEvent<HTMLLabelElement>) {
     const target = e.target as Element;
     if (target === own) return;
     const control = target.closest(
-        "input, select, textarea, button, [role=combobox], [role=listbox], [role=option], .choice-input-select",
+        "input, select, textarea, button, [role=combobox], [role=listbox], [role=option], .choice-input-select, .mq-editable-field",
     );
     if (control && control !== own && e.currentTarget.contains(control)) {
         e.preventDefault();

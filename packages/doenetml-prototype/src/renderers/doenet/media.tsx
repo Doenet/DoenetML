@@ -1,6 +1,6 @@
 import React from "react";
 import { BasicComponent } from "../types";
-import { useClickTarget } from "./_click-target";
+import { ClickTarget } from "./_click-target";
 import "./media.css";
 
 /** What an image and a video are laid out by in the flow (ADR 0078). */
@@ -66,7 +66,6 @@ function MediaBox({
  */
 export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
     const props = node.data.props;
-    const click = useClickTarget("image", node.data.id, props.clickTarget);
     if (props.hidden) return null;
     const url = /^\s*doenet:/i.test(props.source ?? "") ? "" : props.source;
     const style: React.CSSProperties = {
@@ -79,18 +78,24 @@ export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
     const alt = props.decorative ? "" : props.shortDescription || undefined;
     return (
         <MediaBox layout={props}>
-            {url ? (
-                <img id={htmlId} src={url} style={style} alt={alt} {...click} />
-            ) : (
-                <span
-                    id={htmlId}
-                    className="media-placeholder"
-                    style={style}
-                    role={alt ? "img" : undefined}
-                    aria-label={alt || undefined}
-                    {...click}
-                />
-            )}
+            <ClickTarget
+                type="image"
+                id={node.data.id}
+                clickTarget={props.clickTarget}
+                block
+            >
+                {url ? (
+                    <img id={htmlId} src={url} style={style} alt={alt} />
+                ) : (
+                    <span
+                        id={htmlId}
+                        className="media-placeholder"
+                        style={style}
+                        role={alt ? "img" : undefined}
+                        aria-label={alt || undefined}
+                    />
+                )}
+            </ClickTarget>
         </MediaBox>
     );
 };

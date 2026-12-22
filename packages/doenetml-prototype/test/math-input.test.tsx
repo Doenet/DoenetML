@@ -76,7 +76,13 @@ describe("the mathInput renderer", () => {
         );
         const textarea = container.querySelector("textarea");
         expect(textarea?.id).toBe("mi_input");
-        expect(textarea?.getAttribute("aria-label")).toBe("the answer");
+        // Named, as in DoenetViewer, by a visually hidden copy of its short
+        // description, first in its `aria-labelledby` (#2927).
+        const labelledBy = textarea?.getAttribute("aria-labelledby") ?? "";
+        expect(labelledBy.split(" ")[0]).toBe("mi-short-description");
+        expect(
+            container.querySelector("#mi-short-description")?.textContent,
+        ).toBe("the answer");
         await act(() => root.unmount());
         container.remove();
     });

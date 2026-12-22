@@ -58,12 +58,18 @@ export function LabeledInput({
     htmlId,
     labelProps,
     server,
+    labelFor,
     children,
 }: React.PropsWithChildren<{
     className: string;
     htmlId?: string;
     labelProps: InputLabelProps;
     server: React.ReactNode;
+    /** The id of the control, for a control a `<label>` can't hold (a
+     * MathQuill field, which names itself from `aria-labelledby`): its
+     * label is then a `<label for>` beside it, with the id `labelId` gives,
+     * as in `DoenetViewer`, not a `<label>` around it. */
+    labelFor?: { controlId?: string; labelId?: string };
 }>) {
     const onServer = useAppSelector(renderingOnServerSelector);
     const creditClass = useInputCreditClass(labelProps.creditAchieved);
@@ -74,11 +80,34 @@ export function LabeledInput({
             </span>
         );
     }
+    const outerClass = `${className} input${creditClass ? ` ${creditClass}` : ""}`;
+    if (labelFor) {
+        const text = processLabelWithMath(
+            labelProps.label,
+            labelProps.labelHasLatex,
+        );
+        const label = text ? (
+            <label
+                id={labelFor.labelId}
+                htmlFor={labelFor.controlId}
+                className="input-label"
+            >
+                {text}
+            </label>
+        ) : null;
+        const atEnd = labelProps.labelPosition === "end";
+        return (
+            <span className={outerClass} id={htmlId}>
+                <span className={`input-label-${labelProps.labelPosition}`}>
+                    {atEnd ? null : label}
+                    {children}
+                    {atEnd ? label : null}
+                </span>
+            </span>
+        );
+    }
     return (
-        <span
-            className={`${className} input${creditClass ? ` ${creditClass}` : ""}`}
-            id={htmlId}
-        >
+        <span className={outerClass} id={htmlId}>
             <label className={`input-label-${labelProps.labelPosition}`}>
                 <span className="input-label">
                     {processLabelWithMath(
