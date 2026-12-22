@@ -685,9 +685,33 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             pairs: [[cellOf(t, c, "numColumns"), Number(numColumns)]],
         }),
     },
+    // A matrix input's box: text written into it, as a math input's
+    // (`updateValue` with `text`); or LaTeX typed into it, parsed by the
+    // core with the box's options and kept until Enter (`updateValue`
+    // with none), which writes it: a box has no edit apart from its value.
     _matrixComponentInput: {
-        updateValue: (t, c, args) =>
-            RENDERER_ACTIONS.mathInput.updateValue(t, c, args),
+        updateRawValue: (t, c, { rawRendererValue }) => {
+            const latex = String(rawRendererValue ?? "");
+            t._typedLatex.set(c, {
+                latex,
+                handle: parseTypedLatex(t.core, c, latex),
+                base: t.value(cellOf(t, c, "expr")),
+            });
+            return { kind: "none" };
+        },
+        updateValue: (t, c, args) => {
+            if (args.text !== undefined) {
+                return RENDERER_ACTIONS.mathInput.updateValue(t, c, args);
+            }
+            const typed = t._typedLatex.get(c);
+            t._typedLatex.delete(c);
+            return typed === undefined
+                ? { kind: "none" }
+                : {
+                      kind: "request",
+                      pairs: [[cellOf(t, c, "expr"), typed.handle]],
+                  };
+        },
     },
     // A click on or a focus of a text, a number, a label or an image: the
     // core's action of that name, which a button may wait on (ADR 0092).

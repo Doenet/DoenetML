@@ -147,7 +147,10 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     callAction: { callAction: [{}] },
     updateValue: { updateValue: [{}] },
     _fractionInputComponent: { updateValue: [{ text: "3" }] },
-    _matrixComponentInput: { updateValue: [{ text: "3" }] },
+    _matrixComponentInput: {
+        updateValue: [{ text: "3" }, {}],
+        updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
+    },
     matrixInput: {
         updateNumRows: [{ numRows: 2 }],
         updateNumColumns: [{ numColumns: 3 }],
