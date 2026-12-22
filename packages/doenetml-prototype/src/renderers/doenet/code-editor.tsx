@@ -8,7 +8,20 @@ import {
     renderingOnServerSelector,
 } from "../../state/redux-slices/global";
 import { doenetGlobalConfig } from "../../global-config";
-import { ResizablePanelPair, UiButton } from "@doenet/ui-components";
+import {
+    ResizableCollapsiblePanelPair,
+    ResizablePanelPair,
+    UiButton,
+} from "@doenet/ui-components";
+import { useTabStore } from "@ariakit/react";
+import type { DiagnosticRecord } from "@doenet/utils";
+import { prettyPrint } from "@doenet/parser/pretty-printer";
+import {
+    CodeEditorFooter,
+    CodeEditorTabPanels,
+    diagnosticsByTab,
+    type CodeEditorTabId,
+} from "./_code-editor-panels";
 import { isMacPlatform, isSaveShortcutKeydown } from "@doenet/utils";
 import { RxUpdate } from "react-icons/rx";
 import { BsExclamationTriangleFill } from "react-icons/bs";
@@ -71,6 +84,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         readOnly,
         showResults,
         resultsLocation,
+        showFormatter,
     } = node.data.props;
     const id = node.data.id;
 
@@ -147,6 +161,39 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         }
     };
 
+    // The tab panels below the editor: open on context help, as the
+    // current viewer's are; a footer tab toggles its panel.
+    const tabStore = useTabStore({ defaultSelectedId: "help" });
+    const selectedTabId = tabStore.useState("selectedId");
+    const [panelIsOpen, setPanelIsOpen] = React.useState(true);
+    const activateTab = React.useCallback(
+        (tabId: CodeEditorTabId) => {
+            if (panelIsOpen && selectedTabId === tabId) {
+                setPanelIsOpen(false);
+                return;
+            }
+            tabStore.setSelectedId(tabId);
+            setPanelIsOpen(true);
+        },
+        [panelIsOpen, selectedTabId, tabStore],
+    );
+    const [showInfoAnnotations, setShowInfoAnnotations] = React.useState(false);
+    const [showAccessibilityAnnotations, setShowAccessibilityAnnotations] =
+        React.useState(true);
+    // The diagnostics of the document the viewer draws.
+    const [diagnostics, setDiagnostics] = React.useState<DiagnosticRecord[]>(
+        [],
+    );
+    const byTab = React.useMemo(
+        () => diagnosticsByTab(diagnostics),
+        [diagnostics],
+    );
+    const onFormat = (asDoenetML: boolean) => {
+        prettyPrint(text, { doenetSyntax: asDoenetML, tabWidth: 2 })
+            .then((printed) => onChange(printed))
+            .catch((err) => console.error("codeEditor: format failed", err));
+    };
+
     const plain = (
         <pre className="code-editor-plain" style={{ height: "100%" }}>
             {text}
@@ -155,20 +202,57 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     const codeMirror = onServer ? (
         plain
     ) : (
-        <React.Suspense fallback={plain}>
-            <CodeMirror
-                value={text}
-                onChange={onChange}
-                onBlur={commit}
-                readOnly={readOnly}
-                darkMode={darkMode ? "dark" : "light"}
-                doenetWorkerUrl={doenetGlobalConfig.doenetWorkerUrl}
-            />
-        </React.Suspense>
+        // The current viewer's wrapper, where it catches Cmd/Ctrl+click.
+        <div style={{ display: "contents" }}>
+            <React.Suspense fallback={plain}>
+                <CodeMirror
+                    value={text}
+                    onChange={onChange}
+                    onBlur={commit}
+                    readOnly={readOnly}
+                    darkMode={darkMode ? "dark" : "light"}
+                    doenetWorkerUrl={doenetGlobalConfig.doenetWorkerUrl}
+                />
+            </React.Suspense>
+        </div>
     );
     const editorPanel = (
         <div className="editor-panel" id={htmlId} onKeyDown={onKeyDown}>
-            <div className="editor-and-collapsible-panel">{codeMirror}</div>
+            <div className="editor-and-collapsible-panel">
+                <ResizableCollapsiblePanelPair
+                    mainPanel={codeMirror}
+                    subPanel={
+                        <CodeEditorTabPanels
+                            store={tabStore}
+                            isOpen={panelIsOpen}
+                            showResponses={showResults}
+                            diagnostics={byTab}
+                            showInfoAnnotations={showInfoAnnotations}
+                            setShowInfoAnnotations={setShowInfoAnnotations}
+                            showAccessibilityAnnotations={
+                                showAccessibilityAnnotations
+                            }
+                            setShowAccessibilityAnnotations={
+                                setShowAccessibilityAnnotations
+                            }
+                        />
+                    }
+                    isOpen={panelIsOpen}
+                    setIsOpen={setPanelIsOpen}
+                    defaultSize={25}
+                    collapsedSize={10}
+                />
+            </div>
+            <CodeEditorFooter
+                store={tabStore}
+                isOpen={panelIsOpen}
+                activateTab={activateTab}
+                showResponses={showResults}
+                showFormatter={showFormatter && !readOnly}
+                diagnostics={byTab}
+                submittedResponsesCount={0}
+                onFormat={onFormat}
+            />
         </div>
     );
     const theme = darkMode ? "dark" : "light";
@@ -225,6 +309,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                         activityId={`${htmlId ?? id}`}
                         prefixForIds={`${htmlId ?? `doenet-id-${id}`}::`}
                         darkMode={theme}
+                        setDiagnosticsCallback={setDiagnostics}
                     />
                 </React.Suspense>
             </div>

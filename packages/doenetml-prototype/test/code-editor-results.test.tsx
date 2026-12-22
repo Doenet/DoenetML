@@ -176,4 +176,55 @@ describe("a code editor's results", () => {
             container.remove();
         }
     }, 40_000);
+
+    it("lists the diagnostics of the document it draws, by tab", async () => {
+        const store = createDoenetStore();
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () =>
+                root.render(
+                    <DoenetMLWithStore
+                        store={store}
+                        doenetML={
+                            `<codeEditor name="ce" showResults ` +
+                            `prefill="&lt;p>a&lt;/p>&lt;bogusTag/>"/>`
+                        }
+                    />,
+                ),
+            );
+            const errorsTab = () =>
+                container.querySelector<HTMLButtonElement>(
+                    '[data-test="footer-tab-errors"]',
+                )!;
+            await vi.waitFor(
+                () =>
+                    expect(
+                        Number(
+                            errorsTab().querySelector(".diagnostic-tab-count")
+                                ?.textContent,
+                        ),
+                    ).toBeGreaterThan(0),
+                { timeout: 15_000 },
+            );
+            // The panel opens on context help; the errors tab shows the
+            // errors, and pressed again closes the panel.
+            expect(container.querySelector(".help-placeholder")).not.toBeNull();
+            await act(async () => errorsTab().click());
+            await vi.waitFor(() =>
+                expect(
+                    container.querySelector('[data-test="Error 0"]')
+                        ?.textContent,
+                ).toContain("bogusTag"),
+            );
+            await act(async () => errorsTab().click());
+            expect(
+                container.querySelector(".diagnostics-response-tabs-panels"),
+            ).toBeNull();
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    }, 40_000);
 });
