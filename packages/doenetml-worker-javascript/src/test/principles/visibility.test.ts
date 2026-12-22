@@ -303,7 +303,14 @@ async function leaks(source: Source): Promise<string[]> {
             ),
         );
         for (const [i, step] of (source.steps ?? []).entries()) {
-            if (step.do === "load" || step.do === "reload") break;
+            // The bridge has no clock here, and a load makes a new one.
+            if (
+                step.do === "load" ||
+                step.do === "reload" ||
+                step.do === "wait"
+            ) {
+                break;
+            }
             const id = bridge.resolveName(step.name);
             const c = bridge._componentById.get(id);
             if (c === undefined) break;
