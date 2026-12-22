@@ -19,10 +19,6 @@
         "ref": "#2995",
         "reason": "cells-unknown-prop: component 'question1' has no prop 'choiceMaths'"
     },
-    "reference/choiceInput.mdx#bec8664973": {
-        "ref": "#3536",
-        "reason": "cells-bad-math: cannot parse math 'menu.selectedIndices': a reference inside math must name one cell"
-    },
     "reference/choiceInput.mdx#dc8339258e": {
         "ref": "#2995",
         "reason": "cells-unknown-prop: component 'question1' has no prop 'choiceTexts'"
