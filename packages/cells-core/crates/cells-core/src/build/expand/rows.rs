@@ -82,6 +82,9 @@ impl<'c> Builder<'c> {
                             Some(h) => BuiltSource::Alias(self.slot(comp, h)),
                             None => BuiltSource::Const(0.0),
                         }
+                    } else if Some(pi) == row.prop_index("numDimensions") {
+                        // A point of two coordinates (#2989).
+                        BuiltSource::Const(2.0)
                     } else {
                         BuiltSource::Alias(self.missing_slot())
                     };

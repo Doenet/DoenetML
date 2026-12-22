@@ -38,6 +38,8 @@ export * from "./matching";
 export * from "./math-input";
 export * from "./media";
 export * from "./video";
+export * from "./embed";
+export * from "./spreadsheet";
 export * from "./matrix-input";
 export * from "./m";
 export * from "./number";

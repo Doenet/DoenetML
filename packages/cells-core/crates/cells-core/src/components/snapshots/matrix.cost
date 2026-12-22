@@ -12,5 +12,5 @@ of several maths, the last is used, with a warning: cells 13 · essential 0 · c
 a math beside rows is ignored, with a warning: cells 13 · essential 0 · constant 13 · instrs 0 · components 7
 a row of cells: cells 16 · essential 0 · constant 16 · instrs 0 · components 8
 no coordinates, and a row is a vector: cells 26 · essential 0 · constant 26 · instrs 0 · components 13
-an entry in arithmetic is its number: cells 27 · essential 4 · constant 9 · instrs 14 · components 10
-a matrix times a point: cells 43 · essential 6 · constant 9 · instrs 28 · components 11
+an entry in arithmetic is its number: cells 28 · essential 4 · constant 10 · instrs 14 · components 10
+a matrix times a point: cells 44 · essential 6 · constant 10 · instrs 28 · components 11

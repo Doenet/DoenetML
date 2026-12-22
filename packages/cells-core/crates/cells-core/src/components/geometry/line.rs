@@ -35,6 +35,8 @@ component! {
         equation: by_planner { expr_of: equation },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [points, endpoints],
@@ -209,6 +211,7 @@ pub(super) fn plan_as(
         let yi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar2]));
         wiring.set_public(
             Props {
+                hide: Wire::absent(),
                 x1,
                 y1,
                 x2,
@@ -228,8 +231,13 @@ pub(super) fn plan_as(
             .enumerate()
             // A type planned as this one without a label position of its
             // own (an equilibrium point) has its own props there.
+            // Its `hide` is planned after (`plan_display`), at the type's
+            // own place for it, which a type planned as this one has
+            // elsewhere.
             .filter(|&(i, _)| {
-                i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+                i != Props::AT.hide
+                    && (i != Props::AT.labelPosition
+                        || component_type.prop_index("labelPosition").is_some())
             })
             .map(|(_, w)| w)
             .chain(extra),
@@ -288,6 +296,7 @@ pub(super) fn plan_as(
     let equation = equation_of(ctx, &mut wiring, &attrs);
     wiring.set_public(
         Props {
+            hide: Wire::absent(),
             x1,
             y1,
             x2,
@@ -306,8 +315,12 @@ pub(super) fn plan_as(
         .enumerate()
         // A type planned as this one without a label position of its
         // own (an equilibrium point) has its own props there.
+        // Its `hide` is planned after (`plan_display`), at the type's own
+        // place for it, which a type planned as this one has elsewhere.
         .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+            i != Props::AT.hide
+                && (i != Props::AT.labelPosition
+                    || component_type.prop_index("labelPosition").is_some())
         })
         .map(|(_, w)| w)
         .chain(extra),

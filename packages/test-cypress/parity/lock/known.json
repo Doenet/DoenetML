@@ -18,22 +18,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -108,22 +92,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -135,16 +103,8 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:answer",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
                 },
                 {
                     "diff": "dom:p",
@@ -153,22 +113,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -404,16 +348,8 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:answer",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
                 },
                 {
                     "diff": "dom:number",
@@ -426,22 +362,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -562,10 +482,6 @@
                     "issue": 3345
                 },
                 {
-                    "diff": "dom:image",
-                    "issue": 2920
-                },
-                {
                     "diff": "dom:textInput",
                     "issue": 3348
                 },
@@ -588,6 +504,10 @@
                 {
                     "diff": "style:graph:display",
                     "issue": 3345
+                },
+                {
+                    "diff": "style:textInput:display",
+                    "issue": 3348
                 }
             ]
         },
@@ -603,32 +523,12 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:p",
                     "issue": 3960
                 },
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -679,10 +579,6 @@
                 {
                     "diff": "dom:booleanInput",
                     "issue": 3348
-                },
-                {
-                    "diff": "dom:circle",
-                    "issue": 2921
                 },
                 {
                     "diff": "dom:document",
@@ -795,10 +691,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:choice",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:choiceInput",
                     "issue": 3348
                 },
@@ -827,24 +719,20 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "style:answer:display",
+                    "issue": 3348
+                },
+                {
                     "diff": "style:answer:margin-bottom",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:mathInput:background-color",
+                    "diff": "style:choice:margin-left",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
+                    "diff": "style:m:display",
+                    "issue": 3960
                 }
             ]
         },
@@ -873,16 +761,8 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:answer",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
                 },
                 {
                     "diff": "dom:number",
@@ -895,22 +775,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -935,10 +799,6 @@
                 },
                 {
                     "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
                     "issue": 3960
                 }
             ]
@@ -1000,10 +860,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:booleanInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
                 },
@@ -1018,50 +874,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:booleanInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:border-radius",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:border-top-style",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:border-top-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:padding-bottom",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:padding-left",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:padding-right",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:padding-top",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:booleanInput:position",
-                    "issue": 3348
                 }
             ]
         },
@@ -1093,10 +905,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:stack",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:textInput",
                     "issue": 3348
                 },
@@ -1105,39 +913,7 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:sideBySide:display",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:sideBySide:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:sideBySide:margin-top",
+                    "diff": "style:document:display",
                     "issue": 3960
                 }
             ]
@@ -1165,10 +941,6 @@
                 {
                     "diff": "dom:(page)",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:answer",
-                    "issue": 3348
                 },
                 {
                     "diff": "dom:callAction",
@@ -1215,22 +987,6 @@
                     "issue": 3345
                 },
                 {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
-                },
-                {
                     "diff": "style:slider:margin-bottom",
                     "issue": 3348
                 },
@@ -1272,28 +1028,8 @@
                     "issue": 2921
                 },
                 {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -1307,14 +1043,6 @@
                 {
                     "diff": "dom:_error",
                     "issue": 3998
-                },
-                {
-                    "diff": "dom:answer",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:choice",
-                    "issue": 3348
                 },
                 {
                     "diff": "dom:choiceInput",
@@ -1335,6 +1063,10 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:choice:margin-left",
+                    "issue": 3348
                 }
             ]
         },
@@ -1389,22 +1121,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:document:display",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:graph:display",
-                    "issue": 3345
                 }
             ]
         },
@@ -1420,32 +1136,12 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:number",
                     "issue": 3960
                 },
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -1469,10 +1165,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:number",
                     "issue": 3960
                 },
@@ -1481,28 +1173,8 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:textInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -1564,36 +1236,12 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:answer",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -1630,14 +1278,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:answer",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:choice",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:choiceInput",
                     "issue": 3348
                 },
@@ -1666,6 +1306,10 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "style:answer:display",
+                    "issue": 3348
+                },
+                {
                     "diff": "style:choice:border-left-width",
                     "issue": 3348
                 },
@@ -1686,6 +1330,18 @@
                     "issue": 3348
                 },
                 {
+                    "diff": "style:choice:font-size",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choice:list-style-type",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choice:margin-left",
+                    "issue": 3348
+                },
+                {
                     "diff": "style:choice:padding-bottom",
                     "issue": 3348
                 },
@@ -1702,19 +1358,19 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "style:choiceInput:color",
+                    "diff": "style:choice:white-space",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:choiceInput:font-family",
+                    "diff": "style:choiceInput:display",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:choiceInput:line-height",
+                    "diff": "style:choiceInput:font-size",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:choiceInput:text-align",
+                    "diff": "style:choiceInput:white-space",
                     "issue": 3348
                 },
                 {
@@ -1729,10 +1385,6 @@
                 {
                     "diff": "dom:(page)",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:answer",
-                    "issue": 3348
                 },
                 {
                     "diff": "dom:cascade",
@@ -1779,10 +1431,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:answer:margin-bottom",
-                    "issue": 3348
-                },
-                {
                     "diff": "style:division:border-left-width",
                     "issue": 3960
                 },
@@ -1815,20 +1463,8 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
+                    "diff": "style:m:display",
+                    "issue": 3960
                 }
             ]
         },
@@ -2039,6 +1675,10 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "style:choice:margin-left",
+                    "issue": 3348
+                },
+                {
                     "diff": "style:ol:margin-bottom",
                     "issue": 3960
                 },
@@ -2173,10 +1813,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:matrixInput",
                     "issue": 3348
                 },
@@ -2189,19 +1825,23 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:_matrixComponentInput:background-color",
+                    "diff": "style:_matrixComponentInput:display",
                     "issue": 3960
                 },
                 {
-                    "diff": "style:_matrixComponentInput:border-left-width",
+                    "diff": "style:_matrixComponentInput:margin-bottom",
                     "issue": 3960
                 },
                 {
-                    "diff": "style:_matrixComponentInput:border-top-color",
+                    "diff": "style:_matrixComponentInput:margin-left",
                     "issue": 3960
                 },
                 {
-                    "diff": "style:_matrixComponentInput:border-top-width",
+                    "diff": "style:_matrixComponentInput:margin-right",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:_matrixComponentInput:margin-top",
                     "issue": 3960
                 },
                 {
@@ -2226,15 +1866,7 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:cell",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:row",
                     "issue": 3960
                 },
                 {
@@ -2243,18 +1875,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:tabular:border-radius",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:tabular:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:tabular:margin-top",
                     "issue": 3960
                 }
             ]
@@ -2265,10 +1885,6 @@
                 {
                     "diff": "dom:(page)",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:answer",
-                    "issue": 3348
                 },
                 {
                     "diff": "dom:document",
@@ -2293,22 +1909,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:mathInput:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:mathInput:border-top-width",
-                    "issue": 3348
                 }
             ]
         },
@@ -2523,22 +2123,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:document:display",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:graph:display",
-                    "issue": 3345
                 }
             ]
         },

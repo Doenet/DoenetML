@@ -149,10 +149,14 @@ describe("element ids", () => {
             `<p name="intro">Hi <text name="who">you</text></p>` +
                 `<repeat for="1 2" valueName="v"><p name="line">$v</p></repeat>`,
         );
-        expect(html).toContain('<div class="para" id="intro">');
+        expect(html).toContain(
+            '<div class="para" id="intro" role="paragraph">',
+        );
         expect(html).toMatch(/<span id="who"[^>]*>you<\/span>/);
         expect(html).not.toContain('id="line"');
-        expect(html.match(/<div class="para" id="_id_\d+">/g)).toHaveLength(2);
+        expect(
+            html.match(/<div class="para" id="_id_\d+" role="paragraph">/g),
+        ).toHaveLength(2);
     });
 
     test("a copy or a reference leaves the original its name", async () => {
@@ -163,7 +167,9 @@ describe("element ids", () => {
         // original takes it as its id.
         expect(copied.html.match(/id="P"/g)).toHaveLength(1);
         expect(
-            copied.html.match(/<div class="para" id="_id_\d+">hi/g),
+            copied.html.match(
+                /<div class="para" id="_id_\d+" role="paragraph">hi/g,
+            ),
         ).toHaveLength(1);
 
         const referenced = await render(
@@ -198,6 +204,7 @@ describe("element ids", () => {
                             expanded: false,
                         })}
                         htmlId="ti"
+                        ancestors=""
                     />
                     <BooleanInput
                         node={node("booleanInput", {
@@ -205,6 +212,7 @@ describe("element ids", () => {
                             asToggleButton: false,
                         })}
                         htmlId="bi"
+                        ancestors=""
                     />
                     <Slider
                         node={node("slider", {
@@ -214,10 +222,12 @@ describe("element ids", () => {
                             value: 2,
                         })}
                         htmlId="s"
+                        ancestors=""
                     />
                     <Button
                         node={node("button", { disabled: false })}
                         htmlId="b"
+                        ancestors=""
                     />
                 </Provider>,
             ),

@@ -81,3 +81,39 @@ fn a_list_child_is_unsupported_by_name() {
             .unwrap();
     assert_eq!(doc.value("b", "value"), Some(1.0));
 }
+
+/// A comparison reads what its operands name even where nothing else
+/// does: a math or a list in a `<setup>` is kept live for it, and lists
+/// compare in the engine, entry by entry (#3668).
+#[test]
+fn a_comparison_keeps_what_it_reads_in_a_setup_live() {
+    for (src, want) in [
+        (
+            r#"<setup><math name="x">y</math></setup><boolean name="b">$x + 1 = y+1</boolean>"#,
+            1.0,
+        ),
+        (
+            r#"<setup><list name="o">1,2,3</list></setup><boolean name="b">($o) = (1,2,3)</boolean>"#,
+            1.0,
+        ),
+        (
+            r#"<setup><list name="o">1,2,3</list><list name="p">1,2,3</list></setup><boolean name="b">$o = $p</boolean>"#,
+            1.0,
+        ),
+        (
+            r#"<list name="o">1,2,3</list><list name="p">1,3,2</list><boolean name="b">$o = $p</boolean>"#,
+            0.0,
+        ),
+    ] {
+        let doc = load(src).unwrap_or_else(|e| panic!("{src}: {e:?}"));
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code != "cells-bad-math"),
+            "{src}"
+        );
+        assert_eq!(
+            cells_core::testing::prop_value(&doc, "b.value"),
+            want,
+            "{src}"
+        );
+    }
+}
