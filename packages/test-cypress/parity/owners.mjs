@@ -96,8 +96,8 @@ const TABLE = [
         ],
     ],
     ["W", 3349, ["matchTask", "cardSort"]],
-    // W: choice inputs, under the general look issue
-    ["W", 3960, ["choiceInput", "choice"]],
+    // W: choice and fraction inputs, under the general look issue
+    ["W", 3960, ["choiceInput", "choice", "fractionInput"]],
     // W: an answer and its feedback (Cells: answer UI and record attributes
     // and props); H keeps the inputs, labels and the check-work button
     ["W", 2991, ["answer", "feedback"]],
