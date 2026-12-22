@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CoreName } from "../utils/headless-cores";
 import { headlessFactory } from "../utils/headless-cores";
 import {
+    cellPlace,
     createCore,
     enterEdits,
     placesChosenIn,
@@ -2854,5 +2855,91 @@ describe("renders a hidden function's curve (js)", () => {
         );
         expect(got).toMatch(/after the load: renders f: it is not drawn/);
         expect(got).not.toMatch(/after step 1/);
+    });
+});
+
+describe("a typeCell step", () => {
+    const step = (cell: string, value: string): Step =>
+        ({ do: "typeCell", name: "s", cell, value, expect: {} }) as Step;
+
+    it("finds a cell's row and column, both from 1, from its address", () => {
+        expect(cellPlace("A1")).toEqual({ row: 1, col: 1 });
+        expect(cellPlace("B3")).toEqual({ row: 3, col: 2 });
+        expect(cellPlace("Z9")).toEqual({ row: 9, col: 26 });
+        expect(cellPlace("AA12")).toEqual({ row: 12, col: 27 });
+        expect(() => cellPlace("3B")).toThrow(/not a cell's address/);
+    });
+
+    it("sends the change a reader's edit makes, row and column from 0, null to clear", () => {
+        for (const core of ["js", "cells"] as CoreName[]) {
+            expect(
+                stepActions(core, step("B3", "5") as any, 7, "spreadsheet"),
+            ).toEqual([
+                {
+                    componentIdx: 7,
+                    actionName: "onChange",
+                    args: { changes: [[2, 1, null, "5"]] },
+                },
+            ]);
+            expect(
+                stepActions(core, step("A1", "") as any, 7, "spreadsheet"),
+            ).toEqual([
+                {
+                    componentIdx: 7,
+                    actionName: "onChange",
+                    args: { changes: [[0, 0, null, null]] },
+                },
+            ]);
+        }
+    });
+
+    it("types into a cell on the JavaScript core", async () => {
+        const got = await failures(
+            {
+                doenetML:
+                    '<spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell name="c">1</cell></spreadsheet><p>[$c.text]</p>',
+                expect: { shows: "[1]" },
+                steps: [step("A1", "4"), step("A1", "")].map((st, i) => ({
+                    ...st,
+                    expect: { shows: i === 0 ? "[4]" : "[]" },
+                })) as Step[],
+            },
+            "js",
+        );
+        expect(got).toBe("");
+    });
+
+    it("refuses a cell outside the grid drawn, or in a hidden row or column", async () => {
+        const run = (cell: string) =>
+            failures(
+                {
+                    doenetML:
+                        '<spreadsheet name="s" minNumRows="2" minNumColumns="2" hiddenColumns="2"/>',
+                    expect: {},
+                    steps: [step(cell, "h")],
+                },
+                "js",
+            );
+        expect(await run("E9")).toMatch(
+            /can't type into E9 of "s": the cell isn't drawn/,
+        );
+        expect(await run("B1")).toMatch(
+            /can't type into B1 of "s": the cell isn't drawn/,
+        );
+        expect(await run("A2")).toBe("");
+    });
+
+    it("refuses what isn't a spreadsheet, and sends an edit to a fixed cell, which the core refuses", async () => {
+        const run = (doenetML: string, steps: Step[]) =>
+            failures({ doenetML, expect: {}, steps }, "js");
+        expect(await run('<p name="s">x</p>', [step("A1", "4")])).toMatch(
+            /can't type into a cell of "s": a <p> is not a spreadsheet/,
+        );
+        expect(
+            await run(
+                '<spreadsheet name="s" minNumRows="1" minNumColumns="1"><cell name="c" fixed>a</cell></spreadsheet><p>[$c.text]</p>',
+                [{ ...step("A1", "4"), expect: { shows: "[a]" } } as Step],
+            ),
+        ).toBe("");
     });
 });

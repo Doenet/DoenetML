@@ -123,6 +123,10 @@ export type Step = (
     | { do: "typeText"; name: string; value: string }
     | { do: "editText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
+    /** A reader typing `value` into the cell at `cell` (`B3`) of the
+     * spreadsheet `name`, and leaving it; an empty `value` clears it. The
+     * cell may be one a `<cell>` is written at or a place none fills. */
+    | { do: "typeCell"; name: string; cell: string; value: string }
     | {
           do: "choose";
           name: string;
@@ -337,6 +341,11 @@ export function caseProblems(c: any): string[] {
         }
         if (step?.do === "navigate") {
             problems.push(...navigateProblems(step, i));
+        }
+        if (step?.do === "typeCell") {
+            problems.push(...typeCellProblems(step, i));
+        } else if (step?.cell !== undefined) {
+            problems.push(`step ${i + 1}: only a typeCell step has a cell`);
         }
         if (step?.do === "choose") {
             problems.push(...chooseProblems(step, i));
@@ -568,6 +577,30 @@ function entriesProblems(value: unknown): string[] {
                 }
             }
         }
+    }
+    return problems;
+}
+
+/** A cell's address as a reader sees it: column letters, then a row
+ * number from 1 (`B3`, `AA12`). */
+export const CELL_ADDRESS = /^[A-Z]+[1-9][0-9]*$/;
+
+/** What is wrong with a `typeCell` step, `i` its place among the steps. */
+function typeCellProblems(step: any, i: number): string[] {
+    const problems: string[] = [];
+    const where = `step ${i + 1} (typeCell)`;
+    if (typeof step.name !== "string") {
+        problems.push(`${where} names no spreadsheet`);
+    }
+    if (typeof step.cell !== "string" || !CELL_ADDRESS.test(step.cell)) {
+        problems.push(
+            `${where}: cell is not a cell's address, column letters then a row from 1 (B3)`,
+        );
+    }
+    if (typeof step.value !== "string") {
+        problems.push(
+            `${where}: value is not text (quote it; "" clears the cell)`,
+        );
     }
     return problems;
 }
