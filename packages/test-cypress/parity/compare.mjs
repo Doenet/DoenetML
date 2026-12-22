@@ -190,16 +190,25 @@ function frameAsPage(nodes) {
         return comp === n.comp ? n : { ...n, comp };
     });
     // An input's label is drawn as `<label for=…><span>…</span></label>`
-    // in both viewers; the JavaScript viewer's span is the `label`
-    // renderer's, the prototype's the input's. It is the label's on both
-    // sides.
-    nodes = nodes.map((n) =>
-        n.sig === "span" &&
-        n.comp !== "label" &&
-        /^label\b/.test(nodes[n.p]?.sig ?? "")
-            ? { ...n, comp: "label" }
-            : n,
-    );
+    // in both viewers. In the JavaScript viewer the span is the `label`
+    // renderer's and what it holds (an `<m>`'s spans) is the children's;
+    // the prototype's core sends the label as text, so all of it is the
+    // input's. The span and everything in it are the label's on both
+    // sides. (Nodes come parents first.) Only an input's label, `for`
+    // another element: a choice's `label.radio-container` holds the
+    // choice's own text.
+    const inLabel = new Set();
+    nodes = nodes.map((n, k) => {
+        if (
+            inLabel.has(n.p) ||
+            (n.sig === "span" &&
+                /^label\b[^ ]*\[for=/.test(nodes[n.p]?.sig ?? ""))
+        ) {
+            inLabel.add(k);
+            return n.comp === "label" ? n : { ...n, comp: "label" };
+        }
+        return n;
+    });
     // A document drawn inside a component (the viewer a `<codeEditor
     // showResults>` renders) is that component's: its frame and margins
     // are not the page's.
@@ -260,6 +269,10 @@ const ALIASES = new Map([
     ...SECTION_TAGS.map((t) => [t, "division"]),
     ["integer", "number"],
     ["me", "md"],
+    // the cells view draws a `<term>` as an `<alert>` (view/elements.rs
+    // names it so, and the bridge's contract checks the name), so the two
+    // are one renderer here
+    ["term", "alert"],
 ]);
 export function canonicalComp(comp) {
     return ALIASES.get(comp) ?? comp;

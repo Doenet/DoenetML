@@ -3,6 +3,8 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { ClickTarget } from "./_click-target";
 import { DescriptionAsDetails, DescriptionPopover } from "./_description";
 import { blockLayout, inlineLayout } from "./_media-layout";
+import { renderImageAttribution } from "./_image-attribution";
+import { useT } from "../../i18n";
 import { doenetImageUrl } from "../../host";
 import { useAppStore } from "../../state/hooks";
 
@@ -29,6 +31,16 @@ type ImageData = {
         aspectRatio: number | null;
         /** Whether a click on it is waited on (ADR 0092). */
         clickTarget?: boolean;
+        /** Its author and license, as the current core's image sends them;
+         * not sent by the cells core yet (#2920). */
+        imageName?: string | null;
+        authorName?: string | null;
+        authorUrl?: string | null;
+        originalUrl?: string | null;
+        licenseCodes?: string[] | null;
+        licenseVersion?: string;
+        licenseNames?: string[];
+        licenseUrls?: string[];
     };
 };
 
@@ -80,16 +92,36 @@ export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
     }
     const alt = props.decorative ? "" : props.shortDescription || undefined;
     const inline = props.displayMode === "inline";
+    const t = useT();
 
     // Its `<description>`, the one child drawn.
     const descriptionChild = React.Children.toArray(children).find(
         (child) => typeof child !== "string",
     );
+    // Its author and license, at the bottom of the description; on their
+    // own they still make one, as in the current viewer.
+    const attribution = renderImageAttribution({
+        t,
+        idPrefix: id,
+        imageName: props.imageName,
+        authorName: props.authorName,
+        authorUrl: props.authorUrl,
+        originalUrl: props.originalUrl,
+        licenseCodes: props.licenseCodes,
+        licenseVersion: props.licenseVersion,
+        licenseNames: props.licenseNames,
+        licenseUrls: props.licenseUrls,
+    });
     let descriptionId: string | undefined = undefined;
     let description: React.ReactNode = null;
-    if (descriptionChild) {
+    if (descriptionChild || attribution) {
         descriptionId = `${id}-description-content`;
-        const content = <div id={descriptionId}>{descriptionChild}</div>;
+        const content = (
+            <div id={descriptionId}>
+                {descriptionChild}
+                {attribution}
+            </div>
+        );
         description = inline ? (
             <DescriptionPopover>{content}</DescriptionPopover>
         ) : (

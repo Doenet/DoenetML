@@ -35,6 +35,7 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let text = label(r, c);
     out.insert("label".into(), text.into());
     label_element(r, c, &mut out);
+    description_element(r, c, &mut out);
     out
 }
 
@@ -302,14 +303,22 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     out.insert("labelHasLatex".into(), label_has_latex(&text).into());
     out.insert("label".into(), text.into());
     label_element(r, c, out);
+    description_element(r, c, out);
+    // With none, or an empty one (the input an answer makes, #4193), its
+    // tag's default, as the JavaScript core sends: a boolean input's label
+    // after it, any other's before.
+    let position = position
+        .filter(|p| !p.trim().is_empty())
+        .unwrap_or_else(|| {
+            if is_tag(r.doc, c, "booleanInput") {
+                "end".into()
+            } else {
+                "start".into()
+            }
+        });
     out.insert(
         "labelPosition".into(),
-        (if position.as_deref() == Some("start") {
-            "start"
-        } else {
-            "end"
-        })
-        .into(),
+        (if position == "start" { "start" } else { "end" }).into(),
     );
     out.insert(
         "shortDescription".into(),
@@ -372,6 +381,30 @@ pub(crate) fn label_element(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         && let Some(id) = r.id_of(own)
     {
         out.insert("labelElementId".into(), id.into());
+    }
+}
+
+/// `c`'s own `<description>` child, as `descriptionElementId`: an element
+/// of its own that no element shows as a child, which DoenetViewer draws
+/// behind an info button beside an input, an answer's button or a graph,
+/// and names in its `aria-details`. The input an answer makes (no source of
+/// its own) has its answer's, as its label is (ADR 0077).
+pub(crate) fn description_element(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    let owner = match doc.parent(c) {
+        Some(parent)
+            if doc.components.dast_node[c.index()] == NodeId::NONE
+                && is_tag(doc, parent, "answer") =>
+        {
+            parent
+        }
+        _ => c,
+    };
+    if let Some(own) = kept_child(doc, owner, "description")
+        && !hidden_by_hide(r, own)
+        && let Some(id) = r.id_of(own)
+    {
+        out.insert("descriptionElementId".into(), id.into());
     }
 }
 

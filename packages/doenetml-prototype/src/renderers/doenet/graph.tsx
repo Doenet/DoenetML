@@ -1,4 +1,5 @@
 import React from "react";
+import { useDescription } from "./_description";
 import { createPortal } from "react-dom";
 import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
 import {
@@ -86,6 +87,12 @@ type GraphLayout = {
     fixAxes?: boolean;
     /** What it shows, for a screen reader, when a core sends it. */
     shortDescription?: string;
+    /** It leads a list item, drawn beside the item's number. */
+    renderInlineForListItem?: boolean;
+    /** Hidden from screen readers (DoenetViewer's `decorative`). */
+    decorative?: boolean;
+    /** Its own `<description>` (`useDescription`, #2927). */
+    descriptionElementId?: number;
     /** Its controls panel (#3345): see `GraphControlsProps`. */
     addControls?: GraphControlsProps["addControls"];
     controlsPosition?: GraphControlsProps["controlsPosition"];
@@ -115,7 +122,8 @@ export function graphBoxStyle(props: GraphLayout): React.CSSProperties {
         border:
             props.showBorder === false ? "none" : "2px solid var(--canvasText)",
         marginBottom: "12px",
-        marginTop: "12px",
+        // None leading a list item, beside its number, as DoenetViewer's.
+        marginTop: props.renderInlineForListItem ? "0px" : "12px",
         backgroundColor: "var(--canvas)",
         color: "var(--canvasText)",
     };
@@ -323,6 +331,12 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
         return addNavigationButtons(board);
     }, [board, showNavigation]);
     const inline = props.displayMode === "inline";
+    const { descriptionId, description } = useDescription(
+        props,
+        htmlId,
+        undefined,
+        !inline,
+    );
 
     // The box the inputs placed in it are drawn in (`InGraphControl`
     // portals them there), in the board once it is made, over what JSXGraph
@@ -362,11 +376,23 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     );
     // A graph with a controls panel is a group, as `DoenetViewer`'s is.
     const withControls = hasGraphControls(props);
+    // DoenetViewer's: an image named by its short description (empty when
+    // it has none), a group with controls, nothing a screen reader sees
+    // when decorative. Until the core sends `decorative`, an undescribed
+    // graph gets no role, so a decorative one is not an unnamed image.
+    const knowsDecorative = typeof props.decorative === "boolean";
     const role = withControls
         ? "group"
-        : props.shortDescription
-          ? "img"
-          : undefined;
+        : props.decorative
+          ? undefined
+          : props.shortDescription || knowsDecorative
+            ? "img"
+            : undefined;
+    const ariaLabel = props.decorative
+        ? undefined
+        : knowsDecorative
+          ? (props.shortDescription ?? "")
+          : props.shortDescription || undefined;
 
     return (
         <div
@@ -390,10 +416,11 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                     // Named for a screen reader only when a core sends what
                     // it shows; an image with no name is an axe violation.
                     role={role}
-                    aria-label={props.shortDescription || undefined}
+                    aria-label={ariaLabel}
                     // Written out, as DoenetViewer's is (until `decorative`).
-                    aria-hidden={false}
+                    aria-hidden={props.decorative === true}
                     style={{ maxWidth: "100%" }}
+                    aria-details={descriptionId}
                 >
                     <GraphWithControls
                         htmlId={htmlId ?? boardId}
@@ -403,6 +430,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                         {content}
                     </GraphWithControls>
                 </div>
+                {description}
             </div>
         </div>
     );

@@ -333,6 +333,7 @@ export function SubmitAllButton({
     return unwrapped ? (
         button
     ) : (
-        <div className="section-check-work">{button}</div>
+        // As `DoenetViewer`'s `section.tsx`: a plain div, with no class.
+        <div>{button}</div>
     );
 }

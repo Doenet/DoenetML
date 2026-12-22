@@ -1472,14 +1472,6 @@ expectedFailures:
 name: a hidden group isn't drawn, nor what is in it, which is still computed
 doenetML: <p><group hide><text name="a">a</text></group><group hide="false"><text>b</text></group> c</p><p>$a.value</p>
 expect: { shows: "b c a" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <group>, false included: an error box after each, which is still drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide=\"false\">'
 ```
 
 ```yaml case
@@ -3194,13 +3186,6 @@ expect: { shows: a }
 name: a reference to a hidden group is hidden
 doenetML: <group name="g" hide><text>a</text></group><p>$g</p><p>b</p>
 expect: { shows: b }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <group>, and $g of a group can't be copied: errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"g\" hide><text>a</text></'
 ```
 
 ```yaml case
@@ -3390,17 +3375,6 @@ doenetML: |
     <p><select name="s1"><option><text name="t1">a</text><text name="t2">b</text></option><option><text name="t1">c</text><text name="t2">d</text></option></select>|<select name="s2" hide><option><text name="t1">e</text><text name="t2">f</text></option><option><text name="t1">g</text><text name="t2">h</text></option></select></p>
     <p>$s1.t1, <text extend="$s1.t2" hide/>, <text extend="$s2.t1" hide="false"/>, $s2.t2</p>
 expect: { shows: "«a»«b»| «a», , «c», «d»" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an extend with attributes of a name in a pick ($s1.t2, $s2.t1) is cells-unsupported"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<text extend=\"$s1.t2\" hide/>"'
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<text extend=\"$s2.t1\" hide=\"false\"/>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<text extend=\"$s1.t2\" hide/>"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<text extend=\"$s2.t1\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -3793,14 +3767,11 @@ steps:
 expectedFailures:
   cells:
     ref: "#3844"
-    reason: "a copy or extend of an entry doesn't follow the fixed or fixLocation written on the entry's source"
+    reason: "an entry reached through another list (an extend of the list, a list of references to it) doesn't follow the flags written on its source"
     fails:
-      - "after the load: $plC2.fixLocation is"
       - "after the load: $jC2.fixLocation is"
       - "after the load: $oC2.fixLocation is"
       - "after the load: $o2C2.fixLocation is"
-      - "after step 1 (setBoolean): $plC1.fixed is"
-      - "after step 1 (setBoolean): $plE1.fixed is"
       - "after step 1 (setBoolean): $jC1.fixed is"
       - "after step 1 (setBoolean): $jE1.fixed is"
       - "after step 1 (setBoolean): $oC1.fixed is"
@@ -3994,13 +3965,6 @@ with several children is refused: INTERACTION-2.2.
 name: a reference shows its source's label
 doenetML: <graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"/></graph><p>$Q.label</p>
 expect: { shows: "[graph] A" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "label isn't a property: $Q.label is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.label"'
 ```
 
 ```yaml case
@@ -4013,27 +3977,12 @@ expect: { shows: "[graph] A B" }
 name: a copy shows the label its source showed, labelIsName included
 doenetML: <graph><point name="Pt" labelIsName/><point name="R" copy="$Pt" labelIsName="false"/></graph><text>$Pt.label</text> <text>$R.label</text>
 expect: { shows: "[graph] Pt Pt" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "label isn't a property: $Pt.label is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$Pt.label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$R.label"'
 ```
 
 ```yaml case
 name: a label from labelIsName in a p
 doenetML: <graph><point name="Pt" labelIsName/></graph><p>$Pt.label</p>
 expect: { shows: "[graph] Pt" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "label isn't a property: $Pt.label is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$Pt.label"'
 ```
 
 ```yaml case
@@ -4045,15 +3994,6 @@ steps:
       name: ti
       value: Q
       expect: { shows: "[graph] [Q]" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "label isn't a property: the input binds to nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.label"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$P.label"'
 ```
 
 ```yaml case
@@ -4078,13 +4018,6 @@ expect:
         - { ref: $color.label, value: color }
         - { ref: $agree.label, value: I agree }
         - { ref: $again.label, value: I agree }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "no label property from labelIsName, nor on an extend"
-        fails:
-            - "after the load: $color.label is"
-            - "after the load: $again.label is"
 ```
 
 ```yaml case
@@ -4109,11 +4042,8 @@ expectedFailures:
             - "after the load: $x2Go.label is"
     cells:
         ref: "#2984"
-        reason: "no label property from labelIsName"
+        reason: "a run of capitals, and a digit, aren't split as the current core splits them"
         fails:
-            - "after the load: $AnInput.label is"
-            - "after the load: $my_input.label is"
-            - "after the load: $snake_Case_x.label is"
             - "after the load: $ABCdef.label is"
             - "after the load: $aBC.label is"
             - "after the load: $x2Go.label is"
@@ -4132,13 +4062,6 @@ expect:
         - { ref: $cx.label, value: Select an option }
         - { ref: $cy.label, value: Select another option }
         - { ref: $color.label, value: color }
-expectedFailures:
-    cells:
-        ref: "#3692"
-        reason: "an extend of a choice input has no label; labelIsName gives no label (#2984)"
-        fails:
-            - "after the load: $cx.label is"
-            - "after the load: $color.label is"
 ```
 
 ```yaml case
