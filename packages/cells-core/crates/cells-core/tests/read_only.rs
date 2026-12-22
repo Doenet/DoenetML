@@ -77,6 +77,10 @@ fn a_read_only_document_still_turns_pages_and_opens_divisions() {
         <section name="s" collapsible><title>S</title><p>in</p></section>
         <hint name="h"><title>Hello</title><p>Content</p></hint>
         <number name="n">1</number><updateValue target="$n" newValue="$n+1" triggerWhen="$h.open"/>
+        <solution name="sol"><p>Sol</p></solution>
+        <hint name="h2"><p>Two</p></hint><hint name="h3"><p>Three</p></hint>
+        <callAction target="$h2" actionName="revealHint" triggerWhen="$h.open"/>
+        <triggerSet triggerWhen="$h.open"><callAction target="$h3" actionName="revealHint"/></triggerSet>
         <booleanInput name="bi"/></document>"#,
     )
     .unwrap();
@@ -102,6 +106,12 @@ fn a_read_only_document_still_turns_pages_and_opens_divisions() {
     let t = doc.request_from(h, &[r]);
     assert!(t.dropped.is_empty(), "{t:?}");
     assert_eq!(doc.value("h", "open"), Some(0.0));
+    // An action that only opens a hint acts, alone or in a set.
+    assert_eq!(doc.value("h2", "open"), Some(1.0));
+    assert_eq!(doc.value("h3", "open"), Some(1.0));
+    let t = set(&mut doc, "sol", "open", 1.0);
+    assert!(t.dropped.is_empty(), "{t:?}");
+    assert_eq!(doc.value("sol", "open"), Some(1.0));
     // What opening it triggers is work, and is not done.
     assert_eq!(doc.value("n", "value"), Some(1.0));
     // Work is still refused.
