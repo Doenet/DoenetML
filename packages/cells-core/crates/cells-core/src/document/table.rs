@@ -307,6 +307,16 @@ impl Built {
     pub fn prop_slots(&self, comp: CompIdx, prop: &str) -> Option<Vec<usize>> {
         let component_type = self.component_type(comp);
         if let Some(parts) = component_type.combined_prop(prop) {
+            // A point's coordinates are as many as it has (#2989).
+            let parts = match component_type.text_kind() {
+                Some(TextKind::Coords(n, ..)) => {
+                    // A made point (a list's row) has two.
+                    let n = self.cells[self.comp_cells(comp)[n].index()];
+                    let n = if n.is_nan() { 2 } else { n as usize };
+                    &parts[..n.clamp(1, parts.len())]
+                }
+                _ => parts,
+            };
             return parts
                 .iter()
                 .map(|p| self.prop_slots(comp, p).map(|v| v[0]))
@@ -341,8 +351,10 @@ impl Built {
     /// (ADR 0006, ADR 0120).
     pub fn is_point_prop(&self, comp: CompIdx, prop: &str) -> bool {
         let component_type = self.component_type(comp);
-        if let Some(parts) = component_type.combined_prop(prop) {
-            return parts.len() == 2;
+        if component_type.combined_prop(prop).is_some() {
+            // A point's or a vector's coordinates as many as it has: a
+            // point of the plane when two (#2989).
+            return self.prop_slots(comp, prop).is_some_and(|s| s.len() == 2);
         }
         let Some(list) = component_type.list() else {
             return false;
@@ -715,6 +727,27 @@ impl Document {
                     None => format_number(f64::NAN),
                 };
                 out.push_str(&format!("({}, {})", shown(x), shown(y)));
+            }
+            // A vector whose pieces disagree has no value: the blank (#2989).
+            Some(TextKind::Coords(n, ..)) if value(n).is_some_and(crate::program::is_missing) => {
+                out.push_str(BLANK)
+            }
+            Some(TextKind::Coords(n, x, y, z)) => {
+                let display = self.display_settings(c).0;
+                let n = value(n)
+                    .filter(|n| *n > 0.0)
+                    .map_or(2, |n| (n as usize).min(3));
+                let entries: Vec<String> = [x, y, z][..n]
+                    .iter()
+                    .map(|&pi| match cells.get(pi) {
+                        Some(&cell) => self.held_display_text(cell, &display),
+                        None => format_number(f64::NAN),
+                    })
+                    .collect();
+                match &entries[..] {
+                    [one] => out.push_str(one),
+                    _ => out.push_str(&format!("({})", entries.join(", "))),
+                }
             }
             Some(TextKind::Tuple(n, x1)) => {
                 let n = value(n).filter(|n| *n > 0.0).map_or(0, |n| n as usize);

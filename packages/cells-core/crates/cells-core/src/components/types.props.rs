@@ -101,6 +101,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     // Coordinates and measures of a shape.
     ("x", Is(C::Number)),
     ("y", Is(C::Number)),
+    ("z", Is(C::Number)),
     ("x1", Is(C::Number)),
     ("y1", Is(C::Number)),
     ("x2", Is(C::Number)),
@@ -653,6 +654,10 @@ impl ComponentType {
             MathInput => &[
                 ("value", Is(Math)),
                 ("immediateValue", Is(Math)),
+                ("x", Is(Math)),
+                ("y", Is(Math)),
+                ("z", Is(Math)),
+                ("vector", Is(Math)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
             ],
@@ -678,6 +683,8 @@ impl ComponentType {
                 ("numSelectedIndices", Is(Integer)),
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
+                ("choiceTexts", ListOf(Text)),
+                ("numChoices", Is(Integer)),
             ],
             Choice => &[
                 ("selected", Is(Boolean)),
@@ -792,6 +799,8 @@ impl ComponentType {
                 ("tailY", Is(Number)),
                 ("headX", Is(Number)),
                 ("headY", Is(Number)),
+                ("tailZ", Is(Number)),
+                ("headZ", Is(Number)),
                 ("magnitude", Is(Number)),
                 ("tail", Is(Point)),
                 ("head", Is(Point)),

@@ -199,47 +199,42 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
             .trim();
     }
 
-    knownFailure(
-        "#3348",
-        "the prototype has no expanded text input or its width and height",
-        "puts an expanded input's check-work button below it, at full size",
-        () => {
-            loadPrototype(`
+    it("puts an expanded input's check-work button below it, at full size", () => {
+        loadPrototype(`
     <p><answer name="big" handGraded><textInput name="bigTi" expanded /></answer></p>
     <p><answer name="small" handGraded><textInput name="smallTi" /></answer></p>
     `);
 
-            cy.get("#bigTi_input").should("exist");
+        cy.get("#bigTi_input").should("exist");
 
-            // An expanded input fills its column, so a button beside it would be
-            // squeezed to nothing: it goes underneath instead.
-            cy.get("#bigTi_button").then(($btn) => {
-                const btn = $btn[0];
-                const win = btn.ownerDocument.defaultView;
-                const input = win.document.getElementById("bigTi_input");
-                const btnBox = btn.getBoundingClientRect();
-                const inputBox = input.getBoundingClientRect();
-                expect(btnBox.top).to.be.at.least(inputBox.bottom - 1);
-                // Full-size button: the label rides along with the icon, and it is
-                // the default for an expanded input, with no `forceFullCheckWorkButton`.
-                expect(visibleButtonLabel(btn)).to.contain("Submit Response");
-                // Nothing is clipped — a wrapped label grows the button instead.
-                expect(btn.scrollHeight).to.be.at.most(btn.clientHeight);
-            });
+        // An expanded input fills its column, so a button beside it would be
+        // squeezed to nothing: it goes underneath instead.
+        cy.get("#bigTi_button").then(($btn) => {
+            const btn = $btn[0];
+            const win = btn.ownerDocument.defaultView;
+            const input = win.document.getElementById("bigTi_input");
+            const btnBox = btn.getBoundingClientRect();
+            const inputBox = input.getBoundingClientRect();
+            expect(btnBox.top).to.be.at.least(inputBox.bottom - 1);
+            // Full-size button: the label rides along with the icon, and it is
+            // the default for an expanded input, with no `forceFullCheckWorkButton`.
+            expect(visibleButtonLabel(btn)).to.contain("Submit Response");
+            // Nothing is clipped — a wrapped label grows the button instead.
+            expect(btn.scrollHeight).to.be.at.most(btn.clientHeight);
+        });
 
-            // A word-sized input keeps the small button beside it, on the same line.
-            cy.get("#smallTi_button").then(($btn) => {
-                const btn = $btn[0];
-                const win = btn.ownerDocument.defaultView;
-                const input = win.document.getElementById("smallTi_input");
-                const btnBox = btn.getBoundingClientRect();
-                const inputBox = input.getBoundingClientRect();
-                expect(btnBox.left).to.be.greaterThan(inputBox.left);
-                expect(btnBox.top).to.be.lessThan(inputBox.bottom);
-                expect(visibleButtonLabel(btn)).to.equal("");
-            });
-        },
-    );
+        // A word-sized input keeps the small button beside it, on the same line.
+        cy.get("#smallTi_button").then(($btn) => {
+            const btn = $btn[0];
+            const win = btn.ownerDocument.defaultView;
+            const input = win.document.getElementById("smallTi_input");
+            const btnBox = btn.getBoundingClientRect();
+            const inputBox = input.getBoundingClientRect();
+            expect(btnBox.left).to.be.greaterThan(inputBox.left);
+            expect(btnBox.top).to.be.lessThan(inputBox.bottom);
+            expect(visibleButtonLabel(btn)).to.equal("");
+        });
+    });
 
     it("lets forceSmallCheckWorkButton shrink an expanded input's button", () => {
         loadPrototype(`

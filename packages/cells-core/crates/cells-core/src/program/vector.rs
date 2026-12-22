@@ -319,7 +319,8 @@ pub enum VecOp {
     Pair {
         /// How the outputs follow from the inputs.
         by: PairBy,
-        /// How many coordinates each point has: 2, or 1 for one axis.
+        /// How many coordinates each point has: 2, 1 for one axis, or 3
+        /// for a vector of three (#2989).
         dim: u8,
     },
     /// Inputs (a, b); output the distance from `a` to `b`: a rectangle's
@@ -3030,7 +3031,7 @@ impl VecOp {
             }
             VecOp::Pair { by, dim } => {
                 let d = dim as usize;
-                let mut next = [0.0; 4];
+                let mut next = [0.0; 6];
                 next[..2 * d].copy_from_slice(&inp[..2 * d]);
                 for j in 0..d {
                     let (asked_a, asked_b) = (desired[j].is_some(), desired[d + j].is_some());
@@ -3052,12 +3053,15 @@ impl VecOp {
                     // relative to it, as the current core's movePolygon
                     // does; a point and an offset move apart.
                     let together = matches!(by, PairBy::Mirror | PairBy::Points);
-                    return write_points(inputs, inp, &next, together, out);
+                    let [a, b, c, d4, ..] = next;
+                    return write_points(inputs, inp, &[a, b, c, d4], together, out);
                 }
-                if next[..2].iter().any(|v| !v.is_finite()) {
+                // One coordinate (a rectangle's axis), or three (a
+                // vector's, #2989): each input written apart.
+                if next[..2 * d].iter().any(|v| !v.is_finite()) {
                     return false;
                 }
-                for i in 0..2 {
+                for i in 0..2 * d {
                     if next[i] != inp[i] {
                         out.write(inputs[i], next[i]);
                     }
