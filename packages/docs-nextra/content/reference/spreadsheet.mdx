@@ -440,6 +440,8 @@ expect:
     references:
         - { ref: $s.rowHeaders, value: false }
         - { ref: $s.columnHeaders, value: false }
+    renders:
+        s: { kind: spreadsheet, rowHeaders: null, columnHeaders: null }
 ```
 
 
@@ -464,6 +466,14 @@ expect:
         - { ref: "$s.hiddenRows[2]", value: 4 }
         - { ref: "$s.hiddenColumns[1]", value: 1 }
         - { ref: "$s.hiddenColumns[2]", value: 3 }
+    renders:
+        s:
+            kind: spreadsheet
+            rows: [["", ""], ["", ""]]
+            rowHeaders: ["1", "3"]
+            columnHeaders: [B, D]
+            hiddenRows: [2, 4]
+            hiddenColumns: [1, 3]
 ```
 
 
@@ -486,6 +496,8 @@ expect:
     references:
         - { ref: $s.fixedRowsTop, value: 2 }
         - { ref: $s.fixedColumnsLeft, value: 2 }
+    renders:
+        s: { kind: spreadsheet, fixedRowsTop: 2, fixedColumnsLeft: 2 }
 ```
 
 

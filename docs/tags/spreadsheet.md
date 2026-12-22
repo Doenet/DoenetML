@@ -445,7 +445,7 @@ it.
 ```yaml case
 name: cells after the one before, or at their row and column
 doenetML: |
-    <spreadsheet name="s">
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1">
       <cell>first</cell>
       <cell>second</cell>
       <cell colNum="C" rowNum="3">hello</cell>
@@ -462,7 +462,7 @@ expect:
         - { ref: $s.cellB3.text, value: before }
         - { ref: $s.cellB2.text, value: above }
         - { ref: $s.cellA2.text, value: "" }
-        - { ref: $s.numRows, value: 4 }
+        - { ref: $s.numRows, value: 3 }
         - { ref: $s.numColumns, value: 4 }
 expectedFailures:
     cells:
@@ -533,7 +533,7 @@ placed as if the attribute weren't written.
 ```yaml case
 name: a rowNum or colNum that isn't whole is rounded, a half up, and the next cell follows it
 doenetML: |
-    <spreadsheet name="s" minNumRows="2" minNumColumns="3">
+    <spreadsheet name="s" minNumRows="1" minNumColumns="3">
       <cell rowNum="1.5" colNum="1">h</cell><cell>next</cell><cell rowNum="1" colNum="2.6">c</cell><cell rowNum="0.6" colNum="1">a</cell>
     </spreadsheet>
 expect:
@@ -552,6 +552,7 @@ expectedFailures:
             - "after the load: $s.cellB2.text is"
             - "after the load: $s.cellC1.text is"
             - "after the load: $s.cellA1.text is"
+            - "after the load: $s.numRows is"
     cells:
         ref: "#3367"
         reason: "a spreadsheet's cells are not placed, and it has no cell properties"
@@ -595,6 +596,36 @@ expectedFailures:
             - "after the load: $s.cellB2.text is"
             - 'after the load: no error at "rowNum=\"0\""'
             - 'after the load: no error at "colNum=\"-1\""'
+```
+
+```yaml case
+name: a row's, a column's and a block's rowNum or colNum that isn't whole is rounded too
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1">
+      <row rowNum="1.6"><cell>r</cell></row>
+      <column colNum="2.5"><cell rowNum="4">c</cell></column>
+      <cellBlock rowNum="4.4" colNum="0.6"><cell>b</cell></cellBlock>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $s.cellA2.text, value: r }
+        - { ref: $s.cellC4.text, value: c }
+        - { ref: $s.cellA4.text, value: b }
+expectedFailures:
+    js:
+        ref: "#4136"
+        reason: "a row's, a column's or a block's rowNum or colNum that isn't whole places its cells nowhere"
+        fails:
+            - "after the load: $s.cellA2.text is"
+            - "after the load: $s.cellC4.text is"
+            - "after the load: $s.cellA4.text is"
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet's cells are not placed, and it has no cell properties"
+        fails:
+            - "after the load: $s.cellA2.text is"
+            - "after the load: $s.cellC4.text is"
+            - "after the load: $s.cellA4.text is"
 ```
 
 ### spreadsheet.cell-twice: a cell placed where another already is replaces it, with a warning at the one replaced
@@ -1070,6 +1101,27 @@ expectedFailures:
             - "after the load: $s.evaluatedCellB1.number is"
 ```
 
+```yaml case
+name: results reached by row and by column
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>2</cell><cell>=A1*3</cell><cell rowNum="2" colNum="1">=B1+1</cell></spreadsheet>
+expect:
+    references:
+        - { ref: "$s.evaluatedRows[1][2].text", value: "6" }
+        - { ref: "$s.evaluatedColumns[1][2].text", value: "7" }
+        - { ref: "$s.evaluatedRow1[2].text", value: "6" }
+        - { ref: "$s.evaluatedColumnA[2].text", value: "7" }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet has no evaluatedCells: cells-unknown-prop"
+        fails:
+            - "after the load: $s.evaluatedRows[1][2].text is"
+            - "after the load: $s.evaluatedColumns[1][2].text is"
+            - "after the load: $s.evaluatedRow1[2].text is"
+            - "after the load: $s.evaluatedColumnA[2].text is"
+```
+
 ### spreadsheet.points-in-cells: `pointsInCells` reads each cell as a point
 
 **Statement.** `pointsInCells` are the spreadsheet's cells, each read as a point: a cell whose text
@@ -1086,13 +1138,15 @@ doenetML: |
       <row><cell>(3,4)</cell></row>
     </spreadsheet>
     <graph>$s.pointsInCellA1</graph>
+    <p>$s.pointsInCellB1</p>
 expect:
-    shows: "[graph: point]"
+    shows: "[graph: point] ＿"
     references:
         - { ref: $s.pointsInCellA1, value: "(1,2)" }
         - { ref: "$s.pointsInCells[2][1]", value: "(3,4)" }
         - { ref: "$s.pointsInRows[1][1]", value: "(1,2)" }
         - { ref: "$s.pointsInColumns[1][2]", value: "(3,4)" }
+        - { ref: "$s.pointsInColumn1[2]", value: "(3,4)" }
 expectedFailures:
     cells:
         ref: "#2970"
@@ -1103,7 +1157,9 @@ expectedFailures:
             - "after the load: $s.pointsInCells[2][1] is"
             - "after the load: $s.pointsInRows[1][1] is"
             - "after the load: $s.pointsInColumns[1][2] is"
+            - "after the load: $s.pointsInColumn1[2] is"
             - 'after the load: unexpected error cells-unknown-prop at "$s.pointsInCellA1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.pointsInCellB1"'
 ```
 
 ### spreadsheet.prefill-reference: a cell's `prefill` may be a reference, and the cell holds its text
@@ -1248,7 +1304,7 @@ spreadsheet: the source's cells copied, unlinked, then its own rows after them, 
 in it sees its cells.
 
 ```yaml case
-name: an extend has the same cells, made by a repeat too
+name: an extend has the same cells, made by a repeat too, and a change to its cell is in the source
 doenetML: |
     <setup><sequence name="q" from="1" to="2"/></setup>
     <spreadsheet name="s" minNumRows="2" minNumColumns="3">
@@ -1256,6 +1312,7 @@ doenetML: |
       <cell rowNum="2">b</cell>
     </spreadsheet>
     <spreadsheet name="t" extend="$s"/>
+    <textInput name="ti" bindValueTo="$t.cellA2.text"/>
 expect:
     references:
         - { ref: $t.cellA1.text, value: a }
@@ -1263,6 +1320,14 @@ expect:
         - { ref: $t.cellA2.text, value: b }
         - { ref: $t.numRows, value: 2 }
         - { ref: $t.numColumns, value: 3 }
+steps:
+    - do: typeText
+      name: ti
+      value: z
+      expect:
+          references:
+              - { ref: $t.cellA2.text, value: z }
+              - { ref: $s.cellA2.text, value: z }
 expectedFailures:
     cells:
         ref: "#3868, #3367"
@@ -1274,6 +1339,11 @@ expectedFailures:
             - "after the load: $t.numRows is"
             - "after the load: $t.numColumns is"
             - 'after the load: unexpected error cells-uncopyable-type at "<spreadsheet name=\"t\" extend=\"$s\"/>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$t.cellA2.text"'
+            - "after step 1 (typeText): $t.cellA2.text is"
+            - "after step 1 (typeText): $s.cellA2.text is"
+            - 'after step 1 (typeText): unexpected error cells-uncopyable-type at "<spreadsheet name=\"t\" extend=\"$s\"/>"'
+            - 'after step 1 (typeText): unexpected error cells-path-too-deep at "$t.cellA2.text"'
 ```
 
 ```yaml case
@@ -1286,7 +1356,6 @@ doenetML: |
 expect:
     references:
         - { ref: $s.numRows, value: 1 }
-        - { ref: $t.numRows, value: 2 }
         - { ref: $t.cellA1.text, value: "1" }
         - { ref: $t.cellA2.text, value: "10" }
         - { ref: $s.evaluatedCellB1.text, value: "1" }
@@ -1294,7 +1363,7 @@ expect:
         - { ref: $t.evaluatedCellB2.text, value: "11" }
     renders:
         s: { kind: spreadsheet, numRows: 1 }
-        t: { kind: spreadsheet, numRows: 2 }
+        t: { kind: spreadsheet, numRows: 2, rows: [["1", "1"], ["10", "11"]] }
 steps:
     - do: typeText
       name: ti
@@ -1311,7 +1380,6 @@ expectedFailures:
         reason: "rows written inside a spreadsheet's extend are error e0057"
         fails:
             - "after the load: renders t"
-            - "after the load: $t.numRows is"
             - "after the load: $t.cellA1.text is"
             - "after the load: $t.cellA2.text is"
             - "after the load: $t.evaluatedCellB1.text is"
@@ -1322,11 +1390,12 @@ expectedFailures:
             - "after step 1 (typeText): $t.evaluatedCellB2.text is"
             - 'after step 1 (typeText): unexpected error doenet-e0057 at "<spreadsheet name=\"t\" extend=\"$s\">'
     cells:
-        ref: "#3367, #4026"
-        reason: "the rows are added, but a spreadsheet has no cell properties or evaluatedCells, and a change written to a cell doesn't reach it"
+        ref: "#3367, #2970, #4026"
+        reason: "the rows are added, but formulas are drawn as written, a spreadsheet has no cell properties or evaluatedCells, and a change written to a cell doesn't reach it"
         fails:
+            - "after the load: renders t: rows[1][2]"
+            - "after the load: renders t: rows[2][2]"
             - "after the load: $s.numRows is"
-            - "after the load: $t.numRows is"
             - "after the load: $t.cellA1.text is"
             - "after the load: $t.cellA2.text is"
             - "after the load: $s.evaluatedCellB1.text is"
@@ -1519,7 +1588,7 @@ doenetML: |
       <cell colNum="2" rowNum="4" extend="$c1"/>
       <cell extend="$s.cellA1" rowNum="2"/>
     </spreadsheet>
-    <cell extend="$s.cellC3" name="out"/>
+    <tabular><row><cell extend="$s.cellC3" name="out"/></row></tabular>
 expect:
     references:
         - { ref: $t.cellC3.text, value: hello }
@@ -1655,9 +1724,12 @@ expectedFailures:
 - **Size properties.** `$s.width` and `$s.height` show nothing on the JavaScript core (#4006): no
   case reads them.
 - **A word in `rowNum` or `colNum`** that isn't letters (`!`): no statement yet.
-- **A shared formula as drawn in an extend.** `spreadsheet.extend` has a shared cell's formula
-  computed in the source; no case reads how the extend draws it, since the JavaScript core's grid
-  computes the formulas it draws over the cells it draws.
+- **A `<row>` after rows placed out of order.** In `<row rowNum="5">…</row><row rowNum="2">…</row><row>…</row>`,
+  whether the last row goes after row 5, the lowest row holding a cell, or after row 2, the row
+  placed last: `spreadsheet.rows-and-columns` says "the last row that has a cell placed before it",
+  and no case reads which.
+- **A copy's copied formula.** `spreadsheet.extend` has every formula in a copy see its cells; no
+  case reads a formula copied from the source over the copy's own rows.
 - **An index into a range** (`$s.rangeB2C3[1][2]`): no statement yet.
 - **`addChildren` and `deleteChildren`**, the actions that add cells and rows to a spreadsheet, and
   to its extend: no statement yet (#2701).

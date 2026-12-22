@@ -2069,20 +2069,27 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/spreadsheet.mdx#60e45601dc": {
             ref: "#2970",
-            reason: "a spreadsheet's layout attributes are not properties",
+            reason: "a spreadsheet's layout attributes are not properties, and it is drawn as a plain table: no rows when none are written, no headers, nothing hidden",
             fails: [
                 "after the load: $s.hiddenRows[1] is",
                 "after the load: $s.hiddenRows[2] is",
                 "after the load: $s.hiddenColumns[1] is",
                 "after the load: $s.hiddenColumns[2] is",
+                "after the load: renders s: rows: 0 drawn",
+                "after the load: renders s: rowHeaders is",
+                "after the load: renders s: columnHeaders is",
+                "after the load: renders s: hiddenRows is",
+                "after the load: renders s: hiddenColumns is",
             ],
         },
         "reference/spreadsheet.mdx#e58437bc27": {
             ref: "#2970",
-            reason: "a spreadsheet's layout attributes are not properties",
+            reason: "a spreadsheet's layout attributes are not properties, and it is drawn as a plain table, with no rows or columns fixed",
             fails: [
                 "after the load: $s.fixedRowsTop is",
                 "after the load: $s.fixedColumnsLeft is",
+                "after the load: renders s: fixedRowsTop is",
+                "after the load: renders s: fixedColumnsLeft is",
             ],
         },
         "reference/spreadsheet.mdx#cc72bf93db": {

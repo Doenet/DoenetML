@@ -299,7 +299,7 @@ expectedFailures:
 ```yaml case
 name: an input bound to a coordinate of a point read from a spreadsheet's cell holding a math changes the cell
 doenetML: |
-    <cell extend="$ss.cellA1" name="A1"/>
+    <tabular><row><cell extend="$ss.cellA1" name="A1"/></row></tabular>
     <spreadsheet name="ss"><cell name="coords"><math>(1,2)</math></cell></spreadsheet>
     <graph><point name="P" coords="$(coords.math)"/></graph>
     <p><mathInput name="x1" bindValueTo="$(P.x1)"/></p>
