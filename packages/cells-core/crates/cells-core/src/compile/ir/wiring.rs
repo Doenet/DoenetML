@@ -486,6 +486,18 @@ impl ElemWiring {
         self.set_hides(hides);
     }
 
+    /// A capped list's live length `live` (ADR 0041 decision 2), which
+    /// its live prop aliases, each row hidden past it or with the list
+    /// (its `hide`).
+    pub(crate) fn set_live(&mut self, live: Port) {
+        let ty = self.component_type;
+        if let Some(i) = ty.live_len() {
+            self.props[i] = Some(Source::own(live));
+        }
+        let hide = ty.prop_index("hide").map(Port::table);
+        self.hide_past(live, hide);
+    }
+
     /// Fills public ports `slots` with `wires`, one each.
     fn fill(&mut self, slots: std::ops::Range<usize>, wires: Vec<Wire>) {
         assert_eq!(wires.len(), slots.len(), "one per entry");
@@ -742,7 +754,20 @@ impl ElemWiring {
             .collect()
     }
 
-    pub(crate) fn finish(self) -> (Vec<Source>, ListLen) {
+    pub(crate) fn finish(mut self) -> (Vec<Source>, ListLen) {
+        // A capped list whose planner sets no hide sequence (a selection
+        // of a literal count, ADR 0128): each row hidden with the list.
+        if self.component_type.live_len().is_some() && self.n_points > 0 {
+            let hide = self.component_type.prop_index("hide");
+            for slot in self.shape().hide_slots(self.n_public()) {
+                if self.props[slot].is_none() {
+                    self.props[slot] = Some(match hide {
+                        Some(i) => Source::own(Port::table(i)),
+                        None => Source::constant(0.0),
+                    });
+                }
+            }
+        }
         let list = if let Some(entry) = self.own_entry {
             ListLen::Entries(self.n_points as u32, entry)
         } else if self.component_type.given_coords().is_some() {

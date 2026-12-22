@@ -1522,6 +1522,7 @@ mod arity {
                 dist: crate::program::Dist::Uniform,
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             }),
             OpSpec::Vec(VecOp::BestFitLine { n: 3 }),
             OpSpec::Vec(VecOp::Intersect {
