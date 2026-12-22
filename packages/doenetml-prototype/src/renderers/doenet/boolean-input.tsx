@@ -172,7 +172,8 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     const labelComponent =
         hasLabel && !asToggleButton ? (
             <label id={labelId} htmlFor={inputId} style={labelStyle}>
-                {label}
+                {/* `DoenetViewer`'s `<label>` component draws its own span. */}
+                <span>{label}</span>
             </label>
         ) : null;
 

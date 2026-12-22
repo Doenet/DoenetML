@@ -354,19 +354,46 @@ pub(crate) trait AggregateTree {
         self.fill(s, AggOp::ProgressCredit, progress);
     }
 
-    /// A section that does not aggregate its scores: its credit 0, and its
-    /// progress the mean progress of what it holds, which a `<cascade>`
-    /// reads of it as a step (ANSWERS-1.5, amended by #2808: a cascade tracks its
-    /// steps' progress and does not make them aggregate).
+    /// A section that does not aggregate its scores: its credit the
+    /// weighted mean of what it holds, as an aggregating section's, which
+    /// its parent doesn't count as an item (ANSWERS-1.5: a section's
+    /// `creditAchieved` whether or not it aggregates); and its progress the
+    /// mean progress of what it holds, which a `<cascade>` reads of it as a
+    /// step (amended by #2808: a cascade tracks its steps' progress and
+    /// does not make them aggregate).
     fn untracked_credit(&mut self, c: Self::C) {
         let (s, p) = self.credit_slots(c);
-        self.fill(s, AggOp::Credit, Fill::Const(0.0));
-        self.fill(p, AggOp::PercentCredit, Fill::Const(0.0));
+        let mut items = Vec::new();
+        self.scored_items(c, None, c, &mut items);
+        if items.iter().any(|i| self.deeper(c, i.credit)) {
+            self.mark_counted(s);
+            self.mark_counted(p);
+        }
+        let pairs = items.iter().map(|i| (i.weight, i.credit)).collect();
+        match self.mean_credit(c, pairs) {
+            Some(mean) => {
+                self.fill(s, AggOp::Credit, Fill::Alias(mean));
+                let hundred = self.constant_node(100.0);
+                self.fill(
+                    p,
+                    AggOp::PercentCredit,
+                    Fill::Op(OpSpec::Mul, vec![s, hundred]),
+                );
+            }
+            None => {
+                self.fill(s, AggOp::Credit, Fill::Counted(1.0));
+                self.fill(p, AggOp::PercentCredit, Fill::Counted(100.0));
+            }
+        }
         let Some(ps) = self.progress_slot(c) else {
             return;
         };
-        let mut items = Vec::new();
-        self.scored_items(c, None, c, &mut items);
+        // The same as its credit while no item's progress differs from its
+        // credit.
+        if items.iter().all(|i| i.progress == i.credit) {
+            self.fill(ps, AggOp::ProgressCredit, Fill::Alias(s));
+            return;
+        }
         if items.iter().any(|i| self.deeper(c, i.progress)) {
             self.mark_counted(ps);
         }
