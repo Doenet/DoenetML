@@ -291,13 +291,6 @@ expect:
         - { ref: $r.perimeter, value: 12 }
         - { ref: "$r.vertices[3]", value: "(3,2)" }
         - { ref: "$r.vertices[3][1]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "vertices gives one coordinate, not points"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $r.vertices[3] is"
 ```
 
 ## Dragging

@@ -36,6 +36,9 @@ component! {
         // drag of one end asks for the other where it is, as the current
         // core's moveLineSegment does.
         basedOnSlopeOrMidpoint: by_planner { rendered },
+        // How many coordinates its endpoints have: two, as a segment's are
+        // (#2989).
+        numDimensions: by_planner,
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
@@ -255,6 +258,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         draggable,
         endpointsDraggable: endpoints_draggable,
         basedOnSlopeOrMidpoint: Wire::constant(if placed { 1.0 } else { 0.0 }),
+        numDimensions: Wire::constant(2.0),
     });
     Ok(wiring)
 }

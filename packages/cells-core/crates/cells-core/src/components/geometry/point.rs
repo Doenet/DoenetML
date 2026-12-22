@@ -44,6 +44,8 @@ component! {
     combined_props {
         // Its first `numDimensions` (`TextKind::Coords`).
         coords: [x, y, z],
+        // The same, as a list (#2989).
+        xs: [x, y, z],
     }
     // The current core's names of its coordinates.
     alternate_names {
@@ -333,7 +335,7 @@ pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -
 /// outputs, every constraint applied in order, a request on them writing
 /// the raw ports constrained. A point that rides a function's graph is the
 /// one constraint that is no such operator: it stands alone.
-fn constrain(
+pub(crate) fn constrain(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     [x, y]: [Wire; 2],
@@ -344,16 +346,38 @@ fn constrain(
     }
     let raw_x = wiring.hidden_wire(x);
     let raw_y = wiring.hidden_wire(y);
-    if let [c] = constraints
-        && let Some(on_graph) = ride_graph(ctx, wiring, [raw_x, raw_y], c)?
-    {
-        return Ok(on_graph);
+    // A constraint with nothing it can use (no object, or one that is no
+    // object) is an error at it, and the point is made without it
+    // (DIAGNOSTICS-2.5, #4240).
+    let dropped = |ctx: &mut PlanCtx<'_, '_>, c: &Member, error: Error| match error {
+        Error::Internal(_) => Err(error),
+        error => {
+            ctx.error_at_member(c, &error);
+            Ok(())
+        }
+    };
+    if let [c] = constraints {
+        match ride_graph(ctx, wiring, [raw_x, raw_y], c) {
+            Ok(Some(on_graph)) => return Ok(on_graph),
+            Ok(None) => {}
+            Err(error) => {
+                dropped(ctx, c, error)?;
+                return Ok([Wire::own(raw_x), Wire::own(raw_y), Wire::constant(0.0)]);
+            }
+        }
     }
     let mut program = Program {
         args: vec![Arg::Own(raw_x), Arg::Own(raw_y)],
     };
     for c in constraints {
-        program.push(ctx, wiring, c)?;
+        let at = program.args.len();
+        if let Err(error) = program.push(ctx, wiring, c) {
+            program.args.truncate(at);
+            dropped(ctx, c, error)?;
+        }
+    }
+    if program.args.len() == 2 {
+        return Ok([Wire::own(raw_x), Wire::own(raw_y), Wire::constant(0.0)]);
     }
     let n_in = program.args.len();
     if n_in > crate::limits::MAX_WIDE_VEC_IN {
@@ -742,6 +766,7 @@ fn angles(
 fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Result<Vec<RefId>> {
     let unsupported = || Error::Unsupported(format!("<{tag}> without a reference"));
     match children.value {
+        ChildValue::Blank => Err(Error::NoConstraintObject(tag.to_string())),
         // One element or reference (an element is read as a reference
         // to it, ADR 0113), unless it is a `<group>`, looked through
         // (PLACEMENT-1.2).

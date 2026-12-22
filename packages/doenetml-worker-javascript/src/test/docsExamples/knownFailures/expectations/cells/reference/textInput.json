@@ -27,10 +27,9 @@
         ]
     },
     "reference/textInput.mdx#6cc66ec05f": {
-        "ref": "#2995, #3640",
-        "reason": "forAnswer on a text input and caseInsensitiveMatch on an answer are unsupported: error boxes, and no submission",
+        "ref": "#3640",
+        "reason": "caseInsensitiveMatch on an answer is unsupported: an error box, and no submission",
         "fails": [
-            "unexpected error doenet-e0102 at \"$ans.submittedResponses\"",
             "after the load: shows",
             "after the load: unexpected error cells-unsupported at \"<answer name=\\\"ans\\\" matchPartial caseInsensitiveMatch>",
             "after step 1 (typeText): shows",

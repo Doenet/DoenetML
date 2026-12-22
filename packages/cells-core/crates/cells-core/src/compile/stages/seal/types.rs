@@ -578,6 +578,18 @@ impl<'s, 'a> Types<'s, 'a> {
                     Some(Step::Iface(..))
                 );
                 let reader = (e != ElemId::NONE).then(|| self.row(t, e).component_type);
+                // Nothing the walk names here, as an item of a collect a
+                // repeat iterates over (`<repeat for="$c">`): a stand-in
+                // reading its own port `k` of its referent holds what its
+                // type declares there, a text as a text.
+                if cands.is_empty()
+                    && !iface
+                    && let Some(r) = reader
+                    && let Some(def) = r.prop_defs().get(k as usize)
+                    && r.prop_type(def.name).and_then(|p| p.held_as_text()) == Some(true)
+                {
+                    return Ok(PortType::Text);
+                }
                 // An element with no port `k` (an error box, which has no
                 // props) adds nothing; the build reports what it names.
                 cands.into_iter().fold(PortType::Num, |ty, (ct, ce)| {
@@ -1564,6 +1576,11 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
         }),
         PropSel::At(PropAt::Sequence(s)) => Some(LeafShape::List {
             width: byte(shape.sequence_width(s)),
+            bracket: Bracketed::None,
+        }),
+        // A point's `xs` is a list of its coordinates (#2989).
+        PropSel::Parts { list: true, .. } => Some(LeafShape::List {
+            width: 1,
             bracket: Bracketed::None,
         }),
         PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),

@@ -19,11 +19,7 @@
     },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",
-        "reason": "displayDigitsForResponses is refused, and a bare $ans is a copy of the answer",
-        "fails": [
-            "after the load: shows",
-            "after step 2 (submit): shows",
-            "unexpected error cells-unsupported-attribute at \"displayDigitsForResponses=\\\"5\\\"\""
-        ]
+        "reason": "a bare $ans is a copy of the answer",
+        "fails": ["after step 2 (submit): shows"]
     }
 }

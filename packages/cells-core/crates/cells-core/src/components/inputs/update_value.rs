@@ -32,6 +32,9 @@ component! {
         // Attributes read back as the current core shows them (ADR 0124).
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         labelIsName: echo("false"),
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
     }
     attributes {
@@ -102,7 +105,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // math input's (its math cell itself, which a request writes). A
     // point, two cells, only as the tuple of them (ADR 0089), which a
     // tuple writes coordinate by coordinate.
+    // A point's coordinates as a list (`$P.xs`, #2989) take a new value
+    // as the point does, coordinate by coordinate.
     let kind = match &attrs.target {
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if ctx.ref_list_parts(*p) => {
+            Some(ValueKind::Point)
+        }
         Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx.entry_kind(&ListEntry::Ref(*p)),
         _ => None,
     };

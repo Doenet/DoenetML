@@ -1750,6 +1750,36 @@ expect:
         - { level: error, marks: <foo/>, code: doenet-e0002 }
 ```
 
+```yaml case
+name: a math or number in error in an award is reported once, where it is written, with an input written or not
+principle: [LISTS-1.7, ANSWERS-1.8]
+doenetML: |
+    <setup><math name="m">1, 2</math><number name="n">1, 2</number></setup>
+    <answer><mathInput/><award><math>3, 4</math></award></answer><answer><mathInput/><award>$m</award></answer><answer name="a"><award>$n</award></answer>
+expect:
+    diagnostics:
+        - { level: error, marks: '<math name="m">1, 2</math>', code: doenet-e0098 }
+        - { level: error, marks: '<number name="n">1, 2</number>', code: doenet-e0098 }
+        - { level: error, marks: '<math>3, 4</math>', code: doenet-e0098 }
+steps:
+    - do: typeMath
+      name: a
+      value: "7"
+      expect:
+          diagnostics:
+              - { level: error, marks: '<math name="m">1, 2</math>', code: doenet-e0098 }
+              - { level: error, marks: '<number name="n">1, 2</number>', code: doenet-e0098 }
+              - { level: error, marks: '<math>3, 4</math>', code: doenet-e0098 }
+    - do: submit
+      name: a
+      expect:
+          references: [{ ref: $a.submittedResponse, value: 7 }]
+          diagnostics:
+              - { level: error, marks: '<math name="m">1, 2</math>', code: doenet-e0098 }
+              - { level: error, marks: '<number name="n">1, 2</number>', code: doenet-e0098 }
+              - { level: error, marks: '<math>3, 4</math>', code: doenet-e0098 }
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
@@ -2307,17 +2337,12 @@ expectedFailures:
             - 'after step 1 (click): no error at "$P.xs[3]"'
     cells:
         ref: "#2989"
-        reason: "a point has no xs: an error at both references that doesn't quote $P.xs[3], and py changes nothing"
+        reason: "an index past a point's dimension reads its blank third coordinate: no error at $P.xs[3]"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$P.xs[3]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$P.xs[3]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"py\"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning

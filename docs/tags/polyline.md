@@ -127,13 +127,6 @@ expect:
         - { ref: $c.length, value: 7 }
         - { ref: "$c.vertices[2]", value: "(4,0)" }
         - { ref: "$c.vertices[3][2]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "vertices gives one coordinate, not points"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $c.vertices[2] is"
 ```
 
 ```yaml case

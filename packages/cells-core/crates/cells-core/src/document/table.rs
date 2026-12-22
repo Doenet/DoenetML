@@ -52,6 +52,11 @@ pub struct ComponentTable {
     /// in what the copy does not write, as the current core's prop copies
     /// shadow their owner's (ADR 0107).
     pub settings_from: std::collections::HashMap<CompIdx, CompIdx>,
+    /// Each copy of an answer's response (`$a.submittedResponse`,
+    /// `<math extend="$a.currentResponses.mi"/>`), with the answer, or the
+    /// `response` it records, whose `displayDigitsForResponses` it shows
+    /// its digits by where nothing nearer writes them (#2991).
+    pub response_digits: std::collections::HashMap<CompIdx, CompIdx>,
 }
 
 impl ComponentTable {
@@ -207,6 +212,7 @@ impl ComponentTable {
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
+            + self.response_digits.capacity() * 8
     }
 }
 
@@ -364,6 +370,23 @@ impl Built {
             return points;
         }
         points && matches!(component_type.prop_at(prop), Some(PropAt::Item(_)))
+    }
+
+    /// Whether prop `prop` of `comp` is a point's or a vector's own
+    /// coordinates, as many as it has (`coords`, `head`, `displacement`,
+    /// #2989), which a write of a point in the plane moves.
+    pub fn is_coords_prop(&self, comp: CompIdx, prop: &str) -> bool {
+        let component_type = self.component_type(comp);
+        component_type.combined_prop(prop).is_some_and(|parts| {
+            parts.len() == crate::limits::MAX_POINT_DIMS
+                && !component_type
+                    .resolve_prop(prop)
+                    .is_some_and(|sel| sel.is_list_parts())
+                && matches!(
+                    component_type.text_kind(),
+                    Some(crate::components::TextKind::Coords(..))
+                )
+        })
     }
 
     /// The name of item `k` (1-based) of list prop `prop` of `comp`

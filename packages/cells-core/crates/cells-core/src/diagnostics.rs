@@ -338,6 +338,7 @@ impl Error {
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
             Unsupported(_) => "cells-unsupported",
+            NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children
             ExtendAnswerGrading { .. } => "doenet-e0083",

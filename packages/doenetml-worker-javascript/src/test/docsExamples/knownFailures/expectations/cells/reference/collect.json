@@ -48,11 +48,6 @@
     "reference/collect.mdx#f97b8f1e44": {
         "ref": "#3797",
         "reason": "the empty count gives no info",
-        "fails": [
-            "after the load: no info at \"to=\\\"$n\\\"\"",
-            "after step 1 (typeMath): shows",
-            "after step 2 (typeText): shows",
-            "after step 3 (typeText): shows"
-        ]
+        "fails": ["after the load: no info at \"to=\\\"$n\\\"\""]
     }
 }

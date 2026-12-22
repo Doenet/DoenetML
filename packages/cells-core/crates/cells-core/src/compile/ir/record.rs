@@ -232,6 +232,8 @@ impl ValueChildren {
 pub(crate) struct Member {
     pub(crate) component_type: ComponentType,
     pub(crate) record: Record,
+    /// Where it is written, for a diagnostic about it alone.
+    pub(crate) node: NodeId,
 }
 
 impl Record {
@@ -1063,6 +1065,17 @@ impl Reader<'_> {
                 }
                 continue;
             }
+            // In a list, an element no group takes is an entry (a point
+            // list's `<point>`, beside its constraints, #4255).
+            if decl.kind == ChildrenKind::List
+                && !decl
+                    .groups
+                    .iter()
+                    .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                content.push(n);
+                continue;
+            }
             // An element in a value position is content, read as a
             // reference to the element built for it (ADR 0113).
             if matches!(decl.kind, ChildrenKind::Math | ChildrenKind::Value)
@@ -1189,6 +1202,7 @@ impl Reader<'_> {
         Ok(Member {
             component_type,
             record,
+            node: n,
         })
     }
 
@@ -1961,6 +1975,7 @@ mod tests {
                 children: Children::default(),
                 tag: String::new(),
             },
+            node: NodeId::NONE,
         };
         let record = |content: Content, members: Vec<Member>| Record {
             values: Vec::new(),

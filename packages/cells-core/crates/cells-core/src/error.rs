@@ -409,6 +409,13 @@ pub enum Error {
     /// such as a tuple too long or a `<selectFromSequence>` of letters.
     #[error("unsupported: {0}")]
     Unsupported(String),
+    /// A point's constraint or attraction written with no object
+    /// (`<constrainTo/>`): an error at it, and the point is made without
+    /// it (DIAGNOSTICS-2.5, #4240).
+    #[error(
+        "`<{0}>` has no object to constrain the point to, so it is left out. Write the object in it, such as `<{0}>$line</{0}>`."
+    )]
+    NoConstraintObject(String),
     /// A `<math>` written in a list with a comma outside brackets
     /// (`doenet-e0098`): a math is one value (LISTS-1.7).
     #[error(

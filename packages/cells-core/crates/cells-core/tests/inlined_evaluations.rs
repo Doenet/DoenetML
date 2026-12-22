@@ -5,13 +5,10 @@
 //! reads (ADR 0088 and its amendment). A plain one inlining cannot read
 //! is refused where the evaluation is written.
 
-use cells_core::Document;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+mod common;
+use common::text;
 
 fn refusal(src: &str) -> String {
     let doc = load(src).unwrap();

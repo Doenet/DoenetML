@@ -179,6 +179,27 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
     },
     echo_choice(ComponentType::Math, "positionFromAnchor", POSITIONS),
+    // A math input's size read as a matrix's, as a math's (#2996).
+    Derived {
+        of: ComponentType::MathInput,
+        name: "numRows",
+        spec: OpSpec::Sym(SymKind::MatrixSize {
+            cols: false,
+            remembers: false,
+        }),
+        args: &["expr"],
+        echo: None,
+    },
+    Derived {
+        of: ComponentType::MathInput,
+        name: "numColumns",
+        spec: OpSpec::Sym(SymKind::MatrixSize {
+            cols: true,
+            remembers: false,
+        }),
+        args: &["expr"],
+        echo: None,
+    },
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
         of: ComponentType::Graph,

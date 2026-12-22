@@ -2319,15 +2319,6 @@ doenetML: <point name="P">(1,2)</point><updateValue name="uv" target="$P.xs[2]" 
 expect: { references: [ { ref: $P, value: "(1,2)" } ] }
 steps:
     - { do: click, name: uv, expect: { references: [ { ref: $P, value: "(1,9)" } ] } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: $P.xs[2] is an error, and the click changes nothing"
-        fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
-            - "after step 1 (click): $P is"
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -2504,22 +2495,17 @@ expectedFailures:
             - 'after step 2 (reload): no error at "<updateValue name=\"xsMore\"'
     cells:
         ref: "#2989, #4106, #4112"
-        reason: "$P.xs is no property: the list is a blank with an error box, its target can never take a change, and xsMore is no error at load"
+        reason: "a list of $P.xs holds the point as one entry, so it shows (6, 7) and takes no write; and xsMore is no error at load"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"xsMore\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
             - "after step 1 (click): shows"
             - "after step 1 (click): renders P: coords"
             - 'after step 1 (click): no error at "<updateValue name=\"xsMore\"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
             - "after step 2 (reload): shows"
             - "after step 2 (reload): renders P: coords"
             - 'after step 2 (reload): no error at "<updateValue name=\"xsMore\"'
-            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after step 2 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
 ```
 
 ```yaml case
@@ -2614,7 +2600,7 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"three\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"three\"'
-            - "after a save and reload: <document>"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case

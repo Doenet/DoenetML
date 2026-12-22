@@ -11,6 +11,27 @@ use crate::spec;
 spec! {
     point;
 
+    // #4241: the point written whole, as an input bound to it writes it,
+    // is constrained: its coordinates invert together, once.
+    case "a constrained point written whole is constrained" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainToGrid dx="2" dy="2"/></point></graph>
+                  <mathInput name="mi" bindValueTo="$P"/>"#;
+        expect { "P.x" = 2, "P.y" = 2 }
+        request { "P.coords" = (3.4, 4.8) }
+        expect { "P.x" = 4, "P.y" = 4 }
+    }
+
+    // DIAGNOSTICS-2.5 (#4240): a constraint with no object it can use is
+    // an error at it, and the point is made, and dragged, without it.
+    case "a constraint with no object is an error at it, and the point is drawn without it" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo/></point>
+                  <point name="Q">(3,4)<constrainToGrid/><attractTo/></point></graph>"#;
+        diagnostics["cells-no-constraint-object", "cells-no-constraint-object"]
+        expect { "P.x" = 1.2, "P.y" = 2.9, "Q.x" = 3, "Q.y" = 4 }
+        request { "P.x" = -2.5, "P.y" = 7, "Q.x" = 1.4, "Q.y" = 2.6 }
+        expect { "P.x" = -2.5, "P.y" = 7, "Q.x" = 1, "Q.y" = 3 }
+    }
+
     // PLACEMENT-1.2: an object of a constraint in a group is one of its
     // objects.
     case "an object in a group in the constraint" {

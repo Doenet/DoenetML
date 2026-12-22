@@ -1371,14 +1371,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3837"
-        reason: "a <p> has no text property"
+        reason: "a <p>'s text through a conditional is not known before a build: a warning, and no text"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n > 0\"><text>dog</text> mouse <text>cat</text></case>\n  <else><text>bird</text><text>fish</text></else>\n</conditionalContent></p>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n > 0\"><text>dog</text> mouse <text>cat</text></case>\n  <else><text>bird</text><text>fish</text></else>\n</conditionalContent></p>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
+            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n > 0\"><text>dog</text> mouse <text>cat</text></case>\n  <else><text>bird</text><text>fish</text></else>\n</conditionalContent></p>"'
 ```
 
 ```yaml case
@@ -1405,19 +1405,6 @@ steps:
           {
               shows: "[false] Hidden: false. Greeting: Hello! [true] Hidden: false. Greeting: Hello!",
           }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "a bare reference to a <group> is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at ""'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at ""'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at ""'
-            - "after step 3 (setBoolean): shows"
-            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at ""'
 ```
 
 ```yaml case

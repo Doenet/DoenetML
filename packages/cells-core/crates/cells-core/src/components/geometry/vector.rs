@@ -71,6 +71,8 @@ component! {
         tail: [tailX, tailY, tailZ],
         head: [headX, headY, headZ],
         displacement: [x, y, z],
+        // The displacement's components, as a list (#2989).
+        xs: [x, y, z],
     }
     alternate_names {
         tailX1: tailX,

@@ -9,14 +9,6 @@
             "unexpected error cells-unsupported-attribute at \"hideOffGraphIndicator\""
         ]
     },
-    "reference/point.mdx#1a85207c2b": {
-        "ref": "#2989, #2985",
-        "reason": "a point has no xs property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$p.xs\""
-        ]
-    },
     "reference/point.mdx#1c0f86f0a1": {
         "ref": "#3320",
         "reason": "the point is missing from <m>P = $p</m>",
