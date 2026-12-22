@@ -485,6 +485,8 @@ The features of the case format a row may name, as `open: needs a format feature
   `shortDescription.math`); the rows that still name this wait on what no spec states yet, a
   boxed division's title color that is too faint to read (`<section>`), not on the format.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
+- `a spreadsheet's column widths`: the width each column of a spreadsheet is drawn with, which `renders`
+  reads for a tabular alone.
 - `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
   only a `<point>` and the other objects it lists.
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
