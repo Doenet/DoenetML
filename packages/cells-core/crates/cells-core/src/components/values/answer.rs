@@ -98,6 +98,36 @@ component! {
         // What its button says: the `submitLabel` written, else as
         // correctness is shown (answer.submit-label).
         submitLabel: by_planner { text, rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        matchPartial: echo("false"),
+        disableAfterCorrect: echo("false"),
+        displayDigitsForResponses: echo("10"),
+        displayDigitsForCreditAchieved: echo("3"),
+        inline: echo("false"),
+        symbolicEquality: echo("false"),
+        forceFullCheckWorkButton: echo("false"),
+        forceSmallCheckWorkButton: echo("false"),
+        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        expandOnCompare: echo("false"),
+        unorderedCompare: echo("false"),
+        matchByExactPositions: echo("false"),
+        numAwardsCredited: echo("1"),
+        allowedErrorInNumbers: echo("0"),
+        includeErrorInNumberExponents: echo("false"),
+        allowedErrorIsAbsolute: echo("false"),
+        numSignErrorsMatched: echo("0"),
+        numPeriodicSetMatchesRequired: echo("3"),
+        caseInsensitiveMatch: echo("false"),
+        matchBlanks: echo("false"),
+        selectMultiple: echo("false"),
+        shuffleOrder: echo("false"),
+        preserveLastChoice: echo("false"),
+        disableWrongChoices: echo("false"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        expanded: echo("false"),
+        showPreview: echo("false"),
+        labelIsName: echo("false"),
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`

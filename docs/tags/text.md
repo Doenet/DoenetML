@@ -469,7 +469,6 @@ expectedFailures:
         fails:
             - "after the load: $t.anchor is"
             - "after the load: $k.anchor is"
-            - "after the load: $t.positionFromAnchor is"
             - "after the load: $t.draggable is"
             - "after the load: $k.draggable is"
 ```

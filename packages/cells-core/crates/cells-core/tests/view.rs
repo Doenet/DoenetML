@@ -258,22 +258,39 @@ fn a_division_says_its_heading_level() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // An aside, a proof or a paragraphs is one below the division it is
+    // in, as a section is (aside.depth, #4149).
+    // A written `level` sets it, and its children count from it
+    // (section.depth).
     for (name, level) in [
         ("s", 1),
         ("p", 2),
-        // An aside, a proof or a paragraphs is one below the division it
-        // is in, as a section is (aside.depth, #4149).
         ("a", 3),
         ("u", 4),
         ("pf", 2),
         ("ps", 2),
-        // A written `level` wins, and its children count from it.
         ("w", 5),
         ("e", 6),
     ] {
-        assert_eq!(p(name)["level"], level, "{name}");
         assert_eq!(p(name)["divisionDepth"], level, "{name}");
     }
+}
+
+#[test]
+fn a_division_sends_the_words_of_its_heading() {
+    let doc = load(
+        r#"<section name="a" includeAutoNumber><title>A</title></section><section name="b" includeAutoName includeAutoNumber><title>B</title></section><section name="c" includeAutoName><title>C</title></section><section name="d"><title>D</title></section><section name="e" includeAutoName includeAutoNumber/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // As section.heading draws a titled section's heading.
+    assert_eq!(p("a")["titlePrefix"], "1. ");
+    assert_eq!(p("b")["titlePrefix"], "Section 2: ");
+    assert_eq!(p("c")["titlePrefix"], "Section: ");
+    assert_eq!(p("d")["titlePrefix"], "");
+    // An untitled one is headed by its automatic title alone.
+    assert_eq!(p("e")["titlePrefix"], "");
 }
 
 #[test]
@@ -318,6 +335,34 @@ fn a_paragraph_div_graph_or_choice_input_that_leads_a_list_item_says_so() {
         assert_eq!(p(name)["renderInlineForListItem"], leads, "{name}");
         assert_eq!(p(name)["listItemInlineAlignment"], alignment, "{name}");
     }
+}
+
+/// Which child leads a list item turns on which of them hide: hiding the
+/// lead hands the lead to the next, and its element says so again.
+#[test]
+fn hiding_a_list_items_lead_hands_the_lead_to_the_next() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><ol><li><p name="lead" hide="$b">x</p><choiceInput name="ci"><choice>A</choice></choiceInput></li></ol>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let ci = doc.resolve_path("ci").unwrap();
+    let id = v.id_of(ci).unwrap();
+    assert_eq!(props(&root.elements[&id])["renderInlineForListItem"], false);
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: value,
+        value: 1.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&id];
+    let leads = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["renderInlineForListItem"].clone(),
+        (None, Some(whole)) => props(whole)["renderInlineForListItem"].clone(),
+        _ => panic!("the choice input changes"),
+    };
+    assert_eq!(leads, Value::Bool(true));
 }
 
 #[test]
@@ -1935,4 +1980,42 @@ fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
     assert_eq!(matched.as_array().unwrap().len(), 1);
     let slot = matched[0].as_u64().unwrap() as usize;
     assert_eq!(response_texts[slot - 1], "2");
+}
+
+/// A math value, such as an entry of a `<cumulativeProduct>`, writes its
+/// number by the number-display settings it is under, as `DoenetViewer`
+/// does: `displayDigits="4"` makes `1.0815` show as `1.082`, and with none
+/// written a math's default three digits make it `1.08`, not the float
+/// `1.0815000000000001` (#3960).
+#[test]
+fn a_math_value_is_written_by_its_display_settings() {
+    let doc = load(
+        r#"<list type="number" name="growth">1.05 1.03 1.08 0.97</list>
+<cumulativeProduct name="total" displayDigits="4">$growth</cumulativeProduct>
+<cumulativeProduct name="plain">$growth</cumulativeProduct>
+<p name="p1">$total</p>
+<p name="p2">$plain</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let latexes = |name: &str| -> Vec<String> {
+        let mut out = Vec::new();
+        let mut stack = vec![element(&root, &v, &doc, name)];
+        while let Some(e) = stack.pop() {
+            let FlatDastElement::Element { data, children, .. } = e else {
+                continue;
+            };
+            if let Some(Value::String(l)) = data.props.get("latex") {
+                out.push(l.clone());
+            }
+            for c in children.iter().rev() {
+                if let FlatDastContent::Element(ch) = c {
+                    stack.push(&root.elements[&ch.id]);
+                }
+            }
+        }
+        out
+    };
+    assert_eq!(latexes("p1"), ["1.05", "1.082", "1.168", "1.133"]);
+    assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
 }

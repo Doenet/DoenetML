@@ -40,6 +40,13 @@ component! {
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        showCoordsWhenDragging: echo("true"),
+        addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true", "false"]),
+        controlOrder: echo("0"),
     }
     combined_props {
         // Its first `numDimensions` (`TextKind::Coords`).
@@ -295,6 +302,12 @@ pub(super) fn plan_as(
         z,
         numDimensions: Wire::constant(n as f64),
         label: Wire::absent(),
+        labelIsName: Wire::absent(),
+        applyStyleToLabel: Wire::absent(),
+        maskLabel: Wire::absent(),
+        showCoordsWhenDragging: Wire::absent(),
+        addControls: Wire::absent(),
+        controlOrder: Wire::absent(),
     };
     wiring.set_public(
         own.into_iter()
@@ -304,9 +317,12 @@ pub(super) fn plan_as(
             // endpoint) has its own props there.
             .filter(|&(i, _)| {
                 (i != Props::AT.labelPosition
-                    || component_type.prop_index("labelPosition").is_some())
-                    && (i != Props::AT.label || component_type.prop_index("label").is_some())
+                    || component_type.prop_index("labelPosition") == Some(i))
+                    && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
                     && (i != Props::AT.z && i != Props::AT.numDimensions || any_dims)
+                    // Its echoes (ADR 0124) are planned after, as display
+                    // settings.
+                    && i < Props::AT.labelIsName
             })
             .map(|(_, w)| w)
             .chain(extra),

@@ -3,10 +3,6 @@
         "ref": "#3000",
         "reason": "cells-unsupported-attribute: attribute 'decorative' is not supported on <graph> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/graph.mdx#8069bd4ed1": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <regularPolygon> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/graph.mdx#835840dcd3": {
         "ref": "#3163",
         "reason": "cells-banned: not allowed: 'width' must be written as a literal value, not with a reference"

@@ -48,14 +48,6 @@
             "after step 3 (click): unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\""
         ]
     },
-    "reference/polygon.mdx#abb15b1dbb": {
-        "ref": "#4059",
-        "reason": "filled is an unknown property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$p1.filled\""
-        ]
-    },
     "reference/polygon.mdx#ef266b7977": {
         "ref": "#2983",
         "reason": "the style descriptions are unknown properties",

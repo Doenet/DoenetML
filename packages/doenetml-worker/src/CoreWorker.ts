@@ -2,7 +2,6 @@ import * as Comlink from "comlink";
 import init, {
     Action as _Action,
     ActionResponse,
-    ActionsEnum,
     PublicDoenetMLCore,
     take_last_panic_message,
     DastRoot as DastRootInCore,
@@ -76,10 +75,12 @@ export interface FlatDastRootWithErrors extends Omit<FlatDastRoot, "elements"> {
 }
 
 /**
- * Action type for use with typescript. There are errors with the type
- * exported by `lib-doenetml-worker`, so use this version instead.
+ * A renderer's action, as every core takes it: the component's type, the
+ * action's name, the element and its arguments. The Rust core's binding
+ * types its own (`ActionsEnum`) as the few it carries out; the cells core
+ * takes whatever its bridge's action map has (`RENDERER_ACTIONS`).
  */
-export type Action = ActionsEnum & { componentIdx: number };
+export type Action = CoreAction;
 
 type Flags = Record<string, unknown>;
 
@@ -1196,7 +1197,7 @@ export class CoreWorker implements DoenetCoreWorker {
             // The Rust core's binding types its actions as the few it
             // carries out; it reports any other as an error.
             let flat_dast_element_updates = this.doenetCore.dispatch_action(
-                action as Action,
+                action as unknown as _Action,
             );
             return flat_dast_element_updates;
         } catch (err) {

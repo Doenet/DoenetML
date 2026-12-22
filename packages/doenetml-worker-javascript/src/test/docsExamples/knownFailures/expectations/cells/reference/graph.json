@@ -1,12 +1,4 @@
 {
-    "reference/graph.mdx#8069bd4ed1": {
-        "ref": "#3616, #3000, #3320",
-        "reason": "filled is an unsupported attribute on <regularPolygon> (#3616), identicalAxisScales is no property (#3000), and the booleans show as 1 (#3320)",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$g.identicalAxisScales\""
-        ]
-    },
     "reference/graph.mdx#835840dcd3": {
         "ref": "#4077",
         "reason": "a width written as a reference is an error, and the graph isn't drawn",

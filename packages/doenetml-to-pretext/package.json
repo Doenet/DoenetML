@@ -86,7 +86,7 @@
             ]
         },
         "build": {
-            "command": "vite build",
+            "command": "vite build && vite build --mode pretext-xml",
             "files": [
                 "src/**/*.ts",
                 "src/**/*.tsx",
@@ -119,6 +119,12 @@
         "tabWidth": 4
     },
     "dependencies": {
-        "xast-util-from-xml": "^4.0.0"
+        "@doenet/utils": "*",
+        "@reduxjs/toolkit": "^2.12.0",
+        "react-reconciler": "^0.33.0",
+        "react-redux": "^9.3.0",
+        "unist-util-visit": "^5.0.0",
+        "xast-util-from-xml": "^4.0.0",
+        "xast-util-to-xml": "^4.0.0"
     }
 }
