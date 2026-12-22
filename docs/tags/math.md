@@ -122,13 +122,6 @@ expect:
     references:
         - { ref: $f.text, value: "-3/4" }
         - { ref: $g.text, value: "-3/4" }
-expectedFailures:
-    cells:
-        ref: "#4318, #2987"
-        reason: "a fraction with a reference to a number is evaluated, and a math has no text property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $f.text is"
 ```
 
 ```yaml case
