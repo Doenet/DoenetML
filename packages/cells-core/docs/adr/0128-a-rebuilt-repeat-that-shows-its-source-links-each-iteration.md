@@ -75,3 +75,24 @@ has iterations no alias reaches.
   to start from the source's state, which (1) links instead of seeding.
 - Writes through a linked iteration reach the source by the alias, as an
   extend's always do.
+
+## Addendum: a conditional in a copied container (#3839)
+
+A `<conditionalContent>` (or `<group rendered>`) keeps its cases in its
+body, not its children, so a clone of one showed none of them. It is now
+rebuilt where its clone stands, as a repeat is: its cases are outlined
+again from its DoenetML (`add_choice` on the source node), and its
+conditions are read where the clone stands.
+
+- In a `copy`, that is the copy's own conditional, deciding its case from
+  the copy's inputs (COPIES-1.1).
+- In an extend or a bare `$g`, the conditions read the clones, which alias
+  the original's, so it shows the same case. Its cases are made anew, so
+  one whose cases hold what a reader changes or what is drawn is refused,
+  by the same check as a repeat's iterations (`refuse_stateful_extends`).
+  A `copyWithState` is refused the same way. Linking each case's components
+  to the original's, as (1) does for iterations, is left for later.
+- A `<select>` in a copied container stays refused (cells-uncopyable-type):
+  rebuilt, it would draw again.
+- An error at a bare `$g` copying a container is now reported at the
+  reference. Before, the clone, written nowhere, carried it silently.

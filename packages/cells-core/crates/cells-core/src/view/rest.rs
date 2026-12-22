@@ -587,6 +587,9 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let mut out = props([
         ("url", url),
         ("targetId", target),
+        // What it shows when it has no content (ref.text, #4150): what
+        // the reader sees on its target, as its `linkText` holds it.
+        ("linkText", r.text(c, "linkText").into()),
         // Drawn as a button (#3350).
         (
             "createButton",
