@@ -242,7 +242,7 @@ Whether such a tag is still drawn depends on the tag: one that means something o
 where it is (a `<p>` written directly in an `<ol>`, a `<section>` in a `<p>`, a `<table>` or a
 `<tabular>` in a `<p>`, a `<label>` that labels nothing), and one that exists only to serve its
 parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a `<yLabel>`, a
-`<constrainToGrid>`). A value tag leaving out a child it can't use is not covered here.
+`<constrainToGrid>`, a `<cascadeMessage>` anywhere but in a cascade or directly in a step of one). A value tag leaving out a child it can't use is not covered here.
 
 **Examples.**
 | Written | Result |

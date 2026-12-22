@@ -20,8 +20,8 @@ tags don't follow its category here.
 `image.md` states the size an image is drawn at, its description, and the license names and links
 `licenseCodes` gives. Its `horizontalAlign` and `displayMode`, and the `licenseName` and
 `licenseUrl` attributes, are listed in the schema, so a case can read them (`$i.horizontalAlign`);
-no statement says what they are, and those tests are open, unstated. An image in a graph, placed at an
-anchor, dragged or rotated, is the graph specs'.
+no statement says what they are, and those tests are open, unstated. An image in a graph, placed at
+an anchor, dragged or rotated, is the graph specs'.
 
 ## [`image.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/image.test.ts)
 
@@ -36,7 +36,7 @@ anchor, dragged or rotated, is the graph specs'.
 | 303 | accessibility diagnostic if no short description specified and decorative is not set | open: needs a format feature | `accessibility diagnostics` | An image with no short description and not `decorative` is an accessibility diagnostic of level 1 at its opening tag, which a case leaves out. | |
 | 328 | with description | tag spec case | `image.description: a description written in an image describes it` | A `<description>` written in an image is drawn as its long description, which the case reads with `renders`' `description`. The test also reads `childIndicesToRender` and `activeChildren`, which aren't public. | internal |
 | 358 | deprecated `description` attribute still becomes the short description, with a warning | open: unstated, checkable now | | The attribute `description`, from version 0.6, is the image's `shortDescription`, with the deprecation warning `w0120` and no accessibility diagnostic. No spec states it. | |
-| 394 | license codes derive names and urls | tag spec case | `image.license: CC-BY and CC0 give their names and links`, `image.license: a code is read without case, and licenseVersion picks the version linked` | `licenseCodes` give `licenseNames` and `licenseUrls`, one entry per code, matched without case, with `licenseVersion` in a Creative Commons URL, which the cases check. That `licenseVersion` is ignored for a license that isn't versioned is unstated. | |
+| 394 | license codes derive names and urls | open: unstated, checkable now | `image.license: CC-BY and CC0 give their names and links`, `image.license: a code is read without case, and licenseVersion picks the version linked` | `licenseCodes` give `licenseNames` and `licenseUrls`, one entry per code, matched without case, with `licenseVersion` in a Creative Commons URL, which the cases check for one code at a time. Two codes at once (CC-BY-SA with CC0), MIT, and `licenseVersion` ignored for a license that isn't versioned are unstated. | |
 | 460 | license names and urls fall back to preliminary attributes only when no codes are given | open: unstated, checkable now | | With no codes, `licenseName` and `licenseUrl` are the lists' one entry; codes win over them; a name with no URL has an empty URL, and a URL with no name gives empty lists. Unstated. | |
 | 525 | unknown license codes are dropped with a diagnostic | tag spec case | `image.license: a code that isn't a license code is an error, and the image has no license` | The test pins the old behavior: an unknown code is dropped from `licenseCodes` and the known ones still give their names. Under ATTRIBUTES-1.1 the unknown code is an error at the attribute and the image is made with no codes, which the case states (the JavaScript core fails it, #3072). | |
 | 548 | when all license codes are unknown, fall back to preliminary attributes or empty lists | open: unstated, checkable now | `image.license` | With every code unknown, the lists are empty, or `licenseName` and `licenseUrl`: as `image.license` makes the image, as if `licenseCodes` weren't written. What `licenseName` and `licenseUrl` give is unstated. | |

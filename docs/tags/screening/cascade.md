@@ -2,11 +2,11 @@
 
 Where each of the JavaScript core's `<cascade>` tests went, by the line it starts on, sorted into
 the categories of the [README](../README.md#the-categories): a case in the tag spec,
-[`cascade.md`](../cascade.md) or [`cascadeMessage.md`](../cascadeMessage.md), or another tag's, or under a principle; a principle or a tag
-statement with no case yet; the JavaScript core's internals; a duplicate of another test; or open,
-with why. A test that checks several things is sorted by the part least covered, and the cases that
-check the rest are named beside it. `src/test/principles/screening.test.ts` checks the record
-against the tests and the spec files.
+[`cascade.md`](../cascade.md) or [`cascadeMessage.md`](../cascadeMessage.md), or another tag's, or
+under a principle; a principle or a tag statement with no case yet; the JavaScript core's internals;
+a duplicate of another test; or open, with why. A test that checks several things is sorted by the
+part least covered, and the cases that check the rest are named beside it.
+`src/test/principles/screening.test.ts` checks the record against the tests and the spec files.
 
 **Covers:**
 
@@ -19,20 +19,20 @@ tags don't follow its category here.
 
 Four things recur. First, the tests read which steps are revealed through a step's `hideChildren`
 and its content's `hidden`; `hideChildren` isn't public, and a case reads what the document shows
-instead. They also read the cascade's `numCompleted`, which the schema lists and no statement
-names: the record reads it as the count of steps complete, which `cascade.steps` states (a step is
-complete when its answers' credit, as last submitted, is full, or it has nothing to weigh), and
-sorts by that; the tests at lines 94, 323 and 1037 show it as text, and are open. Second, `cascade.steps` states
-what a step is, the reveal, the reload and a step going back once an earlier answer is submitted
-wrong, and its cases check a section step answered right and going back, its held-back heading, a
-paragraph step, steps of prose, and a nested cascade with no answers held back. Third,
+instead. They also read the cascade's `numCompleted`, which the schema lists and no statement names:
+the record reads it as the count of steps complete, which `cascade.steps` states (a step is complete
+when its answers' credit, as last submitted, is full, or it has nothing to weigh), and sorts by
+that; the tests at lines 94, 323 and 1037 show it as text, and are open. Second, `cascade.steps`
+states what a step is, the reveal, the reload and a step going back once an earlier answer is
+submitted wrong, and its cases check a section step answered right and going back, its held-back
+heading, a paragraph step, steps of prose, and a nested cascade with no answers held back. Third,
 [`cascadeMessage.md`](../cascadeMessage.md) states which `<cascadeMessage>` shows (one at a time,
 which the tests read through its `hidden` and a case reads as its content shown), and
-`cascade.hide-future-sections` and `cascade.reveal-all` state those attributes. What the specs
-don't state: which of a nested cascade's messages is its own and that the cascade's shows
-when it has none, `revealAll` reaching a nested cascade's steps, `boxAll`, the colors a cascade
-passes to its steps, its `asList`, and `numCompleted` shown as text. A case could check each today,
-reading `shows` and `renders` (a step's `titleColor`, `boxed`, `heading`); these are open. Fourth, a
+`cascade.hide-future-sections` and `cascade.reveal-all` state those attributes. What the specs don't
+state: which of a nested cascade's messages is its own and that the cascade's shows when it has
+none, `revealAll` on a cascade that is itself held back, `boxAll`, the colors a cascade passes to
+its steps, its `asList`, and `numCompleted` shown as text. A case could check each today, reading
+`shows` and `renders` (a step's `titleColor`, `boxed`, `heading`); these are open. Fourth, a
 hand-graded step and the title colors are the `<answer>` spec's (`answer.hand-graded`), and how a
 cascade weighs in the score is ANSWERS-1.5's.
 
@@ -45,7 +45,7 @@ cascade weighs in the score is ANSWERS-1.5's.
 | 94 | basic cascade | open: unstated, checkable now | `cascade.steps: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one` | Three boxed steps, the first with two answers: a step completes only when both are right, and a later wrong submission to an earlier step hides the steps after it again, which the case checks with one answer; a step with two answers, both needed, no case checks. The test shows `$w.numCompleted` as text, a property no statement names, and reads each step's title color (gray, then green), which `answer.hand-graded` states. | internal |
 | 323 | hideFutureSections | open: unstated, checkable now | `cascade.hide-future-sections: with hideFutureSections, a step not yet reached shows nothing, heading included`, `cascade.steps: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one` | The test at line 94 with `hideFutureSections`: a step not reached is hidden whole, heading and all, and a wrong submission to an earlier step hides it again, as `cascade.hide-future-sections` states and its case checks (the going back, `cascade.steps`'s case). Open, as at line 94, for `$w.numCompleted` shown as text, a property no statement names. | internal |
 | 486 | cascade in cascade | tag statement, no case yet | `cascade.steps`, `cascade.steps: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one` | Cascades in the steps of a cascade, with `<p>` and `<div>` steps: an outer step completes when the inner cascade's answers are all right, and the second outer step's inner cascade shows nothing until it is reached, going back as answers are submitted wrong. The statement makes every child a step, nested cascades included, and a nested cascade held back with no message shows nothing; its case nests a cascade with no answers in it, so none completes an outer step through a nested cascade's answers. The test also reads that the cascade has no `title`. | internal |
-| 675 | cascade in cascade, reveal all | open: unstated, checkable now | `cascade.reveal-all: with revealAll, every step shows and no message does`, `cascade.steps` | The test at line 486 with `revealAll` on the outer cascade only: every step shows from the load, those of the nested cascades too, which carry no `revealAll` of their own, while each cascade's `numCompleted` still counts its steps complete. `cascade.reveal-all` states that a cascade's own steps show, and its case checks it with no nesting; that `revealAll` reaches the steps of a cascade nested in a step, no statement says. | internal |
+| 675 | cascade in cascade, reveal all | tag spec case | `cascade.reveal-all: with revealAll, the steps of a nested cascade show too, and no message`, `cascade.steps` | The test at line 486 with `revealAll` on the outer cascade only: every step shows from the load, those of the nested cascades too, which carry no `revealAll` of their own, while each cascade's `numCompleted` still counts its steps complete. `cascade.reveal-all` states that the steps of a nested cascade show too, which its case checks; `numCompleted` is unstated. | internal |
 | 854 | change cascade colors | open: unstated, checkable now | `answer.hand-graded` | The test at line 94 with `notStartedColor`, `inProgressColor` and `completedColor` on the cascade: each step's title takes them, orange, yellow and blue, as its answers' credit goes. `answer.hand-graded` says an author can set the colors, not that a cascade passes them to its steps; `renders` reads `titleColor`. | internal |
 | 1983 | hide string children in sections | JavaScript internals | | The text written directly in a step not reached isn't drawn, read through `activeChildren`, `childIndicesToRender` and `childrenToHide`, none of them public. A case would read the same through `shows`. | internal |
 | 2041 | do not render or hide the configuration children of a section | JavaScript internals | | A step not reached keeps its title and leaves its `<stylePalette>` and `<styleDefinition>` alone, read only through `childIndicesToRender` and `childrenToHide`. | internal |
@@ -60,8 +60,8 @@ cascade weighs in the score is ANSWERS-1.5's.
 
 A `<cascadeMessage>` stands in for a step not reached: the tests read its `hidden`, which a case
 reads as whether its content shows. `cascadeMessage.next` states which message shows, and
-`cascade.hide-future-sections` and `cascade.reveal-all` how those attributes change it; a trailing
-message serving every gap, and which message a nested cascade has to show, are still unstated.
+`cascade.hide-future-sections` and `cascade.reveal-all` how those attributes change it; which
+message a nested cascade has to show is still unstated.
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
@@ -74,7 +74,7 @@ message serving every gap, and which message a nested cascade has to show, are s
 | 1655 | revealAll hides every continuation message | tag spec case | `cascade.reveal-all: with revealAll, every step shows and no message does`, `cascadeMessage.next: a step's own message wins over the cascade's` | With `revealAll`, every step shows and no message does, the cascade's (the case's) or a step's own, which a revealed step hides, as `cascadeMessage.next`'s case checks. The test also reads `hideChildren` and `sectionToShowCascadeMessage`, which aren't public. | internal |
 | 1693 | one continuation message inside cascade | tag spec case | `cascadeMessage.next: a message at the end shows while any step is held back`, `cascade.steps` | `<p>` and `<div>` steps, which `cascade.steps` makes steps, with one message at the end: it shows while any step is held back and hides when the last is revealed, which the case checks with section steps. | internal |
 | 1832 | multiple continuation messages inside cascade | tag statement, no case yet | `cascadeMessage.next` | Messages between the steps: only the first after the last step shown shows, as `cascadeMessage.next` states and its cases check; one before the first step never shows, and one at the end, after a message between the last two steps, never shows either, which the statement's "first … after the last step shown" gives but no case checks. | internal |
-| 2431 | does not give a list item's lead to a hidden cascadeMessage | open: unstated, checkable now | `cascadeMessage.next` | A `<cascadeMessage>` in a problem with no cascade is hidden, with no warning; `cascadeMessage.next` leaves a message outside a cascade open. The rest, which child leads the list item's number (`firstVisibleChild`, `renderInlineForListItem`), isn't public. | internal |
+| 2431 | does not give a list item's lead to a hidden cascadeMessage | tag spec case | `cascadeMessage.placement: a message in a section that isn't a step isn't drawn, with a warning at the section` | A `<cascadeMessage>` in a problem with no cascade isn't drawn, which the case checks for a section; the test reads no diagnostics, where the case also wants the warning (#4171). The rest, which child leads the list item's number (`firstVisibleChild`, `renderInlineForListItem`), isn't public. | internal |
 | 2483 | gives a held-back step's lead to the cascadeMessage it shows | tag spec case | `cascadeMessage.next: a step's own message wins over the cascade's`, `cascade.steps: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one` | A problem held back shows its own message and hides its content, and once revealed shows its content and hides the message, which the case checks with a section. The rest, the message leading the list item's number and handing the lead back once revealed (`firstVisibleChild`, `useListItemGridLayout`, `renderInlineForListItem`), isn't public. | internal |
 
 ### Hand-graded steps and title colors
