@@ -51,9 +51,9 @@ cell draws what it holds as it would be drawn anywhere: text, values, lists sepa
 drawn where it is written (PLACEMENT-1.1, PLACEMENT-1.2). A tabular may be written on its own,
 without a `<table>` around it. A `<cell>` is used only in a row, and a `<row>` only in a tabular (a
 `<spreadsheet>` and a `<matrix>` aside): one written anywhere else, in a `<p>` or at the top of the
-document, is a warning (DIAGNOSTICS-2.1). The error box that follows a row or a cell with an
-attribute in error (DIAGNOSTICS-1.2) is drawn after the tabular, not among its rows or a row's
-cells.
+document, is a warning (DIAGNOSTICS-2.1). The error box that follows a row, a cell or a `<column>` with
+an attribute in error (DIAGNOSTICS-1.2) is drawn after the tabular, not among its rows or columns or
+a row's cells.
 
 ```yaml case
 name: the cells show in order, row after row
@@ -136,6 +136,41 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$rows\"'
             - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$cells\"'
+```
+
+```yaml case
+name: a column with an attribute in error has its error box drawn after the tabular, not among its columns or rows
+principle: DIAGNOSTICS-1.2
+doenetML: |
+    <tabular name="t">
+      <row><cell>A</cell><cell>B</cell></row>
+      <column/>
+      <column colNum="-2" width="20%"/>
+      <row><cell>C</cell><cell>D</cell></row>
+    </tabular>
+expect:
+    shows: "ABCD ⟦⟧"
+    renders:
+        t:
+            numColumns: 2
+            columns: [{ width: null }, { width: "20%" }]
+            rows: [{ cells: [{ text: A }, { text: B }] }, { cells: [{ text: C }, { text: D }] }]
+    diagnostics:
+        - { level: error, marks: colNum="-2" }
+expectedFailures:
+    js:
+        ref: "#4088"
+        reason: "no diagnostic, and a colNum below 1 places the column nowhere; no box"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders t: columns[2].width is"
+            - 'after the load: no error at "colNum=\"-2\""'
+    cells:
+        ref: "#4054"
+        reason: "a column's colNum is ignored, with no diagnostic and no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "colNum=\"-2\""'
 ```
 
 ```yaml case
@@ -418,10 +453,10 @@ steps:
 `topBorder` and `endBorder`. It lands at the column its `colNum` names, a number counted from 1 or
 letters (`B` is 2), and without a `colNum` at the column after the one the `<column>` before it
 lands at, the first at column 1, so an empty `<column/>` holds a column's place. Where it is
-written among the rows changes nothing. A `colNum` that isn't a whole number is rounded to the
-nearest one, a half up, as a `colSpan` is (`tabular.num-columns`, NAMES-1.3): `2.4` is column 2,
-`2.5` column 3. A `colNum` below 1 (`0`, `-2`) is an error at the attribute, and the `<column>` is
-read as if the attribute weren't written (DIAGNOSTICS-2.8): it lands one column past the one before
+written among the rows changes nothing. A `colNum` is first rounded to the nearest whole
+number, a half up, as a `colSpan` is (`tabular.num-columns`, NAMES-1.3): `2.4` is column 2, `2.5`
+column 3, `0.6` column 1. One that rounds to 0 or less (`0.4`, `0`, `-2`) is an error at the
+attribute, and the `<column>` is read as if the attribute weren't written (DIAGNOSTICS-2.8): it lands one column past the one before
 it. A `colNum` past column 1000 places that `<column>` nowhere, and the one after it still lands
 one column past it. Two `<column>`s that land at the same column both apply: a setting both write
 is the later one's. A setting no `<column>` writes is left to the cell, its row and the tabular
@@ -555,6 +590,48 @@ expectedFailures:
             - "after the load: $t.numColumns is"
             - 'after the load: no error at "colNum=\"0\""'
             - 'after the load: no error at "colNum=\"-2\""'
+```
+
+```yaml case
+name: a colNum that rounds to 1 lands at column 1, and one that rounds to 0 is an error at it, the column landing one past the one before it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <tabular name="t">
+      <column/>
+      <column/>
+      <column colNum="0.6" hAlign="end"/>
+      <column hAlign="center"/>
+      <row><cell>A</cell><cell>B</cell><cell>C</cell></row>
+    </tabular>
+    <tabular name="u">
+      <column/>
+      <column colNum="0.4" hAlign="end"/>
+      <row><cell>A</cell><cell>B</cell><cell>C</cell></row>
+    </tabular>
+expect:
+    renders:
+        t: { numColumns: 3, rows: [{ cells: [{ hAlign: end }, { hAlign: center }, { hAlign: start }] }] }
+        u: { numColumns: 3, rows: [{ cells: [{ hAlign: start }, { hAlign: end }, { hAlign: start }] }] }
+    diagnostics:
+        - { level: error, marks: colNum="0.4" }
+expectedFailures:
+    js:
+        ref: "#4088"
+        reason: "no diagnostic, and a colNum that isn't whole places the column nowhere, and the next one past it, nowhere too"
+        fails:
+            - "after the load: renders t: rows[1].cells[1].hAlign is"
+            - "after the load: renders t: rows[1].cells[2].hAlign is"
+            - "after the load: renders u: rows[1].cells[2].hAlign is"
+            - 'after the load: no error at "colNum=\"0.4\""'
+    cells:
+        ref: "#4054"
+        reason: "a column's colNum is ignored, with no diagnostic: each column lands one past the one before it, the first at column 1"
+        fails:
+            - "after the load: renders t: numColumns is"
+            - "after the load: renders t: rows[1].cells[1].hAlign is"
+            - "after the load: renders t: rows[1].cells[2].hAlign is"
+            - "after the load: renders t: rows[1].cells[3].hAlign is"
+            - 'after the load: no error at "colNum=\"0.4\""'
 ```
 
 ```yaml case
@@ -1714,10 +1791,5 @@ expectedFailures:
   and is no property on the cells core (#4023); `tabular.size` is checked through what is drawn.
 - **`addChildren` and `deleteChildren`**, the actions that add rows to a tabular and remove them:
   no statement yet.
-- **An error box after a column.** A `<column>` with an attribute in error (a `colNum` below 1) is
-  followed by an error box (DIAGNOSTICS-1.2); whether it is drawn among the tabular's rows or after
-  the tabular is stated nowhere (a row's and a cell's are drawn after it,
-  `tabular.rows-and-cells`). The cases with such an error check the properties and the columns
-  drawn, not `shows` or the rows `renders` reads.
 - The meta properties every tag has (`hidden`, `disabled`, `fixed`, `fixLocation`, `styleNumber`,
   `isResponse`, `doenetML`) are the principles'.
