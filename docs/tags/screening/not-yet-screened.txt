@@ -11,7 +11,6 @@ baseComponent/compositeCommas.test.tsx
 baseComponent/doenetMLtext.test.ts
 baseComponent/essentialMathReload.test.ts
 baseComponent/lazyStateVariables.test.ts
-baseComponent/readerStyleOverrides.test.ts
 chemistry/atom.test.ts
 chemistry/chemistryWordsLocale.test.ts
 chemistry/ion.test.ts
@@ -86,7 +85,6 @@ diagnostics/namesAreCaseSensitive.test.ts
 diagnostics/removedComponents.test.ts
 diagnostics/selectErrorCodes.test.ts
 diagnostics/selectionParameters.test.ts
-diagnostics/styleContrastAccessibility.test.ts
 diagnostics/valueDrivenDiagnostics.test.ts
 diagnostics/warningLevels.test.ts
 diagnostics/warningLevelsGeometry.test.ts
@@ -171,7 +169,6 @@ tagSpecific/line.test.ts
 tagSpecific/list.test.ts
 tagSpecific/listEntryHide.test.ts
 tagSpecific/listEntryReadsOneEntry.test.ts
-tagSpecific/listEntryStyle.test.ts
 tagSpecific/listInBrackets.test.ts
 tagSpecific/listMessagesAndArguments.test.ts
 tagSpecific/listOfObjects.test.ts
@@ -216,10 +213,7 @@ tagSpecific/solveequations.test.ts
 tagSpecific/sort.test.ts
 tagSpecific/sortShuffleOneType.test.ts
 tagSpecific/split.test.ts
-tagSpecific/styleDescriptionLocale.test.ts
-tagSpecific/styleOverride.test.ts
 tagSpecific/stylePalette.test.ts
-tagSpecific/styleZero.test.ts
 tagSpecific/styledefinition.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
