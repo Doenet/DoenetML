@@ -74,7 +74,8 @@ describe("a component's description", () => {
 
     it("is empty when none is sent", () => {
         const d = dast([["image", {}]]);
-        expect(describeCorrectness(d, (d.elements as any)[0])).toEqual({
+        // With its layout fields (`./layout.test.ts`).
+        expect(describeCorrectness(d, (d.elements as any)[0])).toMatchObject({
             kind: "image",
             description: "",
         });

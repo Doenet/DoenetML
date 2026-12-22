@@ -233,6 +233,47 @@ describe("Spec-file cases", () => {
         ).eqls(["step 1: only a choose step has a text or an index"]);
     });
 
+    it("a wait gives its ms, a number above 0, and nothing else does", () => {
+        const problems = (step: any) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ ...step, expect: {} }],
+            });
+        expect(problems({ do: "wait", ms: 0.5 })).eqls([]);
+        for (const ms of [undefined, 0, -1, Infinity, "100"]) {
+            expect(problems({ do: "wait", ms })).eqls([
+                "step 1 (wait): ms is not a number of milliseconds above 0",
+            ]);
+        }
+        expect(problems({ do: "wait", ms: 1, name: "a" })).eqls([
+            "step 1: a wait has no name: time passes for the whole document",
+        ]);
+        expect(problems({ do: "click", name: "a", ms: 1 })).eqls([
+            "step 1: only a wait has ms",
+        ]);
+    });
+
+    it("takes a drag's part as a vector's part or a vertex's number, from 1", () => {
+        const drag = (part: unknown, step: string = "drag") =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: step, name: "v", to: [1, 2], part, expect: {} }],
+            });
+        for (const part of ["head", "tail", "whole", 1, 2, 7]) {
+            expect(drag(part)).eqls([]);
+        }
+        for (const part of [0, -1, 1.5, "2", "vertex", [1]]) {
+            expect(drag(part)).eqls([
+                "step 1: part is not one of head, tail, whole or a vertex's number, from 1",
+            ]);
+        }
+        expect(drag(2, "click")).eqls(["step 1: only a drag has a part"]);
+    });
+
     it("refuses an expected failure that doesn't name what fails, naming its line", () => {
         const bad = (failure: string[]) =>
             casesFromMarkdown(

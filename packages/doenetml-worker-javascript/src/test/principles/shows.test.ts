@@ -607,6 +607,70 @@ describe("shows", () => {
         ).toBe("|5, , y");
     });
 
+    it("shows a figure's content, then its name and caption", () => {
+        // A caption sent among the children is drawn once, after the
+        // content.
+        const d = flat({
+            name: "figure",
+            props: { captionChild: 2, figureNamePrefix: "Figure 1: " },
+            children: [
+                { name: "p", children: ["content"] },
+                { name: "caption", children: ["Cap"] },
+            ],
+        });
+        expect(shows(d)).toBe("contentFigure 1: Cap");
+        const bare = flat({
+            name: "figure",
+            props: {
+                captionChild: null,
+                figureName: "Figure 2",
+                caption: null,
+            },
+            children: ["x"],
+        });
+        expect(shows(bare)).toBe("xFigure 2");
+        const suppressed = flat({
+            name: "figure",
+            props: {
+                suppressFigureNameInCaption: true,
+                figureName: "Figure 3",
+                caption: "plain",
+            },
+            children: ["y"],
+        });
+        expect(shows(suppressed)).toBe("yplain");
+    });
+
+    it("shows a footnote as its marker, its text left out", () => {
+        const d = flat({
+            name: "p",
+            children: [
+                "a",
+                {
+                    name: "footnote",
+                    props: { footnoteTag: "2", text: "Note" },
+                    children: ["Note"],
+                },
+            ],
+        });
+        expect(shows(d)).toBe("a[2]");
+        const untagged = flat({ name: "footnote", props: {} });
+        expect(shows(untagged)).toBe("[*]");
+    });
+
+    it("shows a ref's content, else its link text, else nothing", () => {
+        const withContent = flat({
+            name: "ref",
+            props: { linkText: "Section 1" },
+            children: ["see"],
+        });
+        expect(shows(withContent)).toBe("see");
+        const empty = flat({ name: "ref", props: { linkText: "Section 1" } });
+        expect(shows(empty)).toBe("Section 1");
+        const noText = flat({ name: "ref", props: {} });
+        expect(shows(noText)).toBe("");
+    });
+
     it("leaves a graph's description out of the kinds it draws", () => {
         const d = flat({
             name: "graph",

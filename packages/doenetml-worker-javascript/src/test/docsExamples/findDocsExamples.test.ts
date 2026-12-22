@@ -17,6 +17,7 @@ import {
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { EXPECTATION_KNOWN_FAILURES } from "./knownFailures/expectations";
 import { runCase } from "../principles/runCase";
+import { drawnTexts } from "../principles/spreadsheets";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -264,6 +265,50 @@ describe("Finding the docs examples @docsExamples", () => {
             },
         );
     }
+
+    it("reads a spreadsheet as drawn, formulas computed, though this file mocks HyperFormula", async () => {
+        // This file mocks `hyperformula`, as every docs-example runner does:
+        // the module it gets computes nothing.
+        const mocked = (await import("hyperformula")).HyperFormula as any;
+        expect(mocked.buildFromArray([["=1+1"]]).getCellValue).toBe(undefined);
+        // The reading computes with HyperFormula itself.
+        expect(drawnTexts([["1", "=A1+1", "=1/0", "'=x", null]])).eqls([
+            ["1", "2", "#DIV/0!", "=x", ""],
+        ]);
+        // and so does a `renders` check of a spreadsheet, end to end.
+        const [example] = findDocsExamples(
+            [
+                "```doenet-example",
+                '<spreadsheet name="s" minNumRows="1" minNumColumns="3">',
+                "  <cell>2</cell><cell>=A1*3</cell><cell>=B1+A1</cell>",
+                "</spreadsheet>",
+                "```",
+                "```yaml expect",
+                "expect:",
+                "    renders:",
+                "        s: { kind: spreadsheet, rows: [['2', '6', '8']] }",
+                "```",
+            ].join("\n"),
+            "f.mdx",
+        );
+        const run = (expectation: typeof example.expectation) =>
+            runCase({ doenetML: example.source, ...expectation!.expect }, "js");
+        expect(await run(example.expectation)).eqls([]);
+        // and it fails where the page would be wrong
+        const failures = await run({
+            line: 6,
+            expect: {
+                expect: {
+                    renders: {
+                        s: { kind: "spreadsheet", rows: [["2", "6", "9"]] },
+                    },
+                },
+            },
+        });
+        expect(failures.join("\n")).toMatch(
+            /rows\[1\]\[3\] is "8", expected "9"/,
+        );
+    });
 
     it("an expectation fails unless it holds, and when listed as a known failure it must fail", async () => {
         const [example] = findDocsExamples(

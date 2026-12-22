@@ -2141,6 +2141,152 @@ steps:
               R: { coords: [-1, -2] }
 ```
 
+```yaml case
+name: a polygon's or a polyline's vertex written from a point moves the point, dragged alone or whole
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point>
+      <point name="B">(-1,-1)</point>
+      <polygon name="pg" vertices="$A (3,4) (-5,6)"/>
+      <polyline name="c" vertices="(0,0) $B (3,0)"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [-5, 6]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [0, 0]
+      expect:
+          renders:
+              A: { coords: [0, 0] }
+              pg: { vertices: [[0, 0], [3, 4], [-5, 6]] }
+    - do: drag
+      name: pg
+      to: [[1, 1], [4, 5], [-4, 7]]
+      expect:
+          renders:
+              A: { coords: [1, 1] }
+              pg: { vertices: [[1, 1], [4, 5], [-4, 7]] }
+    - do: drag
+      name: c
+      part: 2
+      to: [2, 2]
+      expect:
+          renders:
+              B: { coords: [2, 2] }
+    - do: drag
+      name: c
+      to: [[1, 0], [3, 2], [4, 0]]
+      expect:
+          renders:
+              B: { coords: [3, 2] }
+```
+
+```yaml case
+name: a vertex written from another polygon's vertex moves that polygon
+doenetML: |
+    <graph>
+      <polygon name="p1" vertices="(0,0) (2,0) (0,2)"/>
+      <polygon name="p2" vertices="$p1.vertices[2] (5,5) (4,0)"/>
+    </graph>
+expect:
+    renders:
+        p2: { vertices: [[2, 0], [5, 5], [4, 0]] }
+steps:
+    - do: drag
+      name: p2
+      part: 1
+      to: [3, -1]
+      expect:
+          renders:
+              p1: { vertices: [[0, 0], [3, -1], [0, 2]] }
+              p2: { vertices: [[3, -1], [5, 5], [4, 0]] }
+```
+
+```yaml case
+name: a rectangle's corners, and its width, written from points and a number, move them
+doenetML: |
+    <graph>
+      <point name="P">(0,0)</point>
+      <point name="Q">(4,2)</point>
+      <rectangle name="r" vertices="$P $Q"/>
+      <rectangle name="s" width="$w" height="2"/>
+    </graph>
+    <number name="w">4</number>
+expect:
+    shows: "[graph: point, point, rectangle, rectangle] 4"
+steps:
+    - do: drag
+      name: r
+      part: 3
+      to: [5, 5]
+      expect:
+          renders:
+              P: { coords: [0, 0] }
+              Q: { coords: [5, 5] }
+    - do: drag
+      name: r
+      part: 2
+      to: [6, -1]
+      expect:
+          renders:
+              P: { coords: [0, -1] }
+              Q: { coords: [6, 5] }
+    - do: drag
+      name: r
+      to: [[1, 0], [7, 0], [7, 6], [1, 6]]
+      expect:
+          renders:
+              P: { coords: [1, 0] }
+              Q: { coords: [7, 6] }
+    - do: drag
+      name: s
+      part: 3
+      to: [6, 6]
+      expect:
+          shows: "[graph: point, point, rectangle, rectangle] 6"
+          renders:
+              s: { vertices: [[0, 0], [6, 0], [6, 6], [0, 6]] }
+```
+
+```yaml case
+name: a line segment's endpoint written from a point moves the point, dragged alone or whole
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point>
+      <point name="B">(3,4)</point>
+      <lineSegment name="s" endpoints="$A $B"/>
+    </graph>
+expect:
+    renders:
+        s: { endpoints: [[1, 2], [3, 4]] }
+steps:
+    - do: drag
+      name: s
+      part: 1
+      to: [0, 0]
+      expect:
+          renders:
+              A: { coords: [0, 0] }
+              B: { coords: [3, 4] }
+              s: { endpoints: [[0, 0], [3, 4]] }
+    - do: drag
+      name: s
+      to: [[1, 1], [4, 5]]
+      expect:
+          renders:
+              A: { coords: [1, 1] }
+              B: { coords: [4, 5] }
+    - do: drag
+      name: A
+      to: [2, -1]
+      expect:
+          renders:
+              s: { endpoints: [[2, -1], [4, 5]] }
+```
+
 ### INTERACTION-2.1: derived values are never stored
 
 **Rule.** Only the values the author wrote or the reader entered are stored and saved. A value
@@ -2381,6 +2527,87 @@ steps:
           renders:
               v: { head: [7, -1] }
               w: { head: [-9, 9] }
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: a polygon's and a polyline's vertices written as formulas run backward to what they read
+doenetML: |
+    <math name="m" fixed>(-3,2)</math>
+    <math name="k">-1</math>
+    <graph>
+      <point name="P">(2,1)</point>
+      <polygon name="pg" vertices="2(2,-3)+(3,4) 3$P $P+2$m (-4,$k)"/>
+      <polyline name="c" vertices="$P+2$m (0,0) (1,1)"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[7, -2], [6, 3], [-4, 5], [-4, -1]] }
+        c: { vertices: [[-4, 5], [0, 0], [1, 1]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [3, 5]
+      expect:
+          renders:
+              pg: { vertices: [[3, 5], [6, 3], [-4, 5], [-4, -1]] }
+    - do: drag
+      name: pg
+      part: 2
+      to: [-9, -6]
+      expect:
+          renders:
+              P: { coords: [-3, -2] }
+              pg: { vertices: [[3, 5], [-9, -6], [-9, 2], [-4, -1]] }
+              c: { vertices: [[-9, 2], [0, 0], [1, 1]] }
+    - do: drag
+      name: c
+      part: 1
+      to: [-3, 1]
+      expect:
+          renders:
+              P: { coords: [3, -3] }
+              pg: { vertices: [[3, 5], [9, -9], [-3, 1], [-4, -1]] }
+    - do: drag
+      name: pg
+      part: 4
+      to: [2, 7]
+      expect:
+          renders:
+              pg: { vertices: [[3, 5], [9, -9], [-3, 1], [2, 7]] }
+          references:
+              - { ref: $k, value: 7 }
+```
+
+```yaml case
+name: a vertex written from the polygon's other vertices runs backward to the one that isn't fixed
+doenetML: |
+    <setup>
+      <point name="A" extend="$pg.vertices[1]" fixed/>
+      <point name="C" extend="$pg.vertices[3]" fixed/>
+    </setup>
+    <graph>
+      <polygon name="pg" vertices="(1,2) (3,4) (-5,6) ($A.x+$C.x-$pg.vertices[2].x, $A.y+$C.y-$pg.vertices[2].y)"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [-5, 6], [-7, 4]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [-4, -1]
+      expect:
+          renders:
+              pg: { vertices: [[-4, -1], [3, 4], [-5, 6], [-12, 1]] }
+    - do: drag
+      name: pg
+      part: 4
+      to: [7, 0]
+      expect:
+          renders:
+              pg: { vertices: [[-4, -1], [-16, 5], [-5, 6], [7, 0]] }
 ```
 
 ```yaml case
@@ -3080,6 +3307,113 @@ expectedFailures:
         fails:
             - "after step 1 (drag): renders B: coords is"
             - "after step 1 (drag): renders v: head is"
+```
+
+```yaml case
+name: a polygon with a vertex from a fixed point keeps that vertex, and doesn't move whole
+doenetML: |
+    <graph>
+      <point name="A" fixed>(1,2)</point>
+      <polygon name="pg" vertices="$A (3,4) (-5,6)"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [-5, 6]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [0, 0]
+      expect:
+          renders:
+              pg: { vertices: [[1, 2], [3, 4], [-5, 6]] }
+    - do: drag
+      name: pg
+      to: [[2, 3], [4, 5], [-4, 7]]
+      expect:
+          renders:
+              pg: { vertices: [[1, 2], [3, 4], [-5, 6]] }
+    - do: drag
+      name: pg
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              pg: { vertices: [[1, 2], [5, 5], [-5, 6]] }
+```
+
+```yaml case
+name: a polygon or a polyline with a vertex that isn't a number doesn't move whole
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(a,0) (2,0) (0,2)"/>
+      <polyline name="c" vertices="(a,0) (2,0) (0,2)"/>
+    </graph>
+expect:
+    references:
+        - { ref: "$pg.vertices[2][1]", value: 2 }
+        - { ref: "$pg.vertices[3][2]", value: 2 }
+steps:
+    - do: drag
+      name: pg
+      to: [[1, 1], [3, 1], [1, 3]]
+      expect:
+          references:
+              - { ref: "$pg.vertices[2][1]", value: 2 }
+              - { ref: "$pg.vertices[3][2]", value: 2 }
+    - do: drag
+      name: c
+      to: [[1, 1], [3, 1], [1, 3]]
+      expect:
+          references:
+              - { ref: "$c.vertices[2][1]", value: 2 }
+    - do: drag
+      name: pg
+      part: 2
+      to: [4, 4]
+      expect:
+          references:
+              - { ref: "$pg.vertices[2][1]", value: 4 }
+              - { ref: "$pg.vertices[3][2]", value: 2 }
+expectedFailures:
+    cells:
+        ref: "#4062"
+        reason: "a whole drag moves the vertices that are numbers"
+        fails:
+            - "after step 1 (drag): $pg.vertices[2][1] is"
+            - "after step 1 (drag): $pg.vertices[3][2] is"
+            - "after step 2 (drag): $c.vertices[2][1] is"
+            - "after step 3 (drag): $pg.vertices[3][2] is"
+```
+
+```yaml case
+name: a line segment with an endpoint that isn't a number doesn't move whole
+doenetML: <graph><lineSegment name="s" endpoints="(a,0) (2,0)"/></graph>
+expect:
+    references:
+        - { ref: "$s.endpoints[2]", value: "(2,0)" }
+steps:
+    - do: drag
+      name: s
+      to: [[1, 1], [3, 1]]
+      expect:
+          references:
+              - { ref: "$s.endpoints[1][2]", value: 0 }
+              - { ref: "$s.endpoints[2]", value: "(2,0)" }
+    - do: drag
+      name: s
+      part: 2
+      to: [4, 4]
+      expect:
+          references:
+              - { ref: "$s.endpoints[2]", value: "(4,4)" }
+expectedFailures:
+    cells:
+        ref: "#4062"
+        reason: "a whole drag moves the segment, the coordinates that are numbers"
+        fails:
+            - "after step 1 (drag): $s.endpoints[1][2] is"
+            - "after step 1 (drag): $s.endpoints[2] is"
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

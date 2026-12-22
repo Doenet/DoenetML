@@ -55,6 +55,7 @@ import type {
 } from "@doenet/utils";
 import { LIST_ITEM_FIELDS, describeListItem } from "./listItems";
 import { DESCRIBED, DESCRIPTION_FIELDS, descriptionOf } from "./descriptions";
+import { LAYOUT_FIELDS, describeLayout } from "./layout";
 import {
     DIVISION_FIELDS,
     SECTIONING,
@@ -135,7 +136,12 @@ export type ContainerDescription = Partial<
 
 /** An image's, a video's, a graph's or a chart's description
  * (`./descriptions.ts`). */
-export type DescribedDescription = { kind: string; description: string };
+export type DescribedDescription = {
+    kind: string;
+    description?: string;
+    /** Layout fields (`./layout.ts`). */
+    [field: string]: unknown;
+};
 
 export type CorrectnessDescription =
     | AnswerDescription
@@ -155,6 +161,8 @@ export const CORRECTNESS_FIELDS = new Set([
     ...LIST_ITEM_FIELDS,
     // The description a component is drawn with (`./descriptions.ts`).
     ...DESCRIPTION_FIELDS,
+    // A side-by-side's, an image's and a video's layout (`./layout.ts`).
+    ...LAYOUT_FIELDS,
     // A division's heading and frame, a solution's and a hint's
     // (`./divisions.ts`).
     ...DIVISION_FIELDS,
@@ -499,7 +507,11 @@ export function describeCorrectness(
         return {
             kind: element.name,
             description: descriptionOf(flatDast, element, textOf),
+            ...describeLayout(element),
         };
+    }
+    if (element.name === "sideBySide") {
+        return { kind: "sideBySide", ...describeLayout(element) };
     }
     // A solution and a hint: a disclosure (`./divisions.ts`).
     const disclosure = describeDisclosure(flatDast, element, textOf);

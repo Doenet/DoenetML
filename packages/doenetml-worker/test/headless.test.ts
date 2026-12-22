@@ -44,6 +44,7 @@ describe("cells headless core", () => {
             loadState: false,
             grading: true,
             showReference: true,
+            clock: true,
         });
         expect((await core.showReference("$n", "$p")).value).toEqual([
             { componentType: "number", value: 3 },
@@ -597,6 +598,61 @@ describe("cells headless core", () => {
         expect(await core.readProperties(pa, ["solutionIndents"])).toEqual({
             solutionIndents: [0, 1],
         });
+        await core.terminate();
+    });
+
+    it("goes on from a state another clock saved", async () => {
+        const doenetML = `<number name="n">1</number><animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="100"/><callAction name="start" target="$a" actionName="startAnimation"/>`;
+        const value = async (
+            core: Awaited<ReturnType<HeadlessCoreFactory["create"]>>,
+        ) =>
+            (
+                await core.readProperties(await componentIdx(core, "n"), [
+                    "value",
+                ])
+            ).value;
+        const viewer = await factory.create({ doenetML });
+        await viewer.advanceTime!(500_000);
+        await viewer.dispatchAction({
+            componentIdx: await componentIdx(viewer, "start"),
+            actionName: "callAction",
+        });
+        await viewer.advanceTime!(250);
+        expect(await value(viewer)).toBe(3);
+        const saved = await viewer.serializeState();
+        await viewer.terminate();
+
+        // By its own clock, the next step is 50 ms on.
+        const own = await factory.create({ doenetML, savedState: saved });
+        await own.advanceTime!(49);
+        expect(await value(own)).toBe(3);
+        await own.advanceTime!(1);
+        expect(await value(own)).toBe(4);
+        await own.terminate();
+
+        // A viewer's state doesn't say what its clock was: the next step is
+        // due at once, not 500 seconds on.
+        const { time, ...coreInfo } = JSON.parse(saved.coreInfo as string);
+        expect(time).toBe(500_250);
+        const other = await factory.create({
+            doenetML,
+            savedState: { ...saved, coreInfo: JSON.stringify(coreInfo) },
+        });
+        expect(await value(other)).toBe(3);
+        await other.advanceTime!(100);
+        expect(await value(other)).toBe(5);
+        await other.terminate();
+    });
+
+    it("rejects a time in which too many steps are due", async () => {
+        const core = await factory.create({
+            doenetML: `<number name="n">1</number><animateFromSequence name="a" target="$n" from="1" to="2" animationInterval="0.00001"/><callAction name="start" target="$a" actionName="startAnimation"/>`,
+        });
+        await core.dispatchAction({
+            componentIdx: await componentIdx(core, "start"),
+            actionName: "callAction",
+        });
+        await expect(core.advanceTime!(1)).rejects.toThrow(/animation steps/);
         await core.terminate();
     });
 });

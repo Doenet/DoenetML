@@ -52,6 +52,7 @@ import {
 import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
+import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
 
 type Level = "error" | "warning" | "info";
 
@@ -129,8 +130,12 @@ export type Step = (
           to: number[] | number[][];
           /** For a vector, the part dragged: its `head` (the default) or
            * its `tail` alone, to `to`, `[x, y]`, or the `whole` vector,
-           * until its tail and head are `to`, `[[x1, y1], [x2, y2]]`. */
-          part?: DragPart;
+           * until its tail and head are `to`, `[[x1, y1], [x2, y2]]`. For
+           * a polygon (a triangle, a rectangle, a regular polygon), a
+           * polyline or a line segment, a number, from 1: that vertex or
+           * endpoint alone, to `to`, `[x, y]`; without one, the whole
+           * shape. */
+          part?: DragPart | number;
       }
     | {
           do: "navigate";
@@ -139,6 +144,9 @@ export type Step = (
            * `[xMin, xMax, yMin, yMax]`. */
           to: [number, number, number, number];
       }
+    /** Time passing, `ms` milliseconds by the core's own clock: each
+     * running animation takes the steps due in it. */
+    | { do: "wait"; ms: number }
     | { do: "reload" }
     | { do: "load"; doenetML?: string; variant?: number }
 ) & { expect: Expectation };
@@ -293,14 +301,29 @@ export function caseProblems(c: any): string[] {
                 `step ${i + 1}: only a choose step has a text or an index`,
             );
         }
+        if (step?.do === "wait") {
+            if (!Number.isFinite(step.ms) || step.ms <= 0) {
+                problems.push(
+                    `step ${i + 1} (wait): ms is not a number of milliseconds above 0`,
+                );
+            }
+            if (step.name !== undefined) {
+                problems.push(
+                    `step ${i + 1}: a wait has no name: time passes for the whole document`,
+                );
+            }
+        } else if (step?.ms !== undefined) {
+            problems.push(`step ${i + 1}: only a wait has ms`);
+        }
         if (step?.part !== undefined) {
             if (step.do !== "drag") {
                 problems.push(`step ${i + 1}: only a drag has a part`);
             } else if (
-                !(DRAG_PARTS as readonly unknown[]).includes(step.part)
+                !(DRAG_PARTS as readonly unknown[]).includes(step.part) &&
+                !(Number.isInteger(step.part) && step.part >= 1)
             ) {
                 problems.push(
-                    `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")}`,
+                    `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")} or a vertex's number, from 1`,
                 );
             }
         }
@@ -577,6 +600,15 @@ function rendersProblems(renders: unknown, where: string): string[] {
     for (const [name, fields] of Object.entries(renders)) {
         if (!isMapping(fields)) {
             problems.push(`${where}: renders ${name} is not a mapping`);
+            continue;
+        }
+        // A spreadsheet's fields (`./spreadsheets.ts`).
+        if (isSpreadsheetCheck(fields)) {
+            problems.push(
+                ...spreadsheetFieldsProblems(fields).map(
+                    (p) => `${where}: renders ${name}: ${p}`,
+                ),
+            );
             continue;
         }
         for (const [field, value] of Object.entries(fields)) {

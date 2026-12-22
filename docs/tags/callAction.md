@@ -12,8 +12,8 @@ by their cases; a statement here names the principle:
   `triggerWhenObjectsFocused`), and not when it is `disabled` or in content that isn't shown; a
   target that isn't shown gives an info, and what is chained to it still runs (ACTIONS-1.1);
 - it runs its target's action, with one `value` read as that action declares; naming an action its
-  target's tag doesn't have is an error at `actionName`, and what is chained to it still runs
-  (ACTIONS-1.5);
+  target's tag doesn't have is an error at `actionName`, with an error box in its place, and
+  nothing chained to it runs (ACTIONS-1.5);
 - its target names one component (ACTIONS-1.6);
 - chained actions run one after another, each seeing the one before (ACTIONS-2.1); `$ca` is the
   same button, and an extend or copy a new one with no triggers (ACTIONS-2.2);

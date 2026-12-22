@@ -154,7 +154,11 @@ alone. A
 `navigate` step pans or zooms a graph to new bounds, `to: [xMin, xMax, yMin, yMax]`; one the core
 refuses (`fixAxes`, `fixed`) leaves the bounds as they were. A `drag` step takes
 a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
-head (`to: [[1, 2], [3, 4]]`) that keep its displacement, as a reader's drag of the arrow does:
+head (`to: [[1, 2], [3, 4]]`) that keep its displacement, as a reader's drag of the arrow does;
+a polygon (and a triangle, a rectangle, a regular polygon), a polyline, a segment or a line
+whole, to every vertex or endpoint (a line's two points; `to: [[0, 0], [2, 0], [0, 2]]`), each
+moved as the first is, as a reader's drag of the shape moves them, or by its `part` a number, from 1,
+that vertex or endpoint alone (`part: 2`, `to: [3, 1]`). For example, a point's fields:
 
 ```yaml
 expect:
@@ -234,6 +238,19 @@ renders:
     mi: { minWidth: "120px" }
 ```
 
+A `<sideBySide>` is described by its layout, as percentages of the width: `widths` (one per
+panel) and `margins` (the margin before and after each panel), `valigns` (`top`, `middle` or
+`bottom`, one per panel) and `gapWidth`, the space left between the panels. An `<image>` and a
+`<video>` are described by the CSS length they are drawn at, `width` (`425px`), their `source`
+(`null` with none), a video's `youtube`, and their `shortDescription`
+(`src/test/principles/layout.ts`):
+
+```yaml
+renders:
+    s: { widths: [30, 50], margins: [5, 5], valigns: [top, top], gapWidth: 0 }
+    i: { width: 425px, source: a.png, shortDescription: d }
+```
+
 ### Reference checks
 
 An `expect`, after the load or after a step, may list `references`: a reference's exact value,
@@ -295,8 +312,9 @@ source.
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
   input and a math input are presented, a list item's marker, what a division, a solution and a
-  hint draw around their content, the description a component is drawn with, and a `<graph>`
-  itself (its `description` among its fields). In a graph, what is rendered is checked, through
+  hint draw around their content, the description a component is drawn with, a side by side's
+  layout, an image's and a video's size, source and short description, and a `<graph>` itself
+  (its `description` among its fields). In a graph, what is rendered is checked, through
   `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a
   `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a
   `<polyline>` and a `<legend>`: another graphical object (a curve, a function, an angle, a
@@ -304,6 +322,9 @@ source.
   kind alone, and an off-graph indicator isn't described. A graph's tick scale factors, its
   controls (`addControls`) and its `shortDescription` aren't described. Grading isn't
   checked yet.
+- `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
+  (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
+  case checks such a vertex's value, with a reference check, not what it `renders`.
 
 ## Running them
 
@@ -412,7 +433,6 @@ not necessarily with the same numbers.
 The features of the case format a row may name, as `open: needs a format feature`:
 
 - `theme`: loading a document in the dark theme.
-- `animation`: a check after an animation has run.
 - `a step that focuses a point`: a focus, which `triggerWhenObjectsFocused` counts.
 - `a step that focuses an input`: a focus and a blur of an input, which its `focused` reports.
 - `the "submitted" event`: the event a host receives when an answer, a pretzel or a container's
@@ -437,8 +457,9 @@ The features of the case format a row may name, as `open: needs a format feature
   variants or many draws, which a case can't make: it checks only that each draw is one the
   statement allows.
 - `a drag of one vertex of a polygon or an endpoint of a segment`: a drag step that moves one
-  vertex of a `<polygon>` or `<polyline>`, or one endpoint of a `<lineSegment>`, which today
-  drags only a whole polygon, line or segment.
+  vertex of a `<polygon>` or `<polyline>`, or one endpoint of a `<lineSegment>`. The `drag` step
+  now has it (`part` a vertex's number, from 1); it stays listed while screening records name it,
+  until they are screened again.
 - `a path to an unnamed list entry`: a step's or a check's `name` that reaches an entry a list
   made without a name (an entry of a `<collect>` or `<sort>` holding a point), to drag it or read
   what it renders.
@@ -452,6 +473,12 @@ The features of the case format a row may name, as `open: needs a format feature
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
+- `a step that types into a spreadsheet cell`: a reader typing into, or clearing, a cell of a
+  `<spreadsheet>`, at a place a `<cell>` is written or one no cell fills, which no step does yet.
+- `a step that reports a video's playback`: what a video's player reports to the core as it plays
+  (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
+  makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
+  after it.
 
 ### The check
 
