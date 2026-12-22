@@ -4,3 +4,4 @@ its address and its text: cells 27 · essential 1 · constant 26 · instrs 0 · 
 to a numbered equation, its tag in parentheses: cells 16 · essential 0 · constant 16 · instrs 0 · components 8
 to an equation of a repeat's iteration, its tag: cells 21 · essential 1 · constant 16 · instrs 2 · components 13
 to what shows nothing a link could name, ??? with a warning: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
+a ref to a titled section whose heading shows its name and number shows them: cells 22 · essential 3 · constant 19 · instrs 0 · components 8

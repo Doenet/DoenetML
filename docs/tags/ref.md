@@ -48,11 +48,6 @@ expectedFailures:
         reason: "the ref shows the title"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4150"
-        reason: "no link text is sent, so the link is empty"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -74,12 +69,6 @@ expectedFailures:
         reason: "the ref to the figure shows ???, and the ref to the table its title"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#3001"
-        reason: "a figure's and a table's number is drawn but is no property a ref reads: ??? with a warning"
-        fails:
-            - 'after the load: shows'
-            - "after the load: unexpected warning cells-ref-no-text"
 ```
 
 ```yaml case
@@ -122,7 +111,7 @@ core shows today:
 |---|---|---|
 | A titled section whose heading shows only its name (`includeAutoName`) or only its number (`includeAutoNumber`) before its title | its title, "Intro" | its title, "Intro" |
 | An untitled section with `includeAutoName="false"` or `includeAutoNumber="false"` | "Section 2" | "Section 2" |
-| A figure with `suppressFigureNameInCaption` | "???" | "???", with a warning |
-| A table with `suppressTableNameInTitle` | its title | "???", with a warning (#3001) |
+| A figure with `suppressFigureNameInCaption` | "???" | its name, "Figure 1" |
+| A table with `suppressTableNameInTitle` | its title | its name, "Table 1" |
 | A `<part>` or a `<task>` | "Part 1" untitled, its title when titled | "Part 1" untitled, its title when titled |
 | A ref whose content is all hidden, `<ref to="$s"><text hide>q</text></ref>` | the hidden text, "q" (#4154) | the hidden text, "q" (#4154) |

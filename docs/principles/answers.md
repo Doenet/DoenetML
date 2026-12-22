@@ -2334,8 +2334,8 @@ expectedFailures:
         fails:
             - "after the load: renders mi: it is drawn as a mathInput, which has no description"
     cells:
-        ref: "#4134"
-        reason: "no description is sent; and the answer's goes to no input (#4249)"
+        ref: "#4249"
+        reason: "the answer's description goes to no input"
         fails:
             - "after the load: renders mi: it is drawn as a mathInput, which has no description"
 ```

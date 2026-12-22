@@ -492,3 +492,29 @@ fn a_list_entry_considered_as_a_response_is_recorded() {
         assert_eq!(doc.value(a, "numSubmittedResponses"), Some(1.0), "{a}");
     }
 }
+
+/// A response read from its answer, by reference or in a math made from
+/// it, shows the digits the answer's `displayDigitsForResponses` asks, 10
+/// without it (#2991).
+#[test]
+fn a_response_shows_the_digits_its_answer_asks() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<answer name="d"><mathInput name="md"/>1.23456789</answer>
+        <answer name="s" displayDigitsForResponses="3"><mathInput name="ms"/>1.23456789</answer>
+        <p name="p"><math extend="$d.currentResponse"/> | <math extend="$s.currentResponse"/> $s.submittedResponse</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    common::type_into(&mut doc, "md", "1.23456789");
+    common::type_into(&mut doc, "ms", "1.23456789");
+    let s = doc.resolve_path("s").unwrap();
+    doc.submit(s);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1.23456789 | 1.23 1.23");
+}

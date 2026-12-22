@@ -31,11 +31,13 @@ fn consider_as_responses_naming_inputs_makes_them_its_inputs() {
 }
 
 /// The refusal's message names `<considerAsResponses>`; its code is in
-/// the spec. A text is recorded as a text (ANSWERS-2.1), in the spec.
+/// the spec. A text is recorded as a text (ANSWERS-2.1), and an entry of a
+/// list as its value (#3680), in the spec; a repeat in it, a varying number
+/// of responses (#3412), is refused.
 #[test]
-fn consider_as_responses_naming_an_entry_is_refused_naming_it() {
-    let src = r#"<number name="n">3</number><list type="number" name="l">5 6</list>
-           <answer><considerAsResponses>$n $l[2]</considerAsResponses>
+fn consider_as_responses_holding_a_repeat_is_refused_naming_it() {
+    let src = r#"<number name="n">3</number>
+           <answer><considerAsResponses>$n <repeat for="1 2" valueName="v">$v</repeat></considerAsResponses>
              <award><when>$n = 3</when></award></answer>"#;
     let (_, message) = load_error(src);
     assert!(message.contains("considerAsResponses"), "{src}: {message}");

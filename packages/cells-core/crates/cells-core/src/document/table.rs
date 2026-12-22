@@ -52,6 +52,11 @@ pub struct ComponentTable {
     /// in what the copy does not write, as the current core's prop copies
     /// shadow their owner's (ADR 0107).
     pub settings_from: std::collections::HashMap<CompIdx, CompIdx>,
+    /// Each copy of an answer's response (`$a.submittedResponse`,
+    /// `<math extend="$a.currentResponses.mi"/>`), with the answer, or the
+    /// `response` it records, whose `displayDigitsForResponses` it shows
+    /// its digits by where nothing nearer writes them (#2991).
+    pub response_digits: std::collections::HashMap<CompIdx, CompIdx>,
 }
 
 impl ComponentTable {
@@ -207,6 +212,7 @@ impl ComponentTable {
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
+            + self.response_digits.capacity() * 8
     }
 }
 

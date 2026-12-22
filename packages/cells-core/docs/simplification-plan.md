@@ -65,7 +65,7 @@ items done in Phase 2.
 | 7 | Comment blocks that restate ADRs or `ARCHITECTURE.md`: the 119-line plan-ctx changelog in a test (`components/mod.rs:2005`), the pipeline diagram in `lib.rs:1` (~40, duplicates `ARCHITECTURE.md:66+`), the stage table in `compile/mod.rs:1` (duplicates `compile/stages/mod.rs:1`), `graph/cycles.rs:1` (ADR 0012), `graph/mod.rs:1` (ADR 0032), `build/mod.rs:1` | 220 (conservative) – 700 | as listed | none | `lib.rs`, `graph/cycles.rs`, `build/mod.rs`, `compile/mod.rs` NOW (~80); the rest WAIT |
 | 8 | Fold author prop types (`components/types.props.rs`, 1,474 lines; one match restating every prop of every type) into the `component!` props, so a prop is declared once. Its own header says it sits "beside today's flags … until planners read them" | 800–1,000 | `components/types.props.rs`, `define.rs`, every component | med-high | WAIT (after exit) |
 | 9 | Exact copies: `swapped(OpSpec)` (`graph/define.rs:564` = `build/orient.rs:19`), `value_list_width` (`graph/expand.rs:665` ≈ `build/expand/mod.rs:1708`), `group_digits` (`document/table.rs:1045` ≈ `view/values.rs:166`) | ~50 | as listed | low | `swapped` NOW; others WAIT |
-| 10 | Dead code (D1–D6 below) | ~250 | as listed | none–low | D1, D2, D3 NOW; rest WAIT |
+| 10 | Dead code (D1–D6 below) | ~250 | as listed | none–low | D1, D3 done; D2 kept; rest WAIT |
 | 11 | Build-side re-checks of author errors that ADR 0014 makes unreachable (`build/define.rs:100-123`, `build/expand/resolve.rs:32-40, 542-580`, `build/expand/math.rs:342-350`): collapse to one invariant check | ~60 | `build/*` | med: changes only messages on core-bug paths, but needs a maintainer call | WAIT + decision |
 | 12 | Three union-finds into one generic (`build/define.rs:147`, `compile/stages/share.rs:143`, `graph/define.rs:90`) | ~25 | as listed | low | WAIT (`share.rs` hot) |
 | 13 | View walkers through transparent components: `view/layout.rs:77,673`, `view/graph.rs:255,271`, `view/inputs.rs:755`; `shown_parent`/`parent_of_type` | ~40 | `view/*` | low | WAIT (view is the hottest module) |
@@ -81,7 +81,9 @@ fuzz target.
   includes it, so it is never compiled, and it calls `Parser::parse`, which ADR
   0115 removed. It is the only orphan `.rs` file (checked against the compiler's
   dep-info). Keep the math corpus it reads: `lower.spec.rs` still uses it. **NOW.**
-- **D2** `fmath::ln_1p`, `fmath::exp2`: never called. **NOW.**
+- **D2** `fmath::ln_1p`, `fmath::exp2`: never called, but kept: `clippy.toml`
+  names them as the replacements for `f64::ln_1p` and `f64::exp2`, so they are
+  the crate's deterministic-math API, not dead code.
 - **D3** `sym::chemistry::Chem::DiagramNumRows`: never constructed. The variant,
   its arity arm, its text arm and its evaluation (`sym/chemistry.rs:228, 263, 288,
   317-322`), about 10 lines. **NOW.**
@@ -147,4 +149,31 @@ Each Phase 2 commit runs:
 
 ## Phase 2 log
 
-Filled in as items land.
+| Commit | Item | Lines (net) | Wasm, raw / brotli |
+|---|---|---|---|
+| dead code | D1 (orphan `expr_measure.spec.rs`), D3 (`Chem::DiagramNumRows`) | −174 | see total |
+| `OpSpec::swapped` | item 9, `swapped` | −10 | see total |
+| palettes | item 1 | −1,001 | byte-identical (checked with `CELLS_CORE_RELEASE` pinned) |
+| **total** | | **−1,185** | **−412 B / −742 B** |
+
+All three commits were verified together on the final tree. The wasm was built
+with wasm-opt 117 and `CELLS_CORE_RELEASE` pinned on both sides.
+
+- `cargo test --workspace --no-fail-fast` and clippy: no new failure or warning.
+  The base already fails four tests and two clippy lints. The failing tests are
+  `load_check_is_sound` (3 tests, the repeated-answer credit constants) and
+  `schema` (`<matrix>` `functionSymbols`/`splitSymbols`). The lints are
+  `blocks_in_conditions` at `program/vector.rs:1413, 1421`.
+- perf gate `--check-counts`: all 16 cases equal.
+- Spec cases: 14,470 pass, 1 fails. Docs examples: 4,902 pass, 2 fail. The base
+  wasm fails the same three: `module.types` (a panic at `dast/mod.rs:406`), and
+  `answer.mdx:1281` (#3760's marker, which now passes) and `line.mdx:445`.
+
+Dropped after a closer look:
+
+- Item 7's `lib.rs` map is a deliberate copy. `ARCHITECTURE.md` says `lib.rs` has
+  the same map with each name linked for rustdoc.
+- The other long module headers are rustdoc front pages, not ADR restatements.
+- Item 14's `points.rs` pair shares only its first ten lines (net −4).
+- The `orient` pair in item 2 differs in structure (the graph's later
+  definitions), so it needs the shared trait and stays WAIT.
