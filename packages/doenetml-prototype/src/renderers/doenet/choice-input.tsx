@@ -31,6 +31,7 @@ import {
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
 import { useDescription } from "./_description";
+import { useElementHtmlId } from "./ref";
 import { ChoiceOptionContext } from "../../utils/choice-option-context";
 import { useT, type Translator } from "../../i18n";
 import {
@@ -46,8 +47,12 @@ type ChoiceInputData = {
         descriptionElementId?: number;
         /** The text of a `<label for>` written apart from it (#2927). */
         externalLabel?: string;
+        /** That `<label for>` as the element it is drawn as (#2927). */
+        externalLabelElementId?: number;
         label: string;
         labelHasLatex: boolean;
+        /** Where an inline one's label sits (the view's input label props). */
+        labelPosition?: "start" | "end";
         /**
          * 1-based indices into the choiceOrder array indicating which choices
          * are currently selected.
@@ -152,6 +157,9 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const validationState = useInputValidationState(props.creditAchieved);
     const checkWork = useDelegatedCheckWork(htmlId);
     const { descriptionId, description } = useDescription(props, htmlId);
+    // A `<label for>` written apart from it, as the element it is drawn as,
+    // which names a block one's fieldset, as in `DoenetViewer` (#2927).
+    const externalLabelHtmlId = useElementHtmlId(props.externalLabelElementId);
 
     // choiceOrder[i] is a 1-based index into node.children (original order).
     // Build the visible, ordered list of choices.
@@ -247,6 +255,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 descriptionPopover={description}
                 shortDescription={props.shortDescription}
                 externalLabel={props.externalLabel}
+                labelPosition={props.labelPosition}
                 onSelect={sendSelected}
             />
         );
@@ -259,7 +268,9 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const kind = inputType === "radio" ? "radio" : "checkbox";
     const labelId = suffixedId(htmlId, "-label");
     // A group of choices: a `<label for>` is drawn as a span, which names
-    // nothing natively, so its text names the fieldset.
+    // nothing natively, so the fieldset names it in its `aria-labelledby`,
+    // as `DoenetViewer`'s does; only a label not drawn gives its text.
+    const labelledBy = displayLabel ? labelId : externalLabelHtmlId;
     const named = accessibleName({
         ...props,
         label: "",
@@ -279,10 +290,10 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 border: "none",
                 minInlineSize: 0,
             }}
-            aria-labelledby={displayLabel ? labelId : undefined}
-            aria-label={displayLabel ? undefined : named.name}
+            aria-labelledby={labelledBy || undefined}
+            aria-label={labelledBy ? undefined : named.name}
             aria-description={
-                displayLabel
+                labelledBy
                     ? props.shortDescription?.trim() || undefined
                     : named.description
             }
@@ -452,6 +463,7 @@ function InlineChoiceInput({
     descriptionPopover,
     shortDescription,
     externalLabel,
+    labelPosition,
     onSelect,
 }: {
     htmlId?: string;
@@ -467,6 +479,9 @@ function InlineChoiceInput({
     descriptionPopover?: React.ReactNode;
     shortDescription: string;
     externalLabel?: string;
+    /** Where its label sits: before the dropdown (`start`, the default) or
+     * after it (`end`), as `DoenetViewer`'s. */
+    labelPosition?: string;
     onSelect: (selectedIndices: number[]) => void;
 }) {
     const darkMode = useAppSelector(darkModeSelector);
@@ -485,7 +500,8 @@ function InlineChoiceInput({
         [descriptionId],
     );
     const inputId = suffixedId(htmlId, "_input");
-    const labelId = suffixedId(htmlId, "_label");
+    const labelId = suffixedId(htmlId, "-label");
+    const labelAtEnd = labelPosition === "end";
     const t = useT();
     const suffix = creditClass ? CREDIT_SUFFIX[creditClass]?.(t) : undefined;
     // Its name without a label of its own: a `<label for>` written apart
@@ -524,7 +540,13 @@ function InlineChoiceInput({
             id={labelId}
             htmlFor={inputId}
             className={inMathSlot ? "visually-hidden" : undefined}
-            style={inMathSlot ? undefined : { marginInlineEnd: "4px" }}
+            style={
+                inMathSlot
+                    ? undefined
+                    : labelAtEnd
+                      ? { marginInlineStart: "4px" }
+                      : { marginInlineEnd: "4px" }
+            }
         >
             {label}
         </label>
@@ -548,7 +570,7 @@ function InlineChoiceInput({
                 }
             }}
         >
-            {labelComponent}
+            {labelAtEnd ? null : labelComponent}
             <span
                 style={{
                     display: "inline-flex",
@@ -640,6 +662,7 @@ function InlineChoiceInput({
                 {checkWork}
                 {descriptionPopover}
             </span>
+            {labelAtEnd ? labelComponent : null}
         </span>
     );
 }

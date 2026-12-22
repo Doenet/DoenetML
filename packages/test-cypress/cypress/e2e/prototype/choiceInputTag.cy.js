@@ -482,12 +482,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "a label in a paragraph isn't drawn, and a block choice input is no fieldset",
-        "block choiceInput uses external labels for fieldset labelling",
-        () => {
-            loadPrototype(`
+    it("block choiceInput uses external labels for fieldset labelling", () => {
+        loadPrototype(`
     <p><label name="animalLabel" for="$ci1">Favorite animal:</label></p>
     <p>
         <choiceInput name="ci1">
@@ -505,20 +501,19 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </p>
     `);
 
-            cy.get("#animalLabel").should("contain.text", "Favorite animal:");
-            cy.get("#animalsLabel").should("contain.text", "Favorite animals:");
+        cy.get("#animalLabel").should("contain.text", "Favorite animal:");
+        cy.get("#animalsLabel").should("contain.text", "Favorite animals:");
 
-            cy.get("#ci1")
-                .should("have.prop", "tagName", "FIELDSET")
-                .should("have.attr", "aria-labelledby", "animalLabel")
-                .and("not.have.attr", "aria-label");
+        cy.get("#ci1")
+            .should("have.prop", "tagName", "FIELDSET")
+            .should("have.attr", "aria-labelledby", "animalLabel")
+            .and("not.have.attr", "aria-label");
 
-            cy.get("#ci2")
-                .should("have.prop", "tagName", "FIELDSET")
-                .should("have.attr", "aria-labelledby", "animalsLabel")
-                .and("not.have.attr", "aria-label");
-        },
-    );
+        cy.get("#ci2")
+            .should("have.prop", "tagName", "FIELDSET")
+            .should("have.attr", "aria-labelledby", "animalsLabel")
+            .and("not.have.attr", "aria-label");
+    });
 
     it("with description", () => {
         loadPrototype(`
@@ -577,12 +572,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#ci input").should("not.have.attr", "aria-details");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no labelPosition",
-        "inline labelPosition start and end",
-        () => {
-            loadPrototype(`
+    it("inline labelPosition start and end", () => {
+        loadPrototype(`
     <p>Start label:
     <choiceInput name="cil" inline labelPosition="start">
       <label>start</label>
@@ -600,16 +591,18 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </p>
     `);
 
-            cy.get("#cil")
-                .children()
-                .first()
-                .should("have.attr", "id", "cil_label");
-            cy.get("#cir")
-                .children()
-                .last()
-                .should("have.attr", "id", "cir_label");
-        },
-    );
+        cy.log("Start inline choiceInput: label before input row");
+        cy.get("#cil-container")
+            .children()
+            .eq(0)
+            .should("have.attr", "id", "cil-label");
+
+        cy.log("End inline choiceInput: label after input row");
+        cy.get("#cir-container")
+            .children()
+            .last()
+            .should("have.attr", "id", "cir-label");
+    });
 
     knownFailure(
         "#3677",
