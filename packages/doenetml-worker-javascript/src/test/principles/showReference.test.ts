@@ -37,7 +37,13 @@ import {
     writeReferenceChecks,
     type ReferenceSite,
 } from "./referenceChecks";
-import { referenceSites, takeStep, wait, type RunnableCase } from "./runCase";
+import {
+    referenceSites,
+    setStyleOverrides,
+    takeStep,
+    wait,
+    type RunnableCase,
+} from "./runCase";
 import { canonicalShows, shows, showsOf } from "./shows";
 import { readCaseFiles } from "./specCases";
 import { describeValue, valueMatches } from "./values";
@@ -148,6 +154,8 @@ async function compareRoutes(
             sites: segments[0],
         });
         let drawn = writtenDrawn(doenetML, segments[0]);
+        // The reader's style overrides the host gives now.
+        let overrides = c.styleOverrides ?? null;
         const make = async (source: string, savedState?: any) =>
             factory.create({
                 doenetML: source,
@@ -155,6 +163,7 @@ async function compareRoutes(
                 flags: c.flags,
                 savedState,
                 references: segments[segment],
+                styleOverrides: overrides,
             });
         let cores = {
             plain: await make(doenetML),
@@ -258,10 +267,19 @@ async function compareRoutes(
                     for (const core of Object.values(cores)) {
                         if (step.do === "wait") {
                             await wait(core, "js", step.ms);
+                        } else if (step.do === "setStyleOverrides") {
+                            await setStyleOverrides(
+                                core,
+                                "js",
+                                step.styleOverrides,
+                            );
                         } else {
                             await takeStep(core, "js", step);
                         }
                     }
+                }
+                if (step.do === "setStyleOverrides") {
+                    overrides = step.styleOverrides;
                 }
                 await compare(when, step.expect.references ?? []);
             }

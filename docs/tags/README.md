@@ -473,6 +473,10 @@ The features of the case format a row may name, as `open: needs a format feature
   (`documentLocale`), which the case's `flags` can't set.
 - `a load with a host's initial counters`: a load with the counters a hosting page starts the
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
+- `a load with a reader's style overrides`: a load with the style overrides a host gives the
+  document (`styleOverrides`: a reader's palette, or values for a style), which the case's `flags`
+  can't set, and a step that changes them as a reader does (`setStyleOverrides`), which no step
+  does yet.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
 - `a step that types into a spreadsheet cell`: a reader typing into, or clearing, a cell of a
@@ -481,6 +485,10 @@ The features of the case format a row may name, as `open: needs a format feature
   (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
   makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
   after it.
+
+The case format now has `a load with a reader's style overrides`: a case's `styleOverrides` and the
+`setStyleOverrides` step (`../principles/README.md`). It stays listed while screening records name
+it, until they are screened again.
 
 ### The check
 

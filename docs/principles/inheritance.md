@@ -2985,6 +2985,231 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
+### INHERITANCE-1.13: a reader's style overrides win over the author's styles, and a change to them shows at once
+
+**Rule.** A reader can ask, through the page that shows the document, for styles they tell apart
+better: a palette, by name, that the whole document is drawn in, and values for a style number (a
+marker color, a line color, a text color). These win over every style the author wrote, in every
+section. A reader's palette replaces the document's styles: an authored `<stylePalette>` and every
+`<styleDefinition>` are set aside, and a style number past the palette's last style cycles back onto
+it; a palette name that isn't one is ignored. A reader's value replaces that one value of its style,
+on top of the reader's palette or, without one, of the author's styles; the values the reader doesn't
+give stay as they were. An object's style description is made from what it is drawn in, the
+reader's colors included. Style 0, the page's text, isn't the reader's to change: a label in style 0
+keeps the page's text color. When the reader changes their overrides, or clears them, the document is
+drawn in the new styles at once, or in the author's again.
+
+**Examples.** Each is drawn with the reader's overrides given.
+| Written | Overrides | Result |
+|---|---|---|
+| `<setup><styleDefinition styleNumber="1" markerColor="green"/></setup><graph><point name="P">(1,2)</point></graph><p>The $P.styleDescription point.</p>` | style 1: `markerColor` purple | draws `P` purple, and shows `[graph] The purple point.` |
+| `<setup><stylePalette palette="okabeIto"/></setup><graph><line name="l" through="(0,0) (1,1)"/><line name="m" styleNumber="6" through="(0,1) (1,2)"/></graph>` | palette `grayscale` | draws `l` in the gray palette's style 1, black, and `m`, past its four styles, in its style 2 |
+| `<graph><point name="P">(1,2)<label styleNumber="0">A</label></point></graph>` | palette `grayscale`, style 0: `textColor` red | draws `A` in the page's text color, black |
+
+**Exceptions.** Which style an object has: INHERITANCE-1.5. What a style draws: INHERITANCE-1.11.
+
+**Why.** A reader who can't tell the author's colors apart needs to change them for the whole
+document at once: every object of a style changes together, so the distinctions the author drew
+survive in colors the reader can see. An author's styles were chosen against other colors, so a
+reader's palette sets them aside. The page's text is not one of the distinctions.
+
+**Related.** INHERITANCE-1.5, INHERITANCE-1.11.
+
+**Status.** Known violations: #2929 (the cells core takes no reader's style overrides).
+
+**Cases.**
+
+```yaml case
+name: a reader's value for a style wins over the author's style definitions, in a section too, and the description names it
+doenetML: |
+    <setup><styleDefinition styleNumber="1" markerColor="green"/></setup>
+    <graph><point name="P">(1,2)</point><point name="Q" styleNumber="2">(3,4)</point></graph>
+    <p name="p">The $P.styleDescription point.</p>
+    <section name="s">
+      <setup><styleDefinition styleNumber="1" markerColor="orange"/></setup>
+      <graph><point name="R">(1,2)</point></graph>
+    </section>
+styleOverrides: { styles: { 1: { markerColor: purple } } }
+expect:
+    renders:
+        P: { style: { markerColor: purple } }
+        Q: { style: { markerColor: "#D4042D" } }
+        s.R: { style: { markerColor: purple } }
+    showsOf:
+        - { name: p, shows: The purple point. }
+expectedFailures:
+    cells:
+        ref: "#2929"
+        reason: "the cells core takes no reader's style overrides"
+        fails:
+            - "does not load: Error: the cells core takes no reader's style overrides"
+```
+
+```yaml case
+name: a description is made from the reader's color, not from a word given with it
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <p name="p">The $P.styleDescription point.</p>
+styleOverrides: { styles: { 1: { markerColor: purple, markerColorWord: green } } }
+expect:
+    renders:
+        P: { style: { markerColor: purple } }
+    showsOf:
+        - { name: p, shows: The purple point. }
+expectedFailures:
+    cells:
+        ref: "#2929"
+        reason: "the cells core takes no reader's style overrides"
+        fails:
+            - "does not load: Error: the cells core takes no reader's style overrides"
+```
+
+```yaml case
+name: a reader's palette sets aside the author's palette and definitions, and a style past its last cycles onto it
+doenetML: |
+    <setup><stylePalette palette="okabeIto"/><styleDefinition styleNumber="1" lineColor="orange"/></setup>
+    <graph>
+      <line name="l" through="(0,0) (1,1)"/>
+      <line name="m" styleNumber="6" through="(0,1) (1,2)"/>
+      <point name="P">(1,2)</point>
+    </graph>
+    <p name="p">The $P.styleDescription point.</p>
+styleOverrides: { palette: grayscale }
+expect:
+    renders:
+        l: { style: { lineColor: "#000000" } }
+        m: { style: { lineColor: "#323232" } }
+        P: { style: { markerColor: "#000000" } }
+    showsOf:
+        - { name: p, shows: The black point. }
+expectedFailures:
+    cells:
+        ref: "#2929"
+        reason: "the cells core takes no reader's style overrides"
+        fails:
+            - "does not load: Error: the cells core takes no reader's style overrides"
+```
+
+```yaml case
+name: a reader's values apply on top of the reader's palette, which replaces a section's own palette too
+doenetML: |
+    <graph><point name="P">(1,2)</point><line name="l" through="(0,0) (1,1)"/></graph>
+    <section name="s">
+      <setup><stylePalette palette="okabeIto"/></setup>
+      <graph><point name="Q">(1,2)</point><line name="m" through="(0,0) (1,1)"/></graph>
+    </section>
+styleOverrides: { palette: grayscale, styles: { 1: { markerColor: purple } } }
+expect:
+    renders:
+        P: { style: { markerColor: purple } }
+        l: { style: { lineColor: "#000000" } }
+        s.Q: { style: { markerColor: purple } }
+        s.m: { style: { lineColor: "#000000" } }
+expectedFailures:
+    cells:
+        ref: "#2929"
+        reason: "the cells core takes no reader's style overrides"
+        fails:
+            - "does not load: Error: the cells core takes no reader's style overrides"
+```
+
+```yaml case
+name: a reader's values apply on top of an author's palette
+doenetML: |
+    <setup><stylePalette palette="okabeIto"/></setup>
+    <graph><point name="P">(1,2)</point><line name="l" through="(0,0) (1,1)"/></graph>
+styleOverrides: { styles: { 1: { markerColor: purple } } }
+expect:
+    renders:
+        P: { style: { markerColor: purple } }
+        l: { style: { lineColor: "#0072b2" } }
+expectedFailures:
+    cells:
+        ref: "#2929"
+        reason: "the cells core takes no reader's style overrides"
+        fails:
+            - "does not load: Error: the cells core takes no reader's style overrides"
+```
+
+```yaml case
+name: a palette name that isn't one is ignored, and the reader's values still apply
+doenetML: <graph><line name="l" through="(0,0) (1,1)"/><point name="P">(1,2)</point></graph>
+styleOverrides: { palette: sepia, styles: { 1: { markerColor: purple } } }
+expect:
+    renders:
+        l: { style: { lineColor: "#1f5dff" } }
+        P: { style: { markerColor: purple } }
+expectedFailures:
+    cells:
+        ref: "#2929"
+        reason: "the cells core takes no reader's style overrides"
+        fails:
+            - "does not load: Error: the cells core takes no reader's style overrides"
+```
+
+```yaml case
+name: a label in style 0 keeps the page's text color under a reader's palette and values
+doenetML: |
+    <graph>
+      <point name="P">(1,2)<label styleNumber="0">A</label></point>
+      <point name="Q">(3,4)<label>B</label></point>
+    </graph>
+styleOverrides: { palette: grayscale, styles: { 0: { textColor: red }, 1: { textColor: purple } } }
+expect:
+    renders:
+        P: { style: { labelColor: black, labelColorDarkMode: white } }
+        Q: { style: { labelColor: purple } }
+expectedFailures:
+    cells:
+        ref: "#2929"
+        reason: "the cells core takes no reader's style overrides"
+        fails:
+            - "does not load: Error: the cells core takes no reader's style overrides"
+```
+
+```yaml case
+name: a reader's change to their overrides is drawn at once, and clearing them draws the author's styles again
+doenetML: |
+    <setup><styleDefinition styleNumber="1" markerColor="green"/></setup>
+    <graph>
+      <point name="P">(1,2)</point>
+      <line name="l" through="(0,0) (1,1)"/>
+      <line name="m" styleNumber="6" through="(0,1) (1,2)"/>
+    </graph>
+expect:
+    renders:
+        P: { style: { markerColor: green } }
+        l: { style: { lineColor: "#1f5dff" } }
+        m: { style: { lineColor: "#636363" } }
+steps:
+    - do: setStyleOverrides
+      styleOverrides: { styles: { 1: { markerColor: purple } } }
+      expect:
+          renders:
+              P: { style: { markerColor: purple } }
+              l: { style: { lineColor: "#1f5dff" } }
+    - do: setStyleOverrides
+      styleOverrides: { palette: grayscale }
+      expect:
+          renders:
+              P: { style: { markerColor: "#000000" } }
+              l: { style: { lineColor: "#000000" } }
+              m: { style: { lineColor: "#323232" } }
+    - do: setStyleOverrides
+      styleOverrides: null
+      expect:
+          renders:
+              P: { style: { markerColor: green } }
+              l: { style: { lineColor: "#1f5dff" } }
+              m: { style: { lineColor: "#636363" } }
+expectedFailures:
+    cells:
+        ref: "#2929"
+        reason: "the cells core takes no reader's style overrides"
+        fails:
+            - "after step 1 (setStyleOverrides): Error: the cells core takes no reader's style overrides"
+```
+
 ---
 
 ## Through references and copies
