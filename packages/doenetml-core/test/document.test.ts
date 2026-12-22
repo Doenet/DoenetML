@@ -426,6 +426,31 @@ describe("property requests", () => {
         doc.dispose();
     });
 
+    it("works out writable after a tick only for what the tick touched, not the whole document", () => {
+        const doc = core.createDocument();
+        const points = Array.from(
+            { length: 30 },
+            (_, i) => `<point name="p${i}">(${i},0)</point>`,
+        ).join("");
+        doc.load({
+            source: `<textInput name="t"/><graph>${points}</graph>`,
+        });
+        const t = idOf(doc, "t");
+        const cells = doc as unknown as {
+            _writable: (...args: unknown[]) => unknown;
+        };
+        const writable = cells._writable.bind(doc);
+        const asked: unknown[] = [];
+        cells._writable = (bridge: unknown, c: unknown) => {
+            asked.push(c);
+            return writable(bridge, c);
+        };
+        doc.request([{ component: t, prop: "immediateValue", value: "a" }]);
+        // The text input's own, at most: none of the points it left alone.
+        expect(asked.length).toBeLessThanOrEqual(1);
+        doc.dispose();
+    });
+
     it("sends what became writable in the diff", () => {
         const doc = core.createDocument();
         doc.load({
