@@ -2209,7 +2209,16 @@ describe("the layout containers and the formatted values", () => {
                 width: { size: 80, isAbsolute: false },
                 height: null,
                 topBorder: "minor",
+                // Its own settings, as written or the default, for the
+                // PreTeXt export to write where they were set.
+                hAlign: "end",
+                vAlign: "middle",
+                startBorder: "none",
+                bottomBorder: "medium",
+                endBorder: "none",
                 numColumns: 3,
+                renderInlineForListItem: false,
+                listItemInlineAlignment: "none",
                 columnSpecs: [
                     {
                         width: { size: 25, isAbsolute: false },
@@ -2233,14 +2242,27 @@ describe("the layout containers and the formatted values", () => {
             },
         ]);
         expect(props("row")).toEqual([
-            { startBorder: "minor", vAlign: "top" },
-            { startBorder: "none", vAlign: "center" },
+            {
+                startBorder: "minor",
+                hAlign: "end",
+                bottomBorder: "medium",
+                header: true,
+                vAlign: "top",
+            },
+            {
+                startBorder: "none",
+                hAlign: "start",
+                bottomBorder: "medium",
+                header: false,
+                vAlign: "center",
+            },
         ]);
         expect(props("cell")).toEqual([
             {
                 bottomBorder: "medium",
                 endBorder: "none",
                 colspan: 1,
+                columnIndex: 0,
                 hAlign: "end",
                 header: true,
             },
@@ -2248,6 +2270,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "medium",
                 endBorder: "major",
                 colspan: 1,
+                columnIndex: 1,
                 hAlign: "center",
                 header: true,
             },
@@ -2256,6 +2279,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "none",
                 endBorder: "major",
                 colspan: 2,
+                columnIndex: 0,
                 hAlign: "start",
                 header: false,
             },
@@ -2263,6 +2287,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "medium",
                 endBorder: "none",
                 colspan: 1,
+                columnIndex: 2,
                 hAlign: "start",
                 header: false,
             },
