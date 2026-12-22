@@ -239,3 +239,21 @@ is the text of its choice.
   attribute is read only for the input it makes), `bindValueTo`,
   `preselectChoice`, and a copy of an input that selects several
   (whose choices are its referent's: missing).
+
+## Amendment: an award or a choice can only be copied (2026-12-18)
+
+ANSWERS-2.2 says an `<award>` records the submissions of the answer
+holding it, and a `<choice>` those of its choice input, so neither can be
+made with `extend` or `copyWithState`. Decision 2's `<award extend>` is
+replaced:
+
+- An `<award>` or `<choice>` written with `extend` or `copyWithState` is an
+  error at it, `doenet-e0078` (`Error::ExtendAwardOrChoice`), boxed in its
+  place. The message suggests `copy`. The answer plans its other awards;
+  one whose only awards are boxed records its response and credits nothing.
+- A `copy` writes the award again, a new one of the answer it is in. The
+  tolerance ladder decision 2 described is written with `copy`: `<award
+  copy="$aw" credit="0.8" allowedErrorInNumbers="0.0001"/>`.
+- An award outside an answer gets no warning, since a copy may write it
+  into one.
+

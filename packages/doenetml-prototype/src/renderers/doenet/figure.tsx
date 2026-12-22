@@ -12,10 +12,34 @@ type FigureData = {
         figureName: string;
         figureNamePrefix: string;
         suppressFigureNameInCaption: boolean;
+        /** Whether it leads a list item, beside the item's number. */
+        renderInlineForListItem?: boolean;
     };
 };
 
-/** Figure: its content, then its caption under the figure's name. */
+/**
+ * The height of one line of text in `el`'s font, measured with an "A" as the
+ * JavaScript viewer measures it.
+ */
+function lineHeight(el: HTMLElement) {
+    const probe = document.createElement(el.nodeName);
+    probe.setAttribute(
+        "style",
+        "margin:0; padding:0; font-family:inherit; font-size:inherit",
+    );
+    probe.textContent = "A";
+    el.parentNode?.appendChild(probe);
+    const height = probe.clientHeight;
+    probe.remove();
+    return height;
+}
+
+/**
+ * Renders a `<figure>` as the JavaScript viewer does (`figure.tsx` in
+ * `@doenet/doenetml`): its content, then a `<figcaption>` (which labels the
+ * figure) holding the figure's name in bold and its caption, centered on one
+ * line and aligned to the start once it takes two or more, as LaTeX does.
+ */
 export const Figure: BasicComponentWithPassthroughChildren<FigureData> = ({
     node,
     children,
@@ -28,25 +52,66 @@ export const Figure: BasicComponentWithPassthroughChildren<FigureData> = ({
         figureName,
         figureNamePrefix,
         suppressFigureNameInCaption,
+        renderInlineForListItem,
     } = node.data.props;
-    const name = suppressFigureNameInCaption
-        ? ""
-        : captionChild != null
-          ? figureNamePrefix
-          : figureName;
+    const captionId = htmlId ? `${htmlId}_caption` : undefined;
+
+    const captionRef = React.useRef<HTMLElement>(null);
+    const [textAlign, setTextAlign] = React.useState<"left" | "center">(
+        "center",
+    );
+    React.useLayoutEffect(() => {
+        const figcaption = captionRef.current;
+        if (!figcaption) {
+            return;
+        }
+        const measure = () => {
+            const line = lineHeight(figcaption);
+            const lines = line ? Math.round(figcaption.offsetHeight / line) : 0;
+            setTextAlign(lines >= 2 ? "left" : "center");
+        };
+        measure();
+        if (typeof ResizeObserver === "undefined") {
+            return;
+        }
+        const observer = new ResizeObserver(measure);
+        observer.observe(figcaption);
+        return () => observer.disconnect();
+    }, []);
+
+    const description =
+        captionChild != null ? (
+            <Element id={captionChild} ancestors={ancestors} />
+        ) : (
+            caption || null
+        );
+    const name = suppressFigureNameInCaption ? null : (
+        <strong>{captionChild != null ? figureNamePrefix : figureName}</strong>
+    );
+
     return (
-        <figure className="figure" id={htmlId}>
+        <figure
+            id={htmlId}
+            style={{
+                margin: renderInlineForListItem
+                    ? "0 0 12px 0"
+                    : "12px 0 12px 0",
+            }}
+            aria-labelledby={captionId}
+        >
             {children}
-            {name || captionChild != null || caption ? (
-                <figcaption>
-                    {name ? <strong>{name}</strong> : null}
-                    {captionChild != null ? (
-                        <Element id={captionChild} ancestors={ancestors} />
-                    ) : (
-                        caption
-                    )}
-                </figcaption>
-            ) : null}
+            <figcaption id={captionId} ref={captionRef}>
+                {/* The aligned box the line count is measured on, around
+                    the name and caption, as in the JavaScript viewer. */}
+                <div style={{ textAlign }}>
+                    {name || description ? (
+                        <div>
+                            {name}
+                            {description}
+                        </div>
+                    ) : null}
+                </div>
+            </figcaption>
         </figure>
     );
 };

@@ -74,14 +74,24 @@ impl Outlining<'_> {
                         keeps_blank.push(self.blank_receiver);
                     }
                     NodeKind::Element if !reactive && d.str(n) == "option" => {
-                        let weight = match d.attr(n, "selectWeight") {
+                        // An option written with copy is the option it
+                        // names, less what it writes itself (COPIES-1.1,
+                        // #3900).
+                        let source = self.copied_option(n)?;
+                        let written = |name: &str| {
+                            d.attr(n, name)
+                                .or_else(|| source.and_then(|s| d.attr(s, name)))
+                        };
+                        let weight = match written("selectWeight") {
                             Some(a) => self.rd().literal_attr(a, "selectWeight")?,
                             None => 1.0,
                         };
-                        branches.push((None, self.branch_body(n), weight));
+                        let mut body = source.map(|s| self.branch_body(s)).unwrap_or_default();
+                        body.extend(self.branch_body(n));
+                        branches.push((None, body, weight));
                         branch_keys.push(branch_key(n));
                         keeps_blank.push(self.blank_receiver);
-                        let names = d.attr(n, "selectForVariants").map(|a| {
+                        let names = written("selectForVariants").map(|a| {
                             self.rd()
                                 .attr_text(a)
                                 .unwrap_or_default()
@@ -146,6 +156,13 @@ impl Outlining<'_> {
             self.outlined_mut(sub).children = kids;
             templates.push(sub);
         }
+        // A conditional content's names, and those of a select that picks
+        // one, are visible outside it, as a group's are (CHOICES-1.5);
+        // a select that picks several keeps them private, as a repeat
+        // does.
+        if reactive || num_to_select == Some(1) {
+            self.register_branch_names(t, e, &templates);
+        }
         let id = self.settled.choices.len();
         self.settled.choices.push(ChoiceDef {
             at: (t, e),
@@ -167,6 +184,108 @@ impl Outlining<'_> {
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
+    }
+
+    /// Register the names choice `e` of template `t` shows from its
+    /// branches at `e`'s ancestors: each name an element of one of
+    /// `branches` carries and the branch reaches from its root, so a bare
+    /// `$x` finds the choice and is read as `$cc.x` (CHOICES-1.5). Whether
+    /// every branch declares it, with one type, is the interface's to
+    /// check. A name beside the choice and one inside it are ambiguous
+    /// (NAMES-1.2).
+    fn register_branch_names(&mut self, t: TemplateId, e: ElemId, branches: &[TemplateId]) {
+        let names = &mut self.settled.names;
+        let templates = &self.settled.templates;
+        let mut ids: Vec<NameId> = Vec::new();
+        for &b in branches {
+            for el in &templates[b.index()].elems {
+                if el.name != StrId::NONE
+                    && let Some(id) = names.id_of(self.dast, el.name)
+                    && names.entry(b, ROOT_SCOPE, id).is_some()
+                {
+                    ids.push(id);
+                }
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        let tpl = &templates[t.index()];
+        for id in ids {
+            let mut a = tpl.elems[e.index()].name_scope;
+            loop {
+                names
+                    .by_scope
+                    .entry((t, a, id))
+                    .and_modify(|o| *o = AMBIGUOUS)
+                    .or_insert(e);
+                if a == ROOT_SCOPE {
+                    break;
+                }
+                a = tpl.elems[a.index()].name_scope;
+            }
+        }
+    }
+
+    /// The `<option>` an `<option copy="$o">` copies, by its path of names
+    /// (`$o1`, `$s1.a`): the one element of the first name in the
+    /// document, then the one of each next name inside it. None for an
+    /// option written without copy; an error for one whose path names no
+    /// one `<option>` this way.
+    fn copied_option(&self, n: NodeId) -> Result<Option<NodeId>> {
+        let d = self.dast;
+        let Some(a) = d.attr(n, "extend") else {
+            return Ok(None);
+        };
+        let refused = || {
+            Error::Unsupported(format!(
+                "<option {}=\"{}\"> that names no one <option> by its names",
+                d.attr_name(a),
+                self.rd().attr_text(a).unwrap_or_default()
+            ))
+        };
+        let path = match d.attr_children(a) {
+            [m] if d.kind(*m) == NodeKind::Macro && !d.macro_has_index(*m) => d.macro_path(*m),
+            _ => return Err(refused()),
+        };
+        let named = |within: Option<NodeId>, name: StrId| -> Option<NodeId> {
+            let want = d.strings.get(name);
+            let mut found = None;
+            let mut stack: Vec<NodeId> = match within {
+                Some(w) => d.children(w).to_vec(),
+                None => (0..d.len())
+                    .map(NodeId::from_index)
+                    .filter(|&m| d.kind(m) == NodeKind::Element)
+                    .collect(),
+            };
+            let deep = within.is_some();
+            while let Some(m) = stack.pop() {
+                if d.kind(m) != NodeKind::Element {
+                    continue;
+                }
+                if self
+                    .rd()
+                    .attr_name_str(m, "name")
+                    .is_some_and(|s| d.strings.get(s).trim() == want)
+                {
+                    if found.is_some_and(|f| f != m) {
+                        return None;
+                    }
+                    found = Some(m);
+                }
+                if deep {
+                    stack.extend(d.children(m));
+                }
+            }
+            found
+        };
+        let mut at = None;
+        for &name in path {
+            at = Some(named(at, name).ok_or_else(refused)?);
+        }
+        match at {
+            Some(o) if o != n && d.str(o) == "option" => Ok(Some(o)),
+            _ => Err(refused()),
+        }
     }
 
     /// A case's or option's content. The normalizer wraps a case's children

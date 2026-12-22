@@ -56,6 +56,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("count", Is(C::Integer)),
     // A repeat's or a list's count, as the current core names it.
     ("numItems", Is(C::Integer)),
+    // How many characters a text has.
+    ("numCharacters", Is(C::Integer)),
     // The most entries a list keeps.
     ("maxNumber", Is(C::Number)),
     // A section's own place among its siblings.
@@ -227,6 +229,7 @@ impl ComponentType {
             | Error
             | Hint
             | Setup
+            | LooseOption
             | StyleDefinition
             | FeedbackDefinition
             | Module
@@ -687,11 +690,18 @@ impl ComponentType {
                 ("selectedValues", ListOf(Text)),
                 ("choiceTexts", ListOf(Text)),
                 ("numChoices", Is(Integer)),
+                // Its submitted choice's feedbacks (#2993).
+                ("feedbacks", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
             ],
             Choice => &[
                 ("selected", Is(Boolean)),
                 ("selectedRank", Is(Integer)),
                 ("submitted", Is(Boolean)),
+                // Its feedbacks, while submitted (#2993).
+                ("feedbackText", Is(Text)),
+                ("feedbacks", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
             ],
             Angle => &[
                 ("radians", Is(Math)),
@@ -730,6 +740,7 @@ impl ComponentType {
                 // Its awards' feedbacks (the structure-pages group).
                 ("feedback", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
+                ("feedbacks", Is(Text)),
             ],
             Response => &[
                 ("response", ByElement),

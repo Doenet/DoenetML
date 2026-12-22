@@ -1061,12 +1061,6 @@ expect:
     shows: |
         1000, 1000.1, 1000.2, 1000.3 1000, 1000.1, 1000.2, 1000.3 127.33, 127.67, 128, 128.33
         1000, 1000.1, 1000.2, 1000.3 0.1, 0.2, 0.3 1, 2, 3, 4, 5, 6, 7, 8 1, 2, 3, 4, 5, 6, 7, 8
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: "from 1000 to 1000.3 by 0.1 has three values, ending at 1000.2"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1884,15 +1878,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -1953,11 +1938,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$x"'
             - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$x\"'
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: both are an unknown reference, with a blank box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1969,15 +1949,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 [1]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -1989,15 +1960,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -2009,15 +1971,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 |1|" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -2032,12 +1985,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
+        reason: "a repeat and a select are compared by tag, not as collections of maths: e0094 at $x[2]"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$x[2]"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x[2]"'
+            - 'after the load: unexpected error cells-banned at "$x[2]"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "$x[2]"'
 ```
 
 ```yaml case
@@ -2096,13 +2049,6 @@ expect:
     shows: 3 [false] 2 ⟦e0105⟧
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0105 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is the x beside it, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$x"'
 ```
 
 ```yaml case
@@ -2110,15 +2056,6 @@ name: a name every option of a one-pick select declares is visible
 doenetML: <select name="s"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>|$x|$s.x|</p>
 variants: [1, 2]
 expect: { shows: «a» |«a»|«a»| }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error doenet-w0104 at "$x"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -2146,17 +2083,6 @@ steps:
       name: n
       value: "0"
       expect: { shows: "[0] [＿] [＿]" }
-expectedFailures:
-    cells:
-        ref: "#3838"
-        reason: "a name inside a conditional with no else is an error at the <conditionalContent>, which shows an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
 ```
 
 ```yaml case
@@ -2308,13 +2234,9 @@ expectedFailures:
         reason: "a <repeat> named in every branch is refused, an error at the <conditionalContent>"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: no error at "$cc.x[2]"'
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): no error at "$cc.x[2]"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - 'after the load: unexpected error cells-unsupported at "$cc.x.numItems"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "$cc.x.numItems"'
 ```
 
 ```yaml case
@@ -2447,13 +2369,6 @@ name: "a conditional whose every case shows a math matches a group of one math"
 doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent name="x"><case condition="true"><math>1</math></case><else><math>1</math></else></conditionalContent></case><else><group name="x"><math>2</math></group></else></conditionalContent><p>$cc.x</p><math extend="$cc.x"/>
 expect:
   shows: "true 1 1 1"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
-    fails:
-      - 'after the load: shows'
-      - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2470,11 +2385,9 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "a conditional of one list doesn't stand for it, and a one-pick select of a list is cells-unsupported: its text kind differs by branch"
+    reason: "an extend of a list through a branch interface shows its positions (0, 1), not its items"
     fails:
       - 'after the load: shows'
-      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"c3\"><case condition=\"$b\"><'
-      - 'after the load: unexpected error doenet-e0094 at "$c2.y"'
 ```
 
 ```yaml case
@@ -2575,7 +2488,7 @@ expectedFailures:
     ref: "#3840"
     reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
     fails:
-      - 'after the load: shows'
+      - "after the load: shows"
       - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
 ```
 
@@ -2594,10 +2507,10 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
+    reason: "a <group> in a branch interface is cells-unsupported: an error box at the conditional"
     fails:
       - 'after the load: shows'
-      - 'after the load: unexpected error doenet-e0094 at "$c1.x"'
+      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"c1\"><case condition=\"$b\"><'
 ```
 
 ```yaml case
@@ -2627,15 +2540,6 @@ expect:
   shows: "true «a» «b» ⟦e0094⟧ «b»"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a list through a one-pick select read in a list is cells-bad-math"
-    fails:
-      - 'after the load (variant 1): shows'
-      - 'after the load (variant 1): unexpected error cells-bad-math at "<list>$dd.y</list>"'
-      - 'after the load (variant 2): shows'
-      - 'after the load (variant 2): unexpected error cells-bad-math at "<list>$dd.y</list>"'
 ```
 
 ```yaml case

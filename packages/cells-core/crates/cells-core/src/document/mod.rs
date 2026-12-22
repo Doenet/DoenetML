@@ -158,6 +158,9 @@ impl std::ops::Deref for Document {
 pub struct Loaded {
     /// The source's literal attributes, for a renderer.
     pub literal_attrs: Arc<crate::dast::LiteralAttrs>,
+    /// The answers whose implicit input takes a list (ANSWERS-1.8), by
+    /// node.
+    pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
     /// The document as compiled at load, which every rebuild stamps. Kept
     /// only by a document with a repeat, since one without never rebuilds.
     pub compiled: Option<Arc<crate::compile::Compiled>>,
@@ -318,6 +321,7 @@ impl Loaded {
     pub(crate) fn of(compiled: Arc<crate::compile::Compiled>) -> Self {
         Loaded {
             literal_attrs: Arc::default(),
+            list_answers: compiled.plans.list_answers.clone(),
             keys: compiled.plans.keys.clone(),
             structural_depth: compiled.plans.structural_depth,
             version: compiled.plans.version,
@@ -396,9 +400,7 @@ impl Document {
         input: CompIdx,
         text: &str,
     ) -> std::result::Result<f64, String> {
-        let list = self
-            .attr_text(input, "list")
-            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"));
+        let list = self.takes_list(input);
         let keep = !self.splits_symbols(input);
         if keep && !list {
             if crate::components::one_value::comma_outside_brackets(text) {
@@ -439,9 +441,7 @@ impl Document {
             doc.attr_text(input, name)
                 .map(|v| v.split_whitespace().map(str::to_string).collect::<Vec<_>>())
         };
-        let list = self
-            .attr_text(input, "list")
-            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"));
+        let list = self.takes_list(input);
         let scientific = flag(self, "parseScientificNotation");
         let removed =
             latex_input::remove_strings(latex, &words(self, "removeStrings").unwrap_or_default());
@@ -461,6 +461,24 @@ impl Document {
             ));
         }
         Ok(h.to_value())
+    }
+
+    /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
+    /// list>`, or the input an answer whose content is a list made
+    /// (ANSWERS-1.8).
+    pub fn takes_list(&self, input: CompIdx) -> bool {
+        if self
+            .attr_text(input, "list")
+            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
+        {
+            return true;
+        }
+        self.components.dast_node[input.index()] == crate::dast::NodeId::NONE
+            && self.parent(input).is_some_and(|a| {
+                self.loaded
+                    .list_answers
+                    .contains(&self.components.dast_node[a.index()])
+            })
     }
 
     /// Whether what is typed into math input `input` has its multi-letter

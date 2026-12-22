@@ -39,6 +39,8 @@ component! {
         // (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
         immediateValueChanged: by_planner { interactive, boolean },
+        // How many characters its value has, its spaces kept (#2988).
+        numCharacters: by_planner,
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         // Whether it is a box of several lines, and its sizes in their
@@ -75,7 +77,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 "<textInput> with content other than one reference".into(),
             ));
         }
-        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => Source::reference(p).into(),
+        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
+            Source::reference(bound(ctx, p)?).into()
+        }
         (ChildValue::Blank, None) => {
             let id = ctx.intern(&attrs.prefill.unwrap_or_default());
             Wire::given_text(GivenId::Children(0), id)
@@ -220,6 +224,28 @@ fn number_text(v: f64) -> String {
     format!("{r}")
 }
 
+/// What reference `p` binds the input to: the component it names, or,
+/// for one with no value of its own, what it stands in as (a group of
+/// one's component, a conditional's chosen one; ADR 0076 §5). A group that
+/// stands in as no component is refused with `cells-no-default-prop`: the
+/// input would alias a value its type doesn't have. Any other is bound as
+/// it is, which linking refuses as a value that doesn't fit.
+fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
+    let Some(ty) = ctx.reference_type(p).ok().flatten() else {
+        return Ok(p);
+    };
+    if ty.default_prop().is_some() {
+        return Ok(p);
+    }
+    match ctx.stand_in(p) {
+        Some(q) => Ok(q),
+        None if ty.plays(crate::components::Role::Group) => {
+            Err(Error::NoDefaultProp(ctx.ref_shown(p)))
+        }
+        None => Ok(p),
+    }
+}
+
 /// A text input's wiring from its `value`: the edit, the value it was
 /// typed over, and `immediateValue` choosing between them. `empty` is the
 /// string id of "", the edit before any is typed. The implicit input of a
@@ -245,6 +271,7 @@ pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId, sizes: Sizes) ->
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
+        numCharacters: crate::components::values::text::num_characters(at.value),
         expanded: Source::constant(f64::from(u8::from(sizes.expanded))).into(),
         width: Source::Leaf(Leaf::GivenText(Some(sizes.width))).into(),
         height: Source::Leaf(Leaf::GivenText(Some(sizes.height))).into(),

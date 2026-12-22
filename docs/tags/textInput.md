@@ -97,15 +97,6 @@ steps:
           shows: "[a b] 9"
           references:
               - { ref: $ti, value: "  a   b  " }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a text input has no numCharacters property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.numCharacters"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.numCharacters"'
 ```
 
 ### textInput.bound: bound to a number, a math or a boolean, it shows the value as a text and writes what is entered back as that type
@@ -291,18 +282,15 @@ steps:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text input has no numCharacters or characters property"
+        reason: "a text input has no characters property"
         fails:
             - "after the load: shows"
-            - "after the load: $ti.numCharacters is"
             - "after the load: $ti.characters[3] is"
             - "after the load: $ti.characters[4] is"
             - 'after the load: unexpected error cells-unknown-prop at "$ti.characters"'
             - "after step 1 (typeText): shows"
-            - "after step 1 (typeText): $ti.numCharacters is"
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.characters"'
             - "after step 2 (typeText): shows"
-            - "after step 2 (typeText): $ti.numCharacters is"
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.characters"'
 ```
 

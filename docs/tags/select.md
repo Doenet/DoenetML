@@ -54,9 +54,9 @@ expectedFailures:
         reason: "a numToSelect below 0 is refused: cells-bad-attribute-value, an error box"
         fails:
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-bad-attribute-value at "<select numToSelect=\"-1\">'
             - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-bad-attribute-value at "<select numToSelect=\"-1\">'
+            - 'after the load (variant 1): unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
+            - 'after the load (variant 2): unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
 ```
 
 ```yaml case
@@ -497,9 +497,11 @@ expectedFailures:
         reason: "a <repeat> named in an option is refused (\"a <repeat> in a branch interface\"), so the select is an error box and every path through it a blank"
         fails:
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<select name=\"o\" numToSelect=\"2\" withReplacement>'
             - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<select name=\"o\" numToSelect=\"2\" withReplacement>'
+            - 'after the load (variant 1): unexpected error cells-unsupported at "$o[2].r"'
+            - 'after the load (variant 1): unexpected error cells-banned at "$o[2].r[2].s[1].p"'
+            - 'after the load (variant 2): unexpected error cells-unsupported at "$o[2].r"'
+            - 'after the load (variant 2): unexpected error cells-banned at "$o[2].r[2].s[1].p"'
 ```
 
 ## Options
@@ -861,17 +863,6 @@ expect: { shows: "«a» true" }
 steps:
     - { do: reload, expect: { shows: "«a» true" } }
     - { do: load, expect: { shows: "«a» true" } }
-expectedFailures:
-    cells:
-        ref: "#3900"
-        reason: "an <option> in a <setup> is an unknown tag and <option copy> is refused, so the select picks nothing"
-        fails:
-            - "shows"
-            - 'unexpected error doenet-e0002 at "<option name=\"o1\"><math>x</math></option>"'
-            - 'unexpected error doenet-e0002 at "<option name=\"o2\"><math>y</math></option>"'
-            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
-            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o2\"/>"'
-            - 'unexpected error cells-bad-math at "<boolean>$s = x or $s = y</boolean>"'
 ```
 
 ```yaml case
@@ -888,17 +879,6 @@ doenetML: |
 expect: { shows: "«a» true" }
 steps:
     - { do: load, variant: 2, expect: { shows: "«≠a» true" } }
-expectedFailures:
-    cells:
-        ref: "#3900"
-        reason: "an <option> in a <setup> is an unknown tag and <option copy> is refused, so the select picks nothing"
-        fails:
-            - "shows"
-            - 'unexpected error doenet-e0002 at "<option name=\"o1\"><math>x</math></option>"'
-            - 'unexpected error doenet-e0002 at "<option name=\"o2\"><math>y</math></option>"'
-            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
-            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o2\"/>"'
-            - 'unexpected error cells-bad-math at "<boolean>$s = x or $s = y</boolean>"'
 ```
 
 ```yaml case
@@ -915,17 +895,6 @@ doenetML: |
 expect: { shows: "«a» true" }
 steps:
     - { do: load, variant: 2, expect: { shows: "«≠a» true" } }
-expectedFailures:
-    cells:
-        ref: "#3900"
-        reason: "an <option> in a <setup> is an unknown tag and <option copy> is refused; in variant 2 the document does not load"
-        fails:
-            - 'unexpected error doenet-e0002 at "<option name=\"o1\"><math>x</math></option>"'
-            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<boolean>$s = x or $s ='
-            - "after step 1 (load) (variant 1): shows"
-            - 'after step 1 (load) (variant 1): unexpected error cells-unsupported at "<boolean>$s = x or'
 ```
 
 ```yaml case
@@ -936,20 +905,6 @@ doenetML: |
     <select name="s"><option copy="$s1.a"/><option copy="$s1.b"/><option><math>z</math></option></select>
     <p><boolean>$s = x or $s = y or $s = z</boolean></p>
 expect: { shows: "«a» «b» true" }
-expectedFailures:
-    cells:
-        ref: "#3900"
-        reason: "<option copy> is refused, and a comparison with `$s`, which names the whole pick, is refused"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<option copy='
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<boolean>$s = x or $s ='
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<option copy='
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<boolean>$s = x or $s ='
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<option copy='
-            - 'after the load (variant 3): unexpected error cells-unsupported at "<boolean>$s = x or $s ='
 ```
 
 ```yaml case
@@ -960,19 +915,6 @@ doenetML: |
     <select name="s" numToSelect="2"><option copy="$o1"/><option copy="$o2"/><option copy="$o3"/></select>
     <p><boolean>$s[1] != $s[2] and ($s[1] = x or $s[1] = y or $s[1] = z) and ($s[2] = x or $s[2] = y or $s[2] = z)</boolean></p>
 expect: { shows: "«a», «b» true" }
-expectedFailures:
-    cells:
-        ref: "#3900"
-        reason: "an <option> in a <setup> is an unknown tag and <option copy> is refused"
-        fails:
-            - "shows"
-            - 'unexpected error doenet-e0002 at "<option name=\"o1\"><math>x</math></option>"'
-            - 'unexpected error doenet-e0002 at "<option name=\"o2\"><math>y</math></option>"'
-            - 'unexpected error doenet-e0002 at "<option name=\"o3\"><math>z</math></option>"'
-            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
-            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o2\"/>"'
-            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o3\"/>"'
-            - "unexpected error cells-bad-math at \"<boolean>$s[1] != $s[2]"
 ```
 
 ```yaml case
@@ -1000,13 +942,10 @@ expectedFailures:
             - 'after the load (variant 5): no info at "<select name=\"s\">'
             - 'after the load (variant 6): no info at "<select name=\"s\">'
     cells:
-        ref: "#3900"
-        reason: "an <option> in a <setup> is an unknown tag and <option copy> is refused, so the select has no weight (and no unique-variants info: #3222)"
+        ref: "#3222"
+        reason: "no unique-variants info"
         fails:
-            - "shows"
             - 'no info at "<select name=\"s\">'
-            - 'unexpected error doenet-e0002 at "<option name=\"o1\" selectWeight=\"0\">'
-            - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
 ```
 
 ```yaml case
@@ -1020,17 +959,6 @@ expect:
     shows: "⟦⟧"
     diagnostics:
         - { level: error, marks: '<select name="s" numToSelect="3"><option copy="$o1"/><option><math>y</math></option></select>' }
-expectedFailures:
-    cells:
-        ref: "#3900"
-        reason: "an <option> in a <setup> is an unknown tag, an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error doenet-e0002 at "<option name=\"o1\">'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error doenet-e0002 at "<option name=\"o1\">'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error doenet-e0002 at "<option name=\"o1\">'
 ```
 
 ### select.option-select-for-variants: `selectForVariants` names the variants in which an option is picked

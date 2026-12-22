@@ -34,6 +34,22 @@ pub enum Error {
         /// The attribute nothing reads.
         attr: String,
     },
+    /// An `<award>` or a `<choice>` made with `extend` or `copyWithState`:
+    /// it records the submissions of the answer or the choice input
+    /// holding it, so only a copy writes it again (ANSWERS-2.2).
+    #[error(
+        "<{tag}> records the submissions of the <{owner}> holding it, so it can't be made with {how}; use copy to write it again here: <{tag} copy=\"{written}\"/>"
+    )]
+    ExtendAwardOrChoice {
+        /// Its tag.
+        tag: String,
+        /// The tag of what holds it.
+        owner: String,
+        /// `extend` or `copyWithState`.
+        how: String,
+        /// The reference it extends, as written.
+        written: String,
+    },
     /// An `extend` of a `<module>` writes an attribute the module declares:
     /// an extend shows the same module, so it can't give the module
     /// different content (REFERENCES-1.9, ADR 0117).
@@ -45,6 +61,25 @@ pub enum Error {
         referent: String,
         /// The declared attribute the extend writes.
         attr: String,
+    },
+    /// An `extend` of a `<choiceInput>` writes choices of its own: it
+    /// shares its selection with its referent, which has no such choice
+    /// (REFERENCES-1.9).
+    #[error(
+        "choices written inside an extend of '{referent}' would be new choices, but an extend shares its selection with '{referent}', which has no such choice; to offer more choices, use copy"
+    )]
+    ExtendChoiceInputChoices {
+        /// The referent, as written.
+        referent: String,
+    },
+    /// An `extend` of a `<choiceInput>` writes `shuffleOrder`: it counts
+    /// its choices in the order its referent shows them (REFERENCES-1.9).
+    #[error(
+        "an extend of '{referent}' shares its selection with it, which counts the choices in the order '{referent}' shows them, so it can't change shuffleOrder; to show the choices in a different order, use copy"
+    )]
+    ExtendChoiceInputShuffleOrder {
+        /// The referent, as written.
+        referent: String,
     },
     /// An `extend` of a value writes children: the value is made from its
     /// content, so new content would make a different value, which an
@@ -293,6 +328,16 @@ pub enum Error {
     /// component children, without naming which.
     #[error("'${0}' names an iteration with {1} component children, so it needs a child name")]
     AmbiguousIteration(String, usize),
+    /// `error`, about attribute `attr` of the element it is reported at:
+    /// a viewer marks that attribute (DIAGNOSTICS-1.1). Its code and its
+    /// message are `error`'s.
+    #[error("{error}")]
+    AtAttr {
+        /// The attribute's name, as written.
+        attr: String,
+        /// What is wrong with it.
+        error: Box<Error>,
+    },
     /// A `<collect>`'s `componentType` is not a known tag.
     #[error("<collect> componentType '{0}' is not a known tag")]
     BadCollectType(String),
@@ -484,6 +529,16 @@ pub enum Error {
         /// What is wrong, and what the parameters must be.
         message: String,
     },
+    /// An attribute whose value the element cannot honor: an error at the
+    /// attribute, and the element made as if it were not written
+    /// (DIAGNOSTICS-2.8).
+    #[error("{message}")]
+    AttributeIgnored {
+        /// The attribute.
+        attr: String,
+        /// Why, and what the element is made as.
+        message: String,
+    },
     /// A `copyWithState` writes an attribute a draw depends on (ADR 0056):
     /// it keeps its referent's random choices, so it cannot draw again.
     #[error(
@@ -541,6 +596,10 @@ pub enum Error {
         name: String,
         /// Which branch lacks it, or gives it another type.
         reason: String,
+        /// Whether every branch has it, with types that differ
+        /// (`doenet-e0094`), rather than a branch lacking it
+        /// (`doenet-e0093`).
+        types_differ: bool,
     },
 }
 

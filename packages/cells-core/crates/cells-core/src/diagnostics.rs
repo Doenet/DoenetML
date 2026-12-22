@@ -224,9 +224,12 @@ impl Error {
         match self {
             Error::AttributeWrittenAsReference { attr }
             | Error::BadKeyword { attr, .. }
-            | Error::BadSize { attr, .. } => Some(attr),
+            | Error::BadSize { attr, .. }
+            | Error::AtAttr { attr, .. }
+            | Error::BadValue { attr, .. } => Some(attr),
             Error::RepeatForTypes { .. } => Some("for"),
             Error::UnusableParameters { attr, .. } => attr.as_deref(),
+            Error::AttributeIgnored { attr, .. } => Some(attr),
             _ => None,
         }
     }
@@ -237,6 +240,7 @@ impl Error {
             Error::AttributeWrittenAsReference { attr } => {
                 BTreeMap::from([("attribute", attr.clone())])
             }
+            Error::AtAttr { error, .. } => error.args(),
             Error::UnknownName(name) | Error::AmbiguousName(name) => {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
@@ -245,11 +249,20 @@ impl Error {
         }
     }
 
+    /// `self`, about attribute `attr` ([`Error::AtAttr`]).
+    pub fn at_attr(self, attr: &str) -> Error {
+        Error::AtAttr {
+            attr: attr.to_string(),
+            error: Box::new(self),
+        }
+    }
+
     /// The code of the diagnostic an error becomes: a `doenet-` code where
     /// the registry names the same situation, a `cells-` code otherwise.
     pub fn code(&self) -> &'static str {
         use Error::*;
         match self {
+            AtAttr { error, .. } => error.code(),
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
             // component-type-invalid
@@ -259,6 +272,12 @@ impl Error {
             UndeclaredModuleAttribute { .. } => "doenet-e0004",
             // extend-module-attribute
             ExtendModuleAttribute { .. } => "doenet-e0060",
+            // extend-choice-input-choices
+            ExtendChoiceInputChoices { .. } => "doenet-e0058",
+            // extend-choice-input-shuffle-order
+            ExtendChoiceInputShuffleOrder { .. } => "doenet-e0059",
+            // extend-award-or-choice
+            ExtendAwardOrChoice { .. } => "doenet-e0078",
             // extend-children-change-content
             ExtendChildrenChangeContent { .. } => "doenet-e0057",
             // module-attribute-refers-to-itself
@@ -322,7 +341,12 @@ impl Error {
             OtherRelease { .. } => "cells-other-release",
             Banned(_) => "cells-banned",
             AttributeWrittenAsReference { .. } => "doenet-e0090",
-            NotInInterface { .. } => "cells-not-in-interface",
+            // CHOICES-1.5: the name changes its type with the branch shown,
+            // or a branch lacks it.
+            NotInInterface {
+                types_differ: true, ..
+            } => "doenet-e0094",
+            NotInInterface { .. } => "doenet-e0093",
             // reference-name-missing-in-some-branch
             NameMissingInBranch { .. } => "doenet-e0093",
             // reference-name-type-changes-with-branch
@@ -330,6 +354,7 @@ impl Error {
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
             UnusableParameters { code, .. } => code,
+            AttributeIgnored { .. } => "cells-attribute-ignored",
             CopyWithStateRedraws { .. } => "doenet-e0068",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
             TooLarge(_) => "cells-too-large",

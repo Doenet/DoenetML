@@ -314,26 +314,18 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     }, [board, showNavigation]);
     const inline = props.displayMode === "inline";
 
-    // The inputs placed in it and its children (a legend draws itself), in
-    // the board once it is made; before that (on a server), beside it.
-    const drawnOver = (
-        <>
-            <div className="graph-controls" ref={setControls}></div>
-            <GraphContext.Provider value={board}>
-                <GraphControlsContext.Provider value={controls}>
-                    {elementChildrenIds.map((id) => (
-                        <Element key={id} id={id} constraint="graph" />
-                    ))}
-                </GraphControlsContext.Provider>
-            </GraphContext.Provider>
-        </>
+    // The box the inputs placed in it are drawn in (`InGraphControl`
+    // portals them there), in the board once it is made, over what JSXGraph
+    // draws; before that (on a server), beside it.
+    const controlsBox = (
+        <div className="graph-controls" ref={setControls}></div>
     );
 
     // As `DoenetViewer`'s `GraphFrame` and `JSXGraphRenderer` draw it: the
     // placement, `<id>-container`; the description, `<id>-description`;
-    // and the board, `<id>` itself, `jxgbox`, which JSXGraph draws in. The
-    // inputs placed in it and its legend are in the board too, over what
-    // JSXGraph draws, as `DoenetViewer`'s are.
+    // and the board, `<id>` itself, `jxgbox`, which JSXGraph draws in, its
+    // children's anchors after it. The inputs placed in it are in the board,
+    // over what JSXGraph draws, as `DoenetViewer`'s are.
     return (
         <div
             style={graphPlacementStyle(props)}
@@ -356,6 +348,8 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                     // it shows; an image with no name is an axe violation.
                     role={props.shortDescription ? "img" : undefined}
                     aria-label={props.shortDescription || undefined}
+                    // Written out, as DoenetViewer's is (until `decorative`).
+                    aria-hidden={false}
                     style={{ maxWidth: "100%" }}
                 >
                     <div
@@ -368,7 +362,16 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                         // `DoenetViewer`.
                         dir="ltr"
                     ></div>
-                    {overBoard ? createPortal(drawnOver, overBoard) : drawnOver}
+                    {overBoard
+                        ? createPortal(controlsBox, overBoard)
+                        : controlsBox}
+                    <GraphContext.Provider value={board}>
+                        <GraphControlsContext.Provider value={controls}>
+                            {elementChildrenIds.map((id) => (
+                                <Element key={id} id={id} constraint="graph" />
+                            ))}
+                        </GraphControlsContext.Provider>
+                    </GraphContext.Provider>
                 </div>
             </div>
         </div>

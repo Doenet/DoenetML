@@ -167,7 +167,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -184,7 +184,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -213,7 +213,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -225,7 +225,7 @@ doenetML: <math><number name="k">3</number>+1</math><p>$k</p>
 expect: { shows: 3 + 1 3 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -247,10 +247,11 @@ expect: { shows: "1, 2 1, 2" }
 
 **Rule.** A reference, or a value component written there, that is the whole content of a
 `<math>`, `<number>` or `<text>`, or that stands alone in a `<p>`, shows the referent's display
-settings (`displayDigits`, `displayDecimals`, `padZeros`, …), unless the place writes its own. A
-`<math>` whose whole content is such a value also keeps its `unordered`, unless it writes its own. A
-reference that is an operand of an expression (`$n + 1`, `($n, 1)`) is shown with the settings of
-the component that holds the expression.
+settings (`displayDigits`, `displayDecimals`, `padZeros`, …), unless the place writes its own. So a
+`<text>` whose whole content is such a value holds the text the value draws:
+`<text><math displayDigits="2">3.14159</math></text>` is `3.1`. A `<math>` whose whole content is such a value also keeps its `unordered`, unless it writes
+its own. A reference that is an operand of an expression (`$n + 1`, `($n, 1)`) is shown with the
+settings of the component that holds the expression.
 
 **Examples.**
 | Written | Result |
@@ -260,6 +261,7 @@ the component that holds the expression.
 | `<math><math displayDigits="5">8.5203845251</math></math><math><number displayDigits="5">8.5203845251</number></math><math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>` | shows `8.5204 8.5204 8.5` |
 | `<math name="u"><math unordered>(2,3)</math></math><math name="o" unordered="false"><math unordered>(2,3)</math></math><p><boolean>$u = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) true false` |
 | `<math name="u" unordered>(2,3)</math><math name="r">$u</math><math name="o" unordered="false">$u</math><p><boolean>$r = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) (2, 3) true false` |
+| `<math name="m" displayDigits="2">3.14159</math><text><math displayDigits="2">3.14159</math></text><text>$m</text>` | shows `3.1 3.1 3.1`: each text is `3.1` |
 | `<number><number displayDigits="3" padZeros>8</number></number><number><math displayDigits="3" padZeros>8</math>2</number><number padZeros="false"><math displayDigits="3" padZeros>8</math></number>` | shows `8.00 16 8`: an operand takes the outer number's settings, and the outer's own wins |
 
 **Exceptions.** A property keeps its source's display settings: PROPERTIES-1.1.
@@ -302,6 +304,26 @@ expectedFailures:
         reason: "the default digits, 8.52, and a text shows every digit, 8.520384525"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a text whose whole content is a math holds the text the math draws
+doenetML: |
+    <math name="m" displayDigits="2">3.14159</math>
+    <p><text name="a"><math displayDigits="2">3.14159</math></text> <text name="b">$m</text></p>
+expect:
+    shows: "3.1 3.1 3.1"
+    references:
+        - { ref: $a, value: "3.1" }
+        - { ref: $b, value: "3.1" }
+expectedFailures:
+    cells:
+        ref: "#3582"
+        reason: "a text whose whole content is a math, written or a reference, writes it at full precision: 3.14159"
+        fails:
+            - "after the load: shows"
+            - "after the load: $a is"
+            - "after the load: $b is"
 ```
 
 ```yaml case
@@ -484,8 +506,8 @@ notation means a value read and written back through the reference round-trips.
 **Related.** VALUES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.8, LISTS-1.1.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
-plain text); #4048 (the cells core wraps a text in an `<m>`, `<me>` or `<md>` in `\text{}`); #4049
-(neither core applies a math's `splitSymbols` and `functionSymbols` to a text it reads).
+plain text); #4049 (neither core applies a math's `splitSymbols` and `functionSymbols` to a text
+it reads).
 
 **Cases.**
 
@@ -595,36 +617,18 @@ expectedFailures:
 name: a text in an m goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><p><m>$t</m></p>
 expect: { shows: x^2 }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{x^2}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text of letters in an m is not wrapped as words
 doenetML: <setup><text name="t">abc</text></setup><p><m>$t</m></p>
 expect: { shows: abc }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{abc}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text in an me goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><me>$t + 1</me>
 expect: { shows: x^2 + 1 }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{x^2} + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -650,24 +654,12 @@ expectedFailures:
 name: a text in an md goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><md><mrow>$t</mrow></md>
 expect: { shows: "\\notag x^2" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\notag \\text{x^2}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text in an m is not escaped
 doenetML: <setup><text name="t">\frac{1}{2}</text></setup><p><m>$t</m></p>
 expect: { shows: "\\frac{1}{2}" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{\\frac{1}{2}}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -693,12 +685,6 @@ expectedFailures:
 name: a text written in \text{} in an m shows as words
 doenetML: <setup><text name="t">two words</text></setup><p><m>\text{$t}</m></p>
 expect: { shows: "\\text{two words}" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in a second \\text{}: \\text{ \\text{two words} }"
-        fails:
-            - "after the load: shows"
 ```
 
 ---
@@ -1966,11 +1952,6 @@ expectedFailures:
         reason: "all three are false, silently"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#1326"
-        reason: "all three are false, silently"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1998,11 +1979,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>isNumber(3)</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>IsInteger(3)</boolean>"'
-    cells:
-        ref: "#3163"
-        reason: "both false: the tests aren't read"
-        fails:
-            - "after the load: shows"
 ```
 
 ### VALUES-2.8: a `<number>` reads text as a `<math>` does
@@ -2106,11 +2082,6 @@ expectedFailures:
         reason: "isnumber(x-x) is true: it simplifies first"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "isnumber() is false for both"
-        fails:
-            - "after the load: shows"
 ```
 
 ### VALUES-2.10: a text's value is trimmed, and its runs of spaces are one space
@@ -2149,11 +2120,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#2988"
-        reason: "a text has no numCharacters property"
+        ref: "#21"
+        reason: "the spaces are kept: it shows the text as written, and numCharacters is 9"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.numCharacters"'
 ```
 
 ```yaml case
