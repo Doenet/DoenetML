@@ -66,6 +66,40 @@ expect:
 ```
 
 ```yaml case
+name: each built-in palette has the number of styles stated; the next number is its style 1 again
+doenetML: |
+    <section name="a"><stylePalette palette="okabeIto"/><graph><point name="L" styleNumber="8">(1,2)</point><point name="N" styleNumber="9">(3,4)</point></graph></section>
+    <section name="b"><stylePalette palette="tolBright"/><graph><point name="L" styleNumber="7">(1,2)</point><point name="N" styleNumber="8">(3,4)</point></graph></section>
+    <section name="c"><stylePalette palette="tolMuted"/><graph><point name="L" styleNumber="9">(1,2)</point><point name="N" styleNumber="10">(3,4)</point></graph></section>
+    <section name="d"><stylePalette palette="tolHighContrast"/><graph><point name="L" styleNumber="4">(1,2)</point><point name="N" styleNumber="5">(3,4)</point></graph></section>
+    <section name="e"><stylePalette palette="ibm"/><graph><point name="L" styleNumber="5">(1,2)</point><point name="N" styleNumber="6">(3,4)</point></graph></section>
+    <section name="f"><stylePalette palette="grayscale"/><graph><point name="L" styleNumber="4">(1,2)</point><point name="N" styleNumber="5">(3,4)</point></graph></section>
+    <section name="g"><stylePalette palette="categorical"/><graph><point name="L" styleNumber="10">(1,2)</point><point name="N" styleNumber="11">(3,4)</point></graph></section>
+    <section name="h"><stylePalette palette="grumpyNarwhal"/><graph><point name="L" styleNumber="6">(1,2)</point><point name="N" styleNumber="7">(3,4)</point></graph></section>
+    <section name="i"><stylePalette palette="default"/><graph><point name="L" styleNumber="6">(1,2)</point><point name="N" styleNumber="7">(3,4)</point></graph></section>
+expect:
+    renders:
+        a.L: { style: { markerColor: "#c58700" } }
+        a.N: { style: { markerColor: "#0072b2" } }
+        b.L: { style: { markerColor: "#939393" } }
+        b.N: { style: { markerColor: "#4477aa" } }
+        c.L: { style: { markerColor: "#aa4499" } }
+        c.N: { style: { markerColor: "#332288" } }
+        d.L: { style: { markerColor: "#000000" } }
+        d.N: { style: { markerColor: "#004488" } }
+        e.L: { style: { markerColor: "#865a00" } }
+        e.N: { style: { markerColor: "#648fff" } }
+        f.L: { style: { markerColor: "#939393" } }
+        f.N: { style: { markerColor: "#000000" } }
+        g.L: { style: { markerColor: "#12a2b1" } }
+        g.N: { style: { markerColor: "#1f77b4" } }
+        h.L: { style: { markerColor: "#b026ff" } }
+        h.N: { style: { markerColor: "#b34700" } }
+        i.L: { style: { markerColor: "#636363" } }
+        i.N: { style: { markerColor: "#1f5dff" } }
+```
+
+```yaml case
 name: a palette gives each part its colors in both themes, its line width and its fill
 doenetML: |
     <stylePalette palette="okabeIto"/>
@@ -356,13 +390,15 @@ itself apply over the palette, whether written before or after the `<stylePalett
 in the divisions inside it.
 
 ```yaml case
-name: a palette in a division leaves out the definitions around it; those in it apply over it, before or after
+name: a palette in a division leaves out the definitions around it; those in it and in its divisions apply over it, before or after
 doenetML: |
     <setup><styleDefinition styleNumber="1" markerColor="green"/></setup>
     <section name="s1">
       <styleDefinition styleNumber="2" markerSize="9"/>
       <stylePalette palette="okabeIto"/>
-      <graph><point name="A">(1,2)</point><point name="B" styleNumber="2">(1,2)</point><line name="l" styleNumber="2" through="(0,0) (1,1)"/></graph>
+      <styleDefinition styleNumber="3" markerSize="7"/>
+      <graph><point name="A">(1,2)</point><point name="B" styleNumber="2">(1,2)</point><line name="l" styleNumber="2" through="(0,0) (1,1)"/><point name="E" styleNumber="3">(1,2)</point></graph>
+      <subsection name="t"><styleDefinition styleNumber="4" markerSize="8"/><graph><point name="F" styleNumber="2">(1,2)</point><point name="G" styleNumber="4">(1,2)</point></graph></subsection>
     </section>
     <section name="s2"><graph><point name="C">(1,2)</point></graph></section>
 expect:
@@ -370,6 +406,9 @@ expect:
         s1.A: { style: { markerColor: "#0072b2" } }
         s1.B: { style: { markerColor: "#c15400", markerSize: 9 } }
         s1.l: { style: { lineColor: "#c15400" } }
+        s1.E: { style: { markerColor: "#009e73", markerSize: 7 } }
+        s1.t.F: { style: { markerColor: "#c15400", markerSize: 9 } }
+        s1.t.G: { style: { markerColor: "#cc79a7", markerSize: 8 } }
         s2.C: { style: { markerColor: green } }
 ```
 
@@ -406,16 +445,19 @@ expect:
 ```
 
 ```yaml case
-name: the order is the document's, a setup's palette among the others
+name: the order is the document's, a setup's palette among the others, before or after
 doenetML: |
     <setup><stylePalette palette="tolBright"/></setup>
     <stylePalette palette="okabeIto"/>
     <graph><point name="P">(1,2)</point></graph>
+    <section name="s"><stylePalette palette="ibm"/><setup><stylePalette palette="tolMuted"/></setup><graph><point name="Q">(1,2)</point></graph></section>
 expect:
     renders:
         P: { style: { markerColor: "#0072b2" } }
+        s.Q: { style: { markerColor: "#332288" } }
     diagnostics:
         - { level: warning, marks: <stylePalette palette="tolBright"/> }
+        - { level: warning, marks: <stylePalette palette="ibm"/> }
 ```
 
 ## Style numbers past the palette

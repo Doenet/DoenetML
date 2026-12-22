@@ -119,14 +119,16 @@ in the document, a `<setup>`'s in its place, each over the ones before: for an a
 two, the later one is drawn, and an attribute written in only one is kept.
 
 ```yaml case
-name: definitions of one style apply in document order, each over the last
+name: definitions of one style apply in document order, each over the last, a setup's before or after
 doenetML: |
     <setup><styleDefinition styleNumber="2" markerColor="green" markerStyle="diamond"/></setup>
     <styleDefinition styleNumber="2" markerColor="brown" markerSize="9"/>
     <graph><point name="P" styleNumber="2">(1,2)</point></graph>
+    <section name="s"><styleDefinition styleNumber="3" markerColor="brown" markerSize="9"/><setup><styleDefinition styleNumber="3" markerColor="green" markerStyle="square"/></setup><graph><point name="Q" styleNumber="3">(1,2)</point></graph></section>
 expect:
     renders:
         P: { style: { markerColor: brown, markerStyle: diamond, markerSize: 9 } }
+        s.Q: { style: { markerColor: green, markerStyle: square, markerSize: 9 } }
 ```
 
 ## The values a definition takes
@@ -483,12 +485,13 @@ else (in a `<p>` or a `<graph>`, or in a `<setup>` inside one of them) it change
 warning (DIAGNOSTICS-2.1).
 
 ```yaml case
-name: a definition styles its division, before or after it, and the divisions in it; not outside
+name: a definition styles its division, before or after it, and the divisions in it, which may change it again; not outside
 doenetML: |
     <setup><styleDefinition styleNumber="2" markerColor="green"/></setup>
     <section name="s1">
       <graph><point name="A" styleNumber="2">(1,2)</point></graph>
       <subsection name="t"><graph><point name="B" styleNumber="2">(1,2)</point></graph></subsection>
+      <subsection name="u"><styleDefinition styleNumber="2" markerSize="7"/><graph><point name="E" styleNumber="2">(1,2)</point></graph></subsection>
       <styleDefinition styleNumber="2" markerSize="9"/>
     </section>
     <section name="s2"><graph><point name="C" styleNumber="2">(1,2)</point></graph></section>
@@ -497,6 +500,7 @@ expect:
     renders:
         s1.A: { style: { markerColor: green, markerSize: 9 } }
         s1.t.B: { style: { markerColor: green, markerSize: 9 } }
+        s1.u.E: { style: { markerColor: green, markerSize: 7 } }
         s2.C: { style: { markerColor: green, markerSize: 5 } }
         D: { style: { markerColor: green, markerSize: 5 } }
 ```
@@ -628,3 +632,5 @@ expectedFailures:
 
 - What a style's text color draws outside a graph, and a style's descriptions and color words, are
   for a later spec.
+- Which diagnostic a value from a reference that a definition can't take gives, and what the style
+  draws then (styleDefinition.reference): no case yet.
