@@ -133,6 +133,84 @@ export function videoEvent(action: {
     }
 }
 
+/** The renderer actions that enter an input's value, which the current
+ * core records as `answered` (what was typed) or `selected` (what was
+ * chosen), each with the prop the value is read from and, for a choice,
+ * the prop its text is. */
+export const INPUT_ENTRIES: Record<
+    string,
+    { verb: "answered" | "selected"; prop: string; textProp?: string }
+> = {
+    "mathInput.updateValue": { verb: "answered", prop: "value" },
+    "textInput.updateValue": { verb: "answered", prop: "value" },
+    "codeEditor.updateValue": { verb: "answered", prop: "value" },
+    "booleanInput.updateBoolean": { verb: "selected", prop: "value" },
+    "choiceInput.updateSelectedIndices": {
+        verb: "selected",
+        prop: "selectedIndices",
+        textProp: "selectedValues",
+    },
+};
+
+/**
+ * The `answered` or `selected` event of an input whose value an entry
+ * changed (`INPUT_ENTRIES`), in the current core's shape
+ * (`buildInputResponseEvent`): the input, the value it now holds and its
+ * text, and the answer it is in, if any. Nothing when the value is as it
+ * was: the current core records only a change.
+ */
+export function inputEvent(
+    bridge: CellsBridge,
+    action: { component: string; actionName: string; componentIdx: number },
+    before: unknown,
+    after: { value: unknown; text?: unknown },
+): EventBody | null {
+    const entry = INPUT_ENTRIES[`${action.component}.${action.actionName}`];
+    if (!entry || JSON.stringify(after.value) === JSON.stringify(before)) {
+        return null;
+    }
+    const text =
+        after.text !== undefined
+            ? after.text
+            : Array.isArray(after.value)
+              ? after.value.map(String)
+              : String(after.value);
+    const event: EventBody = {
+        verb: entry.verb,
+        object: {
+            componentIdx: action.componentIdx,
+            componentType: action.component,
+        },
+        result: { response: after.value, responseText: text },
+    };
+    // The answer it is in, as the current core names it (its element).
+    const { table } = bridge;
+    let at = bridge._componentById.get(action.componentIdx);
+    while (at !== undefined && at !== null) {
+        const parent = table.parent(at);
+        if (parent === null) break;
+        if (table.componentType(parent) === "answer") {
+            const id = bridge._idByComponent.get(parent);
+            if (id !== undefined) event.context = { answerAncestor: id };
+            break;
+        }
+        at = parent;
+    }
+    return event;
+}
+
+/** The `experienced` event of a document shown, in the current core's
+ * shape (`onDocumentFirstVisible`): the document, by its element. */
+export function experiencedEvent(bridge: CellsBridge): EventBody | null {
+    const id = bridge._idByComponent.get(bridge.table.root());
+    if (id === undefined) return null;
+    return {
+        verb: "experienced",
+        object: { componentIdx: id, componentType: "document" },
+        result: {},
+    };
+}
+
 /** The event the current core records for a renderer action, if any: a
  * point's `interacted`, a video's played, watched, paused, skipped or
  * completed. */

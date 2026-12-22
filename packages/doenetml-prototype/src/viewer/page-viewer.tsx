@@ -9,6 +9,7 @@ import {
 } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
 import { listenForFlushState, type HostSettings } from "../host";
+import { selfSelector as coreSelector } from "../state/redux-slices/core/slice";
 
 export function PageViewer({
     source,
@@ -78,6 +79,31 @@ export function PageViewer({
         // serialized values (`flagsKey`, `attemptKey`).
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [source, flagsKey, attemptKey]);
+
+    // A document the core could not load: its message, in place of the
+    // document, as `DoenetViewer`'s failure pane, rather than a blank page.
+    const loadError = useAppSelector(coreSelector).loadError;
+    if (loadError != null) {
+        return (
+            <div
+                className="doenet-load-failed"
+                role="alert"
+                style={{
+                    backgroundColor: "var(--lightRed)",
+                    color: "var(--canvasText)",
+                    borderWidth: 3,
+                    borderStyle: "solid",
+                    borderColor: "var(--mainRed)",
+                    fontSize: "1.3em",
+                    marginInlineStart: "20px",
+                    marginTop: "20px",
+                    padding: "0.5em",
+                }}
+            >
+                {loadError}
+            </div>
+        );
+    }
 
     // The document is rendered whatever the parser found in its source:
     // the cells core shows a syntax error as a box where it is, beside the

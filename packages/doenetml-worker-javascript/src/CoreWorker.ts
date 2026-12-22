@@ -63,7 +63,7 @@ export type ReportScoreAndStateCallback = (data: {
     pending?: boolean;
 }) => void;
 export type RequestAnimationFrame = (args: {
-    action: { actionName: string; componentIdx?: string };
+    action: { actionName: string; componentIdx?: number };
     actionArgs: Record<string, any>;
     delay?: number;
     animationId: string;

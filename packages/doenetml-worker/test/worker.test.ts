@@ -349,10 +349,12 @@ describe("score reports", () => {
         await worker.submitAllAnswers();
         const { answerCredits } = reports[reports.length - 1];
         expect(answerCredits.slice(0, 2)).toEqual([0, 0]);
-        const submitted = events.map((e) => ({
-            object: JSON.parse(e.object),
-            result: JSON.parse(e.result),
-        }));
+        const submitted = events
+            .filter((e) => e.verb === "submitted")
+            .map((e) => ({
+                object: JSON.parse(e.object),
+                result: JSON.parse(e.result),
+            }));
         const numbers = submitted.map((e) => [
             e.object.rootName,
             e.object.answerNumber,
@@ -945,6 +947,8 @@ describe("events for a host", () => {
             attemptNumber: 1,
         });
         const root = await worker.returnDast();
+        // What the load records (`experienced`) has its own test.
+        events.length = 0;
         const id = (name: string) =>
             (root.elements as any[]).find((e) => e?.name === name).data.id;
         const parsed = () =>
@@ -1056,6 +1060,61 @@ describe("events for a host", () => {
                 `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer>`,
             ),
         ).toEqual(["s.m"]);
+    });
+
+    it("records an input's entry as the JavaScript core does: answered or selected, only on a change, with its answer", async () => {
+        const { worker, id, parsed } = await recording(
+            `<answer name="a"><mathInput name="mi"/><award>x+1</award></answer><booleanInput name="b"/><p>one</p>`,
+        );
+        const enter = (component: string, actionName: string, args: object) =>
+            worker.dispatchAction({
+                component,
+                actionName,
+                componentIdx: id(component),
+                args,
+            });
+        await enter("mathInput", "updateValue", { text: "x+1" });
+        // The same value again changes nothing, and records nothing.
+        await enter("mathInput", "updateValue", { text: "x+1" });
+        await enter("booleanInput", "updateBoolean", { boolean: true });
+        const recorded = parsed().filter(
+            (e) => e.verb === "answered" || e.verb === "selected",
+        );
+        expect(recorded).toHaveLength(2);
+        expect(recorded[0]).toMatchObject({
+            verb: "answered",
+            object: {
+                componentIdx: id("mathInput"),
+                componentType: "mathInput",
+            },
+            result: { response: "x + 1", responseText: "x + 1" },
+            context: { answerAncestor: id("answer") },
+        });
+        expect(recorded[1]).toMatchObject({
+            verb: "selected",
+            object: {
+                componentIdx: id("booleanInput"),
+                componentType: "booleanInput",
+            },
+            result: { response: true, responseText: "true" },
+            context: {},
+        });
+    });
+
+    it("records the document experienced when it is loaded", async () => {
+        const worker = await start(`<p>one</p>`);
+        const events: CellsEvent[] = [];
+        worker.setEventSender((e) => events.push(e));
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const document = (root.elements as any[]).find(
+            (e) => e?.name === "document",
+        );
+        expect(events.map((e) => e.verb)).toEqual(["experienced"]);
+        expect(JSON.parse(events[0].object)).toEqual({
+            componentIdx: document.data.id,
+            componentType: "document",
+        });
     });
 
     it("records a drag as the JavaScript core does", async () => {
@@ -1201,6 +1260,8 @@ describe("a solution that needs the host's permission", () => {
             flags: { ...FLAGS, solutionDisplayMode: "buttonRequirePermission" },
         });
         const root = await worker.returnDast();
+        // What the load records (`experienced`) has its own test.
+        events.length = 0;
         const solution = (root.elements as any[]).find(
             (e) => e?.name === "solution",
         );
