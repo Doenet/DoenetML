@@ -102,11 +102,8 @@ expectedFailures:
         ref: "#4123"
         reason: "marker is ignored, and level is refused with an error: every list is numbered 1."
         fails:
-            - "after the load: shows"
             - "after the load: renders d: marker"
             - "after the load: renders l2: marker"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<ol level=\"2\"><li name=\"l2\">x</li></ol>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<ol level=\"6\"><li name=\"l6\">x</li></ol>"'
 ```
 
 ```yaml case

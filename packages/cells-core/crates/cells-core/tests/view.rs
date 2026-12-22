@@ -1309,3 +1309,69 @@ fn values_in_text_send_their_text_colors() {
         );
     }
 }
+
+#[test]
+fn a_label_that_labels_nothing_shows_its_text_where_it_is_written() {
+    let text_at_top = |source: &str| {
+        let doc = load(source).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let mut text = String::new();
+        for c in &root.children {
+            match c {
+                FlatDastContent::Text(t) => text.push_str(t),
+                FlatDastContent::Element(e) => text.push_str(&text_of(&root, e.id)),
+            }
+        }
+        text
+    };
+    assert!(text_at_top("<label>My label text</label>").contains("My label text"));
+    assert!(text_at_top("<p><label>In a <em>p</em></label></p>").contains("In a p"));
+    // An input reads its label: it is not drawn again where it is written.
+    assert!(!text_at_top("<p><mathInput><label>Mine</label></mathInput></p>").contains("Mine"));
+}
+
+#[test]
+fn an_inputs_and_an_answers_own_label_is_sent_as_an_element_with_its_markup() {
+    let doc = load(
+        r#"<p><mathInput name="mi"><label>Enter <em>y</em>:</label></mathInput></p>
+<p><answer name="a"><label>Say <m>x</m></label>x</answer></p>
+<p><mathInput name="plain" label="plain" /></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, text) in [("mi", "Enter y:"), ("a", "Say ")] {
+        let p = props(element(&root, &v, &doc, name));
+        let id = p["labelElementId"].as_u64().expect("a label element") as u32;
+        let FlatDastElement::Element { name: tag, .. } = &root.elements[&id] else {
+            panic!("not an element");
+        };
+        assert_eq!(tag, "label");
+        assert!(
+            text_of(&root, id).starts_with(text),
+            "{name}: {}",
+            text_of(&root, id)
+        );
+        // It is no element's child: nothing draws it twice.
+        assert!(!shown(&root).iter().any(|n| n == "label"));
+    }
+    assert_eq!(
+        props(element(&root, &v, &doc, "a"))["label"],
+        Value::from("Say \\(x\\)")
+    );
+    assert!(!props(element(&root, &v, &doc, "plain")).contains_key("labelElementId"));
+}
+
+#[test]
+fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
+    let doc = load(
+        r#"<tabular><row><cell name="p" prefill="hi" /><cell name="e" /><cell name="c" prefill="no">own</cell></row></tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "p"))["text"],
+        Value::from("hi")
+    );
+    assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
+    assert!(!props(element(&root, &v, &doc, "c")).contains_key("text"));
+}

@@ -273,11 +273,9 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                                     htmlId,
                                     `_choice${choice.displayIdx + 1}_input`,
                                 )}
-                                name={
-                                    inputType === "radio"
-                                        ? `choice-input-${componentId}`
-                                        : undefined
-                                }
+                                // The input's own id names its group, as
+                                // `DoenetViewer`'s (a checkbox's too).
+                                name={htmlId ?? `choice-input-${componentId}`}
                                 value={choice.displayIdx + 1}
                                 checked={choice.isSelected}
                                 disabled={choice.isDisabled}
