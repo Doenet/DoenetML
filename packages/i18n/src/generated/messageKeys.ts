@@ -901,9 +901,6 @@ export type MessageKey =
     | "editor-pretty-print"
     | "editor-as-doenetml"
     | "editor-as-xml"
-    | "editor-refresh"
-    | "editor-refresh-title"
-    | "editor-refresh-unchanged"
     | "editor-version"
     | "editor-errors-heading"
     | "editor-diagnostics"
@@ -1862,9 +1859,6 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "editor-pretty-print",
     "editor-as-doenetml",
     "editor-as-xml",
-    "editor-refresh",
-    "editor-refresh-title",
-    "editor-refresh-unchanged",
     "editor-version",
     "editor-errors-heading",
     "editor-diagnostics",

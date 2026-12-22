@@ -70,24 +70,19 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the prototype's matrix input is no table in an `<id>-container`, as DoenetViewer's is",
-        "without description",
-        () => {
-            loadPrototype(`
+    it("without description", () => {
+        loadPrototype(`
     <matrixInput name="mi">
         <shortDescription>Enter something</shortDescription>
     </matrixInput>
 
     `);
 
-            cy.get("#mi").should("be.visible");
-            cy.get("#mi [data-test='Description Button']").should("not.exist");
-            cy.get("#mi [data-test='Description']").should("not.exist");
-            cy.get("#mi table").should("not.have.attr", "aria-details");
-        },
-    );
+        cy.get("#mi").should("be.visible");
+        cy.get("#mi [data-test='Description Button']").should("not.exist");
+        cy.get("#mi [data-test='Description']").should("not.exist");
+        cy.get("#mi table").should("not.have.attr", "aria-details");
+    });
 
     knownFailure(
         "#2927",
