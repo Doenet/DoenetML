@@ -1141,8 +1141,35 @@ expectedFailures:
 
 ```yaml case
 name: a count not near a whole number is rounded down
-doenetML: <p><sequence from="1" to="1.25" step="0.1"/></p><p><sequence from="1000" to="1000.25" step="0.1"/></p><p><sequence from="1" to="3.999999"/></p>
-expect: { shows: "1, 1.1, 1.2 1000, 1000.1, 1000.2 1, 2, 3" }
+doenetML: |
+    <p><sequence from="1" to="1.25" step="0.1"/></p><p><sequence from="1000" to="1000.25" step="0.1"/></p><p><sequence from="1" to="3.999999"/></p>
+    <p><sequence from="0" to="0.9999999999" step="1"/></p><p><sequence name="k" to="2.9999999999"/></p>
+expect:
+    shows: "1, 1.1, 1.2 1000, 1000.1, 1000.2 1, 2, 3 0 2, 3"
+    references:
+        - { ref: "$k[1]", value: 1.9999999999 }
+        - { ref: "$k[2]", value: 2.9999999999 }
+```
+
+```yaml case
+name: with large parameters, a count is rounded up only within their floating point, and ends at to
+doenetML: |
+    <p><sequence from="1" to="2000000000" step="1000000000"/></p>
+    <sequence name="h" from="1" to="1000000000" step="1000000" hide/>
+    <sequence name="f" to="1000+0.3" step="0.1" hide/>
+    <p><number>$h[1000]</number> |$h[1001]| <number>10^14($f[9994]-1000.3)</number> |$f[9995]|</p>
+expect:
+    shows: "1, 1000000001 999000001 |＿| 0 |＿|"
+    references:
+        - { ref: $h.numItems, value: 1000 }
+        - { ref: $f.numItems, value: 9994 }
+        - { ref: "$f[1]", value: 1 }
+expectedFailures:
+    cells:
+        ref: "#4348"
+        reason: "a sequence of a few hundred values or more stops the core"
+        fails:
+            - "does not load: RuntimeError: unreachable"
 ```
 
 ```yaml case
@@ -1154,8 +1181,10 @@ doenetML: |
     <sequence name="d" type="math" to="1.4" step="0.1"/>
     <sequence name="e" from="0" to="0.3" step="0.1"/>
     <p><number>10^17($a[4]-0.5)</number> <number>10^17($c[5]-1.4)</number> <number>10^17($e[4]-0.3)</number></p>
+    <p><sequence name="g" from="1000.3" to="1000" step="-0.1"/></p>
+    <p><number>10^14($g[4]-1000)</number></p>
 expect:
-    shows: "0.2, 0.3, 0.4, 0.5 0.2, 0.3, 0.4, 0.5 1, 1.1, 1.2, 1.3, 1.4 1, 1.1, 1.2, 1.3, 1.4 0, 0.1, 0.2, 0.3 0 0 0"
+    shows: "0.2, 0.3, 0.4, 0.5 0.2, 0.3, 0.4, 0.5 1, 1.1, 1.2, 1.3, 1.4 1, 1.1, 1.2, 1.3, 1.4 0, 0.1, 0.2, 0.3 0 0 0 1000.3, 1000.2, 1000.1, 1000 0"
     references:
         - { ref: "$a[4]", value: 0.5 }
         - { ref: "$b[4]", value: 0.5 }
