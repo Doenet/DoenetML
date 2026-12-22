@@ -111,6 +111,46 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: an extend of a math holding maths and references shows the same
+principle: REFERENCES-1.2
+doenetML: <setup><math name="z">z</math></setup><p><math name="a" simplify><math name="x">x</math> + $x + $z</math>|<math extend="$a"/></p>
+expect: { shows: "2 x + z|2 x + z" }
+```
+
+```yaml case
+name: a point of one coordinate in a math is a number
+principle: VALUES-1.1
+doenetML: <setup><point name="P">3</point></setup><p><math simplify>2 + $P</math></p>
+expect: { shows: "5" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point of one coordinate is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">3</point>"'
+```
+
+```yaml case
+name: a number in a numerator is kept as written, its sign in front
+principle: math.latex-text
+doenetML: <setup><number name="a">-3</number></setup><p><math name="f">$a/4</math>|<math>-3/4</math>|<math name="g">(-3)/4</math></p>
+expect:
+    shows: '-\frac{3}{4}|-\frac{3}{4}|-\frac{3}{4}'
+    references:
+        - { ref: $f.text, value: "-3/4" }
+        - { ref: $g.text, value: "-3/4" }
+expectedFailures:
+    cells:
+        ref: "#4318, #2987"
+        reason: "a fraction with a reference to a number is evaluated, and a math has no text property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $f.text is"
+            - "after the load: $g.text is"
+```
+
 ### math.notation: text notation
 
 **Statement.** In text notation (`format="text"`, the default): `+`, `-`, `*` and `/`; `^` for a
@@ -187,6 +227,29 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">2+<math>pi x</math></math>"'
 ```
 
+```yaml case
+name: the format property is how the content is read
+principle: PROPERTIES-2.1
+doenetML: <math name="m" format="LaTeX">x</math><math name="n">y</math>
+expect:
+    references:
+        - { ref: $m.format, value: latex }
+        - { ref: $n.format, value: text }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no format property"
+        fails:
+            - "after the load: $m.format is"
+            - "after the load: $n.format is"
+```
+
+```yaml case
+name: an integral with limits in LaTeX
+doenetML: <math format="latex">\int_a^b f(x) dx</math>
+expect: { shows: '\int_{a}^{b} f(x) dx' }
+```
+
 ### math.split-symbols: a word is the product of its letters, unless `splitSymbols="false"`
 
 **Statement.** In text notation, a word of letters is the product of its letters (`xyz` is
@@ -216,6 +279,13 @@ expectedFailures:
         reason: "LaTeX is split whatever splitSymbols says: x^{2} y"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a word with a digit is a base or a subscript, and a number subscript stops before a letter
+doenetML: <p><math>x2_2x</math>|<math>2x_x2</math>|<math splitSymbols="false">x2_2x</math>|<math splitSymbols="false">2x_x2</math></p>
+expect:
+    shows: '\operatorname{x2}_{2} x|2 x_{\operatorname{x2}}|\operatorname{x2}_{2} x|2 x_{\operatorname{x2}}'
 ```
 
 ### math.function-symbols: which letters are functions
@@ -277,6 +347,20 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<math extend=\"$g\" referencesAreFunctionSymbols'
 ```
 
+```yaml case
+name: a reference not listed in referencesAreFunctionSymbols is not a function
+doenetML: <setup><math name="f">h</math><math name="x">t</math></setup><p><math referencesAreFunctionSymbols="$f">$f($x)</math>|<math referencesAreFunctionSymbols="$f">$x($f)</math></p>
+expect: { shows: "h(t)|t h" }
+expectedFailures:
+    cells:
+        ref: "#2986"
+        reason: "referencesAreFunctionSymbols is an unsupported attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<math referencesAreFunctionSymbols=\"$f\">$f($x)</math>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<math referencesAreFunctionSymbols=\"$f\">$x($f)</math>"'
+```
+
 ### math.scientific-notation: `parseScientificNotation` reads `2E3` as 2000
 
 **Statement.** In the content, `E` is a letter: `2E3` is `2` times the symbol `E3`. With
@@ -291,6 +375,33 @@ doenetML: |
     <p><math simplify>2E3+3E2</math>|<math parseScientificNotation>2E3</math>|<math parseScientificNotation>x+2E3</math>|<math parseScientificNotation>2.5E3</math>|<math parseScientificNotation>2E-3</math>|<math parseScientificNotation displaySmallAsZero="false">1E-15</math></p>
 expect:
     shows: '3 \operatorname{E2} + 2 \operatorname{E3}|2000|x + 2000|2500|0.002|1 10^{-15}'
+```
+
+```yaml case
+name: in LaTeX, and with a plus sign, E is a letter unless parseScientificNotation
+doenetML: |
+    <p><math>2E+3</math>|<math parseScientificNotation>2E+3</math>|<math format="latex">2E3</math>|<math format="latex">2E+3</math>|<math format="latex" parseScientificNotation>2E3</math>|<math format="latex" parseScientificNotation>2E+3</math></p>
+expect: { shows: '2 E + 3|2000|2 \operatorname{E3}|2 E + 3|2000|2000' }
+expectedFailures:
+    cells:
+        ref: "#4319"
+        reason: "2E3 in LaTeX is split into E 3"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an inner math's parseScientificNotation is its own
+principle: INHERITANCE-1.8
+doenetML: <p><math simplify><math parseScientificNotation>2E3</math>+3E2</math>|<math simplify parseScientificNotation><math parseScientificNotation="false">2E3</math>+3E2</math></p>
+expect: { shows: '3 \operatorname{E2} + 2000|2 \operatorname{E3} + 300' }
+expectedFailures:
+    cells:
+        ref: "#3473"
+        reason: "a math read with parseScientificNotation can't hold a math"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation>'
 ```
 
 ## Simplifying
@@ -390,6 +501,72 @@ expect:
     shows: '( a, b ) \langle p, q \rangle \begin{bmatrix} a & b \ c & d \end{bmatrix} \begin{bmatrix} e \ f \end{bmatrix} ( a, b ) + ( a, b )|( 2 a, 2 b )|( a - p, b - q )|( a m, b m )|\langle m p, m q \rangle|\begin{bmatrix} 2 a & 2 b \ 2 c & 2 d \end{bmatrix}|\begin{bmatrix} 0 & 0 \ 0 & 0 \end{bmatrix}|\begin{bmatrix} 3 a & 3 b \ 3 c & 3 d \end{bmatrix}|( a, b ) + \begin{bmatrix} e \ f \end{bmatrix}|\begin{bmatrix} e \ f \end{bmatrix} + \begin{bmatrix} a & b \ c & d \end{bmatrix}'
 ```
 
+```yaml case
+name: vectors, and tuples with createVectors, add, subtract and scale entry by entry, the number on either side
+doenetML: |
+    <setup><math name="t">(a,b)</math><math name="w" createVectors>(c,d)</math><math name="v">⟨p,q⟩</math></setup>
+    <p><math simplify>$v+$v</math>|<math simplify>$w+$w</math>|<math simplify>$w-$v</math>|<math simplify>m$w</math>|<math simplify>$t m</math>|<math simplify>$v m</math>|<math simplify>m$t+$v*n</math></p>
+expect:
+    shows: '\langle 2 p, 2 q \rangle|(2 c, 2 d)|(c - p, d - q)|(c m, d m)|(a m, b m)|\langle m p, m q \rangle|(a m + n p, b m + n q)'
+```
+
+```yaml case
+name: an interval stays as it is beside a vector, and times a symbol
+doenetML: |
+    <setup><math name="w" createVectors>(c,d)</math><math name="v">⟨p,q⟩</math><math name="i" createIntervals>(e,f)</math></setup>
+    <p><math simplify>$i m</math>|<math expand>m$i</math>|<math simplify>$w+$i</math>|<math simplify>$v+$i</math></p>
+expect: { shows: 'm (e, f)|m (e, f)|(c, d) + (e, f)|\langle p, q \rangle + (e, f)' }
+expectedFailures:
+    cells:
+        ref: "#3483"
+        reason: "an interval is added and scaled entry by entry"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: two matrices of a size add, subtract and scale entry by entry, wherever they are in a sum; other sizes stay a sum
+doenetML: |
+    <setup>
+        <math name="M" format="latex">\begin{bmatrix}a & b\\c & d\end{bmatrix}</math>
+        <math name="B" format="latex">\begin{bmatrix}n & o\\p & q\end{bmatrix}</math>
+        <math name="col" format="latex">\begin{bmatrix}e\\f\end{bmatrix}</math>
+        <math name="row" format="latex">\begin{bmatrix}g & h\end{bmatrix}</math>
+    </setup>
+    <p><math simplify>$M+$B</math>|<math simplify>$M-$B</math>|<math simplify>$row+$row</math>|<math simplify>$row+(i,j)</math>|<math simplify>$M+$row</math>|<math simplify>$col+$row</math></p>
+    <p><math simplify>$M+$col+$row+$row+$col+$M</math>|<math simplify>$M m</math>|<math simplify>m$row</math>|<math simplify>$M+m$B</math></p>
+expect:
+    shows: '\begin{bmatrix} a + n & b + o \ c + p & d + q \end{bmatrix}|\begin{bmatrix} a - n & b - o \ c - p & d - q \end{bmatrix}|\begin{bmatrix} 2 g & 2 h \end{bmatrix}|(i, j) + \begin{bmatrix} g & h \end{bmatrix}|\begin{bmatrix} g & h \end{bmatrix} + \begin{bmatrix} a & b \ c & d \end{bmatrix}|\begin{bmatrix} g & h \end{bmatrix} + \begin{bmatrix} e \ f \end{bmatrix} \begin{bmatrix} 2 g & 2 h \end{bmatrix} + \begin{bmatrix} 2 e \ 2 f \end{bmatrix} + \begin{bmatrix} 2 a & 2 b \ 2 c & 2 d \end{bmatrix}|\begin{bmatrix} a m & b m \ c m & d m \end{bmatrix}|\begin{bmatrix} g m & h m \end{bmatrix}|\begin{bmatrix} m n + a & m o + b \ m p + c & m q + d \end{bmatrix}'
+```
+
+```yaml case
+name: complex numbers simplify and expand
+principle: math.expand
+doenetML: <p><math simplify>i^4</math>|<math simplify>aibici</math>|<math expand>(a+bi)(c+di)</math>|<math expand>(a+bi)(a-bi)</math></p>
+expect: { shows: "1|-a b c i|a d i + b c i + a c - b d|a^{2} + b^{2}" }
+```
+
+```yaml case
+name: the signs of a zero denominator written as a product, and -0 kept in a denominator and as a term
+doenetML: |
+    <p><math simplify>1/((-1)(-0))</math>|<math simplify>-1/((-1)(-0))</math>|<math simplify>-1/((0)(-1))</math>|<math simplify>1/((-1)(0))</math></p>
+    <p><math>-6/-0</math>|<math>4 - <math>-0</math></math>|<math>0 + -0</math></p>
+expect: { shows: '\infty|-\infty|\infty|-\infty -\frac{6}{-0}|4 - -0|0 - 0' }
+expectedFailures:
+    cells:
+        ref: "#4319"
+        reason: "a -0 math inside a math is dropped"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a fraction simplified equals the one written
+principle: boolean.symbolic-equality
+doenetML: <setup><math name="m1">-((q t)/(3 s))</math></setup><p><math name="m2" simplify extend="$m1"/> <boolean symbolicEquality>$m1 = $m2</boolean></p>
+expect: { shows: '-\frac{q t}{3 s} true' }
+```
+
 ### math.expand: `expand` multiplies out
 
 **Statement.** `expand` multiplies out products and powers of sums, and simplifies the result as
@@ -413,6 +590,30 @@ doenetML: |
     <p><math>$M$t</math>|<math expand>$M$t</math>|<math expand>$M^2</math>|<math expand>$t$M</math>|<math expand>$M$v</math>|<math expand>$v$M</math></p>
 expect:
     shows: '\begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f ) \langle e, f \rangle \begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f )|( a e + b f, c e + d f )|\begin{bmatrix} a^{2} + b c & a b + b d \ a c + c d & b c + d^{2} \end{bmatrix}|( a e + c f, b e + d f )|\langle a e + b f, c e + d f \rangle|\langle a e + c f, b e + d f \rangle'
+```
+
+```yaml case
+name: expand multiplies a number into a tuple, a vector or a matrix
+doenetML: |
+    <setup><math name="t">(a,b)</math><math name="v">⟨p,q⟩</math><math name="M" format="latex">\begin{bmatrix}a & b\\c & d\end{bmatrix}</math></setup>
+    <p><math expand>m$t</math>|<math expand>m$v</math>|<math expand>m$t+$v*n</math>|<math expand>m$M</math></p>
+expect:
+    shows: '(a m, b m)|\langle m p, m q \rangle|(a m + n p, b m + n q)|\begin{bmatrix} a m & b m \ c m & d m \end{bmatrix}'
+```
+
+```yaml case
+name: expand multiplies different matrices, rows, columns and a vector in the order written
+doenetML: |
+    <setup>
+        <math name="M" format="latex">\begin{bmatrix}a & b\\c & d\end{bmatrix}</math>
+        <math name="B" format="latex">\begin{bmatrix}e & f\\g & h\end{bmatrix}</math>
+        <math name="col" format="latex">\begin{bmatrix}i\\j\end{bmatrix}</math>
+        <math name="row" format="latex">\begin{bmatrix}m & n\end{bmatrix}</math>
+        <math name="w" createVectors>(g,h)</math>
+    </setup>
+    <p><math expand>$M$B</math>|<math expand>$B$M</math>|<math expand>$col$row</math>|<math expand>$M$col$row</math>|<math expand>$M$w</math>|<math expand>$w$M</math></p>
+expect:
+    shows: '\begin{bmatrix} a e + b g & a f + b h \ c e + d g & c f + d h \end{bmatrix}|\begin{bmatrix} a e + c f & b e + d f \ a g + c h & b g + d h \end{bmatrix}|\begin{bmatrix} i m & i n \ j m & j n \end{bmatrix}|\begin{bmatrix} a i m + b j m & a i n + b j n \ c i m + d j m & c i n + d j n \end{bmatrix}|(a g + b h, c g + d h)|(a g + c h, b g + d h)'
 ```
 
 ### math.assumptions: what a full simplify may assume
@@ -547,6 +748,20 @@ expectedFailures:
             - 'after the load: no warning at "displayDecimals=\"$e\""'
 ```
 
+```yaml case
+name: displayDigits of 0, and a displayDecimals that isn't a number, beside a setting that is
+doenetML: |
+    <setup><math name="n">35203423.02352343201</math></setup>
+    <mathInput name="d" prefill="1"/><mathInput name="e" prefill="y"/>
+    <p name="p"><math extend="$n" displayDigits="$d" displayDecimals="$e"/></p>
+expect: { showsOf: [{ name: p, shows: "40000000" }] }
+steps:
+    - { do: typeMath, name: e, value: "-8", expect: { showsOf: [{ name: p, shows: "40000000" }] } }
+    - { do: typeMath, name: d, value: "0", expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: typeMath, name: e, value: "-6", expect: { showsOf: [{ name: p, shows: "35000000" }] } }
+    - { do: typeMath, name: d, value: "12", expect: { showsOf: [{ name: p, shows: "35203423.0235" }] } }
+```
+
 ### math.pad-zeros: `padZeros` writes the zeros rounding leaves off
 
 **Statement.** With `padZeros`, a number is written with trailing zeros up to the digits or
@@ -559,6 +774,12 @@ doenetML: |
     <p><math displayDigits="5" padZeros>62.1</math>|<math displayDigits="5" padZeros>162.1*10^(-3)</math>|<math displayDigits="5" padZeros>1.3 x + 4pi</math>|<math displayDecimals="5" padZeros>62.1</math>|<math displayDecimals="5" padZeros>1.3 x + 4pi</math>|<math displayDigits="5">62.1</math>|<math padZeros>62.1</math></p>
 expect:
     shows: '62.100|162.10 10^{-3}|1.3000 x + 4.0000 \pi|62.10000|1.30000 x + 4.00000 \pi|62.1|62.10'
+```
+
+```yaml case
+name: padZeros pads to the setting that keeps more digits
+doenetML: <p><math displayDigits="5" displayDecimals="1" padZeros>62.1</math>|<math displayDigits="5" displayDecimals="1" padZeros>1.3x+4pi</math></p>
+expect: { shows: '62.100|1.3000 x + 4.0000 \pi' }
 ```
 
 ### math.small-as-zero: a number smaller than `displaySmallAsZero` is shown as 0
@@ -577,6 +798,23 @@ expect:
     shows: '2 x + 1 10^{-15} y|2 x + 0 y|2 x + 1 10^{-13} y|2 x + 0 y|2 x + 1 10^{-13} y|2 x + 0 y 0 1'
 ```
 
+```yaml case
+name: the displaySmallAsZero property is the size, 0 for false and 10^(-14) for true
+principle: PROPERTIES-2.1
+doenetML: <math name="a" displaySmallAsZero="false">x</math><math name="b">x</math><math name="c" displaySmallAsZero="1E-12">x</math>
+expect:
+    references:
+        - { ref: $a.displaySmallAsZero, value: 0 }
+        - { ref: $b.displaySmallAsZero, value: 1.0e-14 }
+        - { ref: $c.displaySmallAsZero, value: 1.0e-12 }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "the property is NaN when displaySmallAsZero isn't written"
+        fails:
+            - "after the load: $b.displaySmallAsZero is"
+```
+
 ### math.scientific-display: very large and very small numbers are shown in scientific notation
 
 **Statement.** A number of size `10^{21}` or more, or less than `10^{-6}`, is shown in scientific
@@ -590,6 +828,13 @@ doenetML: |
     <p><math>0.000000000007 x^2</math>|<math avoidScientificNotation>0.000000000007 x^2</math>|<math>2000000000000000000000 x^2</math>|<math avoidScientificNotation>2000000000000000000000 x^2</math></p>
 expect:
     shows: '0.000001 x|1 10^{-7} x|100000000000000000000 x|1 10^{21} x 7 10^{-12} x^{2}|0.000000000007 x^{2}|2 10^{21} x^{2}|2000000000000000000000 x^{2}'
+```
+
+```yaml case
+name: avoidScientificNotation is turned off on an extend
+principle: REFERENCES-1.5
+doenetML: <setup><math name="m" avoidScientificNotation>0.000000000007 x^2</math></setup><p><math extend="$m"/>|<math extend="$m" avoidScientificNotation="false"/></p>
+expect: { shows: "0.000000000007 x^{2}|7 10^{-12} x^{2}" }
 ```
 
 ### math.display-blanks: a missing part of the expression is shown as `＿`
@@ -759,9 +1004,10 @@ expectedFailures:
 ```yaml case
 principle: DIAGNOSTICS-2.8
 name: a renderMode that isn't a mode is an error at the attribute
-doenetML: <p><math renderMode="bananas">x</math></p>
+doenetML: <p><math name="m" renderMode="bananas">x</math></p>
 expect:
     shows: x ⟦⟧
+    references: [{ ref: $m.renderMode, value: inline }]
     diagnostics:
         - { level: error, marks: renderMode="bananas" }
 expectedFailures:
@@ -776,6 +1022,7 @@ expectedFailures:
         ref: "#2986"
         reason: "renderMode is an unsupported attribute: the error is at the whole tag"
         fails:
+            - "after the load: $m.renderMode is"
             - 'after the load: no error at "renderMode=\"bananas\""'
             - "after the load: unexpected error cells-unsupported-attribute at"
 ```
@@ -851,6 +1098,26 @@ expectedFailures:
             - "after step 1 (click): unexpected warning doenet-w0223 at"
 ```
 
+```yaml case
+name: the text of an expression with padded numbers, a power of ten and pi, and superscripts of several digits and signs
+doenetML: |
+    <math name="q" displayDigits="5" padZeros>162.1*10^(-3)</math><math name="s" displayDigits="5" padZeros>1.3 x + 4pi</math>
+    <math name="m">2x^1y^23+z^456-a^(7+8-90)</math>
+expect:
+    references:
+        - { ref: $q.text, value: "162.10 * 10⁻³" }
+        - { ref: $s.text, value: "1.3000 x + 4.0000 π" }
+        - { ref: $m.text, value: "2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰" }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no text property"
+        fails:
+            - "after the load: $q.text is"
+            - "after the load: $s.text is"
+            - "after the load: $m.text is"
+```
+
 ### math.number: `number`, `isNumber` and `isNumeric`
 
 **Statement.** `$m.number` is the math's value as a number: `7` for `3+4`, a complex number when
@@ -891,6 +1158,47 @@ expectedFailures:
             - "after the load: $s.isNumeric is"
             - 'after the load: unexpected error cells-unknown-prop at "$s.number"'
             - 'after the load: unexpected error cells-unknown-prop at "$c.number"'
+```
+
+```yaml case
+name: the number of an empty math follows what is entered in it, and is kept on reload
+principle: SAVING-2.1
+doenetML: <math name="m"/><mathInput name="i" bindValueTo="$m"/><p name="p"><number>$m.number</number></p>
+expect: { showsOf: [{ name: p, shows: "NaN" }] }
+steps:
+    - { do: typeMath, name: i, value: "5x", expect: { shows: "5 x [5 x] NaN" } }
+    - { do: reload, expect: { shows: "5 x [5 x] NaN" } }
+    - { do: typeMath, name: i, value: "5", expect: { shows: "5 [5] 5" } }
+    - { do: reload, expect: { shows: "5 [5] 5" } }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no number property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.number"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m.number"'
+            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$m.number"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m.number"'
+            - "after step 4 (reload): shows"
+            - 'after step 4 (reload): unexpected error cells-unknown-prop at "$m.number"'
+```
+
+```yaml case
+name: the number of a math, and a number or a math that reads it, keep its display settings
+principle: [VALUES-2.1, INHERITANCE-1.8]
+doenetML: <math name="m" displayDigits="5" padZeros>62.1</math><p name="p"><number extend="$m.number"/>|<number>$m</number>|<math extend="$m.value"/>|<math>$m</math></p>
+expect: { showsOf: [{ name: p, shows: "62.100|62.100|62.100|62.100" }] }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no number property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.number"'
 ```
 
 ### math.entries: a tuple's entries and a matrix's rows
@@ -1126,6 +1434,66 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0090 at "unordered=\"$b\""'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b\""'
+```
+
+```yaml case
+name: unordered of a math beside others in a math isn't the outer math's
+principle: VALUES-2.1
+doenetML: <math name="a"><math>4</math><math unordered>(2,3)</math></math><math name="b">4<math unordered>(2,3)</math></math>
+expect:
+    references:
+        - { ref: $a.unordered, value: false }
+        - { ref: $b.unordered, value: false }
+expectedFailures:
+    js:
+        ref: "#4320"
+        reason: "a math holding text and an unordered math is unordered"
+        fails:
+            - "after the load: $b.unordered is"
+    cells:
+        ref: "#3475"
+        reason: "unordered is NaN when it isn't written"
+        fails:
+            - "after the load: $a.unordered is"
+            - "after the load: $b.unordered is"
+```
+
+```yaml case
+name: unordered written on an extend follows its own value, not the source's
+principle: REFERENCES-1.5
+doenetML: |
+    <booleanInput name="b1" prefill="true"/><booleanInput name="b2"/>
+    <math name="m1" unordered="$b1">(2,3)</math><math name="m2" extend="$m1" unordered="$b2"/>
+expect:
+    references: [{ ref: $m1.unordered, value: true }, { ref: $m2.unordered, value: false }]
+steps:
+    - do: setBoolean
+      name: b1
+      value: false
+      expect:
+          references: [{ ref: $m1.unordered, value: false }, { ref: $m2.unordered, value: false }]
+    - do: setBoolean
+      name: b2
+      value: true
+      expect:
+          references: [{ ref: $m1.unordered, value: false }, { ref: $m2.unordered, value: true }]
+expectedFailures:
+    cells:
+        ref: "#2986"
+        reason: "unordered written as a reference is refused"
+        fails:
+            - "after the load: $m1.unordered is"
+            - "after the load: $m2.unordered is"
+            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$b1\""'
+            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$b2\""'
+            - "after step 1 (setBoolean): $m1.unordered is"
+            - "after step 1 (setBoolean): $m2.unordered is"
+            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b1\""'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b2\""'
+            - "after step 2 (setBoolean): $m1.unordered is"
+            - "after step 2 (setBoolean): $m2.unordered is"
+            - 'after step 2 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b1\""'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b2\""'
 ```
 
 ## In a graph

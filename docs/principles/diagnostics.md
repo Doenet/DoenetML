@@ -1855,6 +1855,19 @@ expect:
         - { level: error, marks: <foo/>, code: doenet-e0002 }
 ```
 
+```yaml case
+name: a math or number in error in an award is reported once, where it is written, with an input written or not
+principle: LISTS-1.7
+doenetML: |
+    <setup><math name="m">1, 2</math><number name="n">1, 2</number></setup>
+    <answer><mathInput/><award><math>3, 4</math></award></answer><answer><mathInput/><award>$m</award></answer><answer><award>$n</award></answer>
+expect:
+    diagnostics:
+        - { level: error, marks: '<math name="m">1, 2</math>', code: doenet-e0098 }
+        - { level: error, marks: '<number name="n">1, 2</number>', code: doenet-e0098 }
+        - { level: error, marks: '<math>3, 4</math>', code: doenet-e0098 }
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show

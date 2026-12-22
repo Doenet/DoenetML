@@ -1374,6 +1374,12 @@ doenetML: <p><number name="a" displayDecimals="3">5.4285023408250342</number>|<n
 expect: { shows: "5.429|5.4|234234823.342|234234823" }
 ```
 
+```yaml case
+name: displayDecimals written on an extend of a math replaces its displayDigits
+doenetML: <p><math name="n" displayDigits="5">1.23456</math>|<math extend="$n" displayDecimals="1"/></p>
+expect: { shows: "1.2346|1.2" }
+```
+
 ### REFERENCES-1.6: children written inside an extend come after the source's
 
 **Rule.** Children written inside the extend of a container (REFERENCES-1.9) come after the
@@ -2669,6 +2675,31 @@ expectedFailures:
     cells:
         ref: "#3472"
         reason: "an extend keeps the source's reading, whatever splitSymbols it writes"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: functionSymbols and splitSymbols written on an extend of a math that writes neither
+doenetML: <setup><math name="m">f(x)+h(x)</math><math name="w">xyz</math></setup><p><math extend="$m" functionSymbols="h"/>|<math extend="$w" splitSymbols="false"/></p>
+expect: { shows: 'f x + h(x)|\operatorname{xyz}' }
+expectedFailures:
+    cells:
+        ref: "#3472"
+        reason: "an extend keeps the source's reading, whatever it writes"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: simplify written on an extend of a math's value
+principle: REFERENCES-1.5
+doenetML: <setup><math name="m">x+x</math></setup><p><math extend="$m.value"/>|<math extend="$m.value" simplify/></p>
+expect: { shows: "x + x|2 x" }
+expectedFailures:
+    cells:
+        ref: "#4316"
+        reason: "the simplify written on it does nothing"
         fails:
             - "after the load: shows"
 ```

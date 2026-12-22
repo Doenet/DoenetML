@@ -425,6 +425,20 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<list>$r $r4</list>"'
 ```
 
+```yaml case
+name: a math or number written as a math's whole content gives it every display setting; beside others, none
+doenetML: |
+    <p><math name="a"><math displayDigits="5">8.5203845251</math></math>|<math extend="$a.value"/>|<math><number displayDigits="5" padZeros>8</number></math>|<math><math displaySmallAsZero="false">0.000000000000000015382487</math></math>|<math><math displayDecimals="4">8.5203845251</math></math></p>
+    <p><math><math displayDigits="5">8.5203845251</math>x+1</math>|<math padZeros="false"><math displayDigits="5" padZeros>8</math></math>|<math displayDecimals="4"><math displayDigits="8">8.5203845251+582342.423835237238</math></math></p>
+expect: { shows: "8.5204|8.5204|8.0000|1.54 10^{-17}|8.5204 8.52 x + 1|8|8.5204 + 582342.4238" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "a math doesn't take the display settings of the one math or number written in it"
+        fails:
+            - "after the load: shows"
+```
+
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
 
 **Rule.** `hide` applies to what is drawn. A value read inside a `<math>`, `<text>`, `<number>`, an
@@ -2035,6 +2049,65 @@ expectedFailures:
             - 'no warning at "$b'
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><booleanInput name=\"bi\"/'
             - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
+```
+
+```yaml case
+name: a boolean in a number test, a count, an operator, an interval, a matrix or a function is a type mix
+doenetML: |
+    <setup><boolean name="b">true</boolean><boolean name="f">false</boolean><function name="fn">$b x</function></setup>
+    <p><isNumber>$b</isNumber>|<count>$b $f</count>|<max>$b 3</max>|<mean>$b 3</mean>|<interval>($f, $b)</interval>|<matrix><row>$b $f</row></matrix>|$fn.formula</p>
+expect:
+    shows: 'false|2|\operatorname{max}(＿, 3)|\frac{＿ + 3}{2}|(＿, ＿)|\begin{bmatrix} ＿ & ＿ \end{bmatrix}|＿ x'
+    diagnostics:
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $f, code: doenet-w0203 }
+        - { level: warning, marks: $f, code: doenet-w0203 }
+        - { level: warning, marks: $f, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4317"
+        reason: "an isNumber is true, a max and a mean are NaN, and a function has no formula and no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$f"'
+```
+
+```yaml case
+name: an entry of a list of booleans in a math is a type mix, and a math input bound to one changes nothing
+principle: INTERACTION-1.1
+doenetML: <list name="bl" type="boolean">true false true</list><p name="p"><math>$bl[1]</math></p><mathInput name="i" bindValueTo="$bl[1]"/>
+expect:
+    showsOf: [{ name: bl, shows: "true, false, true" }, { name: p, shows: ＿ }]
+    diagnostics:
+        - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+        - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+steps:
+    - do: typeMath
+      name: i
+      value: "0"
+      expect:
+          showsOf: [{ name: bl, shows: "true, false, true" }]
+          diagnostics:
+              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4317"
+        reason: "the input shows 1, with no warning, and writes the entry"
+        fails:
+            - "after the load: showsOf bl:"
+            - 'after the load: no warning at "$bl[1]"'
+            - "after step 1 (typeMath): showsOf bl:"
+            - 'after step 1 (typeMath): no warning at "$bl[1]"'
+            - 'after a save and reload: <document> (the document''s child 1)''s child 1 is {"element":"boolean","props":{"value":true},"children":[]}, was {"element":"boolean","props":{"value":false},"children":[]}'
+            - 'after a save and reload: it saves {"data_format_version":"cells-0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004","cid":"bafkreia2sxskj4jxydmtcm4b4mlxjnsl7y2wo6m2vtlfyvxtxj46tmwahe","coreInfo":"{\"variantIndex\":1}","coreState":"{\"data_format_version\":\"cells-3\",\"coreKind\":\"cells\",\"release\":\"0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004\",\"variantIndex\":1,\"state\":\"{\\\"core\\\":\\\"0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004\\\",\\\"doc\\\":\\\"ef17a29fe7ff72f6\\\",\\\"state\\\":[],\\\"v\\\":3}\"}","attemptNumber":1}, was saved as {"data_format_version":"cells-0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004","cid":"bafkreia2sxskj4jxydmtcm4b4mlxjnsl7y2wo6m2vtlfyvxtxj46tmwahe","coreInfo":"{\"variantIndex\":1}","coreState":"{\"data_format_version\":\"cells-3\",\"coreKind\":\"cells\",\"release\":\"0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004\",\"variantIndex\":1,\"state\":\"{\\\"core\\\":\\\"0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004\\\",\\\"doc\\\":\\\"ef17a29fe7ff72f6\\\",\\\"state\\\":[[[],\\\"bl\\\",\\\"boolean1\\\",\\\"n\\\",0.0]],\\\"v\\\":3}\"}","attemptNumber":1}'
 ```
 
 ---

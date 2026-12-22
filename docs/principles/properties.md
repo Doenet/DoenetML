@@ -351,6 +351,23 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
 ```
 
+```yaml case
+name: a change to an entry of a math reaches the input the math reads, a tuple or a vector
+principle: INTERACTION-1.2
+doenetML: <mathInput name="m" prefill="(a,b,c)"/><math name="m2">$m</math><mathInput name="i" bindValueTo="$m2.z"/><p name="p">$m; $m2.z</p>
+expect: { showsOf: [{ name: p, shows: "(a, b, c); c" }] }
+steps:
+    - { do: typeMath, name: i, value: "f", expect: { showsOf: [{ name: p, shows: "(a, b, f); f" }] } }
+    - do: typeMath
+      name: m
+      value: '\langle a,b,c\rangle'
+      expect: { showsOf: [{ name: p, shows: '\langle a, b, c \rangle; c' }] }
+    - do: typeMath
+      name: i
+      value: "g"
+      expect: { showsOf: [{ name: p, shows: '\langle a, b, g \rangle; g' }] }
+```
+
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
 
 **Rule.** Each step after a property reads a property of the value the reference has reached:
@@ -580,6 +597,29 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$P.x1"'
             - 'after the load: no warning at "$P.x2"'
+```
+
+```yaml case
+name: a math's entry name is still read, with a warning
+doenetML: <setup><math name="m">(a,b,c,d)</math></setup><p>$m.x1 $m.x4</p>
+expect:
+    shows: "a d"
+    diagnostics:
+        - { level: warning, marks: $m.x1 }
+        - { level: warning, marks: $m.x4 }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$m.x1"'
+            - 'after the load: no warning at "$m.x4"'
+    cells:
+        ref: "#3448"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$m.x1"'
+            - 'after the load: no warning at "$m.x4"'
 ```
 
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
