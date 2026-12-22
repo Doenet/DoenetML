@@ -187,6 +187,14 @@ describe("Pretext export", async () => {
         );
     });
 
+    it("a height in em gets the default room to write", async () => {
+        // A multiple of the font size is no printable length (essentialConcepts.mdx).
+        source = `<p>Explain: <textInput expanded height="6em" /></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p workspace="1.25in">`,
+        );
+    });
+
     it("two expanded inputs in a paragraph each get their own room", async () => {
         source = `<p>A <textInput expanded /> B <textInput expanded height="2in" /></p>`;
         expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
