@@ -187,7 +187,11 @@ fn coords_settled(_: &[Token]) -> ComponentType {
 /// evaluation was inlined into (`$$f(1)` shows `11`, as an `<evaluate>`
 /// would); any other type with a math's props (an `<interval>`), only
 /// while its value is missing (ADR 0046).
-pub(crate) fn shows_written(ty: ComponentType, plans: &crate::compile::ir::Plans, id: ExprId) -> bool {
+pub(crate) fn shows_written(
+    ty: ComponentType,
+    plans: &crate::compile::ir::Plans,
+    id: ExprId,
+) -> bool {
     use crate::compile::ir::expr::Expr;
     fn inlines(plans: &crate::compile::ir::Plans, id: ExprId) -> bool {
         match plans.arena.get(id) {
@@ -199,9 +203,10 @@ pub(crate) fn shows_written(ty: ComponentType, plans: &crate::compile::ir::Plans
             | Expr::Div(a, b)
             | Expr::Pow(a, b) => inlines(plans, *a) || inlines(plans, *b),
             Expr::Neg(a) => inlines(plans, *a),
-            Expr::Call(_, args) | Expr::Operator(args) | Expr::Shape(args) | Expr::Written(args) => {
-                args.iter().any(|&a| inlines(plans, a))
-            }
+            Expr::Call(_, args)
+            | Expr::Operator(args)
+            | Expr::Shape(args)
+            | Expr::Written(args) => args.iter().any(|&a| inlines(plans, a)),
         }
     }
     matches!(
@@ -217,7 +222,10 @@ pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemW
     let mut wiring = ElemWiring::of(ty);
     let at = Props::PORTS;
     let mut planned = vec![
-        (at.expr, Wire::from(Source::Flow(Flow::MathHandle(id, post)))),
+        (
+            at.expr,
+            Wire::from(Source::Flow(Flow::MathHandle(id, post))),
+        ),
         (at.value, Wire::from(Source::Flow(Flow::MathValue(id)))),
     ];
     // Another type's props are a math's `expr` and `value` alone.
@@ -225,7 +233,10 @@ pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemW
         ty,
         ComponentType::Math | ComponentType::Coords | ComponentType::RightHandSide
     ) {
-        planned.push((at.written, Wire::from(Source::Flow(Flow::MathWritten(id, post)))));
+        planned.push((
+            at.written,
+            Wire::from(Source::Flow(Flow::MathWritten(id, post))),
+        ));
     }
     wiring.set_planned(planned);
     wiring

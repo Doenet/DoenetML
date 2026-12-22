@@ -45,7 +45,10 @@ fn numeric_math_lowers_to_operators_and_inverts_through_them() {
         "the document's two credit cells, 3 and 2, the anchor a math has outside a graph, \
          and the document's check work's `justSubmitted`, 0 and infinity (ADR 0097)"
     );
-    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "3 * 2 + 2");
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("m").unwrap()),
+        "3 * 2 + 2"
+    );
     // Dragging the math's value inverts through the lowered chain.
     set_unchecked(&mut doc, "m", "value", 14.0);
     assert_eq!(doc.value("a", "value"), Some(4.0));
