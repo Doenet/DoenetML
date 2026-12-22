@@ -307,13 +307,6 @@ expect:
     shows: "[5] ⟦⟧"
     diagnostics:
         - { level: error, marks: 'numToSelect="$k"' }
-expectedFailures:
-    cells:
-        ref: "#3896"
-        reason: "the error is at the whole <select>, not at numToSelect"
-        fails:
-            - 'after the load: no error at "numToSelect=\"$k\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<select name=\"s\"'
 ```
 
 ### select.pick-paths: a pick, and what is in it, is reached by a path through the select
