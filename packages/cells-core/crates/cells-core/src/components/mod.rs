@@ -2156,8 +2156,9 @@ mod tests {
         // tag and the heading flags written on a ref's target (#4150).
         // `error_at_member`: a point's constraint it can't plan is an
         // error at the constraint, and the point is made without it
-        // (#4240).
-        const PLAN_CTX_METHODS: usize = 106;
+        // (#4240). `notation_latex` is math notation's LaTeX, an `<m>`'s
+        // and an `<md>`'s `latex` (#4266).
+        const PLAN_CTX_METHODS: usize = 107;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

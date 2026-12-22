@@ -407,6 +407,14 @@ pub enum SymKind {
     /// expression for LaTeX that is no math, the missing value for a
     /// missing text. Reads the strings and makes none.
     LatexAsMath,
+    /// The text of math notation's LaTeX, input 0 (a string id): an
+    /// `<m>`'s, or with `rows` an `<md>`'s, its rows' texts with their
+    /// numbers ([`Engine::notation_text`](crate::sym::Engine::notation_text),
+    /// #4266); a string id it makes, the missing value for a missing text.
+    NotationText {
+        /// An `<md>`'s: its rows apart.
+        rows: bool,
+    },
     /// How many characters the text of input 0 (a string id) holds as a
     /// reader sees it, trimmed and each run of spaces and line breaks one
     /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
@@ -1079,6 +1087,7 @@ impl SymKind {
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
                 | SymKind::MathText { .. }
+                | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
         ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
@@ -1130,6 +1139,7 @@ impl SymKind {
                 | SymKind::SplitCount { .. }
                 | SymKind::SplitPiece
                 | SymKind::MathText { .. }
+                | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
         )
     }
@@ -1373,6 +1383,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
+            OpSpec::Sym(SymKind::NotationText { .. }) => 1,
             OpSpec::Sym(SymKind::TextLength) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
@@ -1668,6 +1679,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::LatexAsMath),
+            OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::LineEquation),
             OpSpec::Sym(SymKind::NumberAsMath),
@@ -1895,12 +1907,13 @@ mod arity {
                     SymKind::MathIs { .. } => 96,
                     SymKind::LiveList { .. } => 97,
                     SymKind::EmptyText => 98,
+                    SymKind::NotationText { .. } => 99,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 127;
+    const N_TAGS: usize = 128;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
