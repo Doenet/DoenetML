@@ -163,7 +163,7 @@ export function syncAxes(
         }
         if (spacings) {
             drawn.grid = board.create("grid", [], {
-                majorStep: spacings,
+                majorStep: [...spacings],
                 minorElements: 0,
                 strokeColor: "var(--canvasText)",
                 strokeOpacity: 0.2,

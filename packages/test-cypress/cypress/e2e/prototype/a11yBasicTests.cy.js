@@ -211,16 +211,12 @@ describe(
         // pass is what confirms the fieldset is still named for assistive technology
         // without one. The last list here puts an input in an `<li>`, the shape
         // where the `<legend>` was doing visible damage.
-        knownFailure(
-            "#3960",
-            "a choice input in a list item draws no label element",
-            "Lists",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("Lists", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
                     <ol>
                         <li>apple</li>
                         <li><p>banana</p></li>
@@ -254,22 +250,21 @@ describe(
                         </choiceInput></li>
                     </ol>
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(".doenet-document").should("contain.text", "apple");
-                // Positively, so a stale id would fail here rather than make the
-                // `not.exist` below pass for the wrong reason.
-                cy.get("#ciInLi > div#ciInLi-label").should("exist");
-                cy.get("#ciInLi > legend").should("not.exist");
+            cy.get(".doenet-document").should("contain.text", "apple");
+            // Positively, so a stale id would fail here rather than make the
+            // `not.exist` below pass for the wrong reason.
+            cy.get("#ciInLi > div#ciInLi-label").should("exist");
+            cy.get("#ciInLi > legend").should("not.exist");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("Images", () => {
             cy.window().then(async (win) => {

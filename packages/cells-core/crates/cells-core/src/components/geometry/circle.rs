@@ -32,6 +32,8 @@ component! {
         centerX: by_planner,
         centerY: by_planner,
         numThroughPoints: by_planner,
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     combined_props {
         center: [centerX, centerY],

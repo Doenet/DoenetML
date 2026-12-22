@@ -125,16 +125,22 @@ pub mod document {
             suppressAnswerSubmitButtons: by_planner { rendered, boolean },
             createSubmitAllButton: by_planner { rendered, boolean },
             justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
-        creditAchievedForCheckWork: by_planner { rendered },
+            creditAchievedForCheckWork: by_planner { rendered },
+            // Whether the answers in it show correctness and color their
+            // inputs (answer.show-correctness, answer.color-correctness):
+            // its own, else true (INHERITANCE-1.5).
+            showCorrectness: by_planner { boolean },
+            colorCorrectness: by_planner { boolean },
+            colorCorrectnessWritten: by_planner { private, boolean },
         }
         presentation {
-            showCorrectness,
-            colorCorrectness,
             colorAnswersSeparately,
             submitLabel,
             submitLabelNoCorrectness,
         }
         attributes {
+            showCorrectness: OptFlag,
+            colorCorrectness: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
         }
@@ -165,7 +171,14 @@ pub mod document {
             attrs.sectionWideCheckWork,
             attrs.maxNumAttempts,
         );
+        let correctness = ctx.correctness(
+            (attrs.showCorrectness, attrs.colorCorrectness),
+            (at.showCorrectness, at.colorCorrectnessWritten),
+        );
         wiring.set_planned(Planned {
+            showCorrectness: correctness.show.into(),
+            colorCorrectness: correctness.color.into(),
+            colorCorrectnessWritten: correctness.color_written.into(),
             sectionWideCheckWork: check.section_wide,
             numSubmissions: check.num_submissions,
             maxNumAttempts: check.max_num_attempts,
@@ -179,8 +192,6 @@ pub mod document {
 
     /// The position of `creditAchieved`: the weighted credit of the document's scored items.
     pub const CREDIT: usize = Props::AT.creditAchieved;
-    /// The position of `percentCreditAchieved`: that credit as a percentage.
-    pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
 }
 
 pub(crate) mod short_description {
@@ -296,13 +307,6 @@ pub mod sticky_group {
         }
         planner: Props,
     }
-
-    /// The position of `threshold`: how near a dragged member must come to snap; NaN for
-    /// the default.
-    pub const THRESHOLD: usize = Props::AT.threshold;
-    /// The position of `relativeToGraphScales`: 1 when `threshold` is measured in the
-    /// enclosing graph's scales.
-    pub const RELATIVE: usize = Props::AT.relativeToGraphScales;
 }
 
 // Text and layout containers: rendered, with no props of their own. What

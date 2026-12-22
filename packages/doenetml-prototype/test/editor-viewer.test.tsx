@@ -18,14 +18,14 @@ import { createRoot } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { workerCache } from "../src/state/redux-slices/core/thunks";
-import { _coreReducerActions } from "../src/state/redux-slices/core";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { EditorViewer } from "../src/editor/editor-viewer";
 import { doenetGlobalConfig } from "../src/global-config";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 // jsdom has no IntersectionObserver, which the visibility sensor uses.
 (globalThis as any).IntersectionObserver ??= class {
@@ -66,10 +66,7 @@ const SOURCE = `<section name="sec"><title>Sums</title>
 describe("the editor on the cells core", () => {
     it("renders its source, and an edit once refreshed", async () => {
         const worker = new CellsCoreWorker();
-        workerCache.push({ worker: worker as any });
-        store.dispatch(
-            _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
-        );
+        store.instance.worker = worker as any;
         (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
         const container = document.createElement("div");
         document.body.append(container);
@@ -78,7 +75,11 @@ describe("the editor on the cells core", () => {
         try {
             await act(async () => {
                 root.render(
-                    <EditorViewer doenetML={SOURCE} onChange={onChange} />,
+                    <EditorViewer
+                        doenetML={SOURCE}
+                        onChange={onChange}
+                        store={store}
+                    />,
                 );
             });
             await vi.waitFor(
@@ -131,6 +132,44 @@ describe("the editor on the cells core", () => {
                 { timeout: 10_000 },
             );
             expect(refresh.disabled).toBe(true);
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    });
+
+    it("puts the viewer where viewerLocation says, and hides the formatter when asked", async () => {
+        // A store of its own, so this editor's document is not the first's.
+        const ownStore = createDoenetStore();
+        ownStore.instance.worker = new CellsCoreWorker() as any;
+        (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () => {
+                root.render(
+                    <EditorViewer
+                        doenetML={SOURCE}
+                        store={ownStore}
+                        viewerLocation="top"
+                        showFormatter={false}
+                    />,
+                );
+            });
+            await vi.waitFor(
+                () =>
+                    expect(container.textContent).toContain(
+                        "Two plus three is 5.",
+                    ),
+                { timeout: 10_000 },
+            );
+            const pair = container.querySelector(".resizable-panel-pair")!;
+            expect(pair.classList.contains("vertical")).toBe(true);
+            const panels = pair.querySelectorAll(".panel-inner");
+            expect(panels[0].querySelector(".doenet-viewer")).not.toBeNull();
+            expect(panels[1].querySelector("textarea")).not.toBeNull();
+            expect(container.textContent).not.toContain("Pretty Print");
         } finally {
             await act(async () => root.unmount());
             container.remove();

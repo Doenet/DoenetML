@@ -118,7 +118,4 @@ pub mod case {
         }
         owner: ConditionalContent,
     }
-
-    /// The position of `active`: 1 while the branch is the chosen one.
-    pub const ACTIVE: usize = Props::AT.active;
 }

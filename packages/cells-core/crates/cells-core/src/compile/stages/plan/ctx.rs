@@ -143,14 +143,12 @@ impl<'a> PlanCtx<'_, 'a> {
                     if ty.def().default_prop.is_none() {
                         return Ok(None);
                     }
-                    let p = self.p.ar.push_ref(RefPlan {
-                        hops: 0,
-                        steps: vec![Step::Elem(k)],
-                        prop: None,
-                        entries: Vec::new(),
-                        display: RefDisplay::Spelled("(a child)".into()),
-                        node: NodeId::NONE,
-                    });
+                    let p = self.p.ar.push_ref(RefPlan::made(
+                        0,
+                        vec![Step::Elem(k)],
+                        None,
+                        RefDisplay::Spelled("(a child)".into()),
+                    ));
                     self.joined_ref(wiring, p)
                 }
             };
@@ -281,14 +279,12 @@ impl<'a> PlanCtx<'_, 'a> {
                 ("", "")
             }
             Some(_) | None => {
-                let p = self.p.ar.push_ref(RefPlan {
-                    hops: 0,
-                    steps: vec![Step::Elem(k)],
-                    prop: None,
-                    entries: Vec::new(),
-                    display: RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
-                    node: NodeId::NONE,
-                });
+                let p = self.p.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(k)],
+                    None,
+                    RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+                ));
                 return Ok(Some(show(self, wiring, p)));
             }
         };
@@ -619,14 +615,12 @@ impl<'a> PlanCtx<'_, 'a> {
         {
             let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
             ty.def().default_prop?;
-            let p = self.p.ar.push_ref(RefPlan {
-                hops: 0,
-                steps: vec![Step::Elem(k)],
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Spelled("(a child)".into()),
-                node: NodeId::NONE,
-            });
+            let p = self.p.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(k)],
+                None,
+                RefDisplay::Spelled("(a child)".into()),
+            ));
             let id = self.p.ar.arena.push(Expr::Cell(p));
             self.p.ar.sym_text.insert(id, SymText::Leaf(p));
             return Some(id);
@@ -929,7 +923,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 .iter()
                 .map(|d| d.name)
                 .chain(ty.def().combined_props.iter().map(|(n, _)| *n))
-                .chain(ty.def().alternate_names.iter().map(|(n, _)| *n))
+                .chain(ty.alternate_names().map(|(n, _)| n))
                 .find(|n| n.eq_ignore_ascii_case(name))?;
             ty.resolve_prop(spelled)
         })?;
@@ -1402,17 +1396,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// and its expression.
     fn inner_leaf(&mut self, (inner, port): (Inner, Port)) -> (RefId, ExprId) {
         let ty = self.p.rd.owned_row(self.t, self.e, inner.0).component_type;
-        let plan = RefPlan {
-            hops: 0,
-            steps: vec![Step::Elem(inner.0)],
-            prop: Some(RefProp::of(
+        let plan = RefPlan::made(
+            0,
+            vec![Step::Elem(inner.0)],
+            Some(RefProp::of(
                 ty,
                 crate::components::PropSel::At(crate::components::PropAt::Position(port.index())),
             )),
-            entries: Vec::new(),
-            display: RefDisplay::Spelled(format!("(owned <{}>)", ty.tag()).into()),
-            node: NodeId::NONE,
-        };
+            RefDisplay::Spelled(format!("(owned <{}>)", ty.tag()).into()),
+        );
         let r = self.p.ar.push_ref(plan);
         (r, self.p.ar.arena.push(Expr::Cell(r)))
     }
@@ -1445,19 +1437,17 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut names = Vec::with_capacity(ports.len());
         let mut leaves = Vec::with_capacity(ports.len());
         for port in ports {
-            let plan = RefPlan {
-                hops: 0,
-                steps: vec![Step::Elem(self.e)],
-                prop: Some(RefProp::of(
+            let plan = RefPlan::made(
+                0,
+                vec![Step::Elem(self.e)],
+                Some(RefProp::of(
                     ty,
                     crate::components::PropSel::At(crate::components::PropAt::Position(
                         port.index(),
                     )),
                 )),
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(format!("(own <{}>)", ty.tag()).into()),
-                node: NodeId::NONE,
-            };
+                RefDisplay::Spelled(format!("(own <{}>)", ty.tag()).into()),
+            );
             let r = self.p.ar.push_ref(plan);
             names.push(format!(
                 "({})",
@@ -1529,6 +1519,23 @@ impl PlanCtx<'_, '_> {
     /// ancestor may.
     pub(crate) fn check_work_ancestor(&mut self, name: &str) -> Option<Source> {
         self.p.check_work_ancestor(self.t, self.e, name)
+    }
+
+    /// Whether the element shows correctness and colors its answers'
+    /// inputs, from its own `showCorrectness` and `colorCorrectness` as
+    /// given ([`Planning::correctness`]).
+    pub(crate) fn correctness(
+        &mut self,
+        own: (Option<Source>, Option<Source>),
+        ports: (Port, Port),
+    ) -> Correctness {
+        self.p.correctness(self.t, self.e, own, false, ports)
+    }
+
+    /// What the element's check-work button says
+    /// ([`Planning::submit_label`]).
+    pub(crate) fn submit_label(&mut self) -> Source {
+        self.p.submit_label(self.t, self.e, false)
     }
 
     /// The host's word for catalog message `id` in the document's language
@@ -1693,7 +1700,19 @@ impl Planning<'_> {
             if !which(ty) {
                 continue;
             }
-            let Some(prop) = RefProp::named(ty, name) else {
+            // A private prop, which no reference names, by its position:
+            // the core's own reading of what a container passes down.
+            let prop = RefProp::named(ty, name).or_else(|| {
+                ty.prop_index(name)
+                    .filter(|&i| ty.prop_defs()[i].private)
+                    .map(|i| {
+                        RefProp::of(
+                            ty,
+                            crate::components::PropSel::At(crate::components::PropAt::Position(i)),
+                        )
+                    })
+            });
+            let Some(prop) = prop else {
                 return Some(None);
             };
             let plan = RefPlan {
@@ -1723,4 +1742,125 @@ impl Planning<'_> {
             |ty: ComponentType| RefProp::named(ty, "suppressAnswerSubmitButtons").is_some();
         self.ancestor_prop(t, e, checks, name).flatten()
     }
+
+    /// Whether element `e` of template `t`, an answer or a container that
+    /// may hold check work, shows correctness and colors its answers'
+    /// inputs (answer.show-correctness, answer.color-correctness,
+    /// INHERITANCE-1.5): `showCorrectness` is its own as written, else
+    /// false for a hand-graded answer, else the nearest such container's,
+    /// else true; the `colorCorrectness` written is its own, else the
+    /// nearest container's, else true, and the one that applies is that
+    /// while correctness is shown, false where it isn't. `ports` are its
+    /// `showCorrectness` and its private written `colorCorrectness`.
+    pub(super) fn correctness(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        own: (Option<Source>, Option<Source>),
+        hand_graded: bool,
+        ports: (Port, Port),
+    ) -> Correctness {
+        let (own_show, own_color) = own;
+        // Writing neither, it takes its container's settings as they are.
+        let inherits = own_show.is_none() && own_color.is_none() && !hand_graded;
+        let show = match own_show {
+            // The host hides correctness everywhere (answer.show-correctness).
+            _ if !self.host.show_correctness => Source::constant(0.0),
+            Some(s) => s,
+            None if hand_graded => Source::constant(0.0),
+            None => self
+                .check_work_ancestor(t, e, "showCorrectness")
+                .unwrap_or(Source::constant(1.0)),
+        };
+        let color_written = own_color.unwrap_or_else(|| {
+            self.check_work_ancestor(t, e, "colorCorrectnessWritten")
+                .unwrap_or(Source::constant(1.0))
+        });
+        // Of two constants, the constant it is.
+        let constant = |s: &Source| match s {
+            Source::Leaf(Leaf::Const(v)) => Some(*v),
+            _ => None,
+        };
+        let around = if inherits {
+            self.check_work_ancestor(t, e, "colorCorrectness")
+        } else {
+            None
+        };
+        let color = match (around, constant(&show), constant(&color_written)) {
+            (Some(around), _, _) => around,
+            (None, Some(a), Some(b)) => Source::constant(a.min(b)),
+            _ => Source::computed(OpSpec::Min, vec![ports.0, ports.1]),
+        };
+        Correctness {
+            show,
+            color_written,
+            color,
+        }
+    }
+}
+
+/// Planning, a check-work button's label.
+impl Planning<'_> {
+    /// What the button of element `e` of template `t`, an answer or a
+    /// container with check work, says (answer.submit-label): its
+    /// `submitLabel` as written, else its `submitLabelNoCorrectness`, read
+    /// as `submitLabel` with a warning at it (`doenet-w0108`), else `Check
+    /// Work` where correctness is shown and `Submit Response` where it
+    /// isn't, as the literal `showCorrectness` nearest it (or a hand-graded
+    /// answer's) says.
+    pub(super) fn submit_label(&mut self, t: TemplateId, e: ElemId, hand_graded: bool) -> Source {
+        let d = self.rd.dast;
+        let node = self.rd.own_row(t, e).node;
+        let written = |name: &str| {
+            (node != NodeId::NONE)
+                .then(|| d.attr(node, name))
+                .flatten()
+                .and_then(|a| self.rd.attr_text(a))
+        };
+        let text = if let Some(text) = written("submitLabel") {
+            text
+        } else if let Some(text) = written("submitLabelNoCorrectness") {
+            self.ar.warn_at_attr(
+                node,
+                "submitLabelNoCorrectness",
+                "doenet-w0108",
+                &format!(
+                    "Attribute `submitLabelNoCorrectness` on `<{}>` is deprecated; use `submitLabel` instead.",
+                    d.str(node)
+                ),
+            );
+            text
+        } else {
+            let own = (node != NodeId::NONE)
+                .then(|| d.attr_peek(node, "showCorrectness"))
+                .flatten();
+            let shown = match own {
+                Some(_) => self.rd.attr_flag(node, "showCorrectness"),
+                None if hand_graded => false,
+                None => match self.rd.nearest_attr(t, e, "showCorrectness", true) {
+                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => {
+                        self.rd.attr_flag(giver.row.node, "showCorrectness")
+                    }
+                    _ => true,
+                },
+            };
+            if shown {
+                "Check Work"
+            } else {
+                "Submit Response"
+            }
+            .to_string()
+        };
+        Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &text))))
+    }
+}
+
+/// What an answer or a container shows of correctness
+/// ([`Planning::correctness`]): its `showCorrectness`, the
+/// `colorCorrectness` written (its own or its container's), and the one
+/// that applies.
+pub(crate) struct Correctness {
+    pub(crate) show: Source,
+    pub(crate) color_written: Source,
+    pub(crate) color: Source,
 }

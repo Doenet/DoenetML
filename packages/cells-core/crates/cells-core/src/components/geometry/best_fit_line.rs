@@ -28,6 +28,8 @@ component! {
         coeffvar1: by_planner,
         coeffvar2: by_planner,
         coeff0: by_planner,
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [points],

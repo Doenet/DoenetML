@@ -931,14 +931,10 @@ doenetML: |
 expect: { shows: "[3, 4] x^{3} (1, 2) x^{2} 9" }
 expectedFailures:
     cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <interval> or <function>, false included: an error box after each, which is still drawn"
+        ref: "#3163"
+        reason: "a shown function's formula is drawn as a blank"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<interval name=\"i\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<function name=\"f\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<interval hide=\"false\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<function hide=\"false\">'
 ```
 
 ```yaml case
@@ -978,20 +974,6 @@ expect:
         v2: { kind: vector }
         s2: { kind: lineSegment }
         pg2: { kind: polygon }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on a circle, vector, line segment or polygon, false included: an error box after each, which is still drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c\" hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<vector name=\"v\" hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment hide/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c2\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<vector name=\"v2\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"s2\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon name=\"pg2\" hide=\"false\"'
 ```
 
 ```yaml case
@@ -2881,20 +2863,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] 5 5" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <selectPrimeNumbers>: an error box after each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
@@ -3204,9 +3172,18 @@ expectedFailures:
     ref: "#3844"
     reason: "a copy takes its container's fixed, not the fixed, fixLocation and headDraggable written on its source"
     fails:
+      - "after the load: renders UF: movable"
       - "after the load: renders UG: movable"
+      - "after the load: renders UHF: movable"
+      - "after the load: renders UK: movable"
       - "after the load: renders UV: headMovable"
+      - "after the load: $UF.fixLocation is"
       - "after the load: $UG.fixed is"
+      - "after the load: $UHF.fixLocation is"
+      - "after the load: $UK.fixed is"
+      - "after step 1 (setBoolean): renders U: movable"
+      - "after step 1 (setBoolean): $U.fixed is"
+      - "after step 1 (setBoolean): $UH.fixed is"
       - "after step 4 (drag): $UF is"
       - "after step 5 (drag): $UHF is"
       - "after step 6 (drag): $UK is"
@@ -3285,9 +3262,10 @@ expectedFailures:
 expression takes the settings of the component it is in. A container's display settings pass down
 to every math and number inside it, at every level (INHERITANCE-1.5). A `<math>`'s
 `splitSymbols`, `functionSymbols` and `parseScientificNotation`, which say how it reads its text,
-pass down the same way to a `<math>` written inside it; its `format` doesn't. A setting written on a
-component wins, and a reference keeps the setting its source writes ahead of the container the
-reference sits in.
+pass down the same way to a `<math>` written inside it; its `format` doesn't. Its `splitSymbols` and
+`functionSymbols` also apply to a text read in it, and to a text read in a `<math>` they pass down
+to (VALUES-2.7). A setting written on a component wins, and a reference keeps the setting its
+source writes ahead of the container the reference sits in.
 
 **Examples.**
 | Written | Result |
@@ -3302,10 +3280,11 @@ reference sits in.
 **Exceptions.** What a property keeps: PROPERTIES-1.1. A component whose whole content is one value
 takes that value's settings: VALUES-2.1.
 
-**Related.** VALUES-2.1, PROPERTIES-1.1, INHERITANCE-1.5, INHERITANCE-2.4.
+**Related.** VALUES-2.1, VALUES-2.7, PROPERTIES-1.1, INHERITANCE-1.5, INHERITANCE-2.4.
 
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
-`<section>` they are attributes the tag doesn't have).
+`<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
+`functionSymbols` don't apply to a text it reads).
 
 **Cases.**
 

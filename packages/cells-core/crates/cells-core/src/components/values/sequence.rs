@@ -36,9 +36,6 @@ component! {
         values: number of Number,
         rendered: true,
     }
-    alternate_names {
-        numValues: numComponents,
-    }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
     // Each parameter as the pieces it is written in, read as numbers, or

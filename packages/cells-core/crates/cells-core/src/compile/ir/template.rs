@@ -191,6 +191,12 @@ pub(crate) struct ElemPlan {
     /// `<shuffle>` of components, which are its children, written or
     /// copied (LISTS-2.5).
     pub(crate) keeps_children: bool,
+    /// What a bare reference to it reads as, where its tag doesn't say:
+    /// an answer's submitted response, typed by its kind (#4016). With
+    /// `several_responses`, a bare reference is refused instead.
+    pub(crate) reads_as: Option<crate::components::ComponentType>,
+    /// An answer with more than one response (`doenet-e0102`).
+    pub(crate) several_responses: bool,
 }
 
 impl ElemPlan {
@@ -213,6 +219,8 @@ impl ElemPlan {
         links: Vec::new(),
         entry_elems: Vec::new(),
         keeps_children: false,
+        reads_as: None,
+        several_responses: false,
     };
 
     /// How many of the element's ports are public, for an element of

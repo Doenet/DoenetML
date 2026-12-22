@@ -7,7 +7,9 @@ import "./_input-credit.css";
  * then does an input show its credit, so nothing is colored before a
  * submission or after the student edits it.
  */
-export const AnswerJustSubmittedContext = React.createContext(false);
+export const AnswerJustSubmittedContext = React.createContext<
+    boolean | undefined
+>(undefined);
 
 /**
  * The submit of the answer an input sits in, when that answer shows its
@@ -37,4 +39,49 @@ export function useInputCreditClass(creditAchieved: number | undefined) {
         : creditAchieved > 0
           ? "input-credit-partial"
           : "input-credit-incorrect";
+}
+
+/**
+ * The check-work button of an answer that delegates its check work to its
+ * one input (`delegateCheckWorkToInput`), with that input's HTML id: the
+ * input draws it in its own row, beside the control, as `DoenetViewer`'s
+ * inputs do.
+ */
+export const DelegatedCheckWorkContext = React.createContext<{
+    htmlId: string;
+    button: React.ReactNode;
+} | null>(null);
+
+/** The check-work button an input with this id is to draw, if any. */
+export function useDelegatedCheckWork(htmlId: string | undefined) {
+    const delegated = React.useContext(DelegatedCheckWorkContext);
+    return delegated && htmlId && delegated.htmlId === htmlId
+        ? delegated.button
+        : null;
+}
+
+/**
+ * The validation state an input shows, as `DoenetViewer`'s
+ * `calculateValidationState` names it, for its `…-correct` /
+ * `…-incorrect` / `…-partialcorrect` / `…-unvalidated` classes: none
+ * outside an answer, `unvalidated` until its answer was just submitted
+ * (`undefined` context: no answer is around it).
+ */
+export function useInputValidationState(creditAchieved: number | undefined) {
+    const justSubmitted = React.useContext(AnswerJustSubmittedContext);
+    if (justSubmitted === undefined) {
+        return undefined;
+    }
+    if (
+        !justSubmitted ||
+        typeof creditAchieved !== "number" ||
+        Number.isNaN(creditAchieved)
+    ) {
+        return "unvalidated";
+    }
+    return creditAchieved >= 1
+        ? "correct"
+        : creditAchieved > 0
+          ? "partialcorrect"
+          : "incorrect";
 }

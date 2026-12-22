@@ -28,10 +28,11 @@ component! {
         y: by_planner,
         // 1 while the index names an entry, else 0.
         numComponents: by_planner { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     alternate_names {
         numPoints: numComponents,
-        numValues: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }

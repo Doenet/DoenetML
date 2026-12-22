@@ -238,6 +238,10 @@ impl Error {
             Error::AttributeWrittenAsReference { attr } => {
                 BTreeMap::from([("attribute", attr.clone())])
             }
+            Error::UnknownName(name) | Error::AmbiguousName(name) => {
+                BTreeMap::from([("reference", format!("${name}"))])
+            }
+            Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
             _ => BTreeMap::new(),
         }
     }
@@ -287,7 +291,6 @@ impl Error {
             ArityMismatch { .. } => "cells-arity-mismatch",
             BadValue { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
-            BadLiteralParam(_) => "cells-bad-literal-param",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",

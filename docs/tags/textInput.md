@@ -1,10 +1,10 @@
 # `<textInput>`
 
 What a `<textInput>` does: what it holds, what it shows and takes when it is bound to a text, a
-number, a math or a boolean, and what its properties are, its characters, words and list items
-among them. This is a tag spec ([README](README.md)): each statement has an id from what it says,
-`textInput.value`, and under it the cases that check it, run on the JavaScript core and the cells
-core. What every input shares is stated by the principles, and checked there, with text inputs
+number, a math or a boolean, what its properties are, its characters, words and list items
+among them, and how it is drawn: `expanded`, `width` and `height`. This is a tag spec
+([README](README.md)): each statement has an id from what it says, `textInput.value`, and under it
+the cases that check it, run on the JavaScript core and the cells core. What every input shares is stated by the principles, and checked there, with text inputs
 among their cases; a statement here names the principle:
 
 - an input shows the value it is bound to, by a reference child or `bindValueTo` (both work; a child
@@ -434,4 +434,443 @@ expectedFailures:
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.numListItems"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.numListItems"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
+```
+
+## Presentation
+
+How a text input is drawn is read through what it `renders` ([README](README.md)): whether it is
+`expanded`, and its `width` and `height`, each as the length it is drawn at (`300px`, `50%`,
+`10em`). How a size is read, its defaults among them, is as decided on #2995.
+
+### textInput.expanded: `expanded` draws a box of several lines, which takes text the same way
+
+**Statement.** With `expanded`, a text input is drawn as a box of several lines, room for a longer
+response such as an essay; without it, it is a one-line field. Nothing else changes: the reader types
+and enters the same way, what is typed, its line breaks among them, is the text it holds, and
+everything said of a text input holds of it. `$ti.expanded` says which form it has, `false` where
+it isn't written (PROPERTIES-2.1). An `<answer expanded>` makes the text input written in it
+expanded, unless the input writes its own `expanded`, and the answer's `expanded` property is
+`true`; the input an answer adds has no name a case can reach, so how it is drawn isn't checked
+here. An extend or a copy has its source's `expanded`, and one written on it replaces it
+(REFERENCES-1.5, COPIES-1.9).
+
+```yaml case
+name: an expanded input is a box of several lines, holds what is typed, line breaks and all, and an extend may change its form
+doenetML: |
+    <textInput name="ti" expanded/><textInput name="e"/>
+    <textInput name="x" extend="$ti"/><textInput name="y" extend="$ti" expanded="false"/>
+    <p name="p">$ti.expanded $e.expanded $x.expanded $y.expanded</p>
+expect:
+    shows: "[] [] [] [] true false true false"
+    renders:
+        ti: { expanded: true }
+        e: { expanded: false }
+        x: { expanded: true }
+        y: { expanded: false }
+steps:
+    - do: typeText
+      name: ti
+      value: "First line.\nSecond line."
+      expect:
+          shows: "[First line.\nSecond line.] [] [First line.\nSecond line.] [First line.\nSecond line.] true false true false"
+          references:
+              - { ref: $ti, value: "First line.\nSecond line." }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "expanded is cells-unsupported-attribute, and not a property; an extend is a one-line input"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders x: expanded"
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" expanded/>"'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"y\" extend=\"$ti\" expanded=\"false\"/>"'
+            - 'unexpected error cells-unknown-prop at "$ti.expanded"'
+            - 'unexpected error cells-unknown-prop at "$e.expanded"'
+            - 'unexpected error cells-unknown-prop at "$x.expanded"'
+            - 'unexpected error cells-unknown-prop at "$y.expanded"'
+            - "after step 1 (typeText): shows"
+```
+
+```yaml case
+name: an expanded answer's text input is expanded, unless the input says otherwise, and the answer's expanded is true
+doenetML: |
+    <answer name="a" type="text" expanded>hello there</answer>
+    <answer name="b" expanded><textInput name="t"/><award><when>$t = hi</when></award></answer>
+    <answer name="c" expanded><textInput name="u" expanded="false"/><award><when>$u = hi</when></award></answer>
+expect:
+    shows: "[answer] [answer] [answer]"
+    renders:
+        t: { expanded: true }
+        u: { expanded: false }
+    references:
+        - { ref: $a.expanded, value: true }
+        - { ref: $t.expanded, value: true }
+        - { ref: $u.expanded, value: false }
+expectedFailures:
+    cells:
+        ref: "#2991, #2995"
+        reason: "expanded is cells-unsupported-attribute on an answer (#2991) and a text input (#2995), and not a property: the answer's input is one line"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders t: expanded"
+            - "after the load: $a.expanded is"
+            - "after the load: $t.expanded is"
+            - "after the load: $u.expanded is"
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"u\" expanded=\"false\"/>"'
+```
+
+### textInput.size: `width` sets how wide the box is, and `height` how tall an expanded one is
+
+**Statement.** `width` sets the width the input's box is drawn at: a length, or, for an expanded
+input, a share of the width available to it, written `50%`. `height` sets the height of an expanded
+input's box, a length. As decided on #2995:
+
+- Where none is written, a one-line input is 100px wide, and an expanded one is 100% wide and
+  120px tall.
+- A length is a number of pixels, written `300px` or as a bare number, `300`. One in `in`, `cm`,
+  `mm` or `pt` is converted to pixels at CSS's ratios (`2in` is `192px`, `2.54cm` is `96px`), and
+  one in `em` is a multiple of the font size, as in CSS.
+- A size that can't be read, a negative one or one that isn't a size (`-20px`, `abc`), is an error
+  at the attribute, and the input is made as if it weren't written (ATTRIBUTES-1.1,
+  DIAGNOSTICS-2.8).
+- A percentage over 100% is read as 100%, with a warning at the attribute.
+- A size that does nothing as written is a warning at the attribute that says what reads it
+  (DIAGNOSTICS-2.8): a `height` on a one-line input, which is drawn one line tall whatever its
+  `height`; a percentage `height`, which a page that grows to fit its content gives nothing to be
+  a share of; and a percentage `width` on a one-line input, whose line closes around the input,
+  so the share would be of a box whose width depends on the input.
+- `$ti.width` and `$ti.height` show the size in its normal form (`300px`, `50%`), and their value
+  is that text, so one can be written into another size (PROPERTIES-2.1).
+
+An extend or a copy has its source's sizes, and one written on it replaces its source's
+(REFERENCES-1.5, COPIES-1.9).
+
+```yaml case
+name: an expanded input is drawn at the width and height written, in pixels or as a share of the width
+doenetML: |
+    <textInput name="a" expanded width="600px" height="200px"/>
+    <textInput name="b" expanded width="50%" height="300px"/>
+    <textInput name="c" width="250px"/>
+expect:
+    shows: "[] [] []"
+    renders:
+        a: { expanded: true, width: "600px", height: "200px" }
+        b: { expanded: true, width: "50%", height: "300px" }
+        c: { expanded: false, width: "250px" }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "expanded, width and height are cells-unsupported-attribute: no size is sent"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders a: width is not sent"
+            - "after the load: renders a: height is not sent"
+            - "after the load: renders b: width is not sent"
+            - "after the load: renders b: height is not sent"
+            - "after the load: renders c: width is not sent"
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"b\"'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"c\"'
+```
+
+```yaml case
+name: an extend or a copy has its source's sizes, and a size written on it replaces its source's
+doenetML: |
+    <textInput name="a" expanded width="400px" height="200px"/>
+    <textInput name="x" extend="$a"/>
+    <textInput name="y" copy="$a"/>
+    <textInput name="z" extend="$a" width="60%" height="80px"/>
+expect:
+    shows: "[] [] [] []"
+    renders:
+        x: { expanded: true, width: "400px", height: "200px" }
+        y: { expanded: true, width: "400px", height: "200px" }
+        z: { expanded: true, width: "60%", height: "80px" }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "expanded, width and height are cells-unsupported-attribute: no size is sent, and an extend or a copy is a one-line input"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders x: expanded"
+            - "after the load: renders x: width is not sent"
+            - "after the load: renders x: it isn't expanded"
+            - "after the load: renders y: expanded"
+            - "after the load: renders y: width is not sent"
+            - "after the load: renders y: it isn't expanded"
+            - "after the load: renders z: expanded"
+            - "after the load: renders z: width is not sent"
+            - "after the load: renders z: it isn't expanded"
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"z\"'
+```
+
+```yaml case
+name: a one-line input is one line tall, its height a warning
+doenetML: <textInput name="a" width="200px" height="200px"/>
+expect:
+    shows: "[]"
+    renders:
+        a: { expanded: false, width: "200px" }
+    diagnostics:
+        - { level: warning, marks: height="200px" }
+expectedFailures:
+    js:
+        ref: "#3976"
+        reason: "height on a one-line input is read by nothing, with no warning"
+        fails:
+            - 'after the load: no warning at "height=\"200px\""'
+    cells:
+        ref: "#2995"
+        reason: "width and height are cells-unsupported-attribute: no width is sent, and an error, not a warning, at the tag"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders a: width is not sent"
+            - 'after the load: no warning at "height=\"200px\""'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
+```
+
+```yaml case
+name: where no size is written, a one-line input is 100px wide, and an expanded one 100% wide and 120px tall
+doenetML: <textInput name="a"/><textInput name="b" expanded/>
+expect:
+    shows: "[] []"
+    renders:
+        a: { expanded: false, width: "100px" }
+        b: { expanded: true, width: "100%", height: "120px" }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "expanded is cells-unsupported-attribute, and no size is sent"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders a: width is not sent"
+            - "after the load: renders b: width is not sent"
+            - "after the load: renders b: height is not sent"
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"b\"'
+```
+
+```yaml case
+name: a bare number is pixels, and inches are converted to pixels
+doenetML: <textInput name="a" width="300"/><textInput name="b" width="2in"/><textInput name="c" expanded height="1.5in"/>
+expect:
+    shows: "[] [] []"
+    renders:
+        a: { width: "300px" }
+        b: { width: "192px" }
+        c: { height: "144px" }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "width and height are cells-unsupported-attribute: no size is sent"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders a: width is not sent"
+            - "after the load: renders b: width is not sent"
+            - "after the load: renders c: height is not sent"
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"b\"'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"c\"'
+```
+
+```yaml case
+name: centimeters, millimeters and points are converted to pixels at CSS's ratios
+doenetML: |
+    <textInput name="a" expanded width="2.54cm" height="254mm"/>
+    <textInput name="b" width="36pt"/>
+expect:
+    shows: "[] []"
+    renders:
+        a: { width: "96px", height: "960px" }
+        b: { width: "48px" }
+expectedFailures:
+    js:
+        ref: "#4007"
+        reason: "cm, mm and pt are converted with rounded factors: 96.00005184px, 960.0005184px, 47.999999999988px"
+        fails:
+            - "after the load: renders a: width"
+            - "after the load: renders a: height"
+            - "after the load: renders b: width"
+    cells:
+        ref: "#2995"
+        reason: "expanded, width and height are cells-unsupported-attribute: no size is sent"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders a: width is not sent"
+            - "after the load: renders a: height is not sent"
+            - "after the load: renders b: width is not sent"
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"b\"'
+```
+
+```yaml case
+name: a size in em is a multiple of the font size, with no diagnostic
+doenetML: <textInput name="t" expanded width="10em" height="3em"/>
+expect:
+    shows: "[]"
+    renders:
+        t: { width: "10em", height: "3em" }
+expectedFailures:
+    js:
+        ref: "#1788"
+        reason: "em is read as a multiple of 100%, so 10em and 3em are past 100% and capped there, with warnings"
+        fails:
+            - "after the load: renders t: width"
+            - "after the load: renders t: height"
+            - 'after the load: unexpected warning doenet-w0220 at "width=\"10em\""'
+            - 'after the load: unexpected warning doenet-w0220 at "height=\"3em\""'
+    cells:
+        ref: "#2995"
+        reason: "expanded, width and height are cells-unsupported-attribute: no size is sent"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders t: width is not sent"
+            - "after the load: renders t: height is not sent"
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"t\"'
+```
+
+```yaml case
+name: a size that can't be read is an error at the attribute, and the input is drawn as if it weren't written
+doenetML: <textInput name="t" width="-20px"/><textInput name="u" width="abc"/><textInput name="v" expanded height="abc"/>
+expect:
+    shows: "[] [] []"
+    renders:
+        t: { width: "100px" }
+        u: { width: "100px" }
+        v: { width: "100%", height: "120px" }
+    diagnostics:
+        - { level: error, marks: width="-20px" }
+        - { level: error, marks: width="abc" }
+        - { level: error, marks: height="abc" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a size that can't be read is a warning, not an error; the input is drawn at its default"
+        fails:
+            - 'after the load: no error at "width=\"-20px\""'
+            - 'after the load: no error at "width=\"abc\""'
+            - 'after the load: no error at "height=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
+    cells:
+        ref: "#2995"
+        reason: "expanded, width and height are cells-unsupported-attribute: no size is sent, and an error at the tag, not the attribute"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders t: width is not sent"
+            - "after the load: renders u: width is not sent"
+            - "after the load: renders v: width is not sent"
+            - "after the load: renders v: height is not sent"
+            - 'after the load: no error at "width=\"-20px\""'
+            - 'after the load: no error at "width=\"abc\""'
+            - 'after the load: no error at "height=\"abc\""'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"t\"'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"u\"'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"v\"'
+```
+
+```yaml case
+name: a percentage over 100% is read as 100%, with a warning
+doenetML: <textInput name="a" expanded width="150%"/>
+expect:
+    shows: "[]"
+    renders:
+        a: { expanded: true, width: "100%" }
+    diagnostics:
+        - { level: warning, marks: width="150%" }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "expanded and width are cells-unsupported-attribute: no width is sent, and an error, not a warning, at the tag"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders a: width is not sent"
+            - 'after the load: no warning at "width=\"150%\""'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
+```
+
+```yaml case
+name: a percentage height does nothing, a warning
+doenetML: <textInput name="a" expanded height="50%"/>
+expect:
+    shows: "[]"
+    renders:
+        a: { expanded: true }
+    diagnostics:
+        - { level: warning, marks: height="50%" }
+expectedFailures:
+    js:
+        ref: "#1789"
+        reason: "a percentage height is sent with no diagnostic"
+        fails:
+            - 'after the load: no warning at "height=\"50%\""'
+    cells:
+        ref: "#2995"
+        reason: "expanded and height are cells-unsupported-attribute: an error, not a warning, at the tag"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "height=\"50%\""'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
+```
+
+```yaml case
+name: a percentage width on a one-line input is a warning
+doenetML: <textInput name="a" width="50%"/>
+expect:
+    shows: "[]"
+    renders:
+        a: { expanded: false }
+    diagnostics:
+        - { level: warning, marks: width="50%" }
+expectedFailures:
+    js:
+        ref: "#1791"
+        reason: "a percentage width on a one-line input is sent with no diagnostic"
+        fails:
+            - 'after the load: no warning at "width=\"50%\""'
+    cells:
+        ref: "#2995"
+        reason: "width is cells-unsupported-attribute: an error, not a warning, at the tag"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "width=\"50%\""'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"a\"'
+```
+
+```yaml case
+name: a size shows in its normal form, and its value is that text, which another size can take
+doenetML: |
+    <textInput name="t" expanded width="300" height="2in"/>
+    <textInput name="u" expanded width="$t.width" height="$t.height"/>
+    <p name="p">$t.width $t.height $u.width</p>
+expect:
+    shows: "[] [] 300px 192px 300px"
+    renders:
+        u: { width: "300px", height: "192px" }
+    references:
+        - { ref: $t.width, value: 300px }
+        - { ref: $t.height, value: 192px }
+expectedFailures:
+    js:
+        ref: "#4006"
+        reason: "a size property is a <componentSize>, which shows nothing; written into another size, it is read"
+        fails:
+            - "after the load: shows"
+            - "after the load: $t.width is"
+            - "after the load: $t.height is"
+    cells:
+        ref: "#2995"
+        reason: "expanded, width and height are cells-unsupported-attribute, and not properties: no size is sent"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders u: width is not sent"
+            - "after the load: renders u: height is not sent"
+            - "after the load: $t.width is"
+            - "after the load: $t.height is"
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"t\"'
+            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"u\"'
+            - 'unexpected error cells-unknown-prop at "$t.width"'
+            - 'unexpected error cells-unknown-prop at "$t.height"'
+            - 'unexpected error cells-unknown-prop at "$u.width"'
 ```

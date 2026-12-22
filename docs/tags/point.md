@@ -1074,12 +1074,10 @@ steps:
               P: { coords: [-4, 3] }
 expectedFailures:
     cells:
-        ref: "#3380, #2982"
-        reason: "a <repeat> in <constrainTo> is refused, so the point is an error, and hide on a <line> is unsupported"
+        ref: "#3380"
+        reason: "a <repeat> in <constrainTo> is refused, so the point is an error"
         fails:
             - "after the load: renders P: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l1\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l2\" hide>'
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" xs=\"3 2\">'
             - "after step 1 (drag): Error: no drag for a <_error>"
 ```
@@ -1386,12 +1384,10 @@ steps:
               P: { coords: [-9.05, -2.05] }
 expectedFailures:
     cells:
-        ref: "#3380, #2982"
-        reason: "a <repeat> in <attractTo> is refused, so the point is an error, and hide on a <line> is unsupported"
+        ref: "#3380"
+        reason: "a <repeat> in <attractTo> is refused, so the point is an error"
         fails:
             - "after the load: renders P: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l1\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l2\" hide>'
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" xs=\"3 2\">'
             - "after step 1 (drag): Error: no drag for a <_error>"
 ```
