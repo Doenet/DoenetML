@@ -1010,6 +1010,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     };
                     cells.types[0] = cells.types[0].join(ty);
                 }
+                // A flag read up the tree is a number (ADR 0133).
+                PropSel::Derived { op, .. } if crate::components::derived::up_of(op).is_some() => {
+                    cells.types[0] = cells.types[0].join(PortType::Num);
+                }
                 PropSel::Derived { op, .. } => {
                     let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec
                     else {

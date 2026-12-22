@@ -300,8 +300,10 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     }
     // A row a copy of a list made, with no `hide` of its own, is hidden as
     // the copied list's row at its place is (LISTS-1.5): a reference to
-    // the list keeps a hidden entry hidden.
-    if r.prop_cell(c, "hide").is_none()
+    // the list keeps a hidden entry hidden. A made row writes nothing, so
+    // its `hide` of 0 is none of its own (ADR 0133).
+    let own = r.prop_cell(c, "hide").map(|cell| r.cell(cell));
+    if own.is_none_or(|v| v.is_nan() || v == 0.0)
         && let Some(source) = copied_row(doc, c)
     {
         return hidden_by_hide(r, source);

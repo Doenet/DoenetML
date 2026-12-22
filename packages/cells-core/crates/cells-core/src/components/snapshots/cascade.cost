@@ -8,7 +8,7 @@ a held-back step is not scored, and an answer after the cascade is: cells 192 ·
 a cascade in a cascade is held back as a step: cells 178 · essential 33 · constant 32 · instrs 99 · components 15
 sections keep their numbers as steps reveal: cells 177 · essential 36 · constant 58 · instrs 71 · components 23
 steps in a repeat follow its count: cells 135 · essential 31 · constant 44 · instrs 54 · components 16
-a step in an inactive case is no step: cells 122 · essential 25 · constant 32 · instrs 57 · components 15
+a step in an inactive case is no step: cells 123 · essential 25 · constant 33 · instrs 57 · components 15
 a title in a cascade is warned of and is no step: cells 24 · essential 2 · constant 22 · instrs 0 · components 7
 a copy of a cascade shares its count: cells 110 · essential 12 · constant 31 · instrs 54 · components 20
 a hand-graded step is complete once answered: cells 146 · essential 33 · constant 35 · instrs 67 · components 14

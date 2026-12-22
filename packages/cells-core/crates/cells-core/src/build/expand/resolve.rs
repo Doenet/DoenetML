@@ -471,7 +471,8 @@ impl<'c> Builder<'c> {
         // from one.
         if let Some(RefProp { sel, .. }) = prop
             && let Some((op, _)) = sel.derived()
-            && crate::components::derived::up_of(op) == Some(crate::components::derived::Up::Disabled)
+            && crate::components::derived::up_of(op)
+                == Some(crate::components::derived::Up::Disabled)
         {
             return Ok(vec![self.const_slot(0.0)]);
         }
@@ -646,7 +647,12 @@ impl Builder<'_> {
     /// holds; for `disabled`, its nearest ancestor's flag, else 0. A
     /// port that holds a constant is read as one, so a port the build
     /// elided (ADR 0123) or a case the build makes is no input.
-    fn up_slot(&mut self, c: CompIdx, up: crate::components::derived::Up, scope: ScopeId) -> SlotId {
+    fn up_slot(
+        &mut self,
+        c: CompIdx,
+        up: crate::components::derived::Up,
+        scope: ScopeId,
+    ) -> SlotId {
         use crate::aggregate::AggregateTree;
         use crate::components::derived::Up;
         let parent = |b: &Self, x: CompIdx| {
@@ -672,7 +678,9 @@ impl Builder<'_> {
                 Up::Disabled => {
                     if let Some(pi) = ty.disabled_prop() {
                         return match self.const_of(x, pi) {
-                            Some(v) => self.const_slot(f64::from(u8::from(v != 0.0 && !v.is_nan()))),
+                            Some(v) => {
+                                self.const_slot(f64::from(u8::from(v != 0.0 && !v.is_nan())))
+                            }
                             None => {
                                 let flag = self.slot(x, pi);
                                 self.op_slot(OpSpec::Truthy, &[flag], scope)

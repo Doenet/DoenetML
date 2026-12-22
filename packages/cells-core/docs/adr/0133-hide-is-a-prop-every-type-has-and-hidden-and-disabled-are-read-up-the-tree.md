@@ -84,6 +84,10 @@ bytes per port and element at the load's peak); `refs-10000` is within
   element of a type that had none.
 - `hidden` costs a document only where a reference reads it: an
   operator per ancestor of what it reads.
+- A row a copy of a list makes now has a `hide`, which it never writes:
+  the view reads its `hide` of 0 (or not given) as none of its own, so
+  the row stays hidden as the copied list's row at its place is
+  (LISTS-1.5).
 
 ## Left
 

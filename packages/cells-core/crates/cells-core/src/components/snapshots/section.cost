@@ -22,17 +22,17 @@ a part inside a div is counted among the div's children: cells 38 · essential 5
 a part shows no parent number: cells 23 · essential 3 · constant 20 · instrs 0 · components 4
 the problems of a problems are its list items: cells 59 · essential 8 · constant 51 · instrs 0 · components 11
 a problems not as a list numbers its problems as divisions: cells 36 · essential 4 · constant 32 · instrs 0 · components 6
-numbers follow a count of divisions that changes at runtime: cells 92 · essential 16 · constant 59 · instrs 17 · components 21
-parts follow a count that changes at runtime: cells 58 · essential 12 · constant 33 · instrs 13 · components 14
+numbers follow a count of divisions that changes at runtime: cells 93 · essential 16 · constant 60 · instrs 17 · components 21
+parts follow a count that changes at runtime: cells 59 · essential 12 · constant 34 · instrs 13 · components 14
 a title and a number read as values, and a copy overwrites the title: cells 31 · essential 1 · constant 30 · instrs 0 · components 14
 an automatic title is the word and the full number: cells 89 · essential 14 · constant 75 · instrs 0 · components 15
-a title and a number follow counts that change at runtime: cells 81 · essential 13 · constant 49 · instrs 19 · components 18
+a title and a number follow counts that change at runtime: cells 82 · essential 13 · constant 50 · instrs 19 · components 18
 nested sections number through their parents: cells 37 · essential 6 · constant 31 · instrs 0 · components 7
 problems, exercises and examples share one counter: cells 55 · essential 7 · constant 48 · instrs 0 · components 8
 every division names its title by its tag: cells 102 · essential 15 · constant 87 · instrs 0 · components 19
-sections in inactive cases take no number: cells 46 · essential 7 · constant 29 · instrs 10 · components 13
-hidden sections keep their number: cells 26 · essential 3 · constant 23 · instrs 0 · components 6
+sections in inactive cases take no number: cells 48 · essential 7 · constant 31 · instrs 10 · components 13
+hidden sections keep their number: cells 27 · essential 3 · constant 24 · instrs 0 · components 6
 repeated sections number in order: cells 31 · essential 4 · constant 27 · instrs 0 · components 6
 sections aggregate only when asked and are transparent otherwise: cells 285 · essential 75 · constant 59 · instrs 133 · components 20
-inactive answers do not count: cells 164 · essential 42 · constant 34 · instrs 83 · components 18
+inactive answers do not count: cells 168 · essential 42 · constant 38 · instrs 83 · components 18
 refused: a flag given by a reference: cells 10 · essential 2 · constant 8 · instrs 0 · components 4
