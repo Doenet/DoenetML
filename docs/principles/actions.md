@@ -1957,9 +1957,10 @@ expectedFailures:
             - 'unexpected error cells-no-default-prop at "<updateValue name=\"u1\"'
             - "after step 3 (click): p3 shows"
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\"'
-            - "after step 4 (click): p4 shows"
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\"'
             - "after step 5 (click): Error: no click for a <_error>"
+            - "after a save and reload: <span>"
+            - "after a save and reload: it saves"
 ```
 
 ```yaml case
