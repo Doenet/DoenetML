@@ -226,6 +226,27 @@ spec! {
         expect { "b.value" = 1 }
     }
 
+    // VALUES-2.9: `isnumber()` and `isinteger()` read the expression as
+    // written, a free symbol no number; VALUES-1.6: the tests and the
+    // operator words are read in any case.
+    case "isnumber and isinteger (VALUES-2.9)" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <boolean name="a">isNumber(3)</boolean>
+                  <boolean name="b">IsInteger(3)</boolean>
+                  <boolean name="c">isnumber(x-x)</boolean>
+                  <boolean name="d">isnumber(2+3)</boolean>
+                  <boolean name="e">isinteger(5/2)</boolean>
+                  <boolean name="f">isnumber($mi)</boolean>
+                  <boolean name="g">true AND true</boolean>
+                  <boolean name="h">NOT false Or false</boolean>"#;
+        expect {
+            "a.value" = 1, "b.value" = 1, "c.value" = 0, "d.value" = 1,
+            "e.value" = 0, "f.value" = 0, "g.value" = 1, "h.value" = 1
+        }
+        request { "mi.expr" = "7" }
+        expect { "f.value" = 1 }
+    }
+
     // VALUES-1.4: a text where a boolean is wanted is a type mix, and false.
     case "a text element alone is a type mix" {
         doenet r#"<boolean name="b"><text>true</text></boolean>"#;
