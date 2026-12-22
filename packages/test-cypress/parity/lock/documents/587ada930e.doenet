@@ -1,0 +1,15 @@
+<!-- from docs/reference/callAction.mdx:492 -->
+<callAction actionName="copyDoenetMLToClipboard" target="$exampleDoenetML">
+  <label>Copy DoenetML</label>
+</callAction>
+
+<div name="exampleDoenetML">
+  <graph size="tiny">
+    <shortDescription>An empty graph</shortDescription>
+  </graph>
+  <slider/>
+  <answer>
+    <label>Enter the answer</label>
+    42
+  </answer>
+</div>

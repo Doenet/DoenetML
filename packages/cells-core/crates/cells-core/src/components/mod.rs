@@ -1948,7 +1948,7 @@ mod tests {
         // The constraints family (#2962) added `element_refs`: the
         // elements written in a point's constraint (`<constrainTo><line/>`),
         // each read as a reference to it.
-        const PLAN_CTX_METHODS: usize = 86;
+        const PLAN_CTX_METHODS: usize = 87;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

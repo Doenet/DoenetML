@@ -1,0 +1,4 @@
+<!-- from tags/answer.md:4578 -->
+<setup><function name="f">cos(2*pi*x)</function></setup>
+<answer name="a"><mathInput name="x"/><award credit="$$f($x)"><when>true</when></award></answer>
+<p>$a.creditAchieved</p>
