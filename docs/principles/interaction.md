@@ -1493,6 +1493,51 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
 ```
 
+```yaml case
+name: a list input takes any count in its own content or another list input, with a label too, and writes entries to the maths it reads
+principle: mathInput.child-formula
+doenetML: |
+    <math name="x">1</math><math name="y">2</math><mathInput list name="two">$x, $y</mathInput>
+    <mathInput list name="own">1, 2</mathInput><mathInput list name="labeled"><label>L</label>1</mathInput>
+    <mathInput list name="one" prefill="1"/><mathInput list name="toList" bindValueTo="$one"/>
+    <mathInput list name="one2" prefill="1"/><mathInput list name="labeledTo"><label>L</label>$one2</mathInput>
+expect: { shows: "1 2 [1, 2] [1, 2] [1] [1] [1] [1] [1]" }
+steps:
+    - { do: typeMath, name: two, value: "3, 4", expect: { shows: "3 4 [3, 4] [1, 2] [1] [1] [1] [1] [1]" } }
+    - { do: typeMath, name: own, value: "1, 2, 3", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1] [1] [1] [1] [1]" } }
+    - { do: typeMath, name: labeled, value: "1, 2", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1, 2] [1] [1] [1] [1]" } }
+    - { do: typeMath, name: toList, value: "5, 6, 7", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1, 2] [5, 6, 7] [5, 6, 7] [1] [1]" } }
+    - { do: typeMath, name: labeledTo, value: "8, 9", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1, 2] [5, 6, 7] [5, 6, 7] [8, 9] [8, 9]" } }
+expectedFailures:
+    cells:
+        ref: "#3610, #4324"
+        reason: "a list input holding two references has no value, and one bound to a list input takes no entry"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+```
+
+```yaml case
+name: a list input bound to one math by bindValueTo takes one item, never several
+doenetML: <math name="n">1</math><mathInput list name="mb" bindValueTo="$n"/>
+expect: { shows: "1 [1]" }
+steps:
+    - { do: typeMath, name: mb, value: "1, 2", expect: { shows: "1 [1]" } }
+    - { do: typeMath, name: mb, value: "5", expect: { shows: "5 [5]" } }
+expectedFailures:
+    cells:
+        ref: "#4324"
+        reason: "a list input bound to a math with bindValueTo is empty, and takes no entry"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
 ### INTERACTION-1.6: a change never changes an object's dimension
 
 **Rule.** A point, vector or other graphical object keeps its dimension against every change from
@@ -2210,6 +2255,66 @@ steps:
           renders:
               A: { coords: [-1, 1] }
               B: { coords: [3, 1] }
+```
+
+```yaml case
+name: a drag of an extend whose x is written from the value its source's x reads moves both, and lands its y on the source
+principle: [INTERACTION-1.3, REFERENCES-1.5]
+doenetML: |
+    <number name="n">1</number><math name="c" simplify>(2$n+1,1)</math>
+    <graph><point name="P" coords="$c"/><point name="Q" extend="$P" x="2$n-1"/></graph>
+    <graph><point name="P0" coords="(2$n+1,1)"/><point name="Q0" extend="$P0" x="2$n-1"/></graph>
+expect:
+    renders:
+        P: { coords: [3, 1] }
+        Q: { coords: [1, 1] }
+        P0: { coords: [3, 1] }
+steps:
+    - do: drag
+      name: Q
+      to: [-2, 3]
+      expect:
+          references: [{ ref: $n, value: -0.5 }]
+          renders: { P: { coords: [0, 3] }, Q: { coords: [-2, 3] }, P0: { coords: [0, 1] }, Q0: { coords: [-2, 1] } }
+    - do: drag
+      name: Q0
+      to: [4, 5]
+      expect:
+          references: [{ ref: $n, value: 2.5 }]
+          renders: { P0: { coords: [6, 5] }, Q0: { coords: [4, 5] }, P: { coords: [6, 3] } }
+```
+
+```yaml case
+name: a drag of a point through a math input and a math lands on the number the math reads
+principle: INTERACTION-1.3
+doenetML: |
+    <number name="n">1</number><math name="c" simplify>(2$n+1,1)</math><mathInput name="mi" bindValueTo="$c"/>
+    <graph><point name="P" coords="$mi"/><point name="Q" extend="$P" x="2$n-1"/></graph>
+expect:
+    renders: { P: { coords: [3, 1] }, Q: { coords: [1, 1] } }
+steps:
+    - do: drag
+      name: Q
+      to: [-2, 3]
+      expect:
+          references: [{ ref: $n, value: -0.5 }]
+          renders: { P: { coords: [0, 3] }, Q: { coords: [-2, 3] } }
+    - do: typeMath
+      name: mi
+      value: "(6,9)"
+      expect:
+          references: [{ ref: $n, value: 2.5 }]
+          renders: { P: { coords: [6, 9] }, Q: { coords: [4, 9] } }
+expectedFailures:
+    cells:
+        ref: "#3444"
+        reason: "a point whose coords is a math input is an error"
+        fails:
+            - "after the load: renders P: it is"
+            - "after the load: renders Q: it is"
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$mi\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\"'
+            - "after step 1 (drag): Error"
 ```
 
 ### INTERACTION-2.1: derived values are never stored
