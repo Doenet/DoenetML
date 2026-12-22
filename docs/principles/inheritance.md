@@ -3829,7 +3829,7 @@ palette's last style cycles back onto it; a palette name that isn't one is ignor
 replaces that one value of its style, on top of the reader's palette or, without one, of the
 author's styles; the values the reader doesn't give stay as they were, except that a color given for
 the light theme without its `…DarkMode` partner gives the dark theme one made from it, as an
-author's does (styleDefinition.dark-mode). A style attribute written on one object, such as a
+author's does (`styleDefinition.dark-mode`). A style attribute written on one object, such as a
 point's `markerStyle` or a line's `lineWidth`, wins over the reader's value for that key; the
 reader's values for the keys the object doesn't write still apply. An object's style description is
 made from what it is drawn in, the reader's colors included. A reader's palette, like any palette,
@@ -3851,7 +3851,9 @@ the document is drawn in the new styles at once, or in the author's again.
 
 **Why.** A reader who can't tell the author's colors apart needs to change them for the whole
 document at once: every object of a style changes together, so the distinctions the author drew
-survive in colors the reader can see. An author's styles were chosen against other colors, so a
+survive in colors the reader can see, as far as the palette has styles for them. Cycling has a cost:
+under a palette of four styles, styles 1 and 5 are drawn the same, so a document that uses both
+loses that distinction. An author's styles were chosen against other colors, so a
 reader's palette sets them aside. The page's text is not one of the distinctions, so a reader's
 values for style 0 have nothing to change. A style attribute written on one object is an author's
 per-component override; such overrides are for appearance, not meaning, and the non-color ones
