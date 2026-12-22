@@ -693,6 +693,8 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
 <slider name="s" showTicks="false" showControls />
 <slider name="s2" />
 <ref name="r" to="https://doenet.org" createButton>go</ref>
+<ref name="ra" to="doenet:abc?cid=def">there</ref>
+<answer name="ans">1</answer><answer>2</answer>
 <section name="sec" boxed><answer>1</answer></section>"#,
     )
     .unwrap();
@@ -709,6 +711,11 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
     assert_eq!(prop("s2", "showValue"), Some(true.into()));
     assert_eq!(prop("s2", "showControls"), Some(false.into()));
     assert_eq!(prop("r", "createButton"), Some(true.into()));
+    assert_eq!(prop("r", "activityId"), None, "a web address");
+    assert_eq!(prop("ra", "activityId"), Some("abc".into()));
+    assert_eq!(prop("ra", "activityUrlPostfix"), Some("?cid=def".into()));
+    // The id the answer's submitted event carries (#3996).
+    assert_eq!(prop("ans", "rootName"), Some("ans".into()));
     assert_eq!(
         prop("sec", "titleColor"),
         Some("var(--mainGray)".into()),

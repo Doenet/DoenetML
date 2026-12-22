@@ -8,7 +8,7 @@ import {
     globalActions,
 } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
-import type { HostSettings } from "../host";
+import { listenForFlushState, type HostSettings } from "../host";
 
 export function PageViewer({
     source,
@@ -42,6 +42,10 @@ export function PageViewer({
             dispatch(globalActions.setDarkMode(dark)),
         );
     }, [darkMode, dispatch]);
+
+    // A host's request to report the state now, before it takes the
+    // document away (`SPLICE.flushState`).
+    React.useEffect(() => listenForFlushState(store.instance), [store]);
 
     // The document's diagnostics, for tests in the page, as `DoenetViewer`
     // gives them (`returnDiagnostics1`). Only a core that sends them (the
