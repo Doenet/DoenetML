@@ -188,10 +188,11 @@ impl Outlining<'_> {
                         Body::Choice(cid) => Some(self.settled.choices[cid.index()].reactive),
                         _ => None,
                     };
-                    if (repeat && !rebuilt)
-                        || choice == Some(false)
-                        || component_type.def().machinery == Some(Machinery::Collect)
-                    {
+                    // A collect is made again where its clone stands,
+                    // gathering from what its `from` names there (#3868).
+                    let collect = component_type.def().machinery == Some(Machinery::Collect);
+                    let collect_body = el.body.clone();
+                    if (repeat && !rebuilt) || choice == Some(false) {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
                             component_type.tag()
@@ -267,6 +268,20 @@ impl Outlining<'_> {
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
                         self.rebuild_repeat(t, ne)?;
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
+                    if collect {
+                        let source = self.source_node(ft, c);
+                        {
+                            let el = &mut self.outlined_mut(t).elems[ne.index()];
+                            el.cloned = false;
+                            el.source = source;
+                            el.body = collect_body;
+                        }
+                        self.work.clones.of.remove(&(t, ne));
+                        self.work.clones.rebuilt.insert((t, ne), root);
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;
@@ -391,7 +406,17 @@ impl Outlining<'_> {
         // from the types outlining settled: the extend of the prop it
         // reads, an error where no chain connects them, or a pair left to
         // the build (a copy). A container copy names its referent itself.
-        let component_type = self.outlined(t).elems[e.index()].component_type;
+        let mut component_type = self.outlined(t).elems[e.index()].component_type;
+        // What extends a referent may be of its type (slider.items).
+        if self.ar.refs[p.index()].prop.is_none()
+            && let Ok((Some(rt), _)) = self.rd().ref_target(&self.ar, t, p)
+            && component_type.extending(rt) != component_type
+        {
+            component_type = component_type.extending(rt);
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.component_type = component_type;
+            el.planned_as = component_type;
+        }
         // A group of one stands in as its one component (§5): the extend
         // is of it.
         if !component_type.container()

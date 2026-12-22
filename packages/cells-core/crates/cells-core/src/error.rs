@@ -144,6 +144,19 @@ pub enum Error {
         /// The prop it lacks.
         prop: String,
     },
+    /// `$name.prop` on a collection (a repeat's iterations, a collect's
+    /// components) naming a prop of its items, not its own: a property
+    /// after a collection is the collection's own (LISTS-2.3), so it names
+    /// nothing, and the message suggests an item or the count.
+    #[error(
+        "'{name}' is a collection, which has no prop '{prop}': a property after a collection is the collection's own. Name an item, as `${name}[1].{prop}`, or the count, `${name}.numItems`."
+    )]
+    CollectionHasNoProp {
+        /// The collection the reference names.
+        name: String,
+        /// The prop it lacks.
+        prop: String,
+    },
     /// A reference path goes past `$name.prop` (or past what an index allows).
     #[error("reference path '${0}' is too deep; only $name and $name.prop are supported")]
     PathTooDeep(String),
@@ -385,6 +398,13 @@ pub enum Error {
     /// such as a tuple too long or a `<selectFromSequence>` of letters.
     #[error("unsupported: {0}")]
     Unsupported(String),
+    /// A point's constraint or attraction written with no object
+    /// (`<constrainTo/>`): an error at it, and the point is made without
+    /// it (DIAGNOSTICS-2.5, #4240).
+    #[error(
+        "`<{0}>` has no object to constrain the point to, so it is left out. Write the object in it, such as `<{0}>$line</{0}>`."
+    )]
+    NoConstraintObject(String),
     /// A `<math>` written in a list with a comma outside brackets
     /// (`doenet-e0098`): a math is one value (LISTS-1.7).
     #[error(

@@ -34,14 +34,6 @@
             "after the load: unexpected error cells-unknown-prop at \"$line1.latex\""
         ]
     },
-    "reference/line.mdx#b95abfd9f0": {
-        "ref": "#2999",
-        "reason": "points as a whole is an unknown property: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$line1.points\""
-        ]
-    },
     "reference/line.mdx#dafb9ea610": {
         "ref": "#2999",
         "reason": "the intercepts are right, but a request on each point cannot land (its coordinate reads the line twice), and the core warns so",

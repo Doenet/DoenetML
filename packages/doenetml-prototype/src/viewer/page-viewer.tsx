@@ -9,6 +9,7 @@ import {
 } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
 import { listenForFlushState, type HostSettings } from "../host";
+import { localizeDiagnostics } from "../state/instance";
 import { selfSelector as coreSelector } from "../state/redux-slices/core/slice";
 
 export function PageViewer({
@@ -49,17 +50,19 @@ export function PageViewer({
     React.useEffect(() => listenForFlushState(store.instance), [store]);
 
     // The document's diagnostics, for tests in the page, as `DoenetViewer`
-    // gives them (`returnDiagnostics1`). Only a core that sends them (the
+    // gives them (`returnDiagnostics1`): in the chrome's language, as the
+    // host's callback gets them (#3997). Only a core that sends them (the
     // cells core) fills them.
     const diagnostics = useAppSelector(flatDastSelector).diagnostics;
     const diagnosticsRef = React.useRef(diagnostics);
     diagnosticsRef.current = diagnostics;
     React.useEffect(() => {
-        (window as any).returnDiagnostics1 = () => diagnosticsRef.current ?? [];
+        (window as any).returnDiagnostics1 = () =>
+            localizeDiagnostics(store.instance, diagnosticsRef.current ?? []);
         return () => {
             delete (window as any).returnDiagnostics1;
         };
-    }, []);
+    }, [store]);
 
     const flagsKey = JSON.stringify(flags);
     // The saved state is read when the attempt loads, so a new one alone

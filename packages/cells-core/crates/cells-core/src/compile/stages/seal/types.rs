@@ -468,6 +468,8 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                     PortType::Math
                 }
+                // Its leaves are its `expr`'s, checked there.
+                Flow::MathWritten(..) => PortType::Math,
                 Flow::Op(spec, args) => {
                     // A join and an order read text (ADR 0053).
                     let reads_text = matches!(**spec, OpSpec::Sym(kind) if kind.reads_text());
@@ -1576,6 +1578,11 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
         }),
         PropSel::At(PropAt::Sequence(s)) => Some(LeafShape::List {
             width: byte(shape.sequence_width(s)),
+            bracket: Bracketed::None,
+        }),
+        // A point's `xs` is a list of its coordinates (#2989).
+        PropSel::Parts { list: true, .. } => Some(LeafShape::List {
+            width: 1,
             bracket: Bracketed::None,
         }),
         PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),

@@ -608,17 +608,6 @@ steps:
     - { do: choose, name: a, index: 5, expect: { shows: "[answer] true true true: none of these 0" } }
     - { do: choose, name: a, text: a, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] true true true: a 1" } }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "the response shown is the choice's place, not its text (#3762)"
-        fails:
-            - "after step 1 (choose) (variant 1): shows"
-            - "after step 3 (submit) (variant 1): shows"
-            - "after step 1 (choose) (variant 2): shows"
-            - "after step 3 (submit) (variant 2): shows"
-            - "after step 1 (choose) (variant 3): shows"
-            - "after step 3 (submit) (variant 3): shows"
 ```
 
 ```yaml case
@@ -637,15 +626,6 @@ steps:
     - { do: choose, name: a, index: 1, expect: { showsOf: [{ name: p, shows: "«y»" }] } }
     - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
     - { do: choose, name: a, index: 3, expect: { showsOf: [{ name: p, shows: "c" }] } }
-expectedFailures:
-    cells:
-        ref: "#3762"
-        reason: "the response is the choice's place, not its text"
-        fails:
-            - "after step 4 (choose): p shows"
-            - "after step 6 (choose): p shows"
-            - "after step 7 (choose): p shows"
-            - "after step 8 (choose): p shows"
 ```
 
 ### answer.when-condition: a `<when>` written in an answer, or in an award alone, is the award's condition
@@ -3871,10 +3851,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported; an <attractTo> in a repeat naming a point outside it is refused too (#3720)"
+        reason: "a <list> inside a <when> is cells-unsupported"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<point x=\"$i\" y=\"1\" name=\"P\"><attractTo>'
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
@@ -5690,14 +5669,6 @@ expectedFailures:
         reason: "a number made from the blank current response is NaN, not a blank (VALUES-2.3)"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2991"
-        reason: "displayDigitsForResponses is refused; a math made from a response shows a math's default digits"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"s\" displayDigitsForResponses='
-            - "after step 2 (typeMath): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ### answer.extend-copy: an `extend` of an answer shares its submission; a `copy` is an answer of its own
@@ -6536,18 +6507,6 @@ steps:
     - { do: reload, expect: { shows: "[answer] monkey|monkey|0" } }
     - { do: choose, name: a, text: cat, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] cat|cat|0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3762"
-        reason: "the response is the place of the choice, 0 before a submission"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (choose): shows"
-            - "after step 3 (submit): shows"
-            - "after step 4 (choose): shows"
-            - "after step 5 (submit): shows"
-            - "after step 6 (reload): shows"
-            - "after step 8 (submit): shows"
 ```
 
 ```yaml case
@@ -6574,15 +6533,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (choose): shows"
-    cells:
-        ref: "#3762"
-        reason: "the response is the place of the first choice chosen (#3691)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (choose): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ### answer.credit-by-attempt: `creditByAttempt` lowers the credit after incorrect submissions

@@ -17,15 +17,21 @@ describe("Prototype UpdateValue Tag Tests", { tags: ["@group3"] }, function () {
     });
 
     it("action buttons are no taller than an inline check-work button", () => {
+        // The callAction targets a sampleRandomNumbers, which has
+        // `resample`: the cells core refuses a callAction whose target has
+        // no such action (a <number>), which DoenetViewer draws anyway.
+        // That difference is a CORE-REQUESTS row; this case is about the
+        // buttons' height.
         cy.window().then(async (win) => {
             win.postMessage(
                 {
                     usePrototype: true,
                     doenetML: `
     <number name="m">1</number>
+    <p><sampleRandomNumbers name="srn" numSamples="1" from="1" to="9" /></p>
     <p name="pButtons">District 1
       <updateValue name="uv" target="$m" newValue="$m+1"><label>Set district 1</label></updateValue>
-      <callAction name="ca" target="$m" actionName="resample"><label>Call</label></callAction>
+      <callAction name="ca" target="$srn" actionName="resample"><label>Call</label></callAction>
       <triggerSet name="ts"><label>Trigger</label><updateValue target="$m" newValue="$m+1" /></triggerSet>
     </p>
     <p>x: <answer inline><mathInput name="mi" />x</answer></p>

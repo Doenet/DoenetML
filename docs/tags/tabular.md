@@ -650,6 +650,12 @@ expect:
         u: { numColumns: 2, rows: [{ cells: [{ hAlign: end, endBorder: minor }, { hAlign: start }] }] }
 ```
 
+```yaml case
+name: merged columns keep the width one writes and the top border another writes
+doenetML: <tabular name="t"><column width="20%" hAlign="center"/><column colNum="1" hAlign="end" topBorder="major"/><column colNum="1" endBorder="minor"/><row><cell>A</cell></row></tabular>
+expect: { renders: { t: { numColumns: 1, columns: [{ width: "20%", topBorder: major }], rows: [{ cells: [{ hAlign: end, endBorder: minor }] }] } } }
+```
+
 ### tabular.column-cells: the cells of a `<column>` in a tabular are not drawn, with a warning at the column
 
 **Statement.** A tabular is built row by row: a `<cell>` written in a `<column>` of a tabular is
@@ -1311,6 +1317,24 @@ expect:
         t:
             numColumns: 1001
             rows: [{ cells: [{ col: 1, span: 1000, endBorder: major }, { col: 1001, endBorder: minor }] }]
+```
+
+```yaml case
+name: a row's startBorder that isn't a weight is an error at the attribute, and the row takes the tabular's
+principle: DIAGNOSTICS-2.8
+doenetML: <tabular name="t" startBorder="major"><row name="r" startBorder="dotted"><cell>A</cell></row></tabular>
+expect:
+    shows: A ⟦⟧
+    renders: { t: { rows: [{ startBorder: major }] } }
+    diagnostics: [{ level: error, marks: startBorder="dotted" }]
+expectedFailures:
+    js:
+        ref: "#3072, #2825"
+        reason: "no diagnostic, and the row is read as none; no box"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders t: rows[1].startBorder"
+            - 'after the load: no error at "startBorder=\"dotted\""'
 ```
 
 ## What a cell holds

@@ -522,6 +522,9 @@ pub enum Role {
     TextValues,
     /// As [`Role::NumberValues`], of booleans.
     BooleanValues,
+    /// What a `$ref` child naming a list of points whole shows as
+    /// (`$pg.vertices`, #3447): a point list of them.
+    PointValues,
     /// One built branch of a reactive choice.
     Case,
     /// An answer's record of one input's submitted value.
@@ -602,6 +605,7 @@ impl Role {
         Role::MathValues,
         Role::TextValues,
         Role::BooleanValues,
+        Role::PointValues,
         Role::Case,
         Role::Response,
         Role::ImplicitInput,
@@ -1299,6 +1303,9 @@ pub enum PropSel {
         idx: [u8; MAX_PARTS],
         /// How many parts there are.
         len: u8,
+        /// Whether it is read as a list of its parts (a point's `xs`, #2989)
+        /// rather than as one value of them (its `coords`).
+        list: bool,
     },
     /// A list whose points are table props, as a whole (`points`).
     TableList,
@@ -1327,10 +1334,15 @@ impl PropSel {
         }
     }
 
+    /// Whether it is a `Parts` read as a list of its parts (a point's `xs`).
+    pub fn is_list_parts(&self) -> bool {
+        matches!(self, PropSel::Parts { list: true, .. })
+    }
+
     /// A `Parts`'s table positions.
     pub fn parts(&self) -> &[u8] {
         match self {
-            PropSel::Parts { idx, len } => &idx[..*len as usize],
+            PropSel::Parts { idx, len, .. } => &idx[..*len as usize],
             _ => &[],
         }
     }
@@ -1430,6 +1442,11 @@ pub struct Flags {
     /// Its press presses its children in turn, each a tick of its own that
     /// sees what the one before it did (ACTIONS-2.1): a `<triggerSet>`.
     pub presses_in_turn: bool,
+    /// A reader's navigation, which a read-only document still takes
+    /// (CORE-REQUESTS row 78): a request on its `currentPage`, `open` or
+    /// `openState`, and its `setPage`. A `<paginator>`, its controls and a
+    /// `<hint>`, a `<section>`; a collapsible division is one too.
+    pub navigation: bool,
     /// Its text, written in the DoenetML, warns at an operator with
     /// nothing on one side (`8/`), which is likely a typo, and holds the
     /// blank there (#3509, DIAGNOSTICS-2.2): a `<math>`.
@@ -1580,6 +1597,10 @@ pub enum Collection {
     /// section's counts its siblings; one that is not numbered takes no
     /// number.
     Equations,
+    /// The numbered figures and tables of the document up to and including
+    /// the element, counted as [`Collection::Equations`] are, in one
+    /// count (ADR 0044): one whose `number` is false takes no number (#3001).
+    Figures,
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
@@ -1680,7 +1701,7 @@ pub enum ArgFrom {
 }
 
 /// The most inputs a computed prop's operator takes.
-pub(super) const MAX_ARGS: usize = 8;
+pub(super) const MAX_ARGS: usize = 9;
 
 impl std::ops::Deref for Args {
     type Target = [ArgFrom];

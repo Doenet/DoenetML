@@ -113,6 +113,10 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) choices: Vec<ChoiceDef>,
     /// The name table.
     pub(in crate::compile) names: NameTable,
+    /// Whether every answer's children are outlined, the responses it
+    /// records among them: before, a reference to an answer's one
+    /// response can't yet tell whether it is the answer's own.
+    pub(in crate::compile) answers_outlined: bool,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the

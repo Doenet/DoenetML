@@ -82,14 +82,6 @@ expectedFailures:
 name: a property of several values is one list
 doenetML: <point name="P">(1,2)</point><p>$P.xs</p><p>$P.xs[2]</p>
 expect: { shows: "(1, 2) 1, 2 2" }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §6.3"
-        reason: "$P.xs names nothing (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ```yaml case
@@ -115,8 +107,6 @@ expectedFailures:
         reason: "a slider has no items property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
 ```
 
 ```yaml case
@@ -136,7 +126,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.numItems"'
 ```
 
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
@@ -577,14 +566,6 @@ expect:
         - { ref: "$P.xs[1]", value: 2 }
         - { ref: "$P[1]", value: 2 }
         - { ref: $P.x, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: an error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: $P.xs[1] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ```yaml case
@@ -595,13 +576,6 @@ expect:
     shows: "[graph] (3, 4)"
     references:
         - { ref: "$g.vertices[3]", value: "(5,0)" }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "an indexed vertex is its first coordinate: 3, and 5"
-        fails:
-            - "after the load: shows"
-            - 'after the load: $g.vertices[3] is'
 ```
 
 ```yaml case

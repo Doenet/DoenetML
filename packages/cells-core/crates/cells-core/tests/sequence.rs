@@ -8,6 +8,7 @@
 mod common;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_unpruned};
+use common::text;
 use common::*;
 
 fn nan(doc: &cells_core::Document, name: &str) -> bool {
@@ -201,10 +202,6 @@ fn entries_inside_a_repeat_follow_the_count() {
     assert_eq!(v(&doc, "c", "value"), 4.0 + 4.0);
     assert_eq!(v(&doc, "q", "x"), 3.0);
     assert_eq!(reference::check(&doc), None);
-}
-
-fn text(doc: &cells_core::Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
 }
 
 /// Step 2's value lists: a paragraph shows a list's entries separated by

@@ -46,7 +46,8 @@ checked by what is shown, and a value by a reference.
 reads it (VALUES-2.8, math.content, math.notation), and evaluated: its value is the number the
 expression is, at full precision, so `<number>1+1</number>` is 2, `<number>2 3</number>` is 6 and
 `<number>log(0.5/0.3)</number>` is ln(5/3) to every digit. A `<math>` or a `<number>` written inside
-it is an operand (VALUES-1.5): `<number><math>5+<math>3</math></math></number>` is 8. An expression
+it is an operand (VALUES-1.5): `<number><math>5+<math>3</math></math></number>` is 8. A `<group>` in
+it is read as its content (REFERENCES-1.3). An expression
 with no number, such as `x+1` or a relation `x>y`, is `NaN` (VALUES-2.8), and so is a `<number>`
 with no content, or only spaces (REFERENCES-1.1: `<number/>` is `NaN`). A missing operand, as in
 `<number>8/</number>`, or an empty pair of brackets, as in `<number>2+()+5</number>` or
@@ -241,10 +242,10 @@ text notation, `5.02 * 10^(-15)`. Its value keeps every digit. The settings may 
 ```yaml case
 name: a number is rounded for display, and its value isn't
 doenetML: |
-    <p><number name="a">234234823.34235235324</number>|<number>5.4285023408250342</number>|<number>1/3</number>|<number displayDigits="5">621802.3520303639164826281</number>|<number displayDecimals="5">621802.3520303639164826281</number>|<number displayDigits="5" displayDecimals="1">31.3835205397397634</number>|<number displayDecimals="-3">35203423.02</number></p>
+    <p><number name="a">234234823.34235235324</number>|<number>5.4285023408250342</number>|<number>1/3</number>|<number displayDigits="5">621802.3520303639164826281</number>|<number displayDecimals="5">621802.3520303639164826281</number>|<number displayDigits="5" displayDecimals="1">31.3835205397397634</number>|<number displayDecimals="-3">35203423.02</number>|<number displayDigits="5" displayDecimals="3">234234823.34235235324</number></p>
     <p><number displayDigits="5" padZeros>62.1</number>|<number padZeros>62.1</number>|<number displayDecimals="3" padZeros>22</number>|<number displayDigits="5" padZeros>162.1*10^(-3)</number></p>
 expect:
-    shows: "234234823.34|5.43|0.333|621800|621802.35203|31.384|35203000 62.100|62.10|22.000|0.16210"
+    shows: "234234823.34|5.43|0.333|621800|621802.35203|31.384|35203000|234234823.342 62.100|62.10|22.000|0.16210"
     references:
         - { ref: $a, value: 234234823.34235235 }
 ```
@@ -321,6 +322,33 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "displayDigits=\"$d\""'
+```
+
+```yaml case
+name: displayDecimals rounds a tiny number to 0, padded or not, with displaySmallAsZero off too
+principle: math.pad-zeros
+doenetML: <p><number displaySmallAsZero="false" displayDecimals="3">0.000000000000005</number>|<number displaySmallAsZero="false" displayDecimals="3" padZeros>0.000000000000005</number>|<number displayDigits="4" padZeros>0.000000000000005</number>|<number displaySmallAsZero="false">0.000000000000005</number></p>
+expect: { shows: "0|0.000|0.000|5 * 10^(-15)" }
+```
+
+```yaml case
+name: a number's settings that come from the math written in it pass to its value, and its own win
+principle: [VALUES-2.1, INHERITANCE-1.8]
+doenetML: <p><number name="a"><math displayDecimals="4">8.5203845251</math></number>|<number extend="$a.value"/>|<number displayDigits="8"><math displayDecimals="4">8.5203845251</math></number></p>
+expect: { shows: "8.5204|8.5204|8.5203845" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "displayDecimals written on the math inside doesn't reach the number"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: avoidScientificNotation is turned off on an extend of a number
+principle: REFERENCES-1.5
+doenetML: <p><number name="n" avoidScientificNotation>7/10^12</number>|<number extend="$n"/>|<number extend="$n" avoidScientificNotation="false"/></p>
+expect: { shows: "0.000000000007|0.000000000007|7 * 10^(-12)" }
 ```
 
 ### number.render-as-math: `renderAsMath` typesets a number as a math
@@ -426,7 +454,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an input bound to a number showing its valueOnNaN changes it
+name: an input bound to a number showing its valueOnNaN changes it, and is refused what isn't a number
 doenetML: <number name="n" valueOnNaN="5"/><mathInput name="mi">$n</mathInput>
 expect: { shows: "5 [5]" }
 steps:
@@ -434,12 +462,50 @@ steps:
       name: mi
       value: "3/4"
       expect: { shows: "0.75 [0.75]" }
+    - do: typeMath
+      name: mi
+      value: "x"
+      expect: { shows: "0.75 [0.75]" }
 expectedFailures:
+    js:
+        ref: "#3202"
+        reason: "the entry isn't refused: the number is NaN, shown as its valueOnNaN"
+        fails:
+            - "after step 2 (typeMath): shows"
     cells:
         ref: "#2987"
         reason: "a number with no children takes no change: the input snaps back to 5"
         fails:
             - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: an entry reaches the empty number written inside a number
+principle: INTERACTION-1.3
+doenetML: <p name="p"><number name="n"><number/></number>|<number name="o" valueOnNaN="5"><number/></number>|<number name="i"><number valueOnNaN="5"/></number></p><mathInput name="mn">$n</mathInput><mathInput name="mo">$o</mathInput><mathInput name="mi">$i</mathInput>
+expect: { showsOf: [{ name: p, shows: "NaN|5|5" }, { name: mn, shows: "[]" }, { name: mo, shows: "[5]" }, { name: mi, shows: "[5]" }] }
+steps:
+    - { do: typeMath, name: mn, value: "3/4", expect: { showsOf: [{ name: p, shows: "0.75|5|5" }, { name: mn, shows: "[0.75]" }] } }
+    - { do: typeMath, name: mo, value: "3/4", expect: { showsOf: [{ name: p, shows: "0.75|0.75|5" }, { name: mo, shows: "[0.75]" }] } }
+    - { do: typeMath, name: mi, value: "3/4", expect: { showsOf: [{ name: p, shows: "0.75|0.75|0.75" }, { name: mi, shows: "[0.75]" }] } }
+expectedFailures:
+    cells:
+        ref: "#2987, #3821"
+        reason: "valueOnNaN is an unsupported attribute, and an entry doesn't reach a number written inside"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): mn shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): mo shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): mi shows"
+```
+
+```yaml case
+name: a counted boolean added to a letter is no number, replaced by valueOnNaN
+principle: number.content
+doenetML: <setup><boolean name="b">true</boolean></setup><p><number convertBoolean>$b+y</number>|<number convertBoolean valueOnNaN="9">$b+y</number></p>
+expect: { shows: "NaN|9" }
 ```
 
 ### number.convert-boolean: a number that counts one boolean writes 1 or 0 back as true or false
@@ -547,6 +613,24 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
+```
+
+```yaml case
+name: convertBoolean of false is as if it weren't written
+principle: VALUES-1.4
+doenetML: <setup><boolean name="b">true</boolean></setup><p name="p"><number convertBoolean="false">$b</number>|<number name="a">2</number>|<number name="f" convertBoolean="false">$a+5</number></p><mathInput name="mi">$f</mathInput>
+expect:
+    showsOf: [{ name: p, shows: "＿|2|7" }]
+    diagnostics: [{ level: warning, marks: $b, code: doenet-w0203 }]
+steps:
+    - { do: typeMath, name: mi, value: "10", expect: { showsOf: [{ name: p, shows: "＿|5|10" }], diagnostics: [{ level: warning, marks: $b, code: doenet-w0203 }] } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a number computed from a blank is NaN"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
 ```
 
 ## In a graph

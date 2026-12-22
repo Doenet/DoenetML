@@ -340,10 +340,28 @@ impl<'a> SourceReader<'a> {
                     // A case's one component: the type every case's joins at.
                     // A name: the type its components join at, a number
                     // beside a math a math (CHOICES-1.5).
+                    // A group of one in each branch stands for its one
+                    // component (ADR 0076 §5), as sealing makes the
+                    // interface and the build its stand-in (row 32).
+                    let one_each = || -> Option<ComponentType> {
+                        let types: Vec<ComponentType> = self
+                            .choice(cid)
+                            .branches
+                            .iter()
+                            .map(|&b| match self.iface_hit(b, &id) {
+                                NameHit::One(x) => self
+                                    .stands_in_element(b, x)
+                                    .map(|y| self.outlined(b).elems[y.index()].component_type),
+                                _ => None,
+                            })
+                            .collect::<Option<_>>()?;
+                        types.iter().all(|&ty| ty == types[0]).then(|| types[0])
+                    };
                     ty = if id.is_empty() {
                         self.branches_type(&self.choice(cid).branches)
                     } else {
-                        self.iface_join(cid, &id)
+                        one_each()
+                            .or_else(|| self.iface_join(cid, &id))
                             .or(Some(self.outlined(bt).elems[be.index()].component_type))
                     };
                 }
@@ -1478,9 +1496,14 @@ impl<'a> SourceReader<'a> {
                                     && crate::components::values::list::names_nothing(name))
                             });
                             let Some(sel) = sel else {
-                                return Err(Error::UnknownProp {
-                                    name: self.elem_label(cur_t, e),
-                                    prop: component_type.canonical_prop(name).into(),
+                                let (name, prop) = (
+                                    self.elem_label(cur_t, e),
+                                    component_type.canonical_prop(name).into(),
+                                );
+                                return Err(if component_type.lists_items() {
+                                    Error::CollectionHasNoProp { name, prop }
+                                } else {
+                                    Error::UnknownProp { name, prop }
                                 });
                             };
                             prop = Some(prop_of(sel));
@@ -2661,7 +2684,14 @@ impl SourceReader<'_> {
                 .get(&(t, e))
                 .map_or(&[], Vec::as_slice);
             return match (made, values) {
-                ([], []) => prop_of(e),
+                // Its responses not yet made: an extend naming it is
+                // planned again once they are.
+                ([], []) if !self.settled.answers_outlined => {
+                    Err(Error::NoResponse(display.to_string()))
+                }
+                ([], []) => self
+                    .own_choice_text(t, e, submitted)
+                    .map_or_else(|| prop_of(e), Ok),
                 ([(_, r)], []) | ([], [(_, r)]) => prop_of(*r),
                 _ => Err(Error::SeveralResponses(display.to_string())),
             };
@@ -2713,9 +2743,55 @@ impl SourceReader<'_> {
                 .response()
                 .is_some()
         {
-            return prop_of(e);
+            return self
+                .own_choice_text(t, e, submitted)
+                .map_or_else(|| prop_of(e), Ok);
         }
         Err(none())
+    }
+
+    /// The text answer `e` of template `t` records of a choice input of
+    /// its own that selects one, its own response: the input's
+    /// `responseValue`, or the `submittedValue` its submit leaves, each the
+    /// choice's text, blank for none, as the current core's response. The answer's own
+    /// `submitted` is the place chosen, a number.
+    fn own_choice_text(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        submitted: bool,
+    ) -> Option<(ElemId, PropSel)> {
+        // Its one input, a choice input: a choice answer.
+        let inputs: Vec<ElemId> = self
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| {
+                self.outlined(t).elems[k.index()]
+                    .component_type
+                    .response()
+                    .is_some()
+            })
+            .collect();
+        let &[ci] = inputs.as_slice() else {
+            return None;
+        };
+        if !matches!(
+            self.outlined(t).elems[ci.index()].component_type.response(),
+            Some(crate::components::ResponseKind::Index(_))
+        ) {
+            return None;
+        }
+        let ty = self.outlined(t).elems[ci.index()].component_type;
+        // One that selects several: its chosen texts joined (#3762).
+        let name = match (self.records_list(t, e), submitted) {
+            (false, true) => "submittedValue",
+            (false, false) => "responseValue",
+            (true, true) => "submittedValues",
+            (true, false) => "responseValues",
+        };
+        // Private: read by position.
+        let pi = ty.prop_index(name)?;
+        Some((ci, PropSel::At(PropAt::Position(pi))))
     }
 }
 

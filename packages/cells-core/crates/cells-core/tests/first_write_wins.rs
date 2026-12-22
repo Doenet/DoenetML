@@ -5,6 +5,8 @@
 
 use cells_core::testing::test_utils::load;
 use cells_core::{Document, PointRequest};
+mod common;
+use common::text as shown;
 
 fn drag(doc: &mut Document, name: &str, x: f64, y: f64) -> usize {
     let cells = [doc.cell(name, "x").unwrap(), doc.cell(name, "y").unwrap()];
@@ -14,10 +16,6 @@ fn drag(doc: &mut Document, name: &str, x: f64, y: f64) -> usize {
     }])
     .dropped
     .len()
-}
-
-fn shown(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
 }
 
 #[test]

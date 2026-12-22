@@ -44,7 +44,8 @@ character. What a text holds, its spaces among it, is checked by a reference.
 references to texts written among them, joined in the order written, with the spaces written
 between them and nothing else. `<text><text>Hello</text> <text>there</text>!</text>` is
 `Hello there!`, and `<text><text>Hello</text><text>there</text></text>` is `Hellothere`. A
-`<text>` with no content is the empty text (VALUES-2.4). A `$` written as `&dollar;` or `&#36;`
+`<text>` with no content is the empty text (VALUES-2.4). A `<group>` in it is read as its content
+(REFERENCES-1.3). A `$` written as `&dollar;` or `&#36;`
 is a `$` in the value: it starts no reference, and nothing else is added to the value, as decided
 on #2637.
 How spaces at the ends and runs of spaces are read: VALUES-2.10.
@@ -462,6 +463,127 @@ expectedFailures:
             - "after the load: $k.anchor is"
             - "after the load: $t.draggable is"
             - "after the load: $k.draggable is"
+```
+
+```yaml case
+name: draggable, fixLocation and fixed changed by inputs bound to them hold a text, and a fixed text's position follows what it is written from
+principle: [INTERACTION-1.1, INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph>
+        <text name="t" anchor="(1,3)" positionFromAnchor="$pos" fixed>t</text>
+        <text name="u">u</text>
+    </graph>
+    <textInput name="pos" prefill="top"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><textInput name="bpos" bindValueTo="$u.positionFromAnchor"/>
+    <booleanInput name="bd" bindValueTo="$u.draggable"/><booleanInput name="bfl" bindValueTo="$u.fixLocation"/><booleanInput name="bf" bindValueTo="$u.fixed"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: false }
+        u: { anchor: [0, 0], positionFromAnchor: center, movable: true }
+    references:
+        - { ref: $u.positionFromAnchor, value: center }
+        - { ref: $u.fixLocation, value: false }
+        - { ref: $u.fixed, value: false }
+steps:
+    - do: typeText
+      name: pos
+      value: right
+      expect:
+          renders:
+              t: { positionFromAnchor: right }
+    - do: setBoolean
+      name: bd
+      value: false
+      expect:
+          renders:
+              u: { movable: false }
+    - do: drag
+      name: u
+      to: [3, 3]
+      expect:
+          renders:
+              u: { anchor: [0, 0] }
+    - do: setBoolean
+      name: bd
+      value: true
+      expect:
+          renders:
+              u: { movable: true }
+    - do: setBoolean
+      name: bfl
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+          references:
+              - { ref: $u.fixLocation, value: true }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [0, 0] }
+    - do: drag
+      name: u
+      to: [3, 3]
+      expect:
+          renders:
+              u: { anchor: [0, 0] }
+    - do: setBoolean
+      name: bfl
+      value: false
+      expect:
+          renders:
+              u: { movable: true }
+    - do: typeMath
+      name: ba
+      value: "(2,2)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: setBoolean
+      name: bf
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+          references:
+              - { ref: $u.fixed, value: true }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: typeText
+      name: bpos
+      value: left
+      expect:
+          renders:
+              u: { positionFromAnchor: center }
+    - do: setBoolean
+      name: bf
+      value: false
+      expect:
+          renders:
+              u: { movable: true }
+    - do: typeMath
+      name: ba
+      value: "(5,6)"
+      expect:
+          renders:
+              u: { anchor: [5, 6] }
+expectedFailures:
+    cells:
+        ref: "#3579, #4237"
+        reason: "a text's anchor, positionFromAnchor and draggable have no value, a position from an input isn't taken, and fixed and draggable aren't sent"
+        fails:
+            - "renders t: movable"
+            - "renders t: positionFromAnchor"
+            - "renders u: movable"
+            - "renders u: anchor"
+            - 'unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'unexpected error cells-unknown-prop at "$u.draggable"'
 ```
 
 ## Changes

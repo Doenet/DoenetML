@@ -95,19 +95,6 @@ steps:
     - { do: click, name: uvXs, expect: { references: [ { ref: $P, value: "(5,6)" } ] } }
     - { do: click, name: uvCenter, expect: { references: [ { ref: $c.center, value: "(7,8)" } ] } }
     - { do: click, name: uvTail, expect: { references: [ { ref: $v.tail, value: "(-3,-2)" }, { ref: $v.head, value: "(4,3)" } ] } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: $P.xs is an error, and the click changes nothing"
-        fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
-            - "after step 1 (click): $P is"
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvXs\"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvXs\"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvXs\"'
 ```
 
 ```yaml case
@@ -141,11 +128,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a point of one coordinate is cells-bad-math, and has no xs property"
+        reason: "a point of one coordinate as a target takes no number (as $Q does not): the click changes nothing, with a warning"
         fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.xs"'
             - "after step 1 (click): $Q.x is"
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$Q.xs"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
@@ -165,4 +150,31 @@ steps:
       expect:
           references:
               - { ref: $v.tail, value: "(3,4)" }
+```
+
+```yaml case
+principle: [INTERACTION-1.2, ACTIONS-2.1]
+name: points extending a vector's tail and head, as targets of an updateValue and a triggerSet written before the vector, move it
+doenetML: |
+    <updateValue name="uv" target="$vt.coords" newValue="(3,4)"><label>Move tail</label></updateValue>
+    <triggerSet name="ts"><label>Move both</label><updateValue target="$vh.coords" newValue="(5,6)"/><updateValue target="$vt.coords" newValue="(7,2)"/></triggerSet>
+    <graph><vector name="v"/></graph><point extend="$v.tail" name="vt"/><point extend="$v.head" name="vh"/>
+expect:
+    shows: "Move tail Move both [graph: vector] (0, 0) (1, 0)"
+    references:
+        - { ref: $v.tail, value: "(0,0)" }
+        - { ref: $v.head, value: "(1,0)" }
+steps:
+    - do: click
+      name: uv
+      expect:
+          references:
+              - { ref: $v.tail, value: "(3,4)" }
+              - { ref: $v.head, value: "(4,4)" }
+    - do: click
+      name: ts
+      expect:
+          references:
+              - { ref: $v.tail, value: "(7,2)" }
+              - { ref: $v.head, value: "(9,4)" }
 ```

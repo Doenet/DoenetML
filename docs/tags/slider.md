@@ -773,23 +773,6 @@ steps:
       name: s
       to: -5
       expect: { renders: { s: { value: 1 } } }
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "the numbers written in it aren't read, and it has no items or numItems"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders s: value"
-            - "after the load: $s.numItems is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
-            - "after step 1 (slide): renders s: value"
-            - 'after step 1 (slide): unexpected error cells-unknown-prop at "$s.items"'
-            - "after step 2 (slide): renders s: value"
-            - 'after step 2 (slide): unexpected error cells-unknown-prop at "$s.items"'
-            - "after step 3 (slide): renders s: value"
-            - 'after step 3 (slide): unexpected error cells-unknown-prop at "$s.items"'
-            - "after step 4 (slide): renders s: value"
-            - 'after step 4 (slide): unexpected error cells-unknown-prop at "$s.items"'
 ```
 
 ```yaml case
@@ -869,14 +852,6 @@ expectedFailures:
             - 'after the load: no warning at "from=\"1\""'
             - 'after the load: no warning at "to=\"20\""'
             - 'after the load: no warning at "step=\"3\""'
-    cells:
-        ref: "#4271"
-        reason: "the numbers are ignored, and from, to and step are used, with no warning"
-        fails:
-            - "after the load: renders s: value"
-            - 'after the load: no warning at "from=\"1\""'
-            - 'after the load: no warning at "to=\"20\""'
-            - 'after the load: no warning at "step=\"3\""'
 ```
 
 ```yaml case
@@ -915,7 +890,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$sn.items"'
             - 'after the load: unexpected error cells-unknown-prop at "$st.items"'
 ```
 
@@ -950,18 +924,6 @@ expect:
         a: { value: 0, valueShown: "0", label: "", ticks: true, width: 300px }
         b: { valueShown: "", label: 'speed \(v\)', labelHasLatex: true, ticks: false, width: 200px }
         c: { valueShown: "0.33", width: 50% }
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "width, showValue and showTicks are refused, and none of what they set is sent"
-        fails:
-            - "after the load: renders a: valueShown"
-            - "after the load: renders a: width"
-            - "after the load: renders b: width"
-            - "after the load: renders c: valueShown"
-            - "after the load: renders c: width"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"b\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"c\"'
 ```
 
 ### slider.held: a disabled or fixed slider doesn't move

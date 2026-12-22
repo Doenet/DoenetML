@@ -210,6 +210,16 @@ describe("the mathInput renderer", () => {
                         source: window.parent,
                     }),
                 );
+            // Types `text` at the end of the field.
+            const type = (text: string) => {
+                container.querySelector("textarea")!.focus();
+                keys(
+                    [...text].map((c): KeyCommand => ({
+                        type: "write",
+                        command: c,
+                    })),
+                );
+            };
             // Types `text` at the end of the field and presses Enter.
             const typeAndEnter = (text: string) => {
                 container.querySelector("textarea")!.focus();
@@ -230,6 +240,7 @@ describe("the mathInput renderer", () => {
                 entries,
                 render,
                 shown,
+                type,
                 typeAndEnter,
                 root,
                 container,
@@ -323,6 +334,24 @@ describe("the mathInput renderer", () => {
             await settle();
             expect(t.entries()).toHaveLength(1);
             expect(t.entries()[0].args.text).toBe("x * 2");
+            await done(t);
+        });
+
+        it("keeps an entry the core takes when its LaTeX already followed the typing", async () => {
+            const t = await setup();
+            // The core's view of the typing, then its answer to the entry:
+            // the same LaTeX, now its raw value too.
+            await act(() => {
+                t.type("2");
+                t.render("2x", "x2");
+            });
+            await act(() => {
+                t.typeAndEnter("");
+                t.render("2x", "2x");
+            });
+            await settle();
+            expect(t.entries()).toHaveLength(1);
+            expect(t.shown()).toBe("x2");
             await done(t);
         });
 

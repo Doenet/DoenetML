@@ -130,6 +130,29 @@ impl<'c> Builder<'c> {
         scope: ScopeId,
         value: SlotId,
     ) -> Result<BuiltSource> {
+        self.lowered_text_source(expr, post, scope, Some(value))
+    }
+
+    /// A lowered math's text as written (#3471): math text `expr` with
+    /// `post`, made from its leaves whatever its value, a math cell for
+    /// its display alone. NaN where [`Self::blank_source`] is.
+    pub(in crate::build) fn written_source(
+        &mut self,
+        expr: ExprId,
+        post: Post,
+        scope: ScopeId,
+    ) -> Result<BuiltSource> {
+        self.lowered_text_source(expr, post, scope, None)
+    }
+
+    /// [`Self::blank_source`] with `value`, else [`Self::written_source`].
+    fn lowered_text_source(
+        &mut self,
+        expr: ExprId,
+        post: Post,
+        scope: ScopeId,
+        value: Option<SlotId>,
+    ) -> Result<BuiltSource> {
         let compiled = self.compiled;
         let Some(sym) = compiled.plans.sym_text.get(&expr) else {
             return Ok(BuiltSource::Const(f64::NAN));
@@ -148,9 +171,9 @@ impl<'c> Builder<'c> {
         let Ok(tree) = tree else {
             return Ok(BuiltSource::Const(f64::NAN));
         };
-        let mut leaves = vec![value];
+        let mut leaves: Vec<SlotId> = value.into_iter().collect();
         let tree = self.bind_leaves(tree, scope, &mut leaves)?;
-        if leaves.len() == 1 {
+        if leaves.len() == usize::from(value.is_some()) {
             return Ok(BuiltSource::Const(f64::NAN));
         }
         let template = SymTemplateId::from_index(self.sym_templates.len());
@@ -159,7 +182,7 @@ impl<'c> Builder<'c> {
             PlannedOp::Template {
                 template,
                 post,
-                blank: true,
+                blank: value.is_some(),
             },
             &leaves,
         ))

@@ -4,10 +4,8 @@
 
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
-
-fn shown(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+mod common;
+use common::text as shown;
 
 fn click(doc: &mut Document, name: &str) {
     let uv = doc.resolve_path(name).unwrap();

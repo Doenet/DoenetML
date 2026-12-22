@@ -21,7 +21,9 @@ const PASSED = "known failure passed";
  *
  * `issue` is the issue that tracks the gap, `#NNNN`; `reason` what fails.
  * Both are in the case's title, so a run lists them. A known failure waits
- * 8 s, not 30, for what it doesn't find, to keep its cost down in CI.
+ * 8 s, not 30, for what it doesn't find, to keep its cost down in CI. An
+ * error the page throws uncaught while the case runs counts as the case
+ * failing.
  */
 export function knownFailure(issue, reason, title, fn) {
     it(
@@ -35,7 +37,20 @@ export function knownFailure(issue, reason, title, fn) {
                 cy.log(`Fails as recorded (${issue}): ${err.message}`);
                 return false;
             });
+            // An error the page throws on its own (an unhandled rejection)
+            // fails a case past the reach of the `fail` handler: hold it,
+            // and fail with it once the case's steps are done.
+            let uncaught = null;
+            cy.on("uncaught:exception", (err) => {
+                uncaught ??= err;
+                return false;
+            });
             fn.call(this);
+            cy.then(() => {
+                if (uncaught) {
+                    throw uncaught;
+                }
+            });
             cy.then(() => {
                 throw new Error(
                     `${PASSED}: "${title}" no longer fails, so ${issue} may be fixed. Make it an \`it\`.`,
@@ -43,6 +58,24 @@ export function knownFailure(issue, reason, title, fn) {
             });
         },
     );
+}
+
+/**
+ * Let the page throw `pattern`, an uncaught error recorded in `issue`, without
+ * failing the case; any other uncaught error still fails it. For an error that
+ * comes on some runs and not others, which a `knownFailure` can't hold: the
+ * case's own checks still run. Call it first in the case.
+ */
+export function tolerateUncaught(issue, pattern) {
+    cy.on("uncaught:exception", (err) => {
+        if (pattern.test(err.message)) {
+            Cypress.log({
+                name: "tolerated",
+                message: `${issue}: ${err.message}`,
+            });
+            return false;
+        }
+    });
 }
 
 /** The menu of the inline choice input that is open. */

@@ -6,6 +6,7 @@ use super::define::*;
 pub(crate) mod call_action;
 pub mod choice_input;
 pub(crate) mod fraction_input;
+pub(crate) mod item_slider;
 pub mod math_input;
 pub(crate) mod matrix_input;
 pub mod text_input;
@@ -440,6 +441,8 @@ pub(crate) mod slider {
             spanSteps: computed(OpSpec::Div, [span, step]),
             spanStepsEps: computed(OpSpec::Add, [spanSteps, (1e-10)]),
             maxIndex: computed(OpSpec::Floor, [spanStepsEps]),
+            // How many values it takes (slider.items).
+            numItems: computed(OpSpec::Add, [maxIndex, (1.0)]),
             offset: computed(OpSpec::Sub, [preliminaryValue, from]),
             rawIndex: computed(OpSpec::Div, [offset, step]),
             roundedIndex: computed(OpSpec::Round, [rawIndex]),
@@ -451,16 +454,28 @@ pub(crate) mod slider {
             scaled: computed(OpSpec::Mul, [index, step]),
             // A request on the value inverts onto `preliminaryValue`.
             value: computed(OpSpec::Add, [scaled, from]) { interactive, rendered },
+            // How the value beside it shows (ADR 0058), as a number's
+            // (slider.drawn).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
+            displayBlanks: display,
             // Attributes read back as the current core shows them (ADR 0124).
             showControls: echo("false"),
             showTicks: echo("true"),
             rotateTickLabels: echo("false"),
             showValue: echo("true"),
             labelIsName: echo("false"),
+            // Its display sizes, as written (slider.drawn): the view sends
+            // the width as its renderer draws it.
+            width: echo("300px"),
+            height: echo("100px"),
         }
         // How the renderer draws it (#3348): its ticks, its previous and
         // next buttons, and its value beside it.
-        presentation { showTicks, showControls, showValue }
+        presentation { showTicks, showControls, showValue, width, height }
         planner: Props,
     }
 }

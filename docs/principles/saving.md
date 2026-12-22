@@ -557,8 +557,8 @@ steps:
 the input can't be the one being edited: when it is shown again after being withheld, when it
 becomes hidden or disabled, and at a reload, after which nothing is being edited. A `copyWithState` of an
 input with such an edit starts with it entered. It is entered as leaving the input would enter it, and counts as the reader's answer.
-Under `readOnly`, the edit is entered so the input shows its value, and nothing is saved or
-reported.
+Under `readOnly` no edit can be made (INHERITANCE-1.4); one made before the document became
+read-only is entered so the input shows its value, and nothing is saved or reported.
 
 **Examples.**
 | Written | Result |

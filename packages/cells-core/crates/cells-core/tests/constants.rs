@@ -4,30 +4,17 @@
 //! and drawn curves.
 
 use std::collections::HashSet;
-use std::path::Path;
 
 use cells_core::build::SlotClass;
 use cells_core::program::SAMPLES;
-use cells_core::testing::test_utils::{dast_json, repo_root};
+use cells_core::testing::test_utils::{dast_json, golden_paths, stem};
 use cells_core::{Document, LoadOptions};
 
 /// (name, source) of the golden set and `sir.doenet`.
 fn documents() -> Vec<(String, String)> {
-    let root = repo_root();
-    let mut paths: Vec<_> = std::fs::read_dir(root.join("crates/cells-bench/golden"))
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "doenet"))
-        .collect();
-    paths.sort();
-    paths.push(root.join("fixtures/sir.doenet"));
-    paths
+    golden_paths()
         .iter()
-        .map(|p| {
-            let name = Path::new(p).file_stem().unwrap().to_string_lossy();
-            (name.into_owned(), std::fs::read_to_string(p).unwrap())
-        })
+        .map(|p| (stem(p), std::fs::read_to_string(p).unwrap()))
         .collect()
 }
 

@@ -22,6 +22,22 @@ spec! {
 
     case "number is a flag, on unless given" {
         doenet r#"<figure name="a"/><figure name="b" number="false"/>"#;
-        expect { "a.number" = 1, "b.number" = 0 }
+        expect { "a.numbered" = 1, "b.numbered" = 0 }
+    }
+
+    case "its number and its name count the figures and tables before it, apart from the unnumbered" {
+        doenet r#"<figure name="a"/><table name="t"/><figure name="b" number="false"/><figure name="c"/>
+                  <p>$a.figureName $t.tableName $b.figureName $c.figureEnumeration</p>"#;
+        expect {
+            "a.figureName" = "Figure 1", "a.figureEnumeration" = "1",
+            "t.tableName" = "Table 2", "t.tableEnumeration" = "2",
+            "b.figureName" = "Figure",
+            "c.figureName" = "Figure 3", "c.figureEnumeration" = "3",
+        }
+    }
+
+    case "number is an attribute, no property" {
+        doenet r#"<figure name="f"/><p>$f.number</p>"#;
+        diagnostics["cells-unknown-prop"]
     }
 }

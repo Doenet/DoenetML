@@ -140,9 +140,11 @@ name: no type, or one it doesn't take, is an error and samples nothing
 doenetML: |
     <p><sampleMultivariateRandomNumber name="a" numInCategories="5 3 2" numDraws="4"/></p>
     <p><sampleMultivariateRandomNumber name="b" type="gaussian" numInCategories="5 3 2" numDraws="4"/></p>
-    <p>|$a.means[1]|$a.variances[2]|$b.means[3]|$b.variances[1]|$a.numCategories|$a.numTotal|</p>
+    <p><sampleMultivariateRandomNumber name="c" type="hypergeometric" numInCategories="5 3 2" numDraws="10"/></p>
+    <p>|$b.type|$c.type|</p>
+    <p>|$a.means|$a.variances|$b.means|$b.variances|$a.numCategories|$a.numTotal|</p>
 expect:
-    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|＿|＿|3|10|"
+    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ 5, 3, 2 |＿|hypergeometric| |＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|3|10|"
     diagnostics:
         - { level: error, marks: '<sampleMultivariateRandomNumber name="a" numInCategories="5 3 2" numDraws="4"/>' }
         - { level: error, marks: type="gaussian" }
@@ -158,8 +160,8 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0051 at "<sampleMultivariateRandomNumber name=\"b\"'
             - 'after the load: unexpected warning doenet-w0137 at "<sampleMultivariateRandomNumber name=\"b\"'
     cells:
-        ref: "#3936"
-        reason: "an unknown type is an error at the tag, not at type; each sampler shows only an error box, and numCategories and numTotal are blanks"
+        ref: "#3936, #3913, #4355"
+        reason: "an unknown type is an error at the tag, not at type; each sampler shows only an error box, numCategories and numTotal are blanks, each list of moments shows one entry, and there is no type property"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "type=\"gaussian\""'
@@ -195,9 +197,9 @@ doenetML: |
     <p><sampleMultivariateRandomNumber name="g" type="hypergeometric" numInCategories="1e308 5e307" numDraws="10"/></p>
     <p><sampleMultivariateRandomNumber name="h" type="hypergeometric" numInCategories="9007199254740991 9007199254740991" numDraws="10"/></p>
     <p><sampleMultivariateRandomNumber name="i" type="hypergeometric" numInCategories="1000000000 1000000000 1000000000" numDraws="1500000000"/></p>
-    <p>|$a.means[1]|$b.variances[2]|$c.means[3]|$d.variances[1]|$e.means[2]|$f.variances[3]|$g.means[1]|$h.variances[2]|$i.means[3]|</p>
+    <p>|$a.means|$a.variances|$b.means|$b.variances|$c.means|$c.variances|$d.means|$d.variances|$e.means|$e.variances|$f.means|$f.variances|$g.means|$g.variances|$h.means|$h.variances|$i.means|$i.variances|</p>
 expect:
-    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|"
+    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿, ＿|＿, ＿|＿, ＿|＿, ＿|＿, ＿|＿, ＿, ＿|＿, ＿, ＿|"
     diagnostics:
         - level: error
           marks: <sampleMultivariateRandomNumber name="a" type="hypergeometric" numInCategories="5 3 2"/>
@@ -234,8 +236,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"h\"'
             - 'after the load: unexpected warning doenet-w0136 at "<sampleMultivariateRandomNumber name=\"i\"'
     cells:
-        ref: "#3914, #3074"
-        reason: "no diagnostic, and NaN for each category and moment"
+        ref: "#3914, #3074, #3913"
+        reason: "no diagnostic, NaN for each category and moment, and each list of moments shows one entry"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"a\"'
