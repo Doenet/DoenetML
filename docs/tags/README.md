@@ -329,11 +329,6 @@ source.
   graph is described by its kind alone, and an off-graph indicator isn't described. A graph's tick
   scale factors, its controls (`addControls`) and its `shortDescription` aren't described. Grading
   isn't checked yet.
-- On the JavaScript core, a `<function>`'s curve is told from other curves of its formula by its
-  label and by where the DoenetML writes it (see [Checks](../principles/README.md#checks)), since
-  the core doesn't say which function a curve is drawn for. Functions written by one tag with
-  one formula and label (a `<repeat>`'s, or a `<group>`'s and its copy's) can't be told apart
-  there, and the check fails saying so: a case gives such functions distinct formulas or labels.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
   (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
   case checks such a vertex's value, with a reference check, not what it `renders`.

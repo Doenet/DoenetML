@@ -624,12 +624,12 @@ doenetML: |
     <setup><function name="f">x^2</function></setup>
     <graph>
       $f
-      <function name="g" extend="$f" styleNumber="3" labelIsName/>
+      <function name="g" extend="$f" styleNumber="3"/>
     </graph>
 expect:
     shows: "[graph: curve, curve]"
     renders:
-        g: { label: g, passesThrough: [[2, 4]], style: { lineColor: "#a6510c" } }
+        g: { passesThrough: [[2, 4]], style: { lineColor: "#a6510c" } }
 ```
 
 ### function.text: outside a graph a function is drawn as its formula

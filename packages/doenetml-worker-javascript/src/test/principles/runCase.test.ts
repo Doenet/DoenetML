@@ -2386,23 +2386,122 @@ for (const core of ["js", "cells"] as CoreName[]) {
             );
             expect(got).toBe("");
         });
-        it("fails cleanly on two curves of one formula and label", async () => {
+        it("finds each function of a repeat's template by its own curve, though they have one formula and label", async () => {
             const got = await failures(
                 {
                     doenetML:
-                        '<graph><repeat name="r" for="1 2"><function name="f">x^2</function></repeat></graph>',
-                    expect: { renders: { "r[1].f": { kind: "curve" } } },
+                        '<graph><repeat name="r" for="1 2" valueName="v"><function name="f" styleNumber="$v">x^2</function></repeat></graph>',
+                    expect: {
+                        renders: {
+                            "r[1].f": { kind: "curve" },
+                            "r[2].f": { kind: "curve" },
+                        },
+                    },
                 },
                 core,
             );
-            // Both written by one tag, with one name: the JavaScript core's
-            // curves can't be told apart. The cells core draws each
-            // function as its own element.
-            if (core === "js") {
-                expect(got).toMatch(/renders r\[1\]\.f: several curves/);
-            } else {
-                expect(got).toBe("");
-            }
+            expect(got).toBe("");
+        });
+    });
+}
+
+// Where a function's curve is looked for by the link the JavaScript core
+// records (`adapted_from`): forms that broke the runner's earlier lookup,
+// which told curves apart by formula, label and where each is written.
+const STYLE_COLOR: Record<number, string> = {
+    1: "#1f5dff",
+    2: "#d4042d",
+    3: "#a6510c",
+};
+for (const core of ["js", "cells"] as CoreName[]) {
+    describe(`finds a function's curve by its own link (${core})`, () => {
+        const drawn = (style: number) => ({
+            kind: "curve",
+            style: { lineColor: STYLE_COLOR[style] },
+        });
+        const notDrawn = (doenetML: string, name: string) =>
+            failures(
+                {
+                    doenetML,
+                    expect: { renders: { [name]: { kind: "curve" } } },
+                },
+                core,
+            );
+        const SECTIONS =
+            '<section name="s1"><graph><function name="f" styleNumber="2">x^2</function></graph></section><section name="s2"><setup><graph><function name="f" styleNumber="3">x^2</function></graph></setup>';
+
+        it("finds none for a function of the same name and formula in a setup graph, in another section", async () => {
+            const doc = `${SECTIONS}</section>`;
+            expect(await notDrawn(doc, "s2.f")).toMatch(
+                /renders s2\.f: it is not drawn/,
+            );
+            expect(
+                await failures(
+                    {
+                        doenetML: doc,
+                        expect: { renders: { "s1.f": drawn(2) } },
+                    },
+                    core,
+                ),
+            ).toBe("");
+        });
+        it("finds none for it though a reference draws it again", async () => {
+            expect(
+                await notDrawn(
+                    `${SECTIONS}<graph>$f</graph></section>`,
+                    "s2.f",
+                ),
+            ).toMatch(/renders s2\.f: it is not drawn/);
+        });
+        it("finds none for a setup function beside a repeat's template of its name, and the template's own", async () => {
+            const doc =
+                '<setup><graph><function name="f" styleNumber="2">x^2</function></graph></setup><graph><repeat name="r" for="1" valueName="v"><function name="f" styleNumber="3">x^2</function></repeat></graph>';
+            expect(await notDrawn(doc, "f")).toMatch(
+                /renders f: it is not drawn/,
+            );
+            expect(
+                await failures(
+                    {
+                        doenetML: doc,
+                        expect: { renders: { "r[1].f": drawn(3) } },
+                    },
+                    core,
+                ),
+            ).toBe("");
+        });
+        it("finds none for a function in a setup graph that a reference shows", async () => {
+            expect(
+                await notDrawn(
+                    '<setup><graph name="G"><function name="f" styleNumber="2">x^2</function></graph></setup>$G',
+                    "f",
+                ),
+            ).toMatch(/renders f: it is not drawn/);
+        });
+        it("finds a function's own curve in a graph a reference shows again", async () => {
+            expect(
+                await failures(
+                    {
+                        doenetML:
+                            '<graph name="G"><function name="f" styleNumber="2">x^2</function></graph>$G',
+                        expect: { renders: { f: drawn(2) } },
+                    },
+                    core,
+                ),
+            ).toBe("");
+        });
+        it("finds each of two functions of one name and formula, in two sections, in its own style", async () => {
+            expect(
+                await failures(
+                    {
+                        doenetML:
+                            '<section name="s1"><graph><function name="f" styleNumber="2">x^2</function></graph></section><section name="s2"><graph><function name="f" styleNumber="3">x^2</function></graph></section>',
+                        expect: {
+                            renders: { "s1.f": drawn(2), "s2.f": drawn(3) },
+                        },
+                    },
+                    core,
+                ),
+            ).toBe("");
         });
     });
 }
@@ -2414,7 +2513,7 @@ describe("renders a hidden function's curve (js)", () => {
         const got = await failures(
             {
                 doenetML:
-                    '<graph><function name="f" hide labelIsName>x^2</function><function name="g">x^2</function></graph>',
+                    '<graph><function name="f" hide>x^2</function><function name="g">x^2</function></graph>',
                 expect: {
                     renders: { f: { kind: "curve" }, g: { kind: "curve" } },
                 },
@@ -2428,7 +2527,7 @@ describe("renders a hidden function's curve (js)", () => {
         const got = await failures(
             {
                 doenetML:
-                    '<booleanInput name="b"/><graph><function name="f" hide="not $b" labelIsName>x^2</function><function name="g">x^2</function></graph>',
+                    '<booleanInput name="b"/><graph><function name="f" hide="not $b">x^2</function><function name="g">x^2</function></graph>',
                 expect: { renders: { f: { kind: "curve" } } },
                 steps: [
                     {

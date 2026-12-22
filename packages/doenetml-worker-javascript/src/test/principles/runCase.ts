@@ -46,9 +46,9 @@ import {
 } from "./shows";
 import { isSpreadsheetCheck, spreadsheetFailures } from "./spreadsheets";
 import {
+    adaptedInGraphs,
     aKind,
     describe as describeDrawn,
-    curveDrawnForFunction,
     describeGraph,
     elementInGraph,
     placeInGraph,
@@ -801,55 +801,19 @@ async function check(
                 continue;
             }
             let place = placeInGraph(flatDast, idx);
-            // A `<function>` the JavaScript core draws in a graph through a
-            // curve of its own, whose id isn't the function's: the curve
-            // drawn for its formula, told from others by where the DoenetML
-            // writes it (`curveDrawnForFunction`). That curve takes the
-            // function's place among the graph's children, so a function
-            // still among the document's children (in a `<setup>`, in text)
-            // is drawn by no curve, whatever curve draws the same formula.
-            // Nor is a hidden function, whose curve the flat DAST leaves
-            // out: another function's curve of the same formula isn't its.
-            if (
-                place === null &&
-                resolved.component.componentType === "function" &&
-                !(await amongChildren(core, flatDast, idx))
-            ) {
-                const { formula, label, hidden } = await core.readProperties(
-                    idx,
-                    ["formula", "label", "hidden"],
-                );
-                const last = path.split(".").pop() ?? "";
-                const curve =
-                    hidden === true
-                        ? null
-                        : await curveDrawnForFunction(
-                              flatDast,
-                              formula,
-                              label,
-                              doenetML,
-                              {
-                                  name: /^[A-Za-z_][\w-]*$/.test(last)
-                                      ? last
-                                      : undefined,
-                                  namesIt: async (written) => {
-                                      const r = await core
-                                          .resolvePath(written)
-                                          .catch(() => null);
-                                      return (
-                                          r?.status === "resolved" &&
-                                          r.component.componentIdx === idx
-                                      );
-                                  },
-                              },
-                          );
-                if (curve === "several") {
+            // A component the JavaScript core draws in a graph through an
+            // element of its own (a `<function>`'s curve), whose id isn't
+            // the component's: the element its flat DAST records as adapted
+            // from it (`adaptedInGraphs`).
+            if (place === null) {
+                const adapted = adaptedInGraphs(flatDast, idx);
+                if (adapted.length > 1) {
                     failures.push(
-                        `${when}: renders ${name}: several curves in the graphs draw its formula with its label, which can't be told apart`,
+                        `${when}: renders ${name}: ${adapted.length} elements in the graphs are drawn for it, which a check of one can't choose between`,
                     );
                     continue;
                 }
-                place = curve;
+                place = adapted[0] ?? null;
             }
             const element = place?.element ?? null;
             // Outside a graph, how it shows a submission's correctness.
@@ -1148,37 +1112,6 @@ const TYPED_INTO = new Set<string>([
     "setBoolean",
     "choose",
 ]);
-
-/** Whether `componentIdx` is among the components reached from the
- * document through `getChildren`, on either core: the document is the
- * element named `document` among the flat DAST's top-level children (`0`
- * if none is). */
-export async function amongChildren(
-    core: HeadlessCore,
-    flatDast: HeadlessFlatDast,
-    componentIdx: number,
-): Promise<boolean> {
-    let root = 0;
-    for (const child of flatDast.children) {
-        if (typeof child === "string") continue;
-        const element = flatDast.elements[child.id];
-        if (element?.type === "element" && element.name === "document") {
-            root = element.data?.id ?? root;
-        }
-    }
-    if (root === componentIdx) return true;
-    const seen = new Set<number>([root]);
-    const queue = [root];
-    while (queue.length > 0) {
-        for (const child of await core.getChildren(queue.shift()!)) {
-            if (child.componentIdx === componentIdx) return true;
-            if (seen.has(child.componentIdx)) continue;
-            seen.add(child.componentIdx);
-            queue.push(child.componentIdx);
-        }
-    }
-    return false;
-}
 
 /** The one input inside the answer `answerIdx`: the input the answer adds,
  * which has no name, or the one written in it, found among the answer's
