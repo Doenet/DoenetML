@@ -839,22 +839,6 @@ expect:
         - { ref: $c.isNumber, value: false }
         - { ref: $n.isNumeric, value: true }
         - { ref: $s.isNumeric, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no number, isNumber or isNumeric property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $n.number is"
-            - "after the load: $k.number is"
-            - "after the load: $n.isNumber is"
-            - "after the load: $k.isNumber is"
-            - "after the load: $s.isNumber is"
-            - "after the load: $c.isNumber is"
-            - "after the load: $n.isNumeric is"
-            - "after the load: $s.isNumeric is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.number"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.number"'
 ```
 
 ### math.entries: a tuple's entries and a matrix's rows
@@ -882,15 +866,6 @@ expect:
         - { ref: $m.z, value: c }
         - { ref: $v.numDimensions, value: 2 }
         - { ref: "$v[2]", value: q }
-expectedFailures:
-    cells:
-        ref: "#3474"
-        reason: "a reference to an entry of a math reads no value"
-        fails:
-            - "after the load: $m[2] is"
-            - "after the load: $m.x is"
-            - "after the load: $m.z is"
-            - "after the load: $v[2] is"
 ```
 
 ```yaml case
@@ -908,14 +883,11 @@ expect:
         - { ref: "$C[2][1]", value: 8 }
 expectedFailures:
     cells:
-        ref: "#2987, #3474"
-        reason: "a math has no numRows or numColumns, and a reference to an entry reads no value"
+        ref: "#2987"
+        reason: "a math has no numRows or numColumns"
         fails:
             - "after the load: $M.numRows is"
             - "after the load: $M.numColumns is"
-            - "after the load: $M[2][1] is"
-            - "after the load: $A[1][2] is"
-            - "after the load: $C[2][1] is"
 ```
 
 ```yaml case

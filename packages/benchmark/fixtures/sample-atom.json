@@ -1,0 +1,10 @@
+{
+    "name": "sample-atom",
+    "tier": "sample",
+    "mechanism": "text: an atom's properties in prose and a table (first render only)",
+    "source": {
+        "file": "sample-atom.doenet"
+    },
+    "steps": [],
+    "notes": "From packages/docs-nextra/content/reference/atom.mdx, the example at line 70. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

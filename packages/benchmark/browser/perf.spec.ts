@@ -528,7 +528,11 @@ for (const m of FIXTURES) {
                 stage = "settle";
                 record.settled_ms = await deadline(settledLoad(page), LOAD_MS);
                 // How much the page drew: a page that drew next to
-                // nothing is not a fast one (`dom_nodes`), and an error
+                // nothing is not a fast one (`dom_nodes`, leaving out an
+                // empty SVG `<g>`: a JSXGraph board makes one for each
+                // layer it might draw in, 100 in the JS viewer's boards
+                // and 20 in the prototype's, so they count the board's
+                // setup, not what it drew), and an error
                 // box is a gap, not a drawing (`error_boxes`): the
                 // prototype's `.dast-error`, and the JS viewer's box, an
                 // unclassed `<div>` that opens with a bold "Error"
@@ -536,7 +540,15 @@ for (const m of FIXTURES) {
                 Object.assign(
                     record,
                     await page.evaluate(() => ({
-                        dom_nodes: document.body.querySelectorAll("*").length,
+                        dom_nodes: [
+                            ...document.body.querySelectorAll("*"),
+                        ].filter(
+                            (e) =>
+                                !(
+                                    e.localName === "g" &&
+                                    e.childElementCount === 0
+                                ),
+                        ).length,
                         error_boxes:
                             document.querySelectorAll(".dast-error").length +
                             [
