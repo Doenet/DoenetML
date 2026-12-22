@@ -1,8 +1,9 @@
 # `<objectives>`
 
-What an `<objectives>` does: it draws a list of learning objectives, under a heading with its title. This is a tag spec ([README](README.md)): each statement has an id from
-what it says, `objectives.depth`, and under it the cases that check it, run on the JavaScript core and the
-cells core.
+What an `<objectives>` does: it draws a list of learning objectives, under a heading with its title.
+This is a tag spec ([README](README.md)): each statement has an id from what it says,
+`objectives.depth`, and under it the cases that check it, run on the JavaScript core and the cells
+core.
 
 A result reads as the principle cases do. How deep its heading is, is read with `renders`' `depth`
 (`docs/tags/README.md`), as a section's is.
@@ -11,9 +12,9 @@ A result reads as the principle cases do. How deep its heading is, is read with 
 
 ### objectives.depth: its heading is one level below the division it is in, unless `level` says otherwise
 
-**Statement.** An `<objectives>` has a heading one level below the division it is in, as a `<section>`
-does (`section.depth`): depth 1 at the top of the document, 2 in a section, 3 in a subsection. A
-written `level` sets the depth instead.
+**Statement.** An `<objectives>` has a heading one level below the division it is in, as a
+`<section>` does (`section.depth`): depth 1 at the top of the document, 2 in a section, 3 in a
+subsection. A written `level` sets the depth instead.
 
 ```yaml case
 name: its heading is one level below the division it is in

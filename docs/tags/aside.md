@@ -1,8 +1,9 @@
 # `<aside>`
 
-What an `<aside>` does: it draws its content as an aside to the text around it, under a heading with its title. This is a tag spec ([README](README.md)): each statement has an id from
-what it says, `aside.depth`, and under it the cases that check it, run on the JavaScript core and the
-cells core.
+What an `<aside>` does: it draws supplementary content in a collapsible box, closed until the reader
+opens it, under a heading with its title. This is a tag spec ([README](README.md)): each statement
+has an id from what it says, `aside.depth`, and under it the cases that check it, run on the
+JavaScript core and the cells core.
 
 A result reads as the principle cases do. How deep its heading is, is read with `renders`' `depth`
 (`docs/tags/README.md`), as a section's is.

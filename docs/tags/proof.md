@@ -1,8 +1,9 @@
 # `<proof>`
 
-What a `<proof>` does: it draws a proof, under a heading with its title. This is a tag spec ([README](README.md)): each statement has an id from
-what it says, `proof.depth`, and under it the cases that check it, run on the JavaScript core and the
-cells core.
+What a `<proof>` does: it draws a proof in a collapsible box, closed until the reader opens it,
+unnumbered, under a heading with its title. This is a tag spec ([README](README.md)): each statement
+has an id from what it says, `proof.depth`, and under it the cases that check it, run on the
+JavaScript core and the cells core.
 
 A result reads as the principle cases do. How deep its heading is, is read with `renders`' `depth`
 (`docs/tags/README.md`), as a section's is.

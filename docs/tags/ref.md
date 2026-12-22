@@ -133,7 +133,12 @@ expectedFailures:
 
 ## Open
 
-What these refs show isn't decided, so no case pins it. What each core shows today:
+What these refs show is left open, so no case pins it. The decision reads "any other section" as
+showing its title, but for the first two rows the reader sees the heading's name or number, so the
+letter of the rule and "what the reader sees on its target" part ways. A problem, an example, an
+aside or a proof isn't named by the decision as a section or as anything else. A ref whose content
+is all hidden is drawn by the JavaScript core with its hidden content's text. What each core shows
+today:
 
 | Target | JavaScript | cells |
 |---|---|---|
@@ -141,3 +146,5 @@ What these refs show isn't decided, so no case pins it. What each core shows tod
 | An untitled section with `includeAutoName="false"` or `includeAutoNumber="false"` | "Section 2" | nothing (#4150) |
 | A figure with `suppressFigureNameInCaption` | "???" | nothing (#4150) |
 | A table with `suppressTableNameInTitle` | its title | nothing (#4150) |
+| A `<problem>`, `<example>`, `<aside>` or `<proof>` | "Problem 1" untitled, its title when titled | nothing (#4150) |
+| A ref whose content is all hidden, `<ref to="$s"><text hide>q</text></ref>` | the hidden text, "q" | nothing |

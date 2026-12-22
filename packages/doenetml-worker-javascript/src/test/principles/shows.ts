@@ -414,7 +414,11 @@ function renderer(flatDast: HeadlessFlatDast) {
             return `[${typeof props.footnoteTag === "string" && props.footnoteTag !== "" ? props.footnoteTag : "*"}]`;
         }
         // A ref with no content draws its link text (`ref.tsx` in the
-        // JavaScript viewer; the prototype's draws only its children).
+        // JavaScript viewer; the prototype's draws only its children). The
+        // JavaScript core sends no children for content that is all hidden,
+        // and its link text then holds that content's text. With
+        // `createButton`, `ref.tsx` draws the link text even with children,
+        // which isn't read here.
         if (el.name === "ref" && el.children.length === 0) {
             return typeof props.linkText === "string" ? props.linkText : "";
         }
