@@ -13,6 +13,9 @@ type SideBySideData = {
         gapWidth?: number;
         /** Each panel's vertical alignment: `top`, `middle` or `bottom`. */
         valigns?: string[];
+        /** Where it asks a list item's number to sit when it leads the
+         * item (`flex-start` or `baseline`), else `none`. */
+        listItemInlineAlignment?: string;
     };
 };
 
@@ -41,6 +44,9 @@ export const SideBySide: BasicComponentWithPassthroughChildren<
     const [marginStart, marginEnd] = node.data.props.margins ?? [0, 0];
     const gapWidth = node.data.props.gapWidth ?? 0;
     const valigns = node.data.props.valigns ?? [];
+    const leadsListItem =
+        !!node.data.props.listItemInlineAlignment &&
+        node.data.props.listItemInlineAlignment !== "none";
     const panels = React.Children.toArray(children).filter(
         (child) => typeof child !== "string" || child.trim(),
     );
@@ -50,8 +56,13 @@ export const SideBySide: BasicComponentWithPassthroughChildren<
             id={htmlId}
             style={{
                 display: "flex",
+                // Leading a list item, the panels sit at the row's top (a
+                // panel with no text, a graph, would otherwise take its
+                // bottom edge as its baseline) and the row has no top
+                // margin, so the number lines up with the first panel.
+                ...(leadsListItem && { alignItems: "flex-start" }),
                 maxWidth: "850px",
-                margin: "12px 0 12px 0",
+                margin: leadsListItem ? "0 0 12px 0" : "12px 0 12px 0",
             }}
         >
             {panels.map((child, i) => {
@@ -60,6 +71,14 @@ export const SideBySide: BasicComponentWithPassthroughChildren<
                     <span
                         key={i}
                         style={{
+                            // A column, so a panel's child is stretched to
+                            // the panel's width (a graph's max-width holds
+                            // it there) and its first baseline is the
+                            // panel's.
+                            ...(leadsListItem && {
+                                display: "flex",
+                                flexDirection: "column",
+                            }),
                             marginInlineStart: `${marginStart + (i > 0 ? gapWidth / 2 : 0)}%`,
                             marginInlineEnd: `${marginEnd + (i < panels.length - 1 ? gapWidth / 2 : 0)}%`,
                             width: Number.isFinite(widths[i])

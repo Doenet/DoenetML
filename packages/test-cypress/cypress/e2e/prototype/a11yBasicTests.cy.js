@@ -1298,26 +1298,26 @@ describe(
                     {
                         usePrototype: true,
                         doenetML: `
-    <problem name="prob1">
-        <answer name="ans"><label>What is 2+2?</label>4</answer>
-        <feedback name="feedback1" condition="$ans = 4">Good job!</feedback>
-        <hint>Think about pairs.</hint>
-        <solution>The solution is 4 because 2 plus 2 equals 4.</solution>
-    </problem>
+<problem name="prob1">
+    <answer name="ans"><label>What is 2+2?</label>4</answer>
+    <feedback name="feedback1" condition="$ans = 4">Good job!</feedback>
+    <hint>Think about pairs.</hint>
+    <solution>The solution is 4 because 2 plus 2 equals 4.</solution>
+</problem>
 
-    <problem name="prob2">
-        <answer name="ans2"><label>What is 3+3?</label>6</answer>
+<problem name="prob2">
+    <answer name="ans2"><label>What is 3+3?</label>6</answer>
 
-        <hint name="hint2">
-            <title>Clever hint</title>
-            <p>Remember your addition.</p>
-        </hint>
+    <hint name="hint2">
+        <title>Clever hint</title>
+        <p>Remember your addition.</p>
+    </hint>
 
-        <solution name="solution2">
-            <p>The solution is 6 because 3 plus 3 equals 6.</p>
-        </solution>
+    <solution name="solution2">
+        <p>The solution is 6 because 3 plus 3 equals 6.</p>
+    </solution>
 
-    </problem>
+</problem>
   `,
                     },
                     "*",
