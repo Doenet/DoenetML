@@ -1,16 +1,19 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { coreActions } from "../../state/redux-slices/core";
 import { ActionButton, ActionButtonGroup } from "@doenet/ui-components";
 // Its buttons' own styles, which a host page may not load.
 import "@doenet/ui-components/style.css";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { ariaProps, InputLabelProps, ownLabel } from "./_labeled-input";
 import { sliderLabels } from "./_slider-labels";
 import { suffixedId } from "../utils";
+import { sizeToCSS } from "../../utils/size-to-css";
+
+/** A size as the core sends it: pixels, or a percentage. */
+type Size = { size: number; isAbsolute: boolean };
 import { useT } from "../../i18n";
+import { useCoreAction } from "./_core-action";
 
 type SliderData = {
     props: {
@@ -28,6 +31,8 @@ type SliderData = {
         showValue?: boolean;
         /** Whether it takes no change (#3305). */
         disabled?: boolean;
+        /** Its authored width: pixels, or a percentage of the column. */
+        width?: Size;
     } & InputLabelProps;
 };
 
@@ -56,7 +61,7 @@ function written(v: number) {
  */
 export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     const t = useT();
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction("slider", node.data.id);
     // The value the reader moved to, until every action they sent is
     // answered; null when none is waiting.
     const [pending, setPending] = React.useState<number | null>(null);
@@ -70,8 +75,13 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         showControls,
         showValue,
         disabled = false,
+        width: widthProp,
         ...labelProps
     } = node.data.props;
+    // The track's box, as `DoenetViewer`'s: the authored width, else its
+    // default; the range input fills it, so a percentage measures against
+    // the column.
+    const width = sizeToCSS(widthProp) ?? `${DEFAULT_WIDTH}px`;
     const onServer = useAppSelector(renderingOnServerSelector);
     const inputRef = React.useRef<HTMLInputElement>(null);
     // The track's width, which decides how many tick labels it holds, as
@@ -93,15 +103,9 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     const shown = pending ?? (Number.isNaN(value) ? from : value);
     const shownText = written(shown);
     async function send(v: number) {
-        const action: Action = {
-            component: "slider",
-            componentIdx: node.data.id,
-            actionName: "changeValue",
-            args: { value: v },
-        };
         inFlight.current += 1;
         try {
-            await dispatch(coreActions.dispatchAction(action));
+            await sendAction("changeValue", { value: v });
         } finally {
             // The core's updates are in the store once the action settles,
             // so the handle can follow the core's value again.
@@ -170,10 +174,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     <label htmlFor={inputId}>{labelText}</label>
                 </div>
             ) : null}
-            <div
-                dir="ltr"
-                style={{ width: `${DEFAULT_WIDTH}px`, maxWidth: "100%" }}
-            >
+            <div dir="ltr" style={{ width, maxWidth: "100%" }}>
                 <input
                     ref={inputRef}
                     id={inputId}

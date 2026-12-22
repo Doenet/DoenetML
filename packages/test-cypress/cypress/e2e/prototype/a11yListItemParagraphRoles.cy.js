@@ -2,11 +2,8 @@
  * `accessibility/listItemParagraphRoles.cy.js`, ported whole to the prototype viewer on
  * the cells core (#2934, #2927): the same cases, each message sent to the
  * prototype, and axe scoped to its document, `.doenet-document`, where
- * `DoenetViewer`'s is `.doenet-viewer`. A case that fails for a recorded
- * reason is a known failure naming its issue (`knownFailure` in
- * `./prototype.js`).
+ * `DoenetViewer`'s is `.doenet-viewer`.
  */
-import { knownFailure } from "./prototype";
 /**
  * Accessibility coverage for the ARIA roles carried by `<p>`.
  *
@@ -105,39 +102,32 @@ describe(
             cy.get("#trailingPara").should("have.attr", "role", "paragraph");
         });
 
-        knownFailure(
-            "#3960",
-            "a composite's content in a list item has no `<span>` wrapper",
-            "content pulled in by a composite claims the lead of its list item",
-            () => {
-                // A composite's replacements reach the `<li>` renderer as a nested
-                // array, and are wrapped in a `<span>` carrying the composite's
-                // name. That wrapper holds a block-level paragraph, so it survives
-                // in the accessibility tree and keeps the marker out of the item's
-                // text run whatever role the paragraph inside it has. Both the
-                // paragraph inside the wrapper and the one after it therefore stay
-                // paragraphs.
-                postDoenetML({
-                    settleSelector: "#after",
-                    doenetML: `<p name="src">Apples</p>
+        it("content pulled in by a copy leads its list item like its own", () => {
+            // A copy no author names stands as what it copies, with no
+            // wrapper of its own (the user's decision on #4042), unlike
+            // DoenetViewer's `<span>` around it. The copied paragraph is then
+            // the item's own lead, folded into the marker's text run like a
+            // written one (#662), and the paragraph after it stays one.
+            postDoenetML({
+                settleSelector: "#after",
+                doenetML: `<p name="src">Apples</p>
 <ol>
   <li>$src<p name="after">More about apples</p></li>
 </ol>`,
-                });
+            });
 
-                // Assert the wrapper is really there, so this stays a test of the
-                // composite shape rather than passing for an unrelated reason.
-                cy.get("#after")
-                    .parent("li")
-                    .children()
-                    .first()
-                    .should("match", "span")
-                    .find(".para")
-                    .should("have.attr", "role", "paragraph");
+            // Assert the copy really leads with no wrapper, so this stays a
+            // test of the copied shape rather than of a written paragraph.
+            cy.get("#after")
+                .parent("li")
+                .children()
+                .first()
+                .should("match", ".para")
+                .and("contain.text", "Apples")
+                .and("have.attr", "role", "presentation");
 
-                cy.get("#after").should("have.attr", "role", "paragraph");
-            },
-        );
+            cy.get("#after").should("have.attr", "role", "paragraph");
+        });
 
         it("paragraph inside a leading section stays a paragraph", () => {
             // The leading child is an element other than a paragraph, so
