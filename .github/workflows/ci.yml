@@ -481,9 +481,8 @@ jobs:
     # run on this runner, a document in one and then in the other, so the
     # check compares two viewers measured together and stores no times
     # (packages/benchmark: `npm run browser`, then scripts/viewer-check.mjs,
-    # which writes the comparison to the job summary). It fails only where
-    # packages/benchmark/viewer-budgets.json sets a budget; until one is
-    # chosen it reports. The slowest real documents (textbook,
+    # which writes the comparison to the job summary). It fails on the
+    # budgets in packages/benchmark/viewer-budgets.json. The slowest real documents (textbook,
     # discrete-sir) are left out: the JS viewer takes over a minute on them.
     viewer-perf:
         name: Viewer Perf
