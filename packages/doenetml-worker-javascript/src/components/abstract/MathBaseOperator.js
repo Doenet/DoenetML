@@ -8,6 +8,7 @@ import {
 } from "../../utils/mathOperatorChildren";
 import { isNumericConstant } from "../../utils/math";
 import { holdsNaN, isMissingInput } from "../../utils/missing";
+import { codedDiagnostic } from "../../utils/diagnostics";
 
 /**
  * The children an operator takes as operands, each with its index among
@@ -113,6 +114,7 @@ export default class MathOperator extends MathComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
         const countsMissingOperands = this.countsMissingOperands;
+        const componentType = this.componentType;
 
         let roundingDefinitions = returnNumberDisplayStateVariableDefinitions({
             childGroupsIfSingleMatch: ["maths", "numbers"],
@@ -281,14 +283,36 @@ export default class MathOperator extends MathComponent {
                     dependencyType: "stateVariable",
                     variableName: "inverseNumericOperator",
                 },
+                // the tag as written: whether it writes any items
+                // (DIAGNOSTICS-2.2)
+                doenetML: {
+                    dependencyType: "doenetML",
+                },
             }),
             definition: function ({ dependencyValues, componentInfoObjects }) {
                 const operands = operandChildren(
                     dependencyValues.mathNumberChildren,
                 );
                 if (operands.length === 0) {
+                    // No items written (`<mean/>`) is a warning
+                    // (DIAGNOSTICS-2.2, #4235); none for now, from a value,
+                    // is not.
+                    const written = !/^<[^>]*(\/>|>\s*<\/[^>]*>)$/.test(
+                        (dependencyValues.doenetML ?? "").trim(),
+                    );
                     return {
                         setValue: { unnormalizedValue: me.fromAst("\uff3f") },
+                        ...(written || countsMissingOperands
+                            ? {}
+                            : {
+                                  sendDiagnostics: [
+                                      codedDiagnostic({
+                                          type: "warning",
+                                          code: "doenet-w0268",
+                                          args: { component: componentType },
+                                      }),
+                                  ],
+                              }),
                     };
                 }
 

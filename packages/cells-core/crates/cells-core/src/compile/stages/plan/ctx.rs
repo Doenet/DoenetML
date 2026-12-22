@@ -5,6 +5,9 @@ use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
 
+mod table;
+pub(crate) use table::ColumnSetting;
+
 /// What a planner is given: the element's record (its own attributes and
 /// children merged over its `extend` referent's), the planning of what the
 /// record holds, the port makers' facts, and `warn`; never the DAST, a
@@ -1695,6 +1698,18 @@ impl PlanCtx<'_, '_> {
         ports: (Port, Port),
     ) -> Correctness {
         self.p.correctness(self.t, self.e, own, false, ports)
+    }
+
+    /// Whether the element, which writes no `showCorrectness` of its own,
+    /// shows correctness: not where the host hides it, else as the
+    /// nearest container that may hold check work says, else true
+    /// (answer.show-correctness).
+    pub(crate) fn shows_correctness(&mut self) -> Source {
+        if !self.p.host.show_correctness {
+            return Source::constant(0.0);
+        }
+        self.check_work_ancestor("showCorrectness")
+            .unwrap_or(Source::constant(1.0))
     }
 
     /// What the element's check-work button says
