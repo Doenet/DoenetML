@@ -509,7 +509,8 @@ reload/host cases, which move to family 7.
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
        stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
        the placement of an error in a graph).
-     - `atomTag.cy.js`, `odesystemTag.cy.js`, `submitEvents.cy.ts`, `videoProgress.cy.js`.
+     - `atomTag.cy.js`, `odesystemTag.cy.js`, `submitEvents.cy.ts`, and `videoProgress.cy.js`
+       (no video props, CORE-REQUESTS row 66).
    - **Author-visible id**: the number a `<selectFromSequence name="s">` selects is
      `#s:1` in the prototype; `DoenetViewer` gives `#s`.
    - Specs:
@@ -532,6 +533,10 @@ reload/host cases, which move to family 7.
      - `tagSpecific/video.cy.js` and `answerValidation/videoProgress.cy.js` (YouTube API)
 8. **Prefigure**, 33 tests, once the prototype has a prefigure graph renderer. The specs are
    mostly renderer-level and can move almost unchanged.
+   - **Ported**, each load sent to the prototype: every spec of `prefigure/` but the opt-in
+     `prefigureLiveAccessibility.cy.js`, as `prototype/prefigure*.cy.js`. The prototype has
+     no PreFigure renderer (#2925), so each case that needs a build is a known failure; the
+     cases that check nothing is built or loaded pass.
 
 **Ported after all**: `prototype/paginatorTag.cy.js` holds the 4 cases of
 `tagSpecific/paginator.cy.js` that aren't skipped. Its reads of state variables became
