@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { createRequire } from "node:module";
 import postcssConfig from "./postcss.config.js";
 import { scopeToContainer } from "./standalone/scope-to-container";
+import { modernFonts } from "./standalone/modern-fonts";
 import { version } from "./package.json";
 import {
     cellsWasmNotInlinedPlugin,
@@ -42,7 +43,11 @@ export default defineConfig({
     ],
     css: {
         postcss: {
-            plugins: [...postcssConfig.plugins, scopeToContainer()],
+            plugins: [
+                ...postcssConfig.plugins,
+                modernFonts(),
+                scopeToContainer(),
+            ],
         },
     },
     define: {

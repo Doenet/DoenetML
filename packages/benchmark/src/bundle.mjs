@@ -17,6 +17,10 @@ const standalone = resolve(repoRoot, "packages/standalone/dist");
 const rustViewer = resolve(packageRoot, "browser/rust-viewer/dist");
 const coreWorker = resolve(repoRoot, "packages/doenetml-worker/dist");
 const cellsWorker = resolve(repoRoot, "packages/doenetml-worker/dist-cells");
+const prototypeStandalone = resolve(
+    repoRoot,
+    "packages/doenetml-prototype/dist-standalone",
+);
 
 /** Files matched under a dist root; a `*` matches one hashed segment. */
 function files(root, patterns) {
@@ -93,6 +97,18 @@ const SETS = {
             ...eagerPage(rustViewer),
             ...files(coreWorker, ["index.js", "lib_doenetml_worker_bg.wasm"]),
         ],
+    ],
+    // The prototype's single-file build for embedding (`npm run
+    // build:standalone -w @doenet/doenetml-prototype`), as an embed loads
+    // it: the script, its stylesheet and the cells worker it starts.
+    "cells (prototype standalone)": () => [
+        [prototypeStandalone],
+        files(prototypeStandalone, [
+            "doenet-standalone.js",
+            "style.css",
+            "doenetml-worker/cells-worker.js",
+            "doenetml-worker/cells_wasm_bg.wasm",
+        ]),
     ],
     "cells (prototype viewer page)": () => [
         [rustViewer, cellsWorker],
