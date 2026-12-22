@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { principles } from "./registry";
-import { caseProblems, casesFromMarkdown, readCaseFiles } from "./specCases";
+import {
+    caseProblems,
+    casesFromMarkdown,
+    docsExpectationProblems,
+    readCaseFiles,
+} from "./specCases";
 import { namedFailuresProblem } from "./namedFailures";
 
 const spec = [
@@ -596,6 +601,100 @@ describe("Spec-file cases", () => {
         expect(problems({ maxNumAttempts: [2] })).eqls([
             "flags.maxNumAttempts is not a number, a text, a boolean or null",
         ]);
+    });
+
+    it("checks the form of a reader's style overrides", () => {
+        const problems = (styleOverrides: unknown) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                styleOverrides,
+            });
+        expect(
+            problems({
+                palette: "grayscale",
+                styles: {
+                    0: { textColor: "red" },
+                    "12": { markerColor: "purple", lineWidth: 3 },
+                },
+            }),
+        ).eqls([]);
+        expect(problems({})).eqls([]);
+        expect(problems(null)).eqls([
+            "styleOverrides is not a mapping with a palette or styles",
+        ]);
+        expect(problems({ palette: 2, colors: {} })).eqls([
+            'styleOverrides: unknown key "colors"',
+            "styleOverrides: palette is not a palette's name",
+        ]);
+        expect(problems({ styles: [] })).eqls([
+            "styleOverrides: styles is not a mapping from style numbers to values",
+        ]);
+        expect(
+            problems({
+                styles: { one: {}, "-1": { lineColor: "red" }, 2: "red" },
+            }),
+        ).eqls([
+            "styleOverrides: styles.2 is not a mapping from style keys to values",
+            'styleOverrides: styles: "one" is not a style number',
+            'styleOverrides: styles: "-1" is not a style number',
+        ]);
+        expect(problems({ styles: { 1: { markerColor: ["red"] } } })).eqls([
+            "styleOverrides: styles.1.markerColor is not a number, a text or a boolean",
+        ]);
+        // `markerFilled` is a reader's to give, and a boolean.
+        expect(
+            problems({ styles: { 1: { markerFilled: false, lineWidth: 4 } } }),
+        ).eqls([]);
+        // A docs example is shown as an author sees it.
+        expect(
+            docsExpectationProblems({
+                expect: {},
+                styleOverrides: { palette: "grayscale" },
+            }),
+        ).eqls([
+            'no "styleOverrides" in an expectation: an example is shown as an author sees it, with no reader\'s style overrides',
+        ]);
+    });
+
+    it("a setStyleOverrides gives its styleOverrides, or null, and nothing else does", () => {
+        const problems = (step: any) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ ...step, expect: {} }],
+            });
+        expect(
+            problems({
+                do: "setStyleOverrides",
+                styleOverrides: { palette: "grayscale" },
+            }),
+        ).eqls([]);
+        expect(
+            problems({ do: "setStyleOverrides", styleOverrides: null }),
+        ).eqls([]);
+        expect(problems({ do: "setStyleOverrides" })).eqls([
+            "step 1 (setStyleOverrides): no styleOverrides (null clears them)",
+        ]);
+        expect(
+            problems({ do: "setStyleOverrides", styleOverrides: "grayscale" }),
+        ).eqls([
+            "step 1 (setStyleOverrides): styleOverrides is not a mapping with a palette or styles",
+        ]);
+        expect(
+            problems({
+                do: "setStyleOverrides",
+                name: "P",
+                styleOverrides: null,
+            }),
+        ).eqls([
+            "step 1: a setStyleOverrides has no name: the overrides are the whole document's",
+        ]);
+        expect(
+            problems({ do: "reload", styleOverrides: { palette: "x" } }),
+        ).eqls(["step 1: only a setStyleOverrides has styleOverrides"]);
     });
 
     it("refuses a «≠a» whose «a» nothing before it writes", () => {
