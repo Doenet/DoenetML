@@ -224,6 +224,16 @@ pub(crate) mod error {
     }
 }
 
+/// `revealHint`: opens a `<hint>`.
+fn reveal_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request> {
+    vec![view.request(hint::Props::AT.open, 1.0)]
+}
+
+/// `closeHint`: closes a `<hint>`.
+fn close_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request> {
+    vec![view.request(hint::Props::AT.open, 0.0)]
+}
+
 containers! {
     /// `<hint>`: a container the reader opens; `open` is its own state (0
     /// or 1).
@@ -233,6 +243,9 @@ containers! {
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }
+        // The current core's names for opening and closing it, which a
+        // `<callAction>` may name (#4367).
+        actions { revealHint: super::reveal_hint, closeHint: super::close_hint }
     };
 
     /// `<option>` outside a `<select>`: an unrendered container, what an

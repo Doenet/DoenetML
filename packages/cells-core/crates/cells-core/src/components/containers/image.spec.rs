@@ -81,4 +81,14 @@ spec! {
         request { "t.value" = "up" }
         expect { "i.horizontalAlign" = "center" }
     }
+
+    // Its source may be a reference, which it follows (CORE-REQUESTS 24).
+    case "its source may follow a text" {
+        doenet r#"<textInput name="ti" prefill="a.png"><label>t</label></textInput>
+                  <image name="i" source="$ti" decorative />
+                  <image name="j" source=" b.png " decorative />"#;
+        expect { "i.source" = "a.png", "j.source" = "b.png" }
+        request { "ti.value" = "c.png" }
+        expect { "i.source" = "c.png" }
+    }
 }

@@ -522,14 +522,6 @@ expect:
         - level: info
           marks: <selectFromSequence name="b" from="1" to="2" exclude="$a" hide/>
           code: doenet-i0034
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence name=\"b\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence name=\"b\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence name=\"b\"'
 ```
 
 ```yaml case
@@ -886,15 +878,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
           code: doenet-i0032
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 4): no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -973,14 +956,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$a" numToSelect="3"/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -1030,12 +1005,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$i"/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -1146,12 +1115,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$m" numToSelect="5" sort/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -1165,14 +1128,6 @@ expect:
         - level: info
           marks: <selectFromSequence name="s" from="1" to="3" exclude="$e"/>
           code: doenet-i0034
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence name=\"s\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence name=\"s\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence name=\"s\"'
 ```
 
 ```yaml case
@@ -1214,12 +1169,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$a" numToSelect="3" sort/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -1437,15 +1386,6 @@ steps:
           shows: "[true] [The fox jumps.]"
           references:
               - { ref: $p.text, value: "[The fox jumps.]" }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p> has no text property"
-        fails:
-            - "after the load: $p.text is"
-            - "after step 1 (setBoolean): $p.text is"
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"p\\\">[<conditionalContent condition=\\\"$b\\\">The $animal $verb.</conditionalContent>]</p>\""
-            - "after step 1 (setBoolean): unexpected warning cells-unsupported at \"<p name=\\\"p\\\">[<conditionalContent condition=\\\"$b\\\">"
 ```
 
 ```yaml case
@@ -1477,20 +1417,6 @@ steps:
           shows: "[0] birdfish [birdfish]"
           references:
               - { ref: $p.text, value: birdfish }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p>'s text through a conditional is not known before a build: a warning, and no text"
-        fails:
-            - "after the load: shows"
-            - "after the load: $p.text is"
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $p.text is"
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $p.text is"
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"p\\\"><conditionalContent>\\n  <case condition=\\\"$n >"
-            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"p\\\"><conditionalContent>"
-            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"p\\\"><conditionalContent>"
 ```
 
 ```yaml case
@@ -3141,9 +3067,8 @@ to match the list. Counting more is always an improvement.
 **Related.** CHOICES-1.6, CHOICES-2.9, CHOICES-2.11.
 
 **Status.** Known violations: #2653 (variants named without `numVariants` are an error; a select
-whose options depend on another selection claims more variants than it has), #3222 (the info's
-wording and link), #3888 (one info in a document, at its first such selection only; an info for
-`sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
+whose options depend on another selection claims more variants than it has), #3888 (one info in a document, at its first such selection
+only; an info for `sort` and for a selection in error), #3932 (no info for a computed `numToSelect` on a
 `<selectRandomNumbers>` of a discrete `type`).
 
 **Cases.**
@@ -3167,8 +3092,8 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
             - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
     cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
+        ref: "#2653"
+        reason: "error e0033 (no options for a fourth variant name), so no info"
         fails:
             - 'after the load (variant 1): no info at "<select><option selectForVariants=\"'
             - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
@@ -3207,14 +3132,6 @@ expectedFailures:
         reason: "one info in the document, at its first such selection only"
         fails:
             - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence name=\"s\"'
-            - 'after the load (variant 1): no info at "<selectFromSequence name=\"t\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence name=\"s\"'
             - 'after the load (variant 2): no info at "<selectFromSequence name=\"t\"'
 ```
 
