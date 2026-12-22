@@ -272,6 +272,40 @@ steps:
 ```
 
 ```yaml case
+name: a function's curve and the iterates computed from typed values reload as they were
+doenetML: |
+    <mathInput name="a" prefill="1"/>
+    <mathInput name="n" prefill="2"/>
+    <graph><function name="f">$a x</function></graph>
+    <setup><functionIterates name="fi" function="$f" initialValue="1" numIterates="$n"/></setup>
+    <p name="p">[$fi.iterates] $$f(5)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[1, 1] 5" }
+steps:
+    - do: typeMath
+      name: a
+      value: "2"
+      expect:
+          showsOf:
+              - { name: p, shows: "[2, 4] 10" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          showsOf:
+              - { name: p, shows: "[2, 4, 8] 10" }
+          renders:
+              f: { passesThrough: [[1, 2], [3, 6]] }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "[2, 4, 8] 10" }
+          renders:
+              f: { passesThrough: [[1, 2], [3, 6]] }
+```
+
+```yaml case
 name: a math with no content, changed through an input, reloads changed
 doenetML: |
     <math name="m"/>

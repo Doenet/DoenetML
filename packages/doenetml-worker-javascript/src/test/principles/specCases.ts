@@ -925,6 +925,34 @@ function rendersProblems(renders: unknown, where: string): string[] {
                     `${where}: renders ${name}: ${field} is not a CSS length in px, % or em, such as "300px", "50%" or "10em"`,
                 );
             } else if (
+                field === "extent" &&
+                value !== null &&
+                !(
+                    Array.isArray(value) &&
+                    value.length === 2 &&
+                    value.every((c) => typeof c === "number" || c === null)
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: extent is not two numbers (null for an end at the graph's edge), or null (drawn over no x range within the graph)`,
+                );
+            } else if (
+                field === "passesThrough" &&
+                !(
+                    Array.isArray(value) &&
+                    value.every(
+                        (p) =>
+                            Array.isArray(p) &&
+                            p.length === 2 &&
+                            typeof p[0] === "number" &&
+                            (typeof p[1] === "number" || p[1] === null),
+                    )
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: passesThrough is not a list of points [x, y] (y null where it isn't drawn)`,
+                );
+            } else if (
                 field === "radius" &&
                 !(typeof value === "number" || value === null)
             ) {

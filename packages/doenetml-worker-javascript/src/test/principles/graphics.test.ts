@@ -6,8 +6,10 @@
 import { describe, expect, it } from "vitest";
 import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 import {
+    adaptedInGraphs,
     describe as describeDrawn,
     describeCircle,
+    describeCurve,
     describeGraph,
     describeLegend,
     describeLine,
@@ -19,6 +21,7 @@ import {
     describeVector,
     elementInGraph,
     kindOf,
+    placeInGraph,
     rendersDifferences,
 } from "./graphics";
 import { cssSize } from "./correctness";
@@ -846,7 +849,10 @@ describe("kindOf", () => {
             },
         };
         expect(kindOf(sampled)).toBe("curve");
-        expect(describeDrawn(sampled)).toEqual({ kind: "curve" });
+        expect(describeDrawn(sampled)).toMatchObject({
+            kind: "curve",
+            extent: [-10, 10],
+        });
         // A `<polyline>`, which both cores send with `draggable`.
         const polyline = {
             ...sampled,
@@ -862,7 +868,10 @@ describe("kindOf", () => {
     it("is the element's name for anything else", () => {
         expect(kindOf(element("circle"))).toBe("circle");
         expect(kindOf(element("triangle"))).toBe("triangle");
-        expect(describeDrawn(element("curve"))).toEqual({ kind: "curve" });
+        expect(describeDrawn(element("curve"))).toMatchObject({
+            kind: "curve",
+            extent: undefined,
+        });
         expect(describeDrawn(element("angle"))).toEqual({ kind: "angle" });
     });
 
@@ -1645,5 +1654,311 @@ describe("elementInGraph", () => {
         expect(elementInGraph(flatDast, 8)).toBe(null);
         expect(elementInGraph(flatDast, 5)).toBe(null);
         expect(elementInGraph(flatDast, 99)).toBe(null);
+    });
+});
+
+describe("describeCurve", () => {
+    const style2 = {
+        lineColor: "#D4042D",
+        lineColorDarkMode: "#F1466A",
+        lineWidth: 5,
+        lineStyle: "solid",
+        lineOpacity: 0.7,
+    };
+    // `x^2+1` over [0, 2], as the JavaScript core sends a function's curve.
+    const jsProps = {
+        curveType: "function",
+        fDefinitions: [
+            {
+                functionType: "formula",
+                formula: ["+", ["^", "x", 2], 1],
+                variables: ["x"],
+                numInputs: 1,
+            },
+        ],
+        parMin: 0,
+        parMax: 2,
+        graphXmin: -10,
+        graphXmax: 10,
+        labelForGraph: "f",
+        labelHasLatex: false,
+        labelPosition: "upperright",
+        draggable: true,
+        selectedStyle: style2,
+        labelTextStyle: { textColor: "#000", textColorDarkMode: "#fff" },
+    };
+    // The same, as the cells core sends it: 201 points along it.
+    const samples = Array.from({ length: 201 }, (_, i) => {
+        const x = i / 100;
+        return [x, x * x + 1];
+    });
+    const cellsProps = {
+        numericalVertices: samples,
+        labelForGraph: "f",
+        labelHasLatex: false,
+        labelPosition: "upperright",
+        movable: true,
+        selectedStyle: style2,
+        labelTextStyle: { textColor: "#000", textColorDarkMode: "#fff" },
+    };
+
+    it("describes a function's curve from either core's props alike", () => {
+        for (const described of [
+            describeCurve(jsProps),
+            describeCurve(cellsProps, { xMin: -10, xMax: 10 }),
+        ]) {
+            const { passesThrough, ...rest } = described;
+            expect(rest).toEqual({
+                kind: "curve",
+                label: "f",
+                labelHasLatex: false,
+                labelPosition: "upperright",
+                style: {
+                    ...style2,
+                    labelColor: "#000",
+                    labelColorDarkMode: "#fff",
+                },
+                extent: [0, 2],
+            });
+            expect(passesThrough(1)).toBeCloseTo(2, 3);
+            expect(passesThrough(1.5)).toBeCloseTo(3.25, 3);
+            expect(passesThrough(3)).toBe(null);
+            expect(passesThrough(-1)).toBe(null);
+        }
+    });
+
+    it("gives an end at or past the graph's edge as null", () => {
+        expect(
+            describeCurve({ ...jsProps, parMin: -12, parMax: 12 }).extent,
+        ).toEqual([null, null]);
+        expect(
+            describeCurve(
+                {
+                    ...cellsProps,
+                    numericalVertices: [
+                        [-10, 1],
+                        [0, 2],
+                        [3, 4],
+                    ],
+                },
+                { xMin: -10, xMax: 10 },
+            ).extent,
+        ).toEqual([null, 3]);
+    });
+
+    it("gives the extent of a curve drawn over no x range within the graph as null", () => {
+        // A domain past the right edge, past the left edge, and empty, as
+        // the JavaScript core sends them: `parMin` past `parMax`.
+        for (const [parMin, parMax] of [
+            [12, 10],
+            [-10, -12],
+            [2, 1],
+        ]) {
+            expect(describeCurve({ ...jsProps, parMin, parMax }).extent).toBe(
+                null,
+            );
+        }
+        // As the cells core sends them: samples from the domain's start back
+        // to the graph's edge (a domain [12, 20] in a graph to 10), all of
+        // a domain [-20, -12] past the left edge from -10 back to -12, and
+        // an empty domain (2, 1) from 2 back to 1.
+        for (const numericalVertices of [
+            [
+                [12, 12],
+                [11, null],
+                [10, null],
+            ],
+            [
+                [-10, null],
+                [-11, null],
+                [-12, -12],
+            ],
+            [
+                [2, null],
+                [1.5, null],
+                [1, null],
+            ],
+        ]) {
+            expect(
+                describeCurve(
+                    { ...cellsProps, numericalVertices },
+                    { xMin: -10, xMax: 10 },
+                ).extent,
+            ).toBe(null);
+        }
+        // A domain from the right edge on draws only a point at the edge.
+        expect(
+            describeCurve(
+                { ...jsProps, parMin: 10, parMax: 20 },
+                { xMin: -10, xMax: 10 },
+            ).extent,
+        ).toBe(null);
+        expect(
+            rendersDifferences(
+                { extent: [0, 2] },
+                describeCurve({ ...jsProps, parMin: 12, parMax: 10 }),
+            ),
+        ).toEqual(["extent is null, expected [0,2]"]);
+    });
+
+    it("can't read a height or an extent from a curve drawn otherwise", () => {
+        const drawn = describeCurve({
+            curveType: "parameterization",
+            fDefinitions: [{ functionType: "formula", formula: "t" }],
+            parMin: 0,
+            parMax: 1,
+        });
+        expect(drawn.extent).toBe(undefined);
+        expect(drawn.passesThrough(0.5)).toBe(undefined);
+    });
+
+    it("reads no height next to a sample that isn't a number, and none of a cells core's empty curve", () => {
+        const drawn = describeCurve(
+            {
+                numericalVertices: [
+                    [0, 0],
+                    [1, null],
+                    [2, 2],
+                ],
+            },
+            {},
+        );
+        expect(drawn.passesThrough(0.5)).toBe(null);
+        expect(drawn.passesThrough(2)).toBe(2);
+        const empty = describeCurve({ numericalVertices: [] }, {});
+        expect(empty.extent).toBe(undefined);
+        expect(empty.passesThrough(0)).toBe(null);
+    });
+
+    it("compares the points a curve passes through within a tolerance", () => {
+        const drawn = describeCurve(cellsProps, { xMin: -10, xMax: 10 });
+        expect(
+            rendersDifferences(
+                {
+                    kind: "curve",
+                    extent: [0, 2],
+                    passesThrough: [
+                        [1, 2],
+                        [1.234, 2.5228],
+                        [5, null],
+                    ],
+                },
+                drawn,
+            ),
+        ).toEqual([]);
+        expect(
+            rendersDifferences(
+                {
+                    extent: [0, 3],
+                    passesThrough: [
+                        [1, 3],
+                        [5, 26],
+                        [1.5, null],
+                    ],
+                },
+                drawn,
+            ),
+        ).toEqual([
+            "extent is [0,2], expected [0,3]",
+            "passesThrough: it is drawn at (1, 2), expected (1, 3)",
+            "passesThrough: it isn't drawn at x = 5, expected 26",
+            "passesThrough: it is drawn at (1.5, 3.25), expected none at x = 1.5",
+        ]);
+        expect(
+            rendersDifferences(
+                { extent: [0, 2], passesThrough: [[0.5, 1]] },
+                describeCurve({ curveType: "parameterization" }),
+            ),
+        ).toEqual([
+            "extent is not sent, expected [0,2]",
+            "passesThrough: its height at x = 0.5 can't be read from what is sent",
+        ]);
+    });
+
+    it("describes the cells core's sampled polyline as a curve, with its graph's bounds", () => {
+        const polyline: HeadlessFlatDastElement = {
+            type: "element",
+            name: "polyline",
+            attributes: {},
+            children: [],
+            data: { id: 2, props: cellsProps },
+        };
+        const graph: HeadlessFlatDastElement = {
+            type: "element",
+            name: "graph",
+            attributes: {},
+            children: [{ id: 2 }],
+            data: { id: 1, props: { xMin: 0, xMax: 5 } },
+        };
+        expect(describeDrawn(polyline, undefined, graph)).toMatchObject({
+            kind: "curve",
+            extent: [null, 2],
+        });
+    });
+});
+
+describe("adaptedInGraphs", () => {
+    function element(
+        id: number,
+        name: string,
+        children: number[] = [],
+        data: Record<string, unknown> = {},
+    ): HeadlessFlatDastElement {
+        return {
+            type: "element",
+            name,
+            attributes: {},
+            children: children.map((c) => ({ id: c })),
+            data: { id, props: {}, ...data },
+        } as HeadlessFlatDastElement;
+    }
+    // ids: 0 a graph drawing 1, a curve adapted from 10, and 5, a point; 3
+    // a second graph drawing 4, a curve adapted from 11, and 6, a hidden
+    // curve adapted from 12; 7 a section (not a graph) holding 8, a curve
+    // adapted from 13; 9 a curve adapted from 10 again, in graph 3.
+    const flatDast: HeadlessFlatDast = {
+        type: "root",
+        children: [{ id: 0 }, { id: 3 }, { id: 7 }],
+        elements: [
+            element(0, "graph", [1, 5]),
+            element(1, "curve", [], { adapted_from: 10 }),
+            element(2, "curve", [], { adapted_from: 14 }),
+            element(3, "graph", [4, 6, 9]),
+            element(4, "curve", [], { adapted_from: 11 }),
+            element(5, "point"),
+            element(6, "curve", [], {
+                adapted_from: 12,
+                props: { hidden: true },
+            }),
+            element(7, "section", [8]),
+            element(8, "curve", [], { adapted_from: 13 }),
+            element(9, "curve", [], { adapted_from: 10 }),
+        ],
+    };
+    const ids = (componentIdx: number) =>
+        adaptedInGraphs(flatDast, componentIdx).map(({ element, graph }) => [
+            element.data.id,
+            graph.data.id,
+        ]);
+
+    it("finds the element drawn in a graph for the component it was adapted from, with its graph", () => {
+        expect(ids(11)).toEqual([[4, 3]]);
+        // Each one, in document order, when several are.
+        expect(ids(10)).toEqual([
+            [1, 0],
+            [9, 3],
+        ]);
+    });
+
+    it("finds none for a component nothing drawn was adapted from, a hidden one, one outside a graph or one not drawn at all", () => {
+        expect(ids(5)).toEqual([]);
+        expect(ids(12)).toEqual([]);
+        expect(ids(13)).toEqual([]);
+        expect(ids(14)).toEqual([]);
+    });
+
+    it("finds a component's own element with the graph it is in", () => {
+        expect(placeInGraph(flatDast, 4)?.graph.data.id).toBe(3);
+        expect(placeInGraph(flatDast, 99)).toBe(null);
     });
 });

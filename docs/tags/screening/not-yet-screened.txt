@@ -148,7 +148,6 @@ tagSpecific/fixedFalseDrags.test.ts
 tagSpecific/fractioninput.test.ts
 tagSpecific/functionAndListLeftovers.test.ts
 tagSpecific/functionTag.test.ts
-tagSpecific/functioniterates.test.ts
 tagSpecific/functionoperators.test.ts
 tagSpecific/indexAfterProperty.test.ts
 tagSpecific/intersection.test.ts

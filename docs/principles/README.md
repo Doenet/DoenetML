@@ -653,6 +653,17 @@ An `expect` has any of:
       it. No `labelPosition`.
     - A `<polyline>`'s, `kind: polyline`: `vertices` and `verticesMovable`, as a polygon's. No
       fill and no `labelPosition`.
+  - A `<function>`'s, `kind: curve`, drawn as the curve of its values: `label`, `labelHasLatex`,
+    `labelPosition` (`upperright` by default) and `style` (its line's, as a line's), with no
+    `movable`; `extent`, `[a, b]`, the `x` range it is drawn over, its domain within the graph,
+    `null` for an end at or past the graph's edge (so `[null, null]` with no domain, whatever the
+    graph's bounds), and `null` itself when it is drawn over no `x` range within the graph (its
+    domain empty, or past an edge of the graph); and `passesThrough`, points `[x, y]` it is drawn through, compared to within
+    1e-2 (1e-2 of `y`'s size, for a `y` larger than 1), `y` `null` where it isn't drawn at `x`.
+    The JavaScript core draws a function through a curve of its own, with its formula; the cells
+    core sends 200 points along it (#3292), read between them on a line. On the JavaScript core,
+    a function's curve is the element its flat DAST records as adapted from the function
+    (`adapted_from`).
 
   A circle's and a polygon's `filled` is a field of its own, not of its `style` as a point's
   `filled` is: it says whether the shape is filled, which is written on it, not how a marker is
@@ -735,8 +746,8 @@ An `expect` has any of:
     - `movable`: whether a reader can drag it: not when `draggable="false"`, `fixLocation` or
       `fixed` holds it.
 
-  Every other kind (a `curve`, an `angle`) has no description yet: `renders` can check only its
-  `kind`.
+  Every other kind (a `<curve>` not drawn from a function, an `angle`) has no description yet:
+  `renders` can check only its `kind`, and a curve's label and style.
 
   Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
   presented, and what a division, a solution and a hint draw, as the renderers draw it from what

@@ -56,10 +56,12 @@ import {
     spreadsheetFailures,
 } from "./spreadsheets";
 import {
+    adaptedInGraphs,
     aKind,
     describe as describeDrawn,
     describeGraph,
     elementInGraph,
+    placeInGraph,
     rendersDifferences,
 } from "./graphics";
 import {
@@ -899,7 +901,22 @@ async function check(
                 }
                 continue;
             }
-            const element = elementInGraph(flatDast, idx);
+            let place = placeInGraph(flatDast, idx);
+            // A component the JavaScript core draws in a graph through an
+            // element of its own (a `<function>`'s curve), whose id isn't
+            // the component's: the element its flat DAST records as adapted
+            // from it (`adaptedInGraphs`).
+            if (place === null) {
+                const adapted = adaptedInGraphs(flatDast, idx);
+                if (adapted.length > 1) {
+                    failures.push(
+                        `${when}: renders ${name}: ${adapted.length} elements in the graphs are drawn for it, which a check of one can't choose between`,
+                    );
+                    continue;
+                }
+                place = adapted[0] ?? null;
+            }
+            const element = place?.element ?? null;
             // Outside a graph, how it shows a submission's correctness.
             const outside =
                 element === null ? elementDrawn(flatDast, idx) : null;
@@ -915,7 +932,11 @@ async function check(
                 continue;
             }
             const described = element
-                ? describeDrawn(element, () => showsOfElement(flatDast, idx))
+                ? describeDrawn(
+                      element,
+                      () => showsOfElement(flatDast, idx),
+                      place?.graph,
+                  )
                 : outside?.name === "graph"
                   ? describeGraph(
                         outside.data?.props ?? {},
