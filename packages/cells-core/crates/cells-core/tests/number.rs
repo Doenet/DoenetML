@@ -56,15 +56,15 @@ fn a_number_reads_scientific_notation_only_when_asked() {
     assert_eq!(doc.rendered_text(p), "1000 2.1 NaN NaN");
 }
 
-/// An extend reads `parseScientificNotation` where it writes it, as it
-/// reads its other attributes; one written without it takes the
-/// referent's value, not its reading of text.
+/// An extend written without `parseScientificNotation` takes the
+/// referent's value, not its reading of text. (An extend with content of
+/// its own is `doenet-e0057`, REFERENCES-1.9.)
 #[test]
-fn an_extend_reads_scientific_notation_where_it_writes_it() {
+fn an_extend_takes_its_referents_value() {
     let doc = load(
-        r#"<p name="p"><number name="n">1</number> <number extend="$n" parseScientificNotation>2E2</number> <number name="m" parseScientificNotation>1E3</number> <number extend="$m"/></p>"#,
+        r#"<p name="p"><number name="m" parseScientificNotation>1E3</number> <number extend="$m"/></p>"#,
     )
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
-    assert_eq!(doc.rendered_text(p), "1 200 1000 1000");
+    assert_eq!(doc.rendered_text(p), "1000 1000");
 }

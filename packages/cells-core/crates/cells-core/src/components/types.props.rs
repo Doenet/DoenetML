@@ -543,7 +543,7 @@ impl ComponentType {
                 ("initialConditions", ListOf(Math)),
                 ("variables", ListOf(Math)),
             ],
-            Text => &[("value", Is(Text)), ("numCharacters", Is(Integer))],
+            Text => &[("value", Is(Text))],
             Boolean | When => &[("value", Is(Boolean))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
             // A part of a math and its top operator (ADR 0104).

@@ -279,7 +279,11 @@ fn census() {
     // A text's and a text input's `numCharacters` (#2988), which a
     // choice's interface stand-in chooses among the cases' as it does
     // every port: 2 more, dead.
-    assert!(golden[0] <= 239 && golden[1] == 453, "{golden:?}");
+    // A section that does not aggregate holds its items' credit all the
+    // same (ANSWERS-1.5, #3656): 1 more live. The props folded beside it
+    // (#3519 numCharacters as a reader counts, #3653): 1 more live, 1 more
+    // instruction. The live cap to 241.
+    assert!(golden[0] <= 241 && golden[1] == 454, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

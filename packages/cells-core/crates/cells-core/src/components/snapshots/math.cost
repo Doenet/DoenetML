@@ -8,7 +8,7 @@ text that does not parse is a warning and a blank (DIAGNOSTICS-2.2); a missing o
 simplify and expand: cells 11 · essential 1 · constant 6 · instrs 4 · components 5
 a tuple counts its entries: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
 a text read as math in its own notation: cells 19 · essential 0 · constant 19 · instrs 0 · components 9
-a math copy of a number prop: cells 26 · essential 7 · constant 19 · instrs 0 · components 5
+a math copy of a number prop: cells 28 · essential 7 · constant 21 · instrs 0 · components 5
 a list in a tuple is its items: cells 15 · essential 0 · constant 15 · instrs 0 · components 7
 format=latex reads LaTeX: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 LaTeX holding a reference is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
