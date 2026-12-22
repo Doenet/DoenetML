@@ -523,7 +523,8 @@ expectedFailures:
 
 **Statement.** A function whose variables are as many as its outputs (`variables="u v"`, a
 formula `(v, u+v)`) iterates from an initial value with that many entries, a tuple: each iterate is
-a tuple. An iterate is read as a point wherever a point is read: a point's content, an extend, a
+a tuple. A vector in angle brackets, as the formula or the initial value, is read as the tuple
+(point.coordinates). An iterate is read as a point wherever a point is read: a point's content, an extend, a
 repeat's value (`point.coordinates`); or one entry at a time (`$x[1]`).
 
 ```yaml case
@@ -588,6 +589,33 @@ expectedFailures:
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$fi.finalIterate</point>"'
             - 'after the load: unexpected error doenet-e0065 at "<point name=\"Q\" extend=\"$fi[1]\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"R\">$t</point>"'
+```
+
+```yaml case
+name: a formula and an initial value written as vectors in angle brackets iterate as tuples do
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <setup>
+      <function name="f" variables="u v">⟨v, u+v⟩</function>
+      <function name="g" variables="u v">(v, u+v)</function>
+      <functionIterates name="a" function="$f" initialValue="⟨1,1⟩" numIterates="$n"/>
+      <functionIterates name="b" function="$g" initialValue="⟨1,1⟩" numIterates="$n"/>
+    </setup>
+    <p name="p">$a.iterates|$b.iterates</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2), (2, 3)|(1, 2), (2, 3)" }] }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(1, 2), (2, 3), (3, 5)|(1, 2), (2, 3), (3, 5)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4401"
+        reason: "a vector in angle brackets is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"a\"'
+            - 'after the load: unexpected error cells-bad-math at "<functionIterates name=\"b\"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"a\"'
+            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"b\"'
 ```
 
 ## Attributes
