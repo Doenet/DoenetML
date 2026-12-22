@@ -601,6 +601,11 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         "shortDescription".into(),
                         short_description(r.doc, c).into(),
                     );
+                    // Leading a list item, beside its number, it has no top
+                    // margin, as DoenetViewer's (`renderInlineForListItem`).
+                    out.extend(
+                        super::layout::list_item_lead(r.doc, c).map(|(k, v)| (k.to_string(), v)),
+                    );
                     out
                 }),
                 ..Contract::default()
