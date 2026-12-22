@@ -11,6 +11,10 @@
         ".": {
             "types": "./src/index.ts",
             "import": "./src/index.ts"
+        },
+        "./analyze": {
+            "types": "./src/analyze.ts",
+            "import": "./src/analyze.ts"
         }
     },
     "scripts": {

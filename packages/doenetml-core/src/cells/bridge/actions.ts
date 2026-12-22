@@ -271,6 +271,9 @@ function polygonDrag(resolver: Resolver): Resolver {
  * core (a best-fit line): a drag changes nothing. */
 const fixed: Resolver = () => ({ kind: "none" });
 
+/** An action the core has nothing to do for yet. */
+const nothing: Resolver = () => ({ kind: "none" });
+
 /** Keyed by component type, then action name. */
 /** A division a reader opens and closes (ADR 0084): its own open state,
  * which shows while it is collapsible. */
@@ -611,6 +614,20 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             kind: "request",
             pairs: [[cellOf(t, c, "open"), 0]],
         }),
+    },
+    // A video's player reports what it does (the current core's
+    // `Video.js`). The core holds no watch state yet (#2920), so each
+    // changes nothing; the worker records the events the current core
+    // records for them (`actionEvent`, `./events.ts`).
+    video: {
+        recordVideoReady: nothing,
+        recordVideoStarted: nothing,
+        recordVideoWatched: nothing,
+        recordVideoPaused: nothing,
+        recordVideoSkipped: nothing,
+        recordVideoCompleted: nothing,
+        recordVideoSourceChanged: nothing,
+        setTime: nothing,
     },
     triggerSet: {
         triggerActions: (_t, c) => ({ kind: "trigger", component: c }),

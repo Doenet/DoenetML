@@ -1065,63 +1065,23 @@ impl SymKind {
     /// This kind told what its inputs hold (`types`, in order), when it
     /// reads text ([`SymKind::reads_text`]) or is a tuple of numbers and
     /// math cells ([`SymKind::reads_kinds`]); else itself.
-    pub fn typed(self, types: impl Iterator<Item = crate::program::ValueType>) -> SymKind {
-        match self {
-            SymKind::Join { n, booleans, .. } => SymKind::Join {
-                n,
-                kinds: crate::program::texts::kinds_of(types),
-                booleans,
-            },
-            SymKind::Order { n, .. } => SymKind::Order {
-                n,
-                kinds: crate::program::texts::kinds_of(types),
-            },
-            SymKind::Tally { n, k, .. } => SymKind::Tally {
-                n,
-                k,
-                kinds: crate::program::texts::kinds_of(types),
-            },
-            SymKind::TallyDistinct { n, .. } => SymKind::TallyDistinct {
-                n,
-                kinds: crate::program::texts::kinds_of(types),
-            },
-            SymKind::TextFind { n, find, .. } => SymKind::TextFind {
-                n,
-                kinds: crate::program::texts::kinds_of(types),
-                find,
-            },
-            SymKind::Tuple { n, .. } => SymKind::Tuple {
-                n,
-                kinds: crate::program::texts::kinds_of(types),
-            },
-            SymKind::ListOf { n, .. } => SymKind::ListOf {
-                n,
-                kinds: crate::program::texts::kinds_of(types),
-            },
-            SymKind::ListJoin { n, lists, .. } => SymKind::ListJoin {
-                n,
-                lists,
-                kinds: crate::program::texts::kinds_of(types),
-            },
-            SymKind::PeriodicSet { .. } => SymKind::PeriodicSet {
-                kinds: crate::program::texts::kinds_of(types),
-            },
-            SymKind::JoinWith { n, sep, .. } => SymKind::JoinWith {
-                n,
-                kinds: crate::program::texts::kinds_of(types),
-                sep,
-            },
-            SymKind::OdeSolution { n, k, .. } => SymKind::OdeSolution {
-                n,
-                k,
-                kinds: crate::program::texts::kinds_of(types),
-            },
-            SymKind::OdeLatex { n, .. } => SymKind::OdeLatex {
-                n,
-                kinds: crate::program::texts::kinds_of(types),
-            },
-            k => k,
+    pub fn typed(mut self, types: impl Iterator<Item = crate::program::ValueType>) -> SymKind {
+        if let SymKind::Join { kinds, .. }
+        | SymKind::Order { kinds, .. }
+        | SymKind::Tally { kinds, .. }
+        | SymKind::TallyDistinct { kinds, .. }
+        | SymKind::TextFind { kinds, .. }
+        | SymKind::Tuple { kinds, .. }
+        | SymKind::ListOf { kinds, .. }
+        | SymKind::ListJoin { kinds, .. }
+        | SymKind::PeriodicSet { kinds }
+        | SymKind::JoinWith { kinds, .. }
+        | SymKind::OdeSolution { kinds, .. }
+        | SymKind::OdeLatex { kinds, .. } = &mut self
+        {
+            *kinds = crate::program::texts::kinds_of(types);
         }
+        self
     }
 
     /// Whether the output is an expression handle (a math cell).
