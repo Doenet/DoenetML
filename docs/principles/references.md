@@ -1219,7 +1219,7 @@ two directly, not an exception. A `<legend>` takes one `<label>` per item, and i
 |---|---|
 | `<point name="P"><label>A</label><label>B</label>(1,2)</point><p>$P.label</p>` | shows `(1, 2) B` |
 | `<graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"><label>B</label></point></graph><p>$P.label $Q.label</p>` | shows `[graph] A B` |
-| `<hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>` | shows `B x B` |
+| `<hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>` | shows `B B`: the closed hint shows its title |
 | `<graph name="g"><shortDescription>A</shortDescription><shortDescription>B</shortDescription></graph><p>$g.shortDescription</p>` | shows `[graph] B` |
 | `<section name="s"><title>Old</title><p>x</p></section><section name="s2" extend="$s"><title>New</title></section><p>$s.title $s2.title</p>` | shows `Old x New x Old New` |
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when><when>$mi = y</when></award></answer><p>$a.creditAchieved</p>` | type `y` in `mi`, submit `a`: `[answer] 1` |
@@ -1250,7 +1250,7 @@ expect: { shows: "[graph] A B" }
 ```yaml case
 name: of two titles, the last is used
 doenetML: <hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>
-expect: { shows: B x B }
+expect: { shows: B B }
 ```
 
 ```yaml case
