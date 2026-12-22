@@ -1750,3 +1750,123 @@ fn the_input_an_answer_makes_puts_its_label_where_its_tag_does() {
         ]
     );
 }
+
+/// A matching's premises and responses as its own children, in the order
+/// shown, each named by its slot (#3349): a slot's child, text and
+/// matches are the item's shown there, so the order written is not told.
+#[test]
+fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
+    fn text_of(root: &FlatDastRoot, id: u32) -> String {
+        match &root.elements[&id] {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .filter_map(|c| match c {
+                    FlatDastContent::Text(t) => Some(t.as_str()),
+                    FlatDastContent::Element(_) => None,
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        }
+    }
+    let ints = |v: &Value| -> Vec<i64> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_i64().unwrap())
+            .collect()
+    };
+    let strings = |v: &Value| -> Vec<String> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_str().unwrap().to_string())
+            .collect()
+    };
+
+    // As written: the label is a prop, a `<match>` no element, and a
+    // response in none a distractor.
+    let mut doc = load(
+        r#"<matching name="m" shuffleOrder="false"><label>L</label>
+          <match><premise>A</premise><response>1</response></match>
+          <match><premise>B</premise><response>2</response></match>
+          <response>3</response></matching>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    doc.act(m, "setMatch", &[1.0, 2.0]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let e = element(&root, &v, &doc, "m");
+    let p = props(e);
+    assert_eq!(p["label"], "L");
+    assert_eq!(ints(&p["premiseSlotChildIndices"]), [0, 1]);
+    assert_eq!(ints(&p["responseSlotChildIndices"]), [2, 3, 4]);
+    assert_eq!(ints(&p["activePremiseSlots"]), [1, 2]);
+    assert_eq!(ints(&p["activeResponseSlots"]), [1, 2, 3]);
+    assert_eq!(strings(&p["premiseSlotTexts"]), ["A", "B"]);
+    assert_eq!(strings(&p["responseSlotTexts"]), ["1", "2", "3"]);
+    assert_eq!(p["matchedResponseSlots"], serde_json::json!([[2], []]));
+    assert_eq!(p["premisesLabel"], "Items");
+    assert_eq!(p["responsesLabel"], "Matches");
+    let FlatDastElement::Element { children, .. } = e else {
+        panic!("an error box")
+    };
+    let names: Vec<String> = children
+        .iter()
+        .map(|c| match c {
+            FlatDastContent::Element(x) => match &root.elements[&x.id] {
+                FlatDastElement::Element { name, .. } => name.clone(),
+                FlatDastElement::Error { .. } => "error".into(),
+            },
+            FlatDastContent::Text(t) => format!("text {t:?}"),
+        })
+        .collect();
+    assert_eq!(
+        names,
+        ["premise", "premise", "response", "response", "response"]
+    );
+
+    // Shuffled, with a hidden premise: whatever the order drawn, a slot's
+    // child shows its text, the hidden one is no active slot and names no
+    // child, and a match names the response's slot shown.
+    let mut doc = load(
+        r#"<matching name="m">
+          <match><premise>A</premise><response>1</response></match>
+          <match><premise hide>B</premise><response>2</response></match>
+          <match><premise>C</premise><response>3</response></match></matching>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    doc.act(m, "setMatch", &[1.0, 2.0]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let e = element(&root, &v, &doc, "m");
+    let p = props(e);
+    let FlatDastElement::Element { children, .. } = e else {
+        panic!("an error box")
+    };
+    let child_id = |index: i64| match &children[index as usize] {
+        FlatDastContent::Element(x) => x.id,
+        FlatDastContent::Text(_) => panic!("a text child"),
+    };
+    let premise_texts = strings(&p["premiseSlotTexts"]);
+    let response_texts = strings(&p["responseSlotTexts"]);
+    let premise_indices = ints(&p["premiseSlotChildIndices"]);
+    let active = ints(&p["activePremiseSlots"]);
+    assert_eq!(children.len(), 5);
+    for (slot, &index) in premise_indices.iter().enumerate() {
+        if premise_texts[slot] == "B" {
+            assert_eq!(index, -1);
+            assert!(!active.contains(&(slot as i64 + 1)));
+        } else {
+            assert_eq!(text_of(&root, child_id(index)), premise_texts[slot]);
+            assert!(active.contains(&(slot as i64 + 1)));
+        }
+    }
+    for (slot, &index) in ints(&p["responseSlotChildIndices"]).iter().enumerate() {
+        assert_eq!(text_of(&root, child_id(index)), response_texts[slot]);
+    }
+    let a = premise_texts.iter().position(|t| t == "A").unwrap();
+    let matched = &p["matchedResponseSlots"][a];
+    assert_eq!(matched.as_array().unwrap().len(), 1);
+    let slot = matched[0].as_u64().unwrap() as usize;
+    assert_eq!(response_texts[slot - 1], "2");
+}
