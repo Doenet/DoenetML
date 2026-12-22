@@ -1779,7 +1779,8 @@ they are attributes the tag doesn't have), #3218 (in the JavaScript core, a refe
 `styleNumber` written takes the source's default style, not the container it sits in), #3221
 (`maxNumAttempts` and `disableAfterCorrect` don't pass from a container to the answers inside), #3313 (in the JavaScript
 core, a copy whose `styleNumber` becomes 0 through a reference takes style 1, not its source's, and
-is drawn in it).
+is drawn in it), #4198 (on the cells core, `<styleDefinition styleNumber="0">` is no error, and
+restyles style 1).
 
 **Cases.**
 
@@ -2602,7 +2603,11 @@ colored: INHERITANCE-1.5.
 
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4.
 
-**Status.** Holds.
+**Status.** Known violations: #3314 (a negative `styleNumber` is no error, and the object is drawn
+in the default style, not the one it would have with none written), #3292 (on the cells core, a
+`styleNumber` from a reference, written on the object or on a group around it, is read as not
+written), #3080 (on the cells core, a color or an opacity written on an object is an error at the
+whole tag, not at the attribute).
 
 **Cases.**
 

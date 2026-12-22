@@ -71,6 +71,24 @@ expect:
             style: { lineColor: green, lineColorDarkMode: yellow, lineWidth: 5, lineStyle: dashed, lineOpacity: 0.5, fillColor: purple, fillColorDarkMode: pink, fillOpacity: 0.6 }
 ```
 
+```yaml case
+name: a background color a definition writes is its style's, read on an object drawn in it
+doenetML: |
+    <setup><styleDefinition styleNumber="2" backgroundColor="yellow"/><styleDefinition styleNumber="3" backgroundColor="pink"/></setup>
+    <graph><point name="P" styleNumber="2">(1,2)</point><point name="Q" styleNumber="3">(3,4)</point></graph>
+expect:
+    references:
+        - { ref: $P.backgroundColor, value: yellow }
+        - { ref: $Q.backgroundColor, value: pink }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "backgroundColor isn't a property: the references read null"
+        fails:
+            - "after the load: $P.backgroundColor is"
+            - "after the load: $Q.backgroundColor is"
+```
+
 ### styleDefinition.new-style: a style number no style has yet starts from the default style
 
 **Statement.** A definition of a style number that its division's palette doesn't have starts what
@@ -432,7 +450,10 @@ expectedFailures:
 **Statement.** Every attribute of a definition but `styleNumber` (a color, a size, a width, an
 opacity, a shape) may be written as a reference (ATTRIBUTES-1.2): the style takes the value, and
 when the value changes, everything drawn in the style is redrawn with the new one (#3250). The value
-is judged as the document runs (DIAGNOSTICS-2.8).
+is judged as the document runs (DIAGNOSTICS-2.8): while it is one the attribute can't take
+(styleDefinition.values), the attribute is read as not written, so the style keeps its own value,
+with an info at the attribute that goes when the value is one it takes (DIAGNOSTICS-2.2,
+DIAGNOSTICS-2.9).
 
 ```yaml case
 principle: ATTRIBUTES-1.2
@@ -471,6 +492,73 @@ expectedFailures:
             - "after step 2 (typeMath): renders Q: style.markerColor"
             - "after step 2 (typeMath): renders Q: style.markerSize"
             - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: a color or a size from a reference that the definition can't take is an info that follows it, and the style keeps its own
+doenetML: |
+    <textInput name="c" prefill="notacolor"/><mathInput name="s" prefill="-3"/>
+    <setup><styleDefinition styleNumber="2" markerColor="$c" markerSize="$s"/></setup>
+    <graph><point name="Q" styleNumber="2">(1,2)</point></graph>
+expect:
+    renders:
+        Q: { style: { markerColor: "#D4042D", markerSize: 5 } }
+    diagnostics:
+        - { level: info, marks: markerColor="$c" }
+        - { level: info, marks: markerSize="$s" }
+steps:
+    - do: typeText
+      name: c
+      value: brown
+      expect:
+          renders:
+              Q: { style: { markerColor: brown, markerSize: 5 } }
+          diagnostics:
+              - { level: info, marks: markerSize="$s" }
+    - do: typeMath
+      name: s
+      value: "3"
+      expect:
+          renders:
+              Q: { style: { markerColor: brown, markerSize: 3 } }
+    - do: typeText
+      name: c
+      value: notacolor
+      expect:
+          renders:
+              Q: { style: { markerColor: "#D4042D", markerSize: 3 } }
+          diagnostics:
+              - { level: info, marks: markerColor="$c" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "silent: the color and the size are drawn as typed"
+        fails:
+            - "after the load: renders Q: style.markerColor"
+            - "after the load: renders Q: style.markerSize"
+            - 'after the load: no info at "markerColor=\"$c\""'
+            - 'after the load: no info at "markerSize=\"$s\""'
+            - "after step 1 (typeText): renders Q: style.markerSize"
+            - 'after step 1 (typeText): no info at "markerSize=\"$s\""'
+            - "after step 3 (typeText): renders Q: style.markerColor"
+            - 'after step 3 (typeText): no info at "markerColor=\"$c\""'
+    cells:
+        ref: "#4203"
+        reason: "a value from a reference is ignored, with a warning and no info: style 2 unchanged"
+        fails:
+            - 'after the load: no info at "markerColor=\"$c\""'
+            - 'after the load: no info at "markerSize=\"$s\""'
+            - 'after the load: unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
+            - "after step 1 (typeText): renders Q: style.markerColor"
+            - 'after step 1 (typeText): no info at "markerSize=\"$s\""'
+            - 'after step 1 (typeText): unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
+            - "after step 2 (typeMath): renders Q: style.markerColor"
+            - "after step 2 (typeMath): renders Q: style.markerSize"
+            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
+            - "after step 3 (typeText): renders Q: style.markerSize"
+            - 'after step 3 (typeText): no info at "markerColor=\"$c\""'
+            - 'after step 3 (typeText): unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
 ```
 
 ## Where a definition applies
@@ -630,7 +718,9 @@ expectedFailures:
 
 ## Open items
 
-- What a style's text color draws outside a graph, and a style's descriptions and color words, are
-  for a later spec.
-- Which diagnostic a value from a reference that a definition can't take gives, and what the style
-  draws then (styleDefinition.reference): no case yet.
+- What a style's text color draws outside a graph, and a style's descriptions and the words they
+  use (the `…Word` attributes, such as `lineColorWord` and `markerStyleWord`), are for a later spec.
+- `highContrastColor`, `fillStyle` and `fillPatternOpacity`, and the `…DarkMode` partners of
+  `highContrastColor` and `backgroundColor`, are in styleDefinition.changes with no case: what a
+  graph draws doesn't give them, and no property reads them (a style's descriptions name its fill
+  style, and are for the later spec).
