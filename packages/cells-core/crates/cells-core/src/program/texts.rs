@@ -305,6 +305,10 @@ pub enum Sep {
     /// hold no text) left out: an answer's `feedbacks`, its awards' and
     /// choices' feedbacks, of which those not given are empty (#2993).
     Words,
+    /// `, ` between the texts that are not empty, as [`Sep::Words`]: the
+    /// texts of the choices a choice input that selects several has chosen,
+    /// as its answer's response shows them (#3762).
+    Commas,
 }
 
 impl Sep {
@@ -315,6 +319,7 @@ impl Sep {
             Sep::Space => " ",
             Sep::Empty => "",
             Sep::Words => " ",
+            Sep::Commas => ", ",
         }
     }
 }

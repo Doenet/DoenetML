@@ -159,7 +159,8 @@ export function dotPlotDocument(numPlots: number): string {
     </moduleAttributes>
     <setup>
       <count name="n">$values</count>
-      <numberList name="valuesBinned">$Ps.x</numberList>
+      <repeatForSequence name="xs" from="1" to="$n" indexName="j"><number>$Ps[$j].P.x</number></repeatForSequence>
+      <numberList name="valuesBinned">$xs</numberList>
       <sequence name="indices" from="1" to="$n" />
       <sortIndices name="perm">$valuesBinned</sortIndices>
       <indexOf name="sortedPos" target="$indices">$perm</indexOf>
@@ -213,7 +214,8 @@ export function dragDotPlotDocument(numPoints = 50): string {
 </graph>
 
 <setup>
-  <numberList name="values">$Ps.x</numberList>
+  <repeatForSequence name="xs" from="1" to="${numPoints}" indexName="j"><number>$Ps[$j].P.x</number></repeatForSequence>
+  <numberList name="values">$xs</numberList>
   <sequence name="indices" from="1" to="${numPoints}" />
   <sortIndices name="perm">$values</sortIndices>
   <indexOf name="sortedPos" target="$indices">$perm</indexOf>

@@ -60,7 +60,11 @@ impl Document {
         match x {
             LeadChild::Text => true,
             LeadChild::Component(k) => {
-                self.component_type(k).def().renders != Renders::Never && !self.hidden_value(k)
+                // A cascade's message not chosen, or a step not reached,
+                // is not shown, though no `hide` hides it (row 58).
+                self.component_type(k).def().renders != Renders::Never
+                    && !self.hidden_value(k)
+                    && self.revealed(k) != super::cascade::Revealed::Hidden
             }
         }
     }

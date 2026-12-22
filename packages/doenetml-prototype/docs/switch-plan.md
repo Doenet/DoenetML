@@ -273,6 +273,11 @@ The switch commit, in this order. Each step is a few lines; the opt-ins of
    WASM to the `doenetml-worker/` it copies (`vite.config.ts`, from
    `@doenet/doenetml-worker/dist-cells/`), and drop coordinated mode's
    shared core pool for the cells core (§2, the standalone API).
+   The standalone specs (`test-cypress`'s `cypress/e2e/standalone/`:
+   the coordinator, boot failure, persistence host, chunk URL pinning,
+   host MathJax priming, two copies) are not ported to the prototype:
+   they run unchanged against `@doenet/standalone`, and are this step's
+   gate (the user's decision, 2026-12-22).
 4. **`@doenet/doenetml-iframe`.** No source change: it loads
    `@doenet/standalone@<version>`, which is the prototype from step 3.
    Its version gates (`src/version-gates.ts`) treat 0.8 as modern. Its

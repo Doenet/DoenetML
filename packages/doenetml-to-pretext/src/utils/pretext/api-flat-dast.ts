@@ -139,9 +139,31 @@ export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
             ];
         }
     }
+    // A list or a composite the viewer draws in text as a span of its own
+    // says what it wraps (`wraps`, #4042): PreTeXt has no span, so its
+    // children stand in its place, as the current core splices them. An
+    // author's `<span>` says nothing of the kind and is kept.
+    const splice = (children: unknown[]): unknown[] =>
+        children.flatMap((c) => {
+            const id =
+                typeof c === "object" && c !== null
+                    ? (c as { id?: unknown }).id
+                    : undefined;
+            const wrapper =
+                typeof id === "number" ? (elements[id] as any) : undefined;
+            if (wrapper?.data?.props?.wraps === undefined) {
+                return [c];
+            }
+            return splice(wrapper.children);
+        });
+    for (const element of elements as any[]) {
+        if (element && Array.isArray(element.children)) {
+            element.children = splice(element.children);
+        }
+    }
     return {
         type: "root",
-        children: flat.children,
+        children: splice(flat.children),
         elements,
     } as unknown as FlatDastRoot;
 }
