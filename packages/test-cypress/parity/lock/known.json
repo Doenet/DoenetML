@@ -1194,8 +1194,36 @@
                     "issue": 3348
                 },
                 {
+                    "diff": "style:choice:font-size",
+                    "issue": 2991
+                },
+                {
+                    "diff": "style:choice:list-style-type",
+                    "issue": 2991
+                },
+                {
+                    "diff": "style:choice:white-space",
+                    "issue": 2991
+                },
+                {
                     "diff": "style:choiceInput:display",
                     "issue": 3348
+                },
+                {
+                    "diff": "style:choiceInput:font-size",
+                    "issue": 2991
+                },
+                {
+                    "diff": "style:choiceInput:list-style-type",
+                    "issue": 2991
+                },
+                {
+                    "diff": "style:choiceInput:margin-left",
+                    "issue": 2991
+                },
+                {
+                    "diff": "style:choiceInput:white-space",
+                    "issue": 2991
                 }
             ]
         },
