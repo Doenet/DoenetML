@@ -964,6 +964,25 @@ expectedFailures:
             - "after the load: renders b: rows: 1 drawn, expected 2"
 ```
 
+```yaml case
+name: the width written on a column is its property
+principle: PROPERTIES-2.1
+doenetML: <spreadsheet><column name="c" width="35%"><cell>x</cell></column></spreadsheet><p name="p">$c.width</p>
+expect: { showsOf: [{ name: p, shows: "35%" }] }
+expectedFailures:
+    js:
+        ref: "#4006"
+        reason: "a size property shows nothing"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#2970"
+        reason: "a column has no width property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$c.width"'
+```
+
 ### spreadsheet.cell-block: a `<cellBlock>` places its cells, rows and columns from its own corner
 
 **Statement.** A `<cellBlock>` in a spreadsheet holds cells, rows, columns and other cell blocks,

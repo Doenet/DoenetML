@@ -2475,6 +2475,9 @@ by `+ − × ÷`: the value is set so the formula gives what was asked. Values t
 constants. In a tuple (a point's coordinates, a vector's head), each coordinate runs backward on its
 own: those that can are written, and the others keep what they computed.
 
+A drag gives decimals, and what it sets back is a decimal too: with `2$a` a point's x, a drag to
+x = 5 sets an input `a` to `2.5`, not `5/2`.
+
 **Examples.**
 | Written | Result |
 |---|---|
@@ -2490,7 +2493,8 @@ INTERACTION-2.3.
 
 **Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3.
 
-**Status.** Holds.
+**Status.** Known violation: #4351 (the JavaScript core: a drag back through a product writes a
+fraction in a math input).
 
 **Cases.**
 
@@ -2839,6 +2843,25 @@ steps:
               - { ref: "$repeat[2].P1", value: "(8, 6)" }
               - { ref: "$repeat[3].P1", value: "(18, 9)" }
               - { ref: "$repeat[1].P2", value: "(3, 2)" }
+```
+
+```yaml case
+name: a drag back through a product writes a decimal in the input, not a fraction
+doenetML: |
+    <mathInput name="a" prefill="-3"/><mathInput name="b" prefill="2"/><mathInput name="c" prefill="1"/><graph><point name="P">($a<math extend="$b" fixed/>, -7)</point><point name="Q" x="2$c" y="1"/></graph><p name="p">$a|$b|$c</p>
+expect: { showsOf: [{ name: p, shows: "-3|2|1" }], renders: { P: { coords: [-6, -7] }, Q: { coords: [2, 1] } } }
+steps:
+    - { do: drag, name: P, to: [5, 6], expect: { showsOf: [{ name: a, shows: "[2.5]" }, { name: p, shows: "2.5|2|1" }], renders: { P: { coords: [5, 6] } } } }
+    - { do: drag, name: Q, to: [7, 1], expect: { showsOf: [{ name: c, shows: "[3.5]" }, { name: p, shows: "2.5|2|3.5" }], renders: { Q: { coords: [7, 1] } } } }
+expectedFailures:
+    js:
+        ref: "#4351"
+        reason: "a fraction is written: 5/2"
+        fails:
+            - "after step 1 (drag): a shows"
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): c shows"
+            - "after step 2 (drag): p shows"
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back

@@ -44,6 +44,8 @@ is its content, with or without commas.
   `<math>` outside brackets a list is a blank: LISTS-1.1.
 - In a `<list>`, a `<sort>`, a `<shuffle>` or any tag that computes over a list, a `<group>` of
   several components is one item, not its components: LISTS-2.5.
+- A `<group>` of several where one value is read other than in the content of a `<math>`, a
+  `<number>`, an `<integer>`, a `<text>` or a `<boolean>` is a type mismatch: REFERENCES-1.3.
 - A `<setup>` shows nothing, wherever it is written: PLACEMENT-1.4.
 - Which names inside such a tag can be reached from outside it: NAMES-1.4, CHOICES-1.5.
 

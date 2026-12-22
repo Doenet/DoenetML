@@ -244,6 +244,7 @@ expect: { shows: "[]" }
 steps:
     - { do: typeMath, name: mi, value: 'x>3 and x \le 5', expect: { references: [{ ref: $mi, value: "x>3 and x<=5" }] } }
     - { do: typeMath, name: mi, value: "(A)and B or(C)", expect: { references: [{ ref: $mi, value: "(A and B) or C" }] } }
+    - { do: typeMath, name: mi, value: "(A)or B and(C)", expect: { references: [{ ref: $mi, value: "A or (B and C)" }] } }
 ```
 
 ### mathInput.invalid: an entry that can't be read is a blank, and the box keeps it
@@ -1261,6 +1262,31 @@ expectedFailures:
             - "after step 3 (typeMath): p shows"
 ```
 
+```yaml case
+name: a mathList and a numberList made from a math input's list follow the entry
+principle: list.typed-tags
+doenetML: <mathInput name="mi" prefill="(x,4)"/><p name="p"><mathList>$mi.list</mathList>|<numberList>$mi.list</numberList></p>
+expect:
+    showsOf: [{ name: p, shows: "x, 4|NaN, 4" }]
+    diagnostics: [{ level: warning, marks: <mathList>$mi.list</mathList> }, { level: warning, marks: <numberList>$mi.list</numberList> }]
+steps:
+    - do: typeMath
+      name: mi
+      value: "(5,y,7)"
+      expect:
+          showsOf: [{ name: p, shows: "5, y, 7|5, NaN, 7" }]
+          diagnostics: [{ level: warning, marks: <mathList>$mi.list</mathList> }, { level: warning, marks: <numberList>$mi.list</numberList> }]
+expectedFailures:
+    cells:
+        ref: "#2996"
+        reason: "a math input has no list property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$mi.list"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.list"'
+```
+
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
 
 **Statement.** A math input has a math's display settings (`displayDigits`, `displayDecimals`,
@@ -1879,7 +1905,7 @@ expectedFailures:
 
 ```yaml case
 name: a clamped integer written as the content takes an entry rounded and clamped, and refuses one that isn't a number
-principle: [INTERACTION-1.1, INTERACTION-2.4]
+principle: [INTERACTION-1.1, INTERACTION-2.3]
 doenetML: <mathInput name="mi"><clampNumber lowerValue="1" upperValue="Infinity"><integer/></clampNumber></mathInput><p name="p">$mi</p>
 expect: { showsOf: [{ name: mi, shows: "[]" }] }
 steps:
@@ -2329,7 +2355,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an input bound to another's immediate value is not changed by typing there, nor that one by an entry here
+name: an entry in an input bound to another's immediate value changes that input alone
 principle: INTERACTION-1.8
 doenetML: <mathInput name="a" prefill="x"/><mathInput name="b">$a.immediateValue</mathInput><p name="p">$b.valueChanged $b.immediateValueChanged|$a.valueChanged $a.immediateValueChanged</p>
 expect: { showsOf: [{ name: p, shows: "false false|false false" }] }
