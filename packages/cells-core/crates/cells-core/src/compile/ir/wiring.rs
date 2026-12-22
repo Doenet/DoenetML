@@ -568,8 +568,13 @@ impl ElemWiring {
     /// rectangle's two opposite corners).
     pub(crate) fn hidden_vector(&mut self, op: VecOp, args: Vec<Port>) -> Vec<Port> {
         let head = self.hidden(Source::vector(op, args));
+        self.outputs(head, op.n_out())
+    }
+    /// The `n` consecutive hidden ports of a multi-output instruction
+    /// headed at `head`: the head, then each output after it.
+    pub(crate) fn outputs(&mut self, head: Port, n: usize) -> Vec<Port> {
         let mut ports = vec![head];
-        for k in 1..op.n_out() {
+        for k in 1..n {
             ports.push(self.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
         }
         ports
@@ -578,11 +583,7 @@ impl ElemWiring {
     /// as well as own ports: a point's constraint program (ADR 0080).
     pub(crate) fn hidden_vector_args(&mut self, op: VecOp, args: Vec<Arg>) -> Vec<Port> {
         let head = self.hidden(Source::op(OpSpec::Vec(op), args));
-        let mut ports = vec![head];
-        for k in 1..op.n_out() {
-            ports.push(self.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
-        }
-        ports
+        self.outputs(head, op.n_out())
     }
     /// A hidden port holding parameter `param` at `value`.
     pub(crate) fn param(&mut self, param: Param, value: f64) -> Port {

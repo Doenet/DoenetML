@@ -31,7 +31,6 @@ component! {
     }
     alternate_names {
         numPoints: numComponents,
-        numValues: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }

@@ -97,10 +97,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `selectedIndex`: the 1-based position of the chosen
-/// `<choice>` as shown, missing for none.
-pub const SELECTED_INDEX: usize = Props::AT.selectedIndex;
-
 /// `updateSelectedIndices`: a student's choice of the places `args` (as
 /// shown, from 1), in the order given, which marks the input changed (ADR
 /// 0094). Of an input that selects several, each `<choice>` child's
@@ -115,7 +111,7 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let changed = view.request(Props::AT.valueChanged, 1.0);
     if view.value(Props::AT.selectMultiple) != 1.0 {
         let first = args.first().copied().unwrap_or(0.0);
-        return vec![view.request(SELECTED_INDEX, first), changed];
+        return vec![view.request(Props::AT.selectedIndex, first), changed];
     }
     let choices: Vec<CompIdx> = view
         .children()
@@ -138,7 +134,7 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let mut out: Vec<Request> = choices
         .iter()
         .zip(rank)
-        .map(|(&k, r)| view.request_of(k, super::choice::SELECTED_RANK, r))
+        .map(|(&k, r)| view.request_of(k, super::choice::Props::AT.selectedRank, r))
         .collect();
     out.push(changed);
     out

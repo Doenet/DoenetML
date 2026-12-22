@@ -54,14 +54,14 @@ impl Seal<'_> {
                         continue;
                     }
                     let (_, first_x) = self.stands_for(b0, ElemId::from_index(e0));
-                    let component_type = first.row(first_x).component_type;
+                    let component_type = self.stand_type(b0, first_x);
                     let per_branch: Option<Vec<ElemId>> = def
                         .branches
                         .iter()
                         .map(|&b| match self.names.at(b, ROOT_SCOPE, name) {
                             NameHit::One(x) => {
                                 let (_, x) = self.stands_for(b, x);
-                                (self.view(b).row(x).component_type == component_type).then_some(x)
+                                (self.stand_type(b, x) == component_type).then_some(x)
                             }
                             _ => None,
                         })
@@ -228,6 +228,56 @@ impl Seal<'_> {
         }
     }
 
+    /// The type element `x` of template `t` stands for in a branch
+    /// interface (CHOICES-1.5, LISTS-2.4): a `<select>` that picks one,
+    /// every option of which holds one component of one type, is that
+    /// type; anything else its own.
+    pub(super) fn stand_type(&self, t: TemplateId, x: ElemId) -> ComponentType {
+        let row = self.view(t).row(x);
+        if let Body::Choice(cid) = row.body
+            && let Some(ty) = self.one_pick_type(cid)
+        {
+            return ty;
+        }
+        row.component_type
+    }
+
+    /// The type of the one component every option of select `cid` holds,
+    /// when it picks one; None otherwise.
+    pub(super) fn one_pick_type(&self, cid: ChoiceId) -> Option<ComponentType> {
+        let def = &self.choices[cid.index()];
+        if def.reactive || def.num_to_select != Some(1) {
+            return None;
+        }
+        let mut ty = None;
+        for &b in &def.branches {
+            let x = self.one_child(b)?;
+            let (b, x) = self.stands_for(b, x);
+            let this = self.stand_type(b, x);
+            if *ty.get_or_insert(this) != this {
+                return None;
+            }
+        }
+        ty
+    }
+
+    /// The one component branch template `b` holds at its top, beside
+    /// blank text and a `<setup>`.
+    pub(super) fn one_child(&self, b: TemplateId) -> Option<ElemId> {
+        let mut one = None;
+        for c in &self.templates[b.index()].children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(y)
+                    if self.view(b).row(y).component_type.tag() == "setup"
+                        || self.view(b).row(y).node == NodeId::NONE => {}
+                Child::Elem(y) if one.is_none() => one = Some(y),
+                _ => return None,
+            }
+        }
+        one
+    }
+
     /// Where to report the error of a reference that uses interface name
     /// `name` of choice `cid`: the first such reference written, marked
     /// where it is written, and the node to box, the reference itself when
@@ -283,7 +333,8 @@ impl Seal<'_> {
                 };
                 match hit {
                     NameHit::One(x) => {
-                        let component_type = self.view(tpl).row(x).component_type;
+                        let (st, sx) = self.stands_for(tpl, x);
+                        let component_type = self.stand_type(st, sx);
                         match first {
                             None => first = Some((b, component_type)),
                             Some((b0, type0)) if type0 != component_type => {

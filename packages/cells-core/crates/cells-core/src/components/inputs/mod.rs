@@ -141,9 +141,6 @@ pub mod boolean_input {
         planner: Plan(plan),
     }
 
-    /// The position of `value`: 1 when checked, else 0.
-    pub const VALUE: usize = Props::AT.value;
-
     /// `value` aliases what a lone `$ref` child names, else what
     /// `bindValueTo` names, as the current core reads them; otherwise it
     /// is a given value, the `prefill`'s (unchecked when none).
@@ -223,15 +220,6 @@ pub mod choice {
         params { SELECTED_RANK }
         planner: Plan(plan),
     }
-
-    /// The position of `credit`: what choosing it earns.
-    pub const CREDIT: usize = Props::AT.credit;
-    /// The position of `text`: its children's text.
-    pub const TEXT: usize = Props::AT.text;
-    /// The position of `selectedRank`: where it was chosen among those
-    /// chosen, 0 for none, what a choice input's `updateSelectedIndices`
-    /// writes of one that selects several.
-    pub const SELECTED_RANK: usize = Props::AT.selectedRank;
 
     /// Its credit as given; its text, its children's joined
     /// ([`PlanCtx::children_joined`]); selected while the input it is a

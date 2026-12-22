@@ -18,6 +18,7 @@ impl<'c> Builder<'c> {
         let def = &c.choices[cid.index()];
         let mut inst = ChoiceInst {
             comp,
+            cid,
             scopes: Vec::new(),
             branch_of: Vec::new(),
             iface_comps: Vec::new(),
@@ -97,7 +98,38 @@ impl<'c> Builder<'c> {
             .zip(&inst.branch_of)
             .map(|(&s, &b)| self.scope_comps[s.index()][elems[b].index()])
             .filter(|&m| m != CompIdx::NONE)
+            .map(|m| self.picked(m))
             .collect()
+    }
+
+    /// What member `m` of a branch interface stands for: itself, or, for a
+    /// `<select>` that picks one whose pick holds one component, that
+    /// component (CHOICES-1.5).
+    fn picked(&self, m: CompIdx) -> CompIdx {
+        let Some(&i) = self.comp_choice.get(&m) else {
+            return m;
+        };
+        let inst = &self.choice_insts[i];
+        let def = &self.compiled.plans.choices[inst.cid.index()];
+        if def.reactive || def.num_to_select != Some(1) || inst.scopes.len() != 1 {
+            return m;
+        }
+        let o = def.branches[inst.branch_of[0]];
+        let ones: Vec<ElemId> = self.compiled.plans.templates[o.index()]
+            .children
+            .iter()
+            .filter_map(|c| match c {
+                &Child::Elem(y) => Some(y),
+                _ => None,
+            })
+            .collect();
+        match ones[..] {
+            [y] => match self.scope_comps[inst.scopes[0].index()][y.index()] {
+                c if c == CompIdx::NONE => m,
+                c => c,
+            },
+            _ => m,
+        }
     }
 
     /// A component standing for `members`, of their type, with as many

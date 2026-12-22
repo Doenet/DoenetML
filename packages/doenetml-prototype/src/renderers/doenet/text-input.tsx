@@ -1,10 +1,16 @@
 import React from "react";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { AnswerSubmitContext } from "./_input-credit";
+import { AnswerSubmitContext, useInputValidationState } from "./_input-credit";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
-import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
+import {
+    controlAriaProps,
+    InputLabelProps,
+    LabeledInput,
+} from "./_labeled-input";
+// `DoenetViewer`'s own stylesheet for the field, so the two can't drift.
+import "../../../../doenetml/src/Viewer/renderers/textInput.css";
 import { suffixedId } from "../utils";
 import { useTypedText } from "./_typed-text";
 
@@ -20,6 +26,7 @@ type TextInputData = {
          */
         expanded: boolean;
         validationState: ValidationState;
+        disabled?: boolean;
     } & InputLabelProps;
 };
 
@@ -27,7 +34,13 @@ type TextInputData = {
 export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     const dispatch = useAppDispatch();
     const id = node.data.id;
-    const { immediateValue: value, expanded, ...labelProps } = node.data.props;
+    const {
+        immediateValue: value,
+        expanded,
+        disabled = false,
+        ...labelProps
+    } = node.data.props;
+    const state = useInputValidationState(labelProps.creditAchieved);
 
     const sendTyped = React.useCallback(
         (text: string) => {
@@ -54,11 +67,21 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         dispatch(coreActions.dispatchAction(action));
     };
 
-    // TODO: change style to gray out when disabled
+    // `DoenetViewer`'s classes and sizes. The bridge sends no authored
+    // width or height yet, so these are its defaults: 100px wide, or, when
+    // expanded, the column's width and 120px high.
+    const className =
+        "text-input" +
+        (disabled ? " text-input-disabled" : "") +
+        // Outside an answer, `DoenetViewer` colors correctness too, so the
+        // field is `unvalidated` there.
+        ` text-input-${state ?? "unvalidated"}`;
     const control = {
         id: suffixedId(htmlId, "_input"),
         value: text,
-        ...ariaProps(labelProps),
+        disabled,
+        className,
+        ...controlAriaProps(htmlId, labelProps),
         onChange: (
             e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
         ) => type(e.target.value),
@@ -75,14 +98,36 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     return (
         <LabeledInput
             className="text-input"
+            bare
+            wrapTrailing
             htmlId={htmlId}
             labelProps={labelProps}
             server={value}
         >
             {expanded ? (
-                <textarea {...control} />
+                <textarea
+                    {...control}
+                    style={{
+                        margin: "0px 4px 4px 4px",
+                        color: "var(--canvasText)",
+                        background: "var(--canvas)",
+                        boxSizing: "border-box",
+                        width: "100%",
+                        height: "120px",
+                        maxWidth: "calc(100% - 8px)",
+                    }}
+                />
             ) : (
-                <input type="text" {...control} />
+                <input
+                    {...control}
+                    style={{
+                        margin: "0px 4px 4px 4px",
+                        color: "var(--canvasText)",
+                        background: "var(--canvas)",
+                        width: "100px",
+                        height: "20px",
+                    }}
+                />
             )}
         </LabeledInput>
     );

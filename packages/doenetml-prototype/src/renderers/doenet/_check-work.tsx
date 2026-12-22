@@ -1,17 +1,22 @@
 import React from "react";
 import type { Action } from "@doenet/doenetml-worker";
+// The icons `DoenetViewer`'s check-work button draws, so the two look the
+// same (FontAwesome's own CSS keeps them inline beside the text).
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { IconProp } from "@fortawesome/fontawesome-svg-core";
 import {
-    FaCheck,
-    FaCloud,
-    FaLevelDownAlt,
-    FaSpinner,
-    FaTimes,
-} from "react-icons/fa";
+    faCheck,
+    faCloud,
+    faLevelDownAlt,
+    faSpinner,
+    faTimes,
+} from "@fortawesome/free-solid-svg-icons";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { suffixedId } from "../utils";
-import "./_check-work.css";
+// `DoenetViewer`'s own stylesheet for the button, so the two can't drift.
+import "../../../../doenetml/src/Viewer/renderers/utils/checkWork.css";
 
 /** What the cells bridge sends of a container's section-wide check work
  * (ADR 0097), when it has any. */
@@ -150,26 +155,32 @@ export function CheckWorkButton({
     let otherLabel: string | undefined;
     if (pending) {
         kind = "pending";
-        icon = <FaSpinner className="check-work-spin" />;
+        icon = <FontAwesomeIcon icon={faSpinner as IconProp} spin={true} />;
         text = showCorrectness ? "Checking..." : "Submitting...";
         liveLabel = showCorrectness ? "Checking answer" : "Submitting answer";
     } else if (state === "unvalidated") {
         kind = "unvalidated";
-        icon = <FaLevelDownAlt style={{ transform: "rotate(90deg)" }} />;
+        icon = (
+            <FontAwesomeIcon
+                icon={faLevelDownAlt as IconProp}
+                transform={{ rotate: 90 }}
+                title={label}
+            />
+        );
         text = label;
         otherLabel = label;
     } else if (!showCorrectness) {
         kind = "response-saved";
-        icon = <FaCloud />;
         text = liveLabel = "Response Saved";
+        icon = <FontAwesomeIcon icon={faCloud as IconProp} title={text} />;
     } else if (state === "correct") {
         kind = "correct";
-        icon = <FaCheck />;
         text = liveLabel = "Correct";
+        icon = <FontAwesomeIcon icon={faCheck as IconProp} title={text} />;
     } else if (state === "incorrect") {
         kind = "incorrect";
-        icon = <FaTimes />;
         text = liveLabel = "Incorrect";
+        icon = <FontAwesomeIcon icon={faTimes as IconProp} title={text} />;
     } else {
         kind = "partialcorrect";
         const percent = Math.round(creditOf(creditAchieved) * 100);
@@ -190,7 +201,6 @@ export function CheckWorkButton({
     return (
         <>
             <button
-                type="button"
                 className={`check-work check-work-${kind}`}
                 id={id}
                 tabIndex={buttonDisabled ? -1 : 0}

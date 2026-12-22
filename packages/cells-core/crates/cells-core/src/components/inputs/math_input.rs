@@ -102,8 +102,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `value`: the input's numeric value.
-pub const VALUE: usize = Props::AT.value;
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
 pub const EXPR: usize = Props::AT.expr;
 
@@ -124,7 +122,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Some(p), _) => Source::reference(p),
         (None, _) if !blank => ctx.value_of(&attrs.children)?,
         (None, Some(prefill)) => ctx.value_of(prefill)?,
-        (None, None) => Source::given(ComponentType::MathInput.prop_defs()[VALUE].default),
+        (None, None) => {
+            Source::given(ComponentType::MathInput.prop_defs()[Props::AT.value].default)
+        }
     };
     let evaluated = || Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
     // A list input bound to a list: the list of its entries, which typing

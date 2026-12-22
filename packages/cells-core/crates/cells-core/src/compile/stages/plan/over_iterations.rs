@@ -69,14 +69,12 @@ impl Planning<'_> {
         steps.push(Step::Elem(point));
         let shown = display_of(self.rd.dast, &base);
         let mut coord = |name: &'static str| {
-            Source::reference(self.ar.push_ref(RefPlan {
-                hops: base.hops + 1,
-                steps: steps.clone(),
-                prop: RefProp::named(item_ty, name),
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(format!("({shown}[i]).{name}").into()),
-                node: NodeId::NONE,
-            }))
+            Source::reference(self.ar.push_ref(RefPlan::made(
+                base.hops + 1,
+                steps.clone(),
+                RefProp::named(item_ty, name),
+                RefDisplay::Spelled(format!("({shown}[i]).{name}").into()),
+            )))
         };
         let (x, y) = (coord("x"), coord("y"));
         let mut wiring = ElemWiring::of(item_ty);

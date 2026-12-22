@@ -1372,6 +1372,9 @@ pub struct Flags {
     /// A division that is collapsible, and starts closed, unless it says
     /// otherwise (an aside, a proof).
     pub collapsible: bool,
+    /// Has a `numComponents` prop that `numValues` does not name (a
+    /// matrix's): every other type with one reads `numValues` as it.
+    pub no_num_values: bool,
     /// A repeat-like type whose items are wired from its table alone, no
     /// state of their own (ADR 0091): a copy that aliases its table, an
     /// `extend` of it or a clone in a copied container, has the same
