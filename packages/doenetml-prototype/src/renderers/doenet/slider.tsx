@@ -10,6 +10,10 @@ import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { ariaProps, InputLabelProps, ownLabel } from "./_labeled-input";
 import { sliderLabels } from "./_slider-labels";
 import { suffixedId } from "../utils";
+import { sizeToCSS } from "../../utils/size-to-css";
+
+/** A size as the core sends it: pixels, or a percentage. */
+type Size = { size: number; isAbsolute: boolean };
 import { useT } from "../../i18n";
 
 type SliderData = {
@@ -28,6 +32,8 @@ type SliderData = {
         showValue?: boolean;
         /** Whether it takes no change (#3305). */
         disabled?: boolean;
+        /** Its authored width: pixels, or a percentage of the column. */
+        width?: Size;
     } & InputLabelProps;
 };
 
@@ -70,8 +76,13 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         showControls,
         showValue,
         disabled = false,
+        width: widthProp,
         ...labelProps
     } = node.data.props;
+    // The track's box, as `DoenetViewer`'s: the authored width, else its
+    // default; the range input fills it, so a percentage measures against
+    // the column.
+    const width = sizeToCSS(widthProp) ?? `${DEFAULT_WIDTH}px`;
     const onServer = useAppSelector(renderingOnServerSelector);
     const inputRef = React.useRef<HTMLInputElement>(null);
     // The track's width, which decides how many tick labels it holds, as
@@ -170,10 +181,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     <label htmlFor={inputId}>{labelText}</label>
                 </div>
             ) : null}
-            <div
-                dir="ltr"
-                style={{ width: `${DEFAULT_WIDTH}px`, maxWidth: "100%" }}
-            >
+            <div dir="ltr" style={{ width, maxWidth: "100%" }}>
                 <input
                     ref={inputRef}
                     id={inputId}
