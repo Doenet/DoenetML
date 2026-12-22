@@ -270,56 +270,94 @@ export function compareRenders(js, proto) {
             new: v,
         });
     }
-    let ia = 0;
-    let ib = 0;
-    for (const part of parts) {
-        const n = part.count ?? part.value.length;
-        if (part.added) {
-            for (let k = 0; k < n; k++, ib++) {
-                dom.push({
-                    side: "new",
-                    comp: B[ib].comp,
-                    line: lineOf(B[ib]),
-                });
-            }
-        } else if (part.removed) {
-            for (let k = 0; k < n; k++, ia++) {
-                dom.push({
-                    side: "old",
-                    comp: A[ia].comp,
-                    line: lineOf(A[ia]),
-                });
-            }
-        } else {
-            for (let k = 0; k < n; k++, ia++, ib++) {
-                matched.set(ia, ib);
-                // the roots' style differences are the page's, reported above
-                if (A[ia] === rootA) continue;
-                const sd = styleDiff(A[ia].style, B[ib].style);
-                if (!sd) continue;
-                diffs.set(ia, sd);
-                const pa = A[ia].p;
-                const parentDiff =
-                    pa >= 0 && matched.get(pa) === B[ib].p
-                        ? diffs.get(pa)
-                        : undefined;
-                for (const [prop, [o, v]] of Object.entries(sd)) {
-                    const same = (d) =>
-                        d?.[prop]?.[0] === o && d?.[prop]?.[1] === v;
-                    if (
-                        INHERITED.has(prop) &&
-                        (same(parentDiff) || same(pageDiff))
-                    ) {
-                        continue;
-                    }
-                    styles.push({
-                        comp: A[ia].comp,
-                        sig: A[ia].sig,
-                        prop,
-                        old: o,
-                        new: v,
-                    });
+    // The diff as a list of steps: `[ia, ib]` a matched pair, `[ia, -1]`
+    // an element only the JS viewer drew, `[-1, ib]` one only the
+    // prototype drew. Within each stretch of unmatched elements a second
+    // pass pairs those whose markup is the same though the viewers name
+    // their renderer differently (the cells core's view draws an
+    // `<equilibriumLine>` as a `line`, an `<equilibriumCurve>` as a
+    // `polyline`), so a renderer's name alone isn't a markup difference.
+    const steps = [];
+    {
+        let ia = 0;
+        let ib = 0;
+        let olds = [];
+        let news = [];
+        // only a renamed renderer pairs across names: one whose name the
+        // other viewer's render never uses
+        const compsA = new Set(A.map((n) => n.comp));
+        const compsB = new Set(B.map((n) => n.comp));
+        const flush = () => {
+            const po = olds.filter((x) => !compsB.has(A[x].comp));
+            const pn = news.filter((x) => !compsA.has(B[x].comp));
+            const pairs = new Map();
+            if (po.length && pn.length) {
+                let i = 0;
+                let j = 0;
+                for (const p of diffArrays(
+                    po.map((x) => lineOf(A[x])),
+                    pn.map((x) => lineOf(B[x])),
+                )) {
+                    const n = p.count ?? p.value.length;
+                    if (p.added) j += n;
+                    else if (p.removed) i += n;
+                    else
+                        for (let k = 0; k < n; k++) pairs.set(po[i++], pn[j++]);
                 }
+            }
+            const paired = new Set(pairs.values());
+            for (const x of olds) {
+                if (pairs.has(x)) steps.push([x, pairs.get(x)]);
+                else steps.push([x, -1]);
+            }
+            for (const x of news) if (!paired.has(x)) steps.push([-1, x]);
+            olds = [];
+            news = [];
+        };
+        for (const part of parts) {
+            const n = part.count ?? part.value.length;
+            if (part.added) for (let k = 0; k < n; k++) news.push(ib++);
+            else if (part.removed) for (let k = 0; k < n; k++) olds.push(ia++);
+            else {
+                flush();
+                for (let k = 0; k < n; k++) steps.push([ia++, ib++]);
+            }
+        }
+        flush();
+    }
+    for (const [ia, ib] of steps) {
+        if (ia < 0) {
+            dom.push({ side: "new", comp: B[ib].comp, line: lineOf(B[ib]) });
+        } else if (ib < 0) {
+            dom.push({ side: "old", comp: A[ia].comp, line: lineOf(A[ia]) });
+        } else {
+            matched.set(ia, ib);
+            // the roots' style differences are the page's, reported above
+            if (A[ia] === rootA) continue;
+            const sd = styleDiff(A[ia].style, B[ib].style);
+            if (!sd) continue;
+            diffs.set(ia, sd);
+            const pa = A[ia].p;
+            const parentDiff =
+                pa >= 0 && matched.get(pa) === B[ib].p
+                    ? diffs.get(pa)
+                    : undefined;
+            for (const [prop, [o, v]] of Object.entries(sd)) {
+                const same = (d) =>
+                    d?.[prop]?.[0] === o && d?.[prop]?.[1] === v;
+                if (
+                    INHERITED.has(prop) &&
+                    (same(parentDiff) || same(pageDiff))
+                ) {
+                    continue;
+                }
+                styles.push({
+                    comp: A[ia].comp,
+                    sig: A[ia].sig,
+                    prop,
+                    old: o,
+                    new: v,
+                });
             }
         }
     }
