@@ -520,6 +520,9 @@ The features of the case format a row may name, as `open: needs a format feature
   (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
   makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
   after it.
+- `a statistics table's drawn cells`: the text of each cell of the table a
+  `<summaryStatistics>` draws (its statistics rounded, padded, a count whole), which `shows` gives
+  nothing for and `renders` describes only for what a graph draws.
 
 ### The check
 

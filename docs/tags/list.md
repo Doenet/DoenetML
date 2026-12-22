@@ -674,6 +674,39 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a maxNumber from an input reaches a reference to an extend of the list, and an extend of the section that holds them
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <section name="s"><p><list name="l" maxNumber="$n">1 2 3 4 5 6</list>|<list name="e" extend="$l"/>|$e</p></section>
+    <section extend="$s"/>
+expect:
+    shows: "[2] 1, 2|1, 2|1, 2 1, 2|1, 2|1, 2"
+steps:
+    - do: typeMath
+      name: n
+      value: "4"
+      expect: { shows: "[4] 1, 2, 3, 4|1, 2, 3, 4|1, 2, 3, 4 1, 2, 3, 4|1, 2, 3, 4|1, 2, 3, 4" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] 1|1|1 1|1|1" }
+expectedFailures:
+    cells:
+        ref: "#4284"
+        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in the list's place and its extend's"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4 5 6</list>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list name=\"e\" extend=\"$l\"/>"'
+```
+
+```yaml case
 name: a maxNumber from an input cuts a list joined from lists of any type written in it, nested too, and an extend follows
 doenetML: |
     <mathInput name="n" prefill="2"/>

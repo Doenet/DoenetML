@@ -2082,7 +2082,8 @@ reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). Th
 
 Text beside components is read as their type. Values compare pair by pair, for ordering and
 equality alike: two that have a numerical value by value (a number and a math alike: `0.5` equals
-`1/2`); when only one has, it comes first; when neither has, by their text as shown. Ties keep
+`1/2`); when only one has, it comes first; when neither has, by their text as shown. A math
+whose value isn't a real number, such as `i`, has no numerical value. Ties keep
 their written order. A blank equals nothing, and a value holding a blank goes after every other
 value, in the order written; `<argMin>`, `<argMax>` and `<searchSorted>` skip blanks, though the
 position still counts them. Points and vectors sort as they are. Objects and content have nothing to compare, so a
@@ -2131,6 +2132,28 @@ box in the item's place, not `＿` with the box after the list), #3312 (a list o
 shows no commas between its items).
 
 **Cases.**
+
+```yaml case
+name: a math whose value isn't a real number, such as i, has no numerical value, so it goes after the numbers
+doenetML: |
+    <setup><list name="b">1 i 9</list><list name="c">1 9 i</list></setup>
+    <p><sort>3 i 1</sort>|<sort>$b</sort></p>
+    <p><searchSorted target="4">1 i 9</searchSorted> <searchSorted target="4"><math>1</math><math>i</math><math>9</math></searchSorted> <searchSorted target="4">$b</searchSorted> <searchSorted target="4">$c</searchSorted> <searchSorted target="4">1 9 i</searchSorted></p>
+expect:
+    shows: "1, 3, i|1, 9, i 0 0 0 2 2"
+    diagnostics:
+        - { level: warning, marks: <searchSorted target="4">1 i 9</searchSorted> }
+        - { level: warning, marks: <searchSorted target="4"><math>1</math><math>i</math><math>9</math></searchSorted> }
+        - { level: warning, marks: <searchSorted target="4">$b</searchSorted> }
+expectedFailures:
+    cells:
+        ref: "#4352"
+        reason: "the i, as components or in a list referenced, is passed over: 2, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<searchSorted target=\"4\"><math>1</math><math>i</math><math>9</math></searchSorted>"'
+            - 'after the load: no warning at "<searchSorted target=\"4\">$b</searchSorted>"'
+```
 
 ```yaml case
 name: a count counts a group of several once
@@ -5010,10 +5033,10 @@ expectedFailures:
 principle: INHERITANCE-1.8
 name: a list's reading settings act on its pieces and fill in for a math in it, whose own win
 doenetML: |
-    <p><list functionSymbols="h">f(x) h(x) a(x)</list>|<list functionSymbols="h a"><math functionSymbols="g">h(x)</math> <math functionSymbols="g">g(x)</math> a(x)</list></p>
+    <p><list>f(x) h(x) a(x)</list>|<list functionSymbols="h">f(x) h(x) a(x)</list>|<list functionSymbols="h a"><math functionSymbols="g">h(x)</math> <math functionSymbols="g">g(x)</math> a(x)</list></p>
     <p><list splitSymbols="false">xy yz</list>|<list splitSymbols="false">xy <math splitSymbols>yz</math> <math>zx</math></list></p>
 expect:
-    shows: "f x, h(x), a x|h x, g(x), a(x) \\operatorname{xy}, \\operatorname{yz}|\\operatorname{xy}, y z, \\operatorname{zx}"
+    shows: "f(x), h x, a x|f x, h(x), a x|h x, g(x), a(x) \\operatorname{xy}, \\operatorname{yz}|\\operatorname{xy}, y z, \\operatorname{zx}"
 expectedFailures:
     cells:
         ref: "#2986"
