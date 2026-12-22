@@ -152,6 +152,15 @@ describe("Doenet Language Server", async () => {
               "label": "graph",
               "sortText": "0:1-999-0-002-1-graph-0-999-graph",
             },
+            {
+              "documentation": {
+                "kind": "markdown",
+                "value": "A graph of vertices joined by edges, as in graph theory, drawn on a graph",
+              },
+              "kind": 10,
+              "label": "discreteGraph",
+              "sortText": "1:1-999-1-999-1-discretegraph-0-999-discretegraph",
+            },
           ]
         `);
     });
@@ -225,6 +234,15 @@ describe("Doenet Language Server", async () => {
               "kind": 10,
               "label": "graph",
               "sortText": "0:1-999-0-002-1-graph-0-999-graph",
+            },
+            {
+              "documentation": {
+                "kind": "markdown",
+                "value": "A graph of vertices joined by edges, as in graph theory, drawn on a graph",
+              },
+              "kind": 10,
+              "label": "discreteGraph",
+              "sortText": "1:1-999-1-999-1-discretegraph-0-999-discretegraph",
             },
           ]
         `);
