@@ -111,7 +111,7 @@ pub(crate) fn define(
     for (s, d) in g.defs.iter().enumerate() {
         match d {
             Def::Alias(_) => {}
-            Def::Unset => unreachable!("node {s} was never defined"),
+            Def::Unset => unreachable!("node {s} was never defined: {:?}", g.nodes[s]),
             _ => def[cell_of[s].index()] = GraphNode::from_index(s),
         }
     }
