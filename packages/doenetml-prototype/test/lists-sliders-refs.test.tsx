@@ -18,7 +18,7 @@ import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { listStyleType } from "../src/renderers/doenet/_list-marker";
-import { labeledTicks, sliderTicks } from "../src/renderers/doenet/slider";
+import { sliderLabels } from "../src/renderers/doenet/_slider-labels";
 // This file's documents share one store, as one page's document does.
 const store = createDoenetStore();
 
@@ -115,13 +115,35 @@ describe("a list's marker", () => {
 });
 
 describe("a slider", () => {
-    it("has a tick at each step, every one labeled up to eleven", () => {
-        expect(sliderTicks(0, 1, 0.25)).toEqual([0, 0.25, 0.5, 0.75, 1]);
-        expect(sliderTicks(0, 1, 0)).toEqual([]);
-        expect(labeledTicks(5)).toEqual([true, true, true, true, true]);
-        const many = labeledTicks(21);
-        expect(many.filter(Boolean)).toHaveLength(11);
-        expect(many[0] && many[20]).toBe(true);
+    it("labels its ticks as DoenetViewer does, as many as its track holds", () => {
+        const text = (l: { label: string }[]) => l.map((x) => x.label);
+        // Every step, when the labels fit the track.
+        expect(text(sliderLabels(0, 1, 0.25, 300))).toEqual([
+            "0",
+            "0.25",
+            "0.5",
+            "0.75",
+            "1",
+        ]);
+        // Too many to fit: a rounded spacing that does, from the first.
+        const many = sliderLabels(0, 20, 1, 300);
+        expect(text(many)).toEqual([
+            "0",
+            "2",
+            "4",
+            "6",
+            "8",
+            "10",
+            "12",
+            "14",
+            "16",
+            "18",
+            "20",
+        ]);
+        expect(many[1].index).toBe(2);
+        // Too narrow for even two: the first alone.
+        expect(text(sliderLabels(0, 20, 1, 20))).toEqual(["0"]);
+        expect(sliderLabels(0, 1, 0, 300)).toEqual([]);
     });
 
     it("draws its ticks, its controls and its value as it is told", async () => {
@@ -141,12 +163,15 @@ describe("a slider", () => {
                 },
             },
         ]);
-        const labels = [
-            ...container.querySelectorAll(".slider-tick-label"),
-        ].map((e) => e.textContent);
+        // DoenetViewer's markup: tick labels as the datalist's options, the
+        // previous and next buttons, and no label when the value isn't
+        // shown and there is no label.
+        const labels = [...container.querySelectorAll("datalist option")].map(
+            (e) => e.getAttribute("label"),
+        );
         expect(labels).toEqual(["0", "1", "2", "3", "4"]);
-        expect(container.querySelectorAll(".slider-control")).toHaveLength(2);
-        expect(container.querySelector(".slider-value")).toBeNull();
+        expect(container.querySelectorAll("button")).toHaveLength(2);
+        expect(container.querySelector("label")).toBeNull();
     });
 });
 

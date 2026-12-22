@@ -491,6 +491,37 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
     assert_eq!(prop("P", "movable"), Some(false.into()));
 }
 
+/// A button sends the style `DoenetViewer` fills it with (#3348): its
+/// `highContrastColor`, its style number's.
+#[test]
+fn a_button_sends_its_style() {
+    let doc = load(
+        r#"<number name="n">1</number>
+<updateValue name="u" target="$n" newValue="2" styleNumber="2" />
+<callAction name="a" target="$n" actionName="updateValue" />
+<triggerSet name="t"><updateValue target="$n" newValue="3" /></triggerSet>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let style = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("selectedStyle")
+            .cloned()
+            .unwrap_or_else(|| panic!("{name} sends no style"))
+    };
+    for name in ["u", "a", "t"] {
+        assert!(
+            style(name)["highContrastColor"].is_string(),
+            "{name}'s fill color"
+        );
+    }
+    assert_ne!(
+        style("u")["highContrastColor"],
+        style("a")["highContrastColor"],
+        "its style number's"
+    );
+}
+
 /// The lines and curves that other tags make send their label and style in
 /// a graph as a line and a curve do (#2921, #3344).
 #[test]
@@ -933,6 +964,33 @@ fn a_cell_sends_the_column_it_starts_in() {
     assert_eq!(column("c"), Value::Null);
 }
 
+#[test]
+fn a_block_that_leads_a_list_item_says_so() {
+    let doc = load(
+        r#"<ol>
+  <li><sideBySide name="sbs"><p>a</p><p>b</p></sideBySide></li>
+  <li><tabular name="t"><row><cell>1</cell></row></tabular></li>
+  <li><figure name="f"><image source="x.png" /></figure></li>
+  <li><blockQuote name="q"><p>q</p></blockQuote></li>
+  <li><p>first</p><tabular name="later"><row><cell>2</cell></row></tabular></li>
+</ol>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let lead = |name: &str| {
+        let p = props(element(&root, &view, &doc, name));
+        (
+            p["renderInlineForListItem"].clone(),
+            p["listItemInlineAlignment"].clone(),
+        )
+    };
+    assert_eq!(lead("sbs"), (Value::from(true), Value::from("baseline")));
+    assert_eq!(lead("t"), (Value::from(true), Value::from("flex-start")));
+    assert_eq!(lead("f"), (Value::from(true), Value::from("flex-start")));
+    assert_eq!(lead("q"), (Value::from(true), Value::from("baseline")));
+    assert_eq!(lead("later"), (Value::from(false), Value::from("none")));
+}
+
 /// A list in an `<m>` shows its items, comma-separated (LISTS-2.1).
 #[test]
 fn a_list_in_an_m_shows_its_items() {
@@ -941,5 +999,22 @@ fn a_list_in_an_m_shows_its_items() {
     assert_eq!(
         props(element(&root, &view, &doc, "m"))["latex"],
         "1, 2, 3 + 1"
+    );
+}
+
+/// A text in typeset math goes into its LaTeX raw, nothing escaped, and
+/// `\text{$t}` gives upright words (VALUES-2.7, #4048).
+#[test]
+fn a_text_in_an_m_goes_into_its_latex_raw() {
+    let doc = load(
+        r#"<setup><text name="t">x^2</text><text name="w">two words</text></setup>
+<p><m name="a">$t + 1</m><m name="b">\text{$w}</m></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &view, &doc, "a"))["latex"], "x^2 + 1");
+    assert_eq!(
+        props(element(&root, &view, &doc, "b"))["latex"],
+        "\\text{two words}"
     );
 }

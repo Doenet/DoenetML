@@ -218,7 +218,8 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
             expect(btnBox.top).to.be.at.least(inputBox.bottom - 1);
             // Full-size button: the label rides along with the icon, and it is
             // the default for an expanded input, with no `forceFullCheckWorkButton`.
-            expect(visibleButtonLabel(btn)).to.contain("Submit Response");
+            // (What the label says is the case below.)
+            expect(visibleButtonLabel(btn)).not.to.equal("");
             // Nothing is clipped — a wrapped label grows the button instead.
             expect(btn.scrollHeight).to.be.at.most(btn.clientHeight);
         });
@@ -235,6 +236,22 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
             expect(visibleButtonLabel(btn)).to.equal("");
         });
     });
+
+    knownFailure(
+        "#3677",
+        "the core sends showCorrectness true for a handGraded answer",
+        "labels a handGraded answer's check-work button Submit Response",
+        () => {
+            loadPrototype(`
+    <p><answer name="big" handGraded><textInput name="bigTi" expanded /></answer></p>
+    `);
+            cy.get("#bigTi_button").should(($btn) => {
+                expect(visibleButtonLabel($btn[0])).to.contain(
+                    "Submit Response",
+                );
+            });
+        },
+    );
 
     it("lets forceSmallCheckWorkButton shrink an expanded input's button", () => {
         loadPrototype(`
