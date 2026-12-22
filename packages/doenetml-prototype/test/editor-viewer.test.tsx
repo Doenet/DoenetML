@@ -139,11 +139,9 @@ describe("the editor on the cells core", () => {
     });
 
     it("puts the viewer where viewerLocation says, and hides the formatter when asked", async () => {
-        const worker = new CellsCoreWorker();
-        workerCache.push({ worker: worker as any });
-        store.dispatch(
-            _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
-        );
+        // A store of its own, so this editor's document is not the first's.
+        const ownStore = createDoenetStore();
+        ownStore.instance.worker = new CellsCoreWorker() as any;
         (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
         const container = document.createElement("div");
         document.body.append(container);
@@ -153,6 +151,7 @@ describe("the editor on the cells core", () => {
                 root.render(
                     <EditorViewer
                         doenetML={SOURCE}
+                        store={ownStore}
                         viewerLocation="top"
                         showFormatter={false}
                     />,
