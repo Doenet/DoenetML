@@ -1,5 +1,5 @@
 import React from "react";
-import { useT } from "./_english";
+import { useT } from "../../i18n";
 
 /**
  * The control that opens and closes a disclosure (a collapsible section or

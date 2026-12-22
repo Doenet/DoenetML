@@ -685,6 +685,9 @@ impl ComponentType {
                 // What its value reads as (#2988).
                 ("numWords", Is(Integer)),
                 ("numListItems", Is(Integer)),
+                ("expanded", Is(Boolean)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             MathInput => &[
                 ("value", Is(Math)),

@@ -20,6 +20,7 @@ import { Provider } from "react-redux";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
+import { IdPrefixContext } from "../src/renderers/utils";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element, loadGraphRenderers } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
@@ -234,6 +235,34 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         );
         expect(html).toContain('<del id="d">gone</del>');
         expect(html).toContain('<ins id="i">added</ins>');
+    });
+
+    test("a ref to another activity links to the activity viewer (#3996)", async () => {
+        const html = await renderSource(
+            `<p><ref name="r" to="doenet:abc?cid=def">there</ref></p>`,
+        );
+        expect(html).toMatch(
+            /<a[^>]*href="https:\/\/doenet.org\/activityViewer\/abc\?cid=def"[^>]*>there<\/a>/,
+        );
+    });
+
+    test("prefixForIds goes before every element's id, and a ref's link to one (#3996)", async () => {
+        const bridge = await loadSource(
+            `<p name="p1">x</p><p><ref name="r" to="$p1">go</ref></p>`,
+        );
+        const root = bridge.flatDast();
+        store.dispatch(_dastReducerActions._setFlatDastRoot(root as any));
+        const rootId = (root.children[0] as { id: number }).id;
+        const html = renderToString(
+            <Provider store={store}>
+                <IdPrefixContext.Provider value="d1::">
+                    <Element id={rootId} ancestors="" annotation="original" />
+                </IdPrefixContext.Provider>
+            </Provider>,
+        );
+        expect(html).toContain('id="d1::p1"');
+        expect(html).toMatch(/<a[^>]*href="#d1::p1"/);
+        expect(html).not.toMatch(/id="(?!d1::)[^"]*"/);
     });
 
     // Last: every document above has been rendered.

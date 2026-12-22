@@ -101,7 +101,8 @@ export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
     // the front of its children, where the export reads it as the current
     // core sends it.
     for (const element of elements as any[]) {
-        const title = element?.name === "document" && element.data?.props?.title;
+        const title =
+            element?.name === "document" && element.data?.props?.title;
         if (typeof title !== "number") continue;
         const has = element.children.some(
             (c: unknown) => typeof c === "object" && (c as any)?.id === title,

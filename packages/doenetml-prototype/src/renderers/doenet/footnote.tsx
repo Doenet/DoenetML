@@ -1,6 +1,6 @@
 import React from "react";
 import { BasicComponent } from "../types";
-import { useT } from "./_english";
+import { useT } from "../../i18n";
 
 type FootnoteData = {
     props: {

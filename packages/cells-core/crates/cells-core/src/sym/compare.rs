@@ -37,6 +37,40 @@ pub(crate) fn set_relation(a: &Expr, b: &Expr, rel: SetRel, eq: &EqOptions) -> b
     if super::engine::has_blank(a) || super::engine::has_blank(b) {
         return false;
     }
+    // A side that is an interval, a union or an intersection of them is
+    // the set of the reals in it (#3542): `1.5 ∈ (1, 2)` holds, and so does
+    // `{1.5} ⊂ (1, 2)`; a pair beside it is an interval.
+    // The set side decides: the element of a membership may be any value
+    // (`R ∈ {a, R}` is a membership in a finite set).
+    let (ai, bi) = (me::to_intervals(a), me::to_intervals(b));
+    let reals = super::subset::Subset::names_reals;
+    let real_sets = match rel {
+        SetRel::ElementOf => reals(&bi),
+        SetRel::Contains => reals(&ai),
+        SetRel::Subset | SetRel::Superset => reals(&ai) || reals(&bi),
+    };
+    if real_sets {
+        use super::subset::Subset;
+        let var = Expr::sym("x");
+        let set = |e: &Expr| match Subset::read(e, &var) {
+            s @ Subset::Pieces(_) => Some(s),
+            Subset::Invalid => None,
+        };
+        let point = |e: &Expr| match e {
+            Expr::Seq(..) | Expr::Interval { .. } | Expr::Union(_) | Expr::Intersect(_) => None,
+            _ => set(e),
+        };
+        let within = |x: Option<Subset>, y: Option<Subset>| match (x, y) {
+            (Some(x), Some(y)) => x.within(&y),
+            _ => false,
+        };
+        return match rel {
+            SetRel::ElementOf => within(point(&ai), set(&bi)),
+            SetRel::Contains => within(point(&bi), set(&ai)),
+            SetRel::Subset => within(set(&ai), set(&bi)),
+            SetRel::Superset => within(set(&bi), set(&ai)),
+        };
+    }
     let elements = |e: &Expr| match e {
         Expr::Seq(SeqKind::Set, xs) => Some(xs.clone()),
         _ => None,

@@ -11,6 +11,7 @@ import {
     ToggleButtonGroup,
 } from "@doenet/ui-components";
 import "./subset-of-reals-input.css";
+import { useT, type Translator } from "../../i18n";
 
 type PointDisplayed = { value: number; inSubset: boolean };
 type IntervalDisplayed = { left: number; right: number; inSubset: boolean };
@@ -30,10 +31,21 @@ type SubsetOfRealsInputData = {
 
 type Mode = "add" | "toggle" | "move";
 
-const MODES: [Mode, string][] = [
-    ["add", "Add/Remove points"],
-    ["toggle", "Toggle points and intervals"],
-    ["move", "Move Points"],
+const MODES: [Mode, (t: Translator) => string][] = [
+    [
+        "add",
+        (t) => t("subset-add-remove-points", undefined, "Add/Remove points"),
+    ],
+    [
+        "toggle",
+        (t) =>
+            t(
+                "subset-toggle-points-intervals",
+                undefined,
+                "Toggle points and intervals",
+            ),
+    ],
+    ["move", (t) => t("subset-move-points", undefined, "Move Points")],
 ];
 
 // The current viewer's drawing: xMin and xMax at FIRST_TICK and
@@ -59,6 +71,7 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     node,
     htmlId,
 }) => {
+    const t = useT();
     const dispatch = useAppDispatch();
     const {
         label,
@@ -251,11 +264,14 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
         <>
             <ToggleButtonGroup onClick={(i) => setMode(MODES[i][0])}>
                 {MODES.map(([m, text]) => (
-                    <ToggleButton key={m} value={text} />
+                    <ToggleButton key={m} value={text(t)} />
                 ))}
             </ToggleButtonGroup>
             <ActionButtonGroup>
-                <ActionButton onClick={() => send("clear")} value="Clear" />
+                <ActionButton
+                    onClick={() => send("clear")}
+                    value={t("subset-clear", undefined, "Clear")}
+                />
                 <ActionButton onClick={() => send("setToR")} value="R" />
             </ActionButtonGroup>
         </>

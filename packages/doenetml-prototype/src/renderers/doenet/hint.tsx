@@ -8,6 +8,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { suffixedId } from "../utils";
+import { useContentT } from "../../i18n";
 import { ClickToToggle, DisclosureButton } from "./_disclosure";
 import "../../../../doenetml/src/Viewer/renderers/hint.css";
 
@@ -39,6 +40,9 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
     children,
     htmlId,
 }) => {
+    // A hint's default title is the document's word (`hint-title` in the
+    // `content` catalogs), in the document's language.
+    const t = useContentT();
     const id = node.data.id;
     const { open, title } = node.data.props;
     // Its title is drawn in its heading, not with its content.
@@ -49,7 +53,10 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
                   (c) => typeof c === "object" && c.id === title,
               );
     const childList = React.Children.toArray(children);
-    const heading = titleAt === -1 ? "Hint" : childList[titleAt];
+    const heading =
+        titleAt === -1
+            ? t("hint-title", undefined, "Hint")
+            : childList[titleAt];
     const content =
         titleAt === -1 ? children : childList.filter((_, i) => i !== titleAt);
     const contentId = suffixedId(htmlId, "_content");

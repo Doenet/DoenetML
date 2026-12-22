@@ -27,6 +27,14 @@ pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props
     ])
 }
 
+/// The id a host knows an answer by: the `rootName` its submitted event
+/// carries (the bridge's `table.name`), which `DoenetViewer`'s button for
+/// the answer's responses keys their counts by (#3996). Null for an
+/// answer without a name.
+pub(crate) fn root_name(r: &Reader<'_>, c: CompIdx) -> Value {
+    r.doc.name(c).map_or(Value::Null, Value::from)
+}
+
 pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let mut out = answer_check_props(r, c);
     // Its label, as the current core sends it, for an exporter to print
@@ -40,6 +48,7 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 
 fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     props([
+        ("rootName", root_name(r, c)),
         ("creditAchieved", r.num(c, "credit").into()),
         ("numSubmissions", r.num(c, "numSubmissions").into()),
         // Section-wide check work (ADR 0097).
@@ -156,11 +165,19 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // The edit being typed, else the value (ADR 0118), as the bridge sends.
     let mut out = props([("immediateValue", r.text(c, "immediateValue").into())]);
     presentation(r, c, &mut out);
-    // Several lines: written on it, or, on the input an answer made
-    // (ADR 0077), on that answer, which accepts `expanded` for it.
-    let expanded = flag(r.doc, c, "expanded")
-        || made_by_answer(r.doc, c).is_some_and(|a| flag(r.doc, a, "expanded"));
+    let expanded = r.num(c, "expanded") == 1.0;
     out.insert("expanded".into(), expanded.into());
+    // Each size as its renderer draws it (`sizeToCSS`): a number of
+    // pixels, or a percentage; one in em, which it can't draw, is not sent.
+    for name in ["width", "height"] {
+        let text = r.text(c, name);
+        let size = crate::components::inputs::text_input::read_size(&text)
+            .filter(|&(_, unit)| unit != "em")
+            .map(|(v, unit)| serde_json::json!({ "size": v, "isAbsolute": unit == "px" }));
+        if let Some(size) = size {
+            out.insert(name.into(), size);
+        }
+    }
     out.insert("validationState".into(), "unvalidated".into());
     input_credit(r, c, &mut out);
     out

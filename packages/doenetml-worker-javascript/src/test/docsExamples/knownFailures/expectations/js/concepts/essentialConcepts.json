@@ -29,8 +29,6 @@
     "concepts/essentialConcepts.mdx#7c79006931": {
         "ref": "#4007",
         "reason": "pt is converted with a rounded factor: 450pt is 599.9999999998499px",
-        "fails": [
-            "after the load: renders d: width"
-        ]
+        "fails": ["after the load: renders d: width"]
     }
 }
