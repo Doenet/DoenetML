@@ -1676,6 +1676,21 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
     assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
 }
 
+/// A cascade's message is drawn as a paragraph, as the current core's
+/// `cascadeMessage` is a `<p>`.
+#[test]
+fn a_cascade_message_is_a_paragraph() {
+    let doc = load(
+        r#"<cascade><section><title>One</title><answer name="a">1</answer></section><cascadeMessage name="m">Finish the first part.</cascadeMessage><section><title>Two</title></section></cascade>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "m") else {
+        panic!("not an element");
+    };
+    assert_eq!(name, "p");
+}
+
 /// Each error box names the diagnostic it shows, by its place in the
 /// document's diagnostics, so the core API can give it that diagnostic's
 /// position: two boxes that say the same name different diagnostics.
