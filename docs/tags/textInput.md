@@ -516,10 +516,6 @@ expectedFailures:
             - "after the load: $a.expanded is"
             - "after the load: $t.expanded is"
             - "after the load: $u.expanded is"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"a\" type=\"text\" expanded>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expanded>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"c\" expanded>'
-            - 'unexpected error cells-unsupported-attribute at "<textInput name=\"u\" expanded=\"false\"/>"'
 ```
 
 ### textInput.size: `width` sets how wide the box is, and `height` how tall an expanded one is
