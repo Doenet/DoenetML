@@ -8184,34 +8184,35 @@ expect:
 ### answer.label: an answer's `<label>` labels the answer, and its one input
 
 **Statement.** A `<label>` written in an answer is the answer's label, `$a.label`, as written, the
-math in it as LaTeX in `\(…\)`; with `labelIsName`, and no `<label>`, the label is the answer's name
-in words (INHERITANCE-1.9). The input an answer adds takes its label, which no case reads yet: that
-input has no name to read it by. The one input written in an
-answer, with no label of its own, takes its `<label>` too (ANSWERS-1.7), whatever its type; a
-label from `labelIsName` is not a `<label>`, and labels no input. An input with a label of its own
-keeps it, and with several inputs none takes the answer's: each is a warning at the `<label>`
-(ANSWERS-1.7). An answer with no input needs no label.
+math in it as LaTeX in `\(…\)`; with `labelIsName`, and no `<label>`, the label is the answer's
+name in words (INHERITANCE-1.9). The input an answer adds takes its label, one from `labelIsName`
+too, on the side of the box its kind has it by default: before a math input, a text input or a
+dropdown, after a boolean input, and above a list of buttons. The one input written in an answer,
+with no label of its own, takes its `<label>` too (ANSWERS-1.7), whatever its type, where its own
+`labelPosition` places it; a label from `labelIsName` is not a `<label>`, and labels no written
+input. An input with a label of its own keeps it, and with several inputs none takes the answer's:
+each is a warning at the `<label>` (ANSWERS-1.7). An answer with no input needs no label.
 
 ```yaml case
 name: the label is the answer's, as written, or its name with labelIsName
 doenetML: |
     <answer name="a1"><label>Enter x:</label><award>x</award></answer>
     <answer name="a2"><label>Enter <m>y</m>:</label><award>y</award></answer>
-    <answer name="enterZ" labelIsName>z</answer>
+    <answer name="enter_z" labelIsName>z</answer>
     <p>$a1.label</p>
 expect:
     shows: "[answer] [answer] [answer] Enter x:"
     references:
         - { ref: $a1.label, value: "Enter x:" }
         - { ref: $a2.label, value: 'Enter \(y\):' }
-        - { ref: $enterZ.label, value: enter z }
+        - { ref: $enter_z.label, value: enter z }
 expectedFailures:
     cells:
         ref: "#3677, #2984"
         reason: "a label that holds math reads NaN, and a label from labelIsName is not a property"
         fails:
             - "after the load: $a2.label is"
-            - "after the load: $enterZ.label is"
+            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -8219,14 +8220,14 @@ name: the one input written in the answer takes its label, not one from labelIsN
 doenetML: |
     <answer name="a1"><mathInput name="mi1"/><label>Enter x:</label><award>x</award></answer>
     <answer name="a2"><mathInput name="mi2"/><label>Enter <m>y</m>:</label><award>y</award></answer>
-    <answer name="enterZ" labelIsName><mathInput name="mi3"/>z</answer>
+    <answer name="enter_z" labelIsName><mathInput name="mi3"/>z</answer>
 expect:
     shows: "[answer] [answer] [answer]"
     references:
         - { ref: $mi1.label, value: "Enter x:" }
         - { ref: $mi2.label, value: 'Enter \(y\):' }
         - { ref: $mi3.label, value: "" }
-        - { ref: $enterZ.label, value: enter z }
+        - { ref: $enter_z.label, value: enter z }
 expectedFailures:
     cells:
         ref: "#2984"
@@ -8235,7 +8236,7 @@ expectedFailures:
             - "after the load: $mi1.label is"
             - "after the load: $mi2.label is"
             - "after the load: $mi3.label is"
-            - "after the load: $enterZ.label is"
+            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -8295,6 +8296,82 @@ doenetML: |
     <answer><award><when>true</when></award></answer>
     <p>$a.label</p>
 expect: { shows: "[answer] [answer] Hello!" }
+```
+
+```yaml case
+name: the input an answer makes has the answer's label, before a math or a text input's box and after a boolean input's
+doenetML: |
+    <answer name="am"><label>Enter <m>y</m>:</label>y</answer>
+    <answer name="at" type="text"><label>Say hi:</label>hi</answer>
+    <answer name="ab" type="boolean"><label>True?</label>true</answer>
+    <answer name="enter_z" labelIsName>z</answer>
+    <answer name="an">z</answer>
+expect:
+    renders:
+        am: { label: 'Enter \(y\):', labelHasLatex: true, labelPosition: start }
+        at: { label: "Say hi:", labelHasLatex: false, labelPosition: start }
+        ab: { label: "True?", labelPosition: end }
+        enter_z: { label: enter z, labelPosition: start }
+        an: { label: "" }
+expectedFailures:
+    cells:
+        ref: "#4193"
+        reason: "the label is sent as after the box of a math and a text input"
+        fails:
+            - 'after the load: renders am: labelPosition is "end"'
+            - 'after the load: renders at: labelPosition is "end"'
+            - 'after the load: renders enter_z: labelPosition is "end"'
+```
+
+```yaml case
+name: the choice input an answer makes has the answer's label, drawn as a list of buttons
+doenetML: <answer name="ac"><label>Pick:</label><choice credit="1">yes</choice><choice>no</choice></answer>
+expect:
+    renders:
+        ac: { inline: false, label: "Pick:", labelHasLatex: false }
+```
+
+```yaml case
+name: the dropdown an answer makes has the answer's label, before its box
+doenetML: <answer name="ac" inline><label>Pick:</label><choice credit="1">yes</choice><choice>no</choice></answer>
+expect:
+    renders:
+        ac: { inline: true, label: "Pick:", labelHasLatex: false, labelPosition: start }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "inline is an unsupported attribute on an answer, so its choices are a list of buttons"
+        fails:
+            - 'after the load: renders ac: inline is false'
+            - 'after the load: renders ac: it is drawn as a list of buttons'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"ac\" inline>'
+```
+
+```yaml case
+name: the one input written in the answer is drawn with its label, where its own labelPosition places it
+doenetML: |
+    <answer name="a1"><label>Enter <m>y</m>:</label><mathInput name="mi"/><award>y</award></answer>
+    <answer name="a2"><label>Say hi:</label><textInput name="ti" labelPosition="end"/><award>hi</award></answer>
+    <answer name="a3"><label>True?</label><booleanInput name="bi"/><award>true</award></answer>
+    <answer name="a4"><label>Pick:</label><choiceInput name="ci" inline><choice credit="1">yes</choice><choice>no</choice></choiceInput></answer>
+expect:
+    renders:
+        mi: { label: 'Enter \(y\):', labelHasLatex: true, labelPosition: start }
+        ti: { label: "Say hi:", labelPosition: end }
+        bi: { label: "True?", labelPosition: end }
+        ci: { label: "Pick:", labelPosition: start }
+        a1: { label: 'Enter \(y\):', labelPosition: start }
+expectedFailures:
+    cells:
+        ref: "#4194"
+        reason: "the input written in the answer isn't given its label"
+        fails:
+            - 'after the load: renders mi: label is ""'
+            - 'after the load: renders mi: labelHasLatex is false'
+            - 'after the load: renders ti: label is ""'
+            - 'after the load: renders bi: label is ""'
+            - 'after the load: renders ci: label is ""'
+            - 'after the load: renders a1: label is ""'
 ```
 
 ### answer.focused: an answer is focused while one of its inputs is
