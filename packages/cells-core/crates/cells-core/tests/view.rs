@@ -506,6 +506,32 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
     assert_eq!(prop("P", "movable"), Some(false.into()));
 }
 
+/// An input whose answer doesn't show or color its correctness is drawn
+/// uncolored (`colorCorrectness` false), as DoenetViewer draws it; one
+/// whose answer does, or that is in none, sends no such flag.
+#[test]
+fn an_input_sends_whether_it_colors_its_correctness() {
+    let doc = load(
+        r#"<answer handGraded><textInput name="hg" /></answer>
+<answer colorCorrectness="false"><textInput name="nc" /><award><when>$nc = "a"</when></award></answer>
+<answer><textInput name="ok" /><award><when>$ok = "a"</when></award></answer>
+<textInput name="free" />"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(
+        prop("hg", "colorCorrectness"),
+        Some(false.into()),
+        "hand graded"
+    );
+    assert_eq!(prop("nc", "colorCorrectness"), Some(false.into()));
+    assert_eq!(prop("nc", "creditAchieved"), None);
+    assert_eq!(prop("ok", "colorCorrectness"), None);
+    assert!(prop("ok", "creditAchieved").is_some());
+    assert_eq!(prop("free", "colorCorrectness"), None);
+}
+
 /// An image's or a video's description is drawn under it (#2920); an
 /// input's is its accessible description, not drawn.
 #[test]
