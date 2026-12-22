@@ -1,8 +1,9 @@
 # A derived prop is planned only where the document reads it
 
 Status: implemented 2026-12-22 for a math's derived props
-(`PropDef::derived`, `compile::unread_derived`, `drop_unread_derived`);
-a number's wait for a reference-time operator (below). Amends ADR 0123 (a port nothing reads takes no
+(`PropDef::derived`, `compile::unread_derived`, `drop_unread_derived`),
+and for a number's as operators a reference makes (`PropSel::Derived`,
+`components::derived`). Amends ADR 0123 (a port nothing reads takes no
 slot).
 
 ## Context
@@ -54,6 +55,26 @@ would read a value.
   element at the load's peak. The symbolic case's five derived props on
   a math cost it 5% of its peak; three on every `<number>` would take
   `breadth-10000` and `refs-10000` past their budgets. A number's `text`,
-  `latex` and `math` are therefore not table props: they are to be an
-  operator a reference makes over its referent's ports, where the
-  reference is resolved, which this ADR leaves for a decision of its own.
+  `latex` and `math` are therefore not table props (below).
+
+## A derived prop made by its reference
+
+A number's `text`, `latex` and `math` are no ports at all. A prop name
+its type does not declare, looked up in `components::derived::DERIVED`,
+resolves to `PropSel::Derived { op }`: an operator and the referent's
+ports it reads (a number's `text` is `MathText` over its value and its
+display settings, its `math` is `NumberAsMath` over its value). Where
+the reference is resolved, in the template graph's walk and in the
+build's resolution, it makes that operator's node or slot over those
+ports and reads it; the seal types the reference by what the operator
+makes, and the build records the slot's type for its cell. An element
+nobody reads such a prop of pays nothing, so the perf counts and
+budgets are unchanged, and each reference that reads one pays for one
+operator.
+
+A derived prop of this kind is read only: nothing writes through it
+(an extend of `$n.math` is a math of the number's value, not bound to
+it). Where else a prop is named by its type's ports rather than by a
+reference (a collect's or a choice stand-in's prop, say), it is not
+there yet.
+

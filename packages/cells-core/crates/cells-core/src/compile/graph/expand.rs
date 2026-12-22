@@ -166,7 +166,16 @@ impl<'c> Stamp<'c> {
                     .copied()
                     .flatten()
                     .map(|n| self.expr_target(n).unwrap_or(n));
-                let held = target.map(|n| self.value_type(n));
+                // A derived prop's operator says what it holds, made just
+                // now (ADR 0127).
+                let held = match prop.sel.derived() {
+                    Some((op, _)) => Some(match crate::components::derived::holds(op) {
+                        2 => PortType::Text,
+                        1 => PortType::Math,
+                        _ => PortType::Num,
+                    }),
+                    None => target.map(|n| self.value_type(n)),
+                };
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
                     None if boolean => Role::BooleanValue.ty(),

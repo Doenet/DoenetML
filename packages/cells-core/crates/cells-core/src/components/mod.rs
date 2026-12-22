@@ -14,6 +14,7 @@
 pub(crate) mod containers;
 mod decl;
 pub(crate) mod define;
+pub(crate) mod derived;
 pub(crate) mod geometry;
 pub(crate) mod inputs;
 pub mod one_value;
@@ -1027,7 +1028,9 @@ impl ComponentType {
         if let Some(at) = self.prop_at(name) {
             return Some(PropSel::At(at));
         }
-        self.table_list(name).map(|_| PropSel::TableList)
+        self.table_list(name)
+            .map(|_| PropSel::TableList)
+            .or_else(|| self.derived_sel(name))
     }
 
     /// The `Parts` of the table props named `parts`.
@@ -1102,6 +1105,7 @@ impl ComponentType {
                 format!("{}{k}", self.given_coords().map_or("", |c| c[j])).into()
             }
             PropSel::At(PropAt::List) | PropSel::TableList => list_name().into(),
+            PropSel::Derived { op, .. } => derived::DERIVED[op as usize].name.into(),
             PropSel::At(PropAt::Sequence(i)) => self.shape().sequence_name(i).unwrap_or("").into(),
             PropSel::Parts { .. } => {
                 let named = |parts: &[&str]| self.parts_sel(parts) == sel;
