@@ -62,7 +62,9 @@ function documentTheme() {
             <Element id={0} ancestors="" annotation="original" />
         </Provider>,
     );
-    return html.match(/<div class="doenet-viewer" data-theme="(\w+)"/)?.[1];
+    return html.match(
+        /<div data-theme="(\w+)"><div class="doenet-viewer">/,
+    )?.[1];
 }
 
 beforeAll(async () => {

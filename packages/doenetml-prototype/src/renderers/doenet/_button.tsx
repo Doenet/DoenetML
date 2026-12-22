@@ -5,7 +5,11 @@ import { Action } from "@doenet/doenetml-worker";
 import { coreActions } from "../../state/redux-slices/core";
 import { processLabelWithMath } from "./_labeled-input";
 
-import "./_button.css";
+import { Button as UiComponentsButton } from "@doenet/ui-components";
+// Its buttons' own styles, which a host page may not load.
+import "@doenet/ui-components/style.css";
+// `DoenetViewer`'s own stylesheet for its buttons, so the two can't drift.
+import "../../../../doenetml/src/Viewer/renderers/button.css";
 import { suffixedId } from "../utils";
 
 type ButtonData = {
@@ -62,16 +66,19 @@ export const Button: BasicComponent<ButtonData> = ({ node, htmlId }) => {
 
     const displayLabel = processLabelWithMath(label, labelHasLatex);
 
+    // `DoenetViewer`'s markup (its `button.tsx` outside a graph): an
+    // inline-block wrapper and ui-components' `Button`, kept no taller than
+    // an inline check-work button (its `button.css`).
     return (
-        <span id={htmlId}>
-            <button
-                className="button action-button"
+        <div id={htmlId} style={{ display: "inline-block" }}>
+            <UiComponentsButton
                 id={suffixedId(htmlId, "_button")}
+                className="doenet-inline-action-button"
                 disabled={disabled}
                 onClick={onClick}
             >
-                {displayLabel}
-            </button>
-        </span>
+                <span className="doenet-button-label">{displayLabel}</span>
+            </UiComponentsButton>
+        </div>
     );
 };
