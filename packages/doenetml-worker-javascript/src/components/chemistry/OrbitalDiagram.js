@@ -15,7 +15,7 @@ export default class OrbitalDiagram extends BlockComponent {
      * Its value is its one `<orbitalDiagram>` child, or else its first math
      * list (the math `<list>` its sugar wraps its text in, or a
      * `<tupleList>`), so of one written on its copy and the source's, the
-     * last written wins (REF-4a, `addChildrenFromComposite`, #2486).
+     * last written wins (REFERENCES-1.7, `addChildrenFromComposite`, #2486).
      */
     static childGroupsReadOnce = ["orbitalDiagrams", "mathLists"];
 
@@ -56,7 +56,7 @@ export default class OrbitalDiagram extends BlockComponent {
                         return { success: false };
                     }
 
-                    // a math `<list>` (D46 part 1 item 11), as the load
+                    // a math `<list>` (LISTS-2.8), as the load
                     // makes one (`listTypesAtLoad.ts`), which has run
                     return {
                         success: true,

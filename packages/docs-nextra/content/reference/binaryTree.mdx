@@ -15,7 +15,7 @@ the root first, then each level from left to right, separated by spaces. Write `
 
 By default the tree is read-only. With `editable`, students can change it, so you can
 ask them to insert into a tree, remove from it, or build one from scratch. Grade the
-result with an [`<answer>{:dn}`](answer1) that checks the `items` property, or a property
+result with an [`<answer>{:dn}`](answer) that checks the `items` property, or a property
 such as `isBST` or `isMaxHeap`.
 
 ### Children
@@ -81,7 +81,7 @@ tree is a binary search tree.
 </binaryTree>
 
 <answer name="insAns">
-  <award><when>$ins.items = <textList>20 10 28 5 14 _ 30 _ _ 13</textList></when></award>
+  <award><when>$ins.items = <list type="text">20 10 28 5 14 _ 30 _ _ 13</list></when></award>
 </answer>
 
 <feedback condition="not $ins.isBST" updateWith="$insAns">
@@ -107,7 +107,7 @@ of 10, then delete the successor's old node.</p>
 </binaryTree>
 
 <answer>
-  <award><when>$rem.items = <textList>20 11 28 5 14 _ 30 _ 6 _ 17 _ _ 29 33</textList></when></award>
+  <award><when>$rem.items = <list type="text">20 11 28 5 14 _ 30 _ 6 _ 17 _ _ 29 33</list></when></award>
 </answer>
 ```
 
@@ -127,7 +127,7 @@ is shown.
 </binaryTree>
 
 <answer name="heapAns">
-  <award><when>$heap.items = <textList>20 17 19 13 7 18 9 2 5 3</textList></when></award>
+  <award><when>$heap.items = <list type="text">20 17 19 13 7 18 9 2 5 3</list></when></award>
 </answer>
 
 <feedback condition="not $heap.isMaxHeap" updateWith="$heapAns">

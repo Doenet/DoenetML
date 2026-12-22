@@ -1,0 +1,646 @@
+//! The flat DAST a viewer is sent (ADR 0120, step 5): what the host's
+//! flags withhold, the props that name other elements, and what a tick
+//! changes. Its parity with the TypeScript bridge is checked over the
+//! principle cases (`doenetml-worker-javascript/src/test/principles/
+//! viewParity.test.ts`).
+
+use std::collections::HashMap;
+
+use cells_core::api::{FlatDastContent, FlatDastElement, FlatDastRoot, SolutionDisplayMode};
+use cells_core::testing::test_utils::load;
+use cells_core::view::{DisplayFlags, View};
+use cells_core::{Document, Request};
+use serde_json::Value;
+
+fn view(doc: &Document, flags: DisplayFlags) -> (View, FlatDastRoot) {
+    let mut view = View::new(doc, flags, HashMap::new());
+    let root = view.flat_dast(doc);
+    (view, root)
+}
+
+/// The names of the elements a walk from the root reaches.
+fn shown(root: &FlatDastRoot) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut stack: Vec<u32> = root
+        .children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(e.id),
+            FlatDastContent::Text(_) => None,
+        })
+        .collect();
+    while let Some(id) = stack.pop() {
+        let (name, children) = match &root.elements[&id] {
+            FlatDastElement::Element { name, children, .. } => (name.clone(), children),
+            FlatDastElement::Error { children, .. } => ("error".into(), children),
+        };
+        out.push(name);
+        for c in children.iter().rev() {
+            if let FlatDastContent::Element(e) = c {
+                stack.push(e.id);
+            }
+        }
+    }
+    out
+}
+
+fn element<'a>(
+    root: &'a FlatDastRoot,
+    view: &View,
+    doc: &Document,
+    name: &str,
+) -> &'a FlatDastElement {
+    let c = doc.resolve_path(name).unwrap();
+    &root.elements[&view.id_of(c).unwrap()]
+}
+
+fn props(e: &FlatDastElement) -> &std::collections::BTreeMap<String, Value> {
+    match e {
+        FlatDastElement::Element { data, .. } => &data.props,
+        FlatDastElement::Error { .. } => panic!("an error box"),
+    }
+}
+
+const HIDDEN: &str = r#"<p>Before</p>
+<hint name="h"><p>A hint</p></hint>
+<solution name="s"><p>A solution</p></solution>"#;
+
+#[test]
+fn the_flags_withhold_hints_and_solutions() {
+    let doc = load(HIDDEN).unwrap();
+    let (_, all) = view(&doc, DisplayFlags::default());
+    assert_eq!(shown(&all), ["document", "p", "hint", "p", "solution"]);
+    let exam = DisplayFlags {
+        show_hints: false,
+        solution_display_mode: SolutionDisplayMode::None,
+        ..DisplayFlags::default()
+    };
+    let (_, withheld) = view(&doc, exam);
+    assert_eq!(shown(&withheld), ["document", "p"]);
+}
+
+/// A reference into withheld content is withheld with it (#3307): a
+/// hint's title read as `$h.title`, a copy of the hint, and a reference to
+/// what a solution holds are sent only when what they refer into is.
+#[test]
+fn a_reference_into_withheld_content_is_withheld() {
+    let doc = load(
+        r#"<hint name="h"><title>A</title><title>B</title><p>x</p></hint>
+           <p>$h.title</p><p>$h</p>
+           <solution><p name="sp">A solution</p></solution><p>$sp</p>"#,
+    )
+    .unwrap();
+    let (_, all) = view(&doc, DisplayFlags::default());
+    let everything = shown(&all);
+    assert_eq!(
+        everything.iter().filter(|t| **t == "hint").count(),
+        2,
+        "{everything:?}"
+    );
+    assert!(everything.iter().any(|t| t == "title"), "{everything:?}");
+    let exam = DisplayFlags {
+        show_hints: false,
+        solution_display_mode: SolutionDisplayMode::None,
+        ..DisplayFlags::default()
+    };
+    let (_, withheld) = view(&doc, exam);
+    assert_eq!(shown(&withheld), ["document", "p", "p", "p"]);
+}
+
+#[test]
+fn a_solution_sends_what_it_holds_once_open() {
+    let mut doc = load(HIDDEN).unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "s"))["open"],
+        Value::Bool(false)
+    );
+    let s = doc.resolve_path("s").unwrap();
+    let open = doc.prop_cells(s, "open").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: open,
+        value: 1.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let id = v.id_of(s).unwrap();
+    let update = &diff.elements[&id];
+    assert_eq!(
+        update.changed_state.as_ref().unwrap()["open"],
+        Value::Bool(true)
+    );
+    // What it holds is new to the viewer, and sent whole.
+    let FlatDastContent::Element(p) = &update.new_children.as_ref().unwrap()[0] else {
+        panic!("the solution's paragraph");
+    };
+    assert!(diff.elements[&p.id].new_flat_dast_element.is_some());
+}
+
+#[test]
+fn a_displayed_solution_is_open_for_good() {
+    let doc = load(HIDDEN).unwrap();
+    let flags = DisplayFlags {
+        solution_display_mode: SolutionDisplayMode::Displayed,
+        ..DisplayFlags::default()
+    };
+    let (v, root) = view(&doc, flags);
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(s["open"], Value::Bool(true));
+    assert_eq!(s["canBeClosed"], Value::Bool(false));
+    assert_eq!(
+        shown(&root),
+        ["document", "p", "hint", "p", "solution", "p"]
+    );
+}
+
+#[test]
+fn a_division_names_its_title_and_does_not_show_it_as_a_child() {
+    let doc =
+        load(r#"<section name="sec"><title name="t">Intro</title><p>Text</p></section>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let sec = element(&root, &v, &doc, "sec");
+    let t = v.id_of(doc.resolve_path("t").unwrap()).unwrap();
+    assert_eq!(props(sec)["title"], Value::from(t));
+    assert_eq!(props(sec)["codeNumber"], Value::from("1"));
+    let FlatDastElement::Element { name, children, .. } = sec else {
+        panic!("a division");
+    };
+    assert_eq!(name, "division");
+    assert!(
+        !children
+            .iter()
+            .any(|c| matches!(c, FlatDastContent::Element(e) if e.id == t))
+    );
+    // The title is sent all the same: the division names it.
+    assert!(root.elements.contains_key(&t));
+}
+
+#[test]
+fn a_list_is_separated_by_commas() {
+    let doc =
+        load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)
+            .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "p") else {
+        panic!("a paragraph");
+    };
+    let texts: Vec<&str> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Text(t) => Some(t.as_str()),
+            FlatDastContent::Element(_) => None,
+        })
+        .collect();
+    assert_eq!(texts, [", ", ", "]);
+}
+
+#[test]
+fn ids_stay_the_same_across_a_rebuild() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/>
+<conditionalContent><case condition="$b"><p name="yes">Yes</p></case><else><p name="no">No</p></else></conditionalContent>
+<p name="after">After</p>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let after = v.id_of(doc.resolve_path("after").unwrap()).unwrap();
+    assert!(shown(&root).contains(&"p".to_string()));
+    let b = doc.resolve_path("b").unwrap();
+    let cell = doc.prop_cells(b, "value").unwrap()[0];
+    let tick = doc.request(&[Request { cell, value: 1.0 }]);
+    let diff = v.after_tick(&doc, &tick);
+    assert_eq!(v.id_of(doc.resolve_path("after").unwrap()), Some(after));
+    assert!(!diff.elements.is_empty());
+}
+
+#[test]
+fn a_given_answer_is_withheld_as_a_solution_is() {
+    let doc = load(r#"<p>Question</p><givenAnswer name="g"><p>42</p></givenAnswer>"#).unwrap();
+    let none = DisplayFlags {
+        solution_display_mode: SolutionDisplayMode::None,
+        ..DisplayFlags::default()
+    };
+    let (_, withheld) = view(&doc, none);
+    assert_eq!(shown(&withheld), ["document", "p"]);
+    // Closed, it holds nothing yet.
+    let (v, closed) = view(&doc, DisplayFlags::default());
+    let g = v.id_of(doc.resolve_path("g").unwrap()).unwrap();
+    let FlatDastElement::Element { children, .. } = &closed.elements[&g] else {
+        panic!("a given answer");
+    };
+    assert!(
+        !children
+            .iter()
+            .any(|c| matches!(c, FlatDastContent::Element(_)))
+    );
+}
+
+#[test]
+fn an_inputs_label_is_its_label_child_with_math_as_latex() {
+    let doc = load(r#"<textInput name="t"><label>Speed <m>v</m></label></textInput>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["label"], Value::from("Speed \\(v\\)"));
+    assert_eq!(t["labelHasLatex"], Value::Bool(true));
+}
+
+#[test]
+fn an_inputs_credit_is_withheld_without_show_correctness() {
+    let doc = load(
+        r#"<answer name="a"><textInput name="t"/><award><when>$t = hi</when></award></answer>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert!(props(element(&root, &v, &doc, "t")).contains_key("creditAchieved"));
+    let flags = DisplayFlags {
+        show_correctness: false,
+        ..DisplayFlags::default()
+    };
+    let (v, root) = view(&doc, flags);
+    let t = props(element(&root, &v, &doc, "t"));
+    assert!(!t.contains_key("creditAchieved"));
+    assert_eq!(t["showCorrectness"], Value::Bool(false));
+}
+
+#[test]
+fn shuffled_choices_are_sent_and_numbered_as_shown() {
+    let doc = load(
+        r#"<choiceInput name="ci" shuffleOrder><choice name="c1">one</choice><choice name="c2">two</choice><choice name="c3">three</choice><choice name="c4">four</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "ci") else {
+        panic!("a choice input");
+    };
+    let sent: Vec<u32> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(e.id),
+            FlatDastContent::Text(_) => None,
+        })
+        .collect();
+    assert_eq!(sent.len(), 4);
+    // The ids rise in the order the choices are sent, whatever order they
+    // were written in.
+    let mut sorted = sent.clone();
+    sorted.sort_unstable();
+    assert_eq!(sent, sorted);
+}
+
+/// With `show_correctness` false the credit is withheld but
+/// `justSubmitted` is not, so a submission still shows as saved, as on the
+/// current core; nothing is colored, the credit being gone. A section-wide
+/// check work is where the view sends both.
+#[test]
+fn without_correctness_a_submission_still_shows_as_saved() {
+    let mut doc = load(
+        r#"<section name="s" sectionWideCheckWork>
+             <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>
+           </section>"#,
+    )
+    .unwrap();
+    let mi = doc.cell("mi", "expr").unwrap();
+    let x = doc.parse_math("x").unwrap();
+    doc.request(&[Request { cell: mi, value: x }]);
+    let s = doc.resolve_path("s").unwrap();
+    doc.act(s, "submitAllAnswers", &[]);
+    let flags = DisplayFlags {
+        show_correctness: false,
+        ..DisplayFlags::default()
+    };
+    let (v, root) = view(&doc, flags);
+    let section = props(element(&root, &v, &doc, "s"));
+    assert!(!section.contains_key("creditAchieved"), "{section:?}");
+    assert_eq!(
+        section.get("justSubmitted"),
+        Some(&Value::from(true)),
+        "{section:?}"
+    );
+}
+
+/// Values and math (step 5, PR 4): each value is sent as the text or the
+/// LaTeX the renderer draws, a boolean as its value, an operator with no
+/// children (its operands are never drawn).
+#[test]
+fn values_and_math_are_sent_as_drawn() {
+    let doc = load(
+        r#"<p><number name="n" displayDecimals="2">1.23456</number>
+<integer name="i" displayDecimals="1">7</integer>
+<intComma name="ic">1234567</intComma>
+<boolean name="b">true</boolean>
+<math name="mt">x+1</math>
+<m name="m">\frac{1}{2} $n</m>
+<sum name="s"><number>1</number><number>2</number></sum>
+<and name="a"><boolean>true</boolean><boolean>false</boolean></and>
+<latex name="lx">\alpha <text>beta</text></latex>
+</p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name))[p].clone();
+    assert_eq!(prop("n", "text"), "1.23");
+    assert_eq!(prop("n", "clickTarget"), false);
+    assert_eq!(prop("i", "text"), "7.0");
+    assert_eq!(prop("ic", "text"), "1,234,567");
+    assert_eq!(prop("b", "value"), true);
+    assert_eq!(prop("mt", "latex"), "x + 1");
+    assert_eq!(prop("mt", "renderMode"), "inline");
+    assert_eq!(prop("m", "latex"), "\\frac{1}{2} 1.23");
+    assert_eq!(prop("s", "latex"), "3");
+    assert_eq!(prop("a", "value"), false);
+    assert_eq!(prop("lx", "text"), "\\alpha beta");
+    for name in ["s", "a", "m"] {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+            panic!("an error box");
+        };
+        assert!(children.is_empty(), "{name} draws no children");
+    }
+}
+
+/// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
+/// their LaTeX in text; a function in a graph is a polyline through its
+/// samples; a value in a graph sends its anchor.
+#[test]
+fn a_graph_draws_what_is_in_it() {
+    let doc = load(
+        r#"<graph name="g">
+<point name="p">(1, 2)</point>
+<function name="f">x^2</function>
+<number name="n" anchor="(3, 4)">5</number>
+</graph>
+<p><point name="q">(1, 2)</point></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("g", "xMin"), Some(serde_json::json!(-10.0)));
+    assert_eq!(
+        prop("p", "x"),
+        Some(serde_json::json!({ "math_object": "1" }))
+    );
+    assert_eq!(
+        prop("q", "coordsLatex"),
+        Some("\\left( 1, 2 \\right)".into())
+    );
+    assert_eq!(prop("q", "x"), None, "outside a graph a point is its LaTeX");
+    let FlatDastElement::Element { name, data, .. } = element(&root, &view, &doc, "f") else {
+        panic!("an error box");
+    };
+    assert_eq!(name, "polyline");
+    assert!(
+        data.props["numericalVertices"]
+            .as_array()
+            .is_some_and(|v| v.len() > 2)
+    );
+    assert_eq!(
+        prop("n", "numericalAnchor"),
+        Some(serde_json::json!([3.0, 4.0]))
+    );
+}
+
+/// What is drawn in a graph sends its style and what holds it in place
+/// (#3292): a vector, a line, a circle and a polygon as a point does.
+#[test]
+fn a_graph_object_sends_its_style_and_what_holds_it() {
+    let doc = load(
+        r#"<graph>
+<vector name="v" fixed lineWidth="4">(1,2)</vector>
+<line name="l" fixLocation through="(0,0) (1,1)"><label>L</label></line>
+<circle name="c" fixed />
+<polygon name="pg" vertices="(0,0) (1,0) (0,1)" lineStyle="dotted" />
+<point name="P" fixed>(1,1)</point>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("v", "fixed"), Some(true.into()));
+    assert_eq!(prop("v", "movable"), Some(false.into()));
+    assert_eq!(prop("v", "selectedStyle").unwrap()["lineWidth"], 4.0);
+    assert_eq!(prop("l", "fixLocation"), Some(true.into()));
+    assert_eq!(prop("l", "fixed"), None, "only what holds it is sent");
+    assert_eq!(prop("l", "movable"), Some(false.into()));
+    assert!(
+        prop("l", "labelTextStyle").is_some(),
+        "a labeled line's text"
+    );
+    assert_eq!(prop("c", "movable"), Some(false.into()));
+    assert!(prop("c", "selectedStyle").unwrap()["lineColor"].is_string());
+    assert_eq!(prop("pg", "movable"), Some(true.into()));
+    assert_eq!(
+        prop("pg", "selectedStyle").unwrap()["lineStyle"],
+        "dotted",
+        "its own override over its style"
+    );
+    assert_eq!(prop("P", "movable"), Some(false.into()));
+}
+
+/// A list of problems shows its items alone, as the current core renders
+/// one: no text and nothing but its divisions, cascades, pages,
+/// introduction and conclusion. With `asList="false"` it shows everything.
+#[test]
+fn a_division_shown_as_a_list_shows_its_items_alone() {
+    let src = |as_list: &str| {
+        format!(
+            r#"<problems name="ps" {as_list}><title>Two</title>
+                 <p>Instructions</p>
+                 <introduction><p>Start here.</p></introduction>
+                 <problem><p>One</p></problem>
+                 <problem><p>Two</p></problem>
+               </problems>"#
+        )
+    };
+    for (attr, expected) in [
+        ("", vec!["introduction", "division", "division"]),
+        (
+            r#"asList="false""#,
+            vec!["p", "introduction", "division", "division"],
+        ),
+    ] {
+        let doc = load(&src(attr)).unwrap();
+        let (v, root) = view(&doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "ps") else {
+            panic!("a division");
+        };
+        let names: Vec<String> = children
+            .iter()
+            .filter_map(|c| match c {
+                FlatDastContent::Element(e) => match &root.elements[&e.id] {
+                    FlatDastElement::Element { name, .. } => Some(name.clone()),
+                    FlatDastElement::Error { .. } => Some("error".into()),
+                },
+                FlatDastContent::Text(_) => None,
+            })
+            .collect();
+        assert_eq!(names, expected, "{attr}");
+        let has_text = children
+            .iter()
+            .any(|c| matches!(c, FlatDastContent::Text(t) if !t.trim().is_empty()));
+        assert!(!has_text, "{attr}");
+        let has_space = children
+            .iter()
+            .any(|c| matches!(c, FlatDastContent::Text(_)));
+        assert_eq!(has_space, !attr.is_empty(), "{attr}");
+    }
+}
+
+/// An angle in degrees is shown in degrees, also through a reference to it,
+/// which reads `inDegrees` where it was written.
+#[test]
+fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
+    let doc = load(
+        r#"<graph><angle name="a" inDegrees degrees="30"/></graph>
+           <p name="p">$a</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "p") else {
+        panic!("a paragraph");
+    };
+    let FlatDastContent::Element(e) = &children[0] else {
+        panic!("an element");
+    };
+    let FlatDastElement::Element { name, data, .. } = &root.elements[&e.id] else {
+        panic!("an angle");
+    };
+    assert_eq!(name, "angle");
+    assert_eq!(data.props["latex"], Value::from("30^\\circ"));
+}
+
+/// Diffs taken after several ticks (an action that submits as it
+/// changes, the worker's `submitAllAnswers`): an element only one tick
+/// changed keeps its change, and one both changed is sent whole, as it
+/// now is.
+#[test]
+fn two_ticks_taken_at_once_lose_nothing() {
+    let mut doc = load(r#"<hint name="n"><p>N</p></hint><hint name="m"><p>M</p></hint>"#).unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let (n, m) = (
+        doc.resolve_path("n").unwrap(),
+        doc.resolve_path("m").unwrap(),
+    );
+    let open_n = doc.prop_cells(n, "open").unwrap()[0];
+    let open_m = doc.prop_cells(m, "open").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: open_n,
+        value: 1.0,
+    }]);
+    let first = v.after_tick(&doc, &tick);
+    let tick = doc.request(&[
+        Request {
+            cell: open_n,
+            value: 0.0,
+        },
+        Request {
+            cell: open_m,
+            value: 1.0,
+        },
+    ]);
+    let second = v.after_tick(&doc, &tick);
+    let (id_n, id_m) = (v.id_of(n).unwrap(), v.id_of(m).unwrap());
+    assert!(first.elements.contains_key(&id_n) && second.elements.contains_key(&id_n));
+    let merged = v.merge_diffs(first, second);
+    let whole = merged.elements[&id_n]
+        .new_flat_dast_element
+        .as_ref()
+        .expect("changed by both ticks: sent whole");
+    assert_eq!(props(whole)["open"], false);
+    assert_eq!(
+        merged.elements[&id_m].changed_state.as_ref().unwrap()["open"],
+        true
+    );
+}
+
+/// The text of element `id` and of those under it.
+fn text_of(root: &FlatDastRoot, id: u32) -> String {
+    let children = match &root.elements[&id] {
+        FlatDastElement::Element { children, .. } => children,
+        FlatDastElement::Error { children, .. } => children,
+    };
+    children
+        .iter()
+        .map(|c| match c {
+            FlatDastContent::Text(t) => t.clone(),
+            FlatDastContent::Element(e) => text_of(root, e.id),
+        })
+        .collect()
+}
+
+/// A shuffled choice input's choices are sent in the order shown, and so
+/// are their texts: a place's text is its choice's, and neither tells the
+/// order they were written in (#3307).
+#[test]
+fn a_choice_inputs_texts_are_in_the_order_shown() {
+    let doc = load(
+        r#"<choiceInput name="ci" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let e = element(&root, &v, &doc, "ci");
+    let FlatDastElement::Element { children, .. } = e else {
+        panic!("no element");
+    };
+    let shown: Vec<String> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(text_of(&root, e.id)),
+            FlatDastContent::Text(_) => None,
+        })
+        .collect();
+    assert_ne!(shown, ["a", "b", "c", "d"], "this seed shuffles them");
+    let texts: Vec<String> = props(e)["choiceTexts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(texts, shown);
+}
+
+/// While LaTeX is typed into a math input and not entered (#3359), the
+/// field is sent back what was typed, half typed or not, so the editor is
+/// not rewritten under the cursor; once entered, its expression's LaTeX.
+#[test]
+fn a_math_input_is_sent_back_the_latex_being_typed() {
+    let mut doc = load(r#"<mathInput name="mi" prefill="x"/>"#).unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let mi = doc.resolve_path("mi").unwrap();
+    let base = doc.cells[doc.cell("mi", "expr").unwrap().index()];
+    let raw = |v: &mut View, doc: &Document| {
+        let root = v.flat_dast(doc);
+        props(element(&root, v, doc, "mi"))["rawRendererValue"].clone()
+    };
+    // Half typed: it parses to the blank.
+    let blank = doc.parse_math_latex_for(mi, "").unwrap();
+    v.type_latex(mi, Some((r"\frac{1}{".into(), blank, base)));
+    let tick = doc.act(mi, "updateImmediateValue", &[blank]);
+    let diff = v.after_tick(&doc, &tick);
+    let id = v.id_of(mi).unwrap();
+    assert!(diff.elements.contains_key(&id), "{diff:?}");
+    assert_eq!(raw(&mut v, &doc), r"\frac{1}{");
+    // Typed in full, and entered.
+    let half = doc.parse_math_latex_for(mi, r"\frac{1}{2}").unwrap();
+    v.type_latex(mi, Some((r"\frac{1}{2}".into(), half, base)));
+    let tick = doc.act(mi, "updateImmediateValue", &[half]);
+    v.after_tick(&doc, &tick);
+    assert_eq!(raw(&mut v, &doc), r"\frac{1}{2}");
+    v.type_latex(mi, None);
+    let tick = doc.act(mi, "updateValue", &[]);
+    v.after_tick(&doc, &tick);
+    let root = v.flat_dast(&doc);
+    let p = props(element(&root, &v, &doc, "mi"));
+    assert_eq!(p["rawRendererValue"], p["latex"]);
+    assert_eq!(p["text"], "1/2");
+}
+
+/// A math and a text `<substitute>` in one document load, each keyed apart
+/// (two types of one tag), and each shows its own result.
+#[test]
+fn a_math_and_a_text_substitute_load_together() {
+    let doc = load(
+        r#"<p><substitute name="m" match="x" replacement="y">x^2+x</substitute> <substitute name="t" type="text" match="cat" replacement="dog">a cat</substitute></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["value"], "a dog", "{t:?}");
+}

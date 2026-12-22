@@ -20,7 +20,7 @@
         }
     },
     "scripts": {
-        "dev": "vite",
+        "dev": "wireit",
         "build": "wireit",
         "preview": "vite preview",
         "test:before": "npm run build:test2",
@@ -34,6 +34,7 @@
             "command": "cd test/utils && vite build -c vite.dast-to-flat-dast.config.ts",
             "files": [
                 "test/utils/dast-to-flat-dast.ts",
+                "test/utils/flat-dast-filter.ts",
                 "test/utils/vite.dast-to-flat-dast.config.ts"
             ],
             "output": [
@@ -80,7 +81,22 @@
                 "../doenetml-to-pretext:build",
                 "../parser:build",
                 "../codemirror:build",
-                "../math:build"
+                "../math:build",
+                "../ui-components:build",
+                "../doenetml:build"
+            ]
+        },
+        "dev": {
+            "command": "vite",
+            "service": true,
+            "dependencies": [
+                "../doenetml-worker:build",
+                "../doenetml-to-pretext:build",
+                "../parser:build",
+                "../codemirror:build",
+                "../math:build",
+                "../ui-components:build",
+                "../doenetml:build"
             ]
         }
     },
@@ -98,6 +114,7 @@
         "cypress-parallel": "^0.15.0",
         "cypress-plugin-tab": "^1.0.5",
         "cypress-wait-until": "^3.0.2",
+        "jsdom": "^30.1.2",
         "prettier": "^3.5.3",
         "rollup-plugin-polyfill-node": "^0.13.0",
         "vite": "^7.0.0"
@@ -106,6 +123,7 @@
         "tabWidth": 4
     },
     "dependencies": {
+        "@doenet/doenetml": "*",
         "math-expressions": "file:../math"
     }
 }

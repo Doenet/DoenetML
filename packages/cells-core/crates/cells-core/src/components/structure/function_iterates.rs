@@ -1,0 +1,63 @@
+//! `<functionIterates>`: its definition and its planner.
+
+use crate::components::define::*;
+use crate::program::{SymKind, VecOp};
+
+component! {
+    /// `<functionIterates function="$f" initialValue="$x0" numIterates="n">`:
+    /// `n` applications of `f`, a collection (LISTS-1.3). Built like a
+    /// repeat: iteration k holds one hidden tuple, the k-th iterate, `f` of
+    /// the initial value when k is 1 and of iteration k-1's tuple
+    /// otherwise, lowered to numeric operators. `count` (the structural
+    /// cell) is `n`. `iterates` is the list of the iterations' values
+    /// ([`Collection::Iterations`](crate::components::Collection::Iterations)), `allIteratesWithInitial` the same with
+    /// `initialValue` first, and `finalIterate` the last of those.
+    tags: ["functionIterates"],
+    flags: [copyable],
+    renders: Never,
+    // A bare reference reads as its iterates, a math holding their list,
+    // as the current core shows it.
+    reads_as: MathValue,
+    structure: Repeat { count: count },
+    default_prop: iterates,
+    props {
+        numIterates: attr(0.0),
+        numIteratesFloor: computed(OpSpec::Floor, [numIterates]),
+        numIteratesClamped: computed(OpSpec::Vec(VecOp::Clamp), [numIteratesFloor, (0.0), (10_000.0)]),
+        count: computed(OpSpec::NanTo, [numIteratesClamped, (0.0)]),
+        // How many iterates it makes, as the current core names it.
+        numItems: computed(OpSpec::Copy, [count]),
+        // How many entries each iterate has: the function's variables.
+        numDimensions: by_planner,
+        // The value `f` is first applied to: the one number of a function
+        // of one variable, else the tuple of its entries, which follow,
+        // unused ones NaN.
+        initialValue: by_planner,
+        initialEntry1: by_planner,
+        initialEntry2: by_planner,
+        initialEntry3: by_planner,
+        initialEntry4: by_planner,
+        initialEntry5: by_planner,
+        initialEntry6: by_planner,
+        initialEntry7: by_planner,
+        initialEntry8: by_planner,
+        iterates: by_planner,
+        allIteratesWithInitial: by_planner,
+        numItemsWithInitial: computed(OpSpec::Add, [count, (1.0)]),
+        finalIterate: computed(OpSpec::Sym(SymKind::ListItem), [allIteratesWithInitial, numItemsWithInitial]),
+    }
+    machinery: FunctionIterates,
+}
+
+/// The position of `count`: `n`, the structural cell.
+pub const COUNT: usize = Props::AT.count;
+
+// One initial entry for each of the `MAX_TUPLE` an iterate holds.
+const _: () = assert!(
+    Props::AT.initialEntry8 - Props::AT.initialEntry1 + 1 == crate::components::MAX_TUPLE,
+    "an initial entry per entry of a tuple"
+);
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "function_iterates.spec.rs"]
+mod spec;

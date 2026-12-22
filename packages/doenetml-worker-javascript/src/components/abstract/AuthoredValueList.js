@@ -91,18 +91,17 @@ export default class AuthoredValueList extends ValueListComponent {
 
     static componentType = "_authoredValueList";
     // Its entries are a set of like things it holds, so a `copy` given
-    // children adds them after its source's, as a container's does (D71
-    // item 8, D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    // children adds them after its source's, as a container's does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
     static holdsItems = true;
 
     // Documented as properties of an authored list (`mathList.mdx`), so they
-    // stay, though attributes (D41 decision 2 leaves the older properties of
+    // stay, though attributes (LISTS-2.3 leaves the older properties of
     // authored lists open).
     static attributePropertiesKept = ["maxNumber", "unordered"];
 
     static listEntriesFixedByDefault = false;
 
-    // Whether the list takes a write as a whole (`wholeListWrite`, D85): a
+    // Whether the list takes a write as a whole (`wholeListWrite`, ACTIONS-1.4): a
     // list an author writes out does; one that collects or reorders other
     // components (`<collect>`, `<sort>`, `<shuffle>`) does not.
     static listTakesWholeWrite = true;
@@ -111,7 +110,7 @@ export default class AuthoredValueList extends ValueListComponent {
     // `entryFixed` and `entryFixLocation` (and the arrays made from them) are
     // read entry by entry, all from one read of each entry's child
     // (`entrySourceStates`), so that a reference to one entry (`$l[1]` among
-    // `l`'s children) reads only that entry's child (D79, #2697). The list form of `<collect>`, and a `<sort>`
+    // `l`'s children) reads only that entry's child (NAMES-1.7, #2697). The list form of `<collect>`, and a `<sort>`
     // or `<shuffle>` (`ReorderedValueList`), say not: their class is chosen
     // by the type of their entries, so the registered class must hold these
     // as a list of points does, whose `entryFixed` is one value; a
@@ -144,7 +143,7 @@ export default class AuthoredValueList extends ValueListComponent {
     // for a copy of it), as the copy of each child that `<sort>` and
     // `<shuffle>` made was (`entryPresentation`). Otherwise every entry is
     // shown in the list's style. Every entry, in any list, carries its
-    // source's own `hide` (D29).
+    // source's own `hide` (LISTS-1.5).
     static listEntriesShownAsSources = false;
 
     // A list shown as its sources has the style of each source, which a
@@ -225,7 +224,7 @@ export default class AuthoredValueList extends ValueListComponent {
         // `extend=` of this one reads in place of `hiddenIgnoreParent`.
         variables.hiddenWithinList = "entryHiddensWithinList";
         // An entry for a reference with nothing to read, or for a missing
-        // child, is missing (D40).
+        // child, is missing (VALUES-2.3).
         variables.valueMissing = "entriesMissing";
         if (this.listEntriesShownAsSources) {
             // the component an entry stands for, which a list reading the
@@ -292,7 +291,7 @@ export default class AuthoredValueList extends ValueListComponent {
     // the list that holds them: `hide`, `hidden` and the style for every
     // list, and `renderMode` for a list shown as its sources. An authored
     // child's own `styleNumber` beats the list's, which fills in for a child
-    // that sets none (D29's container model). An entry of a list of
+    // that sets none (LISTS-1.5's container model). An entry of a list of
     // graphical objects is drawn in its child's style already
     // (`listEntryChildRendererVariables`), so that list holds only its
     // `styleNumber`, which a component made from one entry takes.
@@ -469,7 +468,7 @@ export default class AuthoredValueList extends ValueListComponent {
     }
 
     // A bare reference with no referent (`$nothing`, a `_missing`) is a
-    // blank entry (D40, #2461). It is in the first group, so that a child's
+    // blank entry (VALUES-2.3, #2461). It is in the first group, so that a child's
     // place among the groups (`componentInd`) is where it is written.
     static returnChildGroups() {
         const [first, ...rest] = this.listChildGroups;
@@ -563,7 +562,7 @@ export default class AuthoredValueList extends ValueListComponent {
                     sourceDependency:
                         extendedListContextDependency(attributeName),
                     // a write to `fixed` or `fixLocation` through a property
-                    // (`$P.xs`) is refused (D65 decision 1)
+                    // (`$P.xs`) is refused (ATTRIBUTES-2.4)
                     sourceIsPropertyOf: (component, stateValues) =>
                         extendedListContextDependency(attributeName)(
                             component,
@@ -609,7 +608,7 @@ export default class AuthoredValueList extends ValueListComponent {
             }),
         };
 
-        // The entries written to the list as a whole (D85, #2689), which
+        // The entries written to the list as a whole (ACTIONS-1.4, #2689), which
         // stand for its entries from then on, of any count, when its entries
         // are its own (`entriesOwn`); `null` until then. Kept and saved, as
         // a value written to a piece of text is.
@@ -631,7 +630,7 @@ export default class AuthoredValueList extends ValueListComponent {
             }),
         };
 
-        // Whether the list's entries are its own (D85 item 2): literal
+        // Whether the list's entries are its own (ACTIONS-1.4): literal
         // pieces of its own text, or none. Not when any entry comes from
         // elsewhere: a component or reference written among its children
         // (`$a`), even one showing nothing now (an empty `<group>`; marked
@@ -699,7 +698,7 @@ export default class AuthoredValueList extends ValueListComponent {
 
         // The reference (`$ml`, `$mi`, or what an `extend` or `copy` of a
         // list is made with) that is the list's whole content, if it is
-        // (D85 amended, item 3): nothing else written beside it. `null`
+        // (ACTIONS-1.4): nothing else written beside it. `null`
         // otherwise.
         // (marked at load, `markWholeContentReferencesAtLoad`)
         stateVariableDefinitions.wholeContentReference = {
@@ -744,8 +743,8 @@ export default class AuthoredValueList extends ValueListComponent {
         // What the reference that is the list's whole content shows now
         // (`wholeContentReference`), through a `<group>` holding one
         // component and a one-shown-thing showing one (a
-        // `<conditionalContent>`, its `<case>`, a one-pick `<select>`; D85
-        // item 7, D72, COLL-3): `{ component }`, the one list shown, or
+        // `<conditionalContent>`, its `<case>`, a one-pick `<select>`; ACTIONS-1.4,
+        // CHOICES-1.8, LISTS-2.4): `{ component }`, the one list shown, or
         // `{ reference }`, the reference whose replacements and sources
         // `wholeContentList` reads (the innermost one shown, or the
         // reference itself). It follows the case changing. `null` when
@@ -802,8 +801,8 @@ export default class AuthoredValueList extends ValueListComponent {
             },
         };
 
-        // The list that is the list's whole content (D85 amended, items 3
-        // and 7), which a write as a whole is passed to: the authored list
+        // The list that is the list's whole content (ACTIONS-1.4),
+        // which a write as a whole is passed to: the authored list
         // written there, the one list a reference gives (a `<mathList>`, a
         // `<sequence>`, a `<collect>`, …) or shows now (through a group of
         // one or a one-shown-thing, `wholeContentShown`), or the
@@ -909,14 +908,14 @@ export default class AuthoredValueList extends ValueListComponent {
         };
 
         // The list written as a whole, by a `<mathInput list>` bound to it
-        // (D85 item 5, through `oneListWrite` of the `<math>` that is the
+        // (INTERACTION-1.7, through `oneListWrite` of the `<math>` that is the
         // list). When the entries are the list's own (`entriesOwn`), it
-        // takes any number of them (D85 item 2). When its whole content is
+        // takes any number of them (ACTIONS-1.4). When its whole content is
         // one list (`wholeContentList`), the write is passed to that list,
-        // whose rule decides (D85 amended, item 3). When they come from
+        // whose rule decides (ACTIONS-1.4). When they come from
         // elsewhere otherwise, the same number is written to each entry,
         // through where it comes from, and another number is refused, so the
-        // input snaps back (INT-1), as is more than `maxNumber` (an edit
+        // input snaps back (INTERACTION-1.7), as is more than `maxNumber` (an edit
         // applies or snaps back, never half). A fixed list, and one that takes no
         // write (`listTakesWholeWrite`: a `<collect>`, `<sort>` or
         // `<shuffle>`), refuse any.
@@ -978,8 +977,8 @@ export default class AuthoredValueList extends ValueListComponent {
                         : coordinatesValueOf(entry);
                 });
                 // a list whose whole content is one list passes the write
-                // to that list, whose rule decides the count (D85 amended,
-                // item 3): any for a list input or a list of its own
+                // to that list, whose rule decides the count (ACTIONS-1.4):
+                // any for a list input or a list of its own
                 // pieces, none for a `<sequence>` or `<collect>`
                 if ("wholeContentList" in dependencyValues) {
                     if (
@@ -1000,8 +999,8 @@ export default class AuthoredValueList extends ValueListComponent {
                 }
                 // a reference or one-shown-thing that is the whole content
                 // but shows no one list now (a case showing nothing, or two
-                // maths) is entries from elsewhere: the count is fixed (D85
-                // item 7, item 3), not the list's own
+                // maths) is entries from elsewhere: the count is fixed (ACTIONS-1.4),
+                // not the list's own
                 if (
                     (await stateValues.entriesOwn) &&
                     (await stateValues.wholeContentReference) === null
@@ -1026,7 +1025,7 @@ export default class AuthoredValueList extends ValueListComponent {
                     // an entry that can't be written (a fixed source, an
                     // entry of a `<sequence>`) would leave the others
                     // written and it not: an edit applies or snaps back,
-                    // never half (D85 item 6, ACT-2a)
+                    // never half (INTERACTION-1.6, ACTIONS-1.3)
                     someEntryRefusesWrite({
                         entryFixed: await stateValues.entryFixed,
                         entryFixLocation: listClass.listEntriesHaveSources
@@ -1048,15 +1047,15 @@ export default class AuthoredValueList extends ValueListComponent {
         };
 
         // What the list takes written as a whole (`wholeListWrite`), so that
-        // an `<updateValue>` it refuses can say why (`doenet-w0223`, D85,
-        // ACT-2a): `{ takes: "any", maxNumber }` when its entries are its
+        // an `<updateValue>` it refuses can say why (`doenet-w0223`, ACTIONS-1.4,
+        // ACTIONS-1.3): `{ takes: "any", maxNumber }` when its entries are its
         // own; `{ takes: "same", count, maxNumber }` when they come from
         // elsewhere; `{ takes: "none", reason }` for a fixed list (`fixed`),
         // one that takes no write (`computed`: a `<collect>`, `<sort>`,
         // `<shuffle>`, or a `<sequence>` as its whole content), and one with
         // an entry from elsewhere that can't be written (`entryFixed`: a
         // fixed source, an entry of a `<sequence>`, a point fixed in place),
-        // as writing the others would apply the edit in half (D85 item 6).
+        // as writing the others would apply the edit in half (INTERACTION-1.6).
         // A list whose whole content is one list has that list's rule,
         // within its own `maxNumber` (`contentFixed` when that list is
         // fixed). It follows the inverse of `wholeListWrite` step by
@@ -1425,7 +1424,7 @@ export default class AuthoredValueList extends ValueListComponent {
         // one whose value is a list (`1, 2`), which is never merged into
         // several entries. A list among the children gives its count of
         // entries, read without its values, so that an entry is placed by
-        // the counts of the children before it (D79). The one exception is
+        // the counts of the children before it (NAMES-1.7). The one exception is
         // a list of coordinates whose only child holds a list (below): an
         // item of it (`component` of `nComponents`). A reference with
         // nothing to read (`referentInfo`
@@ -1444,9 +1443,9 @@ export default class AuthoredValueList extends ValueListComponent {
                 // Each of several coordinates is one, whatever its value,
                 // except a coordinate that is one list and nothing else
                 // (`$l`, `<sequence/>`; `listContent` of the `<math>`),
-                // which is its items, counted without their values (D79):
+                // which is its items, counted without their values (NAMES-1.7):
                 // `<point>($l, 7)</point>` is `(1, 2, 7)` for `l` of `1 2`
-                // and `(7)` for `l` empty (D82).
+                // and `(7)` for `l` empty (LISTS-2.9).
                 const component = this.svComponent;
                 const coordinateChildren = Boolean(
                     component?.doenetAttributes?.coordinateChildren,
@@ -1567,16 +1566,16 @@ export default class AuthoredValueList extends ValueListComponent {
                             : { entryInd: childSource.entryIndex }),
                     };
                     // A reference with nothing to read (`$nothing`, a
-                    // `_missing`) is a blank entry (D40, #2461), whose
+                    // `_missing`) is a blank entry (VALUES-2.3, #2461), whose
                     // value is not read. In a list of points or vectors
                     // it is a missing point, drawn as a blank, not one at
-                    // the origin (VAL-5). A reference past the end of a
+                    // the origin (VALUES-1.2). A reference past the end of a
                     // list is one entry too, a blank one, as its value
                     // and `valueMissing` say (`entriesMissing`): whether
                     // it is past the end is not read here, as that reads
                     // how many entries the list has, which an index into
                     // this list (`$l[5]` among its children) would read
-                    // from itself (D79).
+                    // from itself (NAMES-1.7).
                     if (
                         child.componentType === "_missing" ||
                         child.stateValues?.referentInfo === null
@@ -1616,7 +1615,7 @@ export default class AuthoredValueList extends ValueListComponent {
                 if (emptyLists.length > 0 && entryStructure.length === 0) {
                     // Coordinates in brackets that are all lists with no
                     // items: the brackets hold nothing, which is a blank,
-                    // as `<math>($l)</math>` is (D82). One blank coordinate,
+                    // as `<math>($l)</math>` is (LISTS-2.9). One blank coordinate,
                     // and an info at each list.
                     entryStructure.push({ componentInd: 0, missing: true });
                     for (const {
@@ -1644,7 +1643,7 @@ export default class AuthoredValueList extends ValueListComponent {
                 }
 
                 // the list written as a whole, when its entries are its own
-                // (D85)
+                // (ACTIONS-1.4)
                 if (
                     dependencyValues.entriesOwn &&
                     dependencyValues.entriesWritten !== null
@@ -1862,8 +1861,8 @@ export default class AuthoredValueList extends ValueListComponent {
 
                 // The first entry's write lands last: the core keeps the
                 // write that lands last, so when two entries reach one value
-                // (`<mathList>$x $x</mathList>`), the first wins (D65
-                // decision 2), as for a `<math>` or a point.
+                // (`<mathList>$x $x</mathList>`), the first wins
+                // (INTERACTION-2.4), as for a `<math>` or a point.
                 for (const arrayKey of arrayKeysInFirstWriteOrder(desired)) {
                     const source = entryStructure[arrayKey];
                     if (!source) {
@@ -1974,7 +1973,7 @@ export default class AuthoredValueList extends ValueListComponent {
             },
         };
 
-        // Whether each entry is missing (D40, #2461): a reference among the
+        // Whether each entry is missing (VALUES-2.3, #2461): a reference among the
         // children with nothing to read (`entryStructure`), and a child whose
         // `valueMissing` says so: a reference past the end of a list, or a
         // child that is itself missing (`<math extend="$nothing"/>`,
@@ -1994,14 +1993,14 @@ export default class AuthoredValueList extends ValueListComponent {
                     // A list made of a property of every entry of a list
                     // (`$pl.y`) has a blank entry where that list does
                     // (`doenetAttributes.entriesMissingFromSource`, set in
-                    // `ComponentBuilder`, D40, #2525).
+                    // `ComponentBuilder`, VALUES-2.3, #2525).
                     entriesMissingFromSource: {
                         dependencyType: "doenetAttribute",
                         attributeName: "entriesMissingFromSource",
                     },
                     // A list that is itself missing, as the `matrixSize` of a
                     // blank entry (`$ml[2].matrixSize`) is, has only blank
-                    // entries (D40, #2460).
+                    // entries (VALUES-2.3, #2460).
                     listMissing: {
                         dependencyType: "stateVariable",
                         variableName: "valueMissing",
@@ -2058,7 +2057,7 @@ export default class AuthoredValueList extends ValueListComponent {
                         ) ||
                         // a `<math>` whose content is only missing children,
                         // which holds the blank rather than being missing
-                        // (`<mathList><math>$l[$i]</math> 3</mathList>`, D40,
+                        // (`<mathList><math>$l[$i]</math> 3</mathList>`, VALUES-2.3,
                         // #2525)
                         Boolean(
                             dependencyValuesByKey[arrayKey]?.child?.[0]
@@ -2104,7 +2103,7 @@ export default class AuthoredValueList extends ValueListComponent {
         // The display settings of each entry, or `null` for the list's. An
         // array, read entry by entry, so that a reference to one entry
         // (`$l[1]` inside `l`'s second child) reads only that entry's child
-        // (D79), not every child, whose settings may come from it.
+        // (NAMES-1.7), not every child, whose settings may come from it.
         stateVariableDefinitions.entryDisplaySettings = {
             // A reference to the whole list reads them from the list.
             shadowVariable: true,
@@ -2285,7 +2284,7 @@ export default class AuthoredValueList extends ValueListComponent {
         }
 
         // Read entry by entry, so that a reference to one entry (`$l[1]`
-        // among `l`'s children) reads only that entry's child (D79): each
+        // among `l`'s children) reads only that entry's child (NAMES-1.7): each
         // entry's display settings, presentation and, for a list recording
         // its entries' sources, whether the source is fixed, all from one
         // read of the child (`entrySourceStates`).
@@ -2477,8 +2476,8 @@ export default class AuthoredValueList extends ValueListComponent {
  * Whether a component of `componentType`, the one thing a list's whole
  * content gives, is a list a write as a whole can be passed to: a list
  * (`listEntryComponentType`) or a composite (a `<sequence>`, a `<collect>`),
- * not a group or one-shown-thing, which stands for what it shows (D85
- * item 7) and is passed through (`wholeContentShown`).
+ * not a group or one-shown-thing, which stands for what it shows (ACTIONS-1.4)
+ * and is passed through (`wholeContentShown`).
  */
 function isOneList(componentType, componentInfoObjects) {
     if (ONE_SHOWN_WRAPPERS.includes(componentType)) {
@@ -2650,7 +2649,7 @@ function returnEntryGraphDefinitions(listClass) {
     // to one entry of a list (`$ml[1]`) or to a value other than its
     // referent's own (`$P.x`). Such an entry is not placed as the referent,
     // but is fixed, and fixed in place, as the reference is: as its source is
-    // (CTX-7, #2538), the entry's source for a reference to an entry
+    // (INHERITANCE-1.6, #2538), the entry's source for a reference to an entry
     // (`listEntrySource`).
     definitions.entryChildContextSources = {
         // A reference to the whole list reads the list's, as it reads
@@ -3062,7 +3061,7 @@ export function entryOwnArrayName(name) {
  * entry comes from (`source`, of `entryStructure`), alone: the child as it
  * is, and for an entry of a list among the children, that entry alone
  * (`childIndicesBeforeExpansion`, `listEntryIndex`), so that the entry reads
- * neither the other children nor the other entries of that list (D79).
+ * neither the other children nor the other entries of that list (NAMES-1.7).
  */
 export function entryChildIndices(source) {
     return {
@@ -3303,7 +3302,7 @@ export function restoredValue(value, kind) {
  * list, the others for a list shown as its sources). An entry's `hide` is its
  * source's own, never the list's; a list that reads the entry
  * (`<sort>$c</sort>`) hides it by that. Its `hidden` is also true when the
- * list is hidden (D29).
+ * list is hidden (LISTS-1.5).
  */
 export const ENTRY_PRESENTATION_ARRAYS = Object.freeze({
     hide: "entryHides",
@@ -3342,7 +3341,7 @@ export const ENTRY_PRESENTATION_SOURCE_VARIABLES = [
  * A source whose `styleNumber` is its default (`usedDefault`, the
  * dependency's record of which of those variables are) sets no style, so
  * its entry takes the list's: a list's style fills in what the source leaves
- * unset, and never overrides one it sets (D29's container model, CTX-5).
+ * unset, and never overrides one it sets (LISTS-1.5's container model, INHERITANCE-1.5).
  * A style the source has from where it sits (`<graph styleNumber="2">`) is
  * one it sets, as it is drawn with it.
  */
@@ -3398,7 +3397,7 @@ function returnEntryPresentationDefinitions(listClass) {
     const definitions = {};
 
     // An array, read entry by entry, so that a reference to one entry
-    // (`$l[1]` among `l`'s children) reads only that entry's child (D79),
+    // (`$l[1]` among `l`'s children) reads only that entry's child (NAMES-1.7),
     // not every child, whose `hide` may come from it.
     definitions.entryPresentation = {
         // A reference to the whole list reads the list's.
@@ -3468,7 +3467,7 @@ function returnEntryPresentationDefinitions(listClass) {
                 // and the list, such as an inner `<textList hide>` or a
                 // `<group hide>` it is a replacement of, hides the entry as
                 // the list's own `hide` does: not drawn and `hidden`, but
-                // its `hide` is still the source's own (D29, #2390). The
+                // its `hide` is still the source's own (LISTS-1.5, #2390). The
                 // list a `copy=` or `extend=` of this one is made of is not
                 // such a container: this list's own `hide` decides in its
                 // place.
@@ -3517,7 +3516,7 @@ function returnEntryPresentationDefinitions(listClass) {
     // a hidden container of its source inside the list, or with the list.
     // The list's `hiddenIgnoreParent` includes a hidden composite the list
     // came from, such as a `<group hide>` (#2375). The entry's `hide` stays
-    // its source's (D29).
+    // its source's (LISTS-1.5).
     definitions.entryHiddenIgnoreParents = {
         returnDependencies: () => ({
             entryPresentation: {
@@ -3587,7 +3586,7 @@ function returnEntryPresentationDefinitions(listClass) {
 
 /**
  * The one per-entry variable of a list that reads each entry's settings
- * entry by entry (`listEntrySettingsPerEntry`, D79, Doenet/DoenetML#2697):
+ * entry by entry (`listEntrySettingsPerEntry`, NAMES-1.7, Doenet/DoenetML#2697):
  * `entrySourceStates`, which reads the child an entry comes from once
  * (`entryStructure`, `entryChildIndices`), with every variable of it that
  * shows or places the entry, and, in the same definition, the arrays computed
@@ -3666,7 +3665,7 @@ function entrySourceStateDefinitions({
         // also where it is made a component (`<booleanInput>$ml[1].fixed
         // </booleanInput>`, `<boolean extend="$ml[1].fixed"/>`), which
         // stopped the document without a type here. No write goes through:
-        // one to a list entry's `fixed` is refused (D65 decision 1).
+        // one to a list entry's `fixed` is refused (ATTRIBUTES-2.4).
         ...contextArrays.map(([, arrayName]) => ({
             variableName: arrayName,
             isArray: true,
@@ -3857,7 +3856,7 @@ function entrySourceStateDefinitions({
                 // the list, such as an inner `<textList hide>` or a `<group
                 // hide>` it is a replacement of, hides the entry as the
                 // list's own `hide` does: not drawn and `hidden`, but its
-                // `hide` is still the source's own (D29, #2390). The list a
+                // `hide` is still the source's own (LISTS-1.5, #2390). The list a
                 // `copy=` or `extend=` of this one is made of is not such a
                 // container: this list's own `hide` decides in its place.
                 const shadowedList =
@@ -3904,7 +3903,7 @@ function entrySourceStateDefinitions({
                 // Each attribute a component made from the entry takes: the
                 // source's, if it sets one, else the list's `styleNumber`
                 // (or `renderMode`) where the list sets one, else the list's
-                // default. A list's `hide` is never an entry's (D29).
+                // default. A list's `hide` is never an entry's (LISTS-1.5).
                 for (const [entryVariable, arrayName] of attributeArrays) {
                     const listValue =
                         globalDependencyValues[`list_${entryVariable}`];
@@ -3930,7 +3929,7 @@ function entrySourceStateDefinitions({
 
                 // Fixed, or fixed in place, with the list, or as the entry's
                 // child is: the child itself, a reference as what it
-                // references is (CTX-7, #2538), an entry of a list among the
+                // references is (INHERITANCE-1.6, #2538), an entry of a list among the
                 // children as that list holds it (#2239, #2526).
                 const context = {};
                 for (const [name, arrayName] of contextArrays) {
@@ -3975,7 +3974,7 @@ function entrySourceStateDefinitions({
  * one, else the list's. The list's `hide` is not taken for an entry's: it
  * hides the list, which hides its entries (`hidden`), but an entry's `hide`
  * stays its source's, and the list's `hide="false"` does not show an entry
- * whose source is hidden (D29). Those an
+ * whose source is hidden (LISTS-1.5). Those an
  * entry read by itself takes as attributes (`ENTRY_ATTRIBUTE_TYPES`) are
  * arrays with an entry per entry (`entryAttributeArrayDefinition`). Changing
  * which entries are hidden changes the children the parent draws.
@@ -4049,7 +4048,7 @@ export const ENTRY_ATTRIBUTE_TYPES = Object.freeze({
  * The array `arrayName` of `entryVariable` (one of `ENTRY_ATTRIBUTE_TYPES`)
  * of each entry of a list: the source's, if it sets one, else the list's
  * `styleNumber` (or `renderMode`) where the list sets one, else the list's
- * default. A list's `hide` is never an entry's (D29). It has an entry per
+ * default. A list's `hide` is never an entry's (LISTS-1.5). It has an entry per
  * entry (`entryStyleNumber2`), which the component made from one entry takes
  * as its own attribute (`companionOfEachEntry`); a value neither the list
  * nor the source sets is a default, which leaves that attribute to where the
@@ -4165,9 +4164,9 @@ export function sourceComponentOf(source) {
  * For a `copy=` of `list`, an `extend` of a list, a property or a composite
  * (`<mathList extend="$l"/>`), paste in place of the composite that extend
  * makes (`extendListViaComposite`) what it stands for, as an unlinked copy
- * makes it, so that the copy is not linked to what `list` extends (CPY-4).
+ * makes it, so that the copy is not linked to what `list` extends (COPIES-2.1).
  * A component it names whole (`extendsList`), a list or a `<repeat>`, is
- * pasted (its DoenetML); a property's values are held (CPY-5).
+ * pasted (its DoenetML); a property's values are held (COPIES-1.5).
  */
 async function pasteWhatListExtends(list, serialized, parameters) {
     const compositeIdx = list.doenetAttributes?.extendListViaComposite;
@@ -4213,7 +4212,7 @@ async function pasteWhatListExtends(list, serialized, parameters) {
 /**
  * Whether an entry of a list written as a whole can't take its new value,
  * so that the write is refused rather than applied to the other entries
- * alone (D85 item 6: an edit applies or snaps back, never half): its source
+ * alone (INTERACTION-1.6: an edit applies or snaps back, never half): its source
  * is fixed (`entryFixed`, which a `<sequence>`'s entries are, unless it is
  * written `fixed="false"`), or, for a point or vector, fixed in place
  * (`entryFixLocation`, whose coordinates are its location). A value's

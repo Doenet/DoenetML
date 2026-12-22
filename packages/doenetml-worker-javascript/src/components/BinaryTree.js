@@ -111,7 +111,7 @@ export default class BinaryTree extends BlockComponent {
                         : [
                               codedDiagnostic({
                                   type: "warning",
-                                  code: "doenet-w0266",
+                                  code: "doenet-w0268",
                               }),
                           ],
                 };

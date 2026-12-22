@@ -1,6 +1,6 @@
 /**
  * A generated differential test of the cycles through a section's number
- * (D57, #2623 item 1, #2618's approach (a)).
+ * (DIAGNOSTICS-2.5, #2623 item 1, #2618's approach (a)).
  *
  * The load-time check (`breakReferenceCycles`, with the edges from a
  * reference to a section's number to what its numbering waits for) predicts
@@ -353,7 +353,7 @@ describe("Cycles through a section's number, against the run time @group4", () =
             } else {
                 tally.loads++;
                 for (const [v, outcome] of shipped.entries()) {
-                    // no false `e0005` (D61 decision 1: a `<conditionalContent>`
+                    // no false `e0005` (DIAGNOSTICS-2.5: a `<conditionalContent>`
                     // whose condition reads the number and whose case may make
                     // a section was one, before the edges went only to what
                     // a composite counts), and the same number

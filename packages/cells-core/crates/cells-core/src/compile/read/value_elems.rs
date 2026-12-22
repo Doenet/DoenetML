@@ -1,0 +1,396 @@
+//! An element written where a value is read (ADR 0113, PLACEMENT-1.1 of the
+//! principles): inside math text, a `<number>`, a `<boolean>`, a `<when>`,
+//! an operator, a point's coordinates. It is built as a component of the
+//! element it is written in, and read there as a reference to it would be
+//! (VALUES-1.1): it follows the element's value and takes a write as a
+//! reference does. It is not drawn on its own.
+
+use crate::compile::*;
+use crate::components::{ChildrenDecl, ChildrenKind};
+
+/// Reading the source, an element in a value position: which element
+/// children outlining builds as values, and the reference that reads one.
+impl SourceReader<'_> {
+    /// Whether element child `n` of an element of type `owner` is an
+    /// element in a value position, which outlining builds as a component
+    /// of it and the owner reads as a reference (ADR 0113): the owner
+    /// reads its children as a value or math text, and `n` is content,
+    /// none of the groups the owner reads beside it. An input's is what
+    /// it is bound to, as a reference child is. A type that joins its
+    /// elements (a `<text>`, ADR 0053) reads them as they show in text.
+    /// An evaluation is inlined (ADR 0088) when it names a plain function
+    /// by syntax ([`Self::evaluation_inlines`]), else built as one whose
+    /// value is read; a composite (a `<group>`, a repeat, a choice) or a
+    /// type with no default prop has no value of its own.
+    pub(in crate::compile) fn is_value_element(&self, owner: ComponentType, n: NodeId) -> bool {
+        let def = owner.def();
+        matches!(def.children.kind, ChildrenKind::Math | ChildrenKind::Value)
+            && !def.flags.joins_elements
+            && self.is_value_element_in(&def.children, n)
+    }
+
+    /// Whether element child `n` of an element of type `owner` is a
+    /// `<group>` or a `<setup>` where the owner reads a value: built, but
+    /// read as its content there, a group's, or nothing, a setup's
+    /// (PLACEMENT-1.1).
+    pub(in crate::compile) fn is_spliced_element(&self, owner: ComponentType, n: NodeId) -> bool {
+        let def = owner.def();
+        matches!(def.children.kind, ChildrenKind::Math | ChildrenKind::Value)
+            && !def.flags.joins_elements
+            && splices_in_math(self.dast, n)
+    }
+
+    /// Whether `n`, a child of a `<when>`, is an element in a value
+    /// position: its content is a condition (ADR 0113).
+    pub(in crate::compile) fn is_when_value_element(&self, n: NodeId) -> bool {
+        self.is_value_element_in(&ChildrenDecl::RENDERED, n)
+    }
+
+    /// Whether `n` is a content element no group of `decl` takes, with a
+    /// value of its own. A written input is never its value (REFERENCES-1.11,
+    /// REFERENCES-1.3): it is shown where it is written.
+    fn is_value_element_in(&self, decl: &ChildrenDecl, n: NodeId) -> bool {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Element || self.is_not_content(n) {
+            return false;
+        }
+        let tag = d.str(n);
+        if decl
+            .groups
+            .iter()
+            .any(|g| g.name == tag || g.types.iter().any(|k| k.def().tags.contains(&tag)))
+        {
+            return false;
+        }
+        // An input's `<description>` is accessibility text, no value.
+        if tag == "description" {
+            return false;
+        }
+        let Some(ty) = ComponentType::from_tag(tag) else {
+            // A tag no type has is outlined, and reported, all the same.
+            return true;
+        };
+        if tag == "evaluate" {
+            return !self.evaluation_inlines(n);
+        }
+        !matches!(tag, "setup" | "module")
+            && !ty.is_input()
+            && ty.structure_kind().is_none()
+            && ty.def().machinery.is_none()
+            && ty.def().default_prop.is_some()
+    }
+
+    /// Whether evaluation `n` (an `<evaluate>`, as `$$f(x)` is read) names,
+    /// by its syntax alone, a function an evaluation in math inlines (ADR
+    /// 0088, amended): its attributes only `function` and `input`, its
+    /// function one name with no prop or index, and every element of that
+    /// name a `<function>` with none of the attributes that make one other
+    /// than a plain formula, symbolic, its variables written out. Any other evaluation in a value position is
+    /// built as an `<evaluate>`, its value read as a leaf: right for any
+    /// function, so a plain one judged otherwise costs only a component.
+    pub(in crate::compile) fn evaluation_inlines(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        if d.attrs(n)
+            .any(|a| !matches!(d.attr_name(a), "function" | "input"))
+        {
+            return false;
+        }
+        let Some(m) = d.attr(n, "function").and_then(|a| self.single_macro(a)) else {
+            return false;
+        };
+        let &[name] = d.macro_path(m) else {
+            return false;
+        };
+        if d.macro_has_index(m) {
+            return false;
+        }
+        let name = d.strings.get(name);
+        let mut found = false;
+        for k in NodeId::below(d.len()) {
+            if d.kind(k) != NodeKind::Element {
+                continue;
+            }
+            let Some(a) = d.attr_peek(k, "name") else {
+                continue;
+            };
+            if self.attr_text(a).as_deref() != Some(name) {
+                continue;
+            }
+            if d.str(k) != "function"
+                || super::maths::NOT_PLAIN_ATTRS
+                    .iter()
+                    .any(|x| d.attr_peek(k, x).is_some())
+            {
+                return false;
+            }
+            // Symbolic, and its variables written out.
+            let symbolic = d.attr_peek(k, "symbolic").is_none_or(|a| {
+                self.attr_text(a)
+                    .is_some_and(|s| matches!(s.trim().to_ascii_lowercase().as_str(), "" | "true"))
+            });
+            let literal_variables = ["variables", "variable"]
+                .iter()
+                .filter_map(|v| d.attr_peek(k, v))
+                .all(|a| self.attr_text(a).is_some());
+            if !symbolic || !literal_variables {
+                return false;
+            }
+            found = true;
+        }
+        found
+    }
+
+    /// The element outlining built for node `n`, an element in a value
+    /// position in template `t`; none when it built none.
+    pub(in crate::compile) fn value_elem(&self, t: TemplateId, n: NodeId) -> Option<ElemId> {
+        if self.dast.kind(n) != NodeKind::Element {
+            return None;
+        }
+        self.outlined(t)
+            .elems
+            .iter()
+            .position(|el| el.node == n && !el.cloned && el.value)
+            .map(ElemId::from_index)
+    }
+
+    /// A reference to element `x`, written at node `n` in a value position
+    /// (ADR 0113): its default prop, as `$x` would read it.
+    pub(in crate::compile) fn plan_value_elem(
+        &self,
+        ar: &mut Arenas,
+        x: ElemId,
+        n: NodeId,
+    ) -> RefId {
+        ar.push_ref(RefPlan {
+            hops: 0,
+            steps: vec![Step::Elem(x)],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Spelled(format!("<{}>", self.dast.str(n)).into()),
+            node: n,
+        })
+    }
+
+    /// The plan of node `n` read as a value: a `$ref`'s, or an element's
+    /// in a value position (ADR 0113); an element outlining did not build
+    /// is refused, naming `context`.
+    pub(in crate::compile) fn plan_value_ref(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+        context: &str,
+    ) -> Result<RefId> {
+        if self.dast.kind(n) != NodeKind::Element {
+            return self.plan_ref(ar, t, scope, n);
+        }
+        let tag = self.dast.str(n);
+        match self.value_elem(t, n) {
+            Some(x) => Ok(self.plan_value_elem(ar, x, n)),
+            // An input stands for no value: an error at the input, and
+            // what is read there is missing (REFERENCES-1.11, DIAGNOSTICS-2.5).
+            None if self.report_input_in_value(ar, n) => Ok(ar.push_ref(RefPlan {
+                hops: 0,
+                steps: vec![Step::Nothing],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("<{tag}>").into()),
+                node: n,
+            })),
+            None => Err(Error::Unsupported(format!("a <{tag}> inside {context}"))),
+        }
+    }
+
+    /// When element `n`, written where a value is read, is an input, which
+    /// stands for no value: `doenet-e0100` at it, naming the tag it is
+    /// written in (REFERENCES-1.11), and true.
+    pub(in crate::compile) fn report_input_in_value(&self, ar: &mut Arenas, n: NodeId) -> bool {
+        let d = self.dast;
+        let Some(input) = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input()) else {
+            return false;
+        };
+        let parent = NodeId::below(d.len())
+            .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&n))
+            .map_or("", |p| d.str(p));
+        ar.error_at(
+            n,
+            &Error::InputNotShown {
+                input: input.tag().into(),
+                tag: parent.into(),
+            },
+        );
+        true
+    }
+
+    /// Whether node `n` (a `$ref`, or an element in a value position)
+    /// reads a text value.
+    pub(in crate::compile) fn node_reads_text(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+    ) -> bool {
+        match self.dast.kind(n) {
+            NodeKind::Macro => self.macro_reads_text(t, scope, n),
+            NodeKind::Element => self.value_elem(t, n).is_some_and(|x| {
+                super::values::prop_is_text(self.outlined(t).elems[x.index()].component_type, None)
+            }),
+            _ => false,
+        }
+    }
+
+    /// The content of element `el` of template `t` read as a value: its
+    /// text and `$ref`s, as [`Self::content_nodes`], and each element in a
+    /// value position outlining built for it (ADR 0113), in order.
+    pub(in crate::compile) fn value_content_nodes(&self, t: TemplateId, el: NodeId) -> Vec<NodeId> {
+        let d = self.dast;
+        d.children(el)
+            .iter()
+            .copied()
+            .filter(|&n| match d.kind(n) {
+                NodeKind::Element => self.value_elem(t, n).is_some(),
+                _ => !self.is_blank(n),
+            })
+            .collect()
+    }
+
+    /// Refuse an element inside `<when>` `w_el` that it reads no value of:
+    /// one outlining built none for.
+    pub(in crate::compile) fn refuse_when_elements(
+        &self,
+        t: TemplateId,
+        w_el: NodeId,
+    ) -> Result<()> {
+        let d = self.dast;
+        for &n in d.children(w_el) {
+            if d.kind(n) != NodeKind::Element || self.is_not_content(n) {
+                continue;
+            }
+            if self.value_elem(t, n).is_none() {
+                return Err(Error::Unsupported(format!(
+                    "a <{}> inside a <when>",
+                    d.str(n)
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether element child `k` of an `<answer>` is content written as a
+    /// value (ADR 0113): `<answer><math>x</math>+1</answer>`, read as
+    /// `$m+1` is. Not an input, an award, what it records, presentation,
+    /// or a container holding inputs.
+    pub(in crate::compile) fn is_answer_value_child(&self, t: TemplateId, k: ElemId) -> bool {
+        let el = &self.outlined(t).elems[k.index()];
+        let ty = el.component_type;
+        el.node != NodeId::NONE
+            && !el.cloned
+            && ty.response().is_none()
+            && !ty.plays(Role::Award)
+            && !ty.plays(Role::ConsiderAsResponses)
+            && self.is_when_value_element(el.node)
+            && self.inputs_inside(t, k).is_none()
+    }
+
+    /// The element children of answer `e` written as values in it
+    /// ([`Self::is_answer_value_child`]), in order.
+    pub(in crate::compile) fn answer_value_children(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Vec<ElemId> {
+        self.elem_children(t, e)
+            .into_iter()
+            .filter(|&k| self.is_answer_value_child(t, k))
+            .collect()
+    }
+
+    /// The content of answer `e` (at `el`): its text and `$ref`s and each
+    /// element child written as a value in it, in order (ADR 0113).
+    pub(in crate::compile) fn answer_content(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+    ) -> Vec<NodeId> {
+        let values: Vec<NodeId> = self
+            .answer_value_children(t, e)
+            .into_iter()
+            .map(|k| self.outlined(t).elems[k.index()].node)
+            .collect();
+        let d = self.dast;
+        d.children(el)
+            .iter()
+            .copied()
+            .filter(|&n| match d.kind(n) {
+                NodeKind::Element => values.contains(&n),
+                _ => !self.is_blank(n),
+            })
+            .collect()
+    }
+
+    /// What the elements written as values in answer `e` make it compare
+    /// when it gives no `type`, as the current core infers it: math when
+    /// one is a math or a number, else text when one is a text, else a
+    /// boolean when one is; none with no such element.
+    pub(in crate::compile) fn answer_value_kind(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+    ) -> Option<ValueKind> {
+        if self.dast.attr_peek(el, "type").is_some() {
+            return None;
+        }
+        let kinds: Vec<ComponentType> = self
+            .answer_value_children(t, e)
+            .into_iter()
+            .map(|k| self.outlined(t).elems[k.index()].component_type)
+            .collect();
+        if kinds.is_empty() {
+            None
+        } else if kinds
+            .iter()
+            .any(|k| !k.plays(Role::TextValue) && !k.plays(Role::BooleanValue))
+        {
+            Some(ValueKind::Math)
+        } else if kinds.iter().any(|k| k.plays(Role::TextValue)) {
+            Some(ValueKind::Text)
+        } else {
+            Some(ValueKind::Boolean)
+        }
+    }
+
+    /// The `$ref`s `<when>` `w` (at `w_el`) of template `t` reads, each
+    /// with the element it is planned from: its own, and those inside each
+    /// element written as a value in it, through theirs (ADR 0113), so a
+    /// `$mi` in `<when><math>$mi</math> = x</when>` is a response as one
+    /// written in the when is.
+    pub(in crate::compile) fn when_macros(
+        &self,
+        t: TemplateId,
+        w: ElemId,
+        w_el: NodeId,
+    ) -> Vec<(NodeId, ElemId)> {
+        let d = self.dast;
+        let mut out = Vec::new();
+        let mut stack = vec![(w_el, w)];
+        while let Some((el, scope)) = stack.pop() {
+            for &n in d.children(el) {
+                match d.kind(n) {
+                    NodeKind::Macro => out.push((n, scope)),
+                    NodeKind::Element => {
+                        if let Some(x) = self.value_elem(t, n)
+                            && self.outlined(t).elems[x.index()].value
+                        {
+                            stack.push((n, x));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        out
+    }
+}

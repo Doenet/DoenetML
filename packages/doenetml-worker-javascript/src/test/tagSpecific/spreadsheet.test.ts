@@ -1589,9 +1589,12 @@ describe("Spreadsheet tag tests @group1", async () => {
         await check_values(A1, A2);
     });
 
-    it("references to cells are not adapted", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "references to cells are not adapted",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <spreadsheet minNumRows="4" minNumColumns="4" name="s">
   <cell>1</cell><cell>2</cell>
 </spreadsheet>
@@ -1612,94 +1615,95 @@ describe("Spreadsheet tag tests @group1", async () => {
 </tabular>
 
   `,
-        });
+            });
 
-        async function check_items(A1 = "", B1 = "", B2 = "") {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("row1")
-                ].activeChildren.map((v) => v.componentIdx),
-            ).eqls([
-                await resolvePathToNodeIdx("c11"),
-                await resolvePathToNodeIdx("c12"),
-                await resolvePathToNodeIdx("c13"),
-            ]);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("row2")
-                ].activeChildren.map((v) => v.componentIdx),
-            ).eqls([
-                await resolvePathToNodeIdx("c21"),
-                await resolvePathToNodeIdx("c22"),
-            ]);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("c1")].stateValues
-                    .text,
-            ).eq(B1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("c2")].stateValues
-                    .text,
-            ).eq(A1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("c11")].stateValues
-                    .text,
-            ).eq(B1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("c12")].stateValues
-                    .text,
-            ).eq("Hello");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("c13")].stateValues
-                    .text,
-            ).eq(B2);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("c21")].stateValues
-                    .text,
-            ).eq("Bye");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("c22")].stateValues
-                    .text,
-            ).eq(A1);
-        }
+            async function check_items(A1 = "", B1 = "", B2 = "") {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("row1")
+                    ].activeChildren.map((v) => v.componentIdx),
+                ).eqls([
+                    await resolvePathToNodeIdx("c11"),
+                    await resolvePathToNodeIdx("c12"),
+                    await resolvePathToNodeIdx("c13"),
+                ]);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("row2")
+                    ].activeChildren.map((v) => v.componentIdx),
+                ).eqls([
+                    await resolvePathToNodeIdx("c21"),
+                    await resolvePathToNodeIdx("c22"),
+                ]);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("c1")].stateValues
+                        .text,
+                ).eq(B1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("c2")].stateValues
+                        .text,
+                ).eq(A1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("c11")]
+                        .stateValues.text,
+                ).eq(B1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("c12")]
+                        .stateValues.text,
+                ).eq("Hello");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("c13")]
+                        .stateValues.text,
+                ).eq(B2);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("c21")]
+                        .stateValues.text,
+                ).eq("Bye");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("c22")]
+                        .stateValues.text,
+                ).eq(A1);
+            }
 
-        let A1 = "1",
-            B1 = "2",
-            B2 = "";
+            let A1 = "1",
+                B1 = "2",
+                B2 = "";
 
-        await check_items(A1, B1, B2);
+            await check_items(A1, B1, B2);
 
-        // change cells
-        A1 = "A";
-        B1 = "B";
-        B2 = "C";
-        await changeSpreadsheetText({
-            componentIdx: await resolvePathToNodeIdx("s"),
-            column: 1,
-            row: 1,
-            text: A1,
-            core,
-        });
-        await changeSpreadsheetText({
-            componentIdx: await resolvePathToNodeIdx("s"),
-            column: 2,
-            row: 1,
-            text: B1,
-            core,
-        });
-        await changeSpreadsheetText({
-            componentIdx: await resolvePathToNodeIdx("s"),
-            column: 2,
-            row: 2,
-            text: B2,
-            core,
-        });
+            // change cells
+            A1 = "A";
+            B1 = "B";
+            B2 = "C";
+            await changeSpreadsheetText({
+                componentIdx: await resolvePathToNodeIdx("s"),
+                column: 1,
+                row: 1,
+                text: A1,
+                core,
+            });
+            await changeSpreadsheetText({
+                componentIdx: await resolvePathToNodeIdx("s"),
+                column: 2,
+                row: 1,
+                text: B1,
+                core,
+            });
+            await changeSpreadsheetText({
+                componentIdx: await resolvePathToNodeIdx("s"),
+                column: 2,
+                row: 2,
+                text: B2,
+                core,
+            });
 
-        await check_items(A1, B1, B2);
-    });
+            await check_items(A1, B1, B2);
+        },
+    );
 
     async function test_merge_coordinates(
         core: PublicDoenetMLCore,
@@ -2165,9 +2169,12 @@ describe("Spreadsheet tag tests @group1", async () => {
         ).eq("");
     });
 
-    it("fixed cells are marked read-only for the renderer", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fixed cells are marked read-only for the renderer",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <spreadsheet name="ss" minNumRows="3" minNumColumns="3">
     <row>
       <cell fixed>locked</cell>
@@ -2178,44 +2185,51 @@ describe("Spreadsheet tag tests @group1", async () => {
     </row>
   </spreadsheet>
   `,
-        });
+            });
 
-        const ssIdx = await resolvePathToNodeIdx("ss");
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            const ssIdx = await resolvePathToNodeIdx("ss");
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // `fixed` is stated on one cell and inherited by the cells of a
-        // `fixed` row; every other position is left editable.
-        expect(stateVariables[ssIdx].stateValues.cellsFixed).eqls([
-            [true, false, false],
-            [true, false, false],
-            [false, false, false],
-        ]);
+            // `fixed` is stated on one cell and inherited by the cells of a
+            // `fixed` row; every other position is left editable.
+            expect(stateVariables[ssIdx].stateValues.cellsFixed).eqls([
+                [true, false, false],
+                [true, false, false],
+                [false, false, false],
+            ]);
 
-        // the flag describes the same cells that reject an edit
-        await changeSpreadsheetText({
-            componentIdx: ssIdx,
-            row: 1,
-            column: 1,
-            text: "changed",
-            prevText: "locked",
-            core,
-        });
-        await changeSpreadsheetText({
-            componentIdx: ssIdx,
-            row: 1,
-            column: 2,
-            text: "changed",
-            prevText: "open",
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ssIdx].stateValues.cells[0][0]).eq("locked");
-        expect(stateVariables[ssIdx].stateValues.cells[0][1]).eq("changed");
-    });
+            // the flag describes the same cells that reject an edit
+            await changeSpreadsheetText({
+                componentIdx: ssIdx,
+                row: 1,
+                column: 1,
+                text: "changed",
+                prevText: "locked",
+                core,
+            });
+            await changeSpreadsheetText({
+                componentIdx: ssIdx,
+                row: 1,
+                column: 2,
+                text: "changed",
+                prevText: "open",
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ssIdx].stateValues.cells[0][0]).eq("locked");
+            expect(stateVariables[ssIdx].stateValues.cells[0][1]).eq("changed");
+        },
+    );
 
-    it("cells of a header row are marked for the renderer", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "cells of a header row are marked for the renderer",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <spreadsheet name="ss" minNumRows="3" minNumColumns="3">
     <row header>
       <cell>name</cell>
@@ -2227,67 +2241,40 @@ describe("Spreadsheet tag tests @group1", async () => {
     </row>
   </spreadsheet>
   `,
-        });
+            });
 
-        const ssIdx = await resolvePathToNodeIdx("ss");
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const ssIdx = await resolvePathToNodeIdx("ss");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // only the positions an actual `<cell>` of the header row occupies:
-        // the rest of the row is padding, with no cell to emphasize
-        expect(stateVariables[ssIdx].stateValues.cellsInHeader).eqls([
-            [true, true, false],
-            [false, false, false],
-            [false, false, false],
-        ]);
+            // only the positions an actual `<cell>` of the header row occupies:
+            // the rest of the row is padding, with no cell to emphasize
+            expect(stateVariables[ssIdx].stateValues.cellsInHeader).eqls([
+                [true, true, false],
+                [false, false, false],
+                [false, false, false],
+            ]);
 
-        // a header row is emphasis only, not a restriction
-        expect(stateVariables[ssIdx].stateValues.cellsFixed).eqls([
-            [false, false, false],
-            [false, false, false],
-            [false, false, false],
-        ]);
-    });
+            // a header row is emphasis only, not a restriction
+            expect(stateVariables[ssIdx].stateValues.cellsFixed).eqls([
+                [false, false, false],
+                [false, false, false],
+                [false, false, false],
+            ]);
+        },
+    );
 
-    it("cell flags follow the cells when a spreadsheet is built from columns and blocks", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "cell flags follow the cells when a spreadsheet is built from columns and blocks",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <spreadsheet name="ss" minNumRows="3" minNumColumns="3">
     <column colNum="2"><cell fixed>c</cell></column>
     <cellBlock rowNum="3" colNum="3"><row header><cell>b</cell></row></cellBlock>
-  </spreadsheet>
-  `,
-        });
-
-        const ssIdx = await resolvePathToNodeIdx("ss");
-        const stateVariables = await core.returnAllStateVariables(false, true);
-
-        expect(stateVariables[ssIdx].stateValues.cellsFixed).eqls([
-            [false, true, false],
-            [false, false, false],
-            [false, false, false],
-        ]);
-        expect(stateVariables[ssIdx].stateValues.cellsInHeader).eqls([
-            [false, false, false],
-            [false, false, false],
-            [false, false, true],
-        ]);
-    });
-    it("a cell placed outside the grid does not take the document down with it", async () => {
-        // `rowNum` and `colNum` are free-form text, so they can name a
-        // position that is not a grid position: `rowNum="0"` is one row above
-        // the first row, and `rowNum="1.5"` is between two rows. Such a cell
-        // is placed nowhere, the same way it contributes nothing to `cells`.
-        for (const placement of [
-            `rowNum="0" colNum="1"`,
-            `rowNum="1" colNum="0"`,
-            `rowNum="1.5" colNum="1"`,
-            `rowNum="-2" colNum="1"`,
-            `rowNum="!" colNum="1"`,
-        ]) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
-  <spreadsheet name="ss" minNumRows="2" minNumColumns="2">
-    <cell ${placement} fixed>nowhere</cell>
   </spreadsheet>
   `,
             });
@@ -2298,23 +2285,68 @@ describe("Spreadsheet tag tests @group1", async () => {
                 true,
             );
 
-            expect(stateVariables[ssIdx].stateValues.cells).eqls([
-                ["", ""],
-                ["", ""],
-            ]);
             expect(stateVariables[ssIdx].stateValues.cellsFixed).eqls([
-                [false, false],
-                [false, false],
+                [false, true, false],
+                [false, false, false],
+                [false, false, false],
             ]);
             expect(stateVariables[ssIdx].stateValues.cellsInHeader).eqls([
-                [false, false],
-                [false, false],
+                [false, false, false],
+                [false, false, false],
+                [false, false, true],
             ]);
-        }
-    });
-    it("cell flags follow cells created by a repeat and survive into an extended spreadsheet", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+        },
+    );
+    it(
+        "a cell placed outside the grid does not take the document down with it",
+        { tags: ["internal"] },
+        async () => {
+            // `rowNum` and `colNum` are free-form text, so they can name a
+            // position that is not a grid position: `rowNum="0"` is one row above
+            // the first row, and `rowNum="1.5"` is between two rows. Such a cell
+            // is placed nowhere, the same way it contributes nothing to `cells`.
+            for (const placement of [
+                `rowNum="0" colNum="1"`,
+                `rowNum="1" colNum="0"`,
+                `rowNum="1.5" colNum="1"`,
+                `rowNum="-2" colNum="1"`,
+                `rowNum="!" colNum="1"`,
+            ]) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
+  <spreadsheet name="ss" minNumRows="2" minNumColumns="2">
+    <cell ${placement} fixed>nowhere</cell>
+  </spreadsheet>
+  `,
+                });
+
+                const ssIdx = await resolvePathToNodeIdx("ss");
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                expect(stateVariables[ssIdx].stateValues.cells).eqls([
+                    ["", ""],
+                    ["", ""],
+                ]);
+                expect(stateVariables[ssIdx].stateValues.cellsFixed).eqls([
+                    [false, false],
+                    [false, false],
+                ]);
+                expect(stateVariables[ssIdx].stateValues.cellsInHeader).eqls([
+                    [false, false],
+                    [false, false],
+                ]);
+            }
+        },
+    );
+    it(
+        "cell flags follow cells created by a repeat and survive into an extended spreadsheet",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <setup><sequence name="s" from="1" to="2" /></setup>
   <spreadsheet name="ss" minNumRows="3" minNumColumns="3">
     <row header><repeat for="$s" valueName="v"><cell fixed>h$v</cell></repeat></row>
@@ -2322,92 +2354,106 @@ describe("Spreadsheet tag tests @group1", async () => {
   </spreadsheet>
   <spreadsheet name="ss2" extend="$ss" />
   `,
-        });
+            });
 
-        const ssIdx = await resolvePathToNodeIdx("ss");
-        const ss2Idx = await resolvePathToNodeIdx("ss2");
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const ssIdx = await resolvePathToNodeIdx("ss");
+            const ss2Idx = await resolvePathToNodeIdx("ss2");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // cells that a `<repeat>` created are placed and flagged like any other
-        expect(stateVariables[ssIdx].stateValues.cells).eqls([
-            ["h1", "h2", ""],
-            ["1", "2", ""],
-            ["", "", ""],
-        ]);
-        expect(stateVariables[ssIdx].stateValues.cellsFixed).eqls([
-            [true, true, false],
-            [false, false, false],
-            [false, false, false],
-        ]);
-        expect(stateVariables[ssIdx].stateValues.cellsInHeader).eqls([
-            [true, true, false],
-            [false, false, false],
-            [false, false, false],
-        ]);
+            // cells that a `<repeat>` created are placed and flagged like any other
+            expect(stateVariables[ssIdx].stateValues.cells).eqls([
+                ["h1", "h2", ""],
+                ["1", "2", ""],
+                ["", "", ""],
+            ]);
+            expect(stateVariables[ssIdx].stateValues.cellsFixed).eqls([
+                [true, true, false],
+                [false, false, false],
+                [false, false, false],
+            ]);
+            expect(stateVariables[ssIdx].stateValues.cellsInHeader).eqls([
+                [true, true, false],
+                [false, false, false],
+                [false, false, false],
+            ]);
 
-        // an extended spreadsheet computes the flags from its own copies of
-        // the cells, so the copy is drawn like the original
-        expect(stateVariables[ss2Idx].stateValues.cellsFixed).eqls(
-            stateVariables[ssIdx].stateValues.cellsFixed,
-        );
-        expect(stateVariables[ss2Idx].stateValues.cellsInHeader).eqls(
-            stateVariables[ssIdx].stateValues.cellsInHeader,
-        );
-    });
+            // an extended spreadsheet computes the flags from its own copies of
+            // the cells, so the copy is drawn like the original
+            expect(stateVariables[ss2Idx].stateValues.cellsFixed).eqls(
+                stateVariables[ssIdx].stateValues.cellsFixed,
+            );
+            expect(stateVariables[ss2Idx].stateValues.cellsInHeader).eqls(
+                stateVariables[ssIdx].stateValues.cellsInHeader,
+            );
+        },
+    );
 
-    it("a fixed spreadsheet refuses an edit at a position no cell fills", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a fixed spreadsheet refuses an edit at a position no cell fills",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <section name="sec" fixed>
     <spreadsheet name="inherited" minNumRows="2" minNumColumns="2" />
   </section>
   <spreadsheet name="fixedSS" fixed minNumRows="2" minNumColumns="2" />
   <spreadsheet name="openSS" minNumRows="2" minNumColumns="2" />
   `,
-        });
-
-        const fixedIdx = await resolvePathToNodeIdx("fixedSS");
-        const openIdx = await resolvePathToNodeIdx("openSS");
-        const inheritedIdx = await resolvePathToNodeIdx("inherited");
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        // `fixed` is inherited from an ancestor, which is why the renderer
-        // reads the spreadsheet's own `fixed` rather than only its cells'
-        expect(stateVariables[fixedIdx].stateValues.fixed).eq(true);
-        expect(stateVariables[inheritedIdx].stateValues.fixed).eq(true);
-        expect(stateVariables[openIdx].stateValues.fixed).eq(false);
-
-        // no `<cell>` backs this position, so `cellsFixed` cannot speak for it
-        expect(stateVariables[fixedIdx].stateValues.cellsFixed).eqls([
-            [false, false],
-            [false, false],
-        ]);
-
-        for (const componentIdx of [fixedIdx, inheritedIdx, openIdx]) {
-            await changeSpreadsheetText({
-                componentIdx,
-                row: 2,
-                column: 2,
-                text: "typed",
-                core,
             });
-        }
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[fixedIdx].stateValues.cells[1][1]).eq("");
-        expect(stateVariables[inheritedIdx].stateValues.cells[1][1]).eq("");
-        expect(stateVariables[openIdx].stateValues.cells[1][1]).eq("typed");
-    });
 
-    it("cells that a data frame supplies are neither fixed nor in a header row", async () => {
-        // A `<dataFrame>` fills the grid without creating a `<cell>` for any
-        // position, so there is nothing for either flag to describe and every
-        // position comes back `false` — at the grid's own dimensions, so the
-        // renderer can still index the arrays by row and column. A `<cell>`
-        // written alongside one is placed as usual.
-        const csv = encodeURIComponent("name,value\nalpha,1\nbeta,2\n");
+            const fixedIdx = await resolvePathToNodeIdx("fixedSS");
+            const openIdx = await resolvePathToNodeIdx("openSS");
+            const inheritedIdx = await resolvePathToNodeIdx("inherited");
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            // `fixed` is inherited from an ancestor, which is why the renderer
+            // reads the spreadsheet's own `fixed` rather than only its cells'
+            expect(stateVariables[fixedIdx].stateValues.fixed).eq(true);
+            expect(stateVariables[inheritedIdx].stateValues.fixed).eq(true);
+            expect(stateVariables[openIdx].stateValues.fixed).eq(false);
+
+            // no `<cell>` backs this position, so `cellsFixed` cannot speak for it
+            expect(stateVariables[fixedIdx].stateValues.cellsFixed).eqls([
+                [false, false],
+                [false, false],
+            ]);
+
+            for (const componentIdx of [fixedIdx, inheritedIdx, openIdx]) {
+                await changeSpreadsheetText({
+                    componentIdx,
+                    row: 2,
+                    column: 2,
+                    text: "typed",
+                    core,
+                });
+            }
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[fixedIdx].stateValues.cells[1][1]).eq("");
+            expect(stateVariables[inheritedIdx].stateValues.cells[1][1]).eq("");
+            expect(stateVariables[openIdx].stateValues.cells[1][1]).eq("typed");
+        },
+    );
+
+    it(
+        "cells that a data frame supplies are neither fixed nor in a header row",
+        { tags: ["internal"] },
+        async () => {
+            // A `<dataFrame>` fills the grid without creating a `<cell>` for any
+            // position, so there is nothing for either flag to describe and every
+            // position comes back `false` — at the grid's own dimensions, so the
+            // renderer can still index the arrays by row and column. A `<cell>`
+            // written alongside one is placed as usual.
+            const csv = encodeURIComponent("name,value\nalpha,1\nbeta,2\n");
+
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <spreadsheet name="fromData" minNumRows="2" minNumColumns="2">
     <dataFrame source="data:text/csv,${csv}" />
   </spreadsheet>
@@ -2417,92 +2463,214 @@ describe("Spreadsheet tag tests @group1", async () => {
     <cell rowNum="2" colNum="2" fixed>held</cell>
   </spreadsheet>
   `,
-        });
+            });
 
-        const fromDataIdx = await resolvePathToNodeIdx("fromData");
-        const mixedIdx = await resolvePathToNodeIdx("mixed");
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const fromDataIdx = await resolvePathToNodeIdx("fromData");
+            const mixedIdx = await resolvePathToNodeIdx("mixed");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // the data frame really did supply the contents
-        expect(stateVariables[fromDataIdx].stateValues.cells).eqls([
-            ["alpha", 1],
-            ["beta", 2],
-        ]);
-        expect(stateVariables[fromDataIdx].stateValues.cellsFixed).eqls([
-            [false, false],
-            [false, false],
-        ]);
-        expect(stateVariables[fromDataIdx].stateValues.cellsInHeader).eqls([
-            [false, false],
-            [false, false],
-        ]);
+            // the data frame really did supply the contents
+            expect(stateVariables[fromDataIdx].stateValues.cells).eqls([
+                ["alpha", 1],
+                ["beta", 2],
+            ]);
+            expect(stateVariables[fromDataIdx].stateValues.cellsFixed).eqls([
+                [false, false],
+                [false, false],
+            ]);
+            expect(stateVariables[fromDataIdx].stateValues.cellsInHeader).eqls([
+                [false, false],
+                [false, false],
+            ]);
 
-        // an authored cell overrides the data frame's value at its position,
-        // and its flags land at that same position
-        expect(stateVariables[mixedIdx].stateValues.cells).eqls([
-            ["label", 1],
-            ["beta", "held"],
-        ]);
-        expect(stateVariables[mixedIdx].stateValues.cellsFixed).eqls([
-            [false, false],
-            [false, true],
-        ]);
-        expect(stateVariables[mixedIdx].stateValues.cellsInHeader).eqls([
-            [true, false],
-            [false, false],
-        ]);
-    });
+            // an authored cell overrides the data frame's value at its position,
+            // and its flags land at that same position
+            expect(stateVariables[mixedIdx].stateValues.cells).eqls([
+                ["label", 1],
+                ["beta", "held"],
+            ]);
+            expect(stateVariables[mixedIdx].stateValues.cellsFixed).eqls([
+                [false, false],
+                [false, true],
+            ]);
+            expect(stateVariables[mixedIdx].stateValues.cellsInHeader).eqls([
+                [true, false],
+                [false, false],
+            ]);
+        },
+    );
 
-    it("<col> children set column widths, as in a tabular", async () => {
-        // The nth `<col>` applies to the nth column; an empty `<col />` holds
-        // a column's place without setting anything.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "<column> children without cells set only column widths",
+        { tags: ["internal"] },
+        async () => {
+            // Each `<column>` lands one past the previous one, as in a `<tabular>`;
+            // an empty `<column />` holds a column's place without setting
+            // anything, and no cells are added.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <spreadsheet name="ss" minNumColumns="3">
-    <col width="30%" />
-    <col />
-    <col width="120px" />
+    <column width="30%" />
+    <column />
+    <column width="120px" />
     <row><cell>a</cell><cell>b</cell></row>
   </spreadsheet>
   `,
-        });
+            });
 
-        const ssIdx = await resolvePathToNodeIdx("ss");
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
-            { size: 30, isAbsolute: false },
-            null,
-            { size: 120, isAbsolute: true },
-        ]);
-    });
+            const ssIdx = await resolvePathToNodeIdx("ss");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
+                { size: 30, isAbsolute: false },
+                null,
+                { size: 120, isAbsolute: true },
+            ]);
+            expect(stateVariables[ssIdx].stateValues.numColumns).eq(3);
+            expect(stateVariables[ssIdx].stateValues.cells).eqls([
+                ["a", "b", ""],
+                ["", "", ""],
+                ["", "", ""],
+                ["", "", ""],
+            ]);
+        },
+    );
 
-    it("<column width> sets the width of the column it is placed in", async () => {
-        // A `<column>` is placed by `colNum` or, without one, one past the
-        // previous `<column>`; its width lands at that position, and outranks
-        // a `<col>` for the same column.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "<column width> sets the width of the column it is placed in",
+        { tags: ["internal"] },
+        async () => {
+            // A `<column>` is placed by `colNum` or, without one, one past the
+            // previous `<column>`, whether or not it has cells; its width lands
+            // at that position, which is where its cells land too.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <spreadsheet name="ss" minNumColumns="2">
-    <col width="10%" />
-    <col width="20%" />
+    <column width="10%" />
+    <column width="20%" />
     <column width="40%"><cell>a</cell></column>
     <column colNum="D" width="50%"><cell>d</cell></column>
     <column width="60%"><cell>e</cell></column>
   </spreadsheet>
   `,
-        });
+            });
 
-        const ssIdx = await resolvePathToNodeIdx("ss");
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
-            { size: 40, isAbsolute: false },
-            { size: 20, isAbsolute: false },
-            null,
-            { size: 50, isAbsolute: false },
-            { size: 60, isAbsolute: false },
-        ]);
-        expect(stateVariables[ssIdx].stateValues.numColumns).eq(5);
-    });
+            const ssIdx = await resolvePathToNodeIdx("ss");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
+                { size: 10, isAbsolute: false },
+                { size: 20, isAbsolute: false },
+                { size: 40, isAbsolute: false },
+                { size: 50, isAbsolute: false },
+                { size: 60, isAbsolute: false },
+            ]);
+            expect(stateVariables[ssIdx].stateValues.numColumns).eq(5);
+            expect(stateVariables[ssIdx].stateValues.cells[0]).eqls([
+                "",
+                "",
+                "a",
+                "d",
+                "e",
+            ]);
+        },
+    );
+
+    it(
+        "two <column>s on the same column merge, the later width winning",
+        { tags: ["internal"] },
+        async () => {
+            // A later `<column>` with no width does not clear an earlier width.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+  <spreadsheet name="ss" minNumColumns="1">
+    <column width="10%" />
+    <column colNum="1" width="30%"><cell>a</cell></column>
+    <column colNum="1"><cell rowNum="2">b</cell></column>
+    <column colNum="3" width="25%" />
+    <column colNum="C" width="15%" />
+  </spreadsheet>
+  `,
+            });
+
+            const ssIdx = await resolvePathToNodeIdx("ss");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
+                { size: 30, isAbsolute: false },
+                null,
+                { size: 15, isAbsolute: false },
+            ]);
+            expect(stateVariables[ssIdx].stateValues.numColumns).eq(3);
+            expect(stateVariables[ssIdx].stateValues.cells[0][0]).eq("a");
+            expect(stateVariables[ssIdx].stateValues.cells[1][0]).eq("b");
+        },
+    );
+
+    it(
+        "a <column> placeholder makes its column exist, with or without a width",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+  <spreadsheet name="ss" minNumColumns="1">
+    <cell>a</cell>
+    <column colNum="6" />
+  </spreadsheet>
+  `,
+            });
+
+            const ssIdx = await resolvePathToNodeIdx("ss");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+            ]);
+            expect(stateVariables[ssIdx].stateValues.numColumns).eq(6);
+        },
+    );
+
+    it(
+        "a <column> past column 1000 sets no width and adds no columns",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+  <spreadsheet name="ss" minNumColumns="2">
+    <column colNum="2000000" width="40%" />
+    <column width="20%" />
+    <column colNum="1" width="10%" />
+  </spreadsheet>
+  `,
+            });
+
+            const ssIdx = await resolvePathToNodeIdx("ss");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
+                { size: 10, isAbsolute: false },
+            ]);
+            expect(stateVariables[ssIdx].stateValues.numColumns).eq(2);
+        },
+    );
 
     it("a column given a width exists even while it is empty", async () => {
         // The situation that prompted column widths: a label column and an
@@ -2510,9 +2678,9 @@ describe("Spreadsheet tag tests @group1", async () => {
         // its width.
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <spreadsheet name="viaCol" minNumColumns="1">
-    <col width="40%" />
-    <col width="60%" />
+  <spreadsheet name="viaPlaceholders" minNumColumns="1">
+    <column width="40%" />
+    <column width="60%" />
     <row><cell fixed>Candidates:</cell></row>
   </spreadsheet>
   <spreadsheet name="viaColumn" minNumColumns="1">
@@ -2523,7 +2691,7 @@ describe("Spreadsheet tag tests @group1", async () => {
         });
 
         const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["viaCol", "viaColumn"]) {
+        for (const name of ["viaPlaceholders", "viaColumn"]) {
             const idx = await resolvePathToNodeIdx(name);
             expect(stateVariables[idx].stateValues.numColumns).eq(2);
             expect(stateVariables[idx].stateValues.cells[0]).eqls([
@@ -2533,30 +2701,37 @@ describe("Spreadsheet tag tests @group1", async () => {
         }
     });
 
-    it("a width that is not positive counts as no width", async () => {
-        // Handsontable cannot draw a zero or negative width at that size, so
-        // such a column is sized automatically instead.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a width that is not positive counts as no width",
+        { tags: ["internal"] },
+        async () => {
+            // Handsontable cannot draw a zero or negative width at that size, so
+            // such a column is sized automatically instead.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <spreadsheet name="ss" minNumColumns="4">
-    <col width="0" />
-    <col width="-10%" />
-    <col width="0%" />
-    <col width="20%" />
+    <column width="0" />
+    <column width="-10%" />
+    <column width="0%" />
+    <column width="20%" />
     <column colNum="4" width="-5px" />
   </spreadsheet>
   `,
-        });
+            });
 
-        const ssIdx = await resolvePathToNodeIdx("ss");
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
-            null,
-            null,
-            null,
-            { size: 20, isAbsolute: false },
-        ]);
-    });
+            const ssIdx = await resolvePathToNodeIdx("ss");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
+                null,
+                null,
+                null,
+                { size: 20, isAbsolute: false },
+            ]);
+        },
+    );
 
     it("a column's width is available as a property", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

@@ -4,12 +4,25 @@ on:
     push:
         branches: ["main"]
     pull_request:
-        branches: ["*"]
+        # `**`, not `*`: `*` does not match a `/`, so a PR stacked on a branch
+        # such as `claude/x` would get no CI.
+        branches: ["**"]
     workflow_dispatch:
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
     cancel-in-progress: true
+
+# `npm ci` runs the install scripts of two Cypress versions and of
+# Playwright's Chromium (through @vscode/test-web), which download about
+# 2 GB of browsers: half of its time on a runner (52 s with them, 21 s
+# without, Dec 2026). No job here uses Playwright's browsers, and only the
+# Cypress jobs need Cypress's, so they are skipped everywhere and the
+# Cypress jobs set CYPRESS_INSTALL_BINARY back to empty, which installs it.
+# The devcontainer jobs install inside the container, without these.
+env:
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    CYPRESS_INSTALL_BINARY: "0"
 
 jobs:
     changes:
@@ -28,15 +41,45 @@ jobs:
             pull-requests: read
         outputs:
             prefigure: ${{ steps.filter.outputs.prefigure }}
+            # `true` unless this is a pull request whose every changed file is
+            # in packages/cells-core. Such a PR can't change
+            # what the JavaScript core, the viewers or the docs do, so the
+            # suites that test only those (most of CI's runner time) skip it.
+            # The cells core still runs in its own workflow, and here in
+            # Build, Test Main, Principle cases and the docs-examples group of
+            # Test Worker JS. A push to main always runs everything.
+            beyond_cells: ${{ github.event_name != 'pull_request' || steps.filter.outputs.beyond_cells == 'true' }}
+            worker_js_groups: ${{ steps.groups.outputs.groups }}
         steps:
             - uses: actions/checkout@v6
             - uses: dorny/paths-filter@v4
               id: filter
               with:
+                  # A file counts for a filter only if it matches every pattern
+                  # in it, so `beyond_cells` matches any file outside cells-core.
+                  predicate-quantifier: "every"
                   filters: |
                       prefigure:
                         - 'packages/prefigure/**'
+                      beyond_cells:
+                        - '**'
+                        - '!packages/cells-core/**'
+            # Test Worker JS's groups for this run: all of them, or only
+            # docs-examples (which loads every docs example on the cells core
+            # too) when the change is cells-only.
+            - name: Choose the Test Worker JS groups
+              id: groups
+              run: |
+                  if [ "${{ github.event_name }}" != "pull_request" ] || [ "${{ steps.filter.outputs.beyond_cells }}" = "true" ]; then
+                      echo 'groups=["group1","group2","group3","group4","docs-examples"]' >> "$GITHUB_OUTPUT"
+                  else
+                      echo 'groups=["docs-examples"]' >> "$GITHUB_OUTPUT"
+                  fi
 
+    # Build builds every package and uploads the wireit caches the other jobs
+    # build from. It fails only when the code doesn't build: the checks on
+    # what it built (types, sizes, memory) are the Checks job's, so a red
+    # check doesn't skip the tests that need this job.
     build:
         name: Build
         runs-on: ubuntu-latest
@@ -46,6 +89,18 @@ jobs:
                 node-version: [24.x]
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
 
+        # The exact Node version of this build, such as 24.24.0. wireit puts
+        # it in every script's fingerprint, so a job that reuses
+        # `build-artifacts` under another Node rebuilds everything, the Rust
+        # included. `24.x` alone doesn't pin it: it takes the Node 24 of the
+        # runner image the job lands on, and while GitHub rolls out a new image
+        # two jobs of one run can get different ones (Dec 2026: 24.22.3 and
+        # 24.24.0, and a quarter of the jobs reusing the artifacts rebuilt).
+        # So every such job sets up this version, and the devcontainer job
+        # installs it with nvm.
+        outputs:
+            node-version: ${{ steps.node.outputs.version }}
+
         steps:
             - uses: actions/checkout@v6
             - name: Use Node.js ${{ matrix.node-version }}
@@ -53,6 +108,8 @@ jobs:
               with:
                   node-version: ${{ matrix.node-version }}
                   cache: "npm"
+            - id: node
+              run: echo "version=$(node -p process.versions.node)" >> "$GITHUB_OUTPUT"
             - run: npm ci
 
             - name: Build
@@ -62,41 +119,6 @@ jobs:
               # set the environmental variable WIREIT_CACHE="local" so that the wireit cache is saved in the .wireit directory.
               env:
                   WIREIT_CACHE: "local"
-
-            # Nothing else in CI runs `tsc`: `Lint Typescript Code` is Prettier
-            # plus a filename-collision check, and the packages built with
-            # `vite build` only *log* their vite-plugin-dts diagnostics before
-            # exiting 0. Twenty-two type errors sat in packages/doenetml that
-            # way. Run here rather than in the lint job because the root
-            # `paths` mapping resolves `@doenet/…` to a package's `dist`, so
-            # type-checking needs the build above. ~30s. The packages that do
-            # not type-check yet are listed, with their error counts, in
-            # scripts/typecheck.mjs.
-            - name: Type check
-              run: npm run typecheck
-
-            # The standalone bundle has carried megabytes it should not have
-            # before — the Rust core was inlined into it until #1465 — and
-            # nothing failed. Checked here rather than in a test job because
-            # this is where the bundles exist.
-            - name: Check standalone bundle size
-              run: npm run check:size -w packages/standalone
-
-            # The language server ships embedded in the code editor as well as
-            # in the VS Code extension, so its size is editor startup cost. It
-            # also has no locale, so a message catalog reaching it is always a
-            # tree-shaking leak — one nearly arrived this way in #1557.
-            - name: Check language server bundle
-              run: npm run check:size -w packages/lsp
-
-            # A bundle holding two copies of @doenet/i18n installs its locale
-            # loaders on an instance the viewer never reads, so every language
-            # renders in English and nothing says so — which is how 0.7.22
-            # shipped. Every built package is scanned, since any bundle that
-            # combines a prebuilt @doenet/doenetml with a source build of
-            # @doenet/i18n can hit it.
-            - name: Check for duplicate i18n instances
-              run: npm run check:i18n-instances
 
             - name: Debug Build Artifacts
               run: |
@@ -115,6 +137,94 @@ jobs:
                       ./packages/*/.wireit/**/*
                       ./package.json
 
+    # The checks on what Build built: types, bundle sizes, i18n instances and
+    # the cells core's session memory. Each fails its PR as it did in Build,
+    # but nothing needs this job, so a red check no longer skips the tests.
+    # Every check runs on every change: together the size and memory checks
+    # take about 22 s in a job that runs anyway, off the critical path.
+    checks:
+        name: Checks
+        runs-on: ubuntu-latest
+        needs: build
+        strategy:
+            matrix:
+                node-version: [24.x]
+        steps:
+            - uses: actions/checkout@v6
+            - name: Use the Build job's Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
+                  cache: "npm"
+            - run: npm ci
+            - name: Download build artifacts
+              uses: actions/download-artifact@v8
+              with:
+                  name: build-artifacts
+
+            # with the wireit cache saved, this build step should be fast.
+            - name: Build (cached)
+              run: |
+                  export NODE_OPTIONS="--max_old_space_size=6114"
+                  npm run build:all-no-docs
+              env:
+                  WIREIT_CACHE: "local"
+
+            # Nothing else in CI runs `tsc`: `Lint Typescript Code` is Prettier
+            # plus a filename-collision check, and the packages built with
+            # `vite build` only *log* their vite-plugin-dts diagnostics before
+            # exiting 0. Twenty-two type errors sat in packages/doenetml that
+            # way. Run here rather than in the lint job because the root
+            # `paths` mapping resolves `@doenet/…` to a package's `dist`, so
+            # type-checking needs the build. About 2 minutes. The packages
+            # that do not type-check yet are listed, with their error counts,
+            # in scripts/typecheck.mjs.
+            - name: Type check
+              run: npm run typecheck
+
+            # The standalone bundle has carried megabytes it should not have
+            # before — the Rust core was inlined into it until #1465 — and
+            # nothing failed. Checked here rather than in a test job because
+            # this is where the bundles exist.
+            - name: Check standalone bundle size
+              run: npm run check:size -w packages/standalone
+
+            # The cells core's worker (dist-cells/: its wasm and script) is
+            # built beside the published worker but shipped on its own, so the
+            # standalone budgets do not see it. Each file is held raw and at
+            # brotli 11 to 8% above its last observation.
+            - name: Check cells worker size
+              run: npm run check:size -w packages/doenetml-worker
+
+            # The language server ships embedded in the code editor as well as
+            # in the VS Code extension, so its size is editor startup cost. It
+            # also has no locale, so a message catalog reaching it is always a
+            # tree-shaking leak — one nearly arrived this way in #1557.
+            - name: Check language server bundle
+              run: npm run check:size -w packages/lsp
+
+            # A bundle holding two copies of @doenet/i18n installs its locale
+            # loaders on an instance the viewer never reads, so every language
+            # renders in English and nothing says so — which is how 0.7.22
+            # shipped. Every built package is scanned, since any bundle that
+            # combines a prebuilt @doenet/doenetml with a source build of
+            # @doenet/i18n can hit it.
+            - name: Check for duplicate i18n instances
+              run: npm run check:i18n-instances
+
+            # The cells core's session memory (Doenet/DoenetML#3022): 10,000
+            # symbolic drags, 100 reloads and 5,000 keystrokes in one wasm
+            # instance of the build above. Linear memory, in 64 KiB pages, must
+            # end within the ceiling packages/cells-core/scripts/wasm-memory-session.json
+            # budgets, and the runtime strings' bytes must equal what it records.
+            # The leak check runs the drives in the test build, whose counted
+            # allocator says each freed core leaves exactly nothing behind
+            # (#3865). The test build is a debug build, about 45 s.
+            - name: Check cells core long-session memory
+              run: |
+                  npm run build:rust:test -w @doenet/cells-core
+                  node packages/cells-core/scripts/wasm-memory.mjs --session --check
+
     test-main:
         name: Test Main
         runs-on: ubuntu-latest
@@ -125,10 +235,10 @@ jobs:
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -173,21 +283,25 @@ jobs:
     test-worker-js:
         name: Test Worker JS
         runs-on: ubuntu-latest
-        needs: build
+        needs: [build, changes]
         strategy:
             fail-fast: false
             matrix:
                 node-version: [24.x]
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
-                # docs-examples loads every DoenetML example in the docs
-                # (src/test/docsExamples); group4 leaves those out.
-                test-group: [group1, group2, group3, group4, docs-examples]
+                # docs-examples loads every DoenetML example in the docs on
+                # the JavaScript core and the cells core, the cells core
+                # through the core API (src/test/docsExamples); group4
+                # leaves those out.
+                # Every group, or only docs-examples on a cells-only PR: see
+                # `worker_js_groups` in the changes job.
+                test-group: ${{ fromJSON(needs.changes.outputs.worker_js_groups) }}
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -210,6 +324,53 @@ jobs:
             - name: Test doenetml-worker-javascript
               run: npm run test:${{ matrix.test-group }} -w packages/doenetml-worker-javascript
 
+    # The principle cases: the `yaml case` blocks of the spec files
+    # (docs/principles/*.md, docs/tags/*.md), run on the JavaScript core and
+    # the cells core, the cells core through the core API, by one runner
+    # (packages/doenetml-worker-javascript/src/test/principles/), with the
+    # principle registry's checks. A check of its own, so it can be required;
+    # group4 of Test Worker JS leaves this directory out. The summary lists each
+    # case's result on each core.
+    principle-cases:
+        name: Principle cases (both cores)
+        runs-on: ubuntu-latest
+        needs: build
+        steps:
+            - uses: actions/checkout@v6
+            - name: Use the Build job's Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ needs.build.outputs.node-version || '24.x' }}
+                  cache: "npm"
+            - run: npm ci
+            - name: Download build artifacts
+              uses: actions/download-artifact@v8
+              with:
+                  name: build-artifacts
+
+            # with the wireit cache saved, this build step should be fast.
+            - name: Build (cached)
+              run: |
+                  export NODE_OPTIONS="--max_old_space_size=6114"
+                  npm run build -w packages/doenetml-worker
+              env:
+                  WIREIT_CACHE: "local"
+
+            - name: Test the principle cases
+              run: npm run test:principles -w packages/doenetml-worker-javascript
+              env:
+                  PRINCIPLE_CASES_REPORT: ${{ runner.temp }}/principle-cases.txt
+
+            - name: Summary
+              if: always()
+              run: |
+                  {
+                      echo "### Principle cases (both cores)"
+                      echo '```'
+                      cat "$RUNNER_TEMP/principle-cases.txt" 2>/dev/null || echo "No report was written."
+                      echo '```'
+                  } >> "$GITHUB_STEP_SUMMARY"
+
     # The performance harness (packages/doenetml-worker-javascript/src/test/perf,
     # Doenet/DoenetML#2126): loads each benchmark fixture once and writes the
     # component census and load time per fixture to the job summary. Counts and
@@ -223,10 +384,10 @@ jobs:
         needs: build
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js 24.x
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: 24.x
+                  node-version: ${{ needs.build.outputs.node-version || '24.x' }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -261,7 +422,9 @@ jobs:
     test-cypress:
         name: Cypress Tests
         runs-on: ubuntu-latest
-        needs: build
+        needs: [build, changes]
+        # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
+        if: needs.changes.outputs.beyond_cells == 'true'
         strategy:
             fail-fast: false
             matrix:
@@ -278,12 +441,15 @@ jobs:
                         doenetml-cypress,
                         doenetml-iframe-cypress,
                     ]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -361,12 +527,15 @@ jobs:
         strategy:
             matrix:
                 node-version: [24.x]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
 
@@ -385,9 +554,23 @@ jobs:
             - name: Run browser runtime check
               run: npm run test:browser-runtime -w @doenet/prefigure
 
+    # Both devcontainer jobs build the image with the layers of the one
+    # `devcontainer-image.yml` publishes from main as cache, so only what a
+    # pull request changes in .devcontainer is rebuilt; with no cache the
+    # image build alone takes 5-20 minutes, almost all of it downloads. If the
+    # cache image can't be pulled, the build goes on without it. So these jobs
+    # don't notice when a feature's download breaks; the daily from-scratch
+    # build in `devcontainer-image.yml` does.
+    #
+    # `--skip-post-create` and running postCreateCommand.sh (or `npm ci`) in
+    # `devcontainer exec` instead installs the packages once, not twice, and a
+    # failure there fails the job rather than being retried as part of `up`.
     test-doenetml-to-pretext-devcontainer:
         name: Devcontainer Runs Tests
         runs-on: ubuntu-latest
+        needs: changes
+        # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
+        if: needs.changes.outputs.beyond_cells == 'true'
         timeout-minutes: 25
         steps:
             - uses: actions/checkout@v6
@@ -400,10 +583,15 @@ jobs:
                   set -eu
                   # Retry only the image build (see the script for why); the
                   # tests below run once, so a real failure is never masked.
-                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder .
+                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder . \
+                      --cache-from ghcr.io/doenet/doenetml-devcontainer:latest \
+                      --skip-post-create
+                  # This job checks that a fresh checkout builds and runs in
+                  # the devcontainer, so it builds everything itself, as a
+                  # developer's does.
                   devcontainer exec --workspace-folder . /bin/bash -c '
                       set -eu
-                      bash .devcontainer/npm-install-with-rollup-check.sh npm ci
+                      bash .devcontainer/postCreateCommand.sh
                       # This package runs tests in a headless browser. If it can run, the other tests should too.
                       npm run build -w packages/doenetml-to-pretext
                       npm run test -w packages/doenetml-to-pretext
@@ -418,7 +606,9 @@ jobs:
     test-doenetml-to-pretext-full-devcontainer:
         name: DoenetML to PreTeXt Tests
         runs-on: ubuntu-latest
-        needs: build
+        needs: [build, changes]
+        # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
+        if: needs.changes.outputs.beyond_cells == 'true'
         timeout-minutes: 25
         steps:
             - uses: actions/checkout@v6
@@ -431,14 +621,42 @@ jobs:
             - name: Install devcontainer CLI
               run: npm install -g @devcontainers/cli@0
 
+            # The build artifacts are wireit caches, and wireit reuses one only
+            # when the script's fingerprint matches, which holds the absolute
+            # path of every input file and the exact Node version. So the
+            # checkout is mounted a second time at the path it has here, the
+            # path the Build job had, and the commands run there under the
+            # Build job's Node; otherwise every package is built again, which
+            # takes about 6 minutes, most of it Rust.
             - name: Build and test in devcontainer
+              env:
+                  BUILD_NODE_VERSION: ${{ needs.build.outputs.node-version }}
               run: |
                   set -eu
+                  # `nvm install ""` installs the newest Node, not an error.
+                  if [ -z "$BUILD_NODE_VERSION" ]; then
+                      echo "The Build job reported no Node version" >&2
+                      exit 1
+                  fi
                   # Retry only the image build (see the script for why); the
                   # tests below run once, so a real failure is never masked.
-                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder .
-                  devcontainer exec --workspace-folder . /bin/bash -c '
+                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder . \
+                      --cache-from ghcr.io/doenet/doenetml-devcontainer:latest \
+                      --skip-post-create \
+                      --mount "type=bind,source=$PWD,target=$PWD"
+                  devcontainer exec --workspace-folder . \
+                      --remote-env "BUILD_DIR=$PWD" \
+                      --remote-env "BUILD_NODE_VERSION=$BUILD_NODE_VERSION" \
+                      --remote-env "WIREIT_CACHE=local" \
+                      /bin/bash -c '
                       set -eu
+                      cd "$BUILD_DIR"
+                      # nvm.sh reads unset variables, so not under `set -u`.
+                      set +u
+                      . /usr/local/share/nvm/nvm.sh
+                      nvm install "$BUILD_NODE_VERSION"
+                      set -u
+                      node --version
                       bash .devcontainer/npm-install-with-rollup-check.sh npm ci
                       npm run build -w packages/doenetml-to-pretext
                       npm run test -w packages/doenetml-to-pretext
@@ -454,11 +672,9 @@ jobs:
             - name: Checkout sources
               uses: actions/checkout@v6
 
+            # The toolchain rust-toolchain.toml pins, with rustfmt and clippy.
             - name: Install toolchain
-              run: |
-                  rustup set profile minimal
-                  rustup toolchain install stable --component rustfmt --component clippy
-                  rustup default stable
+              run: rustup toolchain install
 
             - name: Cargo fmt
               working-directory: ./packages/doenetml-worker-rust
@@ -468,9 +684,20 @@ jobs:
               working-directory: ./packages/doenetml-worker-rust
               run: cargo clippy -- -D warnings
 
+            - name: Cargo fmt (cells core)
+              working-directory: ./packages/cells-core
+              run: cargo fmt --all -- --check
+
+            - name: Cargo clippy (cells core)
+              working-directory: ./packages/cells-core
+              run: cargo clippy --workspace --all-targets -- -D warnings
+
     build-docs:
         runs-on: ubuntu-latest
-        needs: build
+        needs: [build, changes]
+        # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
+        # Docs Accessibility, which needs this job, is skipped with it.
+        if: needs.changes.outputs.beyond_cells == 'true'
         name: Build Docs
 
         strategy:
@@ -504,10 +731,10 @@ jobs:
               with:
                   fetch-depth: 0
                   filter: blob:none
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
 
@@ -552,6 +779,9 @@ jobs:
         strategy:
             matrix:
                 node-version: [24.x]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
             - name: Use Node.js ${{ matrix.node-version }}
@@ -607,6 +837,11 @@ jobs:
             - name: Prettier Check
               run: npx prettier . --check --ignore-path ./.prettierignore --ignore-path ./.prettierignoreci
 
+            # Every test, benchmark and check file belongs to a kind listed in
+            # docs/TEST_INVENTORY.md.
+            - name: Check the test inventory
+              run: node scripts/check-test-inventory.mjs
+
             # Two TypeScript/JavaScript source paths that differ only by letter
             # case and/or extension are ambiguous on case-insensitive file
             # systems (macOS, Windows) and to the module resolver: an import
@@ -648,10 +883,10 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -720,10 +955,10 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts

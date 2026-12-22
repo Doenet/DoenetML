@@ -1,0 +1,12 @@
+left-closed bins, the last closed at its upper cut point: cells 25 · essential 0 · constant 25 · instrs 0 · components 14
+the result is an ordinary list: cells 35 · essential 0 · constant 35 · instrs 0 · components 22
+right-closed bins, the first closed at its lower cut point: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
+bare math is read as numbers, and values outside every bin are not counted: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
+zero-width bins: cells 24 · essential 0 · constant 24 · instrs 0 · components 14
+a value that is no number lands in no bin: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
+recounts when a value changes: cells 15 · essential 1 · constant 12 · instrs 1 · components 6
+cut points that come not to ascend make every count missing: cells 16 · essential 1 · constant 12 · instrs 2 · components 7
+omitting bins gives no counts: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+fewer than two cut points gives no counts: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
+written cut points that decrease, or are no number, give no counts: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
+texts are no numbers to count: every count is 0: cells 14 · essential 0 · constant 14 · instrs 0 · components 7

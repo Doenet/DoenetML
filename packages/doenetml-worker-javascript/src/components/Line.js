@@ -35,6 +35,9 @@ export default class Line extends GraphicalComponent {
         });
     }
     static componentType = "line";
+    // Drawn as text outside a graph, in its container's text color
+    // (INHERITANCE-1.5).
+    static drawnAsTextOutsideGraph = true;
     static styleOverrideCategories = ["line"];
 
     static componentDocs = {
@@ -768,7 +771,7 @@ export default class Line extends GraphicalComponent {
                         // whether the equation is written in the DoenetML,
                         // so one that is not linear is a warning, or comes
                         // from values that can change, so it is an info
-                        // (DIAG-2)
+                        // (DIAGNOSTICS-2.2)
                         equationDecidedByDoenetML: {
                             dependencyType: "decidedByDoenetML",
                             attributeNames: ["equation", "variables"],
@@ -1378,7 +1381,7 @@ export default class Line extends GraphicalComponent {
                 if (stateValues.equationIdentity === null) {
                     // whether the points are written in the DoenetML, so a
                     // line they don't determine is a warning, or come from
-                    // values that can change, so it is an info (DIAG-2)
+                    // values that can change, so it is an info (DIAGNOSTICS-2.2)
                     dependencies.pointsDecidedByDoenetML = {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: [
@@ -2133,7 +2136,7 @@ export default class Line extends GraphicalComponent {
 
     /**
      * The property a message suggests in place of a type change this line
-     * doesn't stand in as (D69, `valuePropertyFor` in `typeChange.js`).
+     * doesn't stand in as (REFERENCES-2.2, `valuePropertyFor` in `typeChange.js`).
      */
     static valueProperties = { number: "slope", text: "equation" };
 

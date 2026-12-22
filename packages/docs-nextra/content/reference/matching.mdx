@@ -1,0 +1,102 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<matching>{:dn}`
+
+<ComponentDisplay name='matching'/>
+
+`<matching>{:dn}` poses a *matching problem*: the reader matches each item in one column, a `<premise>{:dn}`, to one or more items in the other, a `<response>{:dn}`.
+
+There are two ways to say what matches what, and they can be mixed:
+
+- Wrap premises and the response they match in a `<match>{:dn}`. Several premises in one `<match>{:dn}` all match its response (many-to-one). A `<match>{:dn}` with only a response makes that response a distractor.
+- Give a premise a `matches` attribute naming its correct responses, such as `matches="$jack $heart"`. With `allowMultipleMatches`, a premise may have more than one correct response (many-to-many).
+
+A response that is no premise's correct match is a *distractor*. A premise with no correct match is a distractor premise: the reader gets it right by leaving it unmatched.
+
+The premises and the responses are each shuffled per variant unless `shuffleOrder="false"`. Premises are numbered and responses lettered (A, B, C…) by their displayed position.
+
+The page's markup (its HTML) does not reveal which premise and response were written together: it knows them only by their displayed position, and an unnamed premise or response, and anything unnamed inside it, gets a random id, as do items made by a named `<repeat>{:dn}`. A premise's or response's `name` becomes its id in the markup, so names that pair up (`p1` with `r1`) give the answer away; leave them unnamed, or use neutral names. This covers what Inspect Element shows; someone who runs scripts in the page can still read the document's state.
+
+The reader matches a premise by dragging it onto a response, or with the controls on the premise card. **Reset** clears every match, and every change is announced to a screen reader.
+
+- **One match per premise** (the default). The card has a list of the responses ("B: 1863") and a **Match** button: choosing in the list changes nothing until **Match** is pressed, so moving through the list with the arrow keys never moves an item by accident. While the list shows a choice that is not applied, the button is highlighted and a note says "Not matched yet: press Match" ("Not moved yet: press Move" on a placed item), and **Check Work** submits nothing: it says how many items have a choice that is not applied and moves focus to the first. A choice is never applied for the reader. (A section-wide **Check Work** does not know about these choices and submits the matches as they stand.) A matched premise is *used up*: it leaves the premises column and appears, in full, under its response, with a list and a **Move** button to move it to another response (or back to "Not matched") and a button that removes it. Removing it puts it back in its place in the premises column. When every premise is placed, the premises column says so.
+- **With `allowMultipleMatches`.** Every premise stays in the premises column, with a button that opens a set of checkboxes, one per response, and a line saying which responses it is matched to ("Matched to: A, C"). Each match is also listed under its response with a button that removes it.
+
+## Keyboard, and without dragging
+
+Dragging is never needed (WCAG 2.5.7): the list and **Match** button (or the checkboxes) on each card do everything a drag does, with the keyboard, a single pointer or a screen reader. In one-match mode, after **Match** focus goes to the next unmatched premise's list (or the previous one), and to the placed item's own list once the last premise is placed; after a removal it returns to the premise's list. A placed item is moved with its **Move** list, not by dragging it. A drag starts from anywhere on a premise card with a mouse or pen, and from the grip handle with touch (elsewhere a touch scrolls the page); **Escape** cancels a drag.
+
+## Grading
+
+Each premise earns an equal share of the credit. Its share is the overlap between the responses it was matched to and its correct responses: the number of responses in both, divided by the number in either. With one match per premise this is simply right or wrong. With `matchPartial="false"`, credit is given only when every premise is right.
+
+A submission with nothing matched earns no credit, even when some premises are distractors. Once at least one premise is matched, a distractor premise left unmatched is right and earns its share as usual.
+
+A hidden premise or response takes no part: a hidden premise is not shown and not counted, and a premise whose only correct response is hidden becomes a distractor. An item inside a `<match>{:dn}` belongs to it however it got there, written directly or made by a `<repeat>{:dn}`, `<group>{:dn}`, `<conditionalContent>{:dn}` or a reference; a `<match>{:dn}` inside another `<match>{:dn}` is reported.
+
+A `<matching>{:dn}` is a *closed* sort: the groups, the responses, are given. To let the reader make their own piles instead, see [`<cardSort>{:dn}`](/reference/cardSort), the open sort.
+
+With `showItemFeedback`, after **Check Work** each matched premise whose score is below 1 gets a "Check this item" mark. The mark does not say where the premise goes. A premise left unmatched never gets a mark, since a mark would reveal which premises are distractors. The marks show only until the reader changes any match, which clears all of them. Marks appear only when `showCorrectness` is true and `handGraded` is false, and a screen reader announces how many items are marked ("Items marked Check this item: 2."). Because repeated checks let a reader find the wrong premises one at a time, item feedback suits practice better than graded work.
+
+## What is recorded
+
+A submission records, for each premise in the order written, the responses it was matched to as their indices in the order written (`submittedResponses`, like `currentResponses`); the record's readable text gives each response's text, or for a response with no text (an image), the letter it was shown with. The reader's matches are saved by the order the items were written in, so they survive the shuffle in every variant; if the document is later edited so that items are added or reordered, a saved state is applied by position.
+
+## Corresponding PreTeXt and Runestone exercises
+
+A PreTeXt or Runestone *cardsort* with labeled buckets, where the reader sorts cards into named categories, is a `<matching>{:dn}`: each bucket is a `<response>{:dn}` and each card a `<premise>{:dn}`, grouped with its bucket in a `<match>{:dn}`. Their *matching* exercises map the same way, with `allowMultipleMatches` for many-to-many.
+
+A `<matching>{:dn}` must be named for a screen reader with a `<label>{:dn}` or a `<shortDescription>{:dn}`; one with neither is reported as an accessibility violation.
+
+<AttrPropDisplay name='matching'/>
+
+
+## Examples
+
+### Example: Dates, with a distractor of each kind
+
+```doenet-editor-horiz
+<matching premisesLabel="Events" responsesLabel="Years">
+  <label>Match each event in United States history with the year it happened.</label>
+  <match><premise>Louisiana Purchase</premise><response>1803</response></match>
+  <match><premise>Monroe Doctrine</premise><response>1823</response></match>
+  <match><premise>Battle of Gettysburg</premise><response>1863</response></match>
+  <match><premise>Haymarket Riot</premise><response>1886</response></match>
+  <match><response>1776</response></match>
+  <premise>The first Moon landing</premise>
+</matching>
+```
+
+`1776` matches no event and the Moon landing matches no year, so both are distractors.
+
+### Example: Functions and derivatives
+
+```doenet-editor-horiz
+<matching premisesLabel="Functions" responsesLabel="Derivatives">
+  <label>Match each function with its derivative.</label>
+  <match><premise><m>x^3-6x^2+5</m></premise><response><m>3x^2-12x</m></response></match>
+  <match><premise><m>x^{-3}</m></premise><response><m>-3x^{-4}</m></response></match>
+  <match><premise><m>(x+1)^2</m></premise><response><m>2x+2</m></response></match>
+</matching>
+```
+
+### Example: Many-to-many
+
+```doenet-editor-horiz
+<matching allowMultipleMatches>
+  <label>Match each playing card with every property it has.</label>
+  <premise matches="$jack $heart">Jack of Hearts</premise>
+  <premise matches="$queen $spade">Queen of Spades</premise>
+  <premise matches="$king $club">King of Clubs</premise>
+  <response name="jack">Jack</response>
+  <response name="queen">Queen</response>
+  <response name="king">King</response>
+  <response name="heart">Heart</response>
+  <response name="spade">Spade</response>
+  <response name="club">Club</response>
+  <response name="diamond">Diamond</response>
+</matching>
+```

@@ -270,6 +270,19 @@ answer-submit-label = Check Work
 answer-submit-label-no-correctness = Submit Response
 
 
+## Matching
+##
+## The headings of the two columns of a `<matching>` problem: the items the
+## reader matches, and what they are matched to.
+matching-premises-label = Items
+matching-responses-label = Matches
+
+## The headings of the two columns of a `<cardSort>` problem: the cards not
+## yet in a pile, and the piles the reader has made.
+cardsort-pool-label = Cards
+cardsort-piles-label = Piles
+
+
 ## Sectional blocks
 ##
 ## The word a sectional block calls itself, which the reader sees in its

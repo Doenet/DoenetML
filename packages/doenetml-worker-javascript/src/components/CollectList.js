@@ -75,7 +75,7 @@ function collectListClass(Base) {
 
         static listEntriesShownAsSources = true;
 
-        // It takes no write as a whole (D85 item 3).
+        // It takes no write as a whole (ACTIONS-1.4).
         static listTakesWholeWrite = false;
 
         // Its `entryDisplaySettings` and `entryPresentation` are read from
@@ -87,9 +87,9 @@ function collectListClass(Base) {
         static listEntryTypeAttribute = "componentType";
 
         // Its properties of its own are those of the composite `<collect>`,
-        // so the two builds agree (COMP-4, COLL-2).
+        // so the two builds agree (LISTS-2.2, LISTS-2.3).
         // Built as a list, it keeps none of the attributes of the authored
-        // list it is built on as properties, as the composite (COMP-4).
+        // list it is built on as properties, as the composite (LISTS-2.2).
         static attributePropertiesKept = [];
 
         static get listOwnProperties() {
@@ -363,7 +363,7 @@ function collectListClass(Base) {
                 },
             };
 
-            // Whether each entry is missing (D40): an entry of a list
+            // Whether each entry is missing (VALUES-2.3): an entry of a list
             // collected that is a blank entry (`entryMissing` of that list),
             // which the list form keeps as a blank entry, drawn as a blank,
             // and of which a reference (`$c[1]`) is missing. A component
@@ -631,7 +631,7 @@ function collectListClass(Base) {
                             }
                             // An entry of a list is shown as that list shows
                             // it (`ENTRY_PRESENTATION_ARRAYS`): the `hide` of
-                            // the entry's source (D29), and the style of the
+                            // the entry's source (LISTS-1.5), and the style of the
                             // entry's source where it sets one, else the
                             // list's where the list sets one. Neither setting
                             // a style leaves it to this list.
@@ -862,7 +862,7 @@ function returnCollectedGraphicalDefinitions(listClass, definitions) {
     };
 
     // Each value has its own number of dimensions, as a point or vector
-    // list's does (D53 item 1).
+    // list's does (LISTS-2.2).
     const values = definitions[arrayName];
     collected[arrayName] = {
         ...values,

@@ -1,0 +1,962 @@
+//! A flat, columnar DAST. Nodes live in parallel arrays indexed by [`NodeId`];
+//! every string (tag names, attribute names, text, reference path parts)
+//! lives once in a shared [`StringTable`]. Two loaders fill the same
+//! structure: [`Dast::from_json`] for the JSON emitted by `@doenet/parser`,
+//! and [`Dast::from_binary`] for the compact binary wire format.
+//!
+//! Node 0 is a synthetic root element whose children are the document's
+//! top-level nodes. Macros (`$a.b`) reuse the attribute range fields to index
+//! the `path` array instead; each path part may carry `[index]` expressions
+//! (`$r[3].p`, `$r[$i-2]`) whose value nodes live in `children` like any
+//! other node list.
+
+mod attrs;
+mod binary;
+mod json;
+mod parse_errors;
+
+pub use crate::limits::MAX_DAST_DEPTH;
+pub use attrs::{AttrValue, LiteralAttrs};
+pub use parse_errors::{ParseError, Severity};
+
+use std::collections::HashMap;
+
+crate::index::index_type! {
+    /// A node of the DAST: a position in its columns.
+    pub struct NodeId;
+}
+
+crate::index::index_type! {
+    /// An attribute of an element: a position in the DAST's attribute
+    /// columns.
+    pub struct AttrId;
+}
+
+crate::index::index_type! {
+    /// A string: a position in a [`StringTable`]. A text cell holds one as
+    /// its `f64` value.
+    pub struct StrId;
+}
+
+impl StrId {
+    /// As a text cell's value.
+    pub fn to_value(self) -> f64 {
+        self.get() as f64
+    }
+
+    /// A text cell's value as the string id it holds. The caller has
+    /// checked that it is one (not NaN, in the table).
+    pub fn from_value(v: f64) -> StrId {
+        StrId::new(v as u32)
+    }
+}
+
+/// The attributes that name the referent an element is made from (ADR
+/// 0056), as [`Dast::attr_peek`] finds `extend`.
+pub const EXTEND_ATTRS: [&str; 3] = ["extend", "copy", "copyWithState"];
+
+/// Whether attribute `name` names an element's referent: a spelling of
+/// `extend` ([`EXTEND_ATTRS`]).
+pub fn is_extend_attr(name: &str) -> bool {
+    EXTEND_ATTRS.iter().any(|x| x.eq_ignore_ascii_case(name))
+}
+
+/// What an element is made from its referent as (ADR 0056).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CopyKind {
+    /// `extend`: linked to the referent, sharing its state.
+    #[default]
+    Extend,
+    /// `copy`: the referent's DoenetML written again, sharing nothing.
+    Copy,
+    /// `copyWithState`: a copy that starts from the referent's state when
+    /// it is made, and keeps its random choices.
+    CopyWithState,
+}
+
+impl CopyKind {
+    /// The kind attribute `name` makes, if it is a spelling of `extend`.
+    pub fn of_attr(name: &str) -> Option<CopyKind> {
+        [CopyKind::Extend, CopyKind::Copy, CopyKind::CopyWithState]
+            .into_iter()
+            .zip(EXTEND_ATTRS)
+            .find(|(_, a)| a.eq_ignore_ascii_case(name))
+            .map(|(k, _)| k)
+    }
+
+    /// Whether it cuts the link to the referent: a copy of either kind.
+    pub fn unlinked(self) -> bool {
+        self != CopyKind::Extend
+    }
+
+    /// The attribute that writes it.
+    pub fn attr(self) -> &'static str {
+        match self {
+            CopyKind::Extend => "extend",
+            CopyKind::Copy => "copy",
+            CopyKind::CopyWithState => "copyWithState",
+        }
+    }
+}
+
+/// What a DAST node is: an element, text, a macro (`$ref`), or anything else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum NodeKind {
+    /// An element: a tag with attributes and children.
+    Element = 0,
+    /// A run of text.
+    Text = 1,
+    /// A reference (`$a.b[k]`): its path parts and their indices.
+    Macro = 2,
+    /// Any other node the parser emits (a comment, say); it carries no string.
+    Other = 3,
+}
+
+impl NodeKind {
+    fn from_u8(b: u8) -> NodeKind {
+        match b {
+            0 => NodeKind::Element,
+            1 => NodeKind::Text,
+            2 => NodeKind::Macro,
+            _ => NodeKind::Other,
+        }
+    }
+}
+
+/// Deduplicated strings: `bytes[offsets[i]..offsets[i+1]]` is string `i`.
+///
+/// The offsets rise from 0 to the end of `bytes` and fall on character
+/// boundaries: the binary loader checks them ([`Dast::from_binary`]), and
+/// [`StringTable::push`] keeps them so.
+#[derive(Debug, Clone, Default)]
+pub struct StringTable {
+    /// Byte offset where each string starts, then the end of the last one.
+    pub offsets: Vec<u32>,
+    /// Every string, end to end.
+    pub bytes: String,
+}
+
+impl StringTable {
+    /// An empty table.
+    pub fn new() -> Self {
+        StringTable {
+            offsets: vec![0],
+            bytes: String::new(),
+        }
+    }
+
+    /// The number of strings.
+    pub fn len(&self) -> usize {
+        self.offsets.len() - 1
+    }
+
+    /// Whether the table holds no string.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// String `i`.
+    #[inline]
+    pub fn get(&self, i: StrId) -> &str {
+        let (a, b) = (
+            self.offsets[i.index()] as usize,
+            self.offsets[i.index() + 1] as usize,
+        );
+        &self.bytes[a..b]
+    }
+
+    /// Append without deduplication.
+    pub fn push(&mut self, s: &str) -> StrId {
+        self.bytes.push_str(s);
+        self.offsets.push(self.bytes.len() as u32);
+        StrId::from_index(self.offsets.len() - 2)
+    }
+
+    /// The heap memory the table holds, in bytes.
+    pub fn heap_bytes(&self) -> usize {
+        self.offsets.capacity() * 4 + self.bytes.capacity()
+    }
+}
+
+/// The parser's DAST in flat, columnar form: one row per node, the children and
+/// attributes as ranges, and one string table.
+#[derive(Debug, Clone, Default)]
+pub struct Dast {
+    /// Every string the tree names: tags, attribute names, text, path parts.
+    pub strings: StringTable,
+    kind: Vec<u8>,
+    /// element: tag string; text: value string; macro/other: unused
+    str_: Vec<StrId>,
+    /// element: attribute range; macro: path range
+    a_start: Vec<u32>,
+    a_count: Vec<u32>,
+    c_start: Vec<u32>,
+    c_count: Vec<u32>,
+    attr_name: Vec<StrId>,
+    attr_c_start: Vec<u32>,
+    attr_c_count: Vec<u32>,
+    /// Per attribute, whether the core has looked it up by name.
+    attr_read: ReadFlags,
+    children: Vec<NodeId>,
+    path: Vec<StrId>,
+    /// Per path part: range into `idx_c_*` of its `[index]` expressions.
+    path_i_start: Vec<u32>,
+    path_i_count: Vec<u32>,
+    /// Per index expression: range into `children` of its value nodes.
+    idx_c_start: Vec<u32>,
+    idx_c_count: Vec<u32>,
+    /// What few documents have, apart, so the rest pay one pointer.
+    rare: Option<Box<Rare>>,
+    /// The references declared to be shown apart from the document
+    /// ([`Dast::append_sites`]), their nodes written after every node of
+    /// the document.
+    sites: Vec<DastSite>,
+    /// What of the tree is the document's, once sites are appended.
+    document: Option<DocumentPart>,
+}
+
+/// What a DAST rarely has: written only when there is some.
+#[derive(Debug, Clone, Default)]
+struct Rare {
+    /// The parser's error nodes, by node ([`ParseError`]).
+    parse_errors: Vec<ParseError>,
+    /// The elements another document gave, each with that document's
+    /// index in the parser's `sources` (1 or more), in node order: content
+    /// an external reference loaded (`copy="doenet:…"`, NAMES-1.6). Empty
+    /// for a document of one source.
+    source_docs: Vec<(NodeId, u32)>,
+}
+
+/// The document's part of a tree with sites: how many nodes and macro path
+/// parts it has, and its hash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DocumentPart {
+    nodes: usize,
+    path: usize,
+    hash: u64,
+}
+
+/// A reference declared at load to be shown where it would stand, apart
+/// from the document (a core API `showReference`, ADR 0120): its macro,
+/// and the macro of the path to the component it is written in, as if
+/// its last child, or none for the document's root. Neither is a child of
+/// any node, so the document is as it would be without it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DastSite {
+    /// The reference: a macro node.
+    pub reference: NodeId,
+    /// The path to where it stands, as a macro node; `None` for the root.
+    pub at: Option<NodeId>,
+}
+
+crate::index::index_type! {
+    /// Position of one part of a macro path in the `path` arrays.
+    pub struct PathPart;
+}
+
+impl Dast {
+    /// The synthetic root element, whose children are the document's top-level
+    /// nodes.
+    pub const ROOT: NodeId = NodeId::new(0);
+
+    /// A hash of the whole tree, equal for equal trees. Not a cryptographic
+    /// hash. A tree with sites ([`Dast::append_sites`]) has the hash of the
+    /// document alone, so a saved state is the document's either way.
+    pub fn version_hash(&self) -> u64 {
+        match self.document {
+            Some(part) => part.hash,
+            None => self.hash_all(),
+        }
+    }
+
+    /// The references declared to be shown apart from the document.
+    pub fn sites(&self) -> &[DastSite] {
+        &self.sites
+    }
+
+    /// The site node `n` is of, by its place in [`Dast::sites`]: each
+    /// site's nodes follow the one before's.
+    pub fn site_of_node(&self, n: NodeId) -> Option<usize> {
+        if !self.is_site_node(n) {
+            return None;
+        }
+        self.sites
+            .iter()
+            .position(|s| n.index() <= s.at.map_or(s.reference, |a| a.max(s.reference)).index())
+    }
+
+    /// Whether `n` is a node of a site, not of the document.
+    pub fn is_site_node(&self, n: NodeId) -> bool {
+        self.document.is_some_and(|part| n.index() >= part.nodes)
+    }
+
+    /// Append `sites`, each its reference and the path to where it stands
+    /// (`None` for the root), each a DAST macro node as `@doenet/parser`
+    /// writes one in JSON. Their nodes and strings come after the
+    /// document's, so no node of the document moves, and the version hash
+    /// stays the document's.
+    pub fn append_sites(&mut self, sites: &[(String, Option<String>)]) -> crate::Result<()> {
+        if sites.is_empty() {
+            return Ok(());
+        }
+        if self.document.is_none() {
+            self.document = Some(DocumentPart {
+                nodes: self.len(),
+                path: self.path.len(),
+                hash: self.hash_all(),
+            });
+        }
+        let mut b = DastWriter::resume(std::mem::take(self));
+        let mut out = Vec::with_capacity(sites.len());
+        let mut failed = None;
+        for (reference, at) in sites {
+            let one = |b: &mut DastWriter, json: &str| -> crate::Result<NodeId> {
+                let kids = json::parse_node(b, json)?;
+                match kids.as_slice() {
+                    [n] if b.dast.kind(*n) == NodeKind::Macro => Ok(*n),
+                    _ => Err(crate::Error::Unsupported(
+                        "a reference site that is not one reference".into(),
+                    )),
+                }
+            };
+            let r = one(&mut b, reference).and_then(|reference| {
+                let at = at.as_deref().map(|a| one(&mut b, a)).transpose()?;
+                Ok(DastSite { reference, at })
+            });
+            match r {
+                Ok(site) => out.push(site),
+                Err(e) => {
+                    failed = Some(e);
+                    break;
+                }
+            }
+        }
+        *self = b.dast;
+        self.sites.extend(out);
+        failed.map_or(Ok(()), Err)
+    }
+
+    fn hash_all(&self) -> u64 {
+        fn words(h: u64, xs: &[u32]) -> u64 {
+            let h = xs.iter().fold(h, |h, &x| {
+                (h ^ x as u64)
+                    .wrapping_mul(0x9e37_79b9_7f4a_7c15)
+                    .rotate_left(29)
+            });
+            (h ^ xs.len() as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9)
+        }
+        let mut h = self
+            .strings
+            .bytes
+            .as_bytes()
+            .chunks(8)
+            .fold(0x5eed_d457_0000_0017, |h, c| {
+                let mut w = [0u8; 8];
+                w[..c.len()].copy_from_slice(c);
+                (h ^ u64::from_le_bytes(w))
+                    .wrapping_mul(0x9e37_79b9_7f4a_7c15)
+                    .rotate_left(29)
+            });
+        let kinds: Vec<u32> = self.kind.iter().map(|&k| k as u32).collect();
+        for xs in [
+            &self.strings.offsets,
+            &kinds,
+            StrId::as_u32s(&self.str_),
+            &self.a_start,
+            &self.a_count,
+            &self.c_start,
+            &self.c_count,
+            StrId::as_u32s(&self.attr_name),
+            &self.attr_c_start,
+            &self.attr_c_count,
+            NodeId::as_u32s(&self.children),
+            StrId::as_u32s(&self.path),
+            &self.path_i_start,
+            &self.path_i_count,
+            &self.idx_c_start,
+            &self.idx_c_count,
+        ] {
+            h = words(h, xs);
+        }
+        // What the parser's error nodes say is part of the source.
+        for e in self.parse_errors() {
+            let text = format!("{:?}", e);
+            h = words(h, &text.bytes().map(u32::from).collect::<Vec<_>>());
+        }
+        h
+    }
+
+    /// The number of nodes, the root included.
+    pub fn len(&self) -> usize {
+        self.kind.len()
+    }
+
+    /// Whether the tree has no node, not even the root.
+    pub fn is_empty(&self) -> bool {
+        self.kind.is_empty()
+    }
+
+    /// What node `n` is.
+    #[inline]
+    pub fn kind(&self, n: NodeId) -> NodeKind {
+        NodeKind::from_u8(self.kind[n.index()])
+    }
+
+    /// Tag of an element or value of a text node.
+    #[inline]
+    pub fn str(&self, n: NodeId) -> &str {
+        self.strings.get(self.str_[n.index()])
+    }
+
+    /// [`Dast::str`] as its string id.
+    #[inline]
+    pub fn str_id(&self, n: NodeId) -> StrId {
+        self.str_[n.index()]
+    }
+
+    /// The children of node `n`, in source order.
+    #[inline]
+    pub fn children(&self, n: NodeId) -> &[NodeId] {
+        let (s, c) = (
+            self.c_start[n.index()] as usize,
+            self.c_count[n.index()] as usize,
+        );
+        &self.children[s..s + c]
+    }
+
+    /// The attributes of element `n`, in source order; none for any other
+    /// node (a macro's span of the same columns is its path parts).
+    pub fn attrs(
+        &self,
+        n: NodeId,
+    ) -> impl DoubleEndedIterator<Item = AttrId> + ExactSizeIterator + Clone + use<> {
+        let count = if self.kind(n) == NodeKind::Element {
+            self.a_count[n.index()]
+        } else {
+            0
+        };
+        AttrId::span(self.a_start[n.index()], count)
+    }
+
+    /// The name of attribute `a`, as written.
+    #[inline]
+    pub fn attr_name(&self, a: AttrId) -> &str {
+        self.strings.get(self.attr_name[a.index()])
+    }
+
+    /// [`Dast::attr_name`] as its string id.
+    #[inline]
+    pub fn attr_name_id(&self, a: AttrId) -> StrId {
+        self.attr_name[a.index()]
+    }
+
+    /// The value of attribute `a`: its text and macro nodes.
+    #[inline]
+    pub fn attr_children(&self, a: AttrId) -> &[NodeId] {
+        let (s, c) = (
+            self.attr_c_start[a.index()] as usize,
+            self.attr_c_count[a.index()] as usize,
+        );
+        &self.children[s..s + c]
+    }
+
+    /// An attribute by name; DoenetML attribute names ignore case. A hit
+    /// is recorded as read.
+    pub fn attr(&self, n: NodeId, name: &str) -> Option<AttrId> {
+        let a = self.attr_peek(n, name)?;
+        self.attr_read.mark(a.index());
+        Some(a)
+    }
+
+    /// `attr` that records no read: for what looks at the source without
+    /// giving the attribute a meaning. A renamed attribute is found by
+    /// its old name too, the new one first ([`RENAMED_ATTRS`]). `extend` finds the attribute an
+    /// element is made from by any of its spellings ([`EXTEND_ATTRS`]):
+    /// `copy` and `copyWithState` are extends of their own kinds (ADR 0056).
+    pub fn attr_peek(&self, n: NodeId, name: &str) -> Option<AttrId> {
+        if name.eq_ignore_ascii_case("extend") {
+            return self.attrs(n).find(|&a| is_extend_attr(self.attr_name(a)));
+        }
+        if let Some(&(new, old)) = renamed(name) {
+            return self
+                .attrs(n)
+                .find(|&a| self.attr_name(a).eq_ignore_ascii_case(new))
+                .or_else(|| {
+                    self.attrs(n)
+                        .find(|&a| self.attr_name(a).eq_ignore_ascii_case(old))
+                });
+        }
+        self.attrs(n)
+            .find(|&a| self.attr_name(a).eq_ignore_ascii_case(name))
+    }
+
+    /// What element `n` is made from its referent as (ADR 0056): an
+    /// extend, a copy or a copy with state; `None` when it names no
+    /// referent. Records no read.
+    pub fn copy_kind(&self, n: NodeId) -> Option<CopyKind> {
+        let a = self.attr_peek(n, "extend")?;
+        Some(CopyKind::of_attr(self.attr_name(a)).expect("an extend spelling"))
+    }
+
+    /// How many of the spellings of `extend` element `n` writes: more than
+    /// one is an error.
+    pub fn extend_attr_count(&self, n: NodeId) -> usize {
+        self.attrs(n)
+            .filter(|&a| is_extend_attr(self.attr_name(a)))
+            .count()
+    }
+
+    /// Whether `attr` has looked attribute `a` up since the tree was made:
+    /// some part of the core read it. Listing a node's attributes is not a
+    /// read.
+    pub fn attr_read(&self, a: AttrId) -> bool {
+        self.attr_read.get(a.index())
+    }
+
+    /// Whether every reference (`$a.b`) names a path of at least one
+    /// part, as the parser writes every one: an error naming the first
+    /// that does not. What reads a reference reads its first part, so
+    /// bytes from outside the core are checked once, at load.
+    pub fn check_references(&self) -> crate::Result<()> {
+        let empty = (0..self.len())
+            .map(NodeId::from_index)
+            .find(|&n| self.kind(n) == NodeKind::Macro && self.macro_path(n).is_empty());
+        match empty {
+            Some(n) => Err(crate::Error::WireFormat(format!(
+                "reference node {} has an empty path",
+                n.index()
+            ))),
+            None => Ok(()),
+        }
+    }
+
+    /// Path parts of a macro node, as string ids.
+    #[inline]
+    pub fn macro_path(&self, n: NodeId) -> &[StrId] {
+        // An element written where a value is read stands where a macro
+        // would (ADR 0113): it has no path.
+        if self.kind(n) != NodeKind::Macro {
+            return &[];
+        }
+        let (s, c) = (
+            self.a_start[n.index()] as usize,
+            self.a_count[n.index()] as usize,
+        );
+        &self.path[s..s + c]
+    }
+
+    /// Positions of a macro's path parts.
+    #[inline]
+    pub fn macro_parts(
+        &self,
+        n: NodeId,
+    ) -> impl DoubleEndedIterator<Item = PathPart> + ExactSizeIterator + Clone + use<> {
+        if self.kind(n) != NodeKind::Macro {
+            return PathPart::span(0, 0);
+        }
+        PathPart::span(self.a_start[n.index()], self.a_count[n.index()])
+    }
+
+    /// The `[index]` expressions of one path part, each as its value nodes
+    /// (`$r[3]` gives one index holding a text node; `$r[$i-2]` gives one
+    /// index holding a macro and a text node).
+    pub fn part_indices(&self, part: PathPart) -> impl Iterator<Item = &[NodeId]> + '_ {
+        let (s, c) = (
+            self.path_i_start[part.index()] as usize,
+            self.path_i_count[part.index()] as usize,
+        );
+        (s..s + c).map(move |i| {
+            let (cs, cc) = (self.idx_c_start[i] as usize, self.idx_c_count[i] as usize);
+            &self.children[cs..cs + cc]
+        })
+    }
+
+    /// Whether any part of the macro path carries an index.
+    pub fn macro_has_index(&self, n: NodeId) -> bool {
+        self.macro_parts(n)
+            .any(|p| self.path_i_count[p.index()] > 0)
+    }
+
+    /// Whether a part of any macro's path is `name`, ignoring case
+    /// (`$P.fixed` has the part `fixed`): what the source may reference,
+    /// told coarsely. A site's reference is not the source's, so it plans
+    /// nothing of the document.
+    pub fn mentions_part(&self, name: &str) -> bool {
+        let end = self.document.map_or(self.path.len(), |part| part.path);
+        self.path[..end]
+            .iter()
+            .any(|&p| self.strings.get(p).eq_ignore_ascii_case(name))
+    }
+
+    /// A macro's path parts joined by `.`, without the `$` or indices: for
+    /// messages. An element written where a value is read (ADR 0113) is
+    /// shown as its tag, `<boolean>`.
+    pub fn macro_display(&self, n: NodeId) -> String {
+        if self.kind(n) == NodeKind::Element {
+            return format!("<{}>", self.str(n));
+        }
+        self.macro_path(n)
+            .iter()
+            .map(|&p| self.strings.get(p))
+            .collect::<Vec<_>>()
+            .join(".")
+    }
+
+    /// A macro as written, without the `$`: its path parts joined by
+    /// `.`, each with its indices (`l[0]`, `r[$i].x`), for messages.
+    pub fn macro_written(&self, n: NodeId) -> String {
+        let mut out = String::new();
+        for (k, (&name, part)) in self
+            .macro_path(n)
+            .iter()
+            .zip(self.macro_parts(n))
+            .enumerate()
+        {
+            if k > 0 {
+                out.push('.');
+            }
+            out.push_str(self.strings.get(name));
+            for index in self.part_indices(part) {
+                out.push('[');
+                for &c in index {
+                    match self.kind(c) {
+                        NodeKind::Macro => {
+                            out.push('$');
+                            out.push_str(&self.macro_written(c));
+                        }
+                        _ => out.push_str(self.str(c)),
+                    }
+                }
+                out.push(']');
+            }
+        }
+        out
+    }
+
+    // inputs-ode group
+    /// `nodes` written back as DoenetML (a `<codeEditor>`'s content, ADR
+    /// 0118): elements with their attributes, text with `&` and `<`
+    /// escaped, references as written. The tree keeps no source, so this
+    /// is a spelling of it, not the text the author typed: an element with
+    /// no children is written `<tag/>`, an attribute's value in double
+    /// quotes, a comment not at all.
+    pub(crate) fn source(&self, nodes: &[NodeId]) -> String {
+        let mut out = String::new();
+        self.write_source(nodes, &mut out);
+        out
+    }
+
+    fn write_source(&self, nodes: &[NodeId], out: &mut String) {
+        let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;");
+        for &n in nodes {
+            match self.kind(n) {
+                NodeKind::Text => out.push_str(&escape(self.str(n))),
+                NodeKind::Macro => {
+                    out.push('$');
+                    out.push_str(&self.macro_written(n));
+                }
+                NodeKind::Element => {
+                    let tag = self.str(n);
+                    out.push('<');
+                    out.push_str(tag);
+                    for a in self.attrs(n) {
+                        out.push(' ');
+                        out.push_str(self.attr_name(a));
+                        let value = self.attr_children(a);
+                        if !value.is_empty() {
+                            let mut v = String::new();
+                            self.write_source(value, &mut v);
+                            out.push_str("=\"");
+                            out.push_str(&v.replace('"', "&quot;"));
+                            out.push('"');
+                        }
+                    }
+                    let children = self.children(n);
+                    if children.is_empty() {
+                        out.push_str("/>");
+                    } else {
+                        out.push('>');
+                        self.write_source(children, out);
+                        out.push_str("</");
+                        out.push_str(tag);
+                        out.push('>');
+                    }
+                }
+                NodeKind::Other => {}
+            }
+        }
+    }
+
+    /// The heap memory the tree holds, in bytes.
+    pub fn heap_bytes(&self) -> usize {
+        self.strings.heap_bytes()
+            + self.kind.capacity()
+            + 4 * (self.str_.capacity()
+                + self.a_start.capacity()
+                + self.a_count.capacity()
+                + self.c_start.capacity()
+                + self.c_count.capacity()
+                + self.attr_name.capacity()
+                + self.attr_c_start.capacity()
+                + self.attr_c_count.capacity()
+                + self.children.capacity()
+                + self.path.capacity()
+                + self.path_i_start.capacity()
+                + self.path_i_count.capacity()
+                + self.idx_c_start.capacity()
+                + self.idx_c_count.capacity())
+            + self.attr_read.heap_bytes()
+            + self
+                .rare
+                .as_ref()
+                .map_or(0, |r| 8 * r.source_docs.capacity())
+    }
+
+    /// The source document element `n` came from: 0 for the document
+    /// itself, else the index of the document an external reference
+    /// loaded (NAMES-1.6).
+    pub fn source_doc(&self, n: NodeId) -> u32 {
+        let docs = self.source_docs();
+        match docs.binary_search_by_key(&n, |&(m, _)| m) {
+            Ok(i) => docs[i].1,
+            Err(_) => 0,
+        }
+    }
+
+    /// Whether any element came from another document.
+    pub fn has_source_docs(&self) -> bool {
+        !self.source_docs().is_empty()
+    }
+
+    /// The elements another document gave, with its index, in node order.
+    pub fn source_docs(&self) -> &[(NodeId, u32)] {
+        self.rare.as_ref().map_or(&[], |r| &r.source_docs)
+    }
+
+    /// What few documents have, made on first write.
+    fn rare_mut(&mut self) -> &mut Rare {
+        self.rare.get_or_insert_with(Box::default)
+    }
+}
+
+/// One flag per attribute, set when the core reads the attribute. Set through a
+/// shared reference, and never cleared.
+#[derive(Default)]
+pub struct ReadFlags(Vec<std::sync::atomic::AtomicBool>);
+
+impl ReadFlags {
+    pub(crate) fn with_len(n: usize) -> ReadFlags {
+        ReadFlags(
+            (0..n)
+                .map(|_| std::sync::atomic::AtomicBool::new(false))
+                .collect(),
+        )
+    }
+
+    fn push(&mut self) {
+        self.0.push(std::sync::atomic::AtomicBool::new(false));
+    }
+
+    fn mark(&self, i: usize) {
+        self.0[i].store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    fn get(&self, i: usize) -> bool {
+        self.0[i].load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn heap_bytes(&self) -> usize {
+        self.0.capacity()
+    }
+}
+
+impl Clone for ReadFlags {
+    fn clone(&self) -> Self {
+        ReadFlags(
+            self.0
+                .iter()
+                .map(|f| {
+                    std::sync::atomic::AtomicBool::new(f.load(std::sync::atomic::Ordering::Relaxed))
+                })
+                .collect(),
+        )
+    }
+}
+
+impl std::fmt::Debug for ReadFlags {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let read = self
+            .0
+            .iter()
+            .filter(|b| b.load(std::sync::atomic::Ordering::Relaxed))
+            .count();
+        write!(f, "ReadFlags({read} of {} read)", self.0.len())
+    }
+}
+
+// ---- construction ------------------------------------------------------------
+
+/// Builds a [`Dast`] node by node: a node is numbered after its contents
+/// (post-order), with node 0 the root; strings are interned in the order they
+/// are first written. The order is part of behaviour: node ids feed
+/// `<select>`'s choice.
+pub(crate) struct DastWriter {
+    dast: Dast,
+    intern: HashMap<String, StrId>,
+}
+
+impl DastWriter {
+    /// A writer holding only the root, whose children `finish` sets.
+    pub(crate) fn new() -> Self {
+        let mut w = DastWriter {
+            dast: Dast {
+                strings: StringTable::new(),
+                ..Default::default()
+            },
+            intern: HashMap::new(),
+        };
+        let empty = w.intern("");
+        w.push_node(NodeKind::Element, empty);
+        w
+    }
+
+    pub(crate) fn intern(&mut self, s: &str) -> StrId {
+        if let Some(&id) = self.intern.get(s) {
+            return id;
+        }
+        let id = self.dast.strings.push(s);
+        self.intern.insert(s.to_string(), id);
+        id
+    }
+
+    /// A text node, or a node of another kind than element and macro (whose
+    /// string is unused).
+    pub(crate) fn leaf(&mut self, kind: NodeKind, s: StrId) -> NodeId {
+        self.push_node(kind, s)
+    }
+
+    /// An element of the tag `tag`, written after its attributes' children
+    /// and its children.
+    pub(crate) fn element(
+        &mut self,
+        tag: StrId,
+        attrs: Vec<(StrId, Vec<NodeId>)>,
+        kids: &[NodeId],
+    ) -> NodeId {
+        let id = self.push_node(NodeKind::Element, tag);
+        let d = &mut self.dast;
+        d.a_start[id.index()] = d.attr_name.len() as u32;
+        d.a_count[id.index()] = attrs.len() as u32;
+        for (n, c) in attrs {
+            d.attr_name.push(n);
+            d.attr_read.push();
+            d.attr_c_start.push(d.children.len() as u32);
+            d.attr_c_count.push(c.len() as u32);
+            d.children.extend_from_slice(&c);
+        }
+        self.set_children(id, kids);
+        id
+    }
+
+    /// A macro of the path `path`: each part's name and its `[index]`
+    /// expressions, each as its value nodes, written before the macro.
+    pub(crate) fn macro_(&mut self, path: Vec<(StrId, Vec<Vec<NodeId>>)>) -> NodeId {
+        let id = self.push_node(NodeKind::Macro, StrId::new(0));
+        let d = &mut self.dast;
+        d.a_start[id.index()] = d.path.len() as u32;
+        d.a_count[id.index()] = path.len() as u32;
+        for (name, indices) in path {
+            d.path.push(name);
+            d.path_i_start.push(d.idx_c_start.len() as u32);
+            d.path_i_count.push(indices.len() as u32);
+            for nodes in indices {
+                d.idx_c_start.push(d.children.len() as u32);
+                d.idx_c_count.push(nodes.len() as u32);
+                d.children.extend_from_slice(&nodes);
+            }
+        }
+        id
+    }
+
+    /// A writer that goes on writing `dast`: its nodes and strings after
+    /// those it has.
+    pub(crate) fn resume(dast: Dast) -> Self {
+        let intern = (0..dast.strings.len())
+            .map(|i| {
+                let id = StrId::from_index(i);
+                (dast.strings.get(id).to_string(), id)
+            })
+            .collect();
+        DastWriter { dast, intern }
+    }
+
+    /// Records that element `n`, the last written, came from source
+    /// document `doc` (0, the document itself, is recorded as nothing).
+    pub(crate) fn set_source_doc(&mut self, n: NodeId, doc: u32) {
+        if doc != 0 {
+            self.dast.rare_mut().source_docs.push((n, doc));
+        }
+    }
+
+    /// The DAST, with `kids` as the root's children.
+    pub(crate) fn finish(mut self, kids: &[NodeId]) -> Dast {
+        self.set_children(Dast::ROOT, kids);
+        self.dast
+    }
+
+    fn push_node(&mut self, kind: NodeKind, s: StrId) -> NodeId {
+        let d = &mut self.dast;
+        d.kind.push(kind as u8);
+        d.str_.push(s);
+        d.a_start.push(0);
+        d.a_count.push(0);
+        d.c_start.push(0);
+        d.c_count.push(0);
+        NodeId::from_index(d.kind.len() - 1)
+    }
+
+    fn set_children(&mut self, n: NodeId, kids: &[NodeId]) {
+        let d = &mut self.dast;
+        d.c_start[n.index()] = d.children.len() as u32;
+        d.c_count[n.index()] = kids.len() as u32;
+        d.children.extend_from_slice(kids);
+    }
+}
+
+/// Load from either format, detected by the magic bytes: `CDST` is the
+/// binary format and anything else must be JSON, which cannot start with
+/// `C`, so no bytes are read as the wrong one. Each loader checks all it
+/// reads ([`Dast::from_binary`]; serde_json, whose nesting limit bounds
+/// the JSON tree), so bytes from outside the core are an error, never a
+/// panic.
+pub fn load(bytes: &[u8]) -> crate::Result<Dast> {
+    if bytes.starts_with(b"CDST") {
+        Dast::from_binary(bytes)
+    } else {
+        let s = std::str::from_utf8(bytes)
+            .map_err(|_| crate::Error::WireFormat("not UTF-8 JSON".into()))?;
+        Dast::from_json(s)
+    }
+}
+
+/// Attributes the current core renamed, as (new name, old name): an
+/// element writing the old name reads as writing the new one, with a
+/// deprecation warning (`doenet-w0108`), and the old is ignored where
+/// both are written (`doenet-w0109`). `displayWithCommas` was `asList`
+/// (LISTS-1.1). The `<asList>` tag, and the `asList` prop a renderer
+/// reads, change with the current core's rename (#2845).
+pub const RENAMED_ATTRS: &[(&str, &str)] = &[("displayWithCommas", "asList")];
+
+/// The rename attribute name `name` is either spelling of, if any.
+pub fn renamed(name: &str) -> Option<&'static (&'static str, &'static str)> {
+    RENAMED_ATTRS
+        .iter()
+        .find(|(new, old)| name.eq_ignore_ascii_case(new) || name.eq_ignore_ascii_case(old))
+}
+
+/// Whether attribute names `a` and `b` name the same attribute: equal,
+/// ignoring case, or the two spellings of a rename.
+pub fn same_attr(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b) || renamed(a).is_some_and(|r| renamed(b) == Some(r))
+}

@@ -13,11 +13,11 @@ import {
 } from "../attribute-name-case";
 
 /**
- * Attribute names are case-sensitive (NAME-0, D51), but for one release an
+ * Attribute names are case-sensitive (NAMES-1.1), but for one release an
  * attribute written in another case than its component's (`<graph xmin>` for
  * `xMin`, `SIMPLIFY`, `Extend`, `Name`) is still applied: it is renamed to the
  * component's spelling here, with a warning that it will be an error
- * (`doenet-w0197`). This is the migration D51 allows. The scan for wrong-case
+ * (`doenet-w0197`). This is the migration NAMES-1.1 allows. The scan for wrong-case
  * names found `xmin`, `xmax`, `ymin` and `ymax` on every one of the
  * documentation's graphs that set its extents, so authors have copied them
  * widely.

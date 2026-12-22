@@ -1,6 +1,6 @@
 ---
 name: doenetml-docs-authoring
-description: Author DoenetML documentation under packages/docs-nextra/ within the Diátaxis framework (Tutorials, Guides/how-to, Reference, Concepts/explanation) — which section a page belongs in, the concept↔guide split pattern, MDX structure, example fences, the AttrPropDisplay machinery, prose vs example math, and the schema/index files that reference pages must keep in sync.
+description: Author DoenetML documentation under packages/docs-nextra/ within the Diátaxis framework (Tutorials, Guides/how-to, Reference, Concepts/explanation) — which section a page belongs in, the concept↔guide split pattern, MDX structure, example fences, the `yaml expect` blocks that check what a page says an example shows, the AttrPropDisplay machinery, prose vs example math, and the schema/index files that reference pages must keep in sync.
 ---
 
 # DoenetML Reference-Docs Authoring Skill
@@ -68,6 +68,38 @@ Do not, in author-facing prose:
 It is fine — and often necessary — to mention attribute names, child-tag names, property names, and other surface-API identifiers. Those *are* the author-facing surface. The line to hold is roughly: "what would an author see by experimenting" vs "how is it implemented".
 
 Source-code references *are* appropriate in: PR descriptions, GitHub issue bodies, code comments, and skill/contributor docs like this file. Just not in `content/reference/*.mdx`.
+
+## Repeating, choosing and grouping: teach each tag by what it shows
+
+The core builds `<group>`, `<repeat>`, `<select>`, `<conditionalContent>`, `<collect>`, `<module>` and others as one category, "composites", whose content replaces them. Authors don't need that category. Teach each tag by what the reader sees:
+
+- a `<repeat>` shows its content once per item;
+- a `<select>` shows what it picked;
+- a `<conditionalContent>` shows the active case;
+- a `<group>` holds content together.
+
+Three rules cover everything the category was used to explain, and each is true of every tag, so none needs a category name:
+
+1. **Content a tag produces appears where the tag is written**, and its parent reads it as if it had been written there (PLACEMENT-1.1).
+2. **Several items a tag repeats, picks or gathers show as a list**, separated by commas. A `<group>` shows as a list only with `displayWithCommas` (LISTS-1.1).
+3. **The naming rules belong to each tag**: names inside a repeat's iterations are private and are reached through the repeat (`$r[2].P`); names inside a `<conditionalContent>`, or a `<select>` with one pick, are visible, as a group's are, when every case declares them (NAMES-1.4, CHOICES-1.5).
+
+What only one of these tags does (an `extend` of a `<repeat>` can't take a new `for`; children added to a copy of a repeat) goes on that tag's own reference page.
+
+### Words kept out of author-facing text
+
+A word passes when authors meet it in what they write: a tag or attribute name, or its plain English sense. A word the core uses for how it is built stays out of the docs, the diagnostic messages, the schema's descriptions (editor hover and the reference pages) and the language server's text (EDITOR-2.5):
+
+| Don't write | Write instead |
+| --- | --- |
+| **composite** (the category of `<group>`, `<repeat>`, `<select>`, …) | name the tags, or say what they do: "a tag that holds others", "a choice" |
+| **template**, for what is written inside a `<repeat>` | "what is written inside the repeat". Authors don't write a `<template>` in a `<repeat>` (they did in the older `<map>`). Where authors type `<template>`, or in the plain sense (an editor snippet, a `pattern`), the word is fine |
+| **wrapper** (a group, iteration, pick or case holding several components) | say what holds them |
+| **state variable**, **prop** | "property" |
+| **replacement**, **shadow**, **sugar**, **essential**, **adapter**, in their implementation senses | describe what the author sees |
+| internal ids and names: `componentIdx`, `_error`, `_copy`, any tag starting with `_`, also as the type of an attribute or property (`_componentWithSelectableType`, `_variableName`) | name what the author writes: "number, math, text or letters, by `type`", "variable name" |
+
+A diagnostic locates its problem by position and by the names the author wrote, never by an internal id. The uses still to remove are listed in Doenet/DoenetML#2588.
 
 ## High-level page anatomy
 
@@ -199,6 +231,39 @@ Fenced code-block forms registered in `next.config.mjs`:
 Mechanics: `next.config.mjs` registers four `wrap*` remark plugins (`wrapDoenetEditor`, `wrapDoenetEditorHorizontal`, `wrapDoenetExample`, `wrapDoenetViewer`) that intercept the four hyphenated fence names and wrap them in the live React components. ```` ```doenet ```` has no wrapper — it falls through to Shiki and renders as a static highlighted block. ```` ```doenetml ```` is **not** registered; it would render as an unstyled unknown-language block. Do not use it.
 
 For reference pages, default to ```` ```doenet-editor-horiz ````. Pick a static ```` ```doenet ```` fence only when you specifically don't want the example to be runnable (e.g. illustrating "what this would look like" in prose that already showed a runnable version elsewhere). A bare ```` ``` ```` block (no language) renders as a plain prose-code block — do not use it for DoenetML.
+
+## Expectations: check what the page says an example shows
+
+Every docs example is loaded on both cores by the docs-example runner (`packages/doenetml-worker-javascript/src/test/docsExamples/`), and fails on an error. When the page **says what an example shows**, the example also carries an **expectation** that checks it: a fenced `yaml expect` block right after the example. The docs drop it from the built page (`scripts/drop-doenet-expectations.ts`), so readers never see it.
+
+````markdown
+```doenet-editor-horiz
+<p><m>p = $p</m></p>
+<graph size="small">
+  <shortDescription>A graph of a point at (3,2)</shortDescription>
+  <point name="p" x="3" y="2"/>
+</graph>
+```
+
+```yaml expect
+expect:
+    shows: "p = (3,2) [graph: point]"
+    renders:
+        p: { coords: [3, 2] }
+```
+````
+
+Rules:
+
+- **Write one when the page states what the example shows**: its coordinates or value, its label, its style (color, marker shape and size, filled), whether it can be dragged, what a drag or a typed value changes, what a reference displays. Every such claim is checked through the example, styling included (with `renders`). Check only what the page says: don't add claims the page doesn't make, and an example the page says nothing particular about needs no expectation.
+- **Every claim the page makes is checked somewhere.** Go through the page, prose included, claim by claim: one about an example (what it shows, what a drag does) gets a check in that example's expectation; one in prose that no example shows (`<point x="3">5</point>` gives a warning, a default no example relies on, the aliases of an attribute's values) gets a statement in a spec file (`docs/tags/<tag>.md`, or a principle) with a case under it, unless one already states it. A claim with neither is untested.
+- **Put it right after its example**, with only blank lines between, in the same JSX element if the example is in one. One that follows no example fails the docs build and the runner.
+- **The format is a case's** (`docs/principles/README.md`, "Cases"): `expect`, and `steps` each with its own `expect`, and `variants`. There is no `doenetML` and no `name` (both come from the example), no `principle` (the docs don't cite spec ids) and no `expectedFailures`. The checks are `shows` (the whole example's text; quote it, `shows: "[graph: point]"`), `showsOf`, `renders` (what a graph draws, by name), `references` and `diagnostics` (left out, the example must report none: no error, warning or info).
+- **Add `name="…"` only where a check or a step needs to target a component.** An example's other components stay unnamed, as a reader would write them.
+- **Docs expectations are supplemental.** Edge cases, odd inputs and a tag's full behavior go in a spec file (`docs/tags/<tag>.md` for one tag, `docs/principles/<family>.md` for a rule across tags), with their cases, not on the docs page. A page doesn't restate or cite the spec files. Where a statement goes is in `docs/principles/spec-files.md`.
+- **No test status on the page.** A core that fails an expectation is listed in `packages/doenetml-worker-javascript/src/test/docsExamples/knownFailures/expectations.ts`, by the example's key (its file and the hash of its source, from the test's name), with the open issue that tracks the gap, a one-line reason, and `fails`: what fails, as pieces of the failure lines the test prints, each naming the moment, the check and the component (`"after the load: renders P: movable"`, `"after step 1 (drag): shows"`; the forms are in `docs/principles/README.md`, "What fails"). A listed expectation must fail exactly as `fails` names: one that passes, fails in a way `fails` doesn't name (the test prints those lines), or no longer fails in a way an entry names fails its test. So remove an entry of `fails` when its failure is fixed, and the whole entry when nothing fails. Editing the example's source changes its key: move its entry.
+- **An animated example** is checked at its first state, and later ones with a `wait` step (`{ do: wait, ms: 200, expect: … }`): time passes only in a `wait`.
+- **Run it**: `npx vitest run src/test/docsExamples/ -t "reference/<page>.mdx"` in `packages/doenetml-worker-javascript` (after `npm run test:before`), which runs each example and its expectation on both cores.
 
 ## Verify every example against the schema
 
@@ -336,6 +401,8 @@ Reference pages double as a curriculum for how to write DoenetML well — so exa
 
 10. **Prefer small, single-concept examples.** Each `### Attribute Example:` or `### Property Example:` should isolate one feature. Save the kitchen-sink example for the top of the page where the component is introduced.
 
+11. **Write lists with `<list>`**, adding `type` (`type="number"`, `type="text"`, `type="point"`, …) only where the list would otherwise be read as another type. A typed list tag (`<mathList>`, `<numberList>`, `<pointList>`, …) appears only in the examples on its own reference page.
+
 ## Math in docs: `$…$` in prose, `<m>` only inside example fences
 
 Two math syntaxes, two contexts, no overlap:
@@ -362,7 +429,7 @@ When in doubt, run `npm run build -w packages/docs-nextra` on the changed page; 
 
 When you add `packages/docs-nextra/content/reference/<slug>.mdx`, **all four** of the following must be updated in the same change, or CI will fail or the page will be unreachable:
 
-1. **`packages/docs-nextra/content/reference/_meta.ts`** — add `<slug>: { title: "<slug>" }` in alphabetical order. This drives the left-hand nav. For an existing component documented across multiple pages, the title can be augmented (`"foo (Properties)"`).
+1. **`packages/docs-nextra/content/reference/_meta.ts`** — add `<slug>: { title: "<slug>" }` in alphabetical order. This drives the left-hand nav. Each component has one reference page, however long: don't split one across numbered pages (`foo2`, `foo3`) or give its sidebar title a suffix such as `"foo (Properties)"`. (A suffix that tells two different components apart, as in `"row (for matrix)"` and `"row (for table)"`, is fine.)
 2. **`packages/docs-nextra/content/reference/componentIndex.mdx`** — the alphabetical "all components" table. Replace the existing **unlinked** row (`` `<slug>` ``) for the component with a linked one (`` [`<slug>`](slug) ``) and fill in the description. Sections are A, B, C, D, E, F-G, H-L, M, N-O, P, Q-R, S, T, U-Z.
 3. **`packages/docs-nextra/content/reference/componentTypes.mdx`** — the "by category" table. If the component belongs to one of the named categories (Paragraph markup, Sectional, Input, Graphical, Display Math, Math, Math operator, General operator, Logic, Evaluation, Text), link it there too. If it appears in the existing table as an unlinked row, linkify it; if not, add a row in the appropriate category.
 4. **`packages/static-assets/scripts/undocumented-components-allowlist.txt`** — if the component was on the allow-list (because it previously had no docs page), **remove the entry**. The docs-coverage CI check (`npm run check:docs-coverage -w packages/static-assets`) treats redundant allow-list entries as hard errors.
@@ -399,7 +466,7 @@ When you add docs for a previously-allowlisted component:
 
 ## Linking to other reference pages
 
-Use a relative path with no extension: `` [`<graph>{:dn}`](graph) ``. The page slug is the link target; `_meta.ts` provides the title. For components with multiple pages (e.g. `answer` → `answer1`, `answer2a`, `answer2b`, `answer3`), point at the first/most appropriate page.
+Use a relative path with no extension: `` [`<graph>{:dn}`](graph) ``. The page slug is the link target; `_meta.ts` provides the title. Each component has one reference page; to point at one example, add its heading anchor (e.g. `function#attribute-example-domain`).
 
 Some legacy links use `.mdx` extensions (e.g. `(bestFitLine.mdx)`); both work, but new links should omit the extension for consistency with the rest of the file.
 
@@ -431,6 +498,8 @@ Before opening a PR that adds or renames a reference page:
 - [ ] Examples follow the conventions: `<setup>`, `<shortDescription>`, labeled inputs, no `<asList>`, indexed array access, no redundant `<tag extend="$x" />`.
 - [ ] **Accessibility sweep of every example** (separate, blocking step — *not* satisfied by copying test code): every `<graph>` has a `<shortDescription>`; every input-creating tag (`<mathInput>`, `<textInput>`, `<booleanInput>`, `<choiceInput>`, `<matrixInput>`, `<subsetOfRealsInput>`, `<orbitalDiagramInput>`, `<slider>`, …) has a `<label>` or `<shortDescription>`; every `<answer>` that sugars an input (no explicit `<*Input>` child and not just `<award><when>`) has a `<label>` *inside* the answer; every `<answer>` that has an explicit `<*Input>` child has the `<label>` on the input, not on the answer.
 - [ ] Math in prose uses `$…$` / `$$…$$` (KaTeX); `<m>` / `<me>` / `<md>` appear only inside example fences.
+- [ ] Every example the page says something about has a `yaml expect` block right after it that checks those claims, and no more; a core's failures of it are listed in the runner's `knownFailures/expectations.ts`, not on the page.
+- [ ] Every claim the page makes in prose that no example shows is stated in a spec file (`docs/tags/<tag>.md` or a principle) with a case.
 - [ ] `_meta.ts`, `componentIndex.mdx`, `componentTypes.mdx` updated.
 - [ ] Component removed from `undocumented-components-allowlist.txt` if it was on it.
 - [ ] `npm run build:schema -w packages/static-assets` run; schema diff committed.

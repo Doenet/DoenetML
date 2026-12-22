@@ -27,6 +27,12 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "1.73, 3.14, 4, 11"
+```
+
+
 
 
 In this example, `<number>{:dn}` components are sorted in increasing order using 
@@ -71,6 +77,28 @@ are sorted in increasing order using the `<sort>{:dn}` component.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "Enter three numbers, not in increasing order: [], [], [] Your sorted list is: ＿, ＿, ＿"
+steps:
+    - do: typeMath
+      name: n1
+      value: "3"
+      expect:
+          shows: "Enter three numbers, not in increasing order: [3], [], [] Your sorted list is: 3, ＿, ＿"
+    - do: typeMath
+      name: n2
+      value: "-1"
+      expect:
+          shows: "Enter three numbers, not in increasing order: [3], [-1], [] Your sorted list is: -1, 3, ＿"
+    - do: typeMath
+      name: n3
+      value: "2"
+      expect:
+          shows: "Enter three numbers, not in increasing order: [3], [-1], [2] Your sorted list is: -1, 2, 3"
+```
+
+
 
 
 In this example, numbers entered by the user with a `<mathInput>{:dn}` component are 
@@ -94,6 +122,20 @@ referenced by name and are sorted in increasing order using the `<sort>{:dn}` co
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "Enter three names, not in alphabetical order: [], [], [] Your sorted list is: , ,"
+steps:
+    - { do: typeText, name: n1, value: "Cal", expect: { showsOf: [{ name: n1, shows: "[Cal]" }] } }
+    - { do: typeText, name: n2, value: "Ann", expect: { showsOf: [{ name: n2, shows: "[Ann]" }] } }
+    - do: typeText
+      name: n3
+      value: "Bob"
+      expect:
+          shows: "Enter three names, not in alphabetical order: [Cal], [Ann], [Bob] Your sorted list is: Ann, Bob, Cal"
+```
+
+
 
 
 In this example, names entered by the user with a `<textInput>{:dn}` component 
@@ -108,16 +150,22 @@ using the `<sort>{:dn}` component.
 
 
 ```doenet-editor-horiz
-<numberList name="a">7 2 9</numberList>
-<numberList name="b">4 1</numberList>
+<list type="number" name="a">7 2 9</list>
+<list type="number" name="b">4 1</list>
 <number name="c">5</number>
 
 <p><sort>$a $b $c</sort></p>
 ```
 
+```yaml expect
+expect:
+    shows: "7, 2, 9 4, 1 5 1, 2, 4, 5, 7, 9"
+```
+
+
 
 A `<sort>{:dn}` sorts items of one type. A list among its children, such as a
-`<numberList>{:dn}`, gives its entries as items, so several lists are sorted together
+`<list>{:dn}`, gives its entries as items, so several lists are sorted together
 with any other numbers. What a type is depends on the kind of item:
 
 - **A value** (a `<math>{:dn}`, `<number>{:dn}`, `<text>{:dn}` or `<boolean>{:dn}`) is of
@@ -158,13 +206,26 @@ To keep components together while reordering them, use a [`<shuffle>{:dn}`](shuf
 
 
 ```doenet-editor-horiz
-<numberList name="scores">8 $missing 3</numberList>
+<p>Extra score: <mathInput name="extra"/></p>
+<list type="number" name="scores">8 $extra 3</list>
 
 <p><sort>$scores 5</sort></p>
 ```
 
+```yaml expect
+expect:
+    shows: "Extra score: [] 8, ＿, 3 3, 5, 8, ＿"
+steps:
+    - do: typeMath
+      name: extra
+      value: "4"
+      expect:
+          shows: "Extra score: [4] 8, 4, 3 3, 4, 5, 8"
+```
 
-A reference that names nothing, like `$missing` here, is a blank (`＿`). A
+
+
+A value that is blank, like `$extra` here until a score is typed, is a blank (`＿`). A
 `<sort>{:dn}` keeps it and puts it after every value, whatever the type. A number that has no value (`NaN`) and a math holding a blank are blanks too, and go there in any list. Blanks keep the order they were written in.
 
 
@@ -189,6 +250,12 @@ something else.
 <p>Read as text: <sort type="text">banana apple</sort></p>
 ```
 
+```yaml expect
+expect:
+    shows: "Read as maths: a p p l e, b a n a n a Read as text: apple, banana"
+```
+
+
 
 **Numerals that are labels rather than quantities.** Zip codes, course numbers and
 rankings are written with digits but are not amounts.
@@ -198,6 +265,12 @@ rankings are written with digits but are not amounts.
 <p>Read as maths: <sort>02134 55455 07094</sort></p>
 <p>Read as text: <sort type="text">02134 55455 07094</sort></p>
 ```
+
+```yaml expect
+expect:
+    shows: "Read as maths: 2134, 7094, 55455 Read as text: 02134, 07094, 55455"
+```
+
 
 
 The first line drops the leading zeros that make a zip code a zip code. `type="text"` is
@@ -214,6 +287,12 @@ different values, ordered letter by letter.
 <p>Read as text: <sort type="text">2x 2*x x</sort></p>
 ```
 
+```yaml expect
+expect:
+    shows: "Read as maths: 2 x, 2 x, x Read as text: 2*x, 2x, x"
+```
+
+
 
 `type="number"` turns each piece into the number it names: `<sort type="number">1/2 2^3 pi
 sqrt(4)</sort>{:dn}` shows `0.5, 2, 3.14, 8`, where without `type` the four expressions are
@@ -227,6 +306,12 @@ booleans, ordered with `false` first.
 ```doenet-editor-horiz
 <p>Read as booleans: <sort type="boolean">True false TRUE</sort></p>
 ```
+
+```yaml expect
+expect:
+    shows: "Read as booleans: false, true, true"
+```
+
 
 
 `type` applies only to bare strings — a referenced component carries a type of its own and
@@ -268,6 +353,23 @@ types.
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "Drag the points! [1] ( -4, 2 ), ( -2, 6 ), ( 0, 5 ), ( 7, -3 ) [graph: point, point, point, point]"
+steps:
+    - do: typeMath
+      name: i
+      value: "2"
+      expect:
+          shows: "Drag the points! [2] ( 7, -3 ), ( -4, 2 ), ( 0, 5 ), ( -2, 6 ) [graph: point, point, point, point]"
+    - do: typeMath
+      name: i
+      value: "3"
+      expect:
+          shows: "Drag the points! [3] ( 0, 5 ), ( -2, 6 ), ( 7, -3 ), ( -4, 2 ) [graph: point, point, point, point]"
+```
+
+
 
 
 For multi-dimensional object like points, sorting by `sortByComponent="1"` sorts by 
@@ -307,6 +409,12 @@ Drag the points!
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "Drag the points! [graph: point, point, point, point] Points sorted by x: ( -2, 6 ), ( 0, 5 ), ( 3, 2 ), ( 7, -3 ) Points sorted by y: ( 7, -3 ), ( 3, 2 ), ( 0, 5 ), ( -2, 6 )"
+```
+
+
 
 
 Components with numerical properties can be sorted based on an individual property. In this example, the points are sorted in ascending order based on their $x$-coordinates, and then by their $y$-coordinates.
@@ -341,6 +449,12 @@ Drag the vectors!
   </sort>
 </p>
 ```
+
+```yaml expect
+expect:
+    shows: "Drag the vectors! [graph: vector, vector, vector, vector] Vectors sorted by tail: ( -3, 0 ), ( 0, 6 ), ( 3, 7 ), ( -1, -3 ) Vectors sorted by displacement: ( -1, -3 ), ( -3, 0 ), ( 0, 6 ), ( 3, 7 )"
+```
+
 
 
 

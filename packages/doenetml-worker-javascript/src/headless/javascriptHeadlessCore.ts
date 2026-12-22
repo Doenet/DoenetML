@@ -23,12 +23,17 @@ import {
     type HeadlessCoreFactory,
     type HeadlessCoreOptions,
     type HeadlessDocumentCredit,
+    type HeadlessFlatDast,
     type HeadlessSavedState,
     serializedComponentsReviver,
 } from "@doenet/utils";
 import { PublicDoenetMLCore } from "../CoreWorker";
+import { flatDastFromJS } from "../flatDast/flatDastFromJS";
+import type { UpdateInstruction } from "../flatDast/flatDastFromJS";
 import { removeFunctionsMathExpressionClass } from "../utils/math";
+import { isProperty, propertyValue, publicComponentType } from "./publicValues";
 import { resolvePathFromRoot, rootNameToPath } from "./resolvePath";
+import { showReferenceInCore } from "./showReference";
 
 /**
  * The flags a headless core runs with unless the caller overrides them.
@@ -96,6 +101,24 @@ function ensureWasmInitialized(
     return wasmInitPromise;
 }
 
+/** An animation's next step, as the core asks its host for it
+ * (`requestAnimationFrame`), and when it is due, by the core's clock. */
+type AnimationFrame = {
+    due: number;
+    animationId: string;
+    componentIdx: number;
+    actionName: string;
+    args: Record<string, any>;
+};
+
+/** How long a step asked for with no delay waits: a frame of a 60 Hz screen,
+ * as the viewer, which takes such a step at the next frame it draws. */
+const SCREEN_FRAME_MS = 1000 / 60;
+
+/** The most steps one `advanceTime` takes, past which it rejects: an
+ * animation with a very small interval would otherwise hold it for good. */
+const MAX_STEPS_PER_ADVANCE = 10_000;
+
 /**
  * Create a headless JavaScript core: the JavaScript core over the Rust
  * resolver, with no renderer and no host, implementing `HeadlessCore`.
@@ -142,6 +165,11 @@ export async function createJavascriptHeadlessCore({
 
     let lastStateReport: HeadlessSavedState | null = null;
     let allPossibleVariants: unknown[];
+
+    // The core's clock, in ms, which only `advanceTime` moves, and the
+    // animation steps waiting for it. Without `advanceTime` they wait for good.
+    let now = 0;
+    let frames: AnimationFrame[] = [];
 
     try {
         const dast = normalizeDocumentDast(
@@ -194,6 +222,18 @@ export async function createJavascriptHeadlessCore({
             updateRootNames(reportAll: boolean) {
                 return rustCore.update_root_names(reportAll);
             },
+            // As the worker does, so a load that stops on a circular
+            // dependency is rebuilt from the resolver as it was before
+            // (DIAGNOSTICS-2.5).
+            saveResolver() {
+                rustCore.save_resolver();
+            },
+            restoreResolver() {
+                return rustCore.restore_resolver();
+            },
+            releaseSavedResolver() {
+                rustCore.release_saved_resolver();
+            },
         });
         allPossibleVariants = initialized.allPossibleVariants;
 
@@ -227,8 +267,21 @@ export async function createJavascriptHeadlessCore({
                     lastStateReport = report.state as HeadlessSavedState;
                 }
             },
-            () => {},
-            () => {},
+            // requestAnimationFrame
+            ({ action, actionArgs, delay, animationId }) => {
+                frames.push({
+                    due: now + (delay && delay > 0 ? delay : SCREEN_FRAME_MS),
+                    animationId,
+                    // Its type says text; the core sends the index.
+                    componentIdx: Number(action.componentIdx),
+                    actionName: action.actionName,
+                    args: actionArgs,
+                });
+            },
+            // cancelAnimationFrame
+            (animationId) => {
+                frames = frames.filter((f) => f.animationId !== animationId);
+            },
             () => {},
             () => {},
             async () => ({ allowView: true }),
@@ -310,15 +363,72 @@ export async function createJavascriptHeadlessCore({
         );
     }
 
+    /**
+     * The flat DAST a renderer would hold now, converted when asked, so a
+     * core that is never asked pays nothing for it. The worker
+     * (`@doenet/doenetml-worker`'s `CoreWorker`) converts the first batch of
+     * renderer instructions with `flatDastFromJS` and each later batch with
+     * `flatDastUpdateFromJS`, which the prototype applies on top. The core
+     * keeps every batch it has sent, merged, as its renderer state: each
+     * component's latest state values and children instructions. Converting
+     * that with `flatDastFromJS`, as one first batch, gives the tree the
+     * viewer holds, with one difference: an element made after load (a
+     * revealed solution's content, a `<conditionalContent>`'s when its
+     * condition turns true) has its `action_names` here, and the worker's
+     * update ships it without them.
+     * The values are copied (a math as its tree), as a viewer receives them,
+     * so the conversion's fixups never touch the core's own.
+     */
+    function flatDastNow() {
+        const rendererState: Record<string, any> = core.rendererState;
+        const batch: UpdateInstruction = {
+            instructionType: "updateRendererStates",
+            rendererStatesToUpdate: Object.entries(rendererState).map(
+                ([componentIdx, state]) => ({
+                    componentIdx: Number(componentIdx),
+                    stateValues: removeFunctionsMathExpressionClass(
+                        state.stateValues ?? {},
+                    ),
+                    ...(state.childrenInstructions
+                        ? { childrenInstructions: state.childrenInstructions }
+                        : {}),
+                }),
+            ),
+        };
+        return flatDastFromJS(core.documentRendererInstructions, [batch]);
+    }
+
     function toComponent(child: any): HeadlessComponent {
         return {
             componentIdx: child.componentIdx,
-            componentType: child.componentType,
+            componentType: publicComponentType(child),
         };
     }
 
-    return {
-        capabilities: { loadState: false },
+    // Calls run one at a time, in the order made. `showReference` makes a
+    // scratch scope in the core and tears it down across many awaits, and an
+    // action changes the core across many awaits: a call made meanwhile, such
+    // as a second `showReference` made before the first resolves, would read
+    // or change the core halfway, and the scratch scopes' teardown would put
+    // back what the other changed.
+    let lastCall: Promise<unknown> = Promise.resolve();
+    function oneAtATime<Args extends unknown[], Result>(
+        call: (...args: Args) => Promise<Result>,
+    ): (...args: Args) => Promise<Result> {
+        return (...args) => {
+            const result = lastCall.then(() => call(...args));
+            lastCall = result.catch(() => undefined);
+            return result;
+        };
+    }
+
+    const headless: HeadlessCore = {
+        capabilities: {
+            loadState: false,
+            grading: true,
+            showReference: true,
+            clock: true,
+        },
         variantIndex:
             typeof generatedVariant.index === "number"
                 ? generatedVariant.index
@@ -366,13 +476,25 @@ export async function createJavascriptHeadlessCore({
             const target = component(componentIdx);
             const values: Record<string, unknown> = {};
             for (const name of propertyNames) {
-                if (name in target.state) {
-                    values[name] = removeFunctionsMathExpressionClass(
-                        await target.stateValues[name],
-                    );
+                // A property is a state variable its class marks public; any
+                // other is the core's own, and is absent like an unknown name.
+                if (isProperty(target, name)) {
+                    values[name] = await propertyValue(target, name);
                 }
             }
             return values;
+        },
+
+        async getFlatDast() {
+            if (terminated) {
+                throw Error("This headless core has been terminated.");
+            }
+            // A drag step (`transient`) sends its dependents' renderer
+            // updates only once the drag goes quiet; send them now, so the
+            // tree is the document as it stands. With nothing waiting, this
+            // does nothing.
+            await core.flushPendingRenderers();
+            return flatDastNow() as HeadlessFlatDast;
         },
 
         async getAnswers() {
@@ -441,6 +563,58 @@ export async function createJavascriptHeadlessCore({
             return [...core.diagnostics];
         },
 
+        async showReference(ref, at) {
+            if (terminated) {
+                throw Error("This headless core has been terminated.");
+            }
+            // The references declared at load (`options.references`) are
+            // not needed: a reference is resolved when asked.
+            return showReferenceInCore({ core, rustCore, ref, at });
+        },
+
+        async advanceTime(ms) {
+            if (terminated) {
+                throw Error("This headless core has been terminated.");
+            }
+            if (!Number.isFinite(ms) || ms < 0) {
+                throw Error(
+                    `The time that passes is a number of ms, at least 0, not ${ms}.`,
+                );
+            }
+            // What the steps are refused isn't the last action's.
+            refusedChanges = [];
+            const end = now + ms;
+            for (let steps = 0; ; steps++) {
+                // The earliest due; of those due together, the first asked for.
+                const next = frames.reduce<AnimationFrame | null>(
+                    (first, f) => (first && first.due <= f.due ? first : f),
+                    null,
+                );
+                if (!next || next.due > end) break;
+                if (steps === MAX_STEPS_PER_ADVANCE) {
+                    throw Error(
+                        `More than ${MAX_STEPS_PER_ADVANCE} animation steps are due in ${ms} ms.`,
+                    );
+                }
+                frames = frames.filter((f) => f !== next);
+                now = next.due;
+                // An animation the document no longer has takes no step.
+                if (!core._components[next.componentIdx]) continue;
+                const result: any = await jsCore.requestAction({
+                    componentIdx: next.componentIdx,
+                    actionName: next.actionName,
+                    args: next.args,
+                });
+                if (result?.success === false && !result.actionUnavailable) {
+                    throw Error(
+                        "The core refused an animation's step" +
+                            (result.errMsg ? `: ${result.errMsg}` : "."),
+                    );
+                }
+            }
+            now = end;
+        },
+
         async serializeState() {
             if (terminated) {
                 throw Error("This headless core has been terminated.");
@@ -465,6 +639,13 @@ export async function createJavascriptHeadlessCore({
             await release();
         },
     };
+    for (const key of Object.keys(headless) as (keyof HeadlessCore)[]) {
+        const member = headless[key];
+        if (typeof member === "function") {
+            (headless as any)[key] = oneAtATime(member as any);
+        }
+    }
+    return headless;
 }
 
 /**

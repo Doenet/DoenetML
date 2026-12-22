@@ -268,7 +268,7 @@ export function latexToMathFactory({
 
 /**
  * `expression` with each set written with nothing in it, `{}` (`\{\}` in
- * LaTeX), the empty set, as `{$l}` of an empty list is (D82). The parser
+ * LaTeX), the empty set, as `{$l}` of an empty list is (LISTS-2.9). The parser
  * reads it as a set holding a blank, `{＿}`. The same `expression` when it
  * has none. Replaced in place (`substitute_component`), not rebuilt from the
  * tree, which would lose the decimals of the rest as written
@@ -729,7 +729,7 @@ export function numberToMathExpression(
         typeof number.im !== "number"
     ) {
         // No number (`null`, `undefined`), or a value a number entry should
-        // not hold, is a blank, never a crash or a `null` shown (D40,
+        // not hold, is a blank, never a crash or a `null` shown (VALUES-2.3,
         // #2460).
         mathTree = "\uff3f";
     } else {
@@ -822,7 +822,7 @@ export function mergeListsIfNeeded(value: any): any {
 }
 
 /**
- * Containers that a list written in them gives its items to (D82):
+ * Containers that a list written in them gives its items to (LISTS-2.9):
  * `($l)`, `[$l]`, `{$l}`, and a list inside a list.
  */
 const LIST_ITEM_CONTAINERS = [
@@ -841,7 +841,7 @@ function isEmptyList(tree: unknown) {
 /**
  * Take out the empty lists (`["list"]`) left in a tree where a list with no
  * entries stood, referenced or written in brackets, as `<math>` gives one
- * (D82, #2711). A list in
+ * (LISTS-2.9, #2711). A list in
  * brackets is its items written there, so an empty one gives none: `{$l}` is
  * `{}`, `($l, 7)` is `7` (brackets around one value only group it), `{$l, 7}`
  * is `{7}`. There is no empty tuple or array, so `($l)` and `[$l]` are a
@@ -906,7 +906,7 @@ export function withoutEmptyLists(tree: any): any {
  * codes in `emptyCodes`). So an input bound to `<math>($l, x)</math>` of an
  * empty `l`, which shows `x`, can be typed to `y`: it asks for `(＿, y)`,
  * which the math's template `($l, x)` takes, as before `($l, x)` was `x`
- * (INT-1). `null` when brackets an empty list was taken out of are given
+ * (INTERACTION-1.1). `null` when brackets an empty list was taken out of are given
  * another number of items than they show (`(c, d, e)` for `($l, $m)` that
  * shows `(a, b)`): the write is refused, and the input snaps back.
  */
@@ -1004,7 +1004,7 @@ const NOT_SHOWN_SHAPE = Symbol("not the shape shown");
  * as a shadow (in an iteration of a `<repeat>`, a `<group>`, a case of a
  * `<conditionalContent>`) inherits no such parameter (`ComponentBuilder`),
  * yet a `<math>` or `<boolean>` there reads its children as it does
- * anywhere (D82: `<repeat><math>($l, 7)</math></repeat>` of an empty `l` is
+ * anywhere (LISTS-2.9: `<repeat><math>($l, 7)</math></repeat>` of an empty `l` is
  * `7`), as a copy among its children makes what it makes anywhere
  * (`Copy.js`). So a class whose composites stand in as maths says so itself.
  */
@@ -1048,7 +1048,7 @@ export function listIsReferenced(list: any): boolean {
  * `{`, `⟨` or `,`, and the text just after it starts with `)`, `]`, `}`,
  * `⟩` or `,` (LaTeX's `\left`, `\right`, `\{`, `\}`, `\langle` and
  * `\rangle` read as the brackets, `withBracketsSpelledOneWay`).
- * A list in brackets is its items written there (D82), so when it has none
+ * A list in brackets is its items written there (LISTS-2.9), so when it has none
  * it stands in as one empty list there, as a referenced list does. Anywhere
  * else, beside another child with no comma between
  * (`(<math>5</math><sequence/><math>1</math>, 4)`), it gives nothing.
@@ -1618,7 +1618,7 @@ export function addsTuplesOfDifferentDimensions(expression: any): boolean {
 /**
  * Whether an edit sets `desiredValue` as the coordinates of an object of
  * `numDimensions` dimensions without changing its dimension. An object's
- * dimension is not changed from the inverse direction (INT-1, D85 item 6):
+ * dimension is not changed from the inverse direction (INTERACTION-1.6):
  * an edit giving a point, vector or other graphical object more or fewer
  * coordinates than it has snaps back, rather than keeping some of them.
  */

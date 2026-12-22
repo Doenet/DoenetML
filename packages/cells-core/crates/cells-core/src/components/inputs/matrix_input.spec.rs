@@ -1,0 +1,151 @@
+//! `<matrixInput>`: its grid of boxes, sized by `numRows` and
+//! `numColumns`, and the matrix they make (ADR 0045; `matrixinput.test.ts`).
+//! Typing into a box (`mi[i][j]`, row then column) and resizing.
+
+use crate::spec;
+
+spec! {
+    matrix_input;
+
+    case "no attributes: one blank box" {
+        doenet r#"<matrixInput name="mi"/>"#;
+        expect { "mi.expr" = "[[＿]]", "mi.numRows" = 1, "mi.numColumns" = 1 }
+    }
+
+    case "a prefill gives the size and the boxes" {
+        doenet r#"<matrixInput name="mi" prefill="(a,b)"/>"#;
+        expect { "mi.expr" = "[[a], [b]]", "mi.matrixSize" = [2, 1] }
+    }
+
+    case "a size larger than the prefill fills with the default entry" {
+        doenet r#"<matrixInput name="mi" prefill="(a,b)^T" numRows="2" numColumns="3" defaultEntry="0"/>"#;
+        expect { "mi.expr" = "[[a, b, 0], [0, 0, 0]]" }
+    }
+
+    // `mi[i][j]` is the box in row `i`, column `j`.
+    case "typing into its boxes makes the matrix" {
+        doenet r#"<matrixInput name="mi" numRows="2" numColumns="2"/>"#;
+        request { "mi[1][1][1].expr" = "a" }
+        request { "mi[2][1][2].expr" = "d" }
+        expect { "mi.expr" = "[[a, ＿], [＿, d]]" }
+    }
+
+    // As the current core's `accumulatedComponents` does.
+    case "a resize keeps what was typed by row and column" {
+        doenet r#"<matrixInput name="mi"/>"#;
+        request { "mi[1][1][1].expr" = "a" }
+        request { "mi.numRows" = 2 }
+        request { "mi[2][1][1].expr" = "b" }
+        request { "mi.numColumns" = 2 }
+        expect { "mi.expr" = "[[a, ＿], [b, ＿]]" }
+        request { "mi[1][1][2].expr" = "c" }
+        request { "mi[2][1][2].expr" = "d" }
+        request { "mi.numRows" = 1 }
+        expect { "mi.expr" = "[[a, c]]" }
+        request { "mi[1][1][2].expr" = "e" }
+        request { "mi.numColumns" = 1 }
+        request { "mi[1][1][1].expr" = "f" }
+        expect { "mi.expr" = "[[f]]" }
+        request { "mi.numColumns" = 2 }
+        request { "mi.numRows" = 2 }
+        expect { "mi.expr" = "[[f, e], [b, d]]" }
+        // Three columns: the third is new, and the second keeps its entries.
+        request { "mi.numColumns" = 3 }
+        expect { "mi.expr" = "[[f, e, ＿], [b, d, ＿]]" }
+        request { "mi.numRows" = 0 }
+        expect { "mi.numRows" = 0 }
+    }
+
+    // A size that is no number counts none.
+    case "a size that follows an input, which a resize writes" {
+        doenet r#"<mathInput name="n"/>
+                  <matrixInput name="mi" prefill="(a,b)^T" numRows="$n" numColumns="2"/>"#;
+        expect { "mi.numRows" = 0 }
+        request { "mi.numRows" = 2 }
+        expect { "n.value" = 2, "mi.expr" = "[[a, b], [＿, ＿]]" }
+    }
+
+    case "bound to a value, its boxes are the value's entries" {
+        doenet r#"<mathInput name="m" prefill="(a,b)"/>
+                  <matrixInput name="mi" bindValueTo="$m"/>"#;
+        expect { "mi.numRows" = 2, "mi.expr" = "[[a], [b]]" }
+        request { "mi[2][1][1].expr" = "q" }
+        expect { "m.expr" = "(a, q)", "mi.expr" = "[[a], [q]]" }
+        request { "mi.numRows" = 3 }
+        expect { "m.expr" = "(a, q, ＿)" }
+        request { "mi.numColumns" = 2 }
+        expect { "mi.expr" = "[[a, ＿], [q, ＿], [＿, ＿]]" }
+    }
+
+    // ADR 0060: the matrix's size is fixed, so a resize is dropped.
+    case "bound to a matrix, typing writes its entry" {
+        doenet r#"<matrix name="A"><row>a b</row><row>c d</row></matrix>
+                  <matrix name="A2" extend="$A.value"/>
+                  <matrixInput name="mi" bindValueTo="$A"/>
+                  <matrixInput name="mi2" bindValueTo="$A2"/>"#;
+        expect { "mi.expr" = "[[a, b], [c, d]]" }
+        request { "mi[1][1][2].expr" = "x" }
+        expect { "A.expr" = "[[a, x], [c, d]]", "A2.expr" = "[[a, x], [c, d]]" }
+        // Through the copy of its value, to the matrix it copies.
+        request { "mi2[2][1][1].expr" = "y" }
+        expect { "A.expr" = "[[a, x], [y, d]]" }
+        request { "mi.numRows" = 3 }
+        dropped(1)
+        expect { "mi.numRows" = 2 }
+    }
+
+    // ADR 0018: math text that is an expression (a matrix in LaTeX) is
+    // resized by a resize, as the current core's `matrixinput.test.ts`
+    // ("bind to matrix") does.
+    case "bound to math text of a matrix, a resize writes it" {
+        doenet r#"<math name="m0" format="latex">\begin{matrix}a &amp; b\\c &amp; d\end{matrix}</math>
+                  <matrixInput name="mi" bindValueTo="$m0"/>
+                  <matrix extend="$mi.value" name="m1"/>"#;
+        request { "mi.numRows" = 3 }
+        expect { "m0.expr" = "[[a, b], [c, d], [＿, ＿]]" }
+        request { "mi[3][1][1].expr" = "q" }
+        expect { "m0.expr" = "[[a, b], [c, d], [q, ＿]]", "m1.expr" = "[[a, b], [c, d], [q, ＿]]" }
+    }
+
+    // ADR 0064 §1: math text written as a tuple holds its entries, whose
+    // count is fixed, as a `<matrix>`'s.
+    case "bound to a tuple, typing writes its entry and a resize is dropped" {
+        doenet r#"<math name="t">(a,b)</math>
+                  <matrixInput name="mi" bindValueTo="$t"/>"#;
+        expect { "mi.expr" = "[[a], [b]]" }
+        request { "mi[2][1][1].expr" = "q" }
+        expect { "t.expr" = "(a, q)" }
+        request { "mi.numRows" = 3 }
+        dropped(1)
+        expect { "t.expr" = "(a, q)", "mi.numRows" = 2 }
+    }
+
+    // ADR 0094: what a shrink cut off comes back when it grows again.
+    case "bound, it remembers its largest grid" {
+        doenet r#"<mathInput name="m" prefill="(a,b)"/>
+                  <matrixInput name="mi" bindValueTo="$m"/>"#;
+        request { "mi.numRows" = 3 }
+        request { "mi[3][1][1].expr" = "q" }
+        expect { "m.expr" = "(a, b, q)" }
+        request { "mi.numRows" = 2 }
+        expect { "m.expr" = "(a, b)" }
+        request { "mi.numColumns" = 2 }
+        expect { "m.expr" = "[[a, ＿], [b, ＿]]" }
+        request { "mi[1][1][2].expr" = "c" }
+        request { "mi.numColumns" = 1 }
+        request { "mi.numRows" = 3 }
+        expect { "m.expr" = "[[a], [b], [q]]" }
+        request { "mi.numColumns" = 2 }
+        expect { "m.expr" = "[[a, c], [b, ＿], [q, ＿]]" }
+    }
+
+    case "as an answer's input, its matrix is the response" {
+        doenet r#"<matrix name="A"><row>1 x</row></matrix>
+                  <answer name="ans"><matrixInput name="mi" numRows="1" numColumns="2"/>
+                    <award>$A</award></answer>"#;
+        request { "mi[1][1][1].expr" = "1" }
+        request { "mi[1][1][2].expr" = "x" }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
+    }
+}

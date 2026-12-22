@@ -1,0 +1,2 @@
+without a value it starts empty: cells 7 · essential 1 · constant 6 · instrs 0 · components 3
+starts at its value, which typing replaces: cells 9 · essential 1 · constant 7 · instrs 1 · components 4

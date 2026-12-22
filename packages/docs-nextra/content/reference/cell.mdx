@@ -108,7 +108,7 @@ the left edge in a left-to-right document and the right edge in a right-to-left
 one.
 
 A cell with no `hAlign` of its own takes one from its
-[`<row>{:dn}`](row_table), then from its column's [`<col>{:dn}`](col), then from
+[`<row>{:dn}`](row_table), then from its [`<column>{:dn}`](column_table), then from
 the [`<tabular>{:dn}`](tabular), in that order.
 
 
@@ -167,8 +167,8 @@ The `bottomBorder` attribute specifies a bounding line at the bottom of the `<ce
 
 The `endBorder` attribute specifies a bounding line at the trailing edge of the
 `<cell>{:dn}`: its right edge in a left-to-right document, its left edge in a
-right-to-left one. A cell with none of its own takes one from its column's
-[`<col>{:dn}`](col), then from the [`<tabular>{:dn}`](tabular) — and setting
+right-to-left one. A cell with none of its own takes one from its
+[`<column>{:dn}`](column_table), then from the [`<tabular>{:dn}`](tabular) — and setting
 `endBorder="none"` on the cell leaves a gap in a line the column drew.
 
 
@@ -216,6 +216,11 @@ The `prefill` attribute provides another way to specify content within the cell.
   <p>Second cell, <c>prefill</c> = $c2.prefill</p>
 ```
 
+```yaml expect
+expect:
+    shows: "\\frac{\\pi}{4} First cell, colSpan = 1 First cell, hAlign = center First cell, bottomBorder = major Second cell, endBorder = minor Second cell, prefill = A"
+```
+
 
 
 All of the attributes available to the `<cell>{:dn}` component can also be accessed as properties.
@@ -244,6 +249,11 @@ All of the attributes available to the `<cell>{:dn}` component can also be acces
   <p>Bottom row cell, <c>inHeader</c> = $c3.inHeader</p>      
 ```
 
+```yaml expect
+expect:
+    shows: "AB🟣🔴 Top row cell, inHeader = true Bottom row cell, inHeader = false"
+```
+
 
 
 The `inHeader` property returns the boolean value corresponding to 
@@ -266,6 +276,11 @@ whether the `<cell>{:dn}` occurs within a header `<row>{:dn}`.
     </tabular>
   </table> 
   <p>First cell, <c>text</c> = $c1.text</p>      
+```
+
+```yaml expect
+expect:
+    shows: "AB First cell, text = A"
 ```
 
 
@@ -291,6 +306,11 @@ The `text` property returns the text value stored within the `<cell>{:dn}`.
   <p>First cell, <c>math</c> = $c1.math</p> 
 ```
 
+```yaml expect
+expect:
+    shows: "\\frac{\\pi}{4} \\frac{3}{5} x First cell, math = \\frac{\\pi}{4}"
+```
+
 
 
 The `math` property returns the math value stored within the `<cell>{:dn}`.
@@ -312,6 +332,11 @@ The `math` property returns the math value stored within the `<cell>{:dn}`.
     </tabular>
   </table> 
   <p>First cell, <c>number</c> = $c1.number</p> 
+```
+
+```yaml expect
+expect:
+    shows: "\\frac{\\pi}{4} \\frac{3}{5} First cell, number = 0.785"
 ```
 
 

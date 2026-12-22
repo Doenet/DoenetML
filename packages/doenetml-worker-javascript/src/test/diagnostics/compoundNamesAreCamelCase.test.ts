@@ -2,22 +2,23 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { createComponentInfoObjects } from "../../utils/componentInfoObjects";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * Compound attribute and property names are camelCase (D60, #2627 item 1).
+ * Compound attribute and property names are camelCase (NAMES-2.2, #2627 item 1).
  * The names some components declared in all lowercase (`halign`,
  * `xintercept`, `circumradius`, `xoffset`, …) are renamed (`hAlign`,
  * `xIntercept`, `circumRadius`, `xOffset`, …). Since names are matched
- * exactly (NAME-0, D51):
+ * exactly (NAMES-1.1):
  *
  * - an old attribute spelling differs from the new one only in case, so for
  *   one release it is applied with `doenet-w0197`, as any attribute in
  *   another case is;
- * - an old property spelling names nothing (`doenet-w0104`), with the new
+ * - an old property spelling names nothing, an error at load (`doenet-e0106`, DIAGNOSTICS-2.7), with the new
  *   one suggested.
  */
 async function load(doenetML: string) {
@@ -119,8 +120,8 @@ const RENAMED_ATTRIBUTES: {
     {
         newName: "hAlign",
         oldName: "halign",
-        componentType: "col",
-        doenetML: `<tabular><col name="co" hAlign="end"/><row><cell>a</cell></row></tabular><p name="p">$co.hAlign</p>`,
+        componentType: "column",
+        doenetML: `<tabular><column name="co" hAlign="end"/><row><cell>a</cell></row></tabular><p name="p">$co.hAlign</p>`,
         text: "end",
     },
     {
@@ -179,7 +180,7 @@ const RENAMED_PROPERTIES: {
     text: string;
     /**
      * The suggestion, where it is not `newReference`: an array entry in
-     * another case is suggested in the index form (NAME-2, #2628), on the
+     * another case is suggested in the index form (NAMES-1.3, #2628), on the
      * name the author was writing: `rightHandSides`, the alias of
      * `<odeSystem>`'s `rhss`, for `righthandside1`.
      */
@@ -323,96 +324,132 @@ const RENAMED_PROPERTIES: {
     },
 ];
 
-describe("Compound names are camelCase (D60) @group4", async () => {
-    it("a renamed attribute works under its new name", async () => {
-        for (const c of RENAMED_ATTRIBUTES) {
-            const { text, errors, warnings } = await load(c.doenetML);
-            expect(errors, c.doenetML).toHaveLength(0);
-            expect(warnings, c.doenetML).toHaveLength(0);
-            expect(await text("p"), c.doenetML).eq(c.text);
-        }
-    });
+describe("Compound names are camelCase (NAMES-2.2) @group4", async () => {
+    it(
+        "a renamed attribute works under its new name",
+        { tags: principle("NAMES-2.2") },
+        async () => {
+            for (const c of RENAMED_ATTRIBUTES) {
+                const { text, errors, warnings } = await load(c.doenetML);
+                expect(errors, c.doenetML).toHaveLength(0);
+                expect(warnings, c.doenetML).toHaveLength(0);
+                expect(await text("p"), c.doenetML).eq(c.text);
+            }
+        },
+    );
 
-    it("a renamed attribute's old spelling is applied, with a warning, for now", async () => {
-        for (const c of RENAMED_ATTRIBUTES) {
-            const doenetML = c.doenetML.replace(
-                ` ${c.newName}="`,
-                ` ${c.oldName}="`,
-            );
-            expect(doenetML, c.doenetML).not.eq(c.doenetML);
-            const { text, errors, warnings } = await load(doenetML);
-            expect(errors, doenetML).toHaveLength(0);
-            expect(
-                warnings.map((w) => w.code),
-                doenetML,
-            ).toEqual(["doenet-w0197"]);
-            expect(warnings[0].message, doenetML).eq(
-                `Attribute names are case-sensitive: write \`${c.newName}\`, not \`${c.oldName}\`, on a \`<${c.componentType}>\`. It is applied for now, but will be an error in a later release.`,
-            );
-            expect(await text("p"), doenetML).eq(c.text);
-        }
-    });
+    it(
+        "a renamed attribute's old spelling is applied, with a warning, for now",
+        { tags: principle("NAMES-2.2") },
+        async () => {
+            for (const c of RENAMED_ATTRIBUTES) {
+                const doenetML = c.doenetML.replace(
+                    ` ${c.newName}="`,
+                    ` ${c.oldName}="`,
+                );
+                expect(doenetML, c.doenetML).not.eq(c.doenetML);
+                const { text, errors, warnings } = await load(doenetML);
+                expect(errors, doenetML).toHaveLength(0);
+                expect(
+                    warnings.map((w) => w.code),
+                    doenetML,
+                ).toEqual(["doenet-w0197"]);
+                expect(warnings[0].message, doenetML).eq(
+                    `Attribute names are case-sensitive: write \`${c.newName}\`, not \`${c.oldName}\`, on a \`<${c.componentType}>\`. It is applied for now, but will be an error in a later release.`,
+                );
+                expect(await text("p"), doenetML).eq(c.text);
+            }
+        },
+    );
 
-    it("a renamed property works under its new name", async () => {
-        for (const c of RENAMED_PROPERTIES) {
-            const doenetML = `${c.setup}<p name="p">${c.newReference}</p>`;
-            const { text, errors, warnings } = await load(doenetML);
-            expect(errors, doenetML).toHaveLength(0);
-            expect(warnings, doenetML).toHaveLength(0);
-            expect(await text("p"), doenetML).eq(c.text);
-        }
-    });
+    it(
+        "a renamed property works under its new name",
+        { tags: principle("NAMES-2.2") },
+        async () => {
+            for (const c of RENAMED_PROPERTIES) {
+                const doenetML = `${c.setup}<p name="p">${c.newReference}</p>`;
+                const { text, errors, warnings } = await load(doenetML);
+                expect(errors, doenetML).toHaveLength(0);
+                expect(warnings, doenetML).toHaveLength(0);
+                expect(await text("p"), doenetML).eq(c.text);
+            }
+        },
+    );
 
-    it("a renamed property's old spelling names nothing, with the new one suggested", async () => {
-        for (const c of RENAMED_PROPERTIES) {
-            const doenetML = `${c.setup}<p name="p">${c.oldReference}</p>`;
-            const { text, errors, warnings } = await load(doenetML);
-            expect(errors, doenetML).toHaveLength(0);
-            expect(
-                warnings.map((w) => w.code),
-                doenetML,
-            ).toEqual(["doenet-w0104"]);
-            expect(warnings[0].message, doenetML).toContain(
-                `No referent found for reference: \`${c.oldReference}\``,
-            );
-            expect(warnings[0].message, doenetML).toContain(
-                `Did you mean \`${c.suggestion ?? c.newReference}\`?`,
-            );
-            expect(await text("p"), doenetML).eq("＿");
-        }
-    });
+    it(
+        "a renamed property's old spelling names nothing, an error at load, with the new one suggested (DIAGNOSTICS-2.1, DIAGNOSTICS-2.3)",
+        {
+            tags: [
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.3",
+                    "DIAGNOSTICS-2.7",
+                    "NAMES-2.2",
+                ),
+                "changed",
+            ],
+        },
+        async () => {
+            for (const c of RENAMED_PROPERTIES) {
+                const doenetML = `${c.setup}<p name="p">${c.oldReference}</p>`;
+                const { text, errors, warnings } = await load(doenetML);
+                expect(warnings, doenetML).toHaveLength(0);
+                expect(
+                    errors.map((w) => w.code),
+                    doenetML,
+                ).toEqual(["doenet-e0106"]);
+                expect(errors[0].message, doenetML).toContain(
+                    `\`${c.oldReference}\` names nothing`,
+                );
+                expect(errors[0].message, doenetML).toContain(
+                    `Did you mean \`${c.suggestion ?? c.newReference}\`?`,
+                );
+                // the error in its place (DIAGNOSTICS-2.5)
+                expect(await text("p"), doenetML).eq("");
+            }
+        },
+    );
 
-    it("an entry in another case is suggested on the array name the author was writing", async () => {
-        // `<odeSystem>`'s entries `rhs1` and `rightHandSide1` are of the
-        // array `rhss`, which has the alias `rightHandSides`.
-        const cases = [
-            {
-                reference: "$o.righthandside1",
-                suggestion: "$o.rightHandSides[1]",
-            },
-            { reference: "$o.RHS1", suggestion: "$o.rhss[1]" },
-        ];
-        for (const c of cases) {
-            const doenetML = `<odeSystem name="o"><rightHandSide>x</rightHandSide></odeSystem><p name="p">${c.reference}</p>`;
-            const { warnings } = await load(doenetML);
-            expect(
-                warnings.map((w) => w.code),
-                doenetML,
-            ).toEqual(["doenet-w0104"]);
-            expect(warnings[0].message, doenetML).toContain(
-                `Did you mean \`${c.suggestion}\`?`,
-            );
-            // and the suggestion works
-            const {
-                text,
-                errors,
-                warnings: none,
-            } = await load(doenetML.replace(c.reference, c.suggestion));
-            expect(errors).toHaveLength(0);
-            expect(none).toHaveLength(0);
-            expect(await text("p")).eq("x");
-        }
-    });
+    it(
+        "an entry in another case is suggested on the array name the author was writing (DIAGNOSTICS-2.3)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.3", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
+        async () => {
+            // `<odeSystem>`'s entries `rhs1` and `rightHandSide1` are of the
+            // array `rhss`, which has the alias `rightHandSides`.
+            const cases = [
+                {
+                    reference: "$o.righthandside1",
+                    suggestion: "$o.rightHandSides[1]",
+                },
+                { reference: "$o.RHS1", suggestion: "$o.rhss[1]" },
+            ];
+            for (const c of cases) {
+                const doenetML = `<odeSystem name="o"><rightHandSide>x</rightHandSide></odeSystem><p name="p">${c.reference}</p>`;
+                const { errors: found } = await load(doenetML);
+                expect(
+                    found.map((w) => w.code),
+                    doenetML,
+                ).toEqual(["doenet-e0106"]);
+                expect(found[0].message, doenetML).toContain(
+                    `Did you mean \`${c.suggestion}\`?`,
+                );
+                // and the suggestion works
+                const {
+                    text,
+                    errors,
+                    warnings: none,
+                } = await load(doenetML.replace(c.reference, c.suggestion));
+                expect(errors).toHaveLength(0);
+                expect(none).toHaveLength(0);
+                expect(await text("p")).eq("x");
+            }
+        },
+    );
 
     it("a function child's renamed xScale still sets how far extrema are sought", async () => {
         // With an infinite domain, extrema are sought within 100·xScale of
@@ -452,7 +489,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
      * name (`geogebra`, `youtube`), or a PreTeXt attribute kept in PreTeXt's
      * spelling (`permid`, `sortby`).
      *
-     * A compound name is camelCase (D60), so a new all-lowercase name fails
+     * A compound name is camelCase (NAMES-2.2), so a new all-lowercase name fails
      * this test: write it in camelCase, or, if it is one word, add it here.
      */
     const LOWERCASE_NAMES = [
@@ -490,6 +527,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "coords",
         "coprime",
         "copy",
+        "correct",
         "count",
         "credit",
         "data",
@@ -503,6 +541,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "direction",
         "disabled",
         "displacement",
+        "distractor",
         "domain",
         "draggable",
         "duration",
@@ -545,6 +584,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "hidden",
         "hide",
         "horizontal",
+        "indent",
         "inline",
         "input",
         "interval",
@@ -572,6 +612,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "marker",
         "markers",
         "match",
+        "matches",
         "math",
         "matrix",
         "maxima",
@@ -625,6 +666,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "rows",
         "seeds",
         "selected",
+        "shuffle",
         "side",
         "simplify",
         "size",
@@ -686,32 +728,36 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "z",
     ];
 
-    it("every all-lowercase name is one word, not a compound", async () => {
-        const componentInfoObjects = createComponentInfoObjects();
-        const found = new Set<string>();
-        function add(name: string) {
-            if (name === name.toLowerCase() && !name.startsWith("_")) {
-                found.add(name);
+    it(
+        "every all-lowercase name is one word, not a compound",
+        { tags: [...principle("NAMES-2.2"), "internal"] },
+        async () => {
+            const componentInfoObjects = createComponentInfoObjects();
+            const found = new Set<string>();
+            function add(name: string) {
+                if (name === name.toLowerCase() && !name.startsWith("_")) {
+                    found.add(name);
+                }
             }
-        }
-        for (const componentType in componentInfoObjects.allComponentClasses) {
-            const componentClass =
-                componentInfoObjects.allComponentClasses[componentType];
-            for (const name in componentClass.createAttributesObject()) {
-                add(name);
+            for (const componentType in componentInfoObjects.allComponentClasses) {
+                const componentClass =
+                    componentInfoObjects.allComponentClasses[componentType];
+                for (const name in componentClass.createAttributesObject()) {
+                    add(name);
+                }
+                const info: any =
+                    componentInfoObjects.publicStateVariableInfo[componentType];
+                for (const name in info.stateVariableDescriptions) {
+                    add(name);
+                }
+                for (const name in info.arrayEntryPrefixes) {
+                    add(name);
+                }
+                for (const name in info.aliases) {
+                    add(name);
+                }
             }
-            const info: any =
-                componentInfoObjects.publicStateVariableInfo[componentType];
-            for (const name in info.stateVariableDescriptions) {
-                add(name);
-            }
-            for (const name in info.arrayEntryPrefixes) {
-                add(name);
-            }
-            for (const name in info.aliases) {
-                add(name);
-            }
-        }
-        expect([...found].sort()).toEqual([...LOWERCASE_NAMES].sort());
-    });
+            expect([...found].sort()).toEqual([...LOWERCASE_NAMES].sort());
+        },
+    );
 });

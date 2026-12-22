@@ -251,8 +251,7 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
 
         // A wrapper holding several components keeps as its own the
         // settings a composite keeps private (`$g.fixed` of a `<group>` of
-        // two is the group's), for a property is not passed into it (D41
-        // decision 3, `stopAtWrappersOfSeveral`).
+        // two is the group's), for a property is not passed into it (LISTS-2.4, `stopAtWrappersOfSeveral`).
         const ownSetting = this.definition.ownSettingsOfWrappersOfSeveral
             ? ownSettingOfWrapper(variableName)
             : undefined;
@@ -281,7 +280,7 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
         nextPart = unresolvedPath.shift();
 
         // `numItems` after a property holding several values (`$P.xs`,
-        // `$poly.vertices`), which is a list (D46 part 1 item 3, COLL-2):
+        // `$poly.vertices`), which is a list (LISTS-1.8, LISTS-2.3):
         // the count of its items, read from a variable made for it.
         if (
             nextPart?.name === "numItems" &&

@@ -1,0 +1,1160 @@
+# One core API: a synchronous call that returns its diff
+
+Status: proposed 2026-12-15. Nothing is implemented yet. It concerns every
+consumer of a DoenetML core; the API it defines is the cells core's, and the
+JavaScript core is left on its current paths until it is retired (Decision
+8). At its migration it supersedes ADR 0116's host-called `advanceAnimation`
+(time becomes an input, Decision 1). It lives here because this is the
+repository's only ADR folder.
+
+## Context
+
+Every program that runs a DoenetML document talks to a core: the viewers,
+the headless grader, the tests, PreTeXt export, printing and the language
+server. Today they do it through four different interfaces, and none of
+those consumers uses only the shared one.
+
+1. `DoenetCoreWorker` (`doenetml-worker/src/coreWorkerInterface.ts`), the
+   asynchronous interface a viewer reaches over Comlink. The prototype viewer
+   uses it. `CoreWorker` (the Rust and JavaScript cores) and
+   `CellsCoreWorker` implement it.
+2. The JavaScript-only methods of `CoreWorker` that are outside that
+   interface. The main viewer types its worker as `Remote<CoreWorker>`, not
+   `DoenetCoreWorker`, and calls `setFlags`, `setLocaleData`,
+   `initializeJavascriptCore`, `generateJavascriptDast` and
+   `dispatchActionJavascript`. PreTeXt export and the language server also
+   call methods outside the interface (`setFlags`,
+   `returnNormalizedDastRoot`).
+3. `HeadlessCore` (`utils/src/headless/types.ts`), an in-process, pull-based
+   interface. `@doenet/doenetml-headless`, the principle cases and the cells
+   run of the docs examples use it.
+4. Direct access to internals: `PublicDoenetMLCore` and `core.core.*` in the
+   JavaScript core's tests, the private fields of `CellsBridge` in the bridge
+   tests, and the Rust `Document` in the cells core's own tests.
+
+### The duplication
+
+`HeadlessCore` and `DoenetCoreWorker` share no code, and neither is built on
+the other. Each core implements both, and each implementation loads the
+document its own way. There are four load paths:
+
+- **Cells worker:** `CellsCoreWorker` → `CellsSession` (`cells/session.ts`) →
+  `loadCellsDocument` (`cells/loadCellsCore.ts`) → `CellsBridge`.
+- **Cells headless:** `cells/headless.ts` parses the source itself and calls
+  `new Core(...)` and `new CellsBridge(...)` directly. It shares the bridge
+  and the action table (`cells/actions.ts`) with the worker, but not the
+  load, the flags, the state restore, the variant handling or the
+  diagnostics.
+- **JavaScript worker:** `CoreWorker` over the JavaScript
+  `PublicDoenetMLCore`, with the Rust core as its name resolver.
+- **JavaScript headless:** `javascriptHeadlessCore.ts` creates its own
+  `PublicDoenetMLCore` and its own Rust resolver core, and converts with
+  `flatDastFromJS`. Its comment at lines 329–343 describes what `CoreWorker`
+  does and the one difference it knows of.
+
+Measured by the jobs both sides of a core do (load, flags, state restore and
+save, variant, diagnostics, credit, flat DAST, actions, path resolution,
+termination), the headless implementations re-implement about 180 lines of
+the cells worker path's 590 and about 350 lines of the JavaScript worker's
+600. The call to the JavaScript core's `initializeWorker`, with its nine
+resolver callbacks, is written out three times: twice in `CoreWorker`
+(lines 566 and 826) and once in the headless core. These counts are
+approximate; the behaviours below are not.
+
+### Drift found
+
+Each item was checked against the code on main.
+
+**Cells core**, headless path against worker path:
+
+1. **Grading.** The headless core's `getAnswers` and `getDocumentCredit`
+   always reject, and `capabilities.grading` is `false` (`headless.ts`
+   16–18, 359–369). The worker reports `score` and `answerCredits` from
+   `bridge.credits()` (`worker.ts` 484–489). The stored credit is
+   available; only the credit an answer would get if submitted now is not.
+2. **Flags.** The headless core ignores `options.flags` (`headless.ts` 22).
+   Its comment says the core takes none, but the core takes `maxNumAttempts`
+   and `autoSubmit` (`loadCellsCore.ts` 129–140), and the bridge applies the
+   display flags (`bridge.ts` 127–253). The worker reads `readOnly`,
+   `autoSubmit`, `maxNumAttempts`, the save and load permissions and the
+   display flags (`worker.ts` 138–186).
+3. **Seed.** The headless core always loads a variant (default 1) with the
+   seed undefined (`headless.ts` 150). The worker loads at seed 0 when no
+   variant is asked for (`session.ts` 102–106, `loadCellsCore.ts` 109). A
+   default headless load and a default viewer load can draw different random
+   numbers.
+4. **Saved-state format.** The headless core writes
+   `{data_format_version: "cells-<release>", coreState, coreInfo: {variantIndex}, cid, attemptNumber}`
+   (`headless.ts` 379–394). The worker writes
+   `{data_format_version: "cells-<state version>", coreKind, release, state, activityId, docId, attemptNumber, onSubmission}`
+   (`stateReport.ts` 75–84). Neither reads the other's, and
+   `@doenet/doenetml-headless`'s `checkSavedState` reads neither: it wants
+   the JavaScript core's `coreInfo.generatedVariantString`
+   (`gradeState.ts` 239).
+5. **A state that cannot be restored.** The headless core throws. The worker
+   loads fresh and records why (`session.ts` 167–187).
+6. **Refused changes.** The headless core always resolves with
+   `refusedChanges: []`; the worker has no way to report them.
+7. **Diagnostics.** The headless core converts them with its own `toRecord`
+   (`headless.ts` 257–267): no message arguments, no narrowing of an
+   accessibility position, no document order. It also collects each tick's
+   `last_warnings()`, which the worker never reads.
+8. **A failed rebuild.** The headless core's `dispatchAction` throws
+   (`headless.ts` 295–300). The worker shows it as an error box and a
+   diagnostic at the input (`bridge.ts` 564–576).
+9. **Strictness.** The headless core dispatches with `strict: true`. The
+   worker uses `import.meta.env.DEV`, so in production an unknown action
+   only warns.
+10. **Smaller differences.** The headless core computes every prop
+    (`prune` false) where the worker prunes; it sends the DAST as JSON where
+    the worker sends the binary encoding (ADR 0002); it passes no `words`,
+    so it is English only; its `resolvePath` has no origin.
+11. **Worker only.** Trap recovery, superseding of drag moves, the
+    solution-view permission, events, debounced state reports and local
+    IndexedDB state have no headless counterpart. Most of these belong to a
+    viewer running in a worker (Decision 6), events included (Decision 3);
+    a core panic is a fatal result the consumer recovers from
+    (Decision 3).
+
+**JavaScript core**, headless path against `CoreWorker`:
+
+12. **Flags and locale.** The headless core merges its own
+    `HEADLESS_DEFAULT_FLAGS` and never calls `set_flags` on the resolver
+    core. `CoreWorker` passes the caller's flags as given and calls both. The
+    headless core has no locale.
+13. **Saved state.** The headless core restores `coreState`, the variant,
+    `initializeCounters` and the attempt. `CoreWorker`'s flat path ignores
+    `initialState` (`coreWorkerInterface.ts` 44–47).
+14. **Identity and error mode.** `cid`, activity id and core id differ, and
+    `errorsAfterLoad` is `"warn"` in headless but the core's default
+    (`"assert"` under test) in the worker.
+15. **Panics.** `CoreWorker` reads the core's panic message and marks a
+    document-build error; the headless core has none of this.
+16. **Action names.** `CoreWorker` translates prototype and Rust action names
+    to JavaScript ones (`translateJsCoreActionName`); the headless core does
+    not, so its callers pass `movePoint`, and the principle cases keep a
+    per-core table of action names (`cases.test.ts` 170–239).
+17. **Updates outside an action.** `CoreWorker`'s flat path drops renderer
+    updates that arrive with no action in flight, such as an animation's
+    (`CoreWorker.ts` 993–1017). The headless core flushes them before a
+    snapshot.
+18. **Path resolution.** The headless core expands composites and reports
+    `notUnique`. `CoreWorker.resolvePath` is the Rust resolver with no
+    expansion, and `resolvePathJavascript` returns -1 for anything
+    unresolved.
+19. **Grading and diagnostics** exist only in the headless core; the
+    JavaScript `CoreWorker` reports neither.
+
+The pattern is the same in both cores: every behaviour written twice has
+drifted at least once, and a consumer gets different answers depending on
+which door it uses.
+
+### What each consumer needs
+
+| Consumer | Needs |
+| --- | --- |
+| Main viewer (`packages/doenetml`) | Load with flags, locale, attempt, variant and saved state. An update stream that the core can push into without an action in flight (animations, deferred batches with back-pressure, a document stopped by a cycle, late diagnostics). Actions with an id. Host services: animation frames, clipboard, events, solution-view permission (a request that needs an answer). State reports, `flushState`, `saveImmediately`, visibility. Many cores per worker, and a way to kill a wedged one. |
+| Prototype viewer | Load, then a flat DAST; actions that return element updates; the variant and document structure; state reports, events, solution-view permission. |
+| Headless grading (`doenetml-headless`) | Create from source, variant, flags and saved state. Resolve a path from the root with `notFound` and `notUnique`. Children, public properties, the flat DAST. Answers with credit now and credit if submitted. Document credit, diagnostics, serialized state. Refused changes from an action. Runs in Node. |
+| Principle cases and docs examples | The headless needs, on every core, plus a reload from serialized state. |
+| PreTeXt export and printing | Load with flags and a variant, return one complete evaluated flat DAST, and report errors. No actions. Runs in a worker in a browser and under Deno. Printing goes only through PreTeXt export. |
+| Language server | Load source without evaluating it. Resolve a path with indices from an origin, with `notFound`, `notUnique` and the unresolved rest of the path. Positions for every source element, including those that failed. Names reachable under a node. Ideally diagnostics without running the document. Cheap to redo on every edit, in a browser worker. Today it reads no value; hover previews or messages that show values may later need some. |
+| JavaScript core tests | Mostly internals: `returnAllStateVariables` (3888 calls in 308 files) and `core.core.*`. |
+| Cells core Rust tests | The synchronous Rust `Document`: `resolve_path`, `value`, `cell`, `request`, `submit`, `save_state`. |
+
+
+Three points stand out. Many of the main viewer's needs (many cores per
+worker, killing a wedged one, debounced saves, visibility, the permission
+round trip) are needs of running in a web worker, not of running a document:
+headless grading, PreTeXt export, the language server and the tests have none
+of them. The language server's needs are a different shape from everyone
+else's: it wants analysis of source, not a running document. And the tests
+that reach into internals need something no public API should offer.
+
+## Decision
+
+### 1. One synchronous, in-process document API
+
+The core API is a plain object in the consumer's own thread. Every call is
+synchronous. The only asynchronous step is getting the core at all, which
+instantiates its WebAssembly once per thread:
+
+```ts
+const core: DoenetCore = await loadCore(); // from @doenet/doenetml-core
+const doc: DoenetDocument = core.createDocument({ render: true });
+const first: CallResult = doc.load({ source, externals, flags, variantIndex, locale, attempt, savedState });
+```
+
+`load` is the first call, and its result is the whole flat DAST as a diff
+from an empty document. Every later change is another call, and its result is
+that change.
+
+The invariant is: **nothing in a document changes except in response to a
+call.** The core runs no timers and pushes nothing. A call is one tick (with
+its follow-up ticks, ADR 0042), and when it returns, the document is settled.
+The cells core already works this way: a tick is a request or an action
+carried out at once (ADR 0004, ADR 0040).
+
+**Time is an input.** The core keeps no clock. The host tells the document
+what time it is with `setTime(now)`, in milliseconds, and each such call is
+one tick like any other. Every `CallResult` may carry `nextWakeAt`, the next
+time the document needs to hear from the host; the host keeps one timer for
+it and calls `setTime` when it fires. Elapsed time is computed from `now`,
+not from a count of steps, so it stays right across a sleeping laptop and a
+reload. Tests and headless grading choose the time and get the same result
+on every run. On an exam server the server wrapper supplies `now`, so a
+client cannot tamper with a timed exam.
+
+An animation (`<animateFromSequence>`) is the first user. `animationOn` is a
+writable property, so starting and stopping one is a plain request; a step
+happens when `now` passes the time of the next step. It keeps when it last
+stepped (`lastStepAt`, saved with the state), and a started one learns the
+time from the next `setTime`, so the result that starts it asks to wake at
+once (the last time the host gave, else 0). Far behind (more than 1000
+steps, after a sleeping laptop), it takes one step and goes on from `now`,
+rather than replaying every step. This supersedes ADR
+0116's actions, in which the host calls `advanceAnimation` every
+`animationInterval` while the animation is rendered: with time an input,
+headless use and PreTeXt export can drive an animation too (PreTeXt export
+sets one fixed time).
+
+A `<timer>` component may come later; it is named here only to check the
+design. It would store when it started and ask to wake at its next
+displayed second and at its expiry. What it does (whether it keeps running
+while the page is closed, and what happens when it expires) is for a later
+decision, and this ADR's migration implements none of it.
+
+**The contract is the Rust API.** The API is the cells core's Rust
+`Document` (`crates/cells-core/src/document`) and the serde types it takes
+and returns. The TypeScript types are generated from them with
+`tsify-next`, which the old Rust core already uses for its `*PropsInText`
+types, so it adds no dependency. WebAssembly and a future native core are two bindings of
+one API. A TypeScript definition written beside a Rust one would drift from
+it, which is the problem this ADR exists to remove. Everything that crosses
+the boundary is plain, serializable data: no `Map`, no class instances, no
+callbacks.
+
+**In process, and remote by wrapping.** The synchronous API runs in the
+consumer's process. A core on a server, with renderers in a student's
+browser (for a high-stakes exam whose answers a student must not be able to
+inspect), is a server wrapper that calls the API synchronously and a client
+wrapper that turns renderer actions into requests and applies the diffs it
+gets back. That is mechanical, because every call is plain data in and out
+and the core pushes nothing. The server wrapper may push, for example the
+diffs of the `setTime` calls its clock makes; the core still does not.
+
+### 2. The input is DoenetML source
+
+A consumer passes DoenetML text, never a DAST. Parsing and normalization
+(`lezerToDast`, `normalizeDocumentDast`, the typed-list rewrites, the
+schema) happen once, behind the API: each binding parses the source before
+calling the core, and only the Rust core takes a DAST. The WebAssembly
+binding parses in its TypeScript layer with `@doenet/parser`'s Lezer
+grammar, and passes the DAST in the binary encoding of ADR 0002. The parser
+stays in TypeScript until someone wants a native core: porting the grammar is
+large, gains nothing on the web, and the language server depends on Lezer
+too. A native binding needs a Rust parser first.
+
+Today every load path parses on its own: the main viewer on its main thread,
+the prototype in its thunks, the cells headless core (always as JSON), the
+JavaScript headless core (with a fetcher that throws), PreTeXt export (with
+its own rewrites) and the language server. The drift in encoding and in
+external references (items 7, 10 and 14 above) comes from that. With one
+parse behind the API there is nothing left to drift.
+
+The core does no I/O. When a load finds external references it cannot
+resolve, its result says so and lists them:
+
+```ts
+interface CallResult {
+    // ...as in section 3
+    unresolvedExternals?: ExternalReference[]; // { uri, cid?, position }
+}
+```
+
+The consumer fetches them however it likes and loads again with
+`externals`, a map from each reference's URI (or cid) to its source. A
+document with no external references loads in one call.
+
+PreTeXt export takes the evaluated flat DAST from the API instead of parsing
+itself. Today it rewrites the source tree before loading
+(`addPrefigureRendererToGraphs` and `addCascadeRevealAll` in
+`doenetml-to-pretext/src/utils/pretext/preprocess-dast.ts`): every `<graph>`
+gets `renderer="prefigure"` and every `<cascade>` gets `revealAll`. A
+consumer no longer edits a DAST, and the API offers no way to inject
+attributes or set per-tag attribute defaults, since that would let a
+consumer make the core's output differ from what the DoenetML alone says.
+Instead there are two display flags beside `showSolutions`, `showFeedback`
+and `solutionDisplayMode`:
+
+- `graphRenderer`: `"prefigure"` draws every graph as PreFigure;
+- `revealCascades`: `true` shows every step of every cascade.
+
+When set, such a flag wins over the author's attribute, since PreTeXt needs
+every graph as PreFigure. When unset, as in normal viewing, the authors'
+attributes apply as usual. `doenetml-print` uses the same flags, and the two
+rewrites go away once PreTeXt export is on the API.
+
+**What a flag may do.** A flag may change only how a document is presented:
+what is shown, hidden or revealed, and how it is drawn. It never changes a
+document's values, its credit or its structure. Every flag, present and
+future, is judged against this rule, and it holds with no exceptions: no
+flag can change a grade. So `autoSubmit` (an answer is submitted as its
+response changes, which decides when credit is recorded) and
+`maxNumAttempts` (a cap the host sets on top of the author's, which decides
+whether a later submission earns any) are not flags. They move into the
+attempt options `load` takes, beside `attemptNumber`:
+
+```ts
+interface Attempt {
+    activityId?: string;
+    docId?: string;
+    attemptNumber?: number;
+    autoSubmit?: boolean;
+    maxNumAttempts?: number | null;
+}
+```
+
+The editor's Lezer syntax highlighting is not a core consumer and stays as
+it is.
+
+### 3. Every change is a call, and every call returns a `CallResult`
+
+The calls that change a document:
+
+```ts
+interface DoenetDocument {
+    load(input: LoadInput): CallResult;
+    request(changes: PropChange[]): CallResult; // section 4
+    submit(answer?: ComponentIdx): CallResult; // one answer, or all of them
+    trigger(componentIdx: ComponentIdx): CallResult; // a button, callAction, triggerSet, a clicked point
+    revealSolution(componentIdx: ComponentIdx): CallResult;
+    grantSolutionView(componentIdx: ComponentIdx): CallResult;
+    setFlags(flags: Partial<DoenetMLFlags>): CallResult;
+    setLocale(locale: LocaleData): CallResult;
+    setVariant(variantIndex: number): CallResult; // a reload at another variant
+    loadState(savedState: SavedState): CallResult;
+    setTime(now: number): CallResult; // milliseconds; section 1
+    // ...the reads in section 5, and dispose()
+}
+```
+
+Changes made by the host are calls like any other, so a consumer has one way
+to learn what changed. A changed flag that hides or shows content, a new
+locale, a restored state and a different variant each return the diff they
+caused.
+
+One value carries everything a call produced. Its fields are of two kinds,
+and the API declares which is which. **Viewer-facing** fields are what a
+renderer needs: `diff` and `requests`. **Host-only** fields are for the
+program that runs the document, never for the student's browser: `answers`,
+`score`, `stateChanged`, `nextWakeAt`, and (probably) `diagnostics`, together with
+`saveState()` and the source. A remote wrapper forwards only the
+viewer-facing part.
+
+```ts
+interface CallResult {
+    ok: boolean; // false: the call was refused or failed; see diagnostics
+    // viewer-facing
+    diff?: FlatDastDiff; // absent when the document was created with render: false
+    requests: HostRequest[]; // e.g. permission to show a solution
+    // host-only
+    stateChanged: boolean; // the saved state is now out of date
+    nextWakeAt?: number; // when to call setTime next, in ms; absent: never
+    score?: number; // the document's credit, when it changed
+    answers?: AnswerChange[]; // each answer whose credit or submission changed
+    diagnostics?: DiagnosticRecord[]; // the whole list, when it changed
+    refusedChanges: RefusedChange[]; // requested writes the core refused, with why
+    unresolvedExternals?: ExternalReference[]; // load only; section 2
+}
+
+interface AnswerChange {
+    component: ComponentIdx;
+    answerNumber?: number; // its place among the answers written in the source
+    name?: string;
+    creditAchieved: number; // as last submitted
+    numSubmissions: number;
+    maxNumAttempts?: number;
+    numAttemptsLeft?: number;
+    submitted?: {
+        // present when this call submitted it
+        response: unknown[];
+        responseText: string[];
+        componentTypes: string[];
+    };
+}
+
+interface FlatDastDiff {
+    root?: FlatDastRoot["children"]; // the root's children, when they changed
+    elements: Record<ComponentIdx, FlatDastElementUpdate>; // changedState, newChildren, newFlatDastElement
+}
+```
+
+A consumer that does not render (headless grading, the language server, a
+test that reads values) creates its document with `render: false`, and the
+core skips building the flat DAST and its diff. It can still ask for the
+whole tree with `getFlatDast()`. `render` is fixed when the document is
+created; a consumer that wants to stop rendering creates another document
+from `saveState()`.
+
+A request that needs the host's answer, such as permission to show a
+solution under `buttonRequirePermission`, is returned in `requests`. The
+consumer asks the host however it likes, as slowly as it likes, and answers
+with another call (`grantSolutionView`). The core never waits.
+
+`stateChanged` tells the consumer that `saveState()` would now give
+something new. When to save, and how often, is the consumer's choice.
+
+**The core produces no events.** Statements in the xAPI style (`interacted`,
+`submitted`, `viewed`, and the JavaScript core's others) are built by the
+consumer that wants them, from the call it made and the result it got. Only
+the browser viewer's worker wrapper wants them; headless grading, PreTeXt
+export, the language server and the tests never see one. That works because
+every field the cells worker's events put in a statement (`cells/events.ts`)
+is in a call or its result:
+
+| Statement | Field | From |
+| --- | --- | --- |
+| `submitted` | `object.componentIdx`, `answerNumber`, `rootName` | `AnswerChange` `component`, `answerNumber`, `name` |
+| | `result.response`, `responseText`, `componentTypes` | `AnswerChange.submitted` |
+| | `result.creditAchieved`, `numSubmissions`, `maxNumAttempts`, `numAttemptsLeft` | `AnswerChange` |
+| `interacted` (a point moved) | `object.componentIdx`, the coordinates | the `request` the consumer made, and the diff for where the point landed |
+| `viewed` (a solution opened) | `object.componentIdx` | the `revealSolution` call, with `ok` true |
+
+Which answers a call submitted is in the result: those with `submitted`.
+The cells worker learns it today by comparing every answer's
+`numSubmissions` before and after a tick (`submissionCounts`). Whether a
+statement is sent at all (`allowSaveEvents`, a read-only document, a refused
+change) is the wrapper's decision, from its flags and the result's `ok` and
+`refusedChanges`.
+
+**Element ids are stable.** An element's id follows its component's stable
+identity (its DAST node and its scope) for the life of the document, across
+every call, rebuild included. The API guarantees this. So a rebuild's call
+returns the ordinary diff, never "replace the tree": the implementation
+computes every element again, compares each with what it last returned, and
+the diff holds only what differs. The bridge already works this way
+(`_assignIds`, `_afterTick`, `_diff`). The cost is the computation, which is
+over the whole document because the cells core rebuilds whole (ADR 0004).
+The gain is a diff the size of the change, and renderers that keep their
+focus and their own state across a rebuild.
+
+An element also carries its `htmlId` beside its id (`ElementData.htmlId`):
+its id in the viewer's page, which a link (`<ref>`) targets. It is the
+component's root name, the shortest reference to it from the document
+(`a.b:2.c` for `$a.b[2].c`), from the core's own name resolution, as the
+JavaScript core's `getRendererId` gives it; `_id_<n>` with `n` its element
+id when it has none, so it too is kept across a rebuild. A component whose
+name or place would tell the order its author wrote it in (a matching's
+items) gets an opaque id instead of an indexed name, the same for as long
+as the document runs. A withheld element gets none, and does not count
+when a name is unique.
+
+JSON has no NaN, so a number prop that may be NaN is `number | null` in the
+API, and a viewer reads null as NaN. If a renderer ever needs to tell a NaN
+from a missing value, the transport is revisited.
+
+A failure is also a result, never a later event. A refused call, a failed
+rebuild and a document that cannot go on (a cycle found after load, which
+the JavaScript core reports today as `documentStopped`) are each the
+`ok: false` result of the call that met them, with the diagnostics that say
+why. After a fatal result, every later call returns the same result until
+the document is loaded again.
+
+A core panic is a fatal result too: the call that hit it returns
+`ok: false`, and so does every later call until a reload. Every binding
+catches panics and turns them into this result: in WebAssembly a panic is a
+trap, and across a native FFI boundary an uncaught panic aborts the process.
+The API does not recover by itself, since reinstantiating a WebAssembly
+module would discard the document. A consumer that wants to go on (the
+browser viewer's wrapper) creates a new document from its last
+`saveState()`, as the cells worker does inside itself today (`session.ts`
+201–263).
+
+**The flat DAST is a visibility boundary.** Under the current flags, a diff
+holds only what the viewer may see. Hidden content, unrevealed solutions,
+feedback while `showFeedback` is off, and anything that reveals correctness
+are absent from it, not present and hidden by a renderer. This is the other
+side of the rule for flags (Decision 2): a flag decides what is shown, and
+what is not shown is not sent. The cells bridge already withholds content
+under the display flags (`bridge.ts` 126–253), but whether its flat DAST
+meets this everywhere has not been audited (#3307, migration step 3).
+
+Only the viewer-facing part of a result crosses this boundary: `diff` and
+`requests`, and `getFlatDast`, which returns the same tree. The host-only
+paths are trusted and unfiltered: `readProperties`, `getAnswers`,
+`getDocumentCredit` and `saveState` read hidden content and correct
+responses alike, because the programs that read them (a grader, analytics,
+an AI tutor, an instructor's dashboard) need both.
+
+**The boundary is about permission, not about one renderer.** Permission
+decides which elements and values may appear: never send what this viewer
+may not see is the security rule. Within that, an element's props describe
+what the element is, not what today's React renderer happens to read. Other
+renderers (accessibility tools, PreFigure and print, a native viewer, a
+text-only one) need the visible content in other forms. Today's contracts
+fall short of this in places: a point in a graph is sent only its numerical
+coordinates, with no `coordsLatex` (`contracts.ts` 1051), and a curve in a
+graph is sent sampled, as a `polyline` (`contracts.ts` 961 and 993).
+Trimming props to what one renderer uses is a separate optimisation, not
+part of the contract. Because the context (in a graph or not) changes both
+an element's name and its props, the schema describes props by type and by
+context. The contracts are redesigned to follow this rule in migration
+step 5, when the flat DAST moves into Rust.
+
+### 4. A consumer changes values by requesting them
+
+There are no renderer action names. The flat DAST already shows each
+element's public properties, so a consumer changes a document by asking for
+new values of those properties:
+
+```ts
+interface PropChange {
+    component: ComponentIdx;
+    prop: string; // a public property, as the flat DAST and the schema name it
+    index?: number; // one item of a list property, from 1; absent: the whole value
+    value: unknown; // in the encoding readProperties returns it in
+}
+```
+
+**A value is in its property's writable encoding.** A request's value is
+in the encoding `readProperties` returns for that property: a math as text
+in DoenetML's math syntax, a text as its string, a boolean as true or
+false, a number as itself, and a property of several cells (a point's
+`coords`, a list) as an array of them. Display forms, such as a math's
+LaTeX, are separate properties and never writable. The core parses math
+text as the component parses what is typed into it (a `<mathInput>`'s
+`splitSymbols`, a `<mathInput list>`), so parsing stays in the core. A value
+not in the encoding, or math text that does not parse, is refused as
+`invalidValue`.
+
+**A math input takes LaTeX too.** The viewer's math editor produces LaTeX,
+and parsing belongs in the core, so a `<mathInput>`'s `value` will also take
+`{ latex: string }`, parsed in the core with the input's settings (the math
+engine already parses LaTeX, for `format="latex"`). One property keeps one
+meaning, and the text form stays the one `readProperties` returns. It is
+not taken yet: the prototype's math input sends text, and the viewer's
+first LaTeX request comes with the cells worker on the API (migration step
+6).
+
+Typing, dragging, sliders, choices, a Parsons arrangement, a matrix's size
+and a graph's bounding box are all property requests. The changes in one
+`request` are one tick, so points dragged together move together (ADR
+0006): the changes on points (a point's `coords`, a vector's `head`, a
+polygon's `vertices` or one of them; the core says which props are points)
+are one point group, and the others plain requests, in the same tick.
+
+**What a drag means is the core's.** Where a reader's drag moves something
+other than the property it names, the core says so, and the API follows
+it: a circle's `center` (the center as a reference) is written as its
+numerical center, which is what a drag of the circle moves; one point of a
+ray moved alone asks for the other where it is; a whole drag of a line
+given by a point and a slope writes its first point. Each type declares
+these beside its props (`drag { renames, anchors, rule }`, ADR 0125). No
+consumer, adapter or renderer keeps such a rule (#3369).
+
+**One item of a list.** A change with `index` writes that item of a list
+property alone (`{ prop: "vertices", index: 2, value: [x, y] }`, one vertex
+dragged); without it, a change writes the whole value. A whole-value write
+writes every item, those it leaves where they are included, which is not
+the same as dragging one: a shape whose items constrain each other answers
+each differently.
+
+**Inputs have two properties.** A typed input has `immediateValue`, written
+while the student types, and `value`, the committed answer. Typing is a
+request for `immediateValue`; Enter or leaving the input is a request for
+`value`. Authors can use either (`$mi.immediateValue` for a live preview,
+`$mi.value` for grading); half-typed math such as `x+` never reaches answers
+or graphs; uncommitted text is in the saved state and survives a reload;
+and no flag on the request is needed. The cells core keeps them apart in a
+text input, a math input and a code editor (#3277; the code editor since
+ADR 0118), and the API runs the input's own actions: a request for
+`immediateValue` is its `updateImmediateValue`, which may be made when one
+for `value` may; a request for a text input's or a code editor's `value`
+is that edit typed and entered (`updateValue`), so an entry its value
+refuses snaps back, as Enter does. A math input's `value` is a plain write
+of its `expr`, as the bridge writes what is entered with its text. Which
+request runs which actions is the core's (`Built::write_actions`).
+
+**A drag is plain requests.** Mid-drag, the dragged position is the
+position, and each move is an ordinary request. Skipping saves and events
+during a drag is the wrapper's job: it debounces saves on `stateChanged` and
+records one event for a drag, at its end. Nothing in the cells core depends
+on a drag being in progress: the prototype's number line sends a
+`transient` argument that the bridge drops, and superseding stale moves is
+already the worker's (`session.ts`), not the core's.
+
+The core decides each requested change the way its tick already does:
+carried out exactly, projected onto what is allowed (a point attracted to a
+curve), left unchanged, dropped, or carried out by a rebuild. A write to a
+property a consumer may not write (a computed one, a `fixed` one, a
+non-draggable point's coordinates, credit) is refused and listed in
+`refusedChanges` with the reason.
+
+**Which properties are writable.** Each element of the flat DAST carries
+`writable`, the list of its properties a consumer may request now, each an
+entry `{ prop, items?, whole?: false }`. It replaces today's `action_names`,
+and a diff updates it when it changes (a point made `fixed` loses its
+coordinates). The schema says which properties of a type are ever writable,
+for tools that need to know before loading. A property is writable when its
+component's definition marks each of its cells interactive, no `fixed`,
+`fixLocation` or `fixAxes` holds it now, and its drag flag lets it move; a
+read-only document has none. The drag flag is the one the current core's
+move actions read: one part moved alone (a vertex or an end written with
+`index`, a vector's `head` or `tail`) its own flag (`verticesDraggable`,
+`endpointsDraggable`, `headDraggable`, `tailDraggable`); more than one part
+of a component in one request, or a whole prop, `draggable`. A change a
+false flag forbids is refused as `notWritable`. Unlike a hold, a flag
+governs only requests on its own component, so an input bound to a
+non-draggable point still moves it.
+
+An entry `{ prop }` alone means the whole prop and each of its items may
+be written. Where a list's items differ, `items` lists those that may be
+written alone (from 1; `[]` for none), and `whole: false` says the whole
+may not be: a polygon with `verticesDraggable="false"` is
+`{ prop: "vertices", items: [] }`; one with `draggable="false"
+verticesDraggable` is `{ prop: "vertices", whole: false }`; one whose first
+vertex is a fixed point is `{ prop: "vertices", items: [2, 3], whole:
+false }` (#3369). A
+solution's `open` is writable only to
+close it: opening it is `revealSolution`, for its permission. A refused
+change's reason is `notWritable`, `fixed`, `fixLocation`, `readOnly` or
+`invalidValue`.
+
+**The few verbs** are for events that are not values:
+
+- `submit`, one answer or all of them: it records an attempt and computes
+  credit, it is not idempotent, and it must not be forgeable as a request
+  for `numSubmissions + 1`;
+- `trigger`: a button, `<callAction>`, `<triggerSet>`, `<updateValue>`, and a
+  point clicked or focused (which fires the triggers that wait on it), where
+  there is no value to set;
+- `revealSolution`, with its permission request, and `grantSolutionView`: a
+  round trip through the host.
+
+**The verb set is closed.** Values change through property requests, and
+only events that are not values get verbs. A new kind of event needs a
+change to this ADR, not just a new verb, so that the API does not drift
+back into a vocabulary per component. Against the JavaScript core's
+per-component actions, requests are discoverable through `writable`; one
+generic call serves tests, fuzzing, the network and the exam server alike;
+and they match how the core already resolves requests. The costs are that a
+request does not say what the student meant, and that a renderer computes
+whole values (a subset with one point toggled) instead of naming an edit.
+
+**Intent is derived, not sent.** A request carries no label of intent:
+the core would then hear two stories about the same change. Where analytics
+need intent ("added a point"), the wrapper that builds events derives it by
+comparing the value before and after, for the few widgets where it
+matters.
+
+**Widget edits become writes of the whole value.** The edits the cells
+core now takes as named actions all produce a plain value, so each becomes a
+request for that value:
+
+| Today | Becomes a request of |
+| --- | --- |
+| `choiceInput` `updateSelectedIndices` (several selected) | `selectedIndices` |
+| `subsetOfRealsInput` `addPoint`, `deletePoint`, `movePoint`, `togglePoint`, `toggleInterval`, `clear`, `setToR` | `value`, the new subset; the renderer already draws its points and intervals, so it computes the edited subset |
+| `orbitalDiagramInput` `addRow`, `removeRow`, `addBox`, `removeBox`, `addUpArrow`, `addDownArrow`, `removeArrow`, `updateRowText` | `value`, the new diagram |
+| `orbitalDiagramInput` `selectRow`, `selectBox` | `selectedRowIndex`, `selectedBoxIndex` |
+| `codeEditor` `updateImmediateValue`, `updateValue` | `immediateValue` while typing, `value` on commit |
+| `textInput`, `mathInput` and the other typed inputs: typing, then Enter or blur | `immediateValue`, then `value` (separate cells after migration) |
+| `parsons` `updateArrangement` | the arrangement (order and indents) |
+| `paginator` `setPage` | `currentPage` |
+| `animateFromSequence` `startAnimation`, `stopAnimation`, `toggleAnimation` | `animationOn`; its steps come from `setTime` (Decision 1) |
+| `hint` open and close, `solution` close | `open` (opening a solution is `revealSolution`, for its permission) |
+
+Where the property a table row names does not exist yet under that name, the
+migration adds it. No widget edit was found that cannot be written as a
+value; `reset`, where it exists, is a `trigger`.
+
+**Removed:** the bridge's renderer-action table (`cells/actions.ts`), the
+JavaScript `CoreWorker`'s `translateJsCoreActionName`, the principle cases'
+per-core `DRIVERS` table, and `doenetml-headless`'s hard-coded
+`updateRawValue` and `movePoint`. This settles drift 16 for every consumer
+of the API.
+
+### 5. Reads are pure
+
+```ts
+interface DoenetDocument {
+    readonly variant: { index: number; count: number; name?: string };
+    getFlatDast(): FlatDastRoot;
+    resolvePath(path: string | FlatPath, origin?: ComponentIdx): PathResolution; // resolved | notFound | notUnique
+    getChildren(componentIdx: ComponentIdx): DocumentComponent[];
+    readProperties(componentIdx: ComponentIdx, names: string[]): Record<string, unknown>;
+    getAnswers(): DocumentAnswer[]; // each with its credit as last submitted
+    getDocumentCredit(): DocumentCredit;
+    getDiagnostics(): DiagnosticRecord[];
+    showReference(ref: string, at?: string): ReferenceShown; // a reference the load declared
+    getDocumentStructure(): DocumentStructure;
+    saveState(): SavedState;
+    dispose(): void;
+}
+```
+
+A read changes nothing, so the invariant holds. The headless grader, the
+principle cases and the docs examples use these reads now, through
+`HeadlessCore`; here they lose their promises. `readProperties` reads the
+schema's public properties and nothing else. It never returns a value the
+core did not compute. A document that renders is pruned: it computes only
+what its renderers and graders read (as the viewer's does), so a property
+nothing reads is refused, naming the pruning, rather than read stale. A
+document made with `render: false` computes every property, so a host that
+reads properties freely uses one; computing a pruned property on demand is
+a later optimisation, not part of the contract.
+
+**A reference is shown where the document doesn't have it.**
+`showReference(ref, at)` gives what a reference (`$P.x`, one reference with
+literal indices) shows and is, as if written as the last child of the
+component the path `at` names (the root when left out), in that component's
+scope and iteration. It gives a flat DAST with element ids of its own, each
+component it makes with its `value` (or its `coords`), and the diagnostics
+it causes, which are none of the document's. A reference that names nothing
+gives its diagnostics. A malformed reference, or an `at` that names no one
+component, throws. It is the contract `HeadlessCore.showReference` has
+(#3363), so principle cases and docs expectations check references
+without writing them into the source.
+
+The cells core resolves a reference when it compiles, so the references are
+declared at load (`LoadInput.references`, each `{ref, at?}`). A reference
+not declared throws. The core compiles the declared ones with the document
+and apart from it, as reference sites:
+- each is planned as a `$ref` child written last in the element its path
+  names (or in a repeat's iteration) would be, and is built in each
+  instance of that place;
+- it is in no component's children;
+- its nodes come after the document's, and the version hash and the
+  whole-source scans (`mentions_part`) are the document's alone;
+- what it causes is reported for it, not the document.
+
+So declaring references changes nothing the document shows, saves or
+reports, at any variant. A document that renders and declares references
+computes every property (it is not pruned), since nothing the document
+draws reads a site's cells.
+
+**Credit is as last submitted.** There is no "credit if submitted now".
+Grading uses the credit each answer has as last submitted. To learn what a
+response would score, a consumer requests it and submits; if the real
+document must not change, it does so on a second document loaded from
+`saveState()`. `HeadlessCore`'s `capabilities` go with it: no core lacks
+anything the API offers.
+
+The saved state is one envelope:
+`{data_format_version, coreKind, release, attempt, variantIndex, state}`,
+where `state` is opaque to everyone but the core. `loadState` refuses a state
+from another core or release, with a diagnostic saying why, and leaves the
+document as it was (`savedStateMismatch`, as the cells worker does now).
+
+### 6. A web worker is the consumer's business
+
+The core API has no worker concepts: no ports, no hosted cores, no
+visibility, no save scheduling, no events. Headless grading,
+PreTeXt export, the language server and the tests call the API directly, in
+their own thread.
+
+A browser viewer that wants the core off its main thread wraps the API in a
+worker of its own. That wrapper is part of the viewer, and it owns
+everything that exists only because there is a worker or a host:
+
+- message passing, and many documents per worker (today's
+  `createCore`/`destroyCore`);
+- killing a wedged worker, and recreating a document from its last saved
+  state after a fatal result;
+- one clock: calling `setTime` at the `nextWakeAt` of the last result
+  (Decision 1);
+- superseding rapid drag moves, so a drag does not queue without bound
+  (shared with a network client, below);
+- save scheduling (the 1-second debounce, immediate on submission), local
+  IndexedDB state, and `flushState`;
+- building events from its calls and their results (today's
+  `cells/events.ts`), sending them to the host, and visibility tracking;
+- the solution-view permission round trip.
+
+These are the parts of today's `CellsCoreWorker` and `CellsSession` that are
+not document logic. `DoenetCoreWorker` becomes that wrapper's private
+message protocol, which the viewer may shape as it likes, and stops being a
+core API.
+
+A remote core (Decision 1) has the same needs on its client side as a web
+worker has: coalescing a drag's moves, so that a stale move is superseded
+rather than queued, is one wrapper used by both the web worker and a network
+client, not the worker's alone.
+
+### 7. Analysis for the language server
+
+The language server needs name resolution in source that changes on every
+keystroke, without evaluating anything. It gets a second, smaller entry on
+the same core, also synchronous, which takes source and parses it the way a
+load does:
+
+```ts
+interface DoenetCore {
+    createDocument(options?: { render?: boolean }): DoenetDocument;
+    analyze(source: string): DocumentAnalysis;
+}
+
+interface DocumentAnalysis {
+    resolvePath(path: FlatPath, origin: SourceNodeIdx, options?: { skipParentSearch?: boolean }): AnalysisResolution;
+    namesUnder(node: SourceNodeIdx): string[];
+    positions(): [SourceNodeIdx, Position][];
+    diagnostics(): DiagnosticRecord[];
+    dispose(): void;
+}
+```
+
+`AnalysisResolution` is what the language server's adapter needs: resolved,
+`notFound`, `notUnique` or `indeterminate`, with the unresolved rest of the
+path. It is the same resolver a document uses, so the language server
+resolves names as the core does (#2951, #3047). The cells core already has
+whole-document functions with no TypeScript caller that cover part of this
+(`diagnose_json`, `dast_positions_json`). The language server already runs in
+its own web worker, so the synchronous calls never block an editor.
+
+Analysis computes no values. If the language server later needs some (a
+hover preview, a message that shows a value), it creates a `render: false`
+document from the same source beside its analysis.
+
+**What analysis runs, and what it costs.** Migration step 2 measured it
+(#3322). `analyze(source)` takes the whole source on every call. It runs the
+compile as far as outlining, where every name is final, and then walks the
+references for the name diagnostics: the walk (`compile/read/refs.rs`)
+needs only the DAST, what outlining settled and the arenas, so parse, plan,
+link and seal never run. It does not restart on a failure the way the
+compile does when it puts an error box in place: it reports the failure and
+stops.
+
+The core's outline is 1–9% of a whole load. On typical documents a
+keystroke costs about 3–6 ms end to end, under one 16 ms frame. Large
+documents cost more: about 22 ms at 30 kB, 36 ms at 46 kB and 130 ms at
+200 kB. Most of that is the JavaScript parse and normalization, not the
+core, so a core analysis that took edits would not help; the language
+server debounces large documents instead. An optional argument carrying the
+previous analysis (for edits) can be added later without changing
+`analyze(source)`. A later optimisation could also avoid the second parse,
+since the language server already holds a Lezer tree, but the API does not
+take one now: the input stays source (Decision 2).
+
+`diagnostics()` of an analysis are the name-level ones: the lint, the
+reference checks (`check_references`), outlining's errors and the walk's.
+Type errors, cycles, and unknown properties and attributes need the whole
+compile. The language server gets those from a `render: false` document, on
+a slower debounce or on save.
+
+### 8. The JavaScript core is not put behind this API
+
+The JavaScript core cannot keep the invariant. It pushes renderer updates
+asynchronously, runs its own timers (animations through
+`requestAnimationFrame`, deferred off-screen batches) and is asynchronous
+inside. A thin adapter would have to buffer its pushes and pretend a call is
+settled when it is not. `CoreWorker`'s flat path is that adapter today, and
+it drops every update that arrives with no action in flight (drift 17).
+Shaping the API to allow that would cost every other consumer the invariant.
+
+The JavaScript core is being retired, so it gets no adapter. Its current
+paths (`CoreWorker`, `javascriptHeadlessCore.ts`, `createTestCore`) stay as
+they are and are frozen: drift 12–19 is recorded, not fixed.
+
+**The docs cases keep running on both cores.** The cases in
+`docs/principles` and `docs/tags`, run by `cases.test.ts`, and the docs
+examples run on the JavaScript core and the cells core until the JavaScript
+core is retired. `HeadlessCore` (`@doenet/utils`) stays as their test
+interface until then. Its cells implementation becomes a thin adapter over
+the new API, so it is no longer a second load path; the runner, the cases
+and the JavaScript adapter do not change.
+
+Each core is checked against the cases' expectations, not against the other
+core. Once the visibility boundary (Decision 3, #3307) withholds hidden
+content from the flat DAST, the cells core's flat DAST will hold less than
+the JavaScript core's. A case that expects withheld content to be present
+is testing a quirk of the JavaScript core: the case is fixed, not the core.
+When the JavaScript core is retired is outside this ADR.
+
+### 9. What is core-specific
+
+These stay outside the API, in the cells core's own test utilities:
+
+- debug dumps (`stateVariables`, timings) and internals;
+- reading a prop no renderer reads, beyond the schema's public properties;
+- the cells core's synchronous Rust `Document`, which tests the core, not
+  the API.
+
+### 10. Where it lives and how a consumer picks a core
+
+- **A new package, `@doenet/doenetml-core`.** The API, its types and the
+  cells implementation are built in a new package beside the existing ones.
+  Its name does not say "cells", because the API is meant to be the core's
+  for good. `@doenet/doenetml-worker` and `@doenet/doenetml-headless` are in use,
+  so they stay untouched until the API is ready, and are then moved onto it
+  or retired in later migration steps.
+- The types (`DoenetCore`, `DoenetDocument`, `CallResult`, `FlatDastDiff`,
+  `AnswerChange`, `DocumentAnalysis`, the saved-state envelope) are declared
+  in Rust, on the cells core's `Document` and its serde types, and the
+  TypeScript ones are generated into the new package (Decision 1). It uses `@doenet/utils` for what is already shared there
+  (`DiagnosticRecord`, `savedStateMismatch`). `DoenetMLFlags` and the
+  viewer's `defaultFlags` move from `packages/doenetml/src/flags.ts` to
+  `@doenet/utils`, re-exported from where they are, so the core's defaults
+  are the viewer's and `packages/doenetml` does not change.
+- The cells implementation is today's bridge and the document parts of
+  `CellsSession` and `loadCellsDocument`, joined behind the new API.
+- **The flat DAST is built in Rust.** Building the flat DAST and its diffs is
+  core behaviour, not glue: it decides what a viewer sees (the visibility
+  boundary, Decision 3). Left in TypeScript, the contract would not really
+  be Rust, and every binding would need its own copy of the most
+  security-sensitive part. So before the cut-over, `bridge.ts`'s element
+  ids, its withholding under the display flags and its `_afterTick`/`_diff`
+  move into the Rust core, and a binding's TypeScript layer only passes the
+  flat DAST and its diffs through.
+- A consumer picks a core by which module it imports. With the JavaScript
+  core outside the API, only the docs cases and examples choose between
+  cores, and they do it through `HeadlessCore` until the JavaScript core
+  goes (Decision 8).
+
+**While both exist.** Until the cut-over, the new package and
+`@doenet/doenetml-worker` both run the cells core. Code they both need is
+imported by the new package from the worker's source, never copied, as the
+principle cases and the prototype's tests already import
+`doenetml-worker/src/cells` today:
+
+- the bridge and its table (`bridge.ts`, `table.ts`, `layout.ts`,
+  `contracts.ts`), so flat DAST, ids and diffs are computed once, until the
+  Rust core builds them (migration step 5);
+- loading the WebAssembly and the DAST (`initCellsCore`,
+  `loadCellsDocument` and the binary encoding);
+- diagnostics (`diagnostics.ts`), words (`words.ts`) and the saved state
+  (`stateReport.ts`).
+
+What is new (the parse behind the API, `request` and the verbs, `writable`,
+`AnswerChange`, fatal results) is written once, in the new package. At the
+cut-over the shared files move into the new package, and the worker imports
+them from there. Drift is kept out by tests, not by care: the principle cases
+and the docs examples also run on the new API, through a `HeadlessCore`
+adapter over it in the new package, and a parity test
+loads each of their documents through the new API and through the cells
+worker and requires the same flat DAST, diagnostics and credit. Once the
+Rust core builds the flat DAST, the same test checks it against the
+TypeScript bridge it replaces.
+
+```mermaid
+flowchart LR
+    subgraph consumers [Consumers, each in its own thread]
+        V[Browser viewer: its own worker wrapper]
+        H[doenetml-headless]
+        T[Tests]
+        P[PreTeXt export, printing]
+        L[Language server]
+    end
+    API[Cells core API: synchronous calls, each returning a CallResult]
+    V --> API
+    H --> API
+    T --> API
+    P --> API
+    L -- analyze --> API
+```
+
+### Behaviour that changes on purpose
+
+Following the current behaviour would mean keeping two of everything, so
+these change:
+
+- A call returns its diff and everything else it produced. There is no
+  callback and no subscription.
+- There are no renderer action names and no `transient` flag. A consumer
+  requests property values and uses three verbs, a closed set; the cells core's named widget actions become writes
+  of whole values.
+- A consumer passes DoenetML source, never a DAST, and fetches external
+  references when a load asks for them. PreTeXt export's rewrites of the
+  source tree become two display flags, `graphRenderer` and
+  `revealCascades`, which win over the author's attributes when set.
+- Time is an input: the host calls `setTime` when a result's `nextWakeAt`
+  comes, and the core keeps no clock. ADR 0116's `advanceAnimation` every
+  `animationInterval` is superseded, and an animation is started and stopped
+  by writing `animationOn`.
+- Flags change only presentation, never values, credit or structure.
+  `autoSubmit` and `maxNumAttempts` are no longer flags: a host sets them in
+  the attempt options of `load`, beside `attemptNumber`.
+- The flat DAST is a visibility boundary: what a flag hides is not sent.
+- A call's result has a viewer-facing part (`diff`, `requests`) and a
+  host-only part; a remote wrapper forwards only the first.
+- The Rust API is the contract, and the TypeScript types are generated from
+  it. A core panic, in any binding, is a fatal result.
+- There is no credit if submitted now. Grading uses the credit as last
+  submitted.
+- The core produces no events. The browser viewer's wrapper builds them
+  from its calls and their results, which say which answers changed and
+  what each submitted.
+- Element ids are stable for the life of a document, and a rebuild returns
+  only what differs.
+- Host changes (flags, locale, variant, a loaded state, a solution
+  permission) are calls that return diffs, not options that take effect at
+  the next load.
+- The display flags are applied by the core, as the cells bridge does now,
+  and the main viewer's main-thread overrides (`forceRendererState`) are
+  `setFlags` calls.
+- Every consumer gets the same defaults (seed, flags, pruning, strictness).
+  A headless load of some options is the same load as a viewer's, so tests
+  that relied on the headless defaults may see different random numbers.
+- One saved-state envelope. Old cells states are not read, since the cells
+  core has not shipped (ADR 0020).
+- A failed rebuild is reported the same way everywhere: `ok: false`, an
+  error box in the diff, and a diagnostic.
+
+## Considered options
+
+**An asynchronous session with an update subscription, the worker as its
+transport.** This was the first draft of this ADR. A subscription lets
+changes arrive outside any call, which is what the invariant forbids, and it
+exists mostly to serve the JavaScript core's pushes. Putting the transport in
+the core's package also makes the worker a core concept, which headless use
+and PreTeXt export do not need.
+
+**Make `DoenetCoreWorker` the one API.** It is a load-and-diff protocol for
+one viewer over a message port. It has no children, properties, answers or
+credit; its `setSource`, `initialize` and `returnDast` order is easy to get
+wrong; and its host plumbing is worker plumbing.
+
+**Grow `HeadlessCore` into the one API.** Its reads are the right ones and it
+is core-neutral. But it is asynchronous everywhere, so a consumer can never
+rely on a call being settled, and its actions return no diff, so a viewer
+cannot use it. The decision keeps its reads, made synchronous, and gives its
+actions a result.
+
+**A thin adapter for the JavaScript core.** See Decision 8: it would have to
+break the invariant or hide the core's pushes, as the flat path does now.
+
+**Keep both interfaces and share code underneath.** It would end the
+duplication but not the drift: two interfaces would still make different
+choices of defaults, errors and what is reported.
+
+## Consequences
+
+- The cells core has one load path. `headless.ts`'s own load goes, and with
+  it drift 1–11.
+- A call's result is the whole truth about what it did, so a consumer never
+  races the core and never needs to poll.
+- Headless grading, PreTeXt export and the language server can run the
+  cells core in their own thread with no worker. PreTeXt export can run
+  under Deno without its inlined worker.
+- The worker shrinks to what is worker-specific, and it is visibly the
+  viewer's.
+- A consumer needs no knowledge of a widget's actions to drive it: the flat
+  DAST says what is writable, and the schema says what can ever be.
+- No consumer parses DoenetML for the core, so no two consumers can parse
+  it differently.
+- The JavaScript core keeps its drift until it is retired. A consumer that
+  must stay on the JavaScript core (the 0.7 viewer, PreTeXt export until
+  #2952) does not benefit.
+- The browser viewer must run its one clock (`setTime` at `nextWakeAt`) and
+  save scheduling itself. The cells worker runs an animation clock and save
+  scheduling now, so this is mostly a move.
+
+## Migration
+
+Each step is one PR and leaves every consumer working. Steps 1–5 add the new
+package and the Rust flat DAST, and change no existing consumer package
+(except moving `DoenetMLFlags`, with a re-export). The cut-over starts at
+step 6, once the API is ready.
+
+1. **New package and generated types.** Create `@doenet/doenetml-core`.
+   Declare the API's types in Rust as serde types and generate their
+   TypeScript into the package with `tsify-next`. Settle the types' names
+   here; `DoenetDocument`, `CallResult`, `PropChange`, `AnswerChange` and
+   `DocumentAnalysis` are working names until then. Move `DoenetMLFlags` and `defaultFlags` to `@doenet/utils`,
+   re-exported from `packages/doenetml`; the API's flags leave out
+   `autoSubmit` and `maxNumAttempts`, which are attempt options.
+2. **Measure analysis.** Done (#3322): the compile can stop after
+   outlining, which is 1–9% of a whole load, so `analyze` takes whole source
+   (Decision 7).
+3. **Cells document.** Implement `DoenetDocument` in the new package over
+   the bridge, the loader and the diagnostics imported from
+   `doenetml-worker/src/cells`: source as input (the parse behind the API),
+   `CallResult` with its viewer-facing and host-only parts and
+   `AnswerChange`, `render`, `request` with the three verbs, `writable` and
+   the properties the widget table names (including a separate
+   `immediateValue` for each typed input), and fatal results for panics.
+   Audit the flat DAST as a visibility boundary (#3307). Its tests are on the new
+   API alone.
+4. **Parity.** Add the cells `HeadlessCore` adapter over the new API, in the
+   new package, and run the docs cases and examples through it beside the
+   existing cores, with the runner, the cases and the JavaScript adapter
+   unchanged. Add the parity test against the cells worker.
+5. **Flat DAST in Rust.** Move the building of the flat DAST and its diffs
+   from `bridge.ts` into the Rust core: stable element ids, the withholding
+   under the display flags and `_afterTick`/`_diff`. The new package's
+   TypeScript layer passes them through. The parity test checks the Rust
+   flat DAST against the TypeScript bridge, which the cells worker still
+   uses, and the #3307 audit of step 3 carries over to the Rust code. The
+   cells `HeadlessCore` adapter now reads the Rust-built flat DAST through
+   the API, with no change of its own. Cases that expected content the
+   visibility boundary withholds are fixed here (Decision 8). The contracts
+   are redesigned here to describe what each element is, by type and by
+   context, within what the viewer may see (Decision 3), rather than what
+   today's renderer reads.
+6. **Cells worker on the API.** Move the remaining shared files into the new
+   package, and remove the TypeScript bridge's flat-DAST building.
+   Make the cells worker a consumer: it calls the API, and its worker-only
+   parts (the clock, now `setTime` at `nextWakeAt` in place of ADR 0116's
+   `advanceAnimation`, save scheduling, IndexedDB, visibility, the
+   permission round trip, recreating a document after a fatal result)
+   become its wrapper. Drag coalescing becomes a wrapper of its own, which a
+   network client can share. `cells/events.ts` moves with them, and builds
+   its statements from the calls and their results instead of reading the
+   bridge. It still translates renderer actions into requests, for the
+   prototype, and it maps the hosts' `autoSubmit` and `maxNumAttempts`
+   flags onto the attempt options, so no host changes.
+7. **Cells headless.** Replace `headless.ts` with the adapter of step 4, so
+   the cells `HeadlessCore` is a thin adapter over the API everywhere. This
+   fixes drift 1–11. Done: the cells worker's `headless.ts` is removed, and its tests
+   run on the adapter (`doenetml-core/test/headless.test.ts`). The adapter
+   translates the renderer actions the API has a request or verb for; the
+   rest (a point's focus, a shape's reflection, the boxes of a fraction or
+   matrix input, a number line's edits) it refuses until the API has one.
+8. **Headless grading.** Let `doenetml-headless` call the cells API
+   directly when it runs the cells core: `setValue` becomes property
+   requests, grading reads the credit as last submitted, `checkSavedState`
+   reads the envelope, and the `autoSubmit` and `maxNumAttempts` it receives
+   as flags are passed as attempt options.
+9. **Prototype viewer.** Move it to the wrapper's protocol, in which a
+   call's reply is the viewer-facing part of its `CallResult`, and its
+   renderers to property requests and the verbs. Remove `cells/actions.ts`.
+10. **PreTeXt export and printing.** Call the cells API in process, with
+   source and the `graphRenderer` and `revealCascades` flags, when the cells
+   core's props meet the PreTeXt renderers' contract (#2952). Remove
+   `preprocessDastForPretext` and its two rewrites.
+11. **Language server.** Add `analyze` to the cells core: whole source,
+    stopping after outlining and the reference walk (Decision 7). Done:
+    `cells_core::Analysis`, the binding's `Analysis` and the API's
+    `CellsAnalysis`. A path is followed through outlining's name table as
+    a reference's walk follows it; a name in the branches of a choice
+    with more than one branch is `indeterminate`, and the walk covers the
+    `$ref` children and the references in math text and in attributes.
+    Still to do: check it against the JavaScript core's resolver on the #3047
+    corpus, then switch the language server's adapter to it. This retires
+    its Rust core worker, `returnNormalizedDastRoot` and the adapter's own
+    `ResolverCore`.
+12. **When the JavaScript core is retired.** Remove `CoreWorker`,
+    `javascriptHeadlessCore.ts`, `HeadlessCore` and `DoenetCoreWorker`.
+
+## Open questions
+
+Decided since the first draft, and no longer open: the action vocabulary
+(property requests and three verbs, Decision 4), who parses (the API, from
+source, Decision 2), credit if submitted (dropped, Decision 5), which events
+are the core's (none, Decision 3), a rebuild's diff (the ordinary diff, over
+stable ids, Decision 3), a core panic (a fatal result, Decision 3),
+`render` (per document, Decision 3), where the implementation lives (a new
+package, Decision 10), PreTeXt export's rewrites (two display flags,
+Decision 2), the parts written in TypeScript today (the flat DAST moves
+into Rust before the cut-over; the parser stays in TypeScript until a native
+core is wanted; Decisions 2 and 10) and the JavaScript core in the docs
+cases (both cores run them through `HeadlessCore` until it is retired,
+each checked against the cases' expectations; Decision 8) and the flags
+that change credit (`autoSubmit` and `maxNumAttempts` become attempt
+options, Decision 2) and names (the package is `@doenet/doenetml-core`,
+the generator `tsify-next`, and the types' names are settled in migration
+step 1; Decisions 1 and 10) and analysis cost (whole source, stopping after
+outlining, measured in #3322; Decision 7). When the JavaScript core is
+retired is outside this ADR.
+
+None remain open.

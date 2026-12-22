@@ -1,0 +1,109 @@
+name: Cells core fuzz
+
+# The cells core's fuzz targets (packages/cells-core/fuzz, cargo-fuzz),
+# nightly and on demand. Not on pull requests: every pull request replays
+# each crash found so far and each seed (tests/fuzz_regressions.rs, in the
+# Cells core workflow) in under a second.
+#
+# Why it earns CI time: the targets feed the core what a host or a student
+# can (bytes of either wire format, math text, a student's acts), and a
+# panic, stack overflow or allocation trap on any of them ends the wasm
+# instance. Unlike a sweep over a fixed corpus, a fuzzer finds more the
+# longer it runs: in the first runs, coverage of the three document targets
+# was still rising steadily at ten minutes, and math text levelled off at
+# five; crashes turned up in minutes one to six. So each document target
+# runs twenty minutes and math text ten. A crash, a timeout or running out
+# of memory uploads the input as an artifact; reproduce it as
+# packages/cells-core/fuzz/README.md says. A nightly run that finds one also
+# opens an issue for its target, or comments on the one still open.
+
+on:
+    schedule:
+        - cron: "41 6 * * *"
+    workflow_dispatch:
+        inputs:
+            seconds:
+                description: "Seconds to run each target (default: 1200, math text 600)"
+                default: ""
+
+jobs:
+    fuzz:
+        name: Fuzz ${{ matrix.target }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        permissions:
+            contents: read
+            actions: read
+            issues: write
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { target: load_json, seconds: 1200 }
+                    - { target: load_binary, seconds: 1200 }
+                    - { target: load_and_tick, seconds: 1200 }
+                    - { target: math_text, seconds: 600 }
+        defaults:
+            run:
+                working-directory: packages/cells-core
+
+        steps:
+            - uses: actions/checkout@v6
+
+            - name: Install nightly Rust and cargo-fuzz
+              run: |
+                  rustup set profile minimal
+                  rustup toolchain install nightly
+                  cargo +nightly install cargo-fuzz --locked
+            - name: Cache Cargo
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: packages/cells-core/fuzz
+            # What earlier runs found, so each run starts where the last
+            # one stopped.
+            - name: Restore the corpus
+              uses: actions/cache@v5
+              with:
+                  path: packages/cells-core/fuzz/corpus/${{ matrix.target }}
+                  key: cells-fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+                  restore-keys: cells-fuzz-corpus-${{ matrix.target }}-
+
+            # No sanitizer (-s none): the core is safe Rust (one sound slice
+            # cast in index.rs) and so is math-expressions, so
+            # AddressSanitizer finds nothing a panic doesn't, and it slowed
+            # this workload about eighty times (an input of 1.6 s took
+            # 127 s) and grew the process past -rss_limit_mb over a run.
+            # A panic, a stack overflow and an allocation past the limit
+            # still end the run. -timeout is 30 s; a hang still goes past
+            # it.
+            - name: Fuzz
+              run: |
+                  mkdir -p fuzz/corpus/${{ matrix.target }}
+                  cargo +nightly fuzz run -O -s none ${{ matrix.target }} \
+                      fuzz/corpus/${{ matrix.target }} fuzz/seeds/${{ matrix.target }} -- \
+                      -max_total_time=${{ inputs.seconds || matrix.seconds }} \
+                      -timeout=30 -rss_limit_mb=2048 -max_len=262144 -print_final_stats=1
+
+            # libFuzzer writes the input here as crash-*, timeout-* (over
+            # -timeout) or oom-* (over -rss_limit_mb).
+            - name: Upload the crash
+              id: upload
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: cells-fuzz-${{ matrix.target }}-crash
+                  path: packages/cells-core/fuzz/artifacts/${{ matrix.target }}/
+
+            # One issue per target, so a crash left unfixed adds a comment a
+            # night, not an issue. Nightly runs only: whoever starts a run
+            # by hand is watching it.
+            - name: Open or update the issue
+              if: failure() && github.event_name == 'schedule' && steps.upload.outputs.artifact-url != ''
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TARGET: ${{ matrix.target }}
+                  ARTIFACT: cells-fuzz-${{ matrix.target }}-crash
+                  ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+                  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+                  README_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/packages/cells-core/fuzz/README.md#reproduce-a-crash
+              run: bash fuzz/report-crash.sh

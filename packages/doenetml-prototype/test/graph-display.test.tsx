@@ -1,0 +1,226 @@
+// @vitest-environment jsdom
+/**
+ * How a graph is laid out and what it shows (#3345), as `DoenetViewer`
+ * draws it: its width, ratio, border and placement; which axes, ticks and
+ * tick labels it draws; its grid; and whether it has navigation buttons
+ * and can be panned or zoomed.
+ */
+import "../src/index";
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { Provider } from "react-redux";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import type * as JSG from "jsxgraph";
+import JXG from "jsxgraph";
+import { Graph } from "../src/renderers/doenet/graph";
+import {
+    axisAttributes,
+    displayOf,
+    tickHeights,
+} from "../src/renderers/doenet/jsxgraph/axes";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has none; JSXGraph listens for printing through it.
+window.matchMedia ??= (() => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+})) as unknown as typeof window.matchMedia;
+
+let host: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+    host = document.createElement("div");
+    host.className = "doenet-document";
+    document.body.appendChild(host);
+    root = createRoot(host);
+});
+afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+});
+
+const store = {
+    getState: () => ({ global: { renderingOnServer: false } }),
+    subscribe: () => () => {},
+    dispatch: () => Promise.resolve(),
+} as any;
+
+const BOUNDS = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
+
+let redraw: (p: Record<string, unknown>) => void = () => {};
+
+/** Draw a graph with `props` and return the board it made; `redraw`
+ * draws it again with other props. */
+function drawGraph(props: Record<string, unknown>): JSG.Board {
+    const before = new Set(Object.keys(JXG.boards));
+    const draw = (p: Record<string, unknown>) =>
+        act(() =>
+            root.render(
+                <Provider store={store}>
+                    <Graph
+                        node={
+                            {
+                                type: "element",
+                                name: "graph",
+                                attributes: {},
+                                children: [],
+                                data: { id: 3, props: { ...BOUNDS, ...p } },
+                            } as any
+                        }
+                        ancestors=""
+                        htmlId="g"
+                    />
+                </Provider>,
+            ),
+        );
+    draw(props);
+    redraw = draw;
+    const id = Object.keys(JXG.boards).find((k) => !before.has(k))!;
+    return JXG.boards[id] as unknown as JSG.Board;
+}
+
+function axes(board: JSG.Board) {
+    return board.objectsList.filter(
+        (o: any) => o.elType === "axis",
+    ) as unknown as JSG.Axis[];
+}
+
+function grids(board: JSG.Board) {
+    return board.objectsList.filter((o: any) => o.elType === "grid");
+}
+
+describe("a graph's layout", () => {
+    test("is as wide and as tall as the core settled, with or without a border", () => {
+        drawGraph({
+            width: { size: 425, isAbsolute: true },
+            aspectRatio: 2,
+            showBorder: false,
+        });
+        const box = host.querySelector<HTMLElement>("#g")!;
+        expect(box.style.width).toBe("425px");
+        expect(box.style.aspectRatio.replace(/\s/g, "")).toMatch(/^2(\/1)?$/);
+        expect(box.style.borderStyle).toBe("none");
+        redraw({ width: { size: 300, isAbsolute: true }, showBorder: true });
+        expect(box.style.width).toBe("300px");
+        expect(box.style.borderStyle).toBe("");
+    });
+
+    test("is placed in the line or as a block aligned as it says", () => {
+        drawGraph({ displayMode: "block", horizontalAlign: "right" });
+        expect(host.firstElementChild!.className).toBe(
+            "graph-placement graph-block graph-right",
+        );
+        redraw({ displayMode: "inline", horizontalAlign: "right" });
+        expect(host.firstElementChild!.className).toBe(
+            "graph-placement graph-inline",
+        );
+    });
+});
+
+describe("a graph's axes", () => {
+    test("are both drawn by default, with ticks and tick labels", () => {
+        const board = drawGraph({});
+        expect(axes(board)).toHaveLength(2);
+        for (const axis of axes(board)) {
+            const ticks = (axis as any).defaultTicks.visProp;
+            expect(ticks.drawlabels).toBe(true);
+            expect(ticks.majorheight).toBe(12);
+        }
+    });
+
+    test("are drawn as each is shown, made and removed as that changes", () => {
+        const board = drawGraph({ displayXAxis: false });
+        expect(axes(board)).toHaveLength(1);
+        // The y-axis alone labels zero.
+        expect((axes(board)[0] as any).defaultTicks.visProp.drawzero).toBe(
+            true,
+        );
+        redraw({ displayXAxis: true, displayYAxis: false });
+        expect(axes(board)).toHaveLength(1);
+        expect(axes(board)[0].point2.coords.usrCoords.slice(1)).toEqual([1, 0]);
+        redraw({});
+        expect(axes(board)).toHaveLength(2);
+    });
+
+    test("draw their ticks and tick labels as they say", () => {
+        const board = drawGraph({
+            displayXAxisTicks: false,
+            displayYAxisTickLabels: false,
+        });
+        const [x, y] = axes(board) as any[];
+        expect(x.defaultTicks.visProp.majorheight).toBe(0);
+        expect(x.defaultTicks.visProp.minorheight).toBe(0);
+        expect(x.defaultTicks.visProp.drawlabels).toBe(true);
+        expect(y.defaultTicks.visProp.majorheight).toBe(12);
+        expect(y.defaultTicks.visProp.drawlabels).toBe(false);
+    });
+});
+
+describe("a graph's grid", () => {
+    test("medium and dense draw lines at the major, then the minor ticks", () => {
+        expect(tickHeights("medium", true)).toEqual({
+            majorHeight: -1,
+            minorHeight: 10,
+        });
+        expect(tickHeights("dense", true)).toEqual({
+            majorHeight: -1,
+            minorHeight: -1,
+        });
+        expect(tickHeights("none", false)).toEqual({
+            majorHeight: 0,
+            minorHeight: 0,
+        });
+        const board = drawGraph({ grid: "dense" });
+        for (const axis of axes(board) as any[]) {
+            expect(axis.defaultTicks.visProp.majorheight).toBe(-1);
+            expect(axis.defaultTicks.visProp.minorheight).toBe(-1);
+        }
+        expect(grids(board)).toHaveLength(0);
+    });
+
+    test("of two spacings is a grid of its own, removed when it goes", () => {
+        const board = drawGraph({ grid: [2, 5] });
+        // JSXGraph draws it as its major lines and its minor ones.
+        const [major] = grids(board) as any[];
+        expect(major.visProp.majorstep).toEqual([2, 5]);
+        redraw({ grid: [1, 1] });
+        expect(grids(board)).toHaveLength(2);
+        expect((grids(board)[0] as any).visProp.majorstep).toEqual([1, 1]);
+        redraw({ grid: "none" });
+        expect(grids(board)).toHaveLength(0);
+    });
+
+    test("an axis's attributes follow the grid and its toggles", () => {
+        const display = displayOf({ grid: "medium", displayYAxisTicks: false });
+        const y = axisAttributes("y", display) as any;
+        expect(y.ticks.majorHeight).toBe(-1);
+        expect(y.ticks.minorHeight).toBe(0);
+    });
+});
+
+describe("a graph's navigation", () => {
+    function navButtons() {
+        return host.querySelector(".jsxgraph-nav-buttons");
+    }
+
+    test("is shown by default and can be turned off", () => {
+        drawGraph({});
+        expect(navButtons()).not.toBeNull();
+        redraw({ showNavigation: false });
+        expect(navButtons()).toBeNull();
+    });
+
+    test("fixAxes hides it and refuses a pan or a zoom", () => {
+        const board = drawGraph({ fixAxes: true });
+        expect(navButtons()).toBeNull();
+        expect((board as any).attr.pan.enabled).toBe(false);
+        expect((board as any).attr.zoom.wheel).toBe(false);
+        redraw({ fixAxes: false });
+        expect(navButtons()).not.toBeNull();
+        expect((board as any).attr.pan.enabled).toBe(true);
+        expect((board as any).attr.zoom.wheel).toBe(true);
+    });
+});

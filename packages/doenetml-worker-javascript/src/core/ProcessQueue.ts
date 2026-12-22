@@ -182,7 +182,7 @@ export class ProcessQueue {
                 nextUpdateInfo.type === "action"
             ) {
                 // The inputs the request made, or showed again, show no edit
-                // that wasn't entered (D50). Outside the request's `try`: the
+                // that wasn't entered (SAVING-2.4). Outside the request's `try`: the
                 // request's work is done, so an error committing an input
                 // doesn't reject it, and each input is committed on its own
                 // (`commitUnenteredEdits`), so it doesn't drop the others
@@ -211,7 +211,7 @@ export class ProcessQueue {
      * The request `entry` left a cycle in the graph, and evaluating anything
      * that reaches it would recurse until the worker runs out of memory
      * (#2137). Stop the document, as a cycle found during load does when the
-     * document built again around one meets another (D57): this
+     * document built again around one meets another (DIAGNOSTICS-2.5): this
      * request and every later one is rejected with the cycle's message, and
      * the viewer is told to show it in place of the document.
      */

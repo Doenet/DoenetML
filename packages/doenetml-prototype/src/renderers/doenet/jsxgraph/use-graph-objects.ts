@@ -1,0 +1,218 @@
+import React from "react";
+import * as JSG from "jsxgraph";
+import {
+    type DrawnLabel,
+    type GraphLabelProps,
+    type LabelKind,
+    syncLabel,
+} from "./label";
+import {
+    applyStyle,
+    labelColor,
+    markerColor,
+    strokeColor,
+    type StyleProps,
+    type StyleTargets,
+} from "./style";
+import { useAppSelector } from "../../../state/hooks";
+import { darkModeSelector } from "../../../state/redux-slices/global";
+
+/** What a graph element made on its board. */
+export type GraphObjects = {
+    /** Every object made, each before the objects it is built on: removed
+     * with the element, in this order. */
+    objects: JSG.GeometryElement[];
+};
+
+/**
+ * Keep a graph element's JSXGraph objects for the life of the component.
+ * `create` makes them once the board exists and the props can be drawn;
+ * `update` brings them in step with the props on every render, after which
+ * the board is redrawn; they are removed when the element is, and made anew
+ * when `remake` changes (a polygon's number of vertices).
+ *
+ * `ready` says whether the props can be drawn: an element that arrives
+ * without the props its renderer needs (a core that sends another shape for
+ * them) draws nothing, as an element with no renderer does.
+ *
+ * `create` is handed `resync`, which draws the latest props again: after a
+ * drag the core may have refused or snapped the move while JSXGraph already
+ * moved the object, so on `up` it is put back where the props say.
+ *
+ * `label` names the object that carries the element's label, how it is
+ * placed and the element's color when it sends no style: after each update
+ * its label is brought in step with the props' `labelForGraph` (#3344).
+ *
+ * `style` names the objects the element's style is drawn on (#2921): after
+ * each update they are drawn in the props' `selectedStyle`, in the light
+ * theme or the dark one, and what a drag moves is fixed when the props say
+ * it is held in place (`fixed`, `fixLocation`, `movable`; #3292).
+ */
+export function useGraphObjects<T extends GraphObjects, P>(
+    board: JSG.Board | null,
+    props: P,
+    {
+        ready,
+        create,
+        update,
+        remake,
+        label,
+        style,
+    }: {
+        ready: (props: P) => boolean;
+        create: (board: JSG.Board, props: P, resync: () => void) => T;
+        update: (made: T, props: P) => void;
+        remake?: unknown;
+        label?: {
+            of: (made: T) => JSG.GeometryElement;
+            kind: LabelKind;
+            color: string;
+        };
+        style?: (made: T, props: P) => StyleTargets;
+    },
+): void {
+    const made = React.useRef<T | null>(null);
+    const drawnLabel = React.useRef<DrawnLabel>({ key: null });
+    const darkMode = useAppSelector(darkModeSelector);
+    const updateWithLabel = (objects: T, current: P) => {
+        update(objects, current);
+        const styled = current as StyleProps;
+        if (style) {
+            applyStyle(style(objects, current), styled, darkMode);
+        }
+        if (label) {
+            const own =
+                (label.kind === "point"
+                    ? markerColor(styled.selectedStyle, darkMode)
+                    : strokeColor(styled.selectedStyle, darkMode)) ??
+                label.color;
+            syncLabel(
+                label.of(objects),
+                drawnLabel.current,
+                label.kind,
+                current as GraphLabelProps,
+                own,
+                labelColor(
+                    { ...styled, applyStyleToLabel: false },
+                    own,
+                    darkMode,
+                ),
+            );
+        }
+    };
+    const latest = React.useRef(props);
+    latest.current = props;
+    const isReady = ready(props);
+
+    React.useEffect(() => {
+        if (!board || !isReady) {
+            return;
+        }
+        const draw = () => {
+            if (made.current && ready(latest.current)) {
+                updateWithLabel(made.current, latest.current);
+                board.updateRenderer();
+            }
+        };
+        const objects = create(board, latest.current, draw);
+        made.current = objects;
+        drawnLabel.current = { key: null };
+        draw();
+        return () => {
+            made.current = null;
+            for (const o of objects.objects) {
+                board.removeObject(o);
+            }
+        };
+    }, [board, isReady, remake]);
+
+    if (board && made.current && isReady) {
+        updateWithLabel(made.current, props);
+        board.updateRenderer();
+    }
+}
+
+/** Whether `value` is a list of points, of `n` of them when given. */
+export function isPoints(
+    value: unknown,
+    n?: number,
+): value is [number, number][] {
+    return (
+        Array.isArray(value) &&
+        (n === undefined || value.length === n) &&
+        value.every((p) => Array.isArray(p) && p.length === 2)
+    );
+}
+
+/** Whether every coordinate is a finite number. */
+export function finite(...values: number[]) {
+    return values.every(Number.isFinite);
+}
+
+/** Where a point is. */
+export function xy(p: JSG.Point): [number, number] {
+    return [p.X(), p.Y()];
+}
+
+/** Put a point at `(x, y)`; drawn by the next redraw. */
+export function setCoords(p: JSG.Point, x: number, y: number) {
+    p.coords.setCoordinates(JSG.COORDS_BY_USER, [1, x, y]);
+    refresh(p);
+}
+
+/** Put a text (a label) at `(x, y)`, where its anchor is; drawn by the
+ * next redraw. */
+export function setTextCoords(t: JSG.Text, x: number, y: number) {
+    t.coords.setCoordinates(JSG.COORDS_BY_USER, [1, x, y]);
+    refresh(t);
+}
+
+/** Bring an object's derived state up to date (it is drawn by the next
+ * redraw). */
+export function refresh(o: JSG.GeometryElement) {
+    o.needsUpdate = true;
+    o.update();
+}
+
+/** Shade an object's inside (`filled`), or leave it at `otherwise`. */
+export function setFilled(
+    o: JSG.GeometryElement,
+    filled: boolean,
+    otherwise = 0,
+) {
+    const fillOpacity = filled ? 0.3 : otherwise;
+    if (o.getAttribute("fillOpacity") !== fillOpacity) {
+        o.setAttribute({ fillOpacity, highlightFillOpacity: fillOpacity });
+    }
+}
+
+/** Let a drag move an object, or not. */
+export function setFixed(o: JSG.GeometryElement, fixed: boolean) {
+    if (o.getAttribute("fixed") !== fixed) {
+        o.setAttribute({ fixed });
+    }
+}
+
+/** Show or hide an object. */
+export function setVisible(o: JSG.GeometryElement, visible: boolean) {
+    if (o.getAttribute("visible") !== visible) {
+        o.setAttribute({ visible });
+    }
+}
+
+/** Call `handler` when `o` is clicked: pressed and let go without being
+ * dragged in between. */
+export function onClick(o: JSG.GeometryElement, handler: () => void) {
+    let dragged = false;
+    o.on("down", () => {
+        dragged = false;
+    });
+    o.on("drag", () => {
+        dragged = true;
+    });
+    o.on("up", () => {
+        if (!dragged) {
+            handler();
+        }
+    });
+}

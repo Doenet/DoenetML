@@ -1,3 +1,4 @@
+import { FieldInGraph } from "./doenet/graph-field";
 import React from "react";
 import { BasicComponent, BasicComponentWithPassthroughChildren } from "./types";
 import {
@@ -23,6 +24,9 @@ import {
     Ul,
     ChoiceInput,
     Em,
+    Feedback,
+    Figure,
+    Footnote,
     _Omit,
     _PassThroughWithTag,
     _PassThroughWithLogging,
@@ -34,12 +38,56 @@ import {
     BooleanInput,
     BlockQuote,
     AsList,
+    // markup-text group
+    Lorem,
     OrbitalDiagram,
     Button,
     Table,
     Tabular,
     Cell,
     Row,
+    CircleInGraph,
+    Hint,
+    LegendInGraph,
+    LineSegmentInGraph,
+    MathInput,
+    NumberInput,
+    PolygonInGraph,
+    PolylineInGraph,
+    RayInGraph,
+    Ref,
+    VectorInGraph,
+    SideBySide,
+    Slider,
+    Solution,
+    Stack,
+    inGraphControl,
+    AngleInGraph,
+    ValueInGraph,
+    FractionInput,
+    MatrixInput,
+    SummaryStatistics,
+    Image,
+    Video,
+    // inputs viewer group
+    SubsetOfRealsInput,
+    CodeEditor,
+    // pretzel viewer group
+    Pretzel,
+    PretzelResponse,
+    // parsons viewer group
+    Parsons,
+    // structure viewer group
+    Paginator,
+    PaginatorControls,
+    AnimateFromSequence,
+    // graph-regions viewer group
+    CobwebPolylineInGraph,
+    PegboardInGraph,
+    RegionInGraph,
+    // values viewer group
+    Chart,
+    OrbitalDiagramInput,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -130,18 +178,34 @@ function renderAs(
 }
 
 /**
- * Component that renders the value of `props[attr]` and nothing else. This
- * can be used to render the `value` or `text` prop of a component.
+ * Component that renders the value of `props[attr]` in a span that carries
+ * the element's id. This can be used to render the `value` or `text` prop of
+ * a component.
  */
 function showAttrOnly<T extends string>(
     attr: T,
 ): { component: BasicComponent<{ props: { [K in T]: string } }> } {
     return {
-        component: ({ node }) => {
-            return node.data.props[attr];
-        },
+        component: ({ node, htmlId }) =>
+            React.createElement("span", { id: htmlId }, node.data.props[attr]),
     };
 }
+
+/**
+ * A sectioning component other than `section` itself, which the core sends
+ * as `division`: drawn as a division under its own name.
+ */
+const Section: ComponentWithPassthroughChildren = {
+    component: Division,
+    passthroughChildren: true,
+    monitorVisibility: true,
+};
+
+/**
+ * A shape drawn only in a graph. Outside one it is nothing but its anchor,
+ * as in production.
+ */
+const GraphOnly: Component = renderAs(null, { wrapInSpanWithId: true });
 
 /**
  * A map of tag names to components. This is used for naive component rendering, where the
@@ -152,13 +216,16 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     table: { component: Table, passthroughChildren: true },
     tabular: { component: Tabular, passthroughChildren: true },
     cell: { component: Cell, passthroughChildren: true },
+    caption: PassThroughWithoutTagConverter,
+    conclusion: passThroughWithRenamedTag("div"),
     // cell: passThroughWithRenamedTag("td"),
     _fragment: { component: _Fragment, passthroughChildren: true },
     abs: { component: M },
+    activity: Section,
     alert: passThroughWithRenamedTag("strong"),
     and: { component: Boolean },
     angle: { component: Angle },
-    answer: { component: Answer },
+    answer: { component: Answer, passthroughChildren: true },
     argMax: { component: M },
     argMin: { component: M },
     aside: { component: Division, passthroughChildren: true },
@@ -174,6 +241,10 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     ceil: { component: M },
     choice: PassThroughWithoutTagConverter,
     choiceInput: { component: ChoiceInput },
+    circle: GraphOnly,
+    curve: GraphOnly,
+    slopeField: GraphOnly,
+    vectorField: GraphOnly,
     clampFunction: { component: M },
     clampNumber: { component: M },
     convertSetToList: { component: M },
@@ -184,21 +255,35 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
         passthroughChildren: true,
         monitorVisibility: true,
     },
+    div: passThroughWithRenamedTag("div"),
     document: { component: Document, passthroughChildren: true },
     electronConfiguration: { component: M },
     ellipsis: renderAs("…", { wrapInSpanWithId: true }),
     em: { component: Em, passthroughChildren: true },
+    equilibriumCurve: GraphOnly,
+    example: Section,
+    exercise: Section,
     evaluate: { component: M },
     extractMath: { component: M },
+    feedback: { component: Feedback, passthroughChildren: true },
+    figure: { component: Figure, passthroughChildren: true },
     floor: { component: M },
+    footnote: { component: Footnote },
+    fractionInput: { component: FractionInput, passthroughChildren: true },
     function: { component: M },
     gcd: { component: M },
     graph: { component: Graph },
     hasSameFactoring: { component: Boolean },
+    hint: { component: Hint, passthroughChildren: true },
     hr: { component: _PassThroughWithTag },
+    indexOf: { component: M },
     iff: { component: Boolean },
     implies: { component: Boolean },
+    image: { component: Image },
     intComma: showAttrOnly("text"),
+    // The operator of a math, as text (ADR 0104).
+    extractMathOperator: showAttrOnly("text"),
+    introduction: passThroughWithRenamedTag("div"),
     integer: showAttrOnly("text"),
     interval: { component: M },
     ion: { component: M },
@@ -209,12 +294,18 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     isNumber: { component: Boolean },
     latex: showAttrOnly("text"),
     lcm: { component: M },
+    legend: GraphOnly,
     li: { component: Li, passthroughChildren: true },
+    // Outside a graph a line is its equation.
+    line: { component: M },
+    lineSegment: GraphOnly,
     lq: renderAs("“"),
     lsq: renderAs("‘"),
     m: { component: M, passthroughChildren: true },
     matchesPattern: { component: Boolean },
     math: { component: M },
+    mathInput: { component: MathInput },
+    matrixInput: { component: MatrixInput, passthroughChildren: true },
     matrix: { component: M },
     max: { component: M },
     md: { component: M },
@@ -229,44 +320,104 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     nbsp: renderAs(" "),
     ndash: renderAs("–"),
     not: { component: Boolean },
+    note: Section,
     number: { component: Number },
+    numberInput: { component: NumberInput },
     odeSystem: { component: M },
     ol: { component: Ol, passthroughChildren: true },
     or: { component: Boolean },
     orbitalDiagram: { component: OrbitalDiagram },
     p: { component: P, passthroughChildren: true },
+    parabola: GraphOnly,
     piecewiseFunction: { component: M },
+    paragraphs: Section,
     pluralize: showAttrOnly("text"),
     point: { component: PointInText },
+    polygon: GraphOnly,
+    polyline: GraphOnly,
+    pre: passThroughWithRenamedTag("pre"),
     problem: {
         component: Problem,
         passthroughChildren: true,
         monitorVisibility: true,
     },
+    proof: Section,
     product: { component: M },
     q: { component: Q, passthroughChildren: true },
+    question: Section,
+    // Outside a graph a ray is nothing but its anchor, as in production.
+    ray: renderAs(null, { wrapInSpanWithId: true }),
+    ref: { component: Ref, passthroughChildren: true },
     rightHandSide: { component: M },
     round: { component: M },
     rq: renderAs("”"),
+    rectangle: GraphOnly,
+    regularPolygon: GraphOnly,
     rsq: renderAs("’"),
+    searchSorted: { component: M },
     setSmallToZero: { component: M },
+    sideBySide: { component: SideBySide, passthroughChildren: true },
     sign: { component: M },
+    solution: { component: Solution, passthroughChildren: true },
+    span: passThroughWithRenamedTag("span"),
+    slider: { component: Slider },
     sq: { component: Sq, passthroughChildren: true },
+    stack: { component: Stack, passthroughChildren: true },
     standardDeviation: { component: M },
+    statement: passThroughWithRenamedTag("div"),
+    subsection: Section,
+    subsubsection: Section,
     subsetOfReals: { component: M },
     sum: { component: M },
+    summaryStatistics: { component: SummaryStatistics },
     tag: { component: Tag, passthroughChildren: true },
     tagc: { component: TagC, passthroughChildren: true },
     text: { component: Text },
+    theorem: Section,
     textInput: { component: TextInput },
     title: { component: Title, passthroughChildren: true },
+    triangle: GraphOnly,
     triggerSet: { component: Button },
+    tuple: { component: M },
     ul: { component: Ul, passthroughChildren: true },
     updateValue: { component: Button },
     variance: { component: M },
+    vector: { component: M },
+    video: { component: Video },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
+
+    // markup-text group
+    delete: passThroughWithRenamedTag("del"),
+    insert: passThroughWithRenamedTag("ins"),
+    lorem: { component: Lorem, passthroughChildren: true },
+
+    // inputs viewer group
+    subsetOfRealsInput: { component: SubsetOfRealsInput },
+    codeEditor: { component: CodeEditor },
+    // pretzel viewer group
+    pretzel: { component: Pretzel },
+    _pretzelResponse: { component: PretzelResponse },
+    // parsons viewer group
+    parsons: { component: Parsons },
+    // A block is drawn by its problem, in the column it sits in.
+    block: PassThroughWithoutTagConverter,
+    anyOrder: PassThroughWithoutTagConverter,
+    // structure viewer group
+    paginator: { component: Paginator, passthroughChildren: true },
+    paginatorControls: { component: PaginatorControls },
+    animateFromSequence: { component: AnimateFromSequence },
+    // graph-regions viewer group
+    cobwebPolyline: GraphOnly,
+    pegboard: GraphOnly,
+    regionBetweenCurves: GraphOnly,
+    regionBetweenCurveXAxis: GraphOnly,
+    // values viewer group
+    chart: { component: Chart, passthroughChildren: true },
+    orbitalDiagramInput: { component: OrbitalDiagramInput },
+    // A substitute over math (one over text is sent as a text).
+    substitute: { component: M },
 
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },
@@ -275,7 +426,121 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     xref: { component: Xref, passthroughChildren: true },
 };
 
+/**
+ * The elements a core sends for a value, which a graph would draw as a label
+ * (an operator's number, a boolean, a formatted text, math notation).
+ */
+/**
+ * The elements a core sends for a value it draws in a graph as a label at
+ * its anchor, which a drag moves (an operator's number, a formatted text,
+ * math notation).
+ */
+const VALUES_AT_AN_ANCHOR = [
+    "abs",
+    "argMax",
+    "argMin",
+    "ceil",
+    "clampNumber",
+    "count",
+    "evaluate",
+    "floor",
+    "gcd",
+    "indexOf",
+    "intComma",
+    "integer",
+    "latex",
+    "lcm",
+    "m",
+    "math",
+    "max",
+    "md",
+    "mdn",
+    "mean",
+    "median",
+    "men",
+    "min",
+    "mod",
+    "number",
+    "pluralize",
+    "product",
+    "round",
+    "searchSorted",
+    "setSmallToZero",
+    "sign",
+    "standardDeviation",
+    "sum",
+    "text",
+    "variance",
+    "wrapNumberPeriodic",
+];
+
+/**
+ * The values a graph does not draw, as in production: a boolean and the
+ * boolean operators, and a tuple.
+ */
+const VALUES_NOT_IN_A_GRAPH = [
+    "and",
+    "boolean",
+    // A part of a math and its operator (ADR 0104), which have no anchor.
+    "extractMath",
+    "extractMathOperator",
+    "iff",
+    "implies",
+    "isBetween",
+    "isBlank",
+    "isInteger",
+    "isNumber",
+    "not",
+    "or",
+    "tuple",
+    "xor",
+];
+
 export const GRAPH_MODE_COMPONENTS: RendererObject = {
+    // Inputs and buttons, over the board's corner (see `inGraphControl`).
+    booleanInput: { component: inGraphControl(BooleanInput) },
+    callAction: { component: inGraphControl(Button) },
+    choiceInput: { component: inGraphControl(ChoiceInput) },
+    mathInput: { component: inGraphControl(MathInput) },
+    numberInput: { component: inGraphControl(NumberInput) },
+    slider: { component: inGraphControl(Slider) },
+    textInput: { component: inGraphControl(TextInput) },
+    triggerSet: { component: inGraphControl(Button) },
+    updateValue: { component: inGraphControl(Button) },
+    circle: { component: CircleInGraph },
+    legend: { component: LegendInGraph },
     line: { component: LineInGraph },
+    lineSegment: { component: LineSegmentInGraph },
     point: { component: PointInGraph },
+    polygon: { component: PolygonInGraph },
+    polyline: { component: PolylineInGraph },
+    ray: { component: RayInGraph },
+    // Polygons given another way: each sends its vertices as a polygon does.
+    rectangle: { component: PolygonInGraph },
+    regularPolygon: { component: PolygonInGraph },
+    triangle: { component: PolygonInGraph },
+    vector: { component: VectorInGraph },
+    angle: { component: AngleInGraph },
+    slopeField: { component: FieldInGraph },
+    vectorField: { component: FieldInGraph },
+    // A `<label>` placed in a graph (#3344): its text at its anchor, as
+    // a text is. Elsewhere a label is drawn as its owner's, never sent.
+    label: { component: ValueInGraph },
+    // A value placed in a graph is a label at its anchor. One whose core
+    // sends no anchor is not drawn (`ValueInGraph`).
+    ...Object.fromEntries(
+        VALUES_AT_AN_ANCHOR.map((name) => [name, { component: ValueInGraph }]),
+    ),
+    ...Object.fromEntries(
+        VALUES_NOT_IN_A_GRAPH.map((name) => [name, OmitElementConverter]),
+    ),
+    // structure viewer group
+    // Drawn as nothing wherever it is: its animation's clock.
+    animateFromSequence: { component: AnimateFromSequence },
+    paginatorControls: { component: inGraphControl(PaginatorControls) },
+    // graph-regions viewer group
+    cobwebPolyline: { component: CobwebPolylineInGraph },
+    pegboard: { component: PegboardInGraph },
+    regionBetweenCurves: { component: RegionInGraph },
+    regionBetweenCurveXAxis: { component: RegionInGraph },
 };

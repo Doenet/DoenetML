@@ -27,6 +27,18 @@ component that renders a form input field for text responses from the user.
 <p>You typed: $userText</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] You typed:"
+    renders:
+        userText: { expanded: false, width: "100px" }
+steps:
+    - do: typeText
+      name: userText
+      value: hello there
+      expect: { shows: "[hello there] You typed: hello there" }
+```
+
 
 
 The default `<textInput/>{:dn}` blank is wide enough for approximately 2-4 words to be visible at a time.
@@ -48,6 +60,18 @@ The default `<textInput/>{:dn}` blank is wide enough for approximately 2-4 words
 <p>You typed: $longText</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] You typed:"
+    renders:
+        longText: { expanded: true, width: "100%", height: "120px" }
+steps:
+    - do: typeText
+      name: longText
+      value: a longer thing
+      expect: { shows: "[a longer thing] You typed: a longer thing" }
+```
+
 
 
 The expanded `<textInput/>{:dn}` blank spans the width available to it and is
@@ -67,6 +91,18 @@ approximately tall enough for 4-6 sentences to be visible at a time.
 </p>
 
 <p>You typed: $userName</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] You typed:"
+    references:
+        - { ref: $userName.label, value: "Enter your name:" }
+steps:
+    - do: typeText
+      name: userName
+      value: Ada
+      expect: { shows: "[Ada] You typed: Ada" }
 ```
 
 
@@ -120,6 +156,35 @@ The `<textInput/>{:dn}` can be nested in an `<answer>{:dn}` with the `handGraded
 </p>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $ans.creditAchieved, value: 0 }
+steps:
+    - do: typeText
+      name: userColor
+      value: Yellow
+      expect:
+          references:
+              - { ref: $ans.creditAchieved, value: 0 }
+    - do: submit
+      name: ans
+      expect:
+          references:
+              - { ref: $ans.creditAchieved, value: 1 }
+    - do: typeText
+      name: userColor
+      value: green
+      expect:
+          references:
+              - { ref: $ans.creditAchieved, value: 1 }
+    - do: submit
+      name: ans
+      expect:
+          references:
+              - { ref: $ans.creditAchieved, value: 0 }
+```
+
 
 
 The `<textInput/>{:dn}` can be nested in an `<answer>{:dn}` that checks the entered text against an expected value, automatically grading a closed-form text response.
@@ -147,6 +212,19 @@ The `<textInput/>{:dn}` can be nested in an `<answer>{:dn}` that checks the ente
 </graph>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $shape.anchor, value: "(0,0)" }
+steps:
+    - do: typeMath
+      name: userAnchor
+      value: "(3,4)"
+      expect:
+          references:
+              - { ref: $shape.anchor, value: "(3,4)" }
+```
+
 
 
 A `<textInput/>{:dn}` can be placed on a `<graph>{:dn}`. Use the `anchor` attribute to adjust its starting location. Click on the border of the `<textInput/>{:dn}` to drag it around.
@@ -166,9 +244,15 @@ A `<textInput/>{:dn}` can be placed on a `<graph>{:dn}`. Use the `anchor` attrib
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "[my cabin]"
+```
+
 
 
 The `prefill` attribute specifies initial text for the `<textInput/>{:dn}`.
+A `prefill` that is a reference, such as `prefill="$a"{:dn}`, is followed until the user enters a value: if `a` changes first, the `<textInput/>{:dn}` changes with it.
 
 
 
@@ -179,10 +263,17 @@ The `prefill` attribute specifies initial text for the `<textInput/>{:dn}`.
 
 ```doenet-example
 <p>
-  <textInput expanded>
+  <textInput name="essay" expanded>
     <label>Type some longer things</label>
   </textInput>
 </p>
+```
+
+```yaml expect
+expect:
+    shows: "[]"
+    renders:
+        essay: { expanded: true, width: "100%", height: "120px" }
 ```
 
 
@@ -197,7 +288,7 @@ can be customized with the `width` and `height` attributes.
 
 ```doenet-editor-horiz
 <setup>
-  <textList name="validColors">red orange yellow green blue indigo violet</textList>
+  <list type="text" name="validColors">red orange yellow green blue indigo violet</list>
 </setup>
 <p>Enter two colors of ROYGBIV.
   <textInput name="c1" forAnswer="$ans">
@@ -215,6 +306,26 @@ can be customized with the `width` and `height` attributes.
 
 ```
 
+```yaml expect
+expect:
+    shows: "Enter two colors of ROYGBIV. [] [] [answer] Submitted responses:"
+steps:
+    - do: typeText
+      name: c1
+      value: red
+      expect: { shows: "Enter two colors of ROYGBIV. [red] [] [answer] Submitted responses:" }
+    - do: typeText
+      name: c2
+      value: Blue
+      expect: { shows: "Enter two colors of ROYGBIV. [red] [Blue] [answer] Submitted responses:" }
+    - do: submit
+      name: ans
+      expect:
+          shows: "Enter two colors of ROYGBIV. [red] [Blue] [answer] Submitted responses: red, Blue"
+          references:
+              - { ref: $ans.creditAchieved, value: 1 }
+```
+
 Specifying the attribute `forAnswer` of a `<textInput>` does two things:
 1. It colors the border of the text input based on the correctness of the response (assuming `colorCorrectness` is not set to `false`).
 2. It includes the value of the text input as a response of the answer.
@@ -227,15 +338,35 @@ Specifying the attribute `forAnswer` of a `<textInput>` does two things:
 
 ```doenet-example
 <p>
-  <textInput width="600px">
+  <textInput name="wide" width="600px">
     <label>A wider input</label>
   </textInput>
 </p>
 <p>
-  <textInput width="10px">
+  <textInput name="narrow" width="10px">
     <label>A narrower input</label>
   </textInput>
 </p>
+<p>
+  <textInput name="bare" width="300">
+    <label>An input 300 pixels wide</label>
+  </textInput>
+</p>
+<p>
+  <textInput name="inches" width="2in">
+    <label>An input two inches wide</label>
+  </textInput>
+</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] [] [] []"
+    renders:
+        wide: { width: "600px" }
+        narrow: { width: "10px" }
+        bare: { width: "300px" }
+        inches: { width: "192px" }
 ```
 
 
@@ -254,10 +385,17 @@ list of forms a size may take.
 
 ```doenet-example
 <p>
-  <textInput expanded width="50%">
+  <textInput name="half" expanded width="50%">
     <label>Half the width of the column</label>
   </textInput>
 </p>
+```
+
+```yaml expect
+expect:
+    shows: "[]"
+    renders:
+        half: { expanded: true, width: "50%" }
 ```
 
 
@@ -282,10 +420,23 @@ input. Give a word-sized input an absolute width.
 
 ```doenet-example
 <p>
-  <textInput height="600px" expanded>
+  <textInput name="tall" height="600px" expanded>
     <label>A taller input</label>
   </textInput>
 </p>
+<p>
+  <textInput name="tallInches" height="3in" expanded>
+    <label>An input three inches tall</label>
+  </textInput>
+</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] []"
+    renders:
+        tall: { expanded: true, height: "600px" }
+        tallInches: { expanded: true, height: "288px" }
 ```
 
 
@@ -315,6 +466,13 @@ are read as well. See [Sizes](../concepts/essentialConcepts#sizes).
 <textInput name="Hi" labelIsName>
   <shortDescription>text input demonstrating labelIsName</shortDescription>
 </textInput>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $shape.label, value: shape }
+        - { ref: $Hi.label, value: Hi }
 ```
 
 
@@ -366,6 +524,20 @@ The `draggable` attribute can be set to false to prevent users from moving the `
 <p><c>value</c> = $ti.value</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] value ="
+steps:
+    - do: editText
+      name: ti
+      value: abc
+      expect: { shows: "[abc] value =" }
+    - do: typeText
+      name: ti
+      value: abc
+      expect: { shows: "[abc] value = abc" }
+```
+
 
 
 The `value` property contains the finalized value the user entered into the input.  It is updated when the user presses enter or navigates away.
@@ -383,6 +555,20 @@ The `value` property contains the finalized value the user entered into the inpu
 </textInput>
 
 <p><c>immediateValue</c> = $ti.immediateValue</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] immediateValue ="
+steps:
+    - do: editText
+      name: ti
+      value: abc
+      expect: { shows: "[abc] immediateValue = abc" }
+    - do: typeText
+      name: ti
+      value: abcd
+      expect: { shows: "[abcd] immediateValue = abcd" }
 ```
 
 
@@ -413,6 +599,17 @@ The `immediateValue` property contains the value the user enters into the input 
 <p><c>labelIsName</c> = $ti.labelIsName</p>
 <p><c>draggable</c> = $ti.draggable</p>
 <p><c>label</c> = $ti.label</p>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $ti.prefill, value: type here }
+        - { ref: $ti.expanded, value: false }
+        - { ref: $ti.width, value: 50px }
+        - { ref: $ti.labelIsName, value: false }
+        - { ref: $ti.draggable, value: true }
+        - { ref: $ti.label, value: "Name: " }
 ```
 
 

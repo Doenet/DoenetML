@@ -1,7 +1,7 @@
 /**
  * A size (`width`, `height`, any attribute made a `componentSize`) written
  * as a literal is read when the document loads, and what it can't be read
- * as written is warned of at the attribute (#1788, DIAG-1), rather than
+ * as written is warned of at the attribute (#1788, DIAGNOSTICS-2.1), rather than
  * misread or ignored with no word:
  * - a value that doesn't begin with a number (`width="wide"`), a unit the
  *   size doesn't read (`300 furlongs`, which was read as pixels), and a
@@ -16,7 +16,7 @@
  *
  * A size written with a reference (`width="$w px"`) is not read here: it is
  * read when the document runs (`ComponentSize.js`), by the same rules
- * (`readComponentSize` in `componentSizeUnits.ts`, VAL-3), with no warning,
+ * (`readComponentSize` in `componentSizeUnits.ts`, VALUES-1.1), with no warning,
  * as the value can change.
  */
 import { codedDiagnostic } from "../diagnostics";
@@ -40,7 +40,7 @@ export function readComponentSizesAtLoad({
     /**
      * On a tag written with `copy`, `copyWithState` or `extend`: a size
      * left out is read as if not written, so it is the size of what the tag
-     * is made from (REF-7, VAL-3), which the warning says (#2738 item 5).
+     * is made from (REFERENCES-1.9, VALUES-1.1), which the warning says (#2738 item 5).
      */
     onCopy?: boolean;
 }): {

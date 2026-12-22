@@ -16,6 +16,7 @@ import {
     resolveFillColor,
     resolveHandleColor,
     resolveCanvasColor,
+    resolveLabelTextColor,
 } from "./utils/styleColors";
 import { styleToDash } from "./utils/styleToDash";
 import { useDraggableRefs } from "./utils/useDraggableRefs";
@@ -198,7 +199,10 @@ export default React.memo(function Polygon(props: UseDoenetRendererProps) {
         if (SVs.applyStyleToLabel) {
             jsxPolygonAttributes.label.strokeColor = lineColor;
         } else {
-            jsxPolygonAttributes.label.strokeColor = "var(--canvasText)";
+            jsxPolygonAttributes.label.strokeColor = resolveLabelTextColor(
+                SVs.labelTextStyle,
+                darkMode,
+            );
         }
 
         if (SVs.filled) {
@@ -638,7 +642,12 @@ export default React.memo(function Polygon(props: UseDoenetRendererProps) {
 
             if (polygonJXG.current.hasLabel && polygonJXG.current.label) {
                 const label = polygonJXG.current.label;
-                syncLabelStrokeColor(label, SVs.applyStyleToLabel, lineColor);
+                syncLabelStrokeColor(
+                    label,
+                    SVs.applyStyleToLabel,
+                    lineColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
+                );
                 syncLabelMaskCssStyle(label, SVs.layer, {
                     maskLabel: SVs.maskLabel,
                 });

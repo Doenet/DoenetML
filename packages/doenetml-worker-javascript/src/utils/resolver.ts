@@ -52,7 +52,7 @@ export function addNodesToFlatFragment({
 
         // The `<setup>` a repeat adds to an iteration for its `valueName`
         // and `indexName` is not among what an index into the iteration
-        // selects (Rust, `ITERATION_ALIASES_ATTRIBUTE`, NAME-3).
+        // selects (Rust, `ITERATION_ALIASES_ATTRIBUTE`, NAMES-1.4).
         if ((comp as any).doenetAttributes?.iterationAliases) {
             flatElement.attributes.push({
                 type: "attribute",
@@ -150,7 +150,7 @@ export function addNodesToFlatFragment({
                         // An attribute held as a literal (`literalAttribute.ts`)
                         // is given to the resolver as the text written, which
                         // it reads to decide whether a `<select>` picks one
-                        // (`numToSelect="2"`, `branch_container_kind`, D72).
+                        // (`numToSelect="2"`, `branch_container_kind`, CHOICES-1.8).
                         const text =
                             attribute.text ??
                             (attribute.value !== undefined &&

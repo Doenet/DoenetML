@@ -109,7 +109,7 @@ impl Resolver {
                 // A `<select>` a copy or an extend made that picks one, as the worker decided
                 // (`FlatFragment::parent_picks_one`), shows one of its options, as the select
                 // it copies does: a branch container, so that its options' names and an index
-                // after it reach the pick (D72).
+                // after it reach the pick (CHOICES-1.8).
                 if flat_fragment.parent_picks_one {
                     self.node_resolver_data[idx + 1].branch_kind =
                         Some(BranchContainerKind::OnePickSelect);

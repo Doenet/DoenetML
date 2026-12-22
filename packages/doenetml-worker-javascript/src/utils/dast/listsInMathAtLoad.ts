@@ -1,22 +1,22 @@
 /**
- * A math is one value; several values are a `<list>` (D81). So a list in a
- * `<math>` is a type mismatch (D47, D81 item 5), the blank with
- * `doenet-w0203` (VAL-5), unless it stands as an item of brackets or is given
+ * A math is one value; several values are a `<list>` (LISTS-1.7). So a list in a
+ * `<math>` is a type mismatch (VALUES-1.4, LISTS-1.7), the blank with
+ * `doenet-w0203` (VALUES-1.2), unless it stands as an item of brackets or is given
  * to a function:
  *
  * - `<math>$l + 1</math>`, `<math>2$l</math>` and a bare `<math>$l</math>`
  *   are each the mismatch, for every count of items (0, 1 and more): a list
- *   of one is still many things (COLL-1), and a count is a value, not a type
- *   (TYPE-1), so this is decided from the tag, when the document loads;
+ *   of one is still many things (LISTS-1.3), and a count is a value, not a type
+ *   (TYPES-2.1), so this is decided from the tag, when the document loads;
  * - so is a list written in the math (`<math><sequence length="1"/> +
  *   1</math>`, a `<list>` inside a `<math>`);
- * - a list that is an item of brackets is its items written there (D82):
- *   `($l)`, `[$l]`, `{$l, 7}`, `⟨$l⟩` (D82, amended), also inside an
+ * - a list that is an item of brackets is its items written there (LISTS-2.9):
+ *   `($l)`, `[$l]`, `{$l, 7}`, `⟨$l⟩` (LISTS-2.9, amended), also inside an
  *   operator (`($l) + 1`); between
  *   the bracket (or a comma inside it) before it and the bracket (or a
  *   comma) after it, nothing but white space;
  * - a list given to a function (`$$f($l)`) spreads its items into the
- *   arguments (D81 item 5); that is an `<evaluate>`, not a child of the
+ *   arguments (LISTS-1.7); that is an `<evaluate>`, not a child of the
  *   math, so it is not judged here (`listArgumentsAtLoad.ts`).
  *
  * A list here is what the description of a collection calls one
@@ -61,7 +61,7 @@ const LIST_INPUT_TYPES = new Set([LIST_INPUT]);
 
 /**
  * A character that opens brackets, or closes them; angle brackets too
- * (D82, amended December 2026), written `⟨ ⟩` or `\langle \rangle`.
+ * (LISTS-2.9, amended December 2026), written `⟨ ⟩` or `\langle \rangle`.
  */
 const OPENING = new Set(["(", "[", "{", "⟨"]);
 const CLOSING = new Set([")", "]", "}", "⟩"]);
@@ -70,7 +70,7 @@ const CLOSING = new Set([")", "]", "}", "⟩"]);
  * Whether `content`, the children of a math or of an award as written, has
  * a comma outside every bracket (`1, 2`, `x=1, y=2`, `(1,2), 3`; not
  * `(1, 2)`, `[1, 2)` or `f(1, 2)`): what reads as several values, a list
- * (D81). A component counts as one piece; `latex` reads the text as LaTeX
+ * (LISTS-1.7). A component counts as one piece; `latex` reads the text as LaTeX
  * (`piecesOf`).
  */
 export function hasCommaOutsideBrackets(
@@ -178,7 +178,7 @@ export function checkListsInMathAtLoad({
         if (child.componentType === "_copy") {
             // what an index reaches (an entry, `$l[1]`, or a row of a
             // matrix, `$m.matrix[1]`) is not judged here: a row is the
-            // entries of one value (D80), not a list
+            // entries of one value (NAMES-1.3), not a list
             const ref: any = child.extending
                 ? unwrapSource(child.extending as any)
                 : undefined;
@@ -202,7 +202,7 @@ export function checkListsInMathAtLoad({
 
     /**
      * Whether `component` holds an error reported already (an input written
-     * in it, `doenet-e0100`): one cause gives one diagnostic (DIAG-5).
+     * in it, `doenet-e0100`): one cause gives one diagnostic (DIAGNOSTICS-2.5).
      */
     function holdsError(component: SerializedComponent): boolean {
         return (component.children ?? []).some(
@@ -330,7 +330,7 @@ export function checkListsInMathAtLoad({
         return { source: `<${tag}>`, form: "tag" };
     }
 
-    /** Make `component` a blank: a reference that names nothing (D37). */
+    /** Make `component` a blank: a reference that names nothing (VALUES-1.2). */
     function blank(component: SerializedComponent, written: string) {
         const ref: any =
             component.componentType === "_copy" && component.extending
@@ -442,7 +442,7 @@ function piecesOf(text: string, latex: boolean): string[] {
 
 /**
  * Whether `copy`, a reference by itself, names a `<group>` that stands for
- * one list (COLL-3): a group of one component that is a collection or a
+ * one list (LISTS-2.4): a group of one component that is a collection or a
  * reference to one (`<group><mathList>1 2</mathList></group>`,
  * `<group>$ml</group>`, `<group><repeat …/></group>`), also through a group
  * inside. Where one value is read it is the list, and as a function's

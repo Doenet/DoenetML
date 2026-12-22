@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import {
     clickComponent,
@@ -23,6 +24,7 @@ vi.mock("hyperformula");
  */
 describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     "Drawn value references @group2",
+    { tags: ["internal"] },
     () => {
         /**
          * What `parentName` draws, in order: each string, and for each
@@ -180,9 +182,12 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             );
         });
 
-        it("a reference is shown as its referent is: hidden with it, in its style and typesetting", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a reference is shown as its referent is: hidden with it, in its style and typesetting",
+            { tags: principle("PROPERTIES-1.1") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <booleanInput name="h" prefill="true" />
     <text name="t" hide="$h">secret</text>
     <number name="n" renderAsMath styleNumber="2">5</number>
@@ -190,46 +195,45 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <p name="pHidden">A $t B $t.value</p>
     <p name="pStyle">$n $n.value $m</p>
     `,
-            });
+                });
 
-            expect(await textOf(core, resolvePathToNodeIdx, "pHidden")).eq(
-                "A  B secret",
-            );
-            expect(await drawn(core, resolvePathToNodeIdx, "pHidden")).eqls([
-                "A ",
-                " B ",
-                ["text", "text", "secret"],
-            ]);
+                expect(await textOf(core, resolvePathToNodeIdx, "pHidden")).eq(
+                    "A  B secret",
+                );
+                expect(await drawn(core, resolvePathToNodeIdx, "pHidden")).eqls(
+                    ["A ", " B ", ["text", "text", "secret"]],
+                );
 
-            await updateBooleanInputValue({
-                boolean: false,
-                componentIdx: await resolvePathToNodeIdx("h"),
-                core,
-            });
-            expect(await textOf(core, resolvePathToNodeIdx, "pHidden")).eq(
-                "A secret B secret",
-            );
+                await updateBooleanInputValue({
+                    boolean: false,
+                    componentIdx: await resolvePathToNodeIdx("h"),
+                    core,
+                });
+                expect(await textOf(core, resolvePathToNodeIdx, "pHidden")).eq(
+                    "A secret B secret",
+                );
 
-            // `$n` is a copy of `n`, with its attributes; `$n.value` is a
-            // number holding `n`'s value, with none of them
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const nStyle =
-                stateVariables[await resolvePathToNodeIdx("n")].stateValues
-                    .selectedStyle;
-            const [nState, nValueState, mState] = await drawnStates(
-                core,
-                resolvePathToNodeIdx,
-                "pStyle",
-            );
-            expect(nState.renderAsMath).eq(true);
-            expect(nState.selectedStyle).eqls(nStyle);
-            expect(nValueState.renderAsMath).eq(false);
-            expect(nValueState.selectedStyle).not.eqls(nStyle);
-            expect(mState.renderMode).eq("display");
-        });
+                // `$n` is a copy of `n`, with its attributes; `$n.value` is a
+                // number holding `n`'s value, with none of them
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const nStyle =
+                    stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                        .selectedStyle;
+                const [nState, nValueState, mState] = await drawnStates(
+                    core,
+                    resolvePathToNodeIdx,
+                    "pStyle",
+                );
+                expect(nState.renderAsMath).eq(true);
+                expect(nState.selectedStyle).eqls(nStyle);
+                expect(nValueState.renderAsMath).eq(false);
+                expect(nValueState.selectedStyle).not.eqls(nStyle);
+                expect(mState.renderMode).eq("display");
+            },
+        );
 
         it("a reference with nothing to read draws a blank, until it has something", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -335,7 +339,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 },
                 {
                     hidden: false,
-                    styleNumber: 1,
+                    styleNumber: 0,
                     renderMode: "inline",
                     text: "y",
                 },
@@ -551,7 +555,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     `,
             });
 
-            // An index does not select the reference in a group (D27), so the
+            // An index does not select the reference in a group (NAMES-1.3), so the
             // copies are of what a collect finds for the drawn references.
 
             async function copies() {

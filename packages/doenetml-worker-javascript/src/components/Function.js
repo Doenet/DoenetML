@@ -1,5 +1,7 @@
 import InlineComponent from "./abstract/InlineComponent";
-import GraphicalComponent from "./abstract/GraphicalComponent";
+import GraphicalComponent, {
+    labelTextStyleOnDemand,
+} from "./abstract/GraphicalComponent";
 import me from "math-expressions";
 import {
     returnGraphicalStyleDescriptionDefinitions,
@@ -40,6 +42,11 @@ import {
     levelFromSource,
     withLevelsFromSource,
 } from "../utils/decidedByDoenetML";
+import {
+    rendererVariablesWithWhereDrawn,
+    whereDrawnRendererVariablesOnDemand,
+    whereDrawnStateVariablesOnDemand,
+} from "../utils/defaultStyleNumber";
 
 /**
  * The attributes that change what a function computes. A copy that sets any of
@@ -163,20 +170,48 @@ function forwardFromShadowSourceIfUnmodified(stateDef, varName, conditionName) {
 
 export default class Function extends InlineComponent {
     static componentType = "function";
+    // A function in a graph is drawn as a curve, a graphical object: with
+    // no style it is style 1 (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
+    // Outside a graph it is drawn as text, in its container's text color, as
+    // a point there is (INHERITANCE-1.5): it makes `styleNumberWhereDrawn`
+    // and `textStyleWhereDrawn` then, and only then
+    // (`utils/defaultStyleNumber.ts`).
+    static drawnAsTextOutsideGraph = true;
+
+    // Its label is drawn by its curve in a graph, whose `labelTextStyle`
+    // reads its own (`labelTextStyleOnDemand`).
+    createOnDemandStateVariableDefinitions({ stateVariable }) {
+        return [
+            ...whereDrawnStateVariablesOnDemand(
+                this.constructor,
+                stateVariable,
+            ),
+            ...labelTextStyleOnDemand(this, stateVariable),
+        ];
+    }
+
+    get rendererVariablesOnDemand() {
+        return whereDrawnRendererVariablesOnDemand(this);
+    }
+
+    get rendererVariables() {
+        return rendererVariablesWithWhereDrawn(this.constructor);
+    }
 
     /**
      * A function is defined by its first `<math>` or `<function>` child, so
      * of one written on its copy and the source's, the last written wins
-     * (REF-4a, `addChildrenFromComposite`, #2486).
+     * (REFERENCES-1.7, `addChildrenFromComposite`, #2486).
      */
     static childGroupsReadOnce = ["maths", "functions"];
 
-    // missing while its content is only missing children (D40,
+    // missing while its content is only missing children (VALUES-2.3,
     // `BaseComponent.missingWhenContentMissing`)
     static missingWhenContentMissing = true;
 
     // and while a point it is made through is missing, as a shape is
-    // (D40): `<function through="(1,2) $Q"/>` with no `Q` is missing,
+    // (VALUES-2.3): `<function through="(1,2) $Q"/>` with no `Q` is missing,
     // rather than interpolating through the origin
     // (`BaseComponent.missingWhenEntriesMissing`)
     static missingWhenEntriesMissing = ["through"];
@@ -646,7 +681,7 @@ export default class Function extends InlineComponent {
                     // whether the domain and what decides the number of
                     // inputs are written in the DoenetML, so a domain that
                     // doesn't fit is a warning, or come from values that can
-                    // change, so it is an info (DIAG-2); a label decides
+                    // change, so it is an info (DIAGNOSTICS-2.2); a label decides
                     // neither
                     domainDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
@@ -1560,7 +1595,7 @@ export default class Function extends InlineComponent {
                 // whether the points are written in the DoenetML, so a point
                 // that is not numerical, or two at the same x, is a warning,
                 // or come from values that can change, so it is an info
-                // (DIAG-2)
+                // (DIAGNOSTICS-2.2)
                 pointsDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: [
@@ -5025,7 +5060,7 @@ export default class Function extends InlineComponent {
 
     /**
      * The property a message suggests in place of a type change this
-     * function doesn't stand in as (D69, `valuePropertyFor`).
+     * function doesn't stand in as (REFERENCES-2.2, `valuePropertyFor`).
      */
     static valueProperties = { text: "formula" };
 

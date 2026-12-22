@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     movePoint,
     updateMathInputValue,
@@ -13,7 +17,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * An index selects the entries of a value (D27, "Values with entries";
+ * An index selects the entries of a value (NAMES-1.3;
  * #2421): the same way for every component whose value has entries, decided
  * by the value, not the tag.
  *
@@ -29,7 +33,8 @@ vi.mock("hyperformula");
  * - A scalar has no entries: `$m[1]` of `<math>5</math>` names nothing and is
  *   reported (`doenet-w0100`), as `$n[1]` and `$t[1]` are. So does an index
  *   past the dimensions of any value: `$P[1][1]`, `$M[1][2][3]` (#2438).
- * - An index below 1 is `doenet-w0104`; past the end is silent (#1499).
+ * - An index below 1 written as a number is the error `doenet-e0104` at
+ *   load, in its place (DIAGNOSTICS-2.7); past the end is silent (#1499).
  * - Indices pass through the entries of a list (`$pl[2][1]`).
  * - A `<spreadsheet>` is selected through `cells` (`doenet-w0182`).
  */
@@ -58,7 +63,9 @@ async function shownAndReported(reference: string, before = setup) {
     const stateVariables = await core.returnAllStateVariables(false, true);
     const text =
         stateVariables[await resolvePathToNodeIdx("p")].stateValues.text;
-    const { warnings, errors, infos } = getDiagnosticsByType(core);
+    const { errors, infos, ...all } = getDiagnosticsByType(core);
+    // the deprecation of each typed list tag written is checked apart
+    const warnings = besideTypedListTagDeprecations(all.warnings, doenetML);
     return { text, warnings, errors, infos };
 }
 
@@ -138,28 +145,34 @@ describe("An index into a value with entries @group4", async () => {
         ]);
     });
 
-    it("names nothing in a scalar, reported the same way for every type", async () => {
-        for (const reference of [
-            "$ms[1]",
-            "$ms.value[1]",
-            "$n[1]",
-            "$n.value[1]",
-            // an index into a point's coordinates, which are not an array
-            "$P.coords[2]",
-            "$t[1]",
-            "$mt[1][1]",
-        ]) {
-            const { text, warnings, errors, infos } =
-                await shownAndReported(reference);
-            expect(text, reference).eq("[＿]");
-            expect([...errors, ...infos], reference).eqls([]);
-            expect(
-                warnings.map((w) => w.code),
-                reference,
-            ).eqls(["doenet-w0100"]);
-            expect(warnings[0].args, reference).eqls({ reference });
-        }
-    });
+    it(
+        "names nothing in a scalar, reported the same way for every type (NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
+        async () => {
+            for (const reference of [
+                "$ms[1]",
+                "$ms.value[1]",
+                "$n[1]",
+                "$n.value[1]",
+                // an index into an entry of a point's coordinates, which is a
+                // scalar: `$P.coords[2]` was `w0100` too, and is now `4`, entry
+                // 2 of the math `$P.coords` gives (NAMES-1.3)
+                "$P.coords[2][1]",
+                "$t[1]",
+                "$mt[1][1]",
+            ]) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(reference);
+                expect(text, reference).eq("[＿]");
+                expect([...errors, ...infos], reference).eqls([]);
+                expect(
+                    warnings.map((w) => w.code),
+                    reference,
+                ).eqls(["doenet-w0100"]);
+                expect(warnings[0].args, reference).eqls({ reference });
+            }
+        },
+    );
 
     it("names nothing past a value's dimensions, reported the same way for every type (#2438)", async () => {
         // An extra index used to be dropped by a point, vector, matrix and
@@ -230,19 +243,38 @@ describe("An index into a value with entries @group4", async () => {
             ],
             arrays,
         );
-        // An entry that a property stands for (`x` for `x1`) arrives under
-        // the entry's name, so an index after the entry named directly
-        // selects among the array's entries, as an index after the property
-        // does, as before (#2478)
-        await expectShownSilently(
-            [
-                ["$P.x1[2]", "5"],
-                ["$P.x[2]", "5"],
-                ["$v.x1[2]", "7"],
-            ],
-            `<setup><point name="P">(4,5)</point><vector name="v">(6,7)</vector></setup>`,
-        );
     });
+
+    it(
+        "an index after an entry of an array, named or through its alias, indexes the entry's value (NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
+        async () => {
+            // An entry that a property stands for (`x` for `x1`) arrives
+            // under the entry's name. An index after either reads the
+            // entry's value, a scalar here, so it names nothing, where it
+            // selected among the array's entries before (#2478, #2518's
+            // record; superseded by NAMES-1.3 on the maintainer's decision, #2844)
+            for (const reference of [
+                "$P.x1[2]",
+                "$P.x[2]",
+                "$P.x[1]",
+                "$P.y[1]",
+                "$v.x1[2]",
+            ]) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(
+                        reference,
+                        `<setup><point name="P">(4,5)</point><vector name="v">(6,7)</vector></setup>`,
+                    );
+                expect(text, reference).eq("[＿]");
+                expect([...errors, ...infos], reference).eqls([]);
+                expect(
+                    warnings.map((w) => w.code),
+                    reference,
+                ).eqls(["doenet-w0100"]);
+            }
+        },
+    );
 
     it("writes nothing through an index past the dimensions of an entry of an array (#2478)", async () => {
         const doenetML = `<line name="line" through="(1,2) (3,4)"/>
@@ -413,59 +445,83 @@ describe("An index into a value with entries @group4", async () => {
         expect(await textOf("pP")).eq("(3, 4)");
     });
 
-    it("reports an index after a group holding one scalar once, as an index into a scalar", async () => {
-        // The group holds one component, so `$g[2]` passes to the
-        // `<math>5</math>` (NAME-2), and is reported once, as an index into a
-        // scalar. The index is not tried on several items (#2166).
-        const { text, warnings, errors, infos } = await shownAndReported(
-            "$g[2]",
-            `<group name="g"><math>5</math></group>`,
-        );
-        expect(text).eq("[＿]");
-        expect([...errors, ...infos]).eqls([]);
-        expect(warnings.map((w) => w.code)).eqls(["doenet-w0100"]);
-    });
+    it(
+        "reports an index after a group holding one scalar once, as an index into a scalar",
+        { tags: principle("LISTS-2.4") },
+        async () => {
+            // The group holds one component, so `$g[2]` passes to the
+            // `<math>5</math>` (NAMES-1.3), and is reported once, as an index into a
+            // scalar. The index is not tried on several items (#2166).
+            const { text, warnings, errors, infos } = await shownAndReported(
+                "$g[2]",
+                `<group name="g"><math>5</math></group>`,
+            );
+            expect(text).eq("[＿]");
+            expect([...errors, ...infos]).eqls([]);
+            expect(warnings.map((w) => w.code)).eqls(["doenet-w0100"]);
+        },
+    );
 
-    it("does not read the entries by a name of their own", async () => {
-        // The entries are reached only by an index, as for any property
-        // that is not public: a property the component does not have, which
-        // is a warning (#2450).
-        for (const reference of [
-            "$mt.__valueEntries",
-            "$mt.__valueEntry1",
-            "$mm.__valueEntry2_1",
-            "$mm.__valuePath_2_1_1",
-        ]) {
-            const { text, warnings, errors, infos } =
-                await shownAndReported(reference);
-            expect(text, reference).eq("[＿]");
-            expect([...errors, ...infos], reference).eqls([]);
-            expect(
-                warnings.map((w) => w.code),
-                reference,
-            ).eqls(["doenet-w0104"]);
-        }
-    });
+    it(
+        "does not read the entries by a name of their own (DIAGNOSTICS-2.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
+        async () => {
+            // The entries are reached only by an index, as for any property
+            // that is not public: a property the component does not have, which
+            // is the error at load, in its place (#2450, DIAGNOSTICS-2.7).
+            for (const reference of [
+                "$mt.__valueEntries",
+                "$mt.__valueEntry1",
+                "$mm.__valueEntry2_1",
+                "$mm.__valuePath_2_1_1",
+            ]) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(reference);
+                expect(text, reference).eq("[]");
+                expect([...warnings, ...infos], reference).eqls([]);
+                expect(
+                    errors.map((w) => w.code),
+                    reference,
+                ).eqls(["doenet-e0106"]);
+            }
+        },
+    );
 
-    it("names nothing below 1, quoting the whole reference", async () => {
-        for (const reference of [
-            "$mt[0]",
-            "$n[0]",
-            "$t[0]",
-            "$M[0]",
-            "$M[1][0]",
-        ]) {
-            const { text, warnings, errors, infos } =
-                await shownAndReported(reference);
-            expect(text, reference).eq("[＿]");
-            expect([...errors, ...infos], reference).eqls([]);
-            expect(
-                warnings.map((w) => w.code),
-                reference,
-            ).eqls(["doenet-w0104"]);
-            expect(warnings[0].args, reference).eqls({ reference });
-        }
-    });
+    it(
+        "names nothing below 1, quoting the whole reference (DIAGNOSTICS-2.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
+        async () => {
+            for (const reference of ["$mt[0]", "$n[0]", "$t[0]", "$M[0]"]) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(reference);
+                expect(text, reference).eq("[]");
+                expect([...warnings, ...infos], reference).eqls([]);
+                expect(
+                    errors.map((w) => w.code),
+                    reference,
+                ).eqls(["doenet-e0104"]);
+                expect(errors[0].args.reference, reference).eq(reference);
+            }
+            // An index into the entries of a value is followed as the document
+            // runs, so one below 1 there is the warning still (#2674 lists it as
+            // remaining).
+            const entry = await shownAndReported("$M[1][0]");
+            expect(entry.text).eq("[＿]");
+            expect([...entry.errors, ...entry.infos]).eqls([]);
+            expect(entry.warnings.map((w) => w.code)).eqls(["doenet-w0104"]);
+            expect(entry.warnings[0].args).eqls({ reference: "$M[1][0]" });
+        },
+    );
 
     it("points an index on a spreadsheet to its cells", async () => {
         for (const [reference, suggestion] of [
@@ -493,75 +549,79 @@ describe("An index into a value with entries @group4", async () => {
         }
     });
 
-    it("follows the value of an input as it changes shape", async () => {
-        const doenetML = `<mathInput name="a" prefill="(1,2)"><label>a</label></mathInput>
+    it(
+        "follows the value of an input as it changes shape",
+        { tags: principle("DIAGNOSTICS-2.2") },
+        async () => {
+            const doenetML = `<mathInput name="a" prefill="(1,2)"><label>a</label></mathInput>
 <math name="m">$a</math>
 <p name="p1">[$m[2]]</p><p name="p2">[$a[2]]</p><p name="p3">[$m[2][1]]</p>`;
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-        const a = await resolvePathToNodeIdx("a");
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const a = await resolvePathToNodeIdx("a");
 
-        async function shown() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+            async function shown() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return Promise.all(
+                    ["p1", "p2", "p3"].map(
+                        async (name) =>
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues.text,
+                    ),
+                );
+            }
+
+            /**
+             * The references reported now as indexing into a scalar. What is
+             * reported follows the value, as a reload would decide it (B33).
+             * Each is an info, as the value comes from an input (DIAGNOSTICS-2.2).
+             */
+            function reported() {
+                const { warnings, errors, infos } = getDiagnosticsByType(core);
+                expect([...errors, ...warnings]).eqls([]);
+                return infos
+                    .filter((d) => d.code === "doenet-w0100")
+                    .map((d) => [d.code, d.args?.reference]);
+            }
+
+            expect(await shown()).eqls(["[2]", "[2]", "[＿]"]);
+            // `$m[2][1]` into the scalar entry 2 of `(1,2)`
+            expect(reported()).eqls([["doenet-w0100", "$m[2][1]"]]);
+
+            // a scalar: the index names nothing
+            await updateMathInputValue({ latex: "5", componentIdx: a, core });
+            expect(await shown()).eqls(["[＿]", "[＿]", "[＿]"]);
+            expect(reported().sort()).eqls(
+                [
+                    ["doenet-w0100", "$m[2][1]"],
+                    ["doenet-w0100", "$m[2]"],
+                    ["doenet-w0100", "$a[2]"],
+                ].sort(),
             );
-            return Promise.all(
-                ["p1", "p2", "p3"].map(
-                    async (name) =>
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .stateValues.text,
-                ),
-            );
-        }
 
-        /**
-         * The references reported now as indexing into a scalar. What is
-         * reported follows the value, as a reload would decide it (B33).
-         * Each is an info, as the value comes from an input (DIAG-2).
-         */
-        function reported() {
-            const { warnings, errors, infos } = getDiagnosticsByType(core);
-            expect([...errors, ...warnings]).eqls([]);
-            return infos
-                .filter((d) => d.code === "doenet-w0100")
-                .map((d) => [d.code, d.args?.reference]);
-        }
+            // a longer tuple
+            await updateMathInputValue({
+                latex: "(3,4,5)",
+                componentIdx: a,
+                core,
+            });
+            expect(await shown()).eqls(["[4]", "[4]", "[＿]"]);
+            expect(reported()).eqls([["doenet-w0100", "$m[2][1]"]]);
 
-        expect(await shown()).eqls(["[2]", "[2]", "[＿]"]);
-        // `$m[2][1]` into the scalar entry 2 of `(1,2)`
-        expect(reported()).eqls([["doenet-w0100", "$m[2][1]"]]);
-
-        // a scalar: the index names nothing
-        await updateMathInputValue({ latex: "5", componentIdx: a, core });
-        expect(await shown()).eqls(["[＿]", "[＿]", "[＿]"]);
-        expect(reported().sort()).eqls(
-            [
-                ["doenet-w0100", "$m[2][1]"],
-                ["doenet-w0100", "$m[2]"],
-                ["doenet-w0100", "$a[2]"],
-            ].sort(),
-        );
-
-        // a longer tuple
-        await updateMathInputValue({
-            latex: "(3,4,5)",
-            componentIdx: a,
-            core,
-        });
-        expect(await shown()).eqls(["[4]", "[4]", "[＿]"]);
-        expect(reported()).eqls([["doenet-w0100", "$m[2][1]"]]);
-
-        // a matrix: rows
-        await updateMathInputValue({
-            latex: "\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}",
-            componentIdx: a,
-            core,
-        });
-        expect(await shown()).eqls(["[[[3, 4]]]", "[[[3, 4]]]", "[3]"]);
-        expect(reported()).eqls([]);
-    });
+            // a matrix: rows
+            await updateMathInputValue({
+                latex: "\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}",
+                componentIdx: a,
+                core,
+            });
+            expect(await shown()).eqls(["[[[3, 4]]]", "[[[3, 4]]]", "[3]"]);
+            expect(reported()).eqls([]);
+        },
+    );
 
     it("does not report an index into an input with nothing entered", async () => {
         await expectShownSilently(
@@ -717,7 +777,7 @@ describe("An index into an entry of a list @group4", async () => {
                 ["$r[2][1]", "2"],
                 ["$r[2][2]", "20"],
                 // (`$l.value[2]`, an index into the list's value, names
-                // nothing since D59: a list's value is not its own; below)
+                // nothing since LISTS-2.3: a list's value is not its own; below)
                 // further indices index on in the entry's value, as in a
                 // `<math>` (#2438), also after `.value`
                 ["$tl2[1].value[2][1]", "3"],
@@ -814,7 +874,7 @@ describe("An index into an entry of a list @group4", async () => {
         expect(await textOf("plm")).eq("[[1, 0], [5, 6]], 5");
 
         // and through an index into an entry's value, as through `$tl[2][1]`
-        // (was `$tl.value[2][1]`, which names nothing since D59)
+        // (was `$tl.value[2][1]`, which names nothing since LISTS-2.3)
         await updateMathInputValue({
             latex: "8",
             componentIdx: await resolvePathToNodeIdx("wvalue"),
@@ -862,43 +922,47 @@ describe("An index into an entry of a list @group4", async () => {
         }
     });
 
-    it("reports an index into an entry as on a component (#2413)", async () => {
-        for (const [reference, code] of [
-            ["$pl[2].coords[1]", "doenet-w0100"],
-            // the value of an entry with no entries, as `$n.value[1]`
-            ["$nl[1].value[1]", "doenet-w0100"],
-            ["$pl[1].xs[0]", "doenet-w0104"],
-            ["$l[1][0]", "doenet-w0104"],
-            // an index into a scalar entry, as `$m[1]` of `<math>5</math>`
-            // (#2438)
-            ["$l[2][1]", "doenet-w0100"],
-            ["$ml[2][1]", "doenet-w0100"],
-            ["$tl[1][2][1]", "doenet-w0100"],
-            // past the dimensions of a coordinate, as `$P[1][1]`
-            ["$pl[1][1][1]", "doenet-w0100"],
-            // the same after `.value`, as with the bare index
-            ["$pl[2].value[1][1]", "doenet-w0100"],
-            ["$tl2[1].value[2][0]", "doenet-w0104"],
-        ]) {
-            const { text, warnings, errors, infos } = await shownAndReported(
-                reference,
-                lists,
-            );
-            // `ml` holds a reference (`$M.value`) to a matrix written as
-            // literals, which can't change, so it is a warning too (DIAG-2)
-            expect(text, reference).eq("[＿]");
-            expect([...errors, ...infos], reference).eqls([]);
-            expect(
-                warnings.map((w) => w.code),
-                reference,
-            ).eqls([code]);
-            expect(warnings[0].args, reference).eqls({ reference });
-        }
-    });
+    it(
+        "reports an index into an entry as on a component (#2413) (NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
+        async () => {
+            for (const [reference, code] of [
+                // `$pl[2].coords[1]` was `w0100`, and is now `3`, as
+                // `$P.coords[1]` is (NAMES-1.3); an index past its entries is not
+                ["$pl[2].coords[2][1]", "doenet-w0100"],
+                // the value of an entry with no entries, as `$n.value[1]`
+                ["$nl[1].value[1]", "doenet-w0100"],
+                ["$pl[1].xs[0]", "doenet-w0104"],
+                ["$l[1][0]", "doenet-w0104"],
+                // an index into a scalar entry, as `$m[1]` of `<math>5</math>`
+                // (#2438)
+                ["$l[2][1]", "doenet-w0100"],
+                ["$ml[2][1]", "doenet-w0100"],
+                ["$tl[1][2][1]", "doenet-w0100"],
+                // past the dimensions of a coordinate, as `$P[1][1]`
+                ["$pl[1][1][1]", "doenet-w0100"],
+                // the same after `.value`, as with the bare index
+                ["$pl[2].value[1][1]", "doenet-w0100"],
+                ["$tl2[1].value[2][0]", "doenet-w0104"],
+            ]) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(reference, lists);
+                // `ml` holds a reference (`$M.value`) to a matrix written as
+                // literals, which can't change, so it is a warning too (DIAGNOSTICS-2.2)
+                expect(text, reference).eq("[＿]");
+                expect([...errors, ...infos], reference).eqls([]);
+                expect(
+                    warnings.map((w) => w.code),
+                    reference,
+                ).eqls([code]);
+                expect(warnings[0].args, reference).eqls({ reference });
+            }
+        },
+    );
 
-    it("an index into a property after the list names nothing, as the property does (D59)", async () => {
+    it("an index into a property after the list names nothing, as the property does (LISTS-2.3)", async () => {
         // `$pl.coords[1]` was `w0100`, an index into each entry's coords,
-        // and `$pl.xs[1]` the first of each entry's xs (D41). A property
+        // and `$pl.xs[1]` the first of each entry's xs (LISTS-1.3). A property
         // after a list is the list's own, so neither names anything.
         // So is the list's value (`$l.value[2]` was `$l[2]`): a list's value
         // is not a property of its own.
@@ -915,12 +979,13 @@ describe("An index into an entry of a list @group4", async () => {
                 lists,
             );
             expect(text, reference).eq("[＿]");
-            expect([...errors, ...infos], reference).eqls([]);
+            // after a list, `w0200` is an error (LISTS-2.3)
+            expect([...warnings, ...infos], reference).eqls([]);
             expect(
-                warnings.map((w) => w.code),
+                errors.map((w) => w.code),
                 reference,
             ).eqls(["doenet-w0200"]);
-            expect(warnings[0].args.suggestion, reference).eq(suggestion);
+            expect(errors[0].args.suggestion, reference).eq(suggestion);
         }
     });
 
@@ -1037,7 +1102,7 @@ describe("An index into an entry of a list @group4", async () => {
 });
 
 describe("An index into a pick that is a number or a text (#2478) @group4", async () => {
-    // A one-pick chooser stands for its pick (D72): `$s` is the number or
+    // A one-pick chooser stands for its pick (CHOICES-1.8): `$s` is the number or
     // text, and `$s[1]` is an index into it. (It was `$s[1][1]`, when `$s[1]`
     // was the pick.)
     it("names nothing, reported as an index into a scalar, for every selector and sampler", async () => {

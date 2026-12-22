@@ -134,7 +134,7 @@ export default React.memo(function Graph(props: UseDoenetRendererProps) {
         renderedChildren.splice(SVs.descriptionChildInd, 1);
     }
     // A child in error is left out of what the graph draws, and its error
-    // shown below the graph, as a container shows a child's error (DIAG-5).
+    // shown below the graph, as a container shows a child's error (DIAGNOSTICS-2.5).
     const isError = (child: React.ReactNode) =>
         React.isValidElement(child) &&
         (child.props as any)?.componentInstructions?.rendererType === "_error";

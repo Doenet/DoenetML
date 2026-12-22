@@ -276,7 +276,7 @@ export default React.memo(function orbitalDiagramInput(
 });
 
 /**
- * The input's label (CTX-11, #1279), shown above it, outside the
+ * The input's label (INHERITANCE-1.9, #1279), shown above it, outside the
  * left-to-right island: a label is prose and follows the document's
  * direction. The widget is a group named by it.
  */

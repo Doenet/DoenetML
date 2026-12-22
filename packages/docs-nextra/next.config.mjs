@@ -1,6 +1,7 @@
 import nextraConfig from "nextra";
 import {
     autoInsertAttrPropDescriptions,
+    dropDoenetExpectations,
     expandComponentListings,
     wrapDoenetExample,
     wrapDoenetEditor,
@@ -65,7 +66,12 @@ const withNextra = nextraConfig({
             },
         },
         remarkPlugins: [
-            // `expandComponentListings` runs first so `<ComponentIndex/>` and
+            // `dropDoenetExpectations` runs first: it removes each example's
+            // `yaml expect` block, which the docs-example runner reads and
+            // readers never see, while the example before it is still a code
+            // block.
+            dropDoenetExpectations,
+            // `expandComponentListings` runs next so `<ComponentIndex/>` and
             // `<ComponentTable .../>` are turned into real markdown headings
             // and tables before `autoInsertAttrPropDescriptions` walks the
             // tree looking for other MDX flow elements.

@@ -114,22 +114,29 @@ describe("Curve tag tests @group2", async () => {
         }
     }
 
-    it("spline through four points, as string with copy", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "spline through four points, as string with copy",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="-2"/>
     <graph>
     <curve name="c" through="(-1,2) (2, $mi) (2$mi, -4) (5,6)" />
     </graph>
     `,
-        });
+            });
 
-        await test_curve_through_4_points({ core, resolvePathToNodeIdx });
-    });
+            await test_curve_through_4_points({ core, resolvePathToNodeIdx });
+        },
+    );
 
-    it("spline through four points, as string with copy, label with math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "spline through four points, as string with copy, label with math",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="-2"/>
     <graph>
     <curve name="c" through="(-1,2) (2, $mi) (2$mi, -4) (5,6)" >
@@ -137,18 +144,22 @@ describe("Curve tag tests @group2", async () => {
     </curve>
     </graph>
     `,
-        });
+            });
 
-        await test_curve_through_4_points({
-            core,
-            resolvePathToNodeIdx,
-            hasLabel: true,
-        });
-    });
+            await test_curve_through_4_points({
+                core,
+                resolvePathToNodeIdx,
+                hasLabel: true,
+            });
+        },
+    );
 
-    it("spline through four points, as copied points", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "spline through four points, as copied points",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="-2"/>
     <graph>
     <point name="P1">(-1,2)</point>
@@ -158,18 +169,22 @@ describe("Curve tag tests @group2", async () => {
     <curve name="c" through="$P1 $P2 $P3 $P4" />
     </graph>
     `,
-        });
+            });
 
-        await test_curve_through_4_points({
-            core,
-            resolvePathToNodeIdx,
-            hasPoints: true,
-        });
-    });
+            await test_curve_through_4_points({
+                core,
+                resolvePathToNodeIdx,
+                hasPoints: true,
+            });
+        },
+    );
 
-    it("spline through four points, as copied points, different spline parameters", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "spline through four points, as copied points, different spline parameters",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="-2"/>
     <graph>
     <point name="P1">(-1,2)</point>
@@ -179,18 +194,19 @@ describe("Curve tag tests @group2", async () => {
     <curve name="c" splineForm="uniform" splineTension="0.4" through="$P1 $P2 $P3 $P4" />
     </graph>
     `,
-        });
+            });
 
-        await test_curve_through_4_points({
-            core,
-            resolvePathToNodeIdx,
-            hasPoints: true,
-            splineForm: "uniform",
-            splineTension: 0.4,
-        });
-    });
+            await test_curve_through_4_points({
+                core,
+                resolvePathToNodeIdx,
+                hasPoints: true,
+                splineForm: "uniform",
+                splineTension: 0.4,
+            });
+        },
+    );
 
-    it("constrain to spline", async () => {
+    it("constrain to spline", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <textInput name="form" />
@@ -1463,9 +1479,12 @@ describe("Curve tag tests @group2", async () => {
             });
         }
 
-        it("outside a graph, with more than one function and a parameter range", async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "outside a graph, with more than one function and a parameter range",
+            { tags: ["internal"] },
+            async () => {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <curve name="c"><function>x</function><function>x^2</function></curve>
     <function name="g1" extend="$c.f1" />
     <function name="g2" extend="$c.f2" />
@@ -1475,52 +1494,53 @@ describe("Curve tag tests @group2", async () => {
     <function name="h" extend="$d.f1" />
     <p name="q">$h.domain</p>
     `,
-            });
+                });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            const interval = (a: number, b: number) => [
-                ["interval", ["tuple", a, b], ["tuple", true, true]],
-            ];
+                const interval = (a: number, b: number) => [
+                    ["interval", ["tuple", a, b], ["tuple", true, true]],
+                ];
 
-            for (const name of ["g1", "g2"]) {
+                for (const name of ["g1", "g2"]) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].stateValues.domain.map((x) => x.tree),
+                    ).eqls(interval(-10, 10));
+                }
+                // each function gets its own entry of the curve, not the first
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("g1")].stateValues
+                        .fDefinitions[0].formula,
+                ).eq("x");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("g2")].stateValues
+                        .fDefinitions[0].formula,
+                ).eqls(["^", "x", 2]);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("g2")].stateValues
+                        .minima,
+                ).eqls([[0, 0]]);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                ).eq("9, (0, 0)");
+
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx(name)
+                        await resolvePathToNodeIdx("h")
                     ].stateValues.domain.map((x) => x.tree),
-                ).eqls(interval(-10, 10));
-            }
-            // each function gets its own entry of the curve, not the first
-            expect(
-                stateVariables[await resolvePathToNodeIdx("g1")].stateValues
-                    .fDefinitions[0].formula,
-            ).eq("x");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("g2")].stateValues
-                    .fDefinitions[0].formula,
-            ).eqls(["^", "x", 2]);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("g2")].stateValues
-                    .minima,
-            ).eqls([[0, 0]]);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-            ).eq("9, (0, 0)");
-
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("h")
-                ].stateValues.domain.map((x) => x.tree),
-            ).eqls(interval(-2, 5));
-            expect(
-                stateVariables[await resolvePathToNodeIdx("q")].stateValues
-                    .text,
-            ).eq("[-2, 5]");
-        });
+                ).eqls(interval(-2, 5));
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("q")].stateValues
+                        .text,
+                ).eq("[-2, 5]");
+            },
+        );
 
         // `<evaluate>` itself gave 9 on main too. This test failed there only
         // because `returnAllStateVariables` computes the function's `minima`.

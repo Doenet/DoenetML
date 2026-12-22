@@ -68,7 +68,7 @@ export default class MathComponent extends InlineComponent {
         });
     }
     static componentType = "math";
-    // A value, of its value's type (COLL-4, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
     static isValue = true;
 
     static componentDocs = {
@@ -84,7 +84,7 @@ export default class MathComponent extends InlineComponent {
     static variableForImplicitProp = "value";
     static implicitPropReturnsSameType = true;
     // An index selects the entries of the value: a tuple's entries or a
-    // matrix's rows (D27).
+    // matrix's rows (NAMES-1.3).
     static variableForIndexAsProp = VALUE_ENTRIES;
 
     static descendantCompositesMustHaveAReplacement = true;
@@ -98,7 +98,7 @@ export default class MathComponent extends InlineComponent {
      */
     static valueIsLocation = false;
 
-    // a value instead of a blank (D88, `BaseComponent.takesValueOnBlank`),
+    // a value instead of a blank (VALUES-2.5, `BaseComponent.takesValueOnBlank`),
     // on `<math>`, not the tags built on it
     static get takesValueOnBlank() {
         return this.componentType === "math";
@@ -472,9 +472,9 @@ export default class MathComponent extends InlineComponent {
         // `<sequence/>`), and if so how many items it has, read from the
         // children as the child dependency presents them (one child per
         // entry of the list, or one blank child marked `emptyList` for a
-        // list with none), not from their values (D79). A list of
+        // list with none), not from their values (NAMES-1.7). A list of
         // coordinates (`coordinateChildren` in `AuthoredValueList`) takes
-        // the items of such a coordinate as coordinates (D82): `($l, 7)` is
+        // the items of such a coordinate as coordinates (LISTS-2.9): `($l, 7)` is
         // the point `(1, 2, 7)` for `l` of `1 2`. `null` for any other math.
         // (Only for a class with the children it reads: not, for instance,
         // a `<matrix>`.)
@@ -530,7 +530,7 @@ export default class MathComponent extends InlineComponent {
                 },
             };
             // A math that is one list (`listContent`) written as a whole, a
-            // list of values of another count included (D85): the list
+            // list of values of another count included (ACTIONS-1.4): the list
             // decides (`wholeListWrite`): any count when its entries are its
             // own, the same count when they come from elsewhere, none for a
             // fixed list or one that takes no whole write. Only written to,
@@ -680,7 +680,7 @@ export default class MathComponent extends InlineComponent {
                     variableName: "parseScientificNotation",
                 },
                 // a copy, linked or not (`copy="$m"`), shows its source's
-                // content, which the source reports (DIAG-4)
+                // content, which the source reports (DIAGNOSTICS-2.4)
                 shadowSource: {
                     dependencyType: "shadowSource",
                 },
@@ -789,14 +789,14 @@ export default class MathComponent extends InlineComponent {
             set: convertValueToMathExpression,
             hasEssential: true,
             defaultValue: me.fromAst("\uff3f"), // long underscore
-            // A missing child holding `NaN` takes part as a blank (D37, D40,
+            // A missing child holding `NaN` takes part as a blank (VALUES-2.3,
             // #2516): `<math><number>$nothing</number></math>` and
             // `<math><math extend="$n"/></math>` of a missing `n` are `＿`,
             // not the `NaN` the missing number holds. One holding a value
             // keeps it: an input bound to nothing holds what was typed.
             //
             // A list with no entries, which stands here as one blank child
-            // (`emptyList`), gives no items (D82): its value is the empty
+            // (`emptyList`), gives no items (LISTS-2.9): its value is the empty
             // list, which `mathValueFromCodes` takes out of the brackets
             // around it, so `{$l}` is `{}` and `($l, 7)` is `7`.
             definition(args) {
@@ -836,12 +836,12 @@ export default class MathComponent extends InlineComponent {
         };
 
         // Whether its content is only missing children (`<math>$nothing</math>`).
-        // It is not missing then, since a blank takes part in a math (D37),
+        // It is not missing then, since a blank takes part in a math (VALUES-2.3),
         // but a component made from it is: a `<function>` or a `<number>`
-        // whose children a sugar wrapped in a math (D40).
+        // whose children a sugar wrapped in a math (VALUES-2.3).
         stateVariableDefinitions.contentMissing = contentMissingDefinition();
         // Whether it holds only references that name nothing, which makes a
-        // shape whose point it gives missing (`center="$nothing"`, D40).
+        // shape whose point it gives missing (`center="$nothing"`, VALUES-2.3).
         stateVariableDefinitions.contentNamesNothing =
             contentNamesNothingDefinition();
 
@@ -918,7 +918,7 @@ export default class MathComponent extends InlineComponent {
         };
 
         if (this.takesValueOnBlank) {
-            // a value instead of a blank, when `valueOnBlank` is given (D88),
+            // a value instead of a blank, when `valueOnBlank` is given (VALUES-2.5),
             // and so content that is only missing children makes nothing
             // made from it missing
             stateVariableDefinitions.value = withValueOnBlank(
@@ -1499,7 +1499,7 @@ function calculateExpressionWithCodes({ dependencyValues, changes }) {
  * The diagnostics of the content as written: an info at each list with no
  * items that brackets alone hold (`emptyListsInBracketsDiagnostics`), and a
  * warning for an interval written with more than two endpoints, which is a
- * blank (`[1, 2, 7)`, and `[$l, 7)` of a list of two; VAL-5), which a copy
+ * blank (`[1, 2, 7)`, and `[$l, 7)` of a list of two; VALUES-1.2), which a copy
  * leaves to its source.
  */
 function writtenContentDiagnostics(dependencyValues) {
@@ -1532,7 +1532,7 @@ function writtenContentDiagnostics(dependencyValues) {
  * An info at each list with no items that is all a pair of round, square or
  * angle brackets holds, alone or with other empty lists: `($l)`, `[$l]`,
  * `⟨$l⟩`, `($l, $m)`. A list in brackets is its items written there, and
- * there is no empty tuple, array or vector, so they are a blank (D82,
+ * there is no empty tuple, array or vector, so they are a blank (LISTS-2.9,
  * #2711). Brackets around one value only group it, as the parser reads
  * them, so `(($l), 7)` is `($l, 7)`, which is `7`, and has no info, while
  * `(($l))` is `($l)`. Braces make a set, which is empty (`{$l}`); in LaTeX
@@ -1752,7 +1752,7 @@ async function invertMath({
     // (`withoutEmptyLists`), so the value shown can have another shape than
     // `expressionWithCodes`: `($l, x)` of an empty `l` is `x`. Put a blank
     // back where each one stood, so the value shown can be typed over, as
-    // before (INT-1). The empty lists take nothing; the indices of the
+    // before (INTERACTION-1.1). The empty lists take nothing; the indices of the
     // vector components not affected are of the shape shown, so are not used.
     const emptyListInds = mathChildren.flatMap((child, ind) =>
         child.emptyList ? [ind] : [],
@@ -1816,7 +1816,7 @@ async function invertMath({
     let instructions = [];
 
     // Two children reading one value, as `($x, $x+1)` does, each write it:
-    // the first child's write lands last and wins (D65 decision 2).
+    // the first child's write lands last and wins (INTERACTION-2.4).
     // `childValues` is absent when the math has no math children.
     for (const childInd of arrayKeysInFirstWriteOrder(
         inverse.childValues ?? {},

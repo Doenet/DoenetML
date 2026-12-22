@@ -886,7 +886,7 @@ describe("Spreadsheet Tag Tests", { tags: ["@group5"] }, function () {
         cy.get("#a").should("have.text", "a"); // to wait for page to load
 
         // A cell the spreadsheet doesn't have is missing, and so is the
-        // text of it, shown as a blank (D37, #2487).
+        // text of it, shown as a blank (VALUES-1.2, #2487).
 
         let row = ["1", "2", "3"];
         let column = ["2", "5", "7"];
@@ -2050,14 +2050,14 @@ describe("Spreadsheet Tag Tests", { tags: ["@group5"] }, function () {
                     doenetML: `
     <text name="a">a</text>
     <spreadsheet name="viaCol" columnHeaders="false" rowHeaders="false" width="400px" minNumColumns="2">
-      <col width="35%" />
-      <col width="65%" />
+      <column width="35%" />
+      <column width="65%" />
       <row><cell fixed>Candidates:</cell></row>
       <row><cell fixed>Outcome:</cell></row>
     </spreadsheet>
     <spreadsheet name="wrapping" columnHeaders="false" rowHeaders="false" width="400px" minNumColumns="2">
-      <col width="30%" />
-      <col width="70%" />
+      <column width="30%" />
+      <column width="70%" />
       <row><cell fixed>Voting Method, a label long enough to wrap:</cell></row>
       <row><cell fixed>Outcome:</cell></row>
     </spreadsheet>

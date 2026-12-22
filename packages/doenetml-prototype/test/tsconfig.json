@@ -1,5 +1,14 @@
 {
     "extends": "../../../tsconfig.test.json",
+    // Not a composite project: the tests load documents through the core
+    // API (`cellsDocument.ts`), whose source imports the cells bridge and
+    // its helpers from other packages, as `doenetml-core`'s own project
+    // does.
+    "compilerOptions": {
+        "composite": false,
+        "incremental": false,
+        "noEmit": true
+    },
     "include": [
         "**/*.test.*ts",
         "../src/**/*.ts",

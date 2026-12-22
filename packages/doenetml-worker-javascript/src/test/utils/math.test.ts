@@ -18,15 +18,19 @@ describe("UNSPECIFIED_COMPONENT", () => {
      * with the character itself, so that this file states the invariant
      * *visibly* — a test for an invisible character must not be invisible too.
      */
-    it("keeps its invisible private-use-area prefix", () => {
-        // The code point first, because it is the assertion whose *failure* is
-        // readable: dropping the prefix reports `expected 117 to be 57344`,
-        // where the string comparison below can only report that
-        // `'unspecifiedComponent'` is not `'unspecifiedComponent'`.
-        expect(UNSPECIFIED_COMPONENT.codePointAt(0)).toBe(0xe000);
-        expect(UNSPECIFIED_COMPONENT).toBe("\uE000unspecifiedComponent");
-        // …and so is not the bare name an author could type into a `<math>`
-        // with `splitSymbols="false"`.
-        expect(UNSPECIFIED_COMPONENT).not.toBe("unspecifiedComponent");
-    });
+    it(
+        "keeps its invisible private-use-area prefix",
+        { tags: ["internal"] },
+        () => {
+            // The code point first, because it is the assertion whose *failure* is
+            // readable: dropping the prefix reports `expected 117 to be 57344`,
+            // where the string comparison below can only report that
+            // `'unspecifiedComponent'` is not `'unspecifiedComponent'`.
+            expect(UNSPECIFIED_COMPONENT.codePointAt(0)).toBe(0xe000);
+            expect(UNSPECIFIED_COMPONENT).toBe("\uE000unspecifiedComponent");
+            // …and so is not the bare name an author could type into a `<math>`
+            // with `splitSymbols="false"`.
+            expect(UNSPECIFIED_COMPONENT).not.toBe("unspecifiedComponent");
+        },
+    );
 });

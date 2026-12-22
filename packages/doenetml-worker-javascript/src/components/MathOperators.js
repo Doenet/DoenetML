@@ -871,7 +871,7 @@ export class StandardDeviation extends Variance {
 export class Count extends MathBaseOperator {
     static componentType = "count";
 
-    // a missing operand is counted, as it is an operand (VAL-5)
+    // a missing operand is counted, as it is an operand (VALUES-1.2)
     static countsMissingOperands = true;
 
     static componentDocs = {
@@ -1303,7 +1303,7 @@ export class ExtractMath extends MathBaseOperatorOneInput {
                 },
                 // whether the type and operand number are written in the
                 // DoenetML, so a missing operand number is a warning, or come
-                // from values that can change, so it is an info (DIAG-2)
+                // from values that can change, so it is an info (DIAGNOSTICS-2.2)
                 operandDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["type", "operandNumber"],

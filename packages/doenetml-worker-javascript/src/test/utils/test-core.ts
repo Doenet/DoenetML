@@ -29,6 +29,7 @@ import type { DoenetMLFlags } from "../../../../doenetml/src/flags";
 import util from "util";
 import { createTestCoreRust } from "./test-core-rust";
 import { registerTestCore } from "./errorsAfterLoad";
+import { traceCore, traceResolver } from "./trace-internal-reads";
 import type { ErrorsAfterLoad } from "../../core/DiagnosticsManager";
 
 const origLog = console.log;
@@ -60,7 +61,7 @@ type CreateTestCoreOptions = {
     externalDoenetMLs?: Record<string, string>;
     initialState?: string;
     /**
-     * What happens to an error reported after load (DIAG-7). `"assert"`,
+     * What happens to an error reported after load (DIAGNOSTICS-1.1). `"assert"`,
      * the default in tests, fails the test unless it takes the errors
      * (`takeErrorsReportedAfterLoad`); `"warn"` is what production does.
      */
@@ -77,7 +78,7 @@ type CreateTestCoreOptions = {
     updateRenderersCallback?: (args: any) => void;
     /**
      * How the host saves and puts back the resolver, for a load that stops
-     * on a circular dependency to be rebuilt (D57): `"saved"`, the default,
+     * on a circular dependency to be rebuilt (DIAGNOSTICS-2.5): `"saved"`, the default,
      * as the worker does; `"none"`, a host that gives no way to (the backstop
      * is then off); `"restoreFails"`, a host whose `restoreResolver` finds
      * nothing saved. Ignored by the Rust-core stand-in.
@@ -233,7 +234,7 @@ async function createTestCoreJavascript({
         rustCore.delete_nodes_from_resolver(node_list);
     }
     // so that a load stopping on a circular dependency is rebuilt from
-    // the resolver as it was before (D57)
+    // the resolver as it was before (DIAGNOSTICS-2.5)
     function saveResolver() {
         rustCore.save_resolver();
     }
@@ -372,8 +373,10 @@ async function createTestCoreJavascript({
     }
 
     return {
-        core,
-        rustCore,
+        // Records the test's reads of private state when
+        // `DOENET_TRACE_INTERNAL` is set; the core itself otherwise.
+        core: traceCore(core),
+        rustCore: traceResolver(rustCore),
         resolvePathToNodeIdx,
         scoreState,
         pendingReports,

@@ -6,10 +6,10 @@
  * The guards that turn a composite's failure into an `_error` replacement
  * rethrow it rather than carry on with a cycle in the graph. Raised while the
  * document loads, it reaches the worker, which builds the document again
- * with one node on the cycle made `doenet-e0005` (D57,
+ * with one node on the cycle made `doenet-e0005` (DIAGNOSTICS-2.5,
  * `PublicDoenetMLCore.rebuildAroundLoadCycle`); if it is raised again, the
- * document is built again with one more node blamed, up to five times (D61
- * decision 2); past that, or when no more can be blamed, the document
+ * document is built again with one more node blamed, up to five times (DIAGNOSTICS-2.5);
+ * past that, or when no more can be blamed, the document
  * stops. Raised by an update after load, the request queue stops the
  * document (`ProcessQueue.executeProcesses`).
  */
@@ -17,7 +17,7 @@ export class CircularDependencyError extends Error {
     /**
      * The components on the cycle, as far as the check that found it knows
      * them, so that a cycle found while the document loads can be blamed on
-     * one the author wrote (D57, `blameLoadCycle`).
+     * one the author wrote (DIAGNOSTICS-2.5, `blameLoadCycle`).
      */
     componentIndices: number[];
     /**

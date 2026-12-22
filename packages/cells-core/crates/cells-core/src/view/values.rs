@@ -1,0 +1,426 @@
+//! A value as the viewer is sent it where math notation refers to it: its
+//! LaTeX, rounded and written by its number-display settings (ADR 0071),
+//! as the bridge writes it (`contracts.ts`: `valueLatex`, `mathLatex`,
+//! `mdLatex`); and numbers written as JavaScript writes them, which is
+//! what the bridge sent.
+
+use crate::document::{CellIdx, CompIdx, Document};
+use crate::program::ValueType;
+use crate::sym::Display;
+
+use super::kinds::{LIST_LIKE, is};
+use super::read::{BLANK, Reader, children_of_type, is_tag, prop_cell, string};
+use crate::document::Child;
+
+/// The key a prop's infinite number is sent under: JSON has no
+/// `Infinity`, so the view sends `{"$nonFinite": "-Infinity"}`, and the
+/// core API's document reads it back as the number when it parses the
+/// flat DAST (`parseView`, `doenetml-worker/src/cells/viewJson.ts`).
+pub(crate) const NON_FINITE: &str = "$nonFinite";
+
+/// A number as a prop sends it: as itself, or, infinite, tagged
+/// (`NON_FINITE`). NaN is `null`, as JSON writes it.
+pub(crate) fn num(v: f64) -> serde_json::Value {
+    if v.is_infinite() {
+        let text = if v > 0.0 { "Infinity" } else { "-Infinity" };
+        return serde_json::json!({ NON_FINITE: text });
+    }
+    serde_json::json!(v)
+}
+
+/// A number as JavaScript's `String` writes it: the shortest digits that
+/// read back as it, positional from 1e-6 up to 1e21, else with an
+/// exponent (`1e+21`, `1.5e-7`).
+pub(crate) fn js_number(v: f64) -> String {
+    if v.is_nan() {
+        return "NaN".into();
+    }
+    if v.is_infinite() {
+        return if v > 0.0 { "Infinity" } else { "-Infinity" }.into();
+    }
+    if v == 0.0 {
+        return "0".into();
+    }
+    let sign = if v < 0.0 { "-" } else { "" };
+    // Rust's `{:e}` gives the shortest round-trip digits: `d.ddde±x`.
+    let sci = format!("{:e}", v.abs());
+    let (mantissa, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
+    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+    let k = digits.len() as i64;
+    let n = exp.parse::<i64>().unwrap_or(0) + 1;
+    let body = if k <= n && n <= 21 {
+        format!("{digits}{}", "0".repeat((n - k) as usize))
+    } else if 0 < n && n <= 21 {
+        let (int, frac) = digits.split_at(n as usize);
+        format!("{int}.{frac}")
+    } else if -6 < n && n <= 0 {
+        format!("0.{}{digits}", "0".repeat((-n) as usize))
+    } else {
+        let (first, rest) = digits.split_at(1);
+        let e = n - 1;
+        let e_sign = if e >= 0 { "+" } else { "-" };
+        if rest.is_empty() {
+            format!("{first}e{e_sign}{}", e.abs())
+        } else {
+            format!("{first}.{rest}e{e_sign}{}", e.abs())
+        }
+    };
+    format!("{sign}{body}")
+}
+
+/// A number as LaTeX where it is not math: `\infty`, `\mathrm{NaN}`, or
+/// as JavaScript writes it (the bridge's `numberLatex`).
+pub(crate) fn number_latex(v: f64) -> String {
+    if v.is_nan() {
+        "\\mathrm{NaN}".into()
+    } else if v == f64::INFINITY {
+        "\\infty".into()
+    } else if v == f64::NEG_INFINITY {
+        "-\\infty".into()
+    } else {
+        js_number(v)
+    }
+}
+
+/// How a number shows as text, as the bridge's `formatNumber` with no
+/// `displayDecimals`: an integer as itself, else ten significant digits.
+pub(crate) fn format_number(v: f64) -> String {
+    if v.is_nan() {
+        return "NaN".into();
+    }
+    if v.fract() == 0.0 || v.is_infinite() {
+        return js_number(v);
+    }
+    let rounded: f64 = format!("{v:.9e}").parse().unwrap_or(v);
+    js_number(rounded)
+}
+
+/// How a number shows as text, as the bridge's `formatNumber`: with
+/// `decimals` digits after the point when the author gave a whole number
+/// of them (`toFixed`), else as [`format_number`].
+pub(crate) fn format_number_decimals(v: f64, decimals: Option<String>) -> String {
+    if v.is_nan() {
+        return "NaN".into();
+    }
+    if let Some(d) = decimals {
+        // `Number(d)`: the blank is 0.
+        let t = d.trim();
+        let d: f64 = if t.is_empty() {
+            0.0
+        } else {
+            t.parse().unwrap_or(f64::NAN)
+        };
+        if d.fract() == 0.0 && (0.0..=100.0).contains(&d) {
+            // `toFixed` writes as `String` does from 1e21 on.
+            if v.abs() >= 1e21 || v.is_infinite() {
+                return js_number(v);
+            }
+            return to_fixed(v, d as usize);
+        }
+    }
+    format_number(v)
+}
+
+/// `v.toFixed(d)` for a finite `v` below 1e21: `d` digits after the
+/// point, a tie rounded away from zero (Rust's own formatting rounds it to
+/// even: `2.5` is "2" to Rust, "3" to JavaScript). `(-0.001).toFixed(2)`
+/// is "-0.00", but `(-0).toFixed(2)` is "0.00".
+fn to_fixed(v: f64, d: usize) -> String {
+    let sign = if v < 0.0 { "-" } else { "" };
+    // Exact digits well past the `d`th: a value that is no tie differs
+    // from one by an ulp, which shows within them.
+    let long = format!("{:.*}", d + 25, v.abs());
+    let cut = long.len() - 25;
+    let rest = &long[cut..];
+    let tie = rest.starts_with('5') && rest[1..].bytes().all(|b| b == b'0');
+    if !tie {
+        return format!("{sign}{:.*}", d, v.abs());
+    }
+    // Round the kept digits up by one in the last place.
+    let mut digits: Vec<u8> = long[..cut].trim_end_matches('.').bytes().collect();
+    let mut i = digits.len();
+    loop {
+        if i == 0 {
+            digits.insert(0, b'1');
+            break;
+        }
+        i -= 1;
+        match digits[i] {
+            b'.' => continue,
+            b'9' => digits[i] = b'0',
+            b => {
+                digits[i] = b + 1;
+                break;
+            }
+        }
+    }
+    format!("{sign}{}", String::from_utf8(digits).unwrap_or_default())
+}
+
+/// A number's digits grouped by commas (`1,234,567.5`), as an
+/// `<intComma>` writes them.
+pub(crate) fn group_digits(number: &str) -> String {
+    let (sign, rest) = match number.strip_prefix('-') {
+        Some(r) => ("-", r),
+        None => ("", number),
+    };
+    let int_len = rest.chars().take_while(char::is_ascii_digit).count();
+    if int_len == 0 {
+        return number.to_string();
+    }
+    let (int, tail) = rest.split_at(int_len);
+    let mut grouped = String::new();
+    for (i, ch) in int.chars().enumerate() {
+        if i > 0 && (int_len - i) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(ch);
+    }
+    format!("{sign}{grouped}{tail}")
+}
+
+/// The types whose value is a number, written by their number-display
+/// settings (the bridge's `NUMBER_TYPES`).
+const NUMBER_TYPES: &[&str] = &[
+    "number",
+    "clampNumber",
+    "evaluate",
+    "numberInput",
+    "slider",
+    "abs",
+    "sign",
+    "floor",
+    "ceil",
+    "round",
+    "setSmallToZero",
+    "wrapNumberPeriodic",
+    "sum",
+    "product",
+    "mean",
+    "median",
+    "variance",
+    "standardDeviation",
+    "count",
+    "min",
+    "max",
+    "mod",
+    "gcd",
+    "lcm",
+    "extractMath",
+    "integer",
+    "argMin",
+    "argMax",
+    "indexOf",
+    "searchSorted",
+    "substitute",
+    "convertSetToList",
+];
+
+impl Reader<'_> {
+    /// The number-display settings of `c` (ADR 0071, ADR 0107), the cells
+    /// the core read for them recorded.
+    pub(crate) fn display(&mut self, c: CompIdx) -> Display {
+        let (d, reads) = self.doc.display_settings(c);
+        for cell in reads {
+            self.cell(cell);
+        }
+        d
+    }
+
+    /// LaTeX of a math component's value, as the bridge's `mathLatex`: the
+    /// expression its math cell holds, else its number, rounded and
+    /// written by its number-display settings.
+    pub(crate) fn math_latex(&mut self, c: CompIdx) -> String {
+        let display = self.display(c);
+        let missing = self.missing(c, "value");
+        let value = self.num(c, "value");
+        let expr = prop_cell(self.doc, c, "expr");
+        if let Some(cell) = expr
+            && !self.cell(cell).is_nan()
+        {
+            return self.doc.display_latex(cell, &display);
+        }
+        if missing || (value.is_nan() && expr.is_some()) {
+            return BLANK.into();
+        }
+        if value.is_finite() {
+            display.number_latex(value)
+        } else {
+            number_latex(value)
+        }
+    }
+
+    /// LaTeX of what a cell holds: text in `\text{}`, an expression, or a
+    /// number (the bridge's `heldLatex`).
+    pub(crate) fn held_latex(&mut self, cell: CellIdx) -> String {
+        let v = self.cell(cell);
+        match self.doc.value_types.get(cell.index()) {
+            Some(ValueType::Text) => {
+                if self.missing_cell(cell) {
+                    BLANK.into()
+                } else {
+                    let s = if v.is_nan() {
+                        String::new()
+                    } else {
+                        string(self.doc, v)
+                    };
+                    format!("\\text{{{s}}}")
+                }
+            }
+            Some(ValueType::Math) => {
+                if v.is_nan() {
+                    BLANK.into()
+                } else {
+                    self.doc.math_latex(cell)
+                }
+            }
+            _ => number_latex(v),
+        }
+    }
+
+    /// LaTeX of component `c`'s value, where math notation refers to it
+    /// (the bridge's `valueLatex`).
+    pub(crate) fn value_latex(&mut self, c: CompIdx) -> String {
+        let doc = self.doc;
+        let tag = doc.component_type(c).tag();
+        if matches!(
+            tag,
+            "math" | "coords" | "mathInput" | "interval" | "subsetOfReals"
+        ) {
+            return self.math_latex(c);
+        }
+        if NUMBER_TYPES.contains(&tag) {
+            let display = self.display(c);
+            if let Some(cell) = prop_cell(doc, c, "expr")
+                && !self.cell(cell).is_nan()
+            {
+                return doc.display_latex(cell, &display);
+            }
+            if self.missing(c, "value") {
+                return BLANK.into();
+            }
+            let value = self.num(c, "value");
+            return if value.is_finite() {
+                display.number_latex(value)
+            } else {
+                number_latex(value)
+            };
+        }
+        if tag == "intComma" {
+            return group_digits(&self.num_text(c, "value"));
+        }
+        if matches!(tag, "function" | "piecewiseFunction") {
+            let Some(cell) = prop_cell(doc, c, "expr") else {
+                return BLANK.into();
+            };
+            if self.cell(cell).is_nan() {
+                return BLANK.into();
+            }
+            let display = self.display(c);
+            return doc.display_latex(cell, &display);
+        }
+        if matches!(tag, "pluralize" | "text" | "textInput") {
+            return format!("\\text{{{}}}", self.text(c, "value"));
+        }
+        let is_list = match doc.attr_through(c, "asList") {
+            Some(a) => !a.trim().eq_ignore_ascii_case("false"),
+            None => is(doc.component_type(c), LIST_LIKE),
+        };
+        self.children_latex(c, if is_list { ", " } else { " " })
+    }
+
+    /// The LaTeX of `c`'s children, each trimmed, the empty left out,
+    /// joined by `separator` (the bridge's `childrenLatex`).
+    pub(crate) fn children_latex(&mut self, c: CompIdx, separator: &str) -> String {
+        let doc = self.doc;
+        let pieces: Vec<String> = doc
+            .children(c)
+            .map(|child| match child {
+                Child::Text(t) => t.trim().to_string(),
+                Child::Component(k) => self.value_latex(k).trim().to_string(),
+            })
+            .filter(|p| !p.is_empty())
+            .collect();
+        pieces.join(separator)
+    }
+
+    /// LaTeX of an `<m>`, `<md>` and the like: its rows, each tagged or
+    /// not, or its children (the bridge's `mdLatex`).
+    pub(crate) fn md_latex(&mut self, c: CompIdx) -> String {
+        let rows = children_of_type(self.doc, c, "mrow");
+        if rows.is_empty() {
+            return self.children_latex(c, " ");
+        }
+        let parts: Vec<String> = rows
+            .into_iter()
+            .map(|row| {
+                let tag = if self.num(row, "numbered") == 1.0 {
+                    format!("\\tag{{{}}}", self.text(row, "equationTag"))
+                } else {
+                    "\\notag ".into()
+                };
+                format!("{tag}{}", self.children_latex(row, " "))
+            })
+            .collect();
+        parts.join("\\\\")
+    }
+
+    /// A number prop as text, as the bridge's `numText` with no
+    /// `displayDecimals`; the blank when it is missing.
+    pub(crate) fn num_text(&mut self, c: CompIdx, name: &str) -> String {
+        match prop_cell(self.doc, c, name) {
+            None => format_number(f64::NAN),
+            Some(cell) => {
+                if self.missing_cell(cell) {
+                    BLANK.into()
+                } else {
+                    format_number(self.cell(cell))
+                }
+            }
+        }
+    }
+}
+
+/// Whether `c` is a math-display type whose LaTeX is its rows' (`<m>`).
+pub(crate) fn is_display_math(doc: &Document, c: CompIdx) -> bool {
+    ["m", "me", "md", "men", "mdn"]
+        .iter()
+        .any(|t| is_tag(doc, c, t))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_are_written_as_javascript_writes_them() {
+        for (v, s) in [
+            (1.0, "1"),
+            (-2.5, "-2.5"),
+            (0.1 + 0.2, "0.30000000000000004"),
+            (1e21, "1e+21"),
+            (123_456_789_012_345_680_000.0, "123456789012345680000"),
+            (1e-6, "0.000001"),
+            (1.5e-7, "1.5e-7"),
+            (-0.0, "0"),
+            (f64::NAN, "NaN"),
+        ] {
+            assert_eq!(js_number(v), s, "{v}");
+        }
+        assert_eq!(format_number(2.0 / 3.0), "0.6666666667");
+        assert_eq!(group_digits("-1234567.25"), "-1,234,567.25");
+        assert_eq!(group_digits("123"), "123");
+        let fixed = |v, d: &str| format_number_decimals(v, Some(d.to_string()));
+        assert_eq!(fixed(7.0, "1"), "7.0");
+        assert_eq!(fixed(2.0 / 3.0, "3"), "0.667");
+        assert_eq!(fixed(-0.0, "2"), "0.00");
+        assert_eq!(fixed(1e21, "2"), "1e+21");
+        assert_eq!(fixed(2.5, ""), "3");
+        assert_eq!(fixed(-2.5, "0"), "-3");
+        assert_eq!(fixed(9.95, "1"), "9.9", "9.95 is a little below the tie");
+        assert_eq!(fixed(0.125, "2"), "0.13");
+        assert_eq!(fixed(99.5, "0"), "100");
+        assert_eq!(fixed(-0.001, "2"), "-0.00");
+        assert_eq!(fixed(2.0 / 3.0, "x"), "0.6666666667");
+    }
+}

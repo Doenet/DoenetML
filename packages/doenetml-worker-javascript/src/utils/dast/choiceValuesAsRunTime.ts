@@ -205,9 +205,7 @@ function numberValue(
             if (strings.length === 0) {
                 return NaN;
             }
-            return asNumber(
-                numberFromString(strings[0], { componentInfoObjects } as any),
-            );
+            return asNumber(numberFromString(strings[0]));
         }
         const child = children[0];
         return asNumber(

@@ -102,7 +102,7 @@ export default class CountingBaseListOperator extends ValueListComponent {
                 },
                 // Whether what each diagnostic can come from is written in
                 // the DoenetML, which makes it a warning rather than an info
-                // (DIAG-2)
+                // (DIAGNOSTICS-2.2)
                 valuesDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     childGroups: ["anything"],

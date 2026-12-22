@@ -1,0 +1,326 @@
+//! The unread-attribute check, run when linking. An attribute nothing read
+//! is an error at its tag, and the tag is made without it (DIAGNOSTICS-2.8,
+//! DIAGNOSTICS-1.2): nothing read it, so the element planned is that tag. A layout
+//! attribute written with a reference is refused, and its element boxed
+//! in place, like any failure.
+
+use super::Linking;
+use crate::compile::*;
+
+/// Linking, unread attributes: an error for each attribute nothing read
+/// (ADR 0021, as amended by DIAGNOSTICS-2.8).
+impl Linking<'_, '_> {
+    /// The errors of every attribute, outside every box, nothing read
+    /// while planning, returned for the document's list: each element is
+    /// made without it. An element with a layout attribute written with a
+    /// reference is boxed in place; a node the check names with no element
+    /// made for it is boxed by compiling again. The root component cannot
+    /// be boxed, since every other one is inside it: there the refusal is
+    /// reported and the document goes on (DIAGNOSTICS-2.5).
+    pub(super) fn box_unread_attributes(&mut self) -> Vec<Diagnostic> {
+        let mut found = Vec::new();
+        // An input written where a value is read is made as if not written,
+        // with its error (`doenet-e0100`, REFERENCES-1.11): its attributes
+        // are not read, and are not errors of their own.
+        let mut skipped = self.boxes.all();
+        skipped.extend(
+            self.ar
+                .warnings
+                .iter()
+                .filter(|d| d.code == "doenet-e0100")
+                .filter_map(|d| d.node),
+        );
+        let unread = unread_attributes(self.rd.dast, &skipped, &mut found);
+        if unread.is_empty() {
+            return found;
+        }
+        let mut at: HashMap<NodeId, (TemplateId, ElemId)> = HashMap::new();
+        for ti in 0..self.tables.len() {
+            for (ei, el) in self
+                .rd
+                .outlined(TemplateId::from_index(ti))
+                .elems
+                .iter()
+                .enumerate()
+            {
+                if el.node != NodeId::NONE && !el.cloned {
+                    at.entry(el.node)
+                        .or_insert((TemplateId::from_index(ti), ElemId::from_index(ei)));
+                }
+            }
+        }
+        for (node, error) in unread {
+            let error = match error {
+                Error::UnsupportedAttribute { tag, attr } if tag == "module" => {
+                    self.module_attribute_error(&at, node, tag, attr)
+                }
+                error => error,
+            };
+            if matches!(
+                error,
+                Error::UnsupportedAttribute { .. }
+                    | Error::UndeclaredModuleAttribute { .. }
+                    | Error::ModuleAttributeReadsItself { .. }
+            ) {
+                found.push(Diagnostic::error(Some(node), &error));
+                continue;
+            }
+            let Some(&(t, e)) = at.get(&node) else {
+                self.boxes.fail(error, Some(node));
+                continue;
+            };
+            if (t, e) == (TemplateId::new(0), ElemId::from_index(0)) {
+                found.push(Diagnostic::error(Some(node), &error));
+                continue;
+            }
+            self.boxes
+                .box_in_place(&self.rd.settled().templates, self.tables, t, e, error);
+        }
+        found
+    }
+
+    /// The error of attribute `attr`, which nothing read, on the `<module>`
+    /// at `node` (ADR 0117): an `extend` writing one its module declares
+    /// can't change it (`e0060`, REFERENCES-1.9), and boxes the extend;
+    /// one the module doesn't declare is an attribute it doesn't have
+    /// (`e0004`, DIAGNOSTICS-2.8). One it declares that nothing took (on
+    /// a container, which reads more than its content) stays unsupported.
+    fn module_attribute_error(
+        &self,
+        at: &HashMap<NodeId, (TemplateId, ElemId)>,
+        node: NodeId,
+        tag: String,
+        attr: String,
+    ) -> Error {
+        let Some(&(t, e)) = at.get(&node) else {
+            return Error::UnsupportedAttribute { tag, attr };
+        };
+        let Some(declared) = self.rd.module_declared(self.ar, t, e, &attr) else {
+            return Error::UndeclaredModuleAttribute { attr };
+        };
+        if let Some(extend) = self.rd.outlined(t).elems[e.index()].extend
+            && self.rd.is_extend_elem(t, e)
+        {
+            return Error::ExtendModuleAttribute {
+                referent: self.ar.ref_display(self.rd.dast, extend),
+                attr,
+            };
+        }
+        // One whose reference names the component it would give content
+        // to: by the attribute's own name, `e0055`, and the module keeps
+        // its default (NAMES-1.5); by a longer path, a cycle (NAMES-1.7).
+        let d = self.rd.dast;
+        let written = d.attr_peek(node, &attr);
+        let reads_itself = written.and_then(|a| self.rd.attr_reads_itself(self.ar, t, declared, a));
+        match reads_itself {
+            Some(true) => Error::ModuleAttributeReadsItself { attr },
+            // Marked at the reference it is written with (NAMES-1.7).
+            Some(false) => Error::CycleAt {
+                label: format!(
+                    "the `{attr}` attribute of this module reads the module's own `{attr}`"
+                ),
+                marks: written
+                    .map(|a| {
+                        d.attr_children(a)
+                            .iter()
+                            .copied()
+                            .filter(|&n| d.kind(n) == crate::dast::NodeKind::Macro)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                boxes: Vec::new(),
+            },
+            None => Error::UnsupportedAttribute { tag, attr },
+        }
+    }
+}
+
+/// The elements, outside every boxed element, with an attribute nothing
+/// read while the document was planned and checked, with the error for
+/// each such attribute. Presentation attributes
+/// (`PRESENTATION_ATTRS` and the type's `presentation`), the normalizer's own
+/// marks (a name starting with `_`, as `_madeBySugar` on a `<case>` it made)
+/// and anything in an element the normalizer made (a tag starting with `_`)
+/// are accepted; a
+/// layout attribute written with a reference is refused (ADR 0089).
+fn unread_attributes(
+    dast: &Dast,
+    boxed: &HashSet<NodeId>,
+    renamed: &mut Vec<Diagnostic>,
+) -> Vec<(NodeId, Error)> {
+    let presentation = |tag: &str, name: &str| {
+        let ty = ComponentType::from_tag(tag);
+        let of_type = ty.map_or(&[][..], |k| k.def().presentation);
+        let of_anchor = match ty.and_then(|k| k.anchor_props()) {
+            Some(_) => crate::components::ANCHOR_PRESENTATION_ATTRS,
+            None => &[],
+        };
+        crate::components::PRESENTATION_ATTRS
+            .iter()
+            .chain(of_type)
+            .chain(of_anchor)
+            .any(|p| crate::dast::same_attr(p, name))
+    };
+    let mut out = Vec::new();
+    let mut stack = vec![Dast::ROOT];
+    while let Some(n) = stack.pop() {
+        if boxed.contains(&n) {
+            continue;
+        }
+        if dast.kind(n) == NodeKind::Element {
+            let tag = dast.str(n);
+            // The normalizer's own elements (`_repeatSetup`) and what they
+            // hold are the sugar's, not the author's.
+            if tag.starts_with('_') {
+                continue;
+            }
+            // A layout attribute is read as written: a reference in it
+            // would do nothing (ADR 0089).
+            let layout = ComponentType::from_tag(tag).and_then(|ty| {
+                dast.attrs(n).find(|&a| {
+                    crate::components::containers::layout::literal_layout(ty, dast.attr_name(a))
+                        && dast
+                            .attr_children(a)
+                            .iter()
+                            .any(|&c| dast.kind(c) == NodeKind::Macro)
+                })
+            });
+            // An attribute outlining reads as written, before references
+            // are (a select's `type`, a choice input's `inline`): a
+            // reference in it is an error at it (ATTRIBUTES-1.2).
+            let early = ComponentType::from_tag(tag).and_then(|ty| {
+                dast.attrs(n).find(|&a| {
+                    read_as_written(ty, dast.attr_name(a))
+                        && dast
+                            .attr_children(a)
+                            .iter()
+                            .any(|&c| dast.kind(c) == NodeKind::Macro)
+                })
+            });
+            if let Some(a) = early {
+                out.push((
+                    n,
+                    Error::AttributeWrittenAsReference {
+                        attr: dast.attr_name(a).to_string(),
+                    },
+                ));
+                continue;
+            }
+            if let Some(a) = layout {
+                out.push((
+                    n,
+                    Error::Banned(format!(
+                        "a reference in `{}` on <{tag}>: a layout attribute is presentation, which the renderer reads as written",
+                        dast.attr_name(a)
+                    )),
+                ));
+                continue;
+            }
+            renamed_attributes(dast, n, tag, renamed);
+            for a in dast.attrs(n).filter(|&a| {
+                let name = dast.attr_name(a);
+                !dast.attr_read(a)
+                    && !name.starts_with('_')
+                    && !presentation(tag, name)
+                    && !old_beside_new(dast, n, name)
+            }) {
+                out.push((
+                    n,
+                    Error::UnsupportedAttribute {
+                        tag: dast.str(n).to_string(),
+                        attr: dast.attr_name(a).to_string(),
+                    },
+                ));
+            }
+            // Content that is another document's source (a code editor's,
+            // ADR 0118) is not this document's to check.
+            if ComponentType::from_tag(tag).is_some_and(|ty| ty.def().flags.source_content) {
+                continue;
+            }
+        }
+        // Source shown as text is never made: nothing reads its
+        // attributes (ADR 0119).
+        if dast.kind(n) == NodeKind::Element
+            && ComponentType::from_tag(dast.str(n)).is_some_and(|t| t.def().flags.shows_source)
+        {
+            continue;
+        }
+        stack.extend(dast.children(n).iter().rev().copied());
+    }
+    out
+}
+
+/// Whether `name` is the old spelling of a renamed attribute that element
+/// `n` also writes by its new one: ignored, with its own warning
+/// ([`renamed_attributes`]), not unsupported.
+fn old_beside_new(dast: &Dast, n: NodeId, name: &str) -> bool {
+    crate::dast::renamed(name).is_some_and(|&(new, old)| {
+        name.eq_ignore_ascii_case(old)
+            && dast
+                .attrs(n)
+                .any(|a| dast.attr_name(a).eq_ignore_ascii_case(new))
+    })
+}
+
+/// The deprecation warnings of element `n` (`tag`) for each renamed
+/// attribute it writes by its old name ([`RENAMED_ATTRS`], LISTS-1.1),
+/// pushed to `out`: `doenet-w0108` where it is read as the new one, or
+/// `doenet-w0109` where the element also writes the new one, which wins.
+/// One no type reads is unsupported instead ([`unread_attributes`]).
+///
+/// [`RENAMED_ATTRS`]: crate::dast::RENAMED_ATTRS
+fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnostic>) {
+    for a in dast.attrs(n) {
+        let name = dast.attr_name(a);
+        let Some(&(new, old)) = crate::dast::renamed(name) else {
+            continue;
+        };
+        if !name.eq_ignore_ascii_case(old) {
+            continue;
+        }
+        let (code, message) = if old_beside_new(dast, n, name) {
+            (
+                "doenet-w0109",
+                format!(
+                    "Attribute `{old}` on `<{tag}>` is deprecated and ignored because `{new}` is also specified."
+                ),
+            )
+        } else if dast.attr_read(a)
+            || ComponentType::from_tag(tag).is_some_and(|ty| {
+                ty.def()
+                    .presentation
+                    .iter()
+                    .any(|p| crate::dast::same_attr(p, name))
+            })
+        {
+            (
+                "doenet-w0108",
+                format!("Attribute `{old}` on `<{tag}>` is deprecated; use `{new}` instead."),
+            )
+        } else {
+            continue;
+        };
+        let mut d = Diagnostic::warning(code, Some(n), message);
+        d.args = [
+            ("from", old.to_string()),
+            ("to", new.to_string()),
+            ("component", tag.to_string()),
+        ]
+        .into_iter()
+        .collect();
+        out.push(d);
+    }
+}
+
+/// Whether attribute `attr` of `component_type` is read as written while
+/// outlining, before any reference is: a `<select>`'s `type`, which decides
+/// what its options are, and a `<choiceInput>`'s `inline`, which decides
+/// how its choices are made.
+fn read_as_written(component_type: ComponentType, attr: &str) -> bool {
+    use ComponentType as C;
+    match component_type {
+        C::Select => attr.eq_ignore_ascii_case("type"),
+        C::ChoiceInput => attr.eq_ignore_ascii_case("inline"),
+        _ => false,
+    }
+}

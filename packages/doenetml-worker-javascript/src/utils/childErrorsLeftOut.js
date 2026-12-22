@@ -1,6 +1,6 @@
 // What a component that leaves out a child in error (`leavesOutChildErrors`:
 // a `<graph>`, a `<point>`) knows of the errors it left out, so that the
-// outermost `<graph>` can show them below its board (DIAG-5). A point draws
+// outermost `<graph>` can show them below its board (DIAGNOSTICS-2.5). A point draws
 // on the board, where an error box can't go, and a graph inside a graph has
 // no "below" of its own.
 

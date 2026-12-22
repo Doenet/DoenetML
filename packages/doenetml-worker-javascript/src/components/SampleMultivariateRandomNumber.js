@@ -62,10 +62,10 @@ function hasHypergeometricMoments(globalDependencyValues) {
  */
 export default class SampleMultivariateRandomNumber extends ValueListComponent {
     /**
-     * A `copyWithState` carries the draws (CPY-8), so they are made before
+     * A `copyWithState` carries the draws (COPIES-1.3), so they are made before
      * this is copied, as a copy made before they were would have none to
      * carry and would draw its own (`drawsCarried`). A `copy` draws its own
-     * (D33). A linked copy (an `extend`) shows this one's draws as they are
+     * (COPIES-1.1). A linked copy (an `extend`) shows this one's draws as they are
      * (`shadowVariable`), and nothing else serialized carries them, so they
      * are not made early for those: made before what they are drawn from is
      * all there, they would be drawn again once it is, and so after each
@@ -127,7 +127,7 @@ export default class SampleMultivariateRandomNumber extends ValueListComponent {
 
     // Writing one of these on a `copyWithState` is an error, as it would
     // change what is chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static attributesDeterminingChoices = [
         "type",
         "numInCategories",
@@ -368,7 +368,7 @@ export default class SampleMultivariateRandomNumber extends ValueListComponent {
                     },
                     // whether the parameters are written in the DoenetML, which
                     // makes a diagnostic about them a warning rather than an
-                    // info (DIAG-2)
+                    // info (DIAGNOSTICS-2.2)
                     parametersDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["type", "numInCategories", "numDraws"],

@@ -12,7 +12,15 @@ import init, {
     ContentVector,
     NodeList,
 } from "@doenet/doenetml-worker-rust";
-import { PublicDoenetMLCore as PublicDoenetMLCoreJavascript } from "@doenet/doenetml-worker-javascript";
+import {
+    PublicDoenetMLCore as PublicDoenetMLCoreJavascript,
+    flatDastFromJS,
+    collectInstructionMaps,
+    flatDastUpdateFromJS,
+    seedInstructionMaps,
+    type ComponentInstruction,
+    type UpdateInstruction,
+} from "@doenet/doenetml-worker-javascript";
 import {
     expandExternalReferences,
     lezerToDast,
@@ -20,13 +28,6 @@ import {
 } from "@doenet/parser";
 import { resolvePathImmediatelyToNodeIdx } from "@doenet/debug-hooks";
 
-import type { ComponentInstruction, UpdateInstruction } from "./flatDastFromJS";
-import { flatDastFromJS } from "./flatDastFromJS";
-import {
-    collectInstructionMaps,
-    flatDastUpdateFromJS,
-    seedInstructionMaps,
-} from "./flatDastUpdateFromJS";
 import { translateJsCoreActionName } from "./jsCoreActionNames";
 
 // The JS core posts diagnostics; silence it so test output stays readable.
@@ -189,6 +190,8 @@ async function createCapturingCore(doenetML: string) {
 
     function drainAndConvertUpdates() {
         const batches = drainBatches();
+        // As `CoreWorker` does: what the viewer held before the action.
+        const known = new Set(Object.keys(componentIdxToName).map(Number));
         collectInstructionMaps(
             batches,
             componentIdxToName,
@@ -198,6 +201,7 @@ async function createCapturingCore(doenetML: string) {
             batches,
             componentIdxToName,
             doenetIdToComponentIdx,
+            known,
         );
         return { batches, updates };
     }
@@ -247,6 +251,28 @@ describe.skipIf(!wasmAvailable)(
             // what the prototype's `processElementUpdates` reducer consumes.
             expect(updates[tiIdx]).toBeDefined();
             expect(updates[tiIdx].changedState?.immediateValue).toBe("world");
+        });
+
+        it("ships a solution's content, created on reveal, as whole new elements", async () => {
+            const { core, resolvePathToNodeIdx, drainAndConvertUpdates } =
+                await createCapturingCore(
+                    `<solution name="s"><p>the answer</p></solution>`,
+                );
+            const sIdx = await resolvePathToNodeIdx("s");
+            await core.requestAction({
+                componentIdx: sIdx,
+                actionName: "revealSolution",
+                args: {},
+            });
+            const { batches, updates } = drainAndConvertUpdates();
+            expect(updates[sIdx].changedState?.open).toBe(true);
+            const [child] = updates[sIdx].newChildren ?? [];
+            expect(child).toMatchObject({ annotation: "original" });
+            const pIdx = (child as { id: number }).id;
+            expect(updates[pIdx].newFlatDastElement).toMatchObject({
+                name: "p",
+                children: ["the answer"],
+            });
         });
 
         it("translates the prototype `move` action to the JS core's `movePoint` and updates referencing components", async () => {
@@ -463,6 +489,73 @@ describe.skipIf(!wasmAvailable)(
             expect(
                 wrapper.children.filter((c) => typeof c !== "string"),
             ).toHaveLength(3);
+        });
+
+        it("links a function's curve to the function on the initial render and on updates", async () => {
+            const {
+                core,
+                resolvePathToNodeIdx,
+                drainAndConvertUpdates,
+                flatDastRoot,
+            } = await createCapturingCore(
+                `<mathInput name="mi" prefill="x^2" />
+<graph name="g"><function name="f">$mi</function></graph>
+<solution name="s"><graph name="g2"><function name="f2">x^3</function></graph></solution>`,
+            );
+            const fIdx = await resolvePathToNodeIdx("f");
+            const gIdx = await resolvePathToNodeIdx("g");
+
+            const graph = flatDastRoot.elements[gIdx];
+            if (graph.type !== "element") {
+                throw Error("expected element");
+            }
+            const [curveRef] = graph.children as { id: number }[];
+            const curve = flatDastRoot.elements[curveRef.id];
+            if (curve.type !== "element") {
+                throw Error("expected element");
+            }
+            expect(curve.name).toBe("curve");
+            expect(curve.data.adapted_from).toBe(fIdx);
+
+            // The formula changes: the curve the viewer holds is updated, and
+            // keeps the link it was sent with.
+            const miIdx = await resolvePathToNodeIdx("mi");
+            await core.requestAction({
+                componentIdx: miIdx,
+                actionName: "updateRawValue",
+                args: { rawRendererValue: "x^4" },
+            });
+            await core.requestAction({
+                componentIdx: miIdx,
+                actionName: "updateValue",
+                args: {},
+            });
+            const { updates } = drainAndConvertUpdates();
+            expect(updates[curveRef.id]?.changedState).toBeDefined();
+            expect(updates[curveRef.id].newFlatDastElement).toBeUndefined();
+
+            // A function drawn only once an action reveals it: its curve is
+            // shipped whole, with the link.
+            const sIdx = await resolvePathToNodeIdx("s");
+            await core.requestAction({
+                componentIdx: sIdx,
+                actionName: "revealSolution",
+                args: {},
+            });
+            const revealed = drainAndConvertUpdates().updates;
+            const newElements = Object.values(revealed)
+                .map((update) => update.newFlatDastElement)
+                .filter((e) => e !== undefined);
+            const newGraph = newElements.find((e) => e.name === "graph");
+            const newCurve = newElements.find((e) => e.name === "curve");
+            expect(newGraph?.data.id).toBe(await resolvePathToNodeIdx("g2"));
+            expect(newGraph?.children).toEqual([
+                { id: newCurve?.data.id, annotation: "original" },
+            ]);
+            expect(newCurve?.data.adapted_from).toBe(
+                await resolvePathToNodeIdx("f2"),
+            );
+            expect("adapted_from" in newGraph!.data).toBe(false);
         });
     },
 );

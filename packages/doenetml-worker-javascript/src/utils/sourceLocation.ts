@@ -124,7 +124,7 @@ export function doenetMLDollarsForReference(
  *
  * The path of a function reference spans the name and its index, not the
  * arguments (`doenetMLStringForReference`), so a diagnostic quoting the
- * reference from its path would cut it short (#2434). DIAG-3 quotes a
+ * reference from its path would cut it short (#2434). DIAGNOSTICS-2.3 quotes a
  * reference whole, as written, arguments included. The arguments start right
  * after the path, or after the `)` closing a parenthesized path, and end at
  * the parenthesis that balances their first.

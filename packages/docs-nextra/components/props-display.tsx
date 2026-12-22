@@ -7,6 +7,7 @@ import {
     formatComponentSize,
     isComponentSizeValue,
     isMathDefaultValue,
+    typeLabel,
 } from "@doenet/static-assets/schema";
 import { SinceBadge } from "./since-badge";
 
@@ -732,8 +733,12 @@ function formatType(typeName?: PropAttrType, isArray?: boolean) {
     // `referenceOrText` marks an attribute (e.g. `<ref to>`) that accepts a
     // URL string in addition to a component reference; spell it out so the
     // docs don't imply a plain string is invalid.
+    // A typed list (`pointList`) is shown as what it is, `list of points`:
+    // authors write every list as `<list>`.
     const label =
-        typeName === "referenceOrText" ? "reference or text" : typeName;
+        typeName === "referenceOrText"
+            ? "reference or text"
+            : typeLabel(typeName);
     return isArray ? `[ ${label} ]` : label;
 }
 

@@ -9,7 +9,7 @@ import type React from "react";
  * `MIN_CELL_PADDING_PX`.
  *
  * A `<tabular>` is laid out with `table-layout: fixed`, so its column widths
- * follow from its own width and its `<col>` widths alone. The `<tabular>`
+ * follow from its own width and its `<column>` widths alone. The `<tabular>`
  * renderer works those widths out from the table's measured width and
  * writes them as custom properties on the `<table>` — one per column edge,
  * measured from the table's start — and a cell reads the two edges it sits
@@ -110,7 +110,7 @@ export function tabularColumnEdgeProperties({
     numColumns,
     measuredTableWidth,
 }: {
-    /** Each `<col>`'s `componentSize` width, or `null`; may be empty. */
+    /** Each column's `componentSize` width, or `null`; may be empty. */
     columnWidths: ({ size: number; isAbsolute: boolean } | null)[];
     numColumns: number;
     measuredTableWidth: number | null;

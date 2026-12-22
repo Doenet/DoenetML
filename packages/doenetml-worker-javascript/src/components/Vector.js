@@ -63,9 +63,12 @@ export default class Vector extends GraphicalComponent {
         });
     }
     static componentType = "vector";
+    // Drawn as text outside a graph, in its container's text color
+    // (INHERITANCE-1.5).
+    static drawnAsTextOutsideGraph = true;
 
     // Missing while what it holds is only references that name nothing, or
-    // a blank entry of a list (`contentNamesNothing`, D40, #2544).
+    // a blank entry of a list (`contentNamesNothing`, VALUES-2.3, #2544).
     static missingWhenContentNamesNothing = true;
     static styleOverrideCategories = ["line"];
 
@@ -125,7 +128,7 @@ export default class Vector extends GraphicalComponent {
             description: "The vector's displacement (head minus tail).",
         };
         // Set by sugar, not by authors: content that `displacement` or
-        // `xs` overrides entirely, made but not read (D49, D67,
+        // `xs` overrides entirely, made but not read (VALUES-2.6,
         // `doenet-w0202`).
         attributes._unusedContent = {
             createComponentOfType: "coords",
@@ -133,10 +136,10 @@ export default class Vector extends GraphicalComponent {
         };
         // Set by sugar, not by authors: the attribute the content was put in
         // (`displacement` or `xs`), so a message names the content as
-        // written (DIAG-3), and whether its number of coordinates is decided
+        // written (DIAGNOSTICS-2.3), and whether its number of coordinates is decided
         // only by its value (`<vector x="3">$ml[$i]</vector>`), so whether
         // `x`, `y` and `z` override it entirely is decided as it changes
-        // (D49 decision 3, `doenet-w0202`)
+        // (VALUES-2.6, `doenet-w0202`)
         attributes._contentIn = {
             createPrimitiveOfType: "string",
             createStateVariable: "contentIn",
@@ -221,9 +224,9 @@ export default class Vector extends GraphicalComponent {
         return attributes;
     }
 
-    // The attributes that give what its content gives, before it (D49,
-    // D67): on a copy, children written replace them with the source's
-    // content (`addChildrenFromComposite`, D78 decision 2), unless they are
+    // The attributes that give what its content gives, before it (VALUES-2.6):
+    // on a copy, children written replace them with the source's
+    // content (`addChildrenFromComposite`, COPIES-1.10), unless they are
     // written on the copy too.
     static attributesGivingContent = ["x", "y", "z", "xs", "displacement"];
 
@@ -245,7 +248,7 @@ export default class Vector extends GraphicalComponent {
 
             // The displacement takes `x`/`y`/`z` first, then
             // `displacement` or a written `xs`, then the content, coordinate
-            // by coordinate, as a point's coordinates do (D49, D67). A
+            // by coordinate, as a point's coordinates do (VALUES-2.6). A
             // written `displacement` or `xs` gives the vector's whole value,
             // so the content is unused, with a warning, whatever form it
             // takes, as is content that `x`, `y` and `z` override entirely.
@@ -513,10 +516,10 @@ export default class Vector extends GraphicalComponent {
         // Whether it holds only references that name nothing, as its
         // children or its `displacement` (`center="$nothing"`), which makes a shape
         // it gives a point to missing (`BaseComponent.missingWhenPointsMissing`,
-        // D40), and makes the vector itself missing
+        // VALUES-2.3), and makes the vector itself missing
         // (`BaseComponent.missingWhenContentNamesNothing`, #2544). Only
         // where it gives a coordinate `x`, `y` and `z` don't, as for a point
-        // (D49, D67).
+        // (VALUES-2.6).
         stateVariableDefinitions.contentNamesNothing =
             contentNamesNothingDefinition("displacement", {
                 coordinateAttributes: COORDINATE_ATTRIBUTES,
@@ -761,8 +764,7 @@ export default class Vector extends GraphicalComponent {
                 desiredStateVariableValues,
                 stateValues,
             }) {
-                // a value held, not shadowed, keeps its dimension (INT-1,
-                // D85 item 6)
+                // a value held, not shadowed, keeps its dimension (INTERACTION-1.6)
                 const current = await stateValues.displacementShadow;
                 const desired = coordinatesValueOf(
                     convertValueToMathExpression(
@@ -874,7 +876,7 @@ export default class Vector extends GraphicalComponent {
             }),
             definition({ dependencyValues }) {
                 // A written `displacement` or `xs` comes before the
-                // content, as a point's `coords` and `xs` do (D49, D67): the
+                // content, as a point's `coords` and `xs` do (VALUES-2.6): the
                 // content is unused then, with a warning at load (the
                 // sugar's `doenet-w0202`). `x`, `y` and `z` come before any
                 // of them, coordinate by coordinate (`displacement`); they
@@ -1075,10 +1077,9 @@ export default class Vector extends GraphicalComponent {
                         attributeName: "xs",
                         variableNames: ["numComponents"],
                     },
-                    // what the content gives is judged as its value is (D49
-                    // decision 3, `contentDiagnosticsFromValue`): an info
+                    // what the content gives is judged as its value is (VALUES-2.6, `contentDiagnosticsFromValue`): an info
                     // when it can change, a warning when the DoenetML
-                    // decides it (DIAG-2)
+                    // decides it (DIAGNOSTICS-2.2)
                     contentSizeFromValue: {
                         dependencyType: "stateVariable",
                         variableName: "contentSizeFromValue",
@@ -1187,7 +1188,7 @@ export default class Vector extends GraphicalComponent {
                         case "componentAttrs":
                             // `x`, `y` or `z` alone give at least two
                             // coordinates, the others 0, as for a point:
-                            // `<vector x="3"/>` is `(3, 0)` (D49, #2778)
+                            // `<vector x="3"/>` is `(3, 0)` (VALUES-2.6, #2778)
                             numDimDisplacement =
                                 dependencyValues.zAttr !== null ? 3 : 2;
                             break;
@@ -1214,7 +1215,7 @@ export default class Vector extends GraphicalComponent {
                         "componentAttrs"
                     ) {
                         // `x`, `y` and `z` come first, coordinate by
-                        // coordinate (D49, D67), so `z` makes it 3D, and
+                        // coordinate (VALUES-2.6), so `z` makes it 3D, and
                         // `y` 2D, as for a point
                         if (dependencyValues.zAttr !== null) {
                             numDimDisplacement = Math.max(
@@ -1451,7 +1452,7 @@ export default class Vector extends GraphicalComponent {
         // `notCoordinatesKind`), so its coordinate is blank and the vector
         // reports `doenet-i0053`: no `doenet-w0008` (this vector's) or
         // `doenet-w0006` (a ray whose `direction` it is) for the count it
-        // gives, one cause giving one diagnostic (DIAG-4, #2778)
+        // gives, one cause giving one diagnostic (DIAGNOSTICS-2.4, #2778)
         stateVariableDefinitions.coordsAreNotCoordinates = {
             returnDependencies: () => ({
                 displacementAttr: {
@@ -1509,7 +1510,7 @@ export default class Vector extends GraphicalComponent {
                 // whether the displacement, head and tail are written in the
                 // DoenetML, so dimensions that don't match are a warning, or
                 // come from values that can change, so they are an info
-                // (DIAG-2); a label is none of them
+                // (DIAGNOSTICS-2.2); a label is none of them
                 decidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: [
@@ -1555,7 +1556,7 @@ export default class Vector extends GraphicalComponent {
                 // a `head`, `tail` or `displacement` that isn't coordinates
                 // (an array, `[1,2]`) already reports `doenet-i0053`, which
                 // explains the count it gives: one cause, one diagnostic
-                // (DIAG-4, #2778)
+                // (DIAGNOSTICS-2.4, #2778)
                 headAttr: {
                     dependencyType: "attributeComponent",
                     attributeName: "head",
@@ -1571,7 +1572,7 @@ export default class Vector extends GraphicalComponent {
                     variableName: "coordsAreNotCoordinates",
                 },
                 // a copy, linked or not (`copy="$v"`), of a vector whose
-                // pieces disagree: the source reports it (DIAG-4,
+                // pieces disagree: the source reports it (DIAGNOSTICS-2.4,
                 // `copyOfMismatch`)
                 shadowSource: {
                     dependencyType: "shadowSource",
@@ -1603,7 +1604,7 @@ export default class Vector extends GraphicalComponent {
 
                 // `doenet-w0008`: two of what gives the vector its value
                 // have different numbers of coordinates. It names each as
-                // written (DIAG-3), and says what to write: with `x` alone
+                // written (DIAGNOSTICS-2.3), and says what to write: with `x` alone
                 // beside a `head` of two, `y` (#2737)
                 const mismatch = (first, firstCount, second, secondCount) => {
                     // `x`; `x` and `z`; `x`, `y` and `z`
@@ -2046,7 +2047,7 @@ export default class Vector extends GraphicalComponent {
                         "componentAttrs"
                 ) {
                     // `x`, `y` and `z` come before `displacement`, `xs` and
-                    // the content, coordinate by coordinate (D49, D67)
+                    // the content, coordinate by coordinate (VALUES-2.6)
                     for (let arrayKey of arrayKeys) {
                         let componentAttr =
                             dependencyValuesByKey[arrayKey].componentAttr;
@@ -2106,7 +2107,7 @@ export default class Vector extends GraphicalComponent {
                 }
 
                 // `x`, `y` and `z` come first, coordinate by coordinate
-                // (D49, D67), so a coordinate one gives is written to it,
+                // (VALUES-2.6), so a coordinate one gives is written to it,
                 // and the others to the source
                 let desiredDisplacement = desiredGiven;
                 if (
@@ -2116,7 +2117,7 @@ export default class Vector extends GraphicalComponent {
                 ) {
                     desiredDisplacement = {};
                     // the first coordinate lands last, and wins when two
-                    // reach one value (D65 decision 2)
+                    // reach one value (INTERACTION-2.4)
                     for (let arrayKey of arrayKeysInFirstWriteOrder(
                         desiredGiven,
                     )) {
@@ -2148,7 +2149,7 @@ export default class Vector extends GraphicalComponent {
                         // adds (`<vector z="7">$Q</vector>` of a 2D `Q`),
                         // are the vector's own, as the definition reads
                         // them, so a drag never asks `Q` for another
-                        // dimension (D85 item 6), as for a point
+                        // dimension (INTERACTION-1.6), as for a point
                         // (`Point.unconstrainedXs`)
                         const sourceValue =
                             globalDependencyValues.displacementAttr.stateValues.value
@@ -2156,7 +2157,7 @@ export default class Vector extends GraphicalComponent {
                                 .simplify();
                         // a source that isn't coordinates (an array,
                         // `<vector>$arr</vector>` of `[5,6]`) gives a blank
-                        // coordinate, which takes no write (INT-1, #2778)
+                        // coordinate, which takes no write (INTERACTION-1.1, #2778)
                         const numSourceCoords = numCoordinatesOf(sourceValue);
                         if (isNotCoordinates(sourceValue)) {
                             for (let arrayKey in desiredDisplacement) {
@@ -2216,7 +2217,7 @@ export default class Vector extends GraphicalComponent {
                         // a math adapted to this vector that isn't
                         // coordinates (`$m` of `[3,4]` in a
                         // `<vectorList>`) is blank in the list, and takes
-                        // no write (INT-1, #2778)
+                        // no write (INTERACTION-1.1, #2778)
                         const shadow =
                             globalDependencyValues.displacementShadow;
                         if (
@@ -2259,7 +2260,7 @@ export default class Vector extends GraphicalComponent {
                 }
 
                 // the first coordinate lands last, and wins when two reach
-                // one value (`<vector>($x, $x+1)</vector>`, D65 decision 2),
+                // one value (`<vector>($x, $x+1)</vector>`, INTERACTION-2.4),
                 // as a point's do
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredDisplacement,
@@ -2395,8 +2396,8 @@ export default class Vector extends GraphicalComponent {
 
         // The displacement's entries as a list, as the `xs` attribute gives
         // them and `$v.x`, `$v.y`, `$v.z` read them one at a time: a public
-        // attribute is read back by a property of the same name (D65 item
-        // 10). Like a point's `xs`, a list of maths, not a vector. Its
+        // attribute is read back by a property of the same name
+        // (PROPERTIES-2.1). Like a point's `xs`, a list of maths, not a vector. Its
         // entries have an internal prefix (no numbered names for authors:
         // entries are `$v.xs[1]`), since `x` names the displacement's
         // (`$v.x1`), and a write goes back to the displacement.
@@ -2607,7 +2608,7 @@ export default class Vector extends GraphicalComponent {
                 let updateHeadShadow = false;
 
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.head,
                 )) {
@@ -2848,7 +2849,7 @@ export default class Vector extends GraphicalComponent {
                 let updateTailShadow = false;
 
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.tail,
                 )) {
@@ -3158,8 +3159,8 @@ export default class Vector extends GraphicalComponent {
                         desiredStateVariableValues.displacementCoords,
                     ),
                 };
-                // An edit can't change the vector's dimension (INT-1, D85
-                // item 6): more or fewer coordinates snap back, rather than
+                // An edit can't change the vector's dimension (INTERACTION-1.6):
+                // more or fewer coordinates snap back, rather than
                 // keeping the first ones.
                 if (
                     !editKeepsDimension(
@@ -3171,7 +3172,7 @@ export default class Vector extends GraphicalComponent {
                     // entry of a `<vectorList>`, `$vl[1]`) is written the
                     // value as given, which the value's source judges: an
                     // entry of a vector list shows the list's dimension, but
-                    // its source keeps its own (D53 item 1), as a 2D
+                    // its source keeps its own (LISTS-2.2), as a 2D
                     // `<vector>` beside a 3D one does.
                     if (
                         (await stateValues.displacementShadow) !== null &&
@@ -3674,7 +3675,7 @@ export default class Vector extends GraphicalComponent {
 
         // A whole vector dragged writes both ends, by its tail and its head
         // or its displacement. The tail is its first point, so its writes
-        // go last and win when the two reach one value (D65 decision 2), as
+        // go last and win when the two reach one value (INTERACTION-2.4), as
         // a line segment's first endpoint's do.
         const updateInstructions = [...headInstructions, ...tailInstructions];
 

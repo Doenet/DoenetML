@@ -820,7 +820,7 @@ export function returnMathVectorMatrixStateVariableDefinitions() {
 }
 
 /**
- * The array that an index into a math-valued component reads (D27, "Values
+ * The array that an index into a math-valued component reads (NAMES-1.3, "Values
  * with entries"): the component's `variableForIndexAsProp`. It is not a
  * property an author names; it is how `$m[i]`, `$m[i][j]` and `$m.value[i]`
  * reach the entries of the value, whatever its shape at the moment:
@@ -883,7 +883,7 @@ export function isValueEntriesVariable(name: string | undefined): boolean {
 /**
  * Whether a path part written `name[index]` is an index into the value
  * (`$P.value[2]`, in any case), which reads what the bare index (`$P[2]`)
- * reads (D27): the component has a `variableForIndexAsProp`, and the part is
+ * reads (NAMES-1.3): the component has a `variableForIndexAsProp`, and the part is
  * not already resolved as a property of a list's entries (`fromListEntry`).
  * Recognized by the name the author wrote, before aliases are substituted,
  * since `value` is an alias of another property on some components (a
@@ -1051,7 +1051,7 @@ function treeOf(node: ValueNode): Tree {
 
 /**
  * What `indices` (each from 1) select in the math value `tree`, as
- * `$m[i][j]…` reads it (D27, "Values with entries"): an index selects an
+ * `$m[i][j]…` reads it (NAMES-1.3): an index selects an
  * entry while the value has one at that level -- an entry of a tuple, a row
  * of a matrix, then an entry of that row -- so a tuple of tuples is indexed
  * at both levels, and a tuple holding a matrix at three. It names nothing
@@ -1230,7 +1230,7 @@ function valueEntryShadowing() {
  * (`__valuePath_1_2_1`, which `$m[1][2][1]` reads), if it does not have it
  * yet. It holds what the
  * indices select (`selectValueEntry`), and nothing where they name nothing,
- * so a reference to it is missing (VAL-5). A write through it is a write of
+ * so a reference to it is missing (VALUES-1.2). A write through it is a write of
  * what it selects, gathered with the others of the same update in
  * {@link VALUE_PATH_WRITES}.
  *

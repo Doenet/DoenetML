@@ -1,0 +1,61 @@
+//! `<booleanInput>`: a checkbox, checked at first when `prefill` is true,
+//! or bound by `bindValueTo` to the boolean it names.
+
+use crate::spec;
+
+spec! {
+    boolean_input;
+
+    case "unchecked at first, checked by a student" {
+        doenet r#"<booleanInput name="bi"><label>b</label></booleanInput>"#;
+        expect { "bi.value" = 0 }
+        request { "bi.value" = 1 }
+        expect { "bi.value" = 1 }
+    }
+
+    case "prefill checks it at first; a bound input ignores it" {
+        doenet r#"<booleanInput name="on" prefill="true"><label>on</label></booleanInput>
+                  <booleanInput name="off" prefill="false"><label>off</label></booleanInput>
+                  <boolean name="b"/>
+                  <booleanInput name="bound" prefill="true" bindValueTo="$b"><label>b</label></booleanInput>"#;
+        expect { "on.value" = 1, "off.value" = 0, "bound.value" = 0 }
+        request { "on.value" = 0 }
+        expect { "on.value" = 0 }
+    }
+
+    case "bindValueTo writes the boolean it names" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <booleanInput name="bi" bindValueTo="$b"><label>b</label></booleanInput>"#;
+        expect { "bi.value" = 1 }
+        request { "bi.value" = 0 }
+        expect { "b.value" = 0, "bi.value" = 0 }
+    }
+
+    // As the current core reads them.
+    case "a reference child binds it, and wins over bindValueTo and prefill" {
+        doenet r#"<boolean name="b1">true</boolean><boolean name="ignored">false</boolean>
+                  <booleanInput name="bi" prefill="false">$b1</booleanInput>
+                  <booleanInput name="bj" bindValueTo="$ignored">$b1<label>j</label></booleanInput>"#;
+        expect { "bi.value" = 1, "bj.value" = 1 }
+        request { "bj.value" = 0 }
+        expect { "b1.value" = 0, "bi.value" = 0, "ignored.value" = 0 }
+        request { "bi.value" = 1 }
+        expect { "b1.value" = 1, "bj.value" = 1 }
+    }
+
+    case "an element child binds nothing" {
+        doenet r#"<booleanInput name="bd" prefill="true"><description>about</description></booleanInput>"#;
+        expect { "bd.value" = 1 }
+    }
+
+    // ADR 0094: 0 until the bridge writes 1 with a student's write; a
+    // bound input has its own.
+    case "valueChanged is the input's own" {
+        doenet r#"<booleanInput name="a"/><booleanInput name="b" bindValueTo="$a"/>
+                  <boolean extend="$a.valueChanged" name="ac"/>
+                  <boolean extend="$b.immediateValueChanged" name="bc"/>"#;
+        expect { "ac.value" = 0, "bc.value" = 0 }
+        request { "a.value" = 1, "a.valueChanged" = 1 }
+        expect { "ac.value" = 1, "bc.value" = 0 }
+    }
+}

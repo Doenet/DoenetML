@@ -1,0 +1,856 @@
+//! Actions (ADR 0040): a type lists its actions, each a function over a
+//! read-only [`ActionView`] of the built document that returns requests,
+//! and [`Document::act`] carries one out as a tick. A submit and a press
+//! are actions of a fixed name.
+//!
+//! Follow-ups (ADR 0042): when a tick settles, each button whose
+//! `triggerWhen` went from false to true, and each whose `triggerWith`
+//! (or `triggerWhenObjectsClicked`, `...Focused`) names a component that
+//! acted in the tick, is pressed as a tick of its own, in document order,
+//! and so on from those, at most [`MAX_FOLLOW_UPS`] in all.
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
+
+use super::{Built, Child, CompIdx, Document};
+use crate::build::ScopeId;
+use crate::components::{ActionDecl, AttrKind, Event};
+use crate::dast::NodeId;
+use crate::index::CellIdx;
+use crate::limits::MAX_FOLLOW_UPS;
+use crate::tick::invert::PointRequest;
+use crate::tick::{Request, TickOutcome};
+use math_expressions::Expr;
+
+/// A component as it is known across a rebuild, which numbers the
+/// components anew: its element and the scope it was made in, and for one
+/// the compile made (a list's row, ADR 0041; a `$ref` child), its place
+/// under the nearest component that has an element (0 for one that has).
+type Key = (NodeId, ScopeId, u64);
+
+/// How deep one action may call another's (`<callAction>` naming a
+/// `<triggerSet>` naming a `<callAction>`...): a chain that deep is a
+/// cycle, and stops.
+pub(crate) const MAX_ACTION_DEPTH: u32 = 16;
+
+/// What an action function reads of the built document: one component's
+/// props, children and target, and another component's action. It writes
+/// nothing; what it returns is the requests it makes.
+pub struct ActionView<'d> {
+    doc: &'d Document,
+    comp: CompIdx,
+    depth: u32,
+    /// Every action carried out in this call, its own and those it called,
+    /// with what each is to a component waiting on it.
+    fired: &'d RefCell<Vec<(CompIdx, Event)>>,
+    /// The expressions the actions in this call ask for, each for a math
+    /// cell (ADR 0118): stored in the engine when the call is done, each
+    /// then a request for its handle.
+    math: &'d RefCell<Vec<(CellIdx, Expr)>>,
+}
+
+/// What an action call collects: the actions carried out, and the
+/// expressions asked for.
+type Collected = (
+    RefCell<Vec<(CompIdx, Event)>>,
+    RefCell<Vec<(CellIdx, Expr)>>,
+);
+
+/// Where an action call collects them.
+type Sinks<'a> = (
+    &'a RefCell<Vec<(CompIdx, Event)>>,
+    &'a RefCell<Vec<(CellIdx, Expr)>>,
+);
+
+impl ActionView<'_> {
+    /// The current value of prop `prop` (a position in the type's table).
+    pub fn value(&self, prop: usize) -> f64 {
+        self.doc.cells[self.doc.comp_cells(self.comp)[prop].index()]
+    }
+
+    /// The text a text prop holds, or "" when it holds none.
+    pub fn text(&self, prop: usize) -> String {
+        self.doc.text_value(self.doc.comp_cells(self.comp)[prop])
+    }
+
+    /// Whether prop `prop` is a math cell, holding an expression's handle
+    /// rather than a number.
+    pub fn holds_math(&self, prop: usize) -> bool {
+        let cell = self.doc.comp_cells(self.comp)[prop];
+        self.doc.value_types[cell.index()] == crate::program::ValueType::Math
+    }
+
+    /// The expression math prop `prop` holds: none when it holds none (a
+    /// number, NaN).
+    pub(crate) fn math(&self, prop: usize) -> Option<&Expr> {
+        let cell = self.doc.comp_cells(self.comp)[prop];
+        let v = self.doc.cells[cell.index()];
+        (self.holds_math(prop) && !v.is_nan())
+            .then(|| self.doc.math.engine.expr(crate::sym::Handle::from_value(v)))
+    }
+
+    /// A request for expression `e` on math prop `prop` of the component,
+    /// which must be one an action may write, as [`Self::request`]'s: the
+    /// expression is stored when the action is done (ADR 0118).
+    pub(crate) fn request_math(&self, prop: usize, e: Expr) {
+        let cells = self.doc.comp_cells(self.comp);
+        debug_assert!(
+            self.doc
+                .component_type(self.comp)
+                .is_input_prop(cells.len(), prop),
+            "an action requests only what an action or a renderer may write"
+        );
+        self.math.borrow_mut().push((cells[prop], e));
+    }
+
+    /// A request for `value` on prop `prop` of the component, which must be
+    /// one an action may write: marked `written_by_action` or
+    /// `interactive` (ADR 0018).
+    pub fn request(&self, prop: usize, value: f64) -> Request {
+        let cells = self.doc.comp_cells(self.comp);
+        debug_assert!(
+            self.doc
+                .component_type(self.comp)
+                .is_input_prop(cells.len(), prop),
+            "an action requests only what an action or a renderer may write"
+        );
+        Request {
+            cell: cells[prop],
+            value,
+        }
+    }
+
+    /// The component's children, in order.
+    pub fn children(&self) -> impl Iterator<Item = CompIdx> + '_ {
+        self.doc.children(self.comp).filter_map(|k| match k {
+            Child::Component(k) => Some(k),
+            Child::Text(_) => None,
+        })
+    }
+
+    /// Another component's children, in order: a `<parsons>` reaches the
+    /// blocks of an `<anyOrder>` in it.
+    pub fn children_of(&self, comp: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        self.doc.children(comp).filter_map(|k| match k {
+            Child::Component(k) => Some(k),
+            Child::Text(_) => None,
+        })
+    }
+
+    /// The current value of prop `prop` (a position in its type's table) of
+    /// another component, `comp`.
+    pub fn value_of(&self, comp: CompIdx, prop: usize) -> f64 {
+        self.doc.cells[self.doc.comp_cells(comp)[prop].index()]
+    }
+
+    /// A request for `value` on prop `prop` of another component, `comp`,
+    /// which must be one an action may write, as [`Self::request`]'s: a
+    /// choice input that selects several writes its choices' flags.
+    pub fn request_of(&self, comp: CompIdx, prop: usize, value: f64) -> Request {
+        let cells = self.doc.comp_cells(comp);
+        debug_assert!(
+            self.doc
+                .component_type(comp)
+                .is_input_prop(cells.len(), prop),
+            "an action requests only what an action or a renderer may write"
+        );
+        Request {
+            cell: cells[prop],
+            value,
+        }
+    }
+
+    /// The type of component `comp`.
+    pub fn type_of(&self, comp: CompIdx) -> crate::components::ComponentType {
+        self.doc.component_type(comp)
+    }
+
+    /// The current values of named sequence `i` of the component
+    /// ([`crate::components::ComponentType::sequence_slots`]).
+    pub fn sequence(&self, i: usize) -> Vec<f64> {
+        let cells = self.doc.comp_cells(self.comp);
+        self.doc
+            .component_type(self.comp)
+            .sequence_slots(cells.len(), i)
+            .map(|pi| self.doc.cells[cells[pi].index()])
+            .collect()
+    }
+
+    /// Requests copying named sequence `from` of the component into named
+    /// sequence `to`, entry by entry, which must be one an action writes
+    /// ([`crate::components::ListProp::written`]): what an answer's submit
+    /// records of a list response.
+    pub fn copy_sequence(&self, from: usize, to: usize) -> Vec<Request> {
+        let n = self.doc.comp_cells(self.comp).len();
+        let ty = self.doc.component_type(self.comp);
+        ty.sequence_slots(n, from)
+            .zip(ty.sequence_slots(n, to))
+            .map(|(f, t)| self.request(t, self.value(f)))
+            .collect()
+    }
+
+    /// The components under the component, in document order, whose type
+    /// lists the action `name`, not looking inside one (an answer's
+    /// descendants: ADR 0097).
+    pub fn descendants_acting(&self, name: &str) -> Vec<CompIdx> {
+        let mut out = Vec::new();
+        let mut stack: Vec<CompIdx> = self.children().collect();
+        stack.reverse();
+        while let Some(c) = stack.pop() {
+            if self.doc.action(c, name).is_some() {
+                out.push(c);
+                continue;
+            }
+            let at = stack.len();
+            stack.extend(self.doc.children(c).filter_map(|k| match k {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            }));
+            stack[at..].reverse();
+        }
+        out
+    }
+
+    /// The responses below the component that are not its children: an
+    /// answer's in the iterations of a `<repeat>` in it (ANSWERS-1.2), in
+    /// order.
+    pub fn responses_below(&self) -> Vec<CompIdx> {
+        let mut out = Vec::new();
+        let mut todo: Vec<CompIdx> = self.children().collect();
+        todo.reverse();
+        while let Some(c) = todo.pop() {
+            let mut kids: Vec<CompIdx> = self
+                .doc
+                .children(c)
+                .filter_map(|k| match k {
+                    Child::Component(k) => Some(k),
+                    Child::Text(_) => None,
+                })
+                .collect();
+            for &k in &kids {
+                if self
+                    .doc
+                    .component_type(k)
+                    .plays(crate::components::Role::Response)
+                {
+                    out.push(k);
+                }
+            }
+            kids.reverse();
+            todo.extend(kids);
+        }
+        out
+    }
+
+    /// The component its `target` names (a `Component` attribute), when
+    /// that resolved to one.
+    pub fn target(&self) -> Option<CompIdx> {
+        self.doc.components.target(self.comp)
+    }
+
+    /// The requests `comp`'s action `name` makes, with no arguments: none
+    /// when its type lists no such action.
+    pub fn act(&self, comp: CompIdx, name: &str) -> Vec<Request> {
+        self.doc
+            .run_action(comp, name, &[], self.depth + 1, (self.fired, self.math))
+            .unwrap_or_default()
+    }
+
+    /// The id of `text` in the document's strings, as a text cell's value
+    /// (the letters an animation steps to); None when the document has no
+    /// such string: an action makes no string.
+    pub fn text_id(&self, text: &str) -> Option<f64> {
+        let built = &self.doc.built;
+        if let Some(ids) = &built.interned {
+            return ids.get(text).map(|id| id.to_value());
+        }
+        crate::dast::StrId::below(built.strings.len())
+            .find(|&i| built.strings.get(i) == text)
+            .map(|i| i.to_value())
+    }
+
+    /// The requests `comp`'s action `name` makes with `args` (a
+    /// paginator's page): none when its type lists no such action.
+    pub fn act_with(&self, comp: CompIdx, name: &str, args: &[f64]) -> Vec<Request> {
+        self.doc
+            .run_action(comp, name, args, self.depth + 1, (self.fired, self.math))
+            .unwrap_or_default()
+    }
+
+    /// The literal text of an attribute of the component's element (an
+    /// `actionName`); none for a copy, or one holding a reference.
+    pub fn attr_text(&self, name: &str) -> Option<String> {
+        self.doc.attr_text(self.comp, name)
+    }
+}
+
+/// Actions: what a type lists, carried out as one tick.
+impl Document {
+    /// The action of `comp`'s type called `name`, matched without regard
+    /// to case.
+    pub fn action(&self, comp: CompIdx, name: &str) -> Option<&'static ActionDecl> {
+        self.component_type(comp)
+            .def()
+            .actions
+            .iter()
+            .find(|a| a.name.eq_ignore_ascii_case(name))
+    }
+
+    /// Carry out `comp`'s action `name` with `args`, as one tick: the
+    /// requests it makes are inverted and applied as a request's are, on
+    /// any cell an action may write. Nothing happens when its type lists
+    /// no such action.
+    pub fn act(&mut self, comp: CompIdx, name: &str, args: &[f64]) -> TickOutcome {
+        if comp.index() >= self.n_components() {
+            return TickOutcome::default();
+        }
+        let (fired, math): Collected = Default::default();
+        let Some(requests) = self.run_action(comp, name, args, 0, (&fired, &math)) else {
+            return TickOutcome::default();
+        };
+        let requests = self.with_math(requests, math);
+        let fired = fired.into_inner();
+        // Read before the tick, which may rebuild and number the
+        // components anew.
+        let warns = self.component_type(comp).def().flags.warns_when_dropped;
+        let node = self.components.dast_node[comp.index()];
+        let mut out = self.tick_and_follow(&requests, &[], false, &fired);
+        // An `<updateValue>` whose write its target can't take changes
+        // nothing, which it says (ACTIONS-1.4, `doenet-w0223`). A read-only
+        // document drops every write, which is no fault of the target.
+        // One its target can never take was said at load (#3178): once.
+        let said_at_load = self
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == "doenet-w0223" && d.node == Some(node));
+        if warns && !self.read_only && !out.dropped.is_empty() && !said_at_load {
+            out.warnings.push(crate::Diagnostic::warning(
+                "doenet-w0223",
+                (node != NodeId::NONE).then_some(node),
+                "this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)".into(),
+            ));
+        }
+        out
+    }
+
+    /// A tick, and its follow-ups (ADR 0042): each button the tick
+    /// pressed, by a condition's rise or by acting on what it waits on
+    /// (`fired`, the actions the tick carried out), pressed as a tick of
+    /// its own in document order, then theirs, at most `MAX_FOLLOW_UPS`.
+    /// Their outcomes fold into the first's.
+    pub(super) fn tick_and_follow(
+        &mut self,
+        requests: &[Request],
+        groups: &[Vec<PointRequest>],
+        checked: bool,
+        fired: &[(CompIdx, Event)],
+    ) -> TickOutcome {
+        // Every request, submit, press and action comes through here.
+        if self.read_only {
+            self.drop_pending_typed();
+            return TickOutcome {
+                dropped: requests.to_vec(),
+                ..TickOutcome::default()
+            };
+        }
+        let mut out = self.tick_and_follow_ups(requests, groups, checked, fired);
+        // An edit typed and not entered is entered once its input can't be
+        // the one being edited (SAVING-2.4): it is withheld, or a rebuild
+        // withheld it or shows it again.
+        let all = out.rebuilt;
+        self.enter_edits(&mut out, all);
+        if self.auto_submit {
+            self.submit_changed(&mut out);
+        }
+        self.drop_pending_typed();
+        out
+    }
+
+    /// Drop each typed text (`Document::typed_text`) no tick wrote.
+    fn drop_pending_typed(&mut self) {
+        if self.session.typed.has_pending() {
+            Arc::make_mut(&mut self.session.typed).drop_pending();
+        }
+    }
+
+    /// Under `autoSubmit`, submit each answer whose response the tick
+    /// changed to other than what it last submitted, in document order,
+    /// folding each submission into `out`. A submission changes what an
+    /// answer submitted, not its response, so it submits nothing more,
+    /// unless a follow-up of it (an `<updateValue triggerWhen>`) changes a
+    /// response: that answer is submitted then, within the submission, and
+    /// not again here. After a rebuild, whose cells are new, nothing is
+    /// submitted. A submission's follow-up may change a response again
+    /// (`<updateValue triggerWhen="$a.justSubmitted">` changing what `a`
+    /// reads), so the submissions nested in one of the tick's own, at any
+    /// depth, are at most `MAX_FOLLOW_UPS`, as one act's follow-ups are;
+    /// past that an answer stays unsubmitted. The tick's own submissions,
+    /// one per answer it changed, are not counted.
+    fn submit_changed(&mut self, out: &mut TickOutcome) {
+        if out.rebuilt || out.changed.is_empty() {
+            return;
+        }
+        let outer = self.auto_submitted.is_none();
+        self.submit_changed_within(out, outer);
+        if outer {
+            self.auto_submitted = None;
+        }
+    }
+
+    /// `submit_changed`: for the tick's own submissions (`outer`), each
+    /// starts a count of those nested in it; a nested one adds to it.
+    fn submit_changed_within(&mut self, out: &mut TickOutcome, outer: bool) {
+        let changed: HashSet<_> = out.changed.iter().copied().collect();
+        let unsubmitted = |doc: &Self, a: CompIdx| {
+            doc.answer_responses(a).iter().any(|&(live, submitted)| {
+                changed.contains(&live)
+                    && doc.cells[live.index()].to_bits() != doc.cells[submitted.index()].to_bits()
+            })
+        };
+        let answers: Vec<CompIdx> = (0..self.n_components())
+            .map(|i| CompIdx::new(i as u32))
+            .filter(|&a| self.action(a, "submitAnswer").is_some())
+            .filter(|&a| unsubmitted(self, a))
+            .collect();
+        for a in answers {
+            // An earlier submission's follow-ups may have submitted it.
+            if !unsubmitted(self, a) {
+                continue;
+            }
+            if outer {
+                self.auto_submitted = Some(0);
+            } else {
+                let n = self.auto_submitted.unwrap_or(0);
+                if n == MAX_FOLLOW_UPS {
+                    return;
+                }
+                self.auto_submitted = Some(n + 1);
+            }
+            let submitted = self.act(a, "submitAnswer", &[]);
+            out.changed.extend(submitted.changed);
+            out.dropped.extend(submitted.dropped);
+            out.warnings.extend(submitted.warnings);
+            out.follow_ups += submitted.follow_ups;
+            // A submission whose rebuild failed says so, as its own tick
+            // would (#3042).
+            if submitted.rebuild_failure.is_some() {
+                out.rebuild_error = submitted.rebuild_error.clone();
+                out.rebuild_failure = submitted.rebuild_failure.clone();
+                out.rebuild_failure_box = submitted.rebuild_failure_box;
+            }
+            if submitted.rebuilt {
+                out.rebuilt = true;
+                out.changed.clear();
+                out.rebuild_passes = submitted.rebuild_passes;
+                out.rebuild_error = submitted.rebuild_error;
+                return;
+            }
+        }
+    }
+
+    /// One tick, and its follow-ups (below).
+    fn tick_and_follow_ups(
+        &mut self,
+        requests: &[Request],
+        groups: &[Vec<PointRequest>],
+        checked: bool,
+        fired: &[(CompIdx, Event)],
+    ) -> TickOutcome {
+        if self.pressed.is_empty() {
+            let mut out = self.tick(requests, groups, checked);
+            // The copies the tick showed are made first (ADR 0056).
+            self.make_shown_copies(&mut out);
+            return out;
+        }
+        let before = self.conditions();
+        let fired = self.keyed(fired);
+        let mut out = self.tick(requests, groups, checked);
+        // The copies the tick showed are made before any button it pressed
+        // (ADR 0056), so a button reads the copies it revealed.
+        self.make_shown_copies(&mut out);
+        let mut queue: VecDeque<Key> = self.follow_ups(&before, &fired).into();
+        while let Some(key) = queue.pop_front() {
+            if out.follow_ups == MAX_FOLLOW_UPS {
+                break;
+            }
+            let Some(c) = self.pressed.iter().copied().find(|&c| self.key(c) == key) else {
+                continue;
+            };
+            let before = self.conditions();
+            let (acted, math): Collected = Default::default();
+            let Some(requests) = self.run_action(c, "trigger", &[], 0, (&acted, &math)) else {
+                continue;
+            };
+            let requests = self.with_math(requests, math);
+            let acted = self.keyed(&acted.into_inner());
+            let mut tick = self.tick(&requests, &[], false);
+            self.make_shown_copies(&mut tick);
+            out.follow_ups += 1;
+            fold(&mut out, tick);
+            queue.extend(self.follow_ups(&before, &acted));
+        }
+        out
+    }
+
+    /// The input that owns `cell`: the component holding it, or the
+    /// nearest of its ancestors that is an input (a matrix input's box is
+    /// its matrix input's), which a renderer shows a message at.
+    fn input_owning(&self, cell: crate::CellIdx) -> Option<CompIdx> {
+        use crate::components::Needs;
+        let owner =
+            CompIdx::below(self.n_components()).find(|&c| self.comp_cells(c).contains(&cell))?;
+        let mut c = Some(owner);
+        while let Some(k) = c {
+            if matches!(self.component_type(k).def().needs, Some(Needs::Label)) {
+                return Some(k);
+            }
+            c = self.parent(k);
+        }
+        Some(owner)
+    }
+
+    /// Record on `out` the rebuild that failed with `error`, refusing
+    /// `refused`: its error, its diagnostic, and where its error box goes.
+    pub(crate) fn refuse(
+        &self,
+        out: &mut crate::TickOutcome,
+        error: &crate::Error,
+        refused: &[Request],
+    ) {
+        out.rebuild_failure = Some(self.rebuild_failure(error, refused));
+        out.rebuild_failure_box = self.refused_input(refused).map(|c| self.rebuild_box(c));
+        out.rebuild_error = Some(error.to_string());
+    }
+
+    /// The input of the first of `refused` that has one.
+    fn refused_input(&self, refused: &[Request]) -> Option<CompIdx> {
+        refused.iter().find_map(|r| self.input_owning(r.cell))
+    }
+
+    /// A rebuild that failed with `error` as a diagnostic at the input of
+    /// the first of `refused`, the requests it dropped (#3042): a warning
+    /// when the change asked for more than the core builds (the document
+    /// goes on as it was), else an error, which is a core bug.
+    pub(crate) fn rebuild_failure(
+        &self,
+        error: &crate::Error,
+        refused: &[Request],
+    ) -> crate::Diagnostic {
+        let input = self.refused_input(refused);
+        let node = input
+            .map(|c| self.components.dast_node[c.index()])
+            .filter(|n| !n.is_none());
+        let message = format!("A change was refused, and the document was left as it was: {error}");
+        match error {
+            crate::Error::TooLarge(_) => crate::Diagnostic::warning(error.code(), node, message),
+            _ => crate::Diagnostic {
+                message,
+                ..crate::Diagnostic::error(node, error)
+            },
+        }
+    }
+
+    /// The inputs `requests` change, each as having acted (ADR 0094, a
+    /// student's change of an input is the input's action): the component
+    /// owning a requested cell whose value the request changes, or the
+    /// input that owns it (a matrix input's box, a fraction input's).
+    /// None when nothing waits on an event.
+    pub(super) fn inputs_changed(&self, requests: &[Request]) -> Vec<(CompIdx, Event)> {
+        use crate::components::Needs;
+        if self.pressed.is_empty() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for r in requests {
+            // A cell the document has not is refused by the tick.
+            let Some(&have) = self.cells.get(r.cell.index()) else {
+                continue;
+            };
+            if have.to_bits() == r.value.to_bits() || (have.is_nan() && r.value.is_nan()) {
+                continue;
+            }
+            let owner =
+                CompIdx::below(self.n_components()).find(|&c| self.comp_cells(c).contains(&r.cell));
+            let mut c = owner;
+            while let Some(k) = c {
+                if matches!(self.component_type(k).def().needs, Some(Needs::Label)) {
+                    out.push((k, Event::Act));
+                    break;
+                }
+                c = self.parent(k);
+            }
+        }
+        out.sort_unstable_by_key(|&(c, _)| c);
+        out.dedup();
+        out
+    }
+
+    /// A component's key across rebuilds.
+    fn key(&self, c: CompIdx) -> Key {
+        let scope = self.components.scope[c.index()];
+        let (mut k, mut place, mut width) = (c, 0u64, 1u64);
+        while self.components.dast_node[k.index()] == NodeId::NONE {
+            let Some(parent) = self.parent(k) else { break };
+            let at = self
+                .children(parent)
+                .position(|ch| matches!(ch, Child::Component(x) if x == k))
+                .map_or(0, |i| i as u64 + 1);
+            place = place.wrapping_add(at.wrapping_mul(width));
+            width = width.wrapping_mul(1 << 16);
+            k = parent;
+        }
+        (self.components.dast_node[k.index()], scope, place)
+    }
+
+    /// The events `fired`, by key. An event on a list's row (ADR 0041,
+    /// decision 4) is one on the list too: a click on an entry is a click
+    /// on the list.
+    fn keyed(&self, fired: &[(CompIdx, Event)]) -> HashSet<(Key, Event)> {
+        let mut out = HashSet::new();
+        for &(c, e) in fired {
+            out.insert((self.key(c), e));
+            if let Some(list) = self.parent(c)
+                && self.component_type(list).entry_row().is_some()
+            {
+                out.insert((self.key(list), e));
+            }
+        }
+        out
+    }
+
+    /// Whether each pressed component's condition holds now.
+    fn conditions(&self) -> HashMap<Key, bool> {
+        self.pressed
+            .iter()
+            .filter_map(|&c| {
+                let when = self.component_type(c).def().triggers?.when;
+                let held = self.cells[self.comp_cells(c)[when].index()] == 1.0;
+                Some((self.key(c), held))
+            })
+            .collect()
+    }
+
+    /// The components a tick presses, in document order: those whose
+    /// condition was false `before` it and holds now (one not there before
+    /// it, a new iteration's, was not false), and those waiting on an
+    /// event in `fired`.
+    fn follow_ups(&self, before: &HashMap<Key, bool>, fired: &HashSet<(Key, Event)>) -> Vec<Key> {
+        let now = self.conditions();
+        let mut out: Vec<CompIdx> = self
+            .pressed
+            .iter()
+            .copied()
+            .filter(|&c| {
+                let k = self.key(c);
+                now.get(&k) == Some(&true) && before.get(&k) == Some(&false)
+            })
+            .collect();
+        if !fired.is_empty() {
+            let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
+            for &(c, attr, named) in &self.components.links {
+                if !pressed.contains(&c) {
+                    continue;
+                }
+                let kind = self.component_type(c).def().attributes[attr as usize].kind;
+                if let AttrKind::After(event) = kind
+                    && fired.contains(&(self.key(named), event))
+                {
+                    out.push(c);
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out.into_iter().map(|c| self.key(c)).collect()
+    }
+
+    /// The requests `comp`'s action `name` makes, recording it and every
+    /// action it calls in `fired`; none when its type lists no such
+    /// action, or the chain of calls is too deep.
+    fn run_action(
+        &self,
+        comp: CompIdx,
+        name: &str,
+        args: &[f64],
+        depth: u32,
+        (fired, math): Sinks<'_>,
+    ) -> Option<Vec<Request>> {
+        if depth > MAX_ACTION_DEPTH || comp.index() >= self.n_components() {
+            return None;
+        }
+        let action = self.action(comp, name)?;
+        fired.borrow_mut().push((comp, action.event));
+        let view = ActionView {
+            doc: self,
+            comp,
+            depth,
+            fired,
+            math,
+        };
+        Some((action.run)(&view, args))
+    }
+
+    /// `requests` and a request for each expression in `math`, stored in
+    /// the engine.
+    fn with_math(
+        &mut self,
+        mut requests: Vec<Request>,
+        math: RefCell<Vec<(CellIdx, Expr)>>,
+    ) -> Vec<Request> {
+        for (cell, e) in math.into_inner() {
+            let h = self.math.engine.store(e);
+            requests.push(Request {
+                cell,
+                value: h.to_value(),
+            });
+        }
+        requests
+    }
+}
+
+impl Document {
+    /// Enter the edits typed and not entered (SAVING-2.4): each input
+    /// whose `immediateValue` is not its `value` (a text input's, a math
+    /// input's, a code editor's) runs its `updateValue`, as leaving it
+    /// would. After every tick, those of the inputs that aren't shown (a
+    /// case that isn't active withholds them); with `all`, every one: at
+    /// a reload, after which nothing is being edited, and after a
+    /// rebuild, which withholds inputs or shows them again.
+    pub(crate) fn enter_edits(&mut self, out: &mut TickOutcome, all: bool) {
+        let inputs = self.built.edit_inputs.get_or_init(|| {
+            (0..self.built.n_components())
+                .map(|i| CompIdx::new(i as u32))
+                .filter(|&c| {
+                    let ty = self.built.component_type(c);
+                    ty.prop_index("immediateBase").is_some()
+                        && ty.prop_index("immediateEdit").is_some()
+                })
+                .collect()
+        });
+        if inputs.is_empty() {
+            return;
+        }
+        let pending: Vec<CompIdx> = inputs
+            .clone()
+            .into_iter()
+            .filter(|&c| self.edit_pending(c) && (all || self.out_of_sight(c)))
+            .collect();
+        for c in pending {
+            let entered = self.act(c, "updateValue", &[]);
+            fold(out, entered);
+        }
+    }
+
+    /// Whether input `c` is out of sight, where an edit in it cannot go
+    /// on (SAVING-2.4): a case around it not active, or it or a component
+    /// around it hidden (`hide`, ADR 0071).
+    fn out_of_sight(&self, c: CompIdx) -> bool {
+        if !self.shown(c) {
+            return true;
+        }
+        let mut at = Some(c);
+        while let Some(k) = at {
+            if let Some(i) = self.component_type(k).prop_index("hide")
+                && let Some(&cell) = self.comp_cells(k).get(i)
+                && self.cells.get(cell.index()) == Some(&1.0)
+            {
+                return true;
+            }
+            at = self.parent(k);
+        }
+        false
+    }
+
+    /// Whether input `c` has an edit not entered: its type keeps one
+    /// (`immediateEdit`, `immediateBase`) and enters it (`updateValue`),
+    /// the edit was typed over what it enters it into (its `expr`, a math
+    /// input's, else its `value`), and differs from it. Read from those
+    /// cells, which are state: `immediateValue` may not be computed (a
+    /// pruned load).
+    fn edit_pending(&self, c: CompIdx) -> bool {
+        let ty = self.component_type(c);
+        let entered = ty.prop_index("expr").or_else(|| ty.prop_index("value"));
+        let (Some(edit), Some(base), Some(value)) = (
+            ty.prop_index("immediateEdit"),
+            ty.prop_index("immediateBase"),
+            entered,
+        ) else {
+            return false;
+        };
+        if self.action(c, "updateValue").is_none() {
+            return false;
+        }
+        let cells = self.comp_cells(c);
+        let (Some(&edit), Some(&base), Some(&value)) =
+            (cells.get(edit), cells.get(base), cells.get(value))
+        else {
+            return false;
+        };
+        let bits = |cell: crate::CellIdx| self.cells.get(cell.index()).map(|v| v.to_bits());
+        if bits(base) != bits(value) {
+            return false;
+        }
+        // A text by its content: a typed text has an id of its own (ADR
+        // 0121).
+        if self.value_types.get(value.index()) == Some(&crate::program::ValueType::Text) {
+            return self.text_value(edit) != self.text_value(value);
+        }
+        bits(edit) != bits(value)
+    }
+}
+
+/// A follow-up's outcome folded into the first tick's: after a rebuild the
+/// cells are numbered anew, so the outcome says it rebuilt and lists no
+/// changed cell.
+fn fold(out: &mut TickOutcome, tick: TickOutcome) {
+    out.dropped.extend(tick.dropped);
+    out.warnings.extend(tick.warnings);
+    out.rebuild_passes += tick.rebuild_passes;
+    if tick.rebuild_error.is_some() {
+        out.rebuild_error = tick.rebuild_error;
+        out.rebuild_failure = tick.rebuild_failure;
+        out.rebuild_failure_box = tick.rebuild_failure_box;
+    }
+    if out.rebuilt || tick.rebuilt {
+        out.rebuilt = true;
+        out.changed.clear();
+        return;
+    }
+    let seen: HashSet<_> = out.changed.iter().copied().collect();
+    out.changed
+        .extend(tick.changed.into_iter().filter(|c| !seen.contains(c)));
+}
+
+/// Click targets (ADR 0092): what a renderer shows as clickable.
+impl Document {
+    /// Whether a click on `comp` presses something: a component the
+    /// document presses (ADR 0042) waits on a click of it, through an
+    /// attribute it does not ignore (`triggerWhenObjectsClicked`, unless it
+    /// has a `triggerWhen` or sits in a `<triggerSet>`), as the current
+    /// core's `clickTarget` says.
+    pub fn click_target(&self, comp: CompIdx) -> bool {
+        let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
+        self.components.links.iter().any(|&(c, attr, named)| {
+            named == comp
+                && pressed.contains(&c)
+                && matches!(
+                    self.component_type(c).def().attributes[attr as usize].kind,
+                    AttrKind::After(Event::Click)
+                )
+        })
+    }
+}
+
+impl Built {
+    /// The components something other than a student presses (ADR 0042),
+    /// in document order: those of a type with `triggers`, but not one
+    /// inside another such (a `<triggerSet>`'s buttons), which only it
+    /// presses.
+    pub(super) fn pressed_components(&self) -> Vec<CompIdx> {
+        let presses = |c: CompIdx| self.component_type(c).def().triggers.is_some();
+        CompIdx::below(self.n_components())
+            .filter(|&c| presses(c) && !self.parent(c).is_some_and(presses))
+            .collect()
+    }
+}

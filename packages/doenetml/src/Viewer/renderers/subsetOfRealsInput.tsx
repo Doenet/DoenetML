@@ -370,7 +370,7 @@ export default React.memo(function subsetOfReals(
         // above the axis stay on the same side as the axis itself.
         <>
             {SVs.label ? (
-                // The label (CTX-11, #1279), outside the left-to-right island:
+                // The label (INHERITANCE-1.9, #1279), outside the left-to-right island:
                 // a label is prose and follows the document's direction.
                 <div id={`${id}-label`}>
                     {renderedLabel ??

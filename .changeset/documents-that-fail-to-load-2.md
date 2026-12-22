@@ -6,7 +6,7 @@
 "doenet-vscode-extension": patch
 ---
 
-Two more kinds of document that failed to load now load (DIAG-5).
+Two more kinds of document that failed to load now load (DIAGNOSTICS-2.5).
 
 - **A `<document>` with an attribute it doesn't have loads.** `<document foo="bar">` and `<document uniqueVariants="false">` failed with an internal error, because the error for an unknown attribute replaces the component it is on, and the document can't be replaced. The attribute is now ignored, with that error (`doenet-e0004`) marked at the attribute, and the rest of the document renders. A repeated attribute on the `<document>` is the same: `doenet-e0003` at the second one, and the first is kept.
 - **A composite before a section can read the section's number.** `<conditionalContent>`, `<select>`, `<repeat>` and other composites written before the section `s` that read `$s.sectionNumber` (or `$s.title`) stopped the document with a circular dependency, because the section's number waited for every composite before it to expand, in case it made more sections.

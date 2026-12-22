@@ -1,6 +1,6 @@
 /**
  * An `<answer>`'s type, decided from the DoenetML when the document loads
- * (ANS-4, D55; Doenet/DoenetML#2608), before the sugar of the answer and of
+ * (ANSWERS-1.3; Doenet/DoenetML#2608), before the sugar of the answer and of
  * its awards, which read it.
  *
  * An award's content is compared with the input written inside the answer,
@@ -10,7 +10,7 @@
  *    it. A written `type` that disagrees is an error, `doenet-e0092`, and
  *    the input's type is used.
  * 2. With no input inside, a written `type` decides it, else the typed
- *    content of its awards, references included (typed as TYPE-1 types
+ *    content of its awards, references included (typed as TYPES-2.1 types
  *    them, `responseRead` in `propertyTypesAtLoad.ts`): a math when any is
  *    a math, else a text when any is a text, else a boolean when any is a
  *    boolean. That type also picks the input the answer's sugar adds, so
@@ -22,7 +22,7 @@
  *
  * What is decided is written on the answer as its `type`, so that plain
  * text in every award of the answer, written or made by its sugar, is read
- * as that type (`Award.js` reads the answer's `type`; D55 decision 3), as
+ * as that type (`Award.js` reads the answer's `type`; ANSWERS-1.3), as
  * if the author had written it; and on each award of the answer that isn't
  * its child as written (held by a composite in it, or an `<award copy>`) as
  * `_answerType`, which `Award.js` reads in its place.
@@ -47,7 +47,7 @@
  *
  * `<considerAsResponses>`, `referencesAreResponses` and a `forAnswer` input
  * don't decide the type. A `<when>` reads its literal text by detection
- * (D45 decision 7), not by the answer's type.
+ * (TYPES-2.6), not by the answer's type.
  */
 import { collectsNoComponentType } from "./collectComponentTypeAtLoad";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
@@ -121,7 +121,7 @@ export function decideAnswerTypesAtLoad({
 }: {
     serializedComponents: (SerializedComponent | string)[];
     componentInfoObjects: ComponentInfoObjects;
-    /** The DoenetML, to quote a reference as written (DIAG-3). */
+    /** The DoenetML, to quote a reference as written (DIAGNOSTICS-2.3). */
     sources?: readonly string[];
 }) {
     const diagnostics: ReturnType<typeof codedDiagnostic>[] = [];
@@ -176,7 +176,7 @@ export function decideAnswerTypesAtLoad({
      * the tag to name it by: a tag (also one made with `extend` or `copy`)
      * by its tag; a bare reference by its referent's tag, or, for an input,
      * by the type of its value; a reference to a property by the property's
-     * type, as decided at load (TYPE-1). `undefined` when not known, or of
+     * type, as decided at load (TYPES-2.1). `undefined` when not known, or of
      * no type an award compares.
      */
     function comparedTypeOf(
@@ -213,7 +213,7 @@ export function decideAnswerTypesAtLoad({
     }
 
     /**
-     * A bare reference `c` as the author wrote it (`$ti`, DIAG-3), or `""`
+     * A bare reference `c` as the author wrote it (`$ti`, DIAGNOSTICS-2.3), or `""`
      * for anything else.
      */
     function referenceAsWritten(c: SerializedComponent) {
@@ -376,7 +376,7 @@ export function decideAnswerTypesAtLoad({
      * What the composite `c` written in an answer expands to, as written:
      * its content at any depth through composites and the options and cases
      * of a `<select>` or `<conditionalContent>`. A composite's content is
-     * shown as if written in its place (COMP-1, #1874). A `<setup>` shows
+     * shown as if written in its place (PLACEMENT-1.1, #1874). A `<setup>` shows
      * nothing. (`awardsInComposite` in `Answer.js` reads the same awards.)
      * With `keepCollections`, a collection written in it (a `<collect>`,
      * a `<sequence>`) is kept as one thing, as `isListContent` reads it.
@@ -421,7 +421,7 @@ export function decideAnswerTypesAtLoad({
 
     /**
      * An `<answer>`'s `<label>` labels its one input when the input is
-     * written out and has no label of its own (D66 decision 2, #1674), as it
+     * written out and has no label of its own (ANSWERS-1.7, #1674), as it
      * labels an input its sugar adds. The input is marked
      * (`doenetAttributes.labelFromAnswer`, read in `label.ts`). Otherwise the
      * answer's label would not label the input, so a warning
@@ -480,9 +480,8 @@ export function decideAnswerTypesAtLoad({
     }
 
     /**
-     * Whether `c`, the one component of an award's content, is a list (D81
-     * items 2 and 4, Doenet/DoenetML#2710), by what is written (TYPE-1,
-     * COLL-1): a collection written as a tag (a `<list>` or typed list, a
+     * Whether `c`, the one component of an award's content, is a list (LISTS-1.7, ANSWERS-1.8, Doenet/DoenetML#2710), by what is written (TYPES-2.1,
+     * LISTS-1.3): a collection written as a tag (a `<list>` or typed list, a
      * `<sequence>`, a `<collect>`, a chooser of several, …), or a reference
      * to one, to a property of several values (`$P.xs`) or to a `<mathInput
      * list>` (`namesList`); whatever its count. An index (`$l[1]`) is one
@@ -493,7 +492,7 @@ export function decideAnswerTypesAtLoad({
      * `<conditionalContent>`) that holds one, read as if written in its
      * place; so is a copy with nothing of its own (`<group copy="$g"/>`).
      *
-     * A `<math>` is one value (D55, TYPE-1), so a `<math>` written with a
+     * A `<math>` is one value (ANSWERS-1.3, TYPES-2.1), so a `<math>` written with a
      * comma outside brackets (`<math>1, 2</math>`, or a reference or copy
      * of one) is not a list: it is an error (`doenet-e0098`,
      * `mathCommasInListAtLoad.ts`, which makes it a blank), and the answer
@@ -555,7 +554,7 @@ export function decideAnswerTypesAtLoad({
 
     /**
      * Whether `c` is a `<select>` of one (a one-shown-thing, by the one
-     * definition of the description, `showsOne`, D72 item 5) whose every
+     * definition of the description, `showsOne`, CHOICES-1.8) whose every
      * option holds a list (`isListContent`): whichever it picks, the answer
      * compares a list. A select of several is a collection, a list itself.
      */
@@ -721,7 +720,7 @@ export function decideAnswerTypesAtLoad({
 
     /**
      * `content` with each composite written in it replaced by what it
-     * expands to (COMP-1), so that content inside a `<group>` is
+     * expands to (PLACEMENT-1.1), so that content inside a `<group>` is
      * compared as if written in its place (#2657 item 8).
      */
     function expandComposites(
@@ -751,7 +750,7 @@ export function decideAnswerTypesAtLoad({
             answer.attributes?.type;
         // As written, and as the type it names (`type` declares
         // `toLowerCase` and valid values, which trim). A type named in an
-        // attribute is a tag name matched exactly (D63 decision 4): another
+        // attribute is a tag name matched exactly (TYPES-2.5): another
         // case is applied for the fallback release, and its `w0197` is
         // still to come (PR 49 of #2509). That is the place to change.
         const writtenRaw =
@@ -760,7 +759,7 @@ export function decideAnswerTypesAtLoad({
                 : undefined;
         const writtenValue = writtenRaw?.trim().toLowerCase();
         // `videoWatched` is made by the parser's sugar, which reads it
-        // without case and trimmed (D67 decision 2), as the answer's sugar
+        // without case and trimmed (ANSWERS-1.3), as the answer's sugar
         // does.
         if (writtenValue === "videowatched") {
             continue;
@@ -773,7 +772,7 @@ export function decideAnswerTypesAtLoad({
                 : undefined;
         if (writtenRaw !== undefined && written === undefined) {
             // A `type` that names no type, reported here for every answer,
-            // at the attribute (D67 decision 5, DIAG-4). The answer's sugar
+            // at the attribute (ANSWERS-1.3, DIAGNOSTICS-2.4). The answer's sugar
             // reads it as a math and reports nothing more.
             diagnostics.push({
                 ...codedDiagnostic({
@@ -988,7 +987,7 @@ export function decideAnswerTypesAtLoad({
                             code: "doenet-e0092",
                             args: {
                                 // quoted as written, trimmed: another case
-                                // is not the type (D63 decision 4)
+                                // is not the type (TYPES-2.5)
                                 typeWritten: writtenRaw!.trim(),
                                 type: written,
                                 input: tag,
@@ -1025,10 +1024,10 @@ export function decideAnswerTypesAtLoad({
             }
         }
 
-        // D81 item 4 (Doenet/DoenetML#2710): an answer whose content is a
+        // ANSWERS-1.8 (Doenet/DoenetML#2710): an answer whose content is a
         // list of maths compares a list, decided here from what is written
-        // (TYPE-1), whatever the list's count. The input its sugar adds is a
-        // `<mathInput list>` (the answer's type follows it, D55), and each
+        // (TYPES-2.1), whatever the list's count. The input its sugar adds is a
+        // `<mathInput list>` (the answer's type follows it, ANSWERS-1.3), and each
         // award reads plain text with a comma outside brackets as a
         // `<mathList>` (`Award.js`): `_listAnswer`, on the answer and on
         // each award that isn't its child as written.
@@ -1073,14 +1072,14 @@ export function decideAnswerTypesAtLoad({
                 inherits(comparedWith.tag, "mathInput")
             ) {
                 // A list compared with an input that takes one value, which
-                // refuses a list entered (D81 item 3). A list of another
+                // refuses a list entered (LISTS-1.7). A list of another
                 // type (`<textList>`, a `<collect componentType="text">`)
                 // can never earn credit there (`doenet-w0205` says so for a
                 // typed one), so `list` would not help.
                 for (const { at, content } of listContents) {
                     // (nor for a `<collect>` with no `componentType`, which
                     // collects nothing, reported at it, `doenet-w0252`:
-                    // DIAG-4)
+                    // DIAGNOSTICS-2.4)
                     if (
                         typedContent(content).some(
                             ({ type }) => type !== "math",
@@ -1151,7 +1150,7 @@ export function decideAnswerTypesAtLoad({
             }
         }
 
-        // D55 decision 5: content of another type than the input can never
+        // ANSWERS-1.3: content of another type than the input can never
         // earn credit. Only content that is one component is compared as it
         // is: an award's sugar wraps content of more than one child in the
         // answer's type (`<award><text>x</text>y</award>` is a math "xy" in
@@ -1165,7 +1164,7 @@ export function decideAnswerTypesAtLoad({
                     if (type !== comparedWith.type) {
                         // Its advice resolves a boolean–number mix inside it
                         // too, so that is not also reported (`doenet-w0203`;
-                        // D67 decision 3, `booleanNumberMixAtLoad.ts`).
+                        // ANSWERS-1.3, `booleanNumberMixAtLoad.ts`).
                         component.doenetAttributes = {
                             ...component.doenetAttributes,
                             typeMixReportedAtLoad: true,
@@ -1177,7 +1176,7 @@ export function decideAnswerTypesAtLoad({
                                 args: {
                                     contentType: tag,
                                     // a reference is named by its value
-                                    // (D67 decision 4): "`$ti` gives a
+                                    // (ANSWERS-1.3): "`$ti` gives a
                                     // text"
                                     isReference: referenceAsWritten(component)
                                         ? "true"
@@ -1196,7 +1195,7 @@ export function decideAnswerTypesAtLoad({
             }
         }
 
-        // D55 decision 6: with more than one input, content is compared
+        // ANSWERS-1.3: with more than one input, content is compared
         // with nothing.
         if (inputs.length > 1) {
             for (const { at } of comparedContents) {
@@ -1215,7 +1214,7 @@ export function decideAnswerTypesAtLoad({
             }
         }
 
-        // D55 decision 7: a `forAnswer` input is reached only through a
+        // ANSWERS-1.3: a `forAnswer` input is reached only through a
         // `<when>`, so content is compared with an input the answer adds.
         if (
             inputs.length === 0 &&

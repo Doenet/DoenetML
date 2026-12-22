@@ -1,0 +1,84 @@
+//! `<image>`: its size, width, alignment and rotation (`image.test.ts`),
+//! and the texts of its settings (ADR 0078).
+
+use crate::spec;
+
+spec! {
+    image;
+
+    case "a width in pixels or percent is the nearest preset's" {
+        doenet r#"<image name="i"><shortDescription>i</shortDescription></image>
+                  <image name="tiny" size="tiny" decorative />
+                  <image name="w500" width="500" decorative />
+                  <image name="p30" width="30%" decorative />
+                  <image name="big" width="10000" decorative />"#;
+        expect {
+            "i.width" = 425, "tiny.width" = 70, "w500.width" = 425,
+            "p30.width" = 255, "big.width" = 850, "tiny.decorative" = 1,
+        }
+    }
+
+    case "an invalid setting is its default, with a warning" {
+        doenet r#"<image name="i" size="huge" horizontalAlign="up" decorative />"#;
+        expect { "i.width" = 425 }
+        diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
+    }
+
+    case "its rotation follows a value" {
+        doenet r#"<mathInput name="r" prefill="1"><label>r</label></mathInput>
+                  <image name="i" rotate="$r" decorative />"#;
+        expect { "i.rotate" = 1 }
+        request { "r.value" = 2 }
+        expect { "i.rotate" = 2 }
+    }
+
+    // ADR 0078: the texts of its settings, settled from its literal
+    // attributes.
+    case "its size is its preset or the nearest to its width" {
+        doenet r#"<image name="i" decorative />
+                  <image name="tiny" size="Tiny" decorative />
+                  <image name="w600" width="600" decorative />
+                  <image name="p90" width="90%" decorative />"#;
+        expect {
+            "i.size" = "medium", "tiny.size" = "tiny", "w600.size" = "large", "p90.size" = "full",
+        }
+    }
+
+    case "an invalid size or width is medium" {
+        doenet r#"<image name="invalid" size="invalid" decorative />
+                  <image name="bad" width="bad" decorative />"#;
+        expect { "invalid.size" = "medium", "bad.size" = "medium" }
+        diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
+    }
+
+    case "a width that is no size warns, as an invalid size does" {
+        doenet r#"<image name="bad" width="bad" decorative />
+                  <image name="small" size="small" width="1.2.3" decorative />"#;
+        expect { "bad.size" = "medium", "bad.width" = 425, "small.size" = "small" }
+        diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
+    }
+
+    case "alignment and display take their defaults when invalid" {
+        doenet r#"<image name="i" decorative />
+                  <image name="left" horizontalAlign="left" displayMode="inline" decorative />
+                  <image name="invalid" horizontalAlign="up" displayMode="sideways" decorative />"#;
+        expect {
+            "i.horizontalAlign" = "center", "i.displayMode" = "block",
+            "left.horizontalAlign" = "left", "left.displayMode" = "inline",
+            "invalid.horizontalAlign" = "center", "invalid.displayMode" = "block",
+        }
+        diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
+    }
+
+    // Settings typed as choices (ADR 0089): a reference to text is read
+    // as a literal is.
+    case "its alignment may follow a text" {
+        doenet r#"<textInput name="t" prefill="left"><label>t</label></textInput>
+                  <image name="i" horizontalAlign="$t" decorative />"#;
+        expect { "i.horizontalAlign" = "left" }
+        request { "t.value" = "right" }
+        expect { "i.horizontalAlign" = "right" }
+        request { "t.value" = "up" }
+        expect { "i.horizontalAlign" = "center" }
+    }
+}

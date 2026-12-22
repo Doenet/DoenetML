@@ -224,7 +224,7 @@ export class ComponentWithSelectableType extends BaseComponent {
                         codedDiagnostic({
                             // A warning, as at the other three call sites:
                             // the type is a primitive, written in the
-                            // DoenetML, here or on the parent (DIAG-2). The
+                            // DoenetML, here or on the parent (DIAGNOSTICS-2.2). The
                             // sugar above reports the same type first; this
                             // catches a parent whose own `type` is not one,
                             // which every current parent's `validValues`
@@ -245,7 +245,7 @@ export class ComponentWithSelectableType extends BaseComponent {
             description:
                 "The selected value, with type determined by the type attribute.",
             public: true,
-            // of its `type`, decided when the document loads (TYPE-1,
+            // of its `type`, decided when the document loads (TYPES-2.1,
             // `propertyTypesAtLoad.ts`)
             shadowingInstructions: {},
             shadowVariable: true,
@@ -458,7 +458,7 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
                 "The list of values, with type determined by the type attribute.",
             public: true,
             isArray: true,
-            // of its `type`, decided when the document loads (TYPE-1,
+            // of its `type`, decided when the document loads (TYPES-2.1,
             // `propertyTypesAtLoad.ts`)
             shadowingInstructions: {},
             entryPrefixes: ["value"],

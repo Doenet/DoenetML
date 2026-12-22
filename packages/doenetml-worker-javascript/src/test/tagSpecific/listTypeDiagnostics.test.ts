@@ -1,14 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /** One cause, one diagnostic: a `<collect>` with no `componentType`. */
-const DIAG4 = { tags: principle("DIAG-4") };
+const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") };
 
 /**
  * The diagnostics of a `<list>` with no `type` whose type is decided at load
@@ -37,7 +40,11 @@ describe("list type diagnostics @group3", async () => {
         async function typeOf(name: string) {
             return (await component(name)).componentType;
         }
-        const diagnostics = getDiagnosticsByType(core);
+        // the deprecation of each typed list tag written is checked apart
+        const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+            core,
+            doenetML,
+        );
         return { component, textOf, typeOf, diagnostics };
     }
 
@@ -111,21 +118,39 @@ describe("list type diagnostics @group3", async () => {
         expect(diagnostics.warnings).eqls([]);
     });
 
-    it("a property that doesn't exist gives only its own diagnostic", async () => {
-        const { textOf, typeOf, diagnostics } = await load(`
+    it(
+        "a property that doesn't exist gives only its own diagnostic, an error (DIAGNOSTICS-2.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                ),
+                "changed",
+            ],
+        },
+        async () => {
+            const { textOf, typeOf, diagnostics } = await load(`
     <math name="x">1</math>
     <p name="p"><list name="l">$x.nothere 2</list></p>
     <p name="pm"><mathList>$x.nothere 2</mathList></p>
     `);
-        expect(await textOf("p")).eq("＿, 2");
-        expect(await typeOf("l")).eq("mathList");
-        // the same as for `<mathList>`: the reference's own warning, once
-        // each
-        expect(codes(diagnostics.warnings)).eqls([
-            "doenet-w0104",
-            "doenet-w0104",
-        ]);
-    });
+            // a property a `<math>` doesn't have is the error at load (DIAGNOSTICS-2.7); a
+            // list can't show an error in an entry, so the list is made with
+            // a blank there, as before, and the error is shown after it
+            // (DIAGNOSTICS-2.5). The same as for `<mathList>`: the reference's own
+            // error, once each.
+            expect(await textOf("p")).eq("＿, 2");
+            expect(await textOf("pm")).eq("＿, 2");
+            expect(await typeOf("l")).eq("mathList");
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0106",
+                "doenet-e0106",
+            ]);
+            expect(diagnostics.warnings).eqls([]);
+        },
+    );
 
     it("a slider or choiceInput in a list is read with its value type", async () => {
         const { textOf, typeOf, diagnostics } = await load(`
@@ -185,8 +210,9 @@ describe("list type diagnostics @group3", async () => {
             ["choiceInput", "list"],
             ["mathInput", "list"],
             ["textInput", "list"],
-            ["mathInput", "mathList"],
-            ["slider", "numberList"],
+            // a typed list tag is a `<list>`
+            ["mathInput", "list"],
+            ["slider", "list"],
             ["mathInput", "sort"],
             ["textInput", "shuffle"],
             ["booleanInput", "list"],
@@ -340,7 +366,7 @@ describe("list type diagnostics @group3", async () => {
             expect(await typeOf(name), name).eq("_error");
         }
         // an empty `<list>` written in a list of atoms takes its kind, an
-        // empty collection (D46 part 1 item 16's amendment, #2735)
+        // empty collection (LISTS-1.8, #2735)
         expect(await typeOf("l5")).eq("list");
         expect(diagnostics.warnings).eqls([]);
     });
@@ -350,15 +376,17 @@ describe("list type diagnostics @group3", async () => {
     <number name="n">0</number>
     <list name="e"><sequence length="$n"/></list>
     <list name="m"><math>1</math></list>
-    <mathList name="ml">$nothing</mathList>
+    <number name="five">5</number>
+    <mathList name="ml">$m[$five]</mathList>
     <list name="l1"><atom symbol="C"/> $e</list>
     <list name="l2"><atom symbol="C"/> $m</list>
     <list name="l3"><atom symbol="C"/> <math>1</math></list>
     <list name="l4"><atom symbol="C"/> $ml</list>
     `);
         expect(codes(diagnostics.errors)).eqls(Array(4).fill("doenet-e0076"));
-        // a reference that names nothing is a blank entry, not nothing
-        expect(codes(diagnostics.warnings)).eqls(["doenet-w0104"]);
+        // an index past the end, from a value (DIAGNOSTICS-2.7), is a blank
+        // entry, not nothing
+        expect(diagnostics.warnings).eqls([]);
     });
 
     it("an empty list that says its type is of that type beside other items", async () => {
@@ -378,8 +406,8 @@ describe("list type diagnostics @group3", async () => {
     <p name="p9"><list name="l9">a b $tl</list></p>
     <repeat name="r" for="$tl" valueName="v"><text>$v</text></repeat>
     `);
-        expect(codes(diagnostics.errors)).eqls(Array(7).fill("doenet-e0076"));
-        for (const name of ["l1", "l2", "l3", "l4", "l5", "l6", "l7"]) {
+        expect(codes(diagnostics.errors)).eqls(Array(6).fill("doenet-e0076"));
+        for (const name of ["l1", "l3", "l4", "l5", "l6", "l7"]) {
             expect(await typeOf(name), name).eq("_error");
         }
         // not a blank, nor "Invalid children", as the document runs
@@ -388,6 +416,9 @@ describe("list type diagnostics @group3", async () => {
         expect(await typeOf("l8")).eq("textList");
         expect(await typeOf("l9")).eq("textList");
         expect(await textOf("p9")).eq("a, b");
+        // with `type` written, a list of texts is read as maths (LISTS-2.8)
+        expect(await typeOf("l2")).eq("mathList");
+        expect(await textOf("p2")).eq("1");
     });
 
     it("empty lists of number and math, in either order, make a list of maths", async () => {
@@ -446,7 +477,7 @@ describe("list type diagnostics @group3", async () => {
             `<list type="text">$cc.x</list>`,
             `<list><list>$cc.x</list> 2</list>`,
             `<list>$s.y</list>`,
-            // the tag, as the bare form (D74 item 4)
+            // the tag, as the bare form (CHOICES-1.5)
             `<list extend="$cc.x"/>`,
             `<list copy="$cc.x"/>`,
             `<list extend="$s.y"/>`,
@@ -462,37 +493,44 @@ describe("list type diagnostics @group3", async () => {
         }
     });
 
-    it("a name the branches declare as an empty list and a list of another type gives only e0094", async () => {
-        // an empty list adds no items (COLL-4), but the name is still of
-        // its type, so the list tag gets the bare form's error (D74 item 4)
-        for (const [x1, x2] of [
-            [`<textList name="x"/>`, `<mathList name="x">1</mathList>`],
-            [`<textList name="x"/>`, `<mathList name="x"/>`],
-            [
-                `<textList name="x"/>`,
-                `<repeat name="x" for="1 2" valueName="v">$v</repeat>`,
-            ],
-            [`<list name="x"/>`, `<textList name="x">a</textList>`],
-        ]) {
-            for (const list of [
-                `<list>$cc.x</list>`,
-                `<list extend="$cc.x"/>`,
+    it(
+        "a name the branches declare as an empty list and a list of another type gives only e0094",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            // an empty list adds no items (LISTS-2.5), but the name is still of
+            // its type, so the list tag gets the bare form's error (CHOICES-1.5)
+            for (const [x1, x2] of [
+                [`<textList name="x"/>`, `<mathList name="x">1</mathList>`],
+                [`<textList name="x"/>`, `<mathList name="x"/>`],
+                [
+                    `<textList name="x"/>`,
+                    `<repeat name="x" for="1 2" valueName="v">$v</repeat>`,
+                ],
+                [`<list name="x"/>`, `<textList name="x">a</textList>`],
             ]) {
-                const { diagnostics } = await load(`
+                for (const list of [
+                    `<list>$cc.x</list>`,
+                    `<list extend="$cc.x"/>`,
+                ]) {
+                    const { diagnostics } = await load(`
     <booleanInput name="b"/>
     <conditionalContent name="cc"><case condition="$b">${x1}</case><else>${x2}</else></conditionalContent>
     <p name="p">${list}</p>
     `);
-                expect(codes(diagnostics.errors), x1 + x2 + list).eqls([
-                    "doenet-e0094",
-                ]);
-                expect(diagnostics.warnings, x1 + x2 + list).eqls([]);
+                    expect(codes(diagnostics.errors), x1 + x2 + list).eqls([
+                        "doenet-e0094",
+                    ]);
+                    expect(diagnostics.warnings, x1 + x2 + list).eqls([]);
+                }
             }
-        }
-    });
+        },
+    );
 
-    it("a reference that is its own error gives no w0213 beside it (DIAG-4)", async () => {
-        const branches = `
+    it(
+        "a reference that is its own error gives no w0213 beside it (DIAGNOSTICS-2.4)",
+        DIAG4,
+        async () => {
+            const branches = `
     <booleanInput name="b"/>
     <repeat name="r" for="1" valueName="k"><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent></repeat>
     <section name="sec"><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent></section>
@@ -501,24 +539,25 @@ describe("list type diagnostics @group3", async () => {
     <textList name="t">a b</textList>
     <choiceInput name="ci"><choice>$t[1]</choice></choiceInput>
     `;
-        for (const [list, code] of [
-            // through an iteration or a copy: the every-branch rule's error
-            [`<list>$r[1].cc.x</list>`, "doenet-e0094"],
-            [`<list extend="$r[1].cc.x"/>`, "doenet-e0094"],
-            [`<list>$sec2.cc.x</list>`, "doenet-e0094"],
-            [`<list extend="$sec2.cc.x"/>`, "doenet-e0094"],
-            // a name a branch lacks
-            [`<list>$c2.x</list>`, "doenet-e0093"],
-            // an input whose value type its choices don't decide
-            [`<list>$ci</list>`, "doenet-e0091"],
-        ]) {
-            const { diagnostics } = await load(
-                `${branches}<p name="p">${list}</p>`,
-            );
-            expect(codes(diagnostics.errors), list).eqls([code]);
-            expect(diagnostics.warnings, list).eqls([]);
-        }
-    });
+            for (const [list, code] of [
+                // through an iteration or a copy: the every-branch rule's error
+                [`<list>$r[1].cc.x</list>`, "doenet-e0094"],
+                [`<list extend="$r[1].cc.x"/>`, "doenet-e0094"],
+                [`<list>$sec2.cc.x</list>`, "doenet-e0094"],
+                [`<list extend="$sec2.cc.x"/>`, "doenet-e0094"],
+                // a name a branch lacks
+                [`<list>$c2.x</list>`, "doenet-e0093"],
+                // an input whose value type its choices don't decide
+                [`<list>$ci</list>`, "doenet-e0091"],
+            ]) {
+                const { diagnostics } = await load(
+                    `${branches}<p name="p">${list}</p>`,
+                );
+                expect(codes(diagnostics.errors), list).eqls([code]);
+                expect(diagnostics.warnings, list).eqls([]);
+            }
+        },
+    );
 
     it("a repeat's value in a list gives no w0213 when the repeat's for is the error", async () => {
         const { diagnostics } = await load(`
@@ -552,40 +591,43 @@ describe("list type diagnostics @group3", async () => {
         }
     });
 
-    it("a collection of numbers in one case and of maths in another is one type, of maths (#2731 item 14)", async () => {
-        // Integer, number and math are one type (D44 decision 3, D83 item
-        // 1), so "a collection of T" (COMP-11, the D74 amendment) matches:
-        // no error, and the items are the widest present, maths.
-        for (const [shown, items, first] of [
-            ["true", "1, 2", "1"],
-            ["false", "x, y", "x"],
-        ]) {
-            const branches = `
+    it(
+        "a collection of numbers in one case and of maths in another is one type, of maths (#2731 item 14)",
+        { tags: principle("CHOICES-1.5") },
+        async () => {
+            // Integer, number and math are one type (LISTS-2.5, LISTS-2.8), so "a collection of T" (CHOICES-1.5) matches:
+            // no error, and the items are the widest present, maths.
+            for (const [shown, items, first] of [
+                ["true", "1, 2", "1"],
+                ["false", "x, y", "x"],
+            ]) {
+                const branches = `
     <booleanInput name="b" prefill="${shown}"/>
     <conditionalContent name="cc"><case condition="$b"><numberList name="x">1 2</numberList></case><else><mathList name="x">x y</mathList></else></conditionalContent>
     `;
-            for (const [list, listType] of [
-                [`<list name="l" extend="$cc.x"/>`, "mathList"],
-                [`<list name="l">$cc.x</list>`, "mathList"],
-                [`<mathList name="l" extend="$cc.x"/>`, "mathList"],
-                [`<mathList name="l">$cc.x</mathList>`, "mathList"],
-                [`<group name="l">$cc.x</group>`, "group"],
-            ]) {
-                const { textOf, typeOf, diagnostics } = await load(
-                    `${branches}<p name="p">${list}</p><p name="first">$cc.x[1]</p><p name="sum"><math>$cc.x[1] + $cc.x[2]</math></p>`,
-                );
-                const label = `${list} (${shown})`;
-                expect(diagnostics.errors, label).eqls([]);
-                expect(diagnostics.warnings, label).eqls([]);
-                expect(await typeOf("l"), label).eq(listType);
-                expect(await textOf("p"), label).eq(items);
-                expect(await textOf("first"), label).eq(first);
-                expect(await textOf("sum"), label).eq(
-                    shown === "true" ? "1 + 2" : "x + y",
-                );
+                for (const [list, listType] of [
+                    [`<list name="l" extend="$cc.x"/>`, "mathList"],
+                    [`<list name="l">$cc.x</list>`, "mathList"],
+                    [`<mathList name="l" extend="$cc.x"/>`, "mathList"],
+                    [`<mathList name="l">$cc.x</mathList>`, "mathList"],
+                    [`<group name="l">$cc.x</group>`, "group"],
+                ]) {
+                    const { textOf, typeOf, diagnostics } = await load(
+                        `${branches}<p name="p">${list}</p><p name="first">$cc.x[1]</p><p name="sum"><math>$cc.x[1] + $cc.x[2]</math></p>`,
+                    );
+                    const label = `${list} (${shown})`;
+                    expect(diagnostics.errors, label).eqls([]);
+                    expect(diagnostics.warnings, label).eqls([]);
+                    expect(await typeOf("l"), label).eq(listType);
+                    expect(await textOf("p"), label).eq(items);
+                    expect(await textOf("first"), label).eq(first);
+                    expect(await textOf("sum"), label).eq(
+                        shown === "true" ? "1 + 2" : "x + y",
+                    );
+                }
             }
-        }
-    });
+        },
+    );
 
     it("a collection of numbers in one case and of texts in another stays two types, and a scalar math and number are one", async () => {
         const { diagnostics } = await load(`
@@ -596,7 +638,7 @@ describe("list type diagnostics @group3", async () => {
     <p>$cs.y</p>
     `);
         // a `<number>` and a `<math>` of one name are one type, the widest
-        // present, as collections of them are (D44, #2781 decision 2)
+        // present, as collections of them are (LISTS-2.5, #2781 decision 2)
         expect(codes(diagnostics.errors)).eqls(["doenet-e0094"]);
         expect(
             diagnostics.errors.map(({ message }) => message).join("\n"),
@@ -605,31 +647,37 @@ describe("list type diagnostics @group3", async () => {
         );
     });
 
-    it("a scalar tag of a name the branches declare with different tags is the bare form's error, and suggests no form that is an error", async () => {
-        const branches = `
+    it(
+        "a scalar tag of a name the branches declare with different tags is the bare form's error, and suggests no form that is an error",
+        { tags: principle("REFERENCES-2.1", "CHOICES-1.5") },
+        async () => {
+            const branches = `
     <booleanInput name="b"/>
     <conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent>
     <repeat name="r" for="1" valueName="k"><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent></repeat>
     `;
-        for (const [tag, reference] of [
-            ["math", "$cc.x"],
-            ["text", "$cc.x"],
-            ["math", "$r[1].cc.x"],
-        ]) {
-            const written = `<${tag} extend="${reference}"/>`;
-            const { diagnostics } = await load(
-                `${branches}<p name="p">${written}</p>`,
-            );
-            // the bare form's error on a scalar tag too (D74 item 4, REF-1,
-            // #2781 decision 1), with no suggestion of `<math>$cc.x</math>`,
-            // itself e0094
-            expect(codes(diagnostics.errors), written).eqls(["doenet-e0094"]);
-            expect(diagnostics.errors[0].message, written).eq(
-                `\`${reference}\` can't be used: \`x\` is a \`<math>\` in one case of \`cc\` and a \`<text>\` in another, so its type would change with what is shown. Use the same type, or different names.`,
-            );
-            expect(diagnostics.warnings, written).eqls([]);
-        }
-    });
+            for (const [tag, reference] of [
+                ["math", "$cc.x"],
+                ["text", "$cc.x"],
+                ["math", "$r[1].cc.x"],
+            ]) {
+                const written = `<${tag} extend="${reference}"/>`;
+                const { diagnostics } = await load(
+                    `${branches}<p name="p">${written}</p>`,
+                );
+                // the bare form's error on a scalar tag too (CHOICES-1.5, REFERENCES-1.2,
+                // #2781 decision 1), with no suggestion of `<math>$cc.x</math>`,
+                // itself e0094
+                expect(codes(diagnostics.errors), written).eqls([
+                    "doenet-e0094",
+                ]);
+                expect(diagnostics.errors[0].message, written).eq(
+                    `\`${reference}\` can't be used: \`x\` is a \`<math>\` in one case of \`cc\` and a \`<text>\` in another, so its type would change with what is shown. Use the same type, or different names.`,
+                );
+                expect(diagnostics.warnings, written).eqls([]);
+            }
+        },
+    );
 
     it("an error inside a value tag in a list is the list's error: nothing more where it is read", async () => {
         for (const [source, code] of [
@@ -709,25 +757,41 @@ describe("list type diagnostics @group3", async () => {
     <list name="e"/>
     <repeat for="$e" type="text" valueName="u"><point extend="$u"/></repeat>
     `);
-        // as an item of another type would be (D44 decision 4)
+        // as an item of another type would be (REPEATS-2.1)
         expect(codes(diagnostics.errors)).eqls(Array(3).fill("doenet-e0081"));
         expect(diagnostics.warnings).eqls([]);
     });
 
-    it("a repeat over a reference naming nothing is of no type, whatever type says", async () => {
-        const { diagnostics } = await load(`
+    it(
+        "a repeat over a reference naming nothing: the reference is the error, and the repeat is of no type, whatever type says (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+            ],
+        },
+        async () => {
+            const { diagnostics } = await load(`
     <list name="e"/>
     <group name="g">$nothing</group>
     <repeat for="$nothing" type="text" valueName="v"><point extend="$v"/></repeat>
     <repeat for="$g" type="text" valueName="x"><point extend="$x"/></repeat>
     <repeat for="$e $nothing" type="text" valueName="w"><point extend="$w"/></repeat>
     `);
-        // the repeat iterates over the blank `$nothing` gives, which is no
-        // text, so only the reference's own warning; an empty list of maths
-        // beside it is a math, not a text
-        expect(codes(diagnostics.errors)).eqls(["doenet-e0081"]);
-        expect(codes(diagnostics.warnings)).eqls(Array(3).fill("doenet-w0104"));
-    });
+            // `$nothing` names nothing whatever the document does: the error at
+            // load (DIAGNOSTICS-2.7), a blank in its place, in `for` and in the group's
+            // content alike (DIAGNOSTICS-2.5). The repeat iterates over the blank,
+            // which is no text, so only the reference's own error; an empty
+            // list of maths beside it is a math, not a text.
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0104",
+                "doenet-e0104",
+                "doenet-e0104",
+                "doenet-e0081",
+            ]);
+            expect(diagnostics.warnings).eqls([]);
+        },
+    );
 
     it("an empty list with no type, standing for a value, is a list of maths", async () => {
         const { diagnostics } = await load(`
@@ -760,7 +824,7 @@ describe("list type diagnostics @group3", async () => {
     <list name="l">  <collect from="$g"/></list>
     `);
             // the collect collects nothing, `w0252` at it, and no `w0213` for
-            // it (DIAG-4)
+            // it (DIAGNOSTICS-2.4)
             expect(codes(diagnostics.warnings)).eqls(["doenet-w0252", UNREAD]);
             const [ofCollect, atTag] = diagnostics.warnings;
             expect(atTag.message).contain("`$r[1].inner[1].a`");

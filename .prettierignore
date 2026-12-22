@@ -2,6 +2,7 @@
 node_modules
 target
 dist
+dist-cells
 lib-js-wasm-binding/pkg
 **/generated/*.json
 **/generated-assets/*.json
@@ -23,3 +24,14 @@ packages/doenetml-print/python/pretext_wasm/core
 # A separate git repository with its own prettier config and history. Without
 # this, a root `prettier:format` rewrites ~74 files nothing has touched, and the
 # collateral has to be reverted by hand before committing.
+
+# Benchmark runs: machine-written records, pages and index (scripts/render.mjs).
+packages/benchmark/results
+
+# Written by the cells core's performance gate (perf_gate --counts=...).
+packages/cells-core/crates/cells-gate/perf-gate-counts.json
+
+# Fuzz inputs: compact DAST the fuzzer reads byte for byte (seeds from
+# packages/cells-core/scripts/fuzz-seeds.sh, regressions kept as found).
+packages/cells-core/fuzz/seeds
+packages/cells-core/fuzz/regressions

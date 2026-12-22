@@ -190,7 +190,7 @@ export class ReferentDependency extends Dependency {
                 return undefined;
             }
 
-            // A tag in error at load reports that error alone (DIAG-5)
+            // A tag in error at load reports that error alone (DIAGNOSTICS-2.5)
             const referenceText = inErrorAtLoad(referringComponent)
                 ? undefined
                 : doenetMLStringForReference(

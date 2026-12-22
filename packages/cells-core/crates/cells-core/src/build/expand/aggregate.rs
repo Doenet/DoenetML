@@ -1,0 +1,403 @@
+//! Aggregates: the ports whose plan is an operator over a collection of
+//! components around the element, materialized from the tree the build
+//! stamped: a collect's gathered children and their count, every matrix
+//! input's grid, and the credit, steps and numbers, whose walks the
+//! template graph shares ([`crate::aggregate`], which says what each is).
+//!
+//! A collection that crosses a repeat makes the aggregate a *counted
+//! value*.
+
+use super::*;
+
+use crate::aggregate::{AggregateTree, Counter, Fill};
+use crate::components::{AggOp, Aggregate, Collection, Scored};
+use crate::program::SymKind;
+
+/// Expand, aggregates: a collect's gathered children and count, credit and
+/// section numbers, materialized from the tree the build stamped.
+impl<'c> Builder<'c> {
+    /// Materialize the document's and every section's `creditAchieved`
+    /// and `percentCreditAchieved`, and every section's `number`: the
+    /// aggregates over the scored items and the sibling sections. Runs
+    /// after every other prop has its source.
+    pub(in crate::build) fn aggregate_sources(&mut self) {
+        let root = self.root;
+        // The steps' gates first: the credits read them.
+        let stepped = self.gate_steps();
+        // A root boxed for an error of its own holds no credit.
+        if self.components.component_type[root.index()]
+            .aggregate_prop(AggOp::Credit, Collection::ScoredItems)
+            .is_some()
+        {
+            self.credit(root);
+        }
+        for c in CompIdx::below(self.components.len()) {
+            if let Some(Scored::Aggregates { .. }) =
+                self.components.component_type[c.index()].scored()
+            {
+                if self.aggregates_scores(c) {
+                    self.credit(c);
+                } else {
+                    self.untracked_credit(c);
+                }
+            }
+        }
+        for (c, steps) in stepped {
+            self.credit(c);
+            self.completed(c, &steps);
+        }
+        // Whether what each container holds was just submitted, and the
+        // credit its section-wide check work reports (ADR 0097).
+        for c in CompIdx::below(self.components.len()) {
+            self.just_submitted(c);
+        }
+        self.check_work_credits(root);
+        self.number_all(root);
+        self.grid_sources();
+        self.value_lists();
+    }
+
+    /// Materialize every list of its iterations' values
+    /// ([`AggOp::Values`] over [`Collection::Iterations`]): the list of
+    /// each iteration's item's default prop, after the element's own port
+    /// `first` when there is one; the missing value past the most inputs
+    /// an instruction reads.
+    fn value_lists(&mut self) {
+        for c in CompIdx::below(self.components.len()) {
+            let i = self.comp_instance[c.index()];
+            if i.is_none() {
+                continue;
+            }
+            let inst = self.instances[i.index()];
+            let plans = self.compiled.plans;
+            let lists: Vec<(usize, Option<u8>)> = plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .props
+                .iter()
+                .enumerate()
+                .filter_map(|(pi, p)| match p {
+                    Source::Flow(Flow::Aggregate(Aggregate {
+                        op: AggOp::Values { first },
+                        over: Collection::Iterations,
+                    })) => Some((pi, *first)),
+                    _ => None,
+                })
+                .collect();
+            for (pi, first) in lists {
+                let mut inputs: Vec<SlotId> = first
+                    .map(|f| self.slot(c, usize::from(f)))
+                    .into_iter()
+                    .collect();
+                for item in self.child_comps(c) {
+                    let ty = self.components.component_type[item.index()];
+                    if let Some(at) = ty.default_prop().and_then(|p| ty.prop_index(p)) {
+                        inputs.push(self.slot(item, at));
+                    }
+                }
+                let s = self.slot(c, pi);
+                let source = if inputs.len() > u8::MAX as usize {
+                    BuiltSource::Const(f64::NAN)
+                } else {
+                    self.op_source(OpSpec::Sym(SymKind::ListOfMath), &inputs)
+                };
+                self.fill_aggregate(s, AggOp::Values { first }, source);
+            }
+        }
+    }
+
+    /// Materialize every matrix input's grid (ADR 0045): the matrix of
+    /// its boxes' expressions, the item of each item of its iterations, by
+    /// row, its size read from its own ports ([`SymKind::Grid`]).
+    fn grid_sources(&mut self) {
+        for c in CompIdx::below(self.components.len()) {
+            let i = self.comp_instance[c.index()];
+            if i.is_none() {
+                continue;
+            }
+            let inst = self.instances[i.index()];
+            let plans = self.compiled.plans;
+            let grids: Vec<(usize, u8, u8)> = plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .props
+                .iter()
+                .enumerate()
+                .filter_map(|(pi, p)| match p {
+                    Source::Flow(Flow::Aggregate(Aggregate {
+                        op: AggOp::Grid { rows, cols },
+                        ..
+                    })) => Some((pi, *rows, *cols)),
+                    _ => None,
+                })
+                .collect();
+            for (pi, rows, cols) in grids {
+                let mut inputs = vec![
+                    self.slot(c, usize::from(rows)),
+                    self.slot(c, usize::from(cols)),
+                ];
+                for row in self.child_comps(c) {
+                    for b in self.child_comps(row) {
+                        let ty = self.components.component_type[b.index()];
+                        if let Some(at) = ty.box_expr() {
+                            inputs.push(self.slot(b, at));
+                        }
+                    }
+                }
+                let s = self.slot(c, pi);
+                // More boxes than an instruction reads make no matrix.
+                let source = if inputs.len() > u8::MAX as usize {
+                    BuiltSource::Const(f64::NAN)
+                } else {
+                    self.op_source(OpSpec::Sym(SymKind::Grid), &inputs)
+                };
+                self.fill_aggregate(s, AggOp::Grid { rows, cols }, source);
+            }
+        }
+    }
+
+    /// The components among `c`'s children.
+    fn child_comps(&self, c: CompIdx) -> Vec<CompIdx> {
+        let (s, n) = (
+            self.components.child_start[c.index()] as usize,
+            self.components.child_count[c.index()] as usize,
+        );
+        self.components.child_list[s..s + n]
+            .iter()
+            .filter_map(|e| e.as_comp())
+            .collect()
+    }
+
+    /// Expand a collect: its children are copies of what it
+    /// gathers, and its count is how many.
+    pub(in crate::build) fn expand_collect(&mut self, comp: CompIdx) -> Result<()> {
+        let inst = self.instances[self.comp_instance[comp.index()].index()];
+        let tpl = &self.compiled.plans.templates[inst.template.index()];
+        let Body::Collect { component_type } = tpl.row(inst.elem).body else {
+            unreachable!()
+        };
+        let from = tpl
+            .plan(inst.elem)
+            .from
+            .expect("planning gave a collect its `from`");
+        let (target, _) = self.resolve(from, inst.scope)?;
+        let mut found = Vec::new();
+        match target {
+            Resolved::Comp(c) => self.collect_descendants(c, component_type, &mut found),
+            Resolved::Iter(repeat, s) => {
+                for c in self.iteration_components(repeat, s) {
+                    if self.components.component_type[c.index()] == component_type {
+                        found.push(c);
+                    } else {
+                        self.collect_descendants(c, component_type, &mut found);
+                    }
+                }
+            }
+            Resolved::Missing => {}
+            Resolved::Chosen { .. } => {
+                return Err(Error::Unsupported(
+                    "<collect from> cannot be indexed by a cell".into(),
+                ));
+            }
+        }
+        let ty = tpl.row(inst.elem).component_type;
+        found.truncate(ty.gathered(&tpl.plan(inst.elem).props, found.len()));
+        let mut copies = Vec::with_capacity(found.len());
+        for &c in &found {
+            // Created without a type, the root standing in, so `copy_into`
+            // allocates the slots once.
+            let copy = self.new_component(
+                Role::Root.ty(),
+                StrId::NONE,
+                comp,
+                NodeId::NONE,
+                inst.scope,
+                0,
+            );
+            self.copy_into(copy, c);
+            copies.push(copy);
+        }
+        let entries: Vec<ChildEntry> = copies.iter().map(|&c| ChildEntry::comp(c)).collect();
+        self.set_children(comp, &entries);
+        let ty = self.components.component_type[comp.index()];
+        let count = ty
+            .aggregate_prop(AggOp::Count, Collection::Gathered)
+            .expect("a collect counts what it gathers");
+        let s0 = self.slot(comp, count);
+        // With no gathered original in an iteration, the number gathered is
+        // a constant at every count. Otherwise it is a counted value, which
+        // holds the number gathered (ADR 0028).
+        let count = self.counted(s0, copies.len() as f64);
+        if matches!(count, BuiltSource::Op(..)) {
+            self.follows_counts.insert(comp);
+        }
+        self.fill_aggregate(s0, AggOp::Count, count);
+        self.collected.insert(comp, copies);
+        Ok(())
+    }
+
+    /// Wire `s`, a slot its plan aggregates by `op`, once the tree is built.
+    /// Only such a slot, and only once.
+    fn fill_aggregate(&mut self, s: SlotId, op: AggOp, source: BuiltSource) {
+        // An elided port is never computed (ADR 0123).
+        if Some(s) == self.elided {
+            return;
+        }
+        let comp = self.slot_comp[s.index()];
+        let aggregate = comp != CompIdx::NONE && {
+            let i = self.comp_instance[comp.index()];
+            !i.is_none() && {
+                let inst = self.instances[i.index()];
+                let pi = self.slots().port_of(comp, s);
+                matches!(
+                    self.compiled.plans.templates[inst.template.index()].plan(inst.elem)
+                        .props
+                        .get(pi),
+                    Some(Source::Flow(Flow::Aggregate(a))) if a.op == op
+                )
+            }
+        };
+        assert!(
+            aggregate && matches!(self.sources[s.index()], BuiltSource::Unset),
+            "{} is not a slot left to wire as {op:?}",
+            self.slots().slot_label(s)
+        );
+        self.set_source(s, source);
+    }
+}
+
+/// The build's tree for the shared aggregate walks: the components it
+/// stamped, and their slots.
+impl AggregateTree for Builder<'_> {
+    type C = CompIdx;
+    type N = SlotId;
+
+    fn children_of(&self, c: CompIdx) -> Vec<CompIdx> {
+        self.child_comps(c)
+    }
+
+    fn type_of(&self, c: CompIdx) -> ComponentType {
+        self.components.component_type[c.index()]
+    }
+
+    fn all_components(&self) -> Vec<CompIdx> {
+        CompIdx::below(self.components.len()).collect()
+    }
+
+    fn plan_props(&self, c: CompIdx) -> Option<&[Source]> {
+        let i = self.comp_instance[c.index()];
+        if i.is_none() {
+            return None;
+        }
+        let inst = self.instances[i.index()];
+        Some(
+            &self.compiled.plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .props,
+        )
+    }
+
+    fn is_own(&self, c: CompIdx) -> bool {
+        !self.comp_instance[c.index()].is_none()
+    }
+
+    fn flag_on(&self, c: CompIdx, prop: usize) -> bool {
+        let s = self.slot(c, prop);
+        if Some(s) == self.elided {
+            // An elided port's source is never planned: its plan is read,
+            // as the template graph reads every flag (ADR 0123).
+            return matches!(
+                self.plan_props(c).and_then(|props| props.get(prop)),
+                Some(Source::Leaf(Leaf::Const(v))) if *v != 0.0
+            );
+        }
+        matches!(self.sources[s.index()], BuiltSource::Const(v) if v != 0.0)
+    }
+
+    fn const_of(&self, c: CompIdx, prop: usize) -> Option<f64> {
+        let s = self.slot(c, prop);
+        if Some(s) == self.elided {
+            return match self.plan_props(c).and_then(|props| props.get(prop)) {
+                Some(Source::Leaf(Leaf::Const(v))) => Some(*v),
+                _ => None,
+            };
+        }
+        match self.sources[s.index()] {
+            BuiltSource::Const(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    fn follows_counts_of(&self, c: CompIdx) -> bool {
+        self.follows_counts.contains(&c)
+    }
+
+    /// A build sees each pick it made.
+    fn picks_at_load(&self, _: CompIdx) -> bool {
+        false
+    }
+
+    fn port(&self, c: CompIdx, prop: usize) -> SlotId {
+        self.slot(c, prop)
+    }
+
+    fn constant_node(&mut self, v: f64) -> SlotId {
+        self.const_slot(v)
+    }
+
+    fn op_at(&mut self, at: CompIdx, spec: OpSpec, inputs: Vec<SlotId>) -> SlotId {
+        let scope = self.components.scope[at.index()];
+        self.op_slot(spec, &inputs, scope)
+    }
+
+    fn vec_out_at(&mut self, at: CompIdx, of: SlotId, k: u8) -> SlotId {
+        let scope = self.components.scope[at.index()];
+        self.anon_slot(BuiltSource::VecOut(of, k), scope)
+    }
+
+    fn fill(&mut self, s: SlotId, op: AggOp, fill: Fill<SlotId>) {
+        let source = match fill {
+            Fill::Alias(n) => BuiltSource::Alias(n),
+            Fill::Op(spec, inputs) => self.op_source(spec, &inputs),
+            Fill::Const(v) => BuiltSource::Const(v),
+            Fill::Counted(v) => self.counted(s, v),
+        };
+        self.fill_aggregate(s, op, source);
+    }
+
+    fn set_number(&mut self, s: SlotId, counter: &Counter<SlotId>) {
+        let number = match counter.before {
+            None => self.counted(s, counter.known + 1.0),
+            Some(b) => {
+                self.is_counted(s);
+                let k = self.const_slot(counter.known + 1.0);
+                self.op_source(OpSpec::Add, &[b, k])
+            }
+        };
+        self.fill_aggregate(s, AggOp::Count, number);
+    }
+
+    /// A build knows each step's place.
+    fn place(&mut self, _: CompIdx, known: f64, _: bool) -> SlotId {
+        self.const_slot(known)
+    }
+
+    fn step_gate(&self, k: CompIdx) -> Option<(CompIdx, SlotId)> {
+        self.step_gates.get(&k).copied()
+    }
+
+    fn set_step_gate(&mut self, k: CompIdx, of: CompIdx, gate: SlotId) {
+        self.step_gates.insert(k, (of, gate));
+    }
+
+    /// A build counts what it stamped ([`Fill::Counted`]).
+    fn deeper(&self, _: CompIdx, _: SlotId) -> bool {
+        false
+    }
+
+    fn deeper_comp(&self, _: CompIdx, _: CompIdx) -> bool {
+        false
+    }
+
+    fn mark_counted(&mut self, s: SlotId) {
+        self.is_counted(s);
+    }
+}

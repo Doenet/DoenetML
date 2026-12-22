@@ -55,9 +55,12 @@ export default class Point extends GraphicalComponent {
         });
     }
     static componentType = "point";
+    // Drawn as text outside a graph, in its container's text color
+    // (INHERITANCE-1.5).
+    static drawnAsTextOutsideGraph = true;
 
     // Missing while what it holds is only references that name nothing, or
-    // a blank entry of a list (`contentNamesNothing`, D40, #2544).
+    // a blank entry of a list (`contentNamesNothing`, VALUES-2.3, #2544).
     static missingWhenContentNamesNothing = true;
     static styleOverrideCategories = ["marker"];
 
@@ -80,9 +83,9 @@ export default class Point extends GraphicalComponent {
     static stateVariableToBeShadowed = "coords";
     static variableForIndexAsProp = "xs";
 
-    // The attributes that give what its content gives, before it (D49,
-    // D67): on a copy, children written replace them with the source's
-    // content (`addChildrenFromComposite`, D78 decision 2), unless they are
+    // The attributes that give what its content gives, before it (VALUES-2.6):
+    // on a copy, children written replace them with the source's
+    // content (`addChildrenFromComposite`, COPIES-1.10), unless they are
     // written on the copy too.
     static attributesGivingContent = ["x", "y", "z", "xs", "coords"];
 
@@ -121,7 +124,7 @@ export default class Point extends GraphicalComponent {
             description: "The point's coordinates as a single math expression.",
         };
         // Set by sugar, not by authors: content that `coords` or `xs`
-        // overrides entirely, made but not read (D49, D67, `doenet-w0202`).
+        // overrides entirely, made but not read (VALUES-2.6, `doenet-w0202`).
         attributes._unusedContent = {
             createComponentOfType: "coords",
             excludeFromSchema: true,
@@ -129,7 +132,7 @@ export default class Point extends GraphicalComponent {
         // Set by sugar, not by authors: whether the number of coordinates
         // of the content is decided only by its value
         // (`<point x="3">$ml[$i]</point>`), so whether `x`, `y` and `z`
-        // override it entirely is decided as it changes (D49 decision 3,
+        // override it entirely is decided as it changes (VALUES-2.6,
         // `doenet-w0202`; `contentAttributes`)
         attributes._contentSizeFromValue = {
             createPrimitiveOfType: "boolean",
@@ -261,7 +264,7 @@ export default class Point extends GraphicalComponent {
                 componentInfoObjects.componentIsSpecifiedType;
 
             // The value takes `x`/`y`/`z` first, then `coords` or a
-            // written `xs`, then the content (D49, D67). Content the
+            // written `xs`, then the content (VALUES-2.6). Content the
             // attributes override entirely is unused, with a warning.
             const wholeValueAttribute = ["coords", "xs"].find((name) =>
                 writtenAttributeNames.includes(name),
@@ -534,7 +537,7 @@ export default class Point extends GraphicalComponent {
 
     // A child in error (an unknown tag, a constraint in error) is left out,
     // and reported where it is written: the point keeps its value, with no
-    // such constraint, rather than becoming the error itself (DIAG-5).
+    // such constraint, rather than becoming the error itself (DIAGNOSTICS-2.5).
     static leavesOutChildErrors = true;
 
     static returnChildGroups() {
@@ -571,13 +574,13 @@ export default class Point extends GraphicalComponent {
         // Whether it holds only references that name nothing, as its
         // children or its `coords` (`center="$nothing"`), which makes a shape
         // it gives a point to missing (`BaseComponent.missingWhenPointsMissing`,
-        // D40), and makes the point itself missing
+        // VALUES-2.3), and makes the point itself missing
         // (`BaseComponent.missingWhenContentNamesNothing`, #2544). Only
         // where they give a coordinate `x`, `y` and `z` don't: the point is
-        // missing only when a coordinate it uses is (D49, #2596). An `xs`,
+        // missing only when a coordinate it uses is (VALUES-2.6, #2596). An `xs`,
         // written or made from tuple content, holds a blank in an entry, so
         // never names nothing as a whole, and comes before a point or vector
-        // child (D67).
+        // child (VALUES-2.6).
         stateVariableDefinitions.contentNamesNothing =
             contentNamesNothingDefinition("coords", {
                 coordinateAttributes: COORDINATE_ATTRIBUTES,
@@ -722,7 +725,7 @@ export default class Point extends GraphicalComponent {
         // interval, `notCoordinatesKind`), so its coordinate is blank and
         // the point reports `doenet-i0053`: a vector whose `head` or `tail`
         // this point is gives no `doenet-w0008` for its count, one cause
-        // giving one diagnostic (DIAG-4, #2778)
+        // giving one diagnostic (DIAGNOSTICS-2.4, #2778)
         stateVariableDefinitions.coordsAreNotCoordinates = {
             returnDependencies: () => ({
                 coords: {
@@ -784,10 +787,9 @@ export default class Point extends GraphicalComponent {
                     childGroups: ["pointsAndVectors"],
                     variableNames: ["numDimensions"],
                 },
-                // what the content gives is judged as its value is (D49
-                // decision 3, `contentDiagnosticsFromValue`): an info when
+                // what the content gives is judged as its value is (VALUES-2.6, `contentDiagnosticsFromValue`): an info when
                 // it can change, a warning when the DoenetML decides it
-                // (DIAG-2)
+                // (DIAGNOSTICS-2.2)
                 contentSizeFromValue: {
                     dependencyType: "stateVariable",
                     variableName: "contentSizeFromValue",
@@ -1137,10 +1139,10 @@ export default class Point extends GraphicalComponent {
                 // back: the coordinates past them are the point's own, as the
                 // definition reads them (`<point z="7">$Q</point>` of a `Q`
                 // with one coordinate), so a drag never asks `Q` for another
-                // dimension (D85 item 6)
+                // dimension (INTERACTION-1.6)
                 let numSourceCoords;
                 // `coords` that isn't coordinates (an array, `[5,6]`) gives
-                // a blank coordinate, which takes no write (INT-1, #2778)
+                // a blank coordinate, which takes no write (INTERACTION-1.1, #2778)
                 let coordsBlank = false;
 
                 if (globalDependencyValues.coords !== null) {
@@ -1469,8 +1471,8 @@ export default class Point extends GraphicalComponent {
                     desiredStateVariableValues.coords,
                 );
 
-                // An edit can't change the point's dimension (INT-1, D85
-                // item 6): more or fewer coordinates snap back, rather than
+                // An edit can't change the point's dimension (INTERACTION-1.6):
+                // more or fewer coordinates snap back, rather than
                 // keeping the first ones. The forward direction still does
                 // (`<point coords="$m"/>` follows `m`).
                 if (
@@ -1569,6 +1571,42 @@ export default class Point extends GraphicalComponent {
             isAlias: true,
             targetVariableName: "coords",
             description: "The point's coordinates as a single math expression.",
+        };
+
+        // What its renderer needs to know of `draggable`, `fixLocation` and
+        // `fixed`, computed here so that no renderer combines them: whether
+        // a reader can drag it (`movable`), and whether it takes a click, a
+        // focus or a switch at all (`interactive`). One definition makes
+        // both, so they share their dependencies.
+        stateVariableDefinitions.movable = {
+            forRenderer: true,
+            additionalStateVariablesDefined: [
+                { variableName: "interactive", forRenderer: true },
+            ],
+            returnDependencies: () => ({
+                draggable: {
+                    dependencyType: "stateVariable",
+                    variableName: "draggable",
+                },
+                fixLocation: {
+                    dependencyType: "stateVariable",
+                    variableName: "fixLocation",
+                },
+                fixed: {
+                    dependencyType: "stateVariable",
+                    variableName: "fixed",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    movable: Boolean(
+                        dependencyValues.draggable &&
+                        !dependencyValues.fixLocation &&
+                        !dependencyValues.fixed,
+                    ),
+                    interactive: !dependencyValues.fixed,
+                },
+            }),
         };
 
         stateVariableDefinitions.numericalXs = {

@@ -37,39 +37,47 @@ describe("createNewComponentIndices @group4", () => {
     // resolution in place later in the same pass, and finds nothing to change
     // in the placeholder only because its `nodeIdx` is `-1` and its
     // `nodesInResolvedPath` empty.
-    it("gives a duplicate its own ref resolution even when the path is empty", () => {
-        const source = referenceWithPath(3, []);
+    it(
+        "gives a duplicate its own ref resolution even when the path is empty",
+        { tags: ["internal"] },
+        () => {
+            const source = referenceWithPath(3, []);
 
-        const { components } = createNewComponentIndices([source], 10);
-        const duplicate = components[0] as SerializedComponent;
+            const { components } = createNewComponentIndices([source], 10);
+            const duplicate = components[0] as SerializedComponent;
 
-        expect(duplicate.extending).not.toBe(source.extending);
-        expect(unwrapSource(duplicate.extending!)).not.toBe(
-            unwrapSource(source.extending!),
-        );
-        expect(unwrapSource(duplicate.extending!).originalPath).eqls([]);
-        expect(unwrapSource(duplicate.extending!).nodeIdx).eq(7);
-    });
+            expect(duplicate.extending).not.toBe(source.extending);
+            expect(unwrapSource(duplicate.extending!)).not.toBe(
+                unwrapSource(source.extending!),
+            );
+            expect(unwrapSource(duplicate.extending!).originalPath).eqls([]);
+            expect(unwrapSource(duplicate.extending!).nodeIdx).eq(7);
+        },
+    );
 
     // The same for a path that does have parts, which is what every resolvable
     // reference has.
-    it("gives a duplicate its own ref resolution when the path has parts", () => {
-        const source = referenceWithPath(3, [
-            { name: "m", index: [] },
-            { name: "x", index: [] },
-        ]);
+    it(
+        "gives a duplicate its own ref resolution when the path has parts",
+        { tags: ["internal"] },
+        () => {
+            const source = referenceWithPath(3, [
+                { name: "m", index: [] },
+                { name: "x", index: [] },
+            ]);
 
-        const { components } = createNewComponentIndices([source], 10);
-        const duplicate = components[0] as SerializedComponent;
+            const { components } = createNewComponentIndices([source], 10);
+            const duplicate = components[0] as SerializedComponent;
 
-        expect(duplicate.extending).not.toBe(source.extending);
-        expect(unwrapSource(duplicate.extending!).originalPath).eqls([
-            { name: "m", index: [] },
-            { name: "x", index: [] },
-        ]);
-        expect(unwrapSource(source.extending!).originalPath).eqls([
-            { name: "m", index: [] },
-            { name: "x", index: [] },
-        ]);
-    });
+            expect(duplicate.extending).not.toBe(source.extending);
+            expect(unwrapSource(duplicate.extending!).originalPath).eqls([
+                { name: "m", index: [] },
+                { name: "x", index: [] },
+            ]);
+            expect(unwrapSource(source.extending!).originalPath).eqls([
+                { name: "m", index: [] },
+                { name: "x", index: [] },
+            ]);
+        },
+    );
 });

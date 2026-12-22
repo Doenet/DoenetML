@@ -179,9 +179,9 @@ export default class Substitute extends CompositeComponent {
 
     /**
      * A substitute reads one child, which its sugar makes of what is written
-     * in it, so a child written on a copy replaces its source's (REF-4a,
+     * in it, so a child written on a copy replaces its source's (REFERENCES-1.7,
      * #2546). An extend can't be given
-     * children (`doenet-e0057`, REF-7).
+     * children (`doenet-e0057`, REFERENCES-1.9).
      */
     static childGroupsReadOnce = ["anything"];
 
@@ -206,7 +206,7 @@ export default class Substitute extends CompositeComponent {
         // `<text>` child of a math substitute is read as a math, and a
         // `<math>` child of a text substitute as its text. So a copy that
         // writes another `type` reads its source's content with that type,
-        // as the source's DoenetML written again would (CPY-1, #2546).
+        // as the source's DoenetML written again would (COPIES-1.1, #2546).
         stateVariableDefinitions.originalValue = {
             returnDependencies: () => ({
                 type: {

@@ -12,7 +12,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("cobwebPolyline Tag Tests @group2", async () => {
-    it("logistic system", async () => {
+    it("logistic system", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <function name='f' hide='true' variables='x'>1/3*x*(3-x)+x</function>

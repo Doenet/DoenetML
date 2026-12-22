@@ -5,7 +5,7 @@ describe("check", () => {
     it("returns diagnostics of every type", async () => {
         const result = await check(`
     <answer>x</answer>
-    <p>$nothing</p>
+    <ray endpoint="(0,0)" direction="(1,1)" through="(2,3)" />
     <bogus />
     <sequence from="y" />
     `);

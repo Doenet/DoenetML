@@ -32,7 +32,11 @@ import { DraggableGraphicalSVs } from "./utils/graphicalSVs";
 import { usePointerDragState } from "./utils/pointerDragState";
 import { useBoardPointerTracking } from "./utils/useBoardPointerTracking";
 import { pointerEventToUserCoords } from "./utils/pointerToBoardCoords";
-import { resolveLineColor, resolveHandleColor } from "./utils/styleColors";
+import {
+    resolveLineColor,
+    resolveHandleColor,
+    resolveLabelTextColor,
+} from "./utils/styleColors";
 import { styleToDash } from "./utils/styleToDash";
 import { useDraggableRefs } from "./utils/useDraggableRefs";
 import { useJSXGraphCleanup } from "./utils/useJSXGraphCleanup";
@@ -125,6 +129,7 @@ export default React.memo(function LineSegment(props: UseDoenetRendererProps) {
             labelPosition: SVs.labelPosition,
             labelHasLatex: SVs.labelHasLatex,
             applyStyleToLabel: SVs.applyStyleToLabel,
+            labelTextColor: resolveLabelTextColor(SVs.labelTextStyle, darkMode),
             lineColor,
             layer: SVs.layer,
             maskLabel: SVs.maskLabel,
@@ -492,7 +497,12 @@ export default React.memo(function LineSegment(props: UseDoenetRendererProps) {
             ) {
                 const label = lineSegmentJXG.current.label;
                 label.needsUpdate = true;
-                syncLabelStrokeColor(label, SVs.applyStyleToLabel, lineColor);
+                syncLabelStrokeColor(
+                    label,
+                    SVs.applyStyleToLabel,
+                    lineColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
+                );
                 syncLabelMaskCssStyle(label, SVs.layer, {
                     maskLabel: SVs.maskLabel,
                 });

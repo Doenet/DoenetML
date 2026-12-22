@@ -32,6 +32,9 @@ export default class CallAction extends InlineComponent {
         });
     }
     static componentType = "callAction";
+    // A button is drawn in its style's color, so with no style it is style
+    // 1, as a graphical object is (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
 
     static componentDocs = {
         summary:

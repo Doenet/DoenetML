@@ -13,7 +13,7 @@ component that renders a 2D cartesian graph.
 
 <AttrPropDisplay name='graph'/>
 
-## Examples Page 1
+## Examples
 
 
 ### Example: Default `<graph>{:dn}`
@@ -187,14 +187,47 @@ component. See `<legend>{:dn}` for more examples.
 />
 ```
 
+```yaml expect
+expect:
+    shows: "Basic math with a textInput: 2 ＿ = 2 ＿ [graph: number, image, text, textInput, math, booleanInput, callAction]"
+steps:
+    - do: typeText
+      name: ti
+      value: x+1
+      expect:
+          shows: "Basic math with a textInput: 2 (x + 1) = 2 (x + 1) [graph: number, image, text, textInput, math, booleanInput, callAction]"
+```
+
 Many different components can be placed on a `<graph>{:dn}`. If the `anchor` attribute 
 is included, the rendered object is centered at the point specified. Otherwise, the 
 component is centered at $(0,0)$. 
 
 
-Note that `<mathInput/>{:dn}` components cannot be placed on a `<graph>{:dn}`. 
-Instead, a `<textInput/>{:dn}` can be included, and basic math expressions can be 
-performed for math entered into a `<textInput/>{:dn}`.
+Inputs can be placed on a graph too. What is typed into the `<textInput/>{:dn}` above is 
+text, which the `<math>{:dn}` above the graph reads as math. A `<mathInput/>{:dn}` can be 
+placed on a graph as well, and what is typed into it is math already:
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>A graph with a math input placed on it</shortDescription>
+  <mathInput name="mi" prefill="x^2">
+    <label>Type an expression</label>
+  </mathInput>
+</graph>
+<p>Twice what you typed: <math>2$mi</math></p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: mathInput] Twice what you typed: 2 x^{2}"
+steps:
+    - do: typeMath
+      name: mi
+      value: x+1
+      expect:
+          shows: "[graph: mathInput] Twice what you typed: 2 (x + 1)"
+```
 
 
 
@@ -222,6 +255,12 @@ performed for math entered into a `<textInput/>{:dn}`.
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { xMin: -1, xMax: 1, yMin: -2, yMax: 2, aspectRatio: 1 }
+```
+
 Use the `xMin`, `xMax`, `yMin` and `yMax` attributes to adjust the extents of 
 the axis scales. Note that the relative proportions of the axes will automatically 
 adjust to keep the `<graph>{:dn}` square unless the `identicalAxisScales` attribute 
@@ -244,6 +283,23 @@ is also specified, as illustrated in the second graph.
 $g.size</p>
 
 
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { width: 70px }
+    references:
+        - { ref: $g.size, value: tiny }
+steps:
+    - do: typeMath
+      name: w
+      value: "400"
+      expect:
+          renders:
+              g: { width: 425px }
+          references:
+              - { ref: $g.size, value: medium }
 ```
 
 
@@ -274,6 +330,14 @@ column is. See [Sizes](../concepts/essentialConcepts#sizes).
 <graph extend="$g" size="tiny"><shortDescription>A tiny graph</shortDescription></graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { width: 255px }
+    references:
+        - { ref: $g.size, value: small }
+```
+
 
 
 The `size` attribute specifies one of 5 size categories for the 
@@ -298,6 +362,12 @@ The `size` attribute specifies one of 5 size categories for the
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { aspectRatio: 2 }
+```
+
 
 
 The `aspectRatio` attribute allows for customization of the graph's default proportions.
@@ -317,6 +387,12 @@ The `aspectRatio` attribute allows for customization of the graph's default prop
 </graph>
 
 <graph extend="$g" displayMode="block" size="tiny"><shortDescription>A tiny block graph</shortDescription></graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { displayMode: inline, width: 70px }
 ```
 
 
@@ -347,10 +423,531 @@ modes are `inline`, and `block`.
 <graph extend="$g" horizontalAlign="right"><shortDescription>A tiny right-aligned graph</shortDescription></graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { displayMode: block, horizontalAlign: left }
+```
+
 
 
 The `horizontalAlign` attribute specifies the horizontal position on-screen 
 for the default block-mode style graph. Valid values are `left`, `center`, and `right`, 
 with a default of `center`.
+
+
+
+---
+
+### Attribute Example: shortDescription, decorative
+
+
+```doenet-editor-horiz
+<p>A graph without a shortDescription or decorative does not have enough information for assistive technology to interpret that graph and triggers a warning.</p>
+<graph name="deficientGraph">
+  <shortDescription>An empty graph used to illustrate a missing description warning</shortDescription>
+</graph>
+
+<p>In general, each graph should have a shortDescription set to a textual description of the graph contents.</p>
+<graph>
+  <shortDescription>A graph of the unit circle</shortDescription>
+  <circle fixed />
+</graph>
+
+<p>If for some reason, a graph is just present for decoration or contains no content that a user of a screen reader needs to be aware of, 
+the attribute decorative should be added to the graph.</p>
+<graph decorative>
+  <shortDescription>An empty decorative graph</shortDescription>
+</graph>
+```
+
+Typically a `<shortDescription>{:dn}` should be specified for each `<graph>{:dn}`.
+In special cases, the `decorative` attribute could be specified instead to indicate it can be ignored by screen readers.
+
+
+
+---
+
+### Attribute Example: identicalAxisScales
+
+
+```doenet-example
+<p>Without <attr>identicalAxisScales</attr></p> 
+<graph name="g" xMin="-5" xMax="5" grid="1 1" size="small">
+  <shortDescription>A graph with different scales for the x and y axes</shortDescription>
+  <point/>
+  <line>y=x</line>
+</graph>
+
+<p>With <attr>identicalAxisScales</attr></p> 
+<graph extend="$g" identicalAxisScales>
+  <shortDescription>A graph that is tall so its axes are the same scale</shortDescription>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { xMin: -5, xMax: 5, yMin: -10, yMax: 10, aspectRatio: 1, grid: [1, 1] }
+```
+
+
+
+When the `identicalAxisScales` attribute is used, the overall proportions of the `<graph>{:dn}` will be proportional to the range of the $x$ and $y$ axes, and the grid will be perfectly square.
+
+
+
+---
+
+### Attribute Example: displayXAxis, displayYAxis
+
+
+```doenet-example
+<graph name="g" 
+  displayXAxis="false" 
+  displayYAxis="false" 
+  size="small"
+  >
+    <shortDescription>A graph without x or y-axis displayed</shortDescription>
+    <point/>
+    <line>y = x</line>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { xAxis: false, yAxis: false }
+```
+
+
+
+Use the `displayXAxis` and `displayYAxis` attributes to set rendering of the axes 
+to `true` or `false`.
+
+
+
+---
+
+### Attribute Example: displayXAxisTicks, displayYAxisTicks
+
+
+```doenet-example
+<graph 
+  name="g" 
+  displayXAxisTicks="false" 
+  displayYAxisTicks="false" 
+  size="small"
+  >
+    <shortDescription>A graph without axis tick marks</shortDescription>
+    <point/>
+    <line>y = x</line>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { xTicks: false, yTicks: false, xTickLabels: false, yTickLabels: false }
+```
+
+
+
+Use the `displayXAxisTicks` and `displayYAxisTicks` attributes to set 
+rendering of the axes tick marks to `true` or `false`.
+
+If `displayXAxisTickLabels` or `displayYAxisTickLabels` is not specified,
+then the corresponding tick-label setting inherits from the matching tick
+visibility setting. For example, if `displayXAxisTicks="false"` and
+`displayXAxisTickLabels` is omitted, then the x-axis tick labels are also
+hidden.
+
+
+
+---
+
+### Attribute Example: displayXAxisTickLabels, displayYAxisTickLabels
+
+
+```doenet-example
+<graph 
+  name="g" 
+  displayXAxisTickLabels="false" 
+  displayYAxisTickLabels="false" 
+  size="small"
+  >
+    <shortDescription>A graph without axis tick labels</shortDescription>
+    <point/>
+    <line>y = x</line>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { xTicks: true, yTicks: true, xTickLabels: false, yTickLabels: false }
+```
+
+
+
+Use the `displayXAxisTickLabels` and `displayYAxisTickLabels` attributes to set 
+rendering of the axes tick labels to `true` or `false`.
+
+If either tick-label attribute is specified explicitly, it overrides the
+corresponding tick-visibility setting. This means you can independently show or
+hide tick marks and tick labels on each axis.
+
+
+
+---
+
+### Attribute Example: xLabelPosition, yLabelPosition
+
+
+```doenet-example
+<graph name="g" 
+  xLabelPosition="left" 
+  yLabelPosition="bottom" 
+  showNavigation="false"
+  >
+    <shortDescription>A graph with the x-label at the left and the y-label at the bottom</shortDescription>
+    <xLabel><m>x</m></xLabel>
+    <yLabel><m>y</m></yLabel>
+    <point/> 
+    <line>y = x</line>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { xLabel: '\(x\)', yLabel: '\(y\)', xLabelPosition: left, yLabelPosition: bottom }
+    references:
+        - { ref: $g.xLabelPosition, value: left }
+        - { ref: $g.yLabelPosition, value: bottom }
+```
+
+
+
+Use the `xLabelPosition` attribute to choose between a `left` position and 
+a `right` position for the $x$-axis label. The default position is `right`. 
+
+Use the `yLabelPosition` attribute to choose between a `top` position and 
+a `bottom` position for the $y$-axis label. The default position is `top`. 
+
+
+
+---
+
+### Attribute Example: yLabelAlignment
+
+
+```doenet-example
+<graph 
+  name="g" 
+  yLabelAlignment="right"  
+  showNavigation="false">
+    <shortDescription>A graph with the y-label aligned to the right of the axis</shortDescription>
+    <yLabel><m>y</m></yLabel>
+    <xLabel><m>x</m></xLabel>
+    <point/>
+    <line>y = x</line>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { yLabel: '\(y\)', yLabelAlignment: right }
+    references:
+        - { ref: $g.yLabelAlignment, value: right }
+```
+
+
+
+Use the `yLabelAlignment` attribute to choose between a `left` alignment and 
+a `right` alignment for the $y$-axis label. The default position is `left`, which means 
+the label appears to the left of the vertical axis.
+
+
+
+---
+
+### Attribute Example: xTickScaleFactor, yTickScaleFactor
+
+
+```doenet-editor-horiz
+<graph xTickScaleFactor="pi">
+  <shortDescription>A graph where the x-tick scale factor is pi</shortDescription>
+  <function>sin(x)</function>
+</graph>
+
+<graph yTickScaleFactor="pi">
+  <shortDescription>A graph where the y-tick scale factor is pi</shortDescription>
+  <function>1/x</function>
+</graph>
+```
+
+
+
+The `xTickScaleFactor` and `yTickScaleFactor` attributes apply a numerical 
+multiplier to the $x$-axis and the $y$-axis, respectively.
+
+
+
+---
+
+### Attribute Example: showNavigation
+
+
+```doenet-example
+<graph name="g" showNavigation="false" size="small">
+  <shortDescription>A graph where the navigation controls are not shown</shortDescription>
+  <point/>
+  <line>y = x</line>
+</graph>
+
+<graph extend="$g" showNavigation="true">
+  <shortDescription>A graph where the navigation controls are shown (the default)</shortDescription>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { navigationBar: false, navigable: true }
+steps:
+    - do: navigate
+      name: g
+      to: [-5, 5, -5, 5]
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 5, yMin: -5, yMax: 5 }
+```
+
+
+
+The `showNavigation` attribute controls whether the default zooming controls at the bottom of the `<graph>{:dn}` are visible.
+Even when the controls are not shown, the graph can still be panned by dragging it or zoomed by holding down Shift while scrolling.
+By default, `showNavigation` is set to `true`.
+
+
+---
+
+### Attribute Example: fixAxes
+
+
+```doenet-example
+<graph name="g" fixAxes="true" size="small">
+  <shortDescription>A graph with the axes fixed</shortDescription>
+  <point/>
+  <line>y = x</line>
+</graph>
+
+<graph copy="$g" fixAxes="false" >
+  <shortDescription>A graph without the axes fixed (the default)</shortDescription>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { navigable: false, navigationBar: false }
+steps:
+    - do: navigate
+      name: g
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+```
+
+
+
+If the `fixAxes` attribute is set to `true`, the user cannot zoom in and 
+out of the `<graph>{:dn}` or pan the graph from side to side. The navigation buttons at the base of the graph 
+will also not appear. By default, `fixAxes` is set to `false`.
+
+
+
+---
+
+### Attribute Example: grid
+
+
+```doenet-editor-horiz
+<p>Graph 1: If you zoom in and out below,
+  the grid adapts.</p>
+<graph name="g" grid size="small">
+  <shortDescription>A graph with a grid that adapts when the graph zoom is changed</shortDescription>
+  <point/>
+  <line>y = x</line>
+</graph>
+
+<p>Graph 2: If you zoom in and out below, 
+  the grid remains constant.</p>
+<graph extend="$g" grid="1 1">
+  <shortDescription>A graph with a grid that is fixed at an interval of 1</shortDescription>
+</graph>
+
+<p>Graph 3: If you zoom in and out below, 
+  the grid remains constant.</p>
+<graph extend="$g" grid="5 1">
+  <shortDescription>A graph with a grid that is fixed at an interval of 5 in the x-direction and 1 in the y-direction.</shortDescription>
+</graph>
+
+<p>Graph 4: If you zoom in and out below, 
+  the grid adapts.</p>
+<graph extend="$g" grid="dense">
+  <shortDescription>A graph with a dense grid that adapts when the graph zoom is changed</shortDescription>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { grid: medium }
+```
+
+The `grid` attribute specifies the spacing of the gridlines. Valid values are `none`, `medium`, `dense`, 
+and `a b` (where a is the x-axis spacing and b is the y-axis spacing).
+
+The default `<graph>{:dn}` does not show a grid; however, if only `grid` is specified, 
+then a default medium grid is shown.
+
+Unless the `grid="a b"` specification is used, all grid spacings adapt to the scale of the graph.
+
+
+
+---
+
+### Attribute Example: showBorder
+
+
+```doenet-editor-horiz
+<graph 
+  displayXAxis="false" 
+  displayYAxis="false" 
+  showNavigation="false" 
+  showBorder="false"
+  >
+    <shortDescription>A graph without a border showing a pentagon, circle, and rectangle</shortDescription>
+    <regularPolygon 
+      numSides="5" 
+      sideLength="4" 
+      center="(0,4)" 
+      filled/>
+    <circle 
+      center="(-4,-4)" 
+      radius="3" 
+      styleNumber="2" 
+      filled/>
+    <rectangle 
+      center="(4,-4)" 
+      width="5" 
+      height="3" 
+      styleNumber="3" 
+      filled/>
+</graph>
+```
+
+
+
+The `showBorder` attribute can be set to `false` to suppress rendering of the default border.
+
+
+
+## Property Examples
+
+### Property Example: Attributes as properties 1
+
+
+```doenet-editor-horiz
+<graph name="g" size="small">
+  <shortDescription>A graph of a pentagon</shortDescription>
+  <regularPolygon numSides="5" sideLength="4" filled/>
+</graph>
+
+<p><c>xmin, xmax</c> = $g.xMin, $g.xMax</p>
+<p><c>ymin, ymax</c> = $g.yMin, $g.yMax</p>
+<p><c>displayMode</c> = $g.displayMode</p>
+<p><c>horizontalAlign</c> = $g.horizontalAlign</p>
+<p><c>identicalAxisScales</c> = $g.identicalAxisScales</p>
+<p><c>displayXAxis</c> = $g.displayXAxis</p>
+<p><c>displayXAxisTicks</c> = $g.displayXAxisTicks</p>
+<p><c>displayXAxisTickLabels</c> = $g.displayXAxisTickLabels</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: regularPolygon] xmin, xmax = -10, 10 ymin, ymax = -10, 10 displayMode = block horizontalAlign = center identicalAxisScales = false displayXAxis = true displayXAxisTicks = true displayXAxisTickLabels = true"
+```
+
+
+
+The above listed `<graph>{:dn}` attributes are also accessible as properties.
+
+
+
+---
+
+### Property Example: Attributes as properties 2
+
+
+```doenet-editor-horiz
+<graph name="g" size="small">
+  <shortDescription>A graph of a pentagon</shortDescription>
+  <regularPolygon numSides="5" sideLength="4" filled/>
+</graph>
+
+<p><c>xLabelPosition</c> = $g.xLabelPosition</p>
+<p><c>yLabelAlignment</c> = $g.yLabelAlignment</p>
+<p><c>fixAxes</c> = $g.fixAxes</p>
+<p><c>showNavigation</c> = $g.showNavigation</p>
+<p><c>showBorder</c> = $g.showBorder</p>
+<p><c>size</c> = $g.size</p>
+<p><c>width</c> = $g.width</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: regularPolygon] xLabelPosition = right yLabelAlignment = left fixAxes = false showNavigation = true showBorder = true size = small width = 255px"
+```
+
+
+
+The above listed `<graph>{:dn}` attributes are also accessible as properties.
+
+
+
+---
+
+### Property Example: xScale, yScale
+
+
+```doenet-editor-horiz
+<graph name="g" size="small">
+  <shortDescription>A graph of a pentagon</shortDescription>
+  <regularPolygon numSides="5" sideLength="4" filled/>
+</graph>
+
+<p><c>xScale, yScale</c> = $g.xScale, $g.yScale</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: regularPolygon] xScale, yScale = 20, 20"
+steps:
+    - do: navigate
+      name: g
+      to: [-5, 5, -10, 10]
+      expect:
+          shows: "[graph: regularPolygon] xScale, yScale = 10, 20"
+```
+
+
+
+The `xScale` and `yScale` properties return the current 
+extents of the graph axes and adapt to the zooming of the graph.
 
 

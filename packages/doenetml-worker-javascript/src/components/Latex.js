@@ -33,7 +33,7 @@ export default class Latex extends TextComponent {
                 dependencyType: "child",
                 childGroups: ["textLike"],
                 // a missing child reads as a blank, `＿`, as in a `<text>`
-                // (VAL-5)
+                // (VALUES-1.2)
                 variableNames: ["text", "latex", "valueMissing"],
                 variablesOptional: true,
             },

@@ -1,0 +1,4 @@
+a value in a list's item follows its source: cells 18 · essential 1 · constant 16 · instrs 1 · components 7
+the marker is presentation: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
+lists nest: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
+an attribute nothing reads is an error, and the tag is made without it: cells 13 · essential 0 · constant 13 · instrs 0 · components 4

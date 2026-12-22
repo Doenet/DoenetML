@@ -1,6 +1,6 @@
 /**
  * A `<conditionalContent>` and a `<select>` written to pick one are not
- * collections (D72, COLL-1, COLL-3): each stands for what it shows, so an
+ * collections (CHOICES-1.8, LISTS-1.3, LISTS-2.4): each stands for what it shows, so an
  * index after one reaches into what its case or pick holds, as after a
  * `<group>` of one. `$cc[2]` of a case holding `<math>(1,2)</math>` is `2`,
  * and `$cc[1]` never names the case itself.
@@ -16,7 +16,7 @@
  * reported quotes the reference as written (`originalPath`).
  *
  * Which `<select>` picks one is read by the one definition of a
- * one-shown-thing at load (`isOneShownThingAtLoad`, D72 item 5):
+ * one-shown-thing at load (`isOneShownThingAtLoad`, CHOICES-1.8):
  * `numToSelect` left out or written as `1`, and, on a copy that doesn't
  * write one, as the one it copies picks, through a chain of copies.
  *
@@ -42,7 +42,7 @@ export function isShownIndex(index: any): boolean {
  * Whether the component `node` (or the one a `_copy` makes) is a
  * one-shown-thing the resolver stops at with an index left unresolved: a
  * `<conditionalContent>` or a `<select>` that picks one, by the one
- * definition (`isOneShownThingAtLoad`, D72 item 5), also written with
+ * definition (`isOneShownThingAtLoad`, CHOICES-1.8), also written with
  * `copy` or `extend`. Another chooser that picks one makes a list of values,
  * whose index the worker reads into its one value as it runs
  * (`intoOnePickValue`).

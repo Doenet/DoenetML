@@ -1,0 +1,3348 @@
+# `<graph>`
+
+What a `<graph>` does: the region of the plane it shows and how a reader pans and zooms it, what
+it draws around its objects (axes, ticks, grid, border, navigation bar, axis labels), how large it
+is drawn, what it holds, and what its properties give. This is a tag spec ([README](README.md)):
+each statement has an id from what it says, `graph.bounds`, and under it the cases that check it,
+run on the JavaScript core and the cells core. The statements are grouped under headings that
+carry no id. What a graph shares with other tags (a reference to an attribute, a reader's change
+kept on reload, `fixed`, an extend, a property with an attribute's name) is stated by the
+principles; a statement here names the principle, and its cases check what is particular to a
+graph. The axis labels are written as `<xLabel>` and `<yLabel>` ([xLabel](xLabel.md),
+[yLabel](yLabel.md)), and the legend as `<legend>` ([legend](legend.md)).
+
+A result reads as the principle cases do: `shows` is what the document shows, a graph the kinds it
+draws, `[graph: point]` (or `[graph]`, when a case doesn't check them); `renders` is what the
+graph is drawn as: its bounds, axes, ticks, grid, border, whether a reader can navigate it, its
+width and its aspect ratio; a reference check is a reference's exact `value`, written at the end
+of the document without changing it.
+
+## Bounds
+
+### graph.bounds: a graph shows x from `xMin` to `xMax` and y from `yMin` to `yMax`, −10 to 10 unless written
+
+**Statement.** A graph shows the region of the plane from `xMin` to `xMax` across and from `yMin`
+to `yMax` up, each −10 or 10 unless written. Writing some of them leaves the others at their
+defaults. Each is a number, written as a math is (`-pi`, `2pi`), or from a reference or an
+expression that a change to what it references changes (ATTRIBUTES-1.2, ATTRIBUTES-1.3). Text that
+isn't a number is an error at the attribute, and the graph is drawn as if it weren't written
+(ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a value that can change, it is an info while the value
+isn't a number, and the bound is drawn as if it weren't written (DIAGNOSTICS-2.2). Each bound is a property of the graph (PROPERTIES-2.1), and so
+are `xScale` and `yScale`, the width `xMax − xMin` and the height `yMax − yMin` of the region.
+
+```yaml case
+name: by default x and y run from −10 to 10
+doenetML: <graph name="g"/>
+expect:
+    shows: "[graph]"
+    renders:
+        g: { kind: graph, xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+    references:
+        - { ref: $g.xMin, value: -10 }
+        - { ref: $g.xMax, value: 10 }
+        - { ref: $g.yMin, value: -10 }
+        - { ref: $g.yMax, value: 10 }
+        - { ref: $g.xScale, value: 20 }
+        - { ref: $g.yScale, value: 20 }
+```
+
+```yaml case
+name: the four bounds written
+doenetML: <graph name="g" xMin="-5" xMax="5" yMin="-2" yMax="8"/>
+expect:
+    renders:
+        g: { xMin: -5, xMax: 5, yMin: -2, yMax: 8 }
+    references:
+        - { ref: $g.xMin, value: -5 }
+        - { ref: $g.xMax, value: 5 }
+        - { ref: $g.yMin, value: -2 }
+        - { ref: $g.yMax, value: 8 }
+        - { ref: $g.xScale, value: 10 }
+        - { ref: $g.yScale, value: 10 }
+```
+
+```yaml case
+name: a bound not written keeps its default
+doenetML: <graph name="g" xMin="5" yMax="3"/>
+expect:
+    renders:
+        g: { xMin: 5, xMax: 10, yMin: -10, yMax: 3 }
+    references:
+        - { ref: $g.xScale, value: 5 }
+        - { ref: $g.yScale, value: 13 }
+```
+
+```yaml case
+name: bounds written as math, from references and expressions, follow what they reference
+doenetML: |
+    <mathInput name="n" prefill="-3"/>
+    <graph name="g" xMin="$n" xMax="2-$n" yMin="-pi" yMax="2pi"/>
+expect:
+    renders:
+        g: { xMin: -3, xMax: 5, yMin: -3.141592653589793, yMax: 6.283185307179586 }
+steps:
+    - do: typeMath
+      name: n
+      value: "-4"
+      expect:
+          renders:
+              g: { xMin: -4, xMax: 6, yMin: -3.141592653589793, yMax: 6.283185307179586 }
+          references:
+              - { ref: $g.xMin, value: -4 }
+              - { ref: $g.xMax, value: 6 }
+```
+
+```yaml case
+name: a bound that isn't a number is an error at the attribute, and the graph keeps its default
+doenetML: <graph name="g" xMin="abc"/>
+expect:
+    shows: "[graph] ⟦⟧"
+    renders:
+        g: { xMin: -10, xMax: 10 }
+    references:
+        - { ref: $g.xMin, value: -10 }
+    diagnostics:
+        - { level: error, marks: 'xMin="abc"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the bound is NaN, silently, and no error box follows the graph"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders g: xMin"
+            - "after the load: $g.xMin is"
+            - 'after the load: no error at "xMin=\"abc\""'
+    cells:
+        ref: "#3075"
+        reason: "an error at the whole graph, which isn't drawn, and every bound is blank"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders g: it is not drawn"
+            - "after the load: $g.xMin is"
+            - 'after the load: no error at "xMin=\"abc\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<graph name=\"g\" xMin=\"abc\"/>"'
+```
+
+```yaml case
+name: a bound from an input that isn't a number is an info while it isn't, and the bound keeps its default
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <mathInput name="n" prefill="-3"/>
+    <graph name="g" xMin="$n"/>
+expect:
+    renders:
+        g: { xMin: -3, xMax: 10 }
+steps:
+    - do: typeMath
+      name: n
+      value: x
+      expect:
+          renders:
+              g: { xMin: -10, xMax: 10 }
+          references:
+              - { ref: $g.xMin, value: -10 }
+          diagnostics:
+              - { level: info, marks: 'xMin="$n"' }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          renders:
+              g: { xMin: 2, xMax: 10 }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the bound is NaN, with no info"
+        fails:
+            - "after step 1 (typeMath): renders g: xMin"
+            - "after step 1 (typeMath): $g.xMin is"
+            - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
+    cells:
+        ref: "#3072"
+        reason: "the bound is NaN, with no info"
+        fails:
+            - "after step 1 (typeMath): renders g: xMin"
+            - "after step 1 (typeMath): $g.xMin is"
+            - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
+```
+
+### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
+
+**Statement.** Bounds that cross, an `xMin` that isn't less than `xMax` (or a `yMin` that isn't
+less than `yMax`), are kept as written, and the graph is drawn with them, with a warning at the
+graph (DIAGNOSTICS-2.1). When they come from a value that can change, it is an info instead, while
+they cross (DIAGNOSTICS-2.2). A bound not written keeps its default even when a bound written
+crosses it: `xMin="20"` alone leaves `xMax` at 10.
+
+```yaml case
+name: bounds written crossed or equal are kept, with a warning at the graph
+doenetML: |
+    <graph name="g1" xMin="5" xMax="-5"/>
+    <graph name="g2" yMin="3" yMax="3"/>
+expect:
+    shows: "[graph] [graph]"
+    renders:
+        g1: { xMin: 5, xMax: -5, yMin: -10, yMax: 10 }
+        g2: { xMin: -10, xMax: 10, yMin: 3, yMax: 3 }
+    references:
+        - { ref: $g1.xMin, value: 5 }
+        - { ref: $g1.xMax, value: -5 }
+        - { ref: $g2.yMax, value: 3 }
+    diagnostics:
+        - { level: warning, marks: '<graph name="g1" xMin="5" xMax="-5"/>' }
+        - { level: warning, marks: '<graph name="g2" yMin="3" yMax="3"/>' }
+expectedFailures:
+    js:
+        ref: "#4079"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: no warning at "<graph name=\"g2\" yMin=\"3\" yMax=\"3\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: no warning at "<graph name=\"g2\" yMin=\"3\" yMax=\"3\"/>"'
+```
+
+```yaml case
+# Pinning: as decided on #3250, writing only xMin past xMax's default leaves xMax at its default
+# (both cores agree); the warning for the crossed bounds is what graph.crossed-bounds states.
+name: an xMin written past xMax's default doesn't move xMax
+doenetML: <graph name="g" xMin="20"/>
+expect:
+    renders:
+        g: { xMin: 20, xMax: 10 }
+    references:
+        - { ref: $g.xMin, value: 20 }
+        - { ref: $g.xMax, value: 10 }
+    diagnostics:
+        - { level: warning, marks: '<graph name="g" xMin="20"/>' }
+expectedFailures:
+    js:
+        ref: "#4079"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<graph name=\"g\" xMin=\"20\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<graph name=\"g\" xMin=\"20\"/>"'
+```
+
+```yaml case
+name: bounds from an input that cross are an info while they cross
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <mathInput name="n" prefill="0"/>
+    <graph name="g" xMin="$n"/>
+expect:
+    renders:
+        g: { xMin: 0, xMax: 10 }
+steps:
+    - do: typeMath
+      name: n
+      value: "20"
+      expect:
+          renders:
+              g: { xMin: 20, xMax: 10 }
+          diagnostics:
+              - { level: info, marks: '<graph name="g" xMin="$n"/>' }
+    - do: typeMath
+      name: n
+      value: "-3"
+      expect:
+          renders:
+              g: { xMin: -3, xMax: 10 }
+expectedFailures:
+    js:
+        ref: "#4079"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+```
+
+## Navigation
+
+### graph.navigate: a reader pans and zooms a graph, which changes its bounds, kept on reload
+
+**Statement.** A reader pans and zooms a graph, which gives it new bounds: what it shows and its
+`xMin`, `xMax`, `yMin` and `yMax` change together. The new bounds replace those written as plain
+text, or not written, and are restored on reload (ATTRIBUTES-2.1, SAVING-2.1). A bound written as
+one reference passes the change to what it references (ATTRIBUTES-2.2), and one written as an
+expression back through it (ATTRIBUTES-2.3); a fixed value it references refuses the change to
+that bound, and the others still change (INHERITANCE-1.1). An extend of a graph shows the same
+region, and navigating either navigates both (REFERENCES-2.3).
+
+```yaml case
+name: a pan and a zoom change the bounds, and a reload keeps them
+doenetML: <graph name="g"/>
+expect:
+    renders:
+        g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, navigable: true }
+steps:
+    - do: navigate
+      name: g
+      to: [-5, 15, -8, 12]
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 15, yMin: -8, yMax: 12 }
+          references:
+              - { ref: $g.xMin, value: -5 }
+              - { ref: $g.xMax, value: 15 }
+              - { ref: $g.yMin, value: -8 }
+              - { ref: $g.yMax, value: 12 }
+    - do: navigate
+      name: g
+      to: [-20, 20, -20, 20]
+      expect:
+          renders:
+              g: { xMin: -20, xMax: 20, yMin: -20, yMax: 20 }
+          references:
+              - { ref: $g.xScale, value: 40 }
+    - do: reload
+      expect:
+          renders:
+              g: { xMin: -20, xMax: 20, yMin: -20, yMax: 20 }
+          references:
+              - { ref: $g.xMin, value: -20 }
+```
+
+```yaml case
+name: navigating replaces the bounds written, and a reload keeps them
+doenetML: <graph name="g" xMin="-4" xMax="4" yMin="-3" yMax="3"/>
+expect:
+    renders:
+        g: { xMin: -4, xMax: 4, yMin: -3, yMax: 3 }
+steps:
+    - do: navigate
+      name: g
+      to: [0, 8, -3, 3]
+      expect:
+          renders:
+              g: { xMin: 0, xMax: 8, yMin: -3, yMax: 3 }
+    - do: reload
+      expect:
+          renders:
+              g: { xMin: 0, xMax: 8, yMin: -3, yMax: 3 }
+          references:
+              - { ref: $g.xMin, value: 0 }
+              - { ref: $g.xMax, value: 8 }
+```
+
+```yaml case
+name: a bound written as one reference passes the change to what it references
+principle: ATTRIBUTES-2.2
+doenetML: <number name="n">-4</number><graph name="g" xMin="$n"/>
+expect:
+    shows: "-4 [graph]"
+steps:
+    - do: navigate
+      name: g
+      to: [-2, 12, -10, 10]
+      expect:
+          shows: "-2 [graph]"
+          renders:
+              g: { xMin: -2, xMax: 12 }
+    - do: reload
+      expect:
+          shows: "-2 [graph]"
+          renders:
+              g: { xMin: -2, xMax: 12 }
+```
+
+```yaml case
+name: a bound written as an expression passes the change back through it
+principle: ATTRIBUTES-2.3
+doenetML: <number name="n">-4</number><graph name="g" xMin="$n+1"/>
+expect:
+    shows: "-4 [graph]"
+    renders:
+        g: { xMin: -3 }
+steps:
+    - do: navigate
+      name: g
+      to: [-2, 10, -10, 10]
+      expect:
+          shows: "-3 [graph]"
+          renders:
+              g: { xMin: -2, xMax: 10 }
+```
+
+```yaml case
+name: a fixed value refuses its bound, and the other bounds still change
+principle: INHERITANCE-1.1
+doenetML: <number name="n" fixed>-4</number><graph name="g" xMin="$n"/>
+expect:
+    shows: "-4 [graph]"
+    renders:
+        g: { xMin: -4, xMax: 10, yMin: -10, yMax: 10 }
+steps:
+    - do: navigate
+      name: g
+      to: [-2, 12, -5, 5]
+      expect:
+          shows: "-4 [graph]"
+          renders:
+              g: { xMin: -4, xMax: 12, yMin: -5, yMax: 5 }
+```
+
+```yaml case
+name: a graph and its extend show the same region, and navigating either navigates both
+principle: REFERENCES-2.3
+doenetML: <graph name="g" xMin="-4"/><graph name="g2" extend="$g"/>
+expect:
+    renders:
+        g2: { xMin: -4, xMax: 10 }
+steps:
+    - do: navigate
+      name: g2
+      to: [-6, 6, -7, 7]
+      expect:
+          renders:
+              g: { xMin: -6, xMax: 6, yMin: -7, yMax: 7 }
+              g2: { xMin: -6, xMax: 6, yMin: -7, yMax: 7 }
+    - do: navigate
+      name: g
+      to: [1, 2, 3, 4]
+      expect:
+          renders:
+              g: { xMin: 1, xMax: 2, yMin: 3, yMax: 4 }
+              g2: { xMin: 1, xMax: 2, yMin: 3, yMax: 4 }
+```
+
+### graph.fix-axes: `fixAxes` holds the bounds; `fixed` holds them and everything in the graph
+
+**Statement.** A graph with `fixAxes` can't be panned or zoomed: a reader's navigation is
+refused, and it is drawn with no navigation bar. `fixAxes` holds only the bounds: the objects in
+the graph can still be dragged. A `fixed` graph refuses every change (INHERITANCE-1.1), so it has
+`fixAxes` too, and the objects in it are fixed as well (INHERITANCE-1.5). `fixAxes` is a property
+of the graph (PROPERTIES-2.1), true for a fixed graph: `fixAxes="false"` on a fixed graph is
+ignored, with a warning at it (DIAGNOSTICS-2.8). An extend or a copy of a graph with `fixAxes` has
+it too (REFERENCES-1.5, INHERITANCE-1.7). `fixAxes` refuses a change to a bound or a scale through
+an input bound to it (`xMin`, `xMax`, `yMin`, `yMax`, `xScale`, `yScale`): the input snaps back.
+Such an input can never write, so with `fixAxes` written it is a warning at the input
+(INTERACTION-1.1), as decided on #3250; it isn't an error, and the input still shows the value.
+When `fixAxes` comes from a value that can change, it is an info at the input while `fixAxes` is
+true (DIAGNOSTICS-2.2). An input that is itself `disabled` or `fixed`, written on it or inherited,
+gets neither (INTERACTION-1.1).
+
+```yaml case
+name: a graph with fixAxes refuses a pan, and a graph without it pans
+doenetML: <graph name="g" fixAxes/><graph name="free"/>
+expect:
+    renders:
+        g: { navigable: false, navigationBar: false }
+        free: { navigable: true, navigationBar: true }
+steps:
+    - do: navigate
+      name: g
+      to: [-5, 15, -8, 12]
+      expect:
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+    - do: navigate
+      name: free
+      to: [-5, 15, -8, 12]
+      expect:
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+              free: { xMin: -5, xMax: 15, yMin: -8, yMax: 12 }
+    - do: reload
+      expect:
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, navigable: false }
+              free: { xMin: -5, xMax: 15, yMin: -8, yMax: 12 }
+```
+
+```yaml case
+name: a fixed graph refuses a pan
+principle: INHERITANCE-1.1
+doenetML: <graph name="g" fixed/><graph name="free"/>
+expect:
+    renders:
+        g: { navigable: false, navigationBar: false }
+steps:
+    - do: navigate
+      name: g
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+    - do: navigate
+      name: free
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              free: { xMin: 0, xMax: 4, yMin: 0, yMax: 4 }
+```
+
+```yaml case
+name: fixAxes holds the bounds, not the objects in the graph
+doenetML: <graph name="g" fixAxes><point name="P">(1,2)</point></graph>
+expect:
+    renders:
+        P: { coords: [1, 2], movable: true }
+steps:
+    - do: drag
+      name: P
+      to: [3, -4]
+      expect:
+          renders:
+              P: { coords: [3, -4], movable: true }
+              g: { navigable: false }
+```
+
+```yaml case
+name: the objects in a fixed graph are fixed
+principle: INHERITANCE-1.5
+doenetML: |
+    <graph name="g" fixed><point name="P">(1,2)</point></graph>
+    <graph><point name="free">(1,2)</point></graph>
+expect:
+    renders:
+        P: { movable: false }
+steps:
+    - do: drag
+      name: P
+      to: [3, -4]
+      expect:
+          renders:
+              P: { coords: [1, 2] }
+    - do: drag
+      name: free
+      to: [3, -4]
+      expect:
+          renders:
+              free: { coords: [3, -4] }
+```
+
+```yaml case
+name: fixAxes is a property, true for a fixed graph
+principle: PROPERTIES-2.1
+doenetML: <graph name="g1"/><graph name="g2" fixAxes/><graph name="g3" fixed/>
+expect:
+    references:
+        - { ref: $g1.fixAxes, value: false }
+        - { ref: $g2.fixAxes, value: true }
+        - { ref: $g3.fixAxes, value: true }
+        - { ref: $g3.fixed, value: true }
+expectedFailures:
+    cells:
+        ref: "#3320"
+        reason: "a graph's boolean property is 0 or 1"
+        fails:
+            - "after the load: $g1.fixAxes is"
+            - "after the load: $g2.fixAxes is"
+            - "after the load: $g3.fixAxes is"
+```
+
+```yaml case
+name: an extend of a graph with fixAxes has fixAxes
+principle: REFERENCES-1.5
+doenetML: <graph name="g" fixAxes/><graph name="g2" extend="$g"/><graph name="free"/>
+expect:
+    renders:
+        g2: { navigable: false, navigationBar: false }
+    references:
+        - { ref: $g2.fixAxes, value: true }
+steps:
+    - do: navigate
+      name: g2
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              g2: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+    - do: navigate
+      name: free
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              free: { xMin: 0, xMax: 4, yMin: 0, yMax: 4 }
+expectedFailures:
+    cells:
+        ref: "#4067"
+        reason: "the extend is sent fixAxes false and $g2.fixAxes is 0, though the pan is refused"
+        fails:
+            - "after the load: renders g2: navigable"
+            - "after the load: renders g2: navigationBar"
+            - "after the load: $g2.fixAxes is"
+```
+
+```yaml case
+name: a copy of a graph with fixAxes has fixAxes
+principle: INHERITANCE-1.7
+doenetML: <graph name="g" fixAxes/><graph name="g3" copy="$g"/><graph name="free"/>
+expect:
+    renders:
+        g3: { navigable: false }
+steps:
+    - do: navigate
+      name: g3
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              g3: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+    - do: navigate
+      name: free
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              free: { xMin: 0, xMax: 4, yMin: 0, yMax: 4 }
+expectedFailures:
+    cells:
+        ref: "#4067"
+        reason: "the copy has no fixAxes, and the pan moves it"
+        fails:
+            - "after the load: renders g3: navigable"
+            - "after step 1 (navigate): renders g3: xMin"
+            - "after step 1 (navigate): renders g3: xMax"
+            - "after step 1 (navigate): renders g3: yMin"
+            - "after step 1 (navigate): renders g3: yMax"
+```
+
+```yaml case
+name: fixAxes="false" on a fixed graph is ignored, with a warning
+principle: DIAGNOSTICS-2.8
+doenetML: <graph name="g" fixed fixAxes="false"/><graph name="free"/>
+expect:
+    renders:
+        g: { navigable: false, navigationBar: false }
+    references:
+        - { ref: $g.fixAxes, value: true }
+    diagnostics:
+        - { level: warning, marks: 'fixAxes="false"' }
+steps:
+    - do: navigate
+      name: g
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+    - do: navigate
+      name: free
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              free: { xMin: 0, xMax: 4, yMin: 0, yMax: 4 }
+expectedFailures:
+    js:
+        ref: "#4080"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "fixAxes=\"false\""'
+    cells:
+        ref: "#4080, #3320"
+        reason: "no warning, and $g.fixAxes is 1"
+        fails:
+            - "after the load: $g.fixAxes is"
+            - 'after the load: no warning at "fixAxes=\"false\""'
+```
+
+```yaml case
+name: an input bound to a bound or a scale of a graph with fixAxes is refused, with a warning at it
+principle: INTERACTION-1.1
+doenetML: |
+    <graph name="g" fixAxes/><graph name="free"/>
+    <mathInput name="mi" bindValueTo="$g.yMin"/>
+    <mathInput name="mx" bindValueTo="$g.xScale"/>
+    <mathInput name="my" bindValueTo="$g.yScale"/>
+    <mathInput name="mf" bindValueTo="$free.yMin"/>
+expect:
+    showsOf:
+        - { name: mi, shows: "[-10]" }
+        - { name: mx, shows: "[20]" }
+        - { name: my, shows: "[20]" }
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi" bindValueTo="$g.yMin"/>' }
+        - { level: warning, marks: '<mathInput name="mx" bindValueTo="$g.xScale"/>' }
+        - { level: warning, marks: '<mathInput name="my" bindValueTo="$g.yScale"/>' }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-4"
+      expect:
+          showsOf:
+              - { name: mi, shows: "[-10]" }
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$g.yMin"/>' }
+              - { level: warning, marks: '<mathInput name="mx" bindValueTo="$g.xScale"/>' }
+              - { level: warning, marks: '<mathInput name="my" bindValueTo="$g.yScale"/>' }
+    - do: typeMath
+      name: mx
+      value: "10"
+      expect:
+          showsOf:
+              - { name: mx, shows: "[20]" }
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$g.yMin"/>' }
+              - { level: warning, marks: '<mathInput name="mx" bindValueTo="$g.xScale"/>' }
+              - { level: warning, marks: '<mathInput name="my" bindValueTo="$g.yScale"/>' }
+    - do: typeMath
+      name: my
+      value: "30"
+      expect:
+          showsOf:
+              - { name: my, shows: "[20]" }
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$g.yMin"/>' }
+              - { level: warning, marks: '<mathInput name="mx" bindValueTo="$g.xScale"/>' }
+              - { level: warning, marks: '<mathInput name="my" bindValueTo="$g.yScale"/>' }
+    - do: typeMath
+      name: mf
+      value: "-4"
+      expect:
+          renders:
+              free: { yMin: -4, yMax: 10 }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$g.yMin"/>' }
+              - { level: warning, marks: '<mathInput name="mx" bindValueTo="$g.xScale"/>' }
+              - { level: warning, marks: '<mathInput name="my" bindValueTo="$g.yScale"/>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$g.xScale\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$g.yScale\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the input bound to yMin (the scale inputs have theirs)"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$g.yMin\"/>"'
+```
+
+```yaml case
+name: with fixAxes from an input, an input bound to a bound or a scale is an info while fixAxes is true
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <graph name="g" fixAxes="$b"/>
+    <mathInput name="mi" bindValueTo="$g.xMin"/>
+    <mathInput name="ms" bindValueTo="$g.yScale"/>
+expect:
+    renders:
+        g: { navigable: false }
+    diagnostics:
+        - { level: info, marks: '<mathInput name="mi" bindValueTo="$g.xMin"/>' }
+        - { level: info, marks: '<mathInput name="ms" bindValueTo="$g.yScale"/>' }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-4"
+      expect:
+          showsOf:
+              - { name: mi, shows: "[-10]" }
+          renders:
+              g: { xMin: -10 }
+          diagnostics:
+              - { level: info, marks: '<mathInput name="mi" bindValueTo="$g.xMin"/>' }
+              - { level: info, marks: '<mathInput name="ms" bindValueTo="$g.yScale"/>' }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          renders:
+              g: { navigable: true }
+    - do: typeMath
+      name: mi
+      value: "-4"
+      expect:
+          showsOf:
+              - { name: mi, shows: "[-4]" }
+          renders:
+              g: { xMin: -4 }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no info at a binding that can't write while fixAxes is true"
+        fails:
+            - 'after the load: no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
+            - 'after the load: no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no info at a binding that can't write while fixAxes is true"
+        fails:
+            - 'after the load: no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
+            - 'after the load: no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
+```
+
+```yaml case
+name: an input that is itself disabled or fixed, bound to a bound or a scale of a graph with fixAxes, gets no warning
+principle: INTERACTION-1.1
+doenetML: |
+    <graph name="g" fixAxes/>
+    <mathInput name="md" bindValueTo="$g.yMin" disabled/>
+    <mathInput name="mx" bindValueTo="$g.xScale" fixed/>
+    <section fixed><mathInput name="mn" bindValueTo="$g.xMax"/></section>
+expect:
+    showsOf:
+        - { name: md, shows: "[-10]" }
+        - { name: mx, shows: "[20]" }
+        - { name: mn, shows: "[10]" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <mathInput>: an error"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"md\"'
+```
+
+## Changes through an input
+
+### graph.bound-input: a reader's change to a bound, a scale, a display setting or an axis label is kept; the layout isn't changed
+
+**Statement.** Through an input bound to it (`bindValueTo`), a reader can change a graph's bounds,
+its `xScale` and `yScale` (the range keeps its center), its on/off display settings
+(`displayXAxis`, `displayYAxis`, `displayXAxisTicks`, `displayYAxisTicks`,
+`displayXAxisTickLabels`, `displayYAxisTickLabels`, `showBorder`, `showNavigation` and `fixAxes`)
+and its axis labels (`xLabel`, `yLabel`). The change replaces what is written as plain text, or
+not written, the graph is drawn with it, and it is kept on reload (ATTRIBUTES-2.1,
+PROPERTIES-1.2). An `<updateValue>` aimed at one of them changes it as the input does
+(ACTIONS-1.2). A value the setting can't take (a bound that isn't a number, a scale that isn't a
+positive finite number, such as `-2` or `∞`) is refused, and the input snaps back
+(INTERACTION-1.1). The graph's layout, its `size`, `width` and `aspectRatio`, isn't changed by a
+reader: a change to it through a bound input is refused (ATTRIBUTES-2.1's exception, as decided on
+#3250).
+
+```yaml case
+name: a bound and a scale changed through inputs, kept on reload
+doenetML: |
+    <graph name="g" xMin="2" xMax="8"/>
+    <mathInput name="mi" bindValueTo="$g.yMin"/>
+    <mathInput name="ms" bindValueTo="$g.xScale"/>
+expect:
+    renders:
+        g: { xMin: 2, xMax: 8, yMin: -10, yMax: 10 }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-4"
+      expect:
+          renders:
+              g: { yMin: -4, yMax: 10 }
+          references:
+              - { ref: $g.yMin, value: -4 }
+              - { ref: $g.yScale, value: 14 }
+    - do: typeMath
+      name: ms
+      value: "10"
+      expect:
+          renders:
+              g: { xMin: 0, xMax: 10 }
+          references:
+              - { ref: $g.xScale, value: 10 }
+    - do: reload
+      expect:
+          renders:
+              g: { xMin: 0, xMax: 10, yMin: -4, yMax: 10 }
+```
+
+```yaml case
+name: a bound that isn't a number and a scale that isn't positive are refused
+principle: INTERACTION-1.1
+doenetML: |
+    <graph name="g" xMin="-4"/>
+    <mathInput name="mi" bindValueTo="$g.xMin"/>
+    <mathInput name="ms" bindValueTo="$g.yScale"/>
+    <mathInput name="free" bindValueTo="$g.yMax"/>
+    <p name="p">$g.xMin $g.yScale</p>
+expect:
+    showsOf:
+        - { name: p, shows: "-4 20" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect:
+          showsOf:
+              - { name: mi, shows: "[-4]" }
+              - { name: p, shows: "-4 20" }
+          renders:
+              g: { xMin: -4 }
+    - do: typeMath
+      name: ms
+      value: "-2"
+      expect:
+          showsOf:
+              - { name: ms, shows: "[20]" }
+              - { name: p, shows: "-4 20" }
+          renders:
+              g: { yMin: -10, yMax: 10 }
+    - do: typeMath
+      name: free
+      value: "5"
+      expect:
+          showsOf:
+              - { name: p, shows: "-4 15" }
+          renders:
+              g: { yMin: -10, yMax: 5 }
+expectedFailures:
+    js:
+        ref: "#4075"
+        reason: "x typed into the input bound to xMin makes it NaN"
+        fails:
+            - "after step 1 (typeMath): mi shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): renders g: xMin"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+```
+
+```yaml case
+name: a scale that isn't finite is refused
+principle: INTERACTION-1.1
+doenetML: |
+    <graph name="g" xMin="2" xMax="8"/>
+    <mathInput name="ms" bindValueTo="$g.xScale"/>
+    <mathInput name="free" bindValueTo="$g.yScale"/>
+expect:
+    renders:
+        g: { xMin: 2, xMax: 8 }
+steps:
+    - do: typeMath
+      name: ms
+      value: \infty
+      expect:
+          showsOf:
+              - { name: ms, shows: "[6]" }
+          renders:
+              g: { xMin: 2, xMax: 8 }
+          references:
+              - { ref: $g.xScale, value: 6 }
+    - do: typeMath
+      name: free
+      value: "10"
+      expect:
+          renders:
+              g: { yMin: -5, yMax: 5 }
+```
+
+```yaml case
+name: the display settings changed through inputs, kept on reload
+doenetML: |
+    <graph name="g"/><graph name="free"/>
+    <booleanInput name="bx" bindValueTo="$g.displayXAxis"/>
+    <booleanInput name="by" bindValueTo="$g.displayYAxis"/>
+    <booleanInput name="blx" bindValueTo="$g.displayXAxisTickLabels"/>
+    <booleanInput name="bly" bindValueTo="$g.displayYAxisTickLabels"/>
+    <booleanInput name="btx" bindValueTo="$g.displayXAxisTicks"/>
+    <booleanInput name="bty" bindValueTo="$g.displayYAxisTicks"/>
+    <booleanInput name="bb" bindValueTo="$g.showBorder"/>
+    <booleanInput name="bn" bindValueTo="$g.showNavigation"/>
+    <booleanInput name="bf" bindValueTo="$free.fixAxes"/>
+expect:
+    renders:
+        g: { xAxis: true, yAxis: true, xTicks: true, yTicks: true, xTickLabels: true, yTickLabels: true, border: true, navigationBar: true }
+        free: { navigable: true }
+steps:
+    - do: setBoolean
+      name: bx
+      value: false
+      expect:
+          renders:
+              g: { xAxis: false, yAxis: true }
+    - do: setBoolean
+      name: by
+      value: false
+      expect:
+          renders:
+              g: { yAxis: false }
+    - do: setBoolean
+      name: blx
+      value: false
+      expect:
+          renders:
+              g: { xTickLabels: false, xTicks: true }
+    - do: setBoolean
+      name: bly
+      value: false
+      expect:
+          renders:
+              g: { yTickLabels: false, yTicks: true }
+    - do: setBoolean
+      name: btx
+      value: false
+      expect:
+          renders:
+              g: { xTicks: false }
+    - do: setBoolean
+      name: bty
+      value: false
+      expect:
+          renders:
+              g: { yTicks: false }
+    - do: setBoolean
+      name: bb
+      value: false
+      expect:
+          renders:
+              g: { border: false }
+    - do: setBoolean
+      name: bn
+      value: false
+      expect:
+          renders:
+              g: { navigationBar: false, navigable: true }
+    - do: setBoolean
+      name: bf
+      value: true
+      expect:
+          renders:
+              free: { navigable: false, navigationBar: false }
+          references:
+              - { ref: $free.fixAxes, value: true }
+    - do: navigate
+      name: free
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              free: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+    - do: reload
+      expect:
+          renders:
+              g: { xAxis: false, yAxis: false, xTicks: false, yTicks: false, xTickLabels: false, yTickLabels: false, border: false, navigationBar: false }
+              free: { navigable: false }
+          references:
+              - { ref: $g.displayXAxis, value: false }
+              - { ref: $g.showBorder, value: false }
+expectedFailures:
+    js:
+        ref: "#4075"
+        reason: "the tick labels and fixAxes refuse the change"
+        fails:
+            - "after step 3 (setBoolean): renders g: xTickLabels"
+            - "after step 4 (setBoolean): renders g: yTickLabels"
+            - "after step 9 (setBoolean): renders free: navigable"
+            - "after step 9 (setBoolean): renders free: navigationBar"
+            - "after step 9 (setBoolean): $free.fixAxes is"
+            - "after step 10 (navigate): renders free: xMin"
+            - "after step 10 (navigate): renders free: xMax"
+            - "after step 10 (navigate): renders free: yMin"
+            - "after step 10 (navigate): renders free: yMax"
+            - "after step 11 (reload): renders free: navigable"
+    cells:
+        ref: "#4076, #3320"
+        reason: "every on/off setting refuses the change; $g.displayXAxis is 1"
+        fails:
+            - "after step 1 (setBoolean): renders g: xAxis"
+            - "after step 2 (setBoolean): renders g: yAxis"
+            - "after step 3 (setBoolean): renders g: xTickLabels"
+            - "after step 4 (setBoolean): renders g: yTickLabels"
+            - "after step 5 (setBoolean): renders g: xTicks"
+            - "after step 6 (setBoolean): renders g: yTicks"
+            - "after step 7 (setBoolean): renders g: border"
+            - "after step 8 (setBoolean): renders g: navigationBar"
+            - "after step 9 (setBoolean): renders free: navigable"
+            - "after step 9 (setBoolean): renders free: navigationBar"
+            - "after step 9 (setBoolean): $free.fixAxes is"
+            - "after step 10 (navigate): renders free: xMin"
+            - "after step 10 (navigate): renders free: xMax"
+            - "after step 10 (navigate): renders free: yMin"
+            - "after step 10 (navigate): renders free: yMax"
+            - "after step 11 (reload): renders g: xAxis"
+            - "after step 11 (reload): renders g: yAxis"
+            - "after step 11 (reload): renders g: xTicks"
+            - "after step 11 (reload): renders g: yTicks"
+            - "after step 11 (reload): renders g: xTickLabels"
+            - "after step 11 (reload): renders g: yTickLabels"
+            - "after step 11 (reload): renders g: border"
+            - "after step 11 (reload): renders g: navigationBar"
+            - "after step 11 (reload): renders free: navigable"
+            - "after step 11 (reload): $g.displayXAxis is"
+            - "after step 11 (reload): $g.showBorder is"
+```
+
+```yaml case
+name: the axis labels changed through inputs, kept on reload
+doenetML: |
+    <graph name="g"><xLabel>x</xLabel></graph>
+    <textInput name="tx" bindValueTo="$g.xLabel"/>
+    <textInput name="ty" bindValueTo="$g.yLabel"/>
+expect:
+    renders:
+        g: { xLabel: x, yLabel: "" }
+steps:
+    - do: typeText
+      name: tx
+      value: time
+      expect:
+          renders:
+              g: { xLabel: time }
+          references:
+              - { ref: $g.xLabel, value: time }
+    - do: typeText
+      name: ty
+      value: height
+      expect:
+          renders:
+              g: { yLabel: height }
+          references:
+              - { ref: $g.yLabel, value: height }
+    - do: reload
+      expect:
+          renders:
+              g: { xLabel: time, yLabel: height }
+expectedFailures:
+    cells:
+        ref: "#3000"
+        reason: "a graph has no axis labels: none is drawn, and $g.xLabel and $g.yLabel are unknown properties"
+        fails:
+            - "after the load: renders g: xLabel"
+            - 'after the load: unexpected error cells-unknown-prop at "$g.xLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g.yLabel"'
+            - "after step 1 (typeText): renders g: xLabel"
+            - "after step 1 (typeText): $g.xLabel is"
+            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$g.xLabel"'
+            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$g.yLabel"'
+            - "after step 2 (typeText): renders g: yLabel"
+            - "after step 2 (typeText): $g.yLabel is"
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$g.xLabel"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$g.yLabel"'
+            - "after step 3 (reload): renders g: xLabel"
+            - "after step 3 (reload): renders g: yLabel"
+            - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.xLabel"'
+            - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.yLabel"'
+```
+
+```yaml case
+name: an updateValue changes the axis labels as an input does, kept on reload
+principle: ACTIONS-1.2
+doenetML: |
+    <graph name="g"/>
+    <updateValue name="uvx" target="$g.xLabel" type="text" newValue="s"><label>x-label</label></updateValue>
+    <updateValue name="uvy" target="$g.yLabel" type="text" newValue="t"><label>y-label</label></updateValue>
+expect:
+    renders:
+        g: { xLabel: "", yLabel: "" }
+steps:
+    - do: click
+      name: uvx
+      expect:
+          renders:
+              g: { xLabel: s, yLabel: "" }
+          references:
+              - { ref: $g.xLabel, value: s }
+    - do: click
+      name: uvy
+      expect:
+          renders:
+              g: { xLabel: s, yLabel: t }
+          references:
+              - { ref: $g.yLabel, value: t }
+    - do: reload
+      expect:
+          renders:
+              g: { xLabel: s, yLabel: t }
+expectedFailures:
+    cells:
+        ref: "#3000"
+        reason: "a graph has no axis labels: $g.xLabel and $g.yLabel are unknown properties, and each updateValue changes nothing, with a warning"
+        fails:
+            - "renders g: xLabel"
+            - "renders g: yLabel"
+            - "$g.xLabel is"
+            - "$g.yLabel is"
+            - "unexpected error cells-unknown-prop"
+            - "unexpected warning doenet-w0223"
+```
+
+```yaml case
+name: the size and the aspect ratio aren't changed through an input
+doenetML: |
+    <graph name="g" xMin="-4"/>
+    <textInput name="ts" bindValueTo="$g.size"/>
+    <mathInput name="ma" bindValueTo="$g.aspectRatio"/>
+    <mathInput name="free" bindValueTo="$g.xMin"/>
+expect:
+    renders:
+        g: { width: 425px, aspectRatio: 1 }
+steps:
+    - do: typeText
+      name: ts
+      value: large
+      expect:
+          showsOf:
+              - { name: ts, shows: "[medium]" }
+          renders:
+              g: { width: 425px }
+          references:
+              - { ref: $g.size, value: medium }
+    - do: typeMath
+      name: ma
+      value: "2"
+      expect:
+          showsOf:
+              - { name: ma, shows: "[1]" }
+          renders:
+              g: { aspectRatio: 1 }
+          references:
+              - { ref: $g.aspectRatio, value: 1 }
+    - do: typeMath
+      name: free
+      value: "-8"
+      expect:
+          renders:
+              g: { xMin: -8 }
+    - do: reload
+      expect:
+          renders:
+              g: { xMin: -8, width: 425px, aspectRatio: 1 }
+expectedFailures:
+    cells:
+        ref: "#4076"
+        reason: "$g.size takes the change, though the graph isn't redrawn"
+        fails:
+            - "after step 1 (typeText): ts shows"
+            - "after step 1 (typeText): $g.size is"
+```
+
+## What is drawn around the objects
+
+### graph.display: axes, ticks, tick labels, a border and a navigation bar are drawn unless turned off
+
+**Statement.** A graph draws its x- and y-axes, each with tick marks and numbered ticks, a
+border, and a navigation bar with zoom buttons, unless turned off: `displayXAxis` and
+`displayYAxis` turn off an axis, `displayXAxisTicks` and `displayYAxisTicks` an axis's ticks,
+`displayXAxisTickLabels` and `displayYAxisTickLabels` its numbers, `showBorder` the border and
+`showNavigation` the navigation bar. An axis whose ticks are turned off has no tick labels unless
+`displayXAxisTickLabels` (or `displayYAxisTickLabels`) is written. Each may come from a reference,
+and follows it (ATTRIBUTES-1.2), and each is a property of the graph (PROPERTIES-2.1).
+
+```yaml case
+name: by default the axes, their ticks and tick labels, the border and the navigation bar are drawn
+doenetML: <graph name="g"/>
+expect:
+    renders:
+        g:
+            xAxis: true
+            yAxis: true
+            xTicks: true
+            yTicks: true
+            xTickLabels: true
+            yTickLabels: true
+            border: true
+            navigationBar: true
+```
+
+```yaml case
+name: each turned off
+doenetML: |
+    <graph name="g1" displayXAxis="false" showBorder="false" showNavigation="false"/>
+    <graph name="g2" displayYAxis="false"/>
+expect:
+    renders:
+        g1: { xAxis: false, yAxis: true, border: false, navigationBar: false, navigable: true }
+        g2: { xAxis: true, yAxis: false, border: true, navigationBar: true }
+```
+
+```yaml case
+name: an axis with its ticks turned off has no tick labels, unless they are written
+doenetML: |
+    <graph name="g1" displayXAxisTicks="false"/>
+    <graph name="g2" displayYAxisTicks="false" displayYAxisTickLabels="true"/>
+    <graph name="g3" displayXAxisTickLabels="false"/>
+expect:
+    renders:
+        g1: { xTicks: false, xTickLabels: false, yTicks: true, yTickLabels: true }
+        g2: { yTicks: false, yTickLabels: true, xTicks: true, xTickLabels: true }
+        g3: { xTicks: true, xTickLabels: false, yTickLabels: true }
+```
+
+```yaml case
+name: settings from a reference follow it
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <booleanInput name="bi" prefill="true"/>
+    <graph name="g" displayXAxis="$bi" displayYAxisTickLabels="$bi" showBorder="$bi" showNavigation="$bi"/>
+expect:
+    renders:
+        g: { xAxis: true, yTickLabels: true, border: true, navigationBar: true }
+steps:
+    - do: setBoolean
+      name: bi
+      value: false
+      expect:
+          renders:
+              g: { xAxis: false, yTickLabels: false, border: false, navigationBar: false }
+```
+
+```yaml case
+name: each is a property of the graph
+principle: PROPERTIES-2.1
+doenetML: <graph name="g" displayYAxis="false" showBorder="false"/>
+expect:
+    references:
+        - { ref: $g.displayXAxis, value: true }
+        - { ref: $g.displayYAxis, value: false }
+        - { ref: $g.displayXAxisTicks, value: true }
+        - { ref: $g.displayXAxisTickLabels, value: true }
+        - { ref: $g.showBorder, value: false }
+        - { ref: $g.showNavigation, value: true }
+expectedFailures:
+    cells:
+        ref: "#3320"
+        reason: "a graph's boolean property is 0 or 1"
+        fails:
+            - "after the load: $g.displayXAxis is"
+            - "after the load: $g.displayYAxis is"
+            - "after the load: $g.displayXAxisTicks is"
+            - "after the load: $g.displayXAxisTickLabels is"
+            - "after the load: $g.showBorder is"
+            - "after the load: $g.showNavigation is"
+```
+
+### graph.grid: `grid` draws grid lines, `medium` or `dense`, or at the spacings written
+
+**Statement.** A graph draws no grid unless `grid` is written. `grid` with no value, or `true`, is
+`medium`; `dense` is denser; `none` or `false` draws none. The keyword is read without case
+(ATTRIBUTES-1.1). Two numbers, `grid="1 2"`, draw grid lines that far apart across and up; a
+number may be any math (`pi/2`), and the two may be separated by a comma, as any list of two
+(LISTS-1.6). It may come from a reference, a text that is one of the keywords or two numbers, and
+follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7). A value that is
+none of these (`foo`, one number, a spacing that isn't positive) is an error at the attribute, and
+the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a
+value that can change, it is an info while the value can't be used (DIAGNOSTICS-2.2).
+
+A graph has no property `grid`: `$g.grid` is an error (PROPERTIES-2.1's exception). The two kinds
+of grid are different things: a named grid (`medium`, `dense`) rescales with the graph as it is
+zoomed, while a numeric grid has fixed units, so one property can't describe both (as decided on
+#3250).
+
+```yaml case
+name: no grid unless written
+doenetML: <graph name="g"/>
+expect:
+    renders:
+        g: { grid: none }
+```
+
+```yaml case
+name: the keywords
+doenetML: |
+    <graph name="g1" grid/>
+    <graph name="g2" grid="true"/>
+    <graph name="g3" grid="medium"/>
+    <graph name="g4" grid="dense"/>
+    <graph name="g5" grid="Dense"/>
+    <graph name="g6" grid="none"/>
+    <graph name="g7" grid="false"/>
+expect:
+    renders:
+        g1: { grid: medium }
+        g2: { grid: medium }
+        g3: { grid: medium }
+        g4: { grid: dense }
+        g5: { grid: dense }
+        g6: { grid: none }
+        g7: { grid: none }
+```
+
+```yaml case
+name: two numbers are the spacings across and up
+doenetML: |
+    <graph name="g1" grid="1 2"/>
+    <graph name="g2" grid="1 pi/2"/>
+expect:
+    renders:
+        g1: { grid: [1, 2] }
+        g2: { grid: [1, 1.5707963267948966] }
+```
+
+```yaml case
+name: two numbers separated by a comma
+principle: LISTS-1.6
+doenetML: <graph name="g" grid="1,2"/>
+expect:
+    renders:
+        g: { grid: [1, 2] }
+expectedFailures:
+    cells:
+        ref: "#4069"
+        reason: "the grid is split at spaces only: no grid, with a warning"
+        fails:
+            - "after the load: renders g: grid"
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g\" grid=\"1,2\"/>"'
+```
+
+```yaml case
+name: a grid from references follows them
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <mathInput name="a" prefill="2"/><mathInput name="b" prefill="3"/>
+    <textInput name="t" prefill="dense"/>
+    <graph name="g1" grid="$a $b"/>
+    <graph name="g2" grid="$t"/>
+expect:
+    renders:
+        g1: { grid: [2, 3] }
+        g2: { grid: dense }
+steps:
+    - do: typeMath
+      name: a
+      value: "5"
+      expect:
+          renders:
+              g1: { grid: [5, 3] }
+    - do: typeText
+      name: t
+      value: medium
+      expect:
+          renders:
+              g2: { grid: medium }
+```
+
+```yaml case
+name: a copy of a graph has its grid
+principle: INHERITANCE-1.7
+doenetML: <graph name="g" grid="dense"/><graph name="g2" copy="$g"/><graph name="g3" extend="$g"/>
+expect:
+    renders:
+        g2: { grid: dense }
+        g3: { grid: dense }
+expectedFailures:
+    cells:
+        ref: "#4067"
+        reason: "the copy has no grid"
+        fails:
+            - "after the load: renders g2: grid"
+```
+
+```yaml case
+name: a grid value it can't use is an error at the attribute, and no grid is drawn
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g1" grid="foo"/>
+    <graph name="g2" grid="1"/>
+    <graph name="g3" grid="0 1"/>
+expect:
+    shows: "[graph] ⟦⟧ [graph] ⟦⟧ [graph] ⟦⟧"
+    renders:
+        g1: { grid: none }
+        g2: { grid: none }
+        g3: { grid: none }
+    diagnostics:
+        - { level: error, marks: 'grid="foo"' }
+        - { level: error, marks: 'grid="1"' }
+        - { level: error, marks: 'grid="0 1"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a warning at the whole graph, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "grid=\"foo\""'
+            - 'after the load: no error at "grid=\"1\""'
+            - 'after the load: no error at "grid=\"0 1\""'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"foo\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"1\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g3\" grid=\"0 1\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "a warning at the whole graph, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "grid=\"foo\""'
+            - 'after the load: no error at "grid=\"1\""'
+            - 'after the load: no error at "grid=\"0 1\""'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"foo\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"1\"/>"'
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g3\" grid=\"0 1\"/>"'
+```
+
+```yaml case
+name: a grid from an input it can't use is an info while it can't, and no grid is drawn
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <textInput name="t" prefill="dense"/>
+    <graph name="g" grid="$t"/>
+expect:
+    renders:
+        g: { grid: dense }
+steps:
+    - do: typeText
+      name: t
+      value: bogus
+      expect:
+          renders:
+              g: { grid: none }
+          diagnostics:
+              - { level: info, marks: 'grid="$t"' }
+    - do: typeText
+      name: t
+      value: medium
+      expect:
+          renders:
+              g: { grid: medium }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the info is at the whole graph"
+        fails:
+            - 'after step 1 (typeText): no info at "grid=\"$t\""'
+            - 'after step 1 (typeText): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$t\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeText): no info at "grid=\"$t\""'
+```
+
+```yaml case
+name: a graph has no property grid
+doenetML: <graph name="g" grid="dense"/><p>$g.grid</p>
+expect:
+    shows: "[graph] ⟦⟧"
+    diagnostics:
+        - { level: error, marks: "$g.grid" }
+expectedFailures:
+    cells:
+        ref: "#4078"
+        reason: "$g.grid is the grid's text, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$g.grid"'
+```
+
+## Size
+
+### graph.size: a graph is drawn at one of five widths, `medium` unless written, and at its aspect ratio
+
+**Statement.** A graph is drawn at one of five widths, its `size`: `tiny`, `small`, `medium` (the
+default), `large` or `full`, 70, 255, 425, 595 or 850 pixels wide; the keyword is read without case
+(ATTRIBUTES-1.1). A `width` written instead is drawn at the size nearest it, a percentage of the
+width available as a percentage of `full`. Its height is its width over its `aspectRatio`, 1
+unless written, a number or a fraction (`2/1`). `size` and `width` may come from a reference, and
+follow it (ATTRIBUTES-1.2). With `size` written, a `width` is ignored, with a warning at it
+(DIAGNOSTICS-2.8). A value it can't read (`size="bogus"`, `aspectRatio="x"`) is an error at the
+attribute, and the graph is drawn as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8).
+`size` and `aspectRatio` are properties of the graph (PROPERTIES-2.1), `size` the keyword it is
+drawn at; `width` is the width it is drawn at, in its normal form (`255px`), as an input's width
+is (as decided on #2995 and #3250).
+
+```yaml case
+name: medium and square by default
+doenetML: <graph name="g"/>
+expect:
+    renders:
+        g: { width: 425px, aspectRatio: 1 }
+    references:
+        - { ref: $g.size, value: medium }
+        - { ref: $g.aspectRatio, value: 1 }
+```
+
+```yaml case
+name: the five sizes
+doenetML: |
+    <graph name="g1" size="tiny"/>
+    <graph name="g2" size="small"/>
+    <graph name="g3" size="medium"/>
+    <graph name="g4" size="Large"/>
+    <graph name="g5" size="full"/>
+expect:
+    renders:
+        g1: { width: 70px }
+        g2: { width: 255px }
+        g3: { width: 425px }
+        g4: { width: 595px }
+        g5: { width: 850px }
+    references:
+        - { ref: $g1.size, value: tiny }
+        - { ref: $g4.size, value: large }
+```
+
+```yaml case
+name: a width is drawn at the size nearest it
+doenetML: |
+    <graph name="g1" width="300px"/>
+    <graph name="g2" width="300"/>
+    <graph name="g3" width="400px"/>
+    <graph name="g4" width="50%"/>
+    <graph name="g5" width="6in"/>
+    <graph name="g6" width="9999px"/>
+expect:
+    renders:
+        g1: { width: 255px }
+        g2: { width: 255px }
+        g3: { width: 425px }
+        g4: { width: 425px }
+        g5: { width: 595px }
+        g6: { width: 850px }
+    references:
+        - { ref: $g1.size, value: small }
+        - { ref: $g4.size, value: medium }
+        - { ref: $g5.size, value: large }
+        - { ref: $g6.size, value: full }
+```
+
+```yaml case
+name: an aspect ratio, a number or a fraction
+doenetML: <graph name="g1" aspectRatio="2"/><graph name="g2" aspectRatio="1/2"/>
+expect:
+    renders:
+        g1: { aspectRatio: 2 }
+        g2: { aspectRatio: 0.5 }
+    references:
+        - { ref: $g1.aspectRatio, value: 2 }
+        - { ref: $g2.aspectRatio, value: 0.5 }
+```
+
+```yaml case
+name: a width and a size from a reference follow it
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <mathInput name="w" prefill="80"/>
+    <textInput name="s" prefill="small"/>
+    <graph name="g1" width="$w"/>
+    <graph name="g2" size="$s"/>
+expect:
+    renders:
+        g1: { width: 70px }
+        g2: { width: 255px }
+    references:
+        - { ref: $g1.size, value: tiny }
+        - { ref: $g2.size, value: small }
+steps:
+    - do: typeMath
+      name: w
+      value: "600"
+      expect:
+          renders:
+              g1: { width: 595px }
+          references:
+              - { ref: $g1.size, value: large }
+    - do: typeText
+      name: s
+      value: full
+      expect:
+          renders:
+              g2: { width: 850px }
+          references:
+              - { ref: $g2.size, value: full }
+expectedFailures:
+    cells:
+        ref: "#4077"
+        reason: "a reference in width or size is an error, and the graph isn't drawn"
+        fails:
+            - "after the load: renders g1: it is not drawn"
+            - "after the load: renders g2: it is not drawn"
+            - "after the load: $g1.size is"
+            - "after the load: $g2.size is"
+            - 'after the load: unexpected error doenet-e0090 at "width=\"$w\""'
+            - 'after the load: unexpected error doenet-e0090 at "size=\"$s\""'
+            - "after step 1 (typeMath): renders g1: it is not drawn"
+            - "after step 1 (typeMath): $g1.size is"
+            - 'after step 1 (typeMath): unexpected error doenet-e0090 at "width=\"$w\""'
+            - 'after step 1 (typeMath): unexpected error doenet-e0090 at "size=\"$s\""'
+            - "after step 2 (typeText): renders g2: it is not drawn"
+            - "after step 2 (typeText): $g2.size is"
+            - 'after step 2 (typeText): unexpected error doenet-e0090 at "width=\"$w\""'
+            - 'after step 2 (typeText): unexpected error doenet-e0090 at "size=\"$s\""'
+```
+
+```yaml case
+name: width is the width the graph is drawn at, in its normal form
+doenetML: |
+    <graph name="g1"/>
+    <graph name="g2" width="300px"/>
+    <graph name="g3" size="large"/>
+expect:
+    references:
+        - { ref: $g1.width, value: 425px }
+        - { ref: $g2.width, value: 255px }
+        - { ref: $g3.width, value: 595px }
+expectedFailures:
+    js:
+        ref: "#4006"
+        reason: "a size property shows nothing"
+        fails:
+            - "after the load: $g1.width is"
+            - "after the load: $g2.width is"
+            - "after the load: $g3.width is"
+    cells:
+        ref: "#4078"
+        reason: "$g.width is a number of pixels"
+        fails:
+            - "after the load: $g1.width is"
+            - "after the load: $g2.width is"
+            - "after the load: $g3.width is"
+```
+
+```yaml case
+name: a width written with a size is ignored, with a warning
+principle: DIAGNOSTICS-2.8
+doenetML: <graph name="g" size="small" width="500px"/>
+expect:
+    renders:
+        g: { width: 255px }
+    references:
+        - { ref: $g.size, value: small }
+    diagnostics:
+        - { level: warning, marks: 'width="500px"' }
+expectedFailures:
+    js:
+        ref: "#4080"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "width=\"500px\""'
+    cells:
+        ref: "#4080"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "width=\"500px\""'
+```
+
+```yaml case
+name: a size or an aspect ratio it can't read is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g1" size="bogus"/>
+    <graph name="g2" aspectRatio="x"/>
+expect:
+    shows: "[graph] ⟦⟧ [graph] ⟦⟧"
+    renders:
+        g1: { width: 425px }
+        g2: { aspectRatio: 1 }
+    references:
+        - { ref: $g1.size, value: medium }
+        - { ref: $g2.aspectRatio, value: 1 }
+    diagnostics:
+        - { level: error, marks: 'size="bogus"' }
+        - { level: error, marks: 'aspectRatio="x"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the whole graph for size, nothing for aspectRatio, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "size=\"bogus\""'
+            - 'after the load: no error at "aspectRatio=\"x\""'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g1\" size=\"bogus\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "a warning at the whole graph for size; aspectRatio is NaN, silently; no error box"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders g2: aspectRatio"
+            - "after the load: $g2.aspectRatio is"
+            - 'after the load: no error at "size=\"bogus\""'
+            - 'after the load: no error at "aspectRatio=\"x\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g1\" size=\"bogus\"/>"'
+```
+
+```yaml case
+name: a width it can't read is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: <graph name="g" width="bad"/>
+expect:
+    shows: "[graph] ⟦⟧"
+    renders:
+        g: { width: 425px }
+    references:
+        - { ref: $g.size, value: medium }
+    diagnostics:
+        - { level: error, marks: 'width="bad"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a warning at the attribute, not an error, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "width=\"bad\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"bad\""'
+    cells:
+        ref: "#3072"
+        reason: "a warning at the whole graph, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "width=\"bad\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" width=\"bad\"/>"'
+```
+
+### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up
+
+**Statement.** With `identicalAxisScales`, a unit across is drawn as long as a unit up: the
+graph's aspect ratio is its `xScale` over its `yScale`. When `aspectRatio` is written too, the
+bounds not written follow from it: with `xMin` and `xMax` written, the y range is centered where
+it would be and as tall as the ratio says; with none written, x runs from −10 to 10. When a reader
+navigates, or changes a scale through an input bound to it (which changes only that range, around
+its center), the aspect ratio follows the new bounds unless `aspectRatio` is written. With
+`aspectRatio` and all four bounds written, and the ratio not what the bounds give, the range too
+short for the ratio is lengthened past its `xMax` (or `yMax`), keeping its `xMin` (or `yMin`): that
+max is ignored, with a warning at it (DIAGNOSTICS-2.8). It is a property of the graph
+(PROPERTIES-2.1).
+
+```yaml case
+name: the aspect ratio follows the bounds
+doenetML: |
+    <graph name="g1" identicalAxisScales/>
+    <graph name="g2" identicalAxisScales xMin="-5" xMax="5"/>
+    <graph name="g3" identicalAxisScales xMin="0" xMax="4" yMin="0" yMax="2"/>
+expect:
+    renders:
+        g1: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 1 }
+        g2: { xMin: -5, xMax: 5, yMin: -10, yMax: 10, aspectRatio: 0.5 }
+        g3: { xMin: 0, xMax: 4, yMin: 0, yMax: 2, aspectRatio: 2 }
+```
+
+```yaml case
+name: with an aspect ratio written, the bounds not written follow from it
+doenetML: |
+    <graph name="g1" identicalAxisScales aspectRatio="2"/>
+    <graph name="g2" identicalAxisScales aspectRatio="2" xMin="-5" xMax="5"/>
+expect:
+    renders:
+        g1: { xMin: -10, xMax: 10, yMin: -5, yMax: 5, aspectRatio: 2 }
+        g2: { xMin: -5, xMax: 5, yMin: -2.5, yMax: 2.5, aspectRatio: 2 }
+```
+
+```yaml case
+name: with an aspect ratio from a reference, one bound or three written, the others follow from it
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <mathInput name="r" prefill="1"/>
+    <graph name="g1" identicalAxisScales aspectRatio="$r" xMin="-5"/>
+    <graph name="g2" identicalAxisScales aspectRatio="$r" xMin="-30" yMin="-20" yMax="40"/>
+expect:
+    renders:
+        g1: { xMin: -5, xMax: 15, yMin: -10, yMax: 10, aspectRatio: 1 }
+        g2: { xMin: -30, xMax: 30, yMin: -20, yMax: 40, aspectRatio: 1 }
+steps:
+    - do: typeMath
+      name: r
+      value: "2"
+      expect:
+          renders:
+              g1: { xMin: -5, xMax: 15, yMin: -5, yMax: 5, aspectRatio: 2 }
+              g2: { xMin: -30, xMax: 90, yMin: -20, yMax: 40, aspectRatio: 2 }
+    - do: typeMath
+      name: r
+      value: "1/2"
+      expect:
+          renders:
+              g1: { xMin: -5, xMax: 15, yMin: -20, yMax: 20, aspectRatio: 0.5 }
+              g2: { xMin: -30, xMax: 0, yMin: -20, yMax: 40, aspectRatio: 0.5 }
+```
+
+```yaml case
+name: with all four bounds written, the range too short for the ratio is lengthened, with a warning at its max
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g1" identicalAxisScales aspectRatio="2" xMin="0" xMax="10" yMin="0" yMax="10"/>
+    <graph name="g2" identicalAxisScales aspectRatio="1/2" xMin="0" xMax="8" yMin="0" yMax="8"/>
+expect:
+    renders:
+        g1: { xMin: 0, xMax: 20, yMin: 0, yMax: 10, aspectRatio: 2 }
+        g2: { xMin: 0, xMax: 8, yMin: 0, yMax: 16, aspectRatio: 0.5 }
+    references:
+        - { ref: $g1.xMax, value: 20 }
+        - { ref: $g2.yMax, value: 16 }
+    diagnostics:
+        - { level: warning, marks: 'xMax="10"' }
+        - { level: warning, marks: 'yMax="8"' }
+expectedFailures:
+    js:
+        ref: "#4080"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "xMax=\"10\""'
+            - 'after the load: no warning at "yMax=\"8\""'
+    cells:
+        ref: "#4080"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "xMax=\"10\""'
+            - 'after the load: no warning at "yMax=\"8\""'
+```
+
+```yaml case
+name: navigating changes the aspect ratio when it isn't written
+doenetML: |
+    <graph name="g" identicalAxisScales/>
+    <graph name="g2" identicalAxisScales aspectRatio="2"/>
+expect:
+    renders:
+        g: { aspectRatio: 1 }
+        g2: { aspectRatio: 2 }
+steps:
+    - do: navigate
+      name: g
+      to: [0, 40, -10, 10]
+      expect:
+          renders:
+              g: { xMin: 0, xMax: 40, yMin: -10, yMax: 10, aspectRatio: 2 }
+    - do: navigate
+      name: g2
+      to: [0, 20, -5, 5]
+      expect:
+          renders:
+              g2: { xMin: 0, xMax: 20, yMin: -5, yMax: 5, aspectRatio: 2 }
+    - do: reload
+      expect:
+          renders:
+              g: { xMin: 0, xMax: 40, aspectRatio: 2 }
+              g2: { xMin: 0, xMax: 20, aspectRatio: 2 }
+```
+
+```yaml case
+name: a scale changed through an input changes only its range, and the aspect ratio follows
+doenetML: |
+    <graph name="g" identicalAxisScales/>
+    <mathInput name="xs" bindValueTo="$g.xScale"/>
+    <mathInput name="ys" bindValueTo="$g.yScale"/>
+expect:
+    renders:
+        g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 1 }
+steps:
+    - do: typeMath
+      name: xs
+      value: "10"
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 5, yMin: -10, yMax: 10, aspectRatio: 0.5 }
+    - do: typeMath
+      name: ys
+      value: "8"
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 5, yMin: -4, yMax: 4, aspectRatio: 1.25 }
+    - do: reload
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 5, yMin: -4, yMax: 4, aspectRatio: 1.25 }
+```
+
+```yaml case
+name: identicalAxisScales is a property
+principle: PROPERTIES-2.1
+doenetML: <graph name="g1"/><graph name="g2" identicalAxisScales/>
+expect:
+    references:
+        - { ref: $g1.identicalAxisScales, value: false }
+        - { ref: $g2.identicalAxisScales, value: true }
+expectedFailures:
+    cells:
+        ref: "#3000"
+        reason: "a graph has no property identicalAxisScales"
+        fails:
+            - "after the load: $g1.identicalAxisScales is"
+            - "after the load: $g2.identicalAxisScales is"
+```
+
+### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
+
+**Statement.** A graph is a block of its own, centered, unless written otherwise: `displayMode`
+is `block` or `inline`, and `horizontalAlign` is `center`, `left` or `right`. Each is a property of
+the graph (PROPERTIES-2.1). Another value (`displayMode="sideways"`) is an error at the attribute,
+and the graph is placed as if it weren't written (DIAGNOSTICS-2.8).
+
+```yaml case
+name: a centered block by default, and as written
+doenetML: <graph name="g1"/><graph name="g2" displayMode="inline" horizontalAlign="left"/>
+expect:
+    renders:
+        g1: { displayMode: block, horizontalAlign: center }
+        g2: { displayMode: inline, horizontalAlign: left }
+    references:
+        - { ref: $g1.displayMode, value: block }
+        - { ref: $g2.displayMode, value: inline }
+        - { ref: $g2.horizontalAlign, value: left }
+```
+
+```yaml case
+name: a displayMode or a horizontalAlign it can't read is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: <graph name="g" displayMode="sideways" horizontalAlign="middle"/>
+expect:
+    shows: "[graph] ⟦⟧"
+    renders:
+        g: { displayMode: block, horizontalAlign: center }
+    references:
+        - { ref: $g.displayMode, value: block }
+        - { ref: $g.horizontalAlign, value: center }
+    diagnostics:
+        - { level: error, marks: 'displayMode="sideways"' }
+        - { level: error, marks: 'horizontalAlign="middle"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the whole graph for each, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "displayMode=\"sideways\""'
+            - 'after the load: no error at "horizontalAlign=\"middle\""'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" displayMode=\"sideways\" horizontalAlign=\"middle\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "a warning at the whole graph for each, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "displayMode=\"sideways\""'
+            - 'after the load: no error at "horizontalAlign=\"middle\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" displayMode=\"sideways\" horizontalAlign=\"middle\"/>"'
+```
+
+## Axis labels
+
+### graph.label-placement: an axis label is drawn at the end of its axis, where the graph says
+
+**Statement.** The x-axis's label (an `<xLabel>`) is drawn at the axis's `right` end unless
+`xLabelPosition` is `left`; the y-axis's (a `<yLabel>`) at its `top` unless `yLabelPosition` is
+`bottom`, and to the `left` of the axis unless `yLabelAlignment` is `right`. Each keyword is read
+without case (ATTRIBUTES-1.1), and each is a property of the graph (PROPERTIES-2.1). Another value
+(`xLabelPosition="top"`) is an error at the attribute, and the label is placed as if it weren't
+written (DIAGNOSTICS-2.8).
+
+```yaml case
+name: the defaults
+doenetML: <graph name="g"><xLabel>x</xLabel><yLabel>y</yLabel></graph>
+expect:
+    references:
+        - { ref: $g.xLabelPosition, value: right }
+        - { ref: $g.yLabelPosition, value: top }
+        - { ref: $g.yLabelAlignment, value: left }
+```
+
+```yaml case
+name: placed as written
+doenetML: |
+    <graph name="g" xLabelPosition="Left" yLabelPosition="bottom" yLabelAlignment="right">
+        <xLabel>x</xLabel><yLabel>y</yLabel>
+    </graph>
+expect:
+    renders:
+        g: { xLabelPosition: left, yLabelPosition: bottom, yLabelAlignment: right }
+    references:
+        - { ref: $g.xLabelPosition, value: left }
+        - { ref: $g.yLabelPosition, value: bottom }
+        - { ref: $g.yLabelAlignment, value: right }
+expectedFailures:
+    cells:
+        ref: "#3294"
+        reason: "the placements are properties, but aren't sent to the renderer"
+        fails:
+            - "after the load: renders g: xLabelPosition"
+            - "after the load: renders g: yLabelPosition"
+            - "after the load: renders g: yLabelAlignment"
+```
+
+```yaml case
+name: a placement from a reference follows it
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <textInput name="xp" prefill="left"/>
+    <textInput name="yp" prefill="bottom"/>
+    <textInput name="ya" prefill="right"/>
+    <graph name="g" xLabelPosition="$xp" yLabelPosition="$yp" yLabelAlignment="$ya">
+        <xLabel>x</xLabel><yLabel>y</yLabel>
+    </graph>
+expect:
+    renders:
+        g: { xLabelPosition: left, yLabelPosition: bottom, yLabelAlignment: right }
+    references:
+        - { ref: $g.xLabelPosition, value: left }
+        - { ref: $g.yLabelPosition, value: bottom }
+        - { ref: $g.yLabelAlignment, value: right }
+steps:
+    - do: typeText
+      name: xp
+      value: right
+      expect:
+          renders:
+              g: { xLabelPosition: right }
+          references:
+              - { ref: $g.xLabelPosition, value: right }
+    - do: typeText
+      name: yp
+      value: top
+      expect:
+          renders:
+              g: { yLabelPosition: top }
+          references:
+              - { ref: $g.yLabelPosition, value: top }
+    - do: typeText
+      name: ya
+      value: left
+      expect:
+          renders:
+              g: { yLabelAlignment: left }
+          references:
+              - { ref: $g.yLabelAlignment, value: left }
+expectedFailures:
+    cells:
+        ref: "#3294"
+        reason: "the placements are properties, but aren't sent to the renderer"
+        fails:
+            - "after the load: renders g: xLabelPosition"
+            - "after the load: renders g: yLabelPosition"
+            - "after the load: renders g: yLabelAlignment"
+```
+
+```yaml case
+name: a placement it can't read is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g" xLabelPosition="top" yLabelAlignment="center">
+        <xLabel>x</xLabel><yLabel>y</yLabel>
+    </graph>
+expect:
+    shows: "[graph] ⟦⟧"
+    references:
+        - { ref: $g.xLabelPosition, value: right }
+        - { ref: $g.yLabelAlignment, value: left }
+    diagnostics:
+        - { level: error, marks: 'xLabelPosition="top"' }
+        - { level: error, marks: 'yLabelAlignment="center"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the whole graph, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "xLabelPosition=\"top\""'
+            - 'after the load: no error at "yLabelAlignment=\"center\""'
+            - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" xLabelPosition=\"top\" yLabelAlignment=\"center\">'
+    cells:
+        ref: "#3072"
+        reason: "a warning at the whole graph, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "xLabelPosition=\"top\""'
+            - 'after the load: no error at "yLabelAlignment=\"center\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" xLabelPosition=\"top\" yLabelAlignment=\"center\">'
+```
+
+## What a graph holds
+
+### graph.children: a graph draws the graphical objects in it, and what it can place at an anchor
+
+**Statement.** A graph draws the graphical objects written in it (points, lines, curves, …),
+those in a `<group>` in it (PLACEMENT-1.2), what it can place at an anchor, its axis labels and
+its legend. What it places at an anchor (`anchor`, with `positionFromAnchor`) is a `<text>`, a
+`<math>`, an `<m>`, an `<md>`, a `<number>`, an `<image>`, a `<label>`, a `<textInput>`, a
+`<mathInput>`, a `<booleanInput>`, and an `<updateValue>`, a `<callAction>` and a `<triggerSet>`
+(each a button). An input placed there takes typing as it does anywhere, and what follows it
+outside the graph follows it; a button placed there acts when clicked. Where each is drawn, and how
+a reader drags it, is graph.anchor. Other content (text, a
+`<p>`, a `<section>`) isn't drawn, with a warning at the graph: an exception, in DIAGNOSTICS-2.1,
+to its rule that a misplaced tag that means something on its own is still drawn. A graph written inside a graph is
+drawn in the outer graph, in the outer graph's region: its objects are drawn there, and
+navigating it, or changing its bounds or scales through an input bound to them, changes the outer
+graph's. Bounds written on the inner graph are ignored, since it is drawn on the outer graph's axes:
+its bounds are the outer graph's, and each bound written on it is a warning at that bound
+(DIAGNOSTICS-2.8), as decided on #3250.
+
+```yaml case
+name: the objects in it, in a group, and what it places at an anchor
+doenetML: |
+    <graph>
+        <point name="P">(1,2)</point>
+        <group><point name="Q">(3,4)</point></group>
+        <text>hello</text><math>x^2</math><number>3</number>
+    </graph>
+expect:
+    shows: "[graph: point, point, text, math, number]"
+    renders:
+        P: { coords: [1, 2] }
+        Q: { coords: [3, 4] }
+```
+
+```yaml case
+name: a text input and a math input placed at an anchor in a graph take typing, and a reference outside the graph follows each
+doenetML: |
+    <graph>
+        <textInput name="ti" anchor="(1,2)" positionFromAnchor="upperRight" prefill="a"/>
+        <mathInput name="mi" anchor="(3,4)" positionFromAnchor="lowerLeft" prefill="x"/>
+    </graph>
+    <p name="p">$ti $mi</p>
+expect:
+    shows: "[graph: textInput, mathInput] a x"
+    references:
+        - { ref: $ti.anchor, value: "(1,2)" }
+        - { ref: $mi.anchor, value: "(3,4)" }
+steps:
+    - do: typeText
+      name: ti
+      value: hello
+      expect: { shows: "[graph: textInput, mathInput] hello x" }
+    - do: typeMath
+      name: mi
+      value: y^2
+      expect: { shows: "[graph: textInput, mathInput] hello y^{2}" }
+expectedFailures:
+    cells:
+        ref: "#2996, #4153"
+        reason: "anchor and positionFromAnchor are refused on both inputs, with error boxes (#2996 for a math input's anchor, #4153 for the rest); typing still works"
+        fails:
+            - "after the load: shows"
+            - "after the load: $ti.anchor is"
+            - "after the load: $mi.anchor is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+```
+
+```yaml case
+name: an update-value button placed at an anchor in a graph acts when clicked
+doenetML: |
+    <number name="n">1</number>
+    <graph>
+        <updateValue name="uv" target="$n" newValue="$n+1" anchor="(1,1)"><label>add one</label></updateValue>
+    </graph>
+expect:
+    shows: "1 [graph: updateValue]"
+    references:
+        - { ref: $uv.anchor, value: "(1,1)" }
+steps:
+    - do: click
+      name: uv
+      expect: { shows: "2 [graph: updateValue]" }
+expectedFailures:
+    cells:
+        ref: "#4110"
+        reason: "anchor is refused on the button, with an error box; clicking it still acts"
+        fails:
+            - "after the load: shows"
+            - "after the load: $uv.anchor is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+```
+
+```yaml case
+name: text, a paragraph or a section in a graph isn't drawn, with a warning
+doenetML: <graph><point>(1,2)</point>hello<p>para</p><section>sec</section></graph>
+expect:
+    shows: "[graph: point]"
+    diagnostics:
+        - { level: warning, marks: "<graph><point>(1,2)</point>hello<p>para</p><section>sec</section></graph>" }
+expectedFailures:
+    cells:
+        ref: "#4061"
+        reason: "no warning, and the paragraph and the section are drawn in the graph"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<graph><point>(1,2)</point>hello'
+```
+
+```yaml case
+name: a graph in a graph is drawn in the outer graph's region
+doenetML: |
+    <graph name="g" xMin="-4" xMax="4">
+        <point name="P">(1,2)</point>
+        <graph name="g2"><point name="Q">(3,4)</point></graph>
+    </graph>
+expect:
+    shows: "[graph: point, graph]"
+    renders:
+        g: { xMin: -4, xMax: 4 }
+        g2: { kind: graph }
+        Q: { coords: [3, 4] }
+    references:
+        - { ref: $g2.xMin, value: -4 }
+        - { ref: $g2.xMax, value: 4 }
+steps:
+    - do: navigate
+      name: g2
+      to: [-6, 6, -7, 7]
+      expect:
+          renders:
+              g: { xMin: -6, xMax: 6, yMin: -7, yMax: 7 }
+          references:
+              - { ref: $g2.xMin, value: -6 }
+```
+
+```yaml case
+name: a scale of a graph in a graph changed through an input changes the outer graph's region
+doenetML: |
+    <graph name="g" xMin="2" xMax="8"><graph name="g2"/></graph>
+    <mathInput name="xs" bindValueTo="$g2.xScale"/>
+expect:
+    renders:
+        g: { xMin: 2, xMax: 8 }
+steps:
+    - do: typeMath
+      name: xs
+      value: "10"
+      expect:
+          renders:
+              g: { xMin: 0, xMax: 10 }
+          references:
+              - { ref: $g2.xMin, value: 0 }
+              - { ref: $g2.xScale, value: 10 }
+```
+
+```yaml case
+name: bounds written on a graph in a graph are ignored, with a warning at each
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph name="g1">
+        <graph name="g1inner" xMin="-2" xMax="5" yMin="-3" yMax="4"><point name="P">(6,9)</point></graph>
+    </graph>
+    <graph name="g2" xMin="-15" xMax="15" yMin="-15" yMax="15">$g1</graph>
+expect:
+    renders:
+        g1: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
+        g2: { xMin: -15, xMax: 15, yMin: -15, yMax: 15 }
+        P: { coords: [6, 9] }
+    references:
+        - { ref: $g1inner.xMin, value: -10 }
+        - { ref: $g1inner.xMax, value: 10 }
+        - { ref: $g1inner.yMin, value: -10 }
+        - { ref: $g1inner.yMax, value: 10 }
+    diagnostics:
+        - { level: warning, marks: 'xMin="-2"' }
+        - { level: warning, marks: 'xMax="5"' }
+        - { level: warning, marks: 'yMin="-3"' }
+        - { level: warning, marks: 'yMax="4"' }
+expectedFailures:
+    js:
+        ref: "#4131"
+        reason: "no warning at the ignored bounds"
+        fails:
+            - 'after the load: no warning at "xMin=\"-2\""'
+            - 'after the load: no warning at "xMax=\"5\""'
+            - 'after the load: no warning at "yMin=\"-3\""'
+            - 'after the load: no warning at "yMax=\"4\""'
+    cells:
+        ref: "#4131"
+        reason: "no warning at the ignored bounds"
+        fails:
+            - 'after the load: no warning at "xMin=\"-2\""'
+            - 'after the load: no warning at "xMax=\"5\""'
+            - 'after the load: no warning at "yMin=\"-3\""'
+            - 'after the load: no warning at "yMax=\"4\""'
+```
+
+### graph.anchor: what a graph places at an `anchor` is drawn there, and a drag moves the anchor
+
+**Statement.** What a graph places at an anchor (graph.children lists it) is drawn at its `anchor`,
+a point in the graph's coordinates, the origin unless written. `positionFromAnchor` says which side
+of the anchor it is drawn on, as `labelPosition` does for a point's label (point.label-position):
+`center`, the default, or `upperRight`, `top`, `left`, …, in any case. It shows there what it would
+show elsewhere, and follows its content. `$t.anchor` is its anchor and `$t.positionFromAnchor` its
+placement.
+
+The anchor may come from other values, and it follows them: anchored at a point (`anchor="$P"`) or
+at a formula of its coordinates, it moves when the point does. A reader drags it by its anchor. The
+drag writes the anchor back to where it comes from (INTERACTION-1.2, INTERACTION-1.3), so dragging
+a label anchored at a point moves the point, to where the point's own constraints allow; a coordinate
+that can't be written back stays (INTERACTION-2.2). One with an anchor of its own moves alone, and
+stays there on a reload (SAVING-2.1). An extend that writes no anchor shares its source's, so a drag of
+either moves both (REFERENCES-1.5); one that writes its own moves alone. `draggable="false"`,
+`fixed` and `fixLocation` hold it (INHERITANCE-1.3, INHERITANCE-1.1, INHERITANCE-1.2). Its anchor and
+its position are its location: `fixed` and `fixLocation` also refuse a change to either from an input
+bound to it, while both still follow what they are written from.
+
+An `anchor` or a `positionFromAnchor` that isn't one is an error at the attribute when the DoenetML
+shows it (`anchor="x"`, `positionFromAnchor="bogus"`), and what it is on is drawn as if the attribute
+weren't written (DIAGNOSTICS-2.8). When a value gives it, it is an info at the attribute
+(DIAGNOSTICS-2.2), which goes once the value can be used: meanwhile a `positionFromAnchor` is read
+as not written, and what follows an `anchor` stays at the last one that was a point (math.anchor). A
+coordinate that isn't a number (`(1,b)`) is no error: as a point there would be, it isn't drawn
+until the coordinate is a number.
+
+```yaml case
+name: a text, a math, a number and an m are drawn at their anchors, the origin and centered unless written
+doenetML: |
+    <graph>
+        <text name="t" anchor="(3,4)" positionFromAnchor="upperLeft">hi there</text>
+        <math name="m" anchor="(1,2)">x+1</math>
+        <number name="n">5</number>
+        <m name="mm" anchor="(1/2,-3)" positionFromAnchor="bottom">y</m>
+    </graph>
+expect:
+    shows: "[graph: text, math, number, m]"
+    renders:
+        t: { kind: text, anchor: [3, 4], positionFromAnchor: upperleft, text: hi there, movable: true }
+        m: { kind: math, anchor: [1, 2], positionFromAnchor: center, text: x + 1, movable: true }
+        n: { kind: number, anchor: [0, 0], positionFromAnchor: center, text: "5", movable: true }
+        mm: { kind: m, anchor: [0.5, -3], positionFromAnchor: bottom, text: y, movable: true }
+steps:
+    - do: drag
+      name: t
+      to: [-1, -2]
+      expect:
+          renders:
+              t: { anchor: [-1, -2], positionFromAnchor: upperleft }
+              m: { anchor: [1, 2] }
+    - do: drag
+      name: m
+      to: [6, 0]
+      expect:
+          renders:
+              m: { anchor: [6, 0] }
+    - do: drag
+      name: n
+      to: [2, 2.5]
+      expect:
+          renders:
+              n: { anchor: [2, 2.5] }
+    - do: reload
+      expect:
+          renders:
+              t: { anchor: [-1, -2] }
+              m: { anchor: [6, 0] }
+              n: { anchor: [2, 2.5] }
+              mm: { anchor: [0.5, -3] }
+```
+
+```yaml case
+name: a position is read in any case
+doenetML: |
+    <graph>
+        <text name="a" positionFromAnchor="UPPERRIGHT">a</text>
+        <text name="b" positionFromAnchor="lowerLeft">b</text>
+        <math name="c" positionFromAnchor="lowerright">c</math>
+        <number name="d" positionFromAnchor="Left">1</number>
+        <m name="e" positionFromAnchor="center">e</m>
+    </graph>
+expect:
+    renders:
+        a: { positionFromAnchor: upperright }
+        b: { positionFromAnchor: lowerleft }
+        c: { positionFromAnchor: lowerright }
+        d: { positionFromAnchor: left }
+        e: { positionFromAnchor: center }
+```
+
+```yaml case
+name: anchored at a point, or a formula of its coordinates, a text follows the point, and a drag of the text moves it
+principle: [INTERACTION-1.2, INTERACTION-1.3]
+doenetML: |
+    <graph>
+        <point name="P">(2,3)</point>
+        <text name="t" anchor="$P">P</text>
+        <text name="u" anchor="($P.x+1, 5)">u</text>
+    </graph>
+expect:
+    renders:
+        t: { anchor: [2, 3] }
+        u: { anchor: [3, 5] }
+steps:
+    - do: drag
+      name: P
+      to: [4, 1]
+      expect:
+          renders:
+              t: { anchor: [4, 1] }
+              u: { anchor: [5, 5] }
+    - do: drag
+      name: t
+      to: [-1, 2]
+      expect:
+          renders:
+              P: { coords: [-1, 2] }
+              t: { anchor: [-1, 2] }
+              u: { anchor: [0, 5] }
+    - do: drag
+      name: u
+      to: [7, 8]
+      expect:
+          renders:
+              P: { coords: [6, 2] }
+              t: { anchor: [6, 2] }
+              u: { anchor: [7, 8] }
+```
+
+```yaml case
+name: a coordinate of an anchor that doesn't run backward stays in a drag, and the other moves
+principle: INTERACTION-2.2
+doenetML: |
+    <graph><point name="P">(2,3)</point><text name="t" anchor="($P.x^2, $P.y)">a</text></graph>
+expect:
+    renders:
+        t: { anchor: [4, 3] }
+steps:
+    - do: drag
+      name: t
+      to: [9, 1]
+      expect:
+          renders:
+              P: { coords: [2, 1] }
+              t: { anchor: [4, 1] }
+expectedFailures:
+    cells:
+        ref: "#3608"
+        reason: "an info at load at the text, whose x can't run backward"
+        fails:
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<text name=\"t\"'
+            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at "<text name=\"t\"'
+```
+
+```yaml case
+name: a drag of a text anchored at a constrained point lands where the constraint allows, and at a fixed point stays
+principle: point.drag-constrained
+doenetML: |
+    <graph>
+        <point name="G">(1,1)<constrainToGrid/></point>
+        <text name="v" anchor="$G">v</text>
+        <point name="F" fixed>(4,4)</point>
+        <text name="f" anchor="$F">f</text>
+    </graph>
+expect:
+    renders:
+        v: { anchor: [1, 1] }
+        f: { anchor: [4, 4] }
+steps:
+    - do: drag
+      name: v
+      to: [2.4, 3.8]
+      expect:
+          renders:
+              G: { coords: [2, 4] }
+              v: { anchor: [2, 4] }
+    - do: drag
+      name: f
+      to: [2.4, 3.8]
+      expect:
+          renders:
+              F: { coords: [4, 4] }
+              f: { anchor: [4, 4] }
+```
+
+```yaml case
+name: an anchor's coordinate that isn't a number yet, then is
+doenetML: |
+    <graph><text name="t" anchor="(1,$y)">a</text></graph>
+    <mathInput name="y" prefill="b"/>
+expect:
+    renders:
+        t: { anchor: [1, null] }
+steps:
+    - do: typeMath
+      name: y
+      value: "3"
+      expect:
+          renders:
+              t: { anchor: [1, 3] }
+```
+
+```yaml case
+name: a number in a graph follows its value, and a hidden text isn't drawn
+doenetML: |
+    <graph><text name="t" anchor="(1,2)" hide="$b">a</text><number name="n" anchor="(1,1)">$x</number></graph>
+    <booleanInput name="b"/><mathInput name="x" prefill="4"/>
+expect:
+    shows: "[graph: text, number] [false] [4]"
+    renders:
+        n: { text: "4" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[graph: number] [true] [4]" }
+    - do: typeMath
+      name: x
+      value: "7"
+      expect:
+          renders:
+              n: { text: "7", anchor: [1, 1] }
+```
+
+```yaml case
+name: an extend that writes no anchor shares its source's, and a drag of either moves both
+principle: REFERENCES-1.5
+doenetML: |
+    <graph><text name="t" anchor="(1,2)">a</text><math name="m">x</math></graph>
+    <graph><text extend="$t" name="t2"/><math extend="$m" name="m2"/><text extend="$t.value" name="t3"/></graph>
+expect:
+    renders:
+        t2: { anchor: [1, 2], text: a }
+        m2: { anchor: [0, 0] }
+        t3: { anchor: [0, 0], text: a }
+steps:
+    - do: drag
+      name: t2
+      to: [3, 4]
+      expect:
+          renders:
+              t: { anchor: [3, 4] }
+              t2: { anchor: [3, 4] }
+              t3: { anchor: [0, 0] }
+    - do: drag
+      name: m
+      to: [-1, 5]
+      expect:
+          renders:
+              m: { anchor: [-1, 5] }
+              m2: { anchor: [-1, 5] }
+    - do: drag
+      name: t3
+      to: [6, 6]
+      expect:
+          renders:
+              t: { anchor: [3, 4] }
+              t3: { anchor: [6, 6] }
+```
+
+```yaml case
+name: texts of a repeat have their own anchors; an extend with its own anchor keeps the rest, and moves alone
+principle: REFERENCES-1.5
+doenetML: |
+    <graph>
+        <text name="t" anchor="(1,2)" positionFromAnchor="top">a</text>
+        <repeatForSequence name="r" from="1" to="2" valueName="v"><text name="u" anchor="($v,5)">$v</text></repeatForSequence>
+        <text extend="$t" name="e" anchor="(3,3)"/>
+    </graph>
+expect:
+    renders:
+        "r[1].u": { anchor: [1, 5], text: "1" }
+        "r[2].u": { anchor: [2, 5], text: "2" }
+        e: { anchor: [3, 3], positionFromAnchor: top, text: a }
+steps:
+    - do: drag
+      name: e
+      to: [0, 1]
+      expect:
+          renders:
+              t: { anchor: [1, 2] }
+              e: { anchor: [0, 1] }
+```
+
+```yaml case
+name: an anchor, a position and the settings that hold a text, from inputs, and an anchor and draggable changed by inputs bound to them
+principle: [ATTRIBUTES-1.2, INTERACTION-1.1]
+doenetML: |
+    <graph>
+        <text name="t" anchor="$a" positionFromAnchor="$pos" draggable="$d" fixed="$f" fixLocation="$fl">t</text>
+        <text name="u">u</text>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="d" prefill="true"/><booleanInput name="f"/><booleanInput name="fl"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><booleanInput name="bd" bindValueTo="$u.draggable"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: true }
+        u: { anchor: [0, 0], movable: true }
+steps:
+    - do: drag
+      name: t
+      to: [-2, 3]
+      expect:
+          showsOf: [{ name: a, shows: "[(-2, 3)]" }]
+          renders:
+              t: { anchor: [-2, 3] }
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: drag
+      name: u
+      to: [4, 5]
+      expect:
+          showsOf: [{ name: ba, shows: "[(4, 5)]" }]
+          renders:
+              u: { anchor: [4, 5] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [8, 9] }
+    - do: setBoolean
+      name: bd
+      value: false
+      expect:
+          renders:
+              u: { movable: false }
+    - do: setBoolean
+      name: d
+      value: false
+      expect:
+          renders:
+              t: { movable: false }
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          renders:
+              t: { movable: true }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              t: { movable: false }
+    - do: setBoolean
+      name: f
+      value: false
+      expect:
+          renders:
+              t: { movable: true }
+    - do: setBoolean
+      name: fl
+      value: true
+      expect:
+          renders:
+              t: { movable: false }
+    - do: drag
+      name: t
+      to: [0, 0]
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              t: { movable: true }
+    - do: drag
+      name: t
+      to: [0, 0]
+      expect:
+          renders:
+              t: { anchor: [0, 0] }
+expectedFailures:
+    cells:
+        ref: "#3579, #3488"
+        reason: "a text's anchor and draggable have no value, and an anchor from an input is refused"
+        fails:
+            - "after the load: renders t: it is"
+            - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.draggable"'
+            - "after step 1 (drag): Error"
+```
+
+```yaml case
+name: a text held by fixLocation or fixed follows the input its anchor is written from, and refuses one bound to it
+principle: [INHERITANCE-1.1, INHERITANCE-1.2]
+doenetML: |
+    <graph>
+        <text name="t" anchor="$a" positionFromAnchor="$pos" fixLocation="$fl" fixed="$f">t</text>
+        <text name="u" anchor="(5,5)" positionFromAnchor="left" fixLocation="$fl" fixed="$f">u</text>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="fl" prefill="true"/><booleanInput name="f"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><textInput name="bpos" bindValueTo="$u.positionFromAnchor"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: false }
+        u: { anchor: [5, 5], positionFromAnchor: left, movable: false }
+steps:
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [5, 5] }
+    - do: typeText
+      name: pos
+      value: right
+      expect:
+          renders:
+              t: { positionFromAnchor: right }
+    - do: typeText
+      name: bpos
+      value: right
+      expect:
+          renders:
+              u: { positionFromAnchor: left }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              u: { movable: true }
+    - do: typeText
+      name: bpos
+      value: top
+      expect:
+          renders:
+              u: { positionFromAnchor: top }
+    - do: typeMath
+      name: ba
+      value: "(2,2)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: typeText
+      name: bpos
+      value: right
+      expect:
+          renders:
+              u: { positionFromAnchor: top }
+    - do: typeMath
+      name: a
+      value: "(0,1)"
+      expect:
+          renders:
+              t: { anchor: [0, 1] }
+expectedFailures:
+    cells:
+        ref: "#3579, #3488, #4237"
+        reason: "a text's anchor and positionFromAnchor have no value, an anchor from an input is refused, and fixLocation and fixed aren't sent"
+        fails:
+            - "after the load: renders t: it is"
+            - "after the load: renders u: movable"
+            - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 1 (typeMath): renders t: it is"
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 3 (typeText): renders t: it is"
+            - 'after step 3 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - 'after step 4 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - 'after step 5 (setBoolean): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 6 (typeText): renders u: positionFromAnchor"
+            - 'after step 6 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 7 (typeMath): renders u: anchor"
+            - 'after step 7 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 7 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 7 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 8 (setBoolean): renders u: movable"
+            - 'after step 8 (setBoolean): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 9 (typeMath): renders u: anchor"
+            - 'after step 9 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 9 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 9 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 10 (typeText): renders u: positionFromAnchor"
+            - 'after step 10 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 10 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 10 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 11 (typeMath): renders t: it is"
+            - 'after step 11 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 11 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 11 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+```
+
+```yaml case
+name: draggable="false", fixed and fixLocation hold what is placed at an anchor
+principle: [INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph>
+        <text name="a" anchor="(1,1)" draggable="false">a</text>
+        <math name="b" anchor="(2,2)" fixed>b</math>
+        <number name="c" anchor="(3,3)" fixLocation>3</number>
+        <text name="free" anchor="(4,4)">free</text>
+    </graph>
+expect:
+    renders:
+        a: { movable: false }
+        b: { movable: false }
+        c: { movable: false }
+        free: { movable: true }
+steps:
+    - do: drag
+      name: a
+      to: [-1, -2]
+      expect:
+          renders:
+              a: { anchor: [1, 1] }
+    - do: drag
+      name: b
+      to: [-1, -2]
+      expect:
+          renders:
+              b: { anchor: [2, 2] }
+    - do: drag
+      name: c
+      to: [-1, -2]
+      expect:
+          renders:
+              c: { anchor: [3, 3] }
+    - do: drag
+      name: free
+      to: [-1, -2]
+      expect:
+          renders:
+              free: { anchor: [-1, -2] }
+expectedFailures:
+    cells:
+        ref: "#4237"
+        reason: "a drag moves the text with draggable=false and the number with fixLocation, and fixed and fixLocation aren't sent"
+        fails:
+            - "after the load: renders b: movable"
+            - "after the load: renders c: movable"
+            - "after step 1 (drag): renders a: anchor"
+            - "after step 3 (drag): renders c: anchor"
+```
+
+```yaml case
+name: an m and an md are dragged by their anchors
+doenetML: |
+    <graph><m name="m" anchor="(1,2)">x</m><md name="d" anchor="(3,4)" positionFromAnchor="top"><mrow>x=1</mrow></md></graph>
+expect:
+    renders:
+        d: { kind: md, anchor: [3, 4], positionFromAnchor: top }
+steps:
+    - do: drag
+      name: m
+      to: [5, 6]
+      expect:
+          renders:
+              m: { anchor: [5, 6] }
+    - do: drag
+      name: d
+      to: [0, 1]
+      expect:
+          renders:
+              d: { anchor: [0, 1] }
+```
+
+```yaml case
+name: a label written in a graph is drawn at its anchor, with its math, and a drag moves the point it is anchored at
+doenetML: |
+    <graph>
+        <point name="P">(2,3)</point>
+        <label name="l" anchor="$P" positionFromAnchor="right">height <m>h</m></label>
+        <label name="k">origin</label>
+    </graph>
+expect:
+    shows: "[graph: point, label, label]"
+    renders:
+        l: { kind: label, anchor: [2, 3], positionFromAnchor: right, text: height h, movable: true }
+        k: { anchor: [0, 0], positionFromAnchor: center, text: origin }
+steps:
+    - do: drag
+      name: l
+      to: [-1, -2]
+      expect:
+          renders:
+              P: { coords: [-1, -2] }
+              l: { anchor: [-1, -2] }
+expectedFailures:
+    cells:
+        ref: "#3293"
+        reason: "a label in a graph isn't drawn, and its anchor and positionFromAnchor are refused"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders l: it is"
+            - "after the load: renders k: it is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
+            - "after step 1 (drag): renders P: coords"
+            - "after step 1 (drag): renders l: it is"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<label name=\"l\"'
+```
+
+```yaml case
+name: an input placed at an anchor is dragged by it, and follows the position given
+doenetML: |
+    <graph>
+        <textInput name="ti" anchor="(3,4)" positionFromAnchor="$pos" prefill="q"/>
+        <mathInput name="mi" anchor="(1,2)"/>
+        <booleanInput name="bi" anchor="(5,6)" draggable="false"/>
+    </graph>
+    <textInput name="pos" prefill="left"/>
+expect:
+    renders:
+        ti: { anchor: [3, 4], positionFromAnchor: left, movable: true }
+        mi: { anchor: [1, 2], positionFromAnchor: center, movable: true }
+        bi: { anchor: [5, 6], movable: false }
+steps:
+    - do: drag
+      name: ti
+      to: [-1, -2]
+      expect:
+          renders:
+              ti: { anchor: [-1, -2] }
+    - do: drag
+      name: mi
+      to: [-3, 0]
+      expect:
+          renders:
+              mi: { anchor: [-3, 0] }
+    - do: drag
+      name: bi
+      to: [0, 0]
+      expect:
+          renders:
+              bi: { anchor: [5, 6] }
+    - do: typeText
+      name: pos
+      value: Top
+      expect:
+          renders:
+              ti: { positionFromAnchor: top }
+expectedFailures:
+    cells:
+        ref: "#2985, #2996, #4153"
+        reason: "an input in a graph takes no anchor, positionFromAnchor or draggable"
+        fails:
+            - "after the load: renders ti: it is"
+            - "after the load: renders mi: it is"
+            - "after the load: renders bi: it is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - "after step 1 (drag): renders ti: it is"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - "after step 2 (drag): renders mi: it is"
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - "after step 3 (drag): renders bi: it is"
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - "after step 4 (typeText): renders ti: it is"
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+```
+
+```yaml case
+name: an input's and a button's disabled may change where they are held by fixLocation, not by fixed
+principle: [INHERITANCE-1.1, INHERITANCE-1.2]
+doenetML: |
+    <graph>
+        <textInput name="ti" fixLocation fixed="$f"/>
+        <updateValue name="uv" target="$n" newValue="2" fixLocation fixed="$f"/>
+        <textInput name="ti2" disabled="$d" fixed/>
+    </graph>
+    <number name="n">1</number>
+    <booleanInput name="f"/><booleanInput name="d"/>
+    <booleanInput name="bt" bindValueTo="$ti.disabled"/><booleanInput name="bu" bindValueTo="$uv.disabled"/>
+expect:
+    references:
+        - { ref: $ti.disabled, value: false }
+        - { ref: $uv.disabled, value: false }
+        - { ref: $ti2.disabled, value: false }
+steps:
+    - do: setBoolean
+      name: bt
+      value: true
+      expect:
+          references: [{ ref: $ti.disabled, value: true }]
+    - do: setBoolean
+      name: bu
+      value: true
+      expect:
+          references: [{ ref: $uv.disabled, value: true }]
+    - do: setBoolean
+      name: f
+      value: true
+      expect: {}
+    - do: setBoolean
+      name: bt
+      value: false
+      expect:
+          references: [{ ref: $ti.disabled, value: true }]
+    - do: setBoolean
+      name: bu
+      value: false
+      expect:
+          references: [{ ref: $uv.disabled, value: true }]
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          references: [{ ref: $ti2.disabled, value: true }]
+expectedFailures:
+    cells:
+        ref: "#4252"
+        reason: "a text input takes no disabled, and a text input and a button have no disabled property"
+        fails:
+            - "after the load: $ti.disabled is"
+            - "after the load: $uv.disabled is"
+            - "after the load: $ti2.disabled is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after the load: unexpected error cells-unknown-prop at "$uv.disabled"'
+            - "after step 1 (setBoolean): $ti.disabled is"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+            - "after step 2 (setBoolean): $uv.disabled is"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+            - "after step 4 (setBoolean): $ti.disabled is"
+            - 'after step 4 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+            - "after step 5 (setBoolean): $uv.disabled is"
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+            - "after step 6 (setBoolean): $ti2.disabled is"
+            - 'after step 6 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+```
+
+```yaml case
+name: a button placed at an anchor is dragged by it
+doenetML: |
+    <number name="n">1</number>
+    <graph>
+        <updateValue name="uv" target="$n" newValue="$n+1" anchor="(1,1)" positionFromAnchor="top"><label>add</label></updateValue>
+        <callAction name="ca" target="$uv" actionName="updateValue"/>
+        <triggerSet name="ts" anchor="(2,1)" fixed/>
+    </graph>
+expect:
+    renders:
+        uv: { anchor: [1, 1], positionFromAnchor: top, movable: true }
+        ca: { anchor: [0, 0], positionFromAnchor: center, movable: true }
+        ts: { anchor: [2, 1], movable: false }
+steps:
+    - do: drag
+      name: uv
+      to: [-1, -2]
+      expect:
+          renders:
+              uv: { anchor: [-1, -2] }
+    - do: drag
+      name: ca
+      to: [3, 0]
+      expect:
+          renders:
+              ca: { anchor: [3, 0] }
+    - do: drag
+      name: ts
+      to: [3, 3]
+      expect:
+          renders:
+              ts: { anchor: [2, 1] }
+expectedFailures:
+    cells:
+        ref: "#2985, #4110"
+        reason: "a button in a graph takes no anchor or positionFromAnchor"
+        fails:
+            - "after the load: renders uv: it is"
+            - "after the load: renders ca: it is"
+            - "after the load: renders ts: it is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+            - "after step 1 (drag): renders uv: it is"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+            - "after step 2 (drag): renders ca: it is"
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+            - "after step 3 (drag): renders ts: it is"
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+```
+
+```yaml case
+name: an image placed at an anchor is dragged by it
+doenetML: |
+    <graph>
+        <image name="im" source="x.png" anchor="(1,2)" positionFromAnchor="lowerRight" decorative/>
+        <image name="k" source="x.png" fixLocation decorative/>
+    </graph>
+expect:
+    renders:
+        im: { kind: image, anchor: [1, 2], positionFromAnchor: lowerright, movable: true }
+        k: { anchor: [0, 0], positionFromAnchor: center, movable: false }
+steps:
+    - do: drag
+      name: im
+      to: [-3, 4]
+      expect:
+          renders:
+              im: { anchor: [-3, 4] }
+    - do: drag
+      name: k
+      to: [-3, 4]
+      expect:
+          renders:
+              k: { anchor: [0, 0] }
+expectedFailures:
+    cells:
+        ref: "#4253"
+        reason: "an image takes no anchor or positionFromAnchor"
+        fails:
+            - "after the load: renders im: it is"
+            - "after the load: renders k: it is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+            - "after step 1 (drag): renders im: it is"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+            - "after step 2 (drag): renders k: it is"
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+```
+
+```yaml case
+name: a positionFromAnchor written that isn't a position is an error, and the text is centered
+principle: DIAGNOSTICS-2.8
+doenetML: <graph><text name="t" anchor="(3,4)" positionFromAnchor="bogus">a</text></graph>
+expect:
+    renders:
+        t: { anchor: [3, 4], positionFromAnchor: center, text: a }
+    diagnostics:
+        - { level: error, marks: positionFromAnchor="bogus" }
+expectedFailures:
+    js:
+        ref: "#4238"
+        reason: "an info at the whole text, not an error at the attribute"
+        fails:
+            - 'after the load: no error at "positionFromAnchor=\"bogus\""'
+            - 'after the load: unexpected info doenet-i0048 at "<text name=\"t\"'
+    cells:
+        ref: "#4238"
+        reason: "no diagnostic, and bogus is sent as the position"
+        fails:
+            - "after the load: renders t: positionFromAnchor"
+            - 'after the load: no error at "positionFromAnchor=\"bogus\""'
+```
+
+```yaml case
+name: a positionFromAnchor from a value follows it, and is centered with an info while it isn't a position
+principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <graph><text name="t" anchor="(3,4)" positionFromAnchor="$w">a</text></graph>
+    <textInput name="w" prefill="left"/>
+expect:
+    renders:
+        t: { positionFromAnchor: left }
+steps:
+    - do: typeText
+      name: w
+      value: Top
+      expect:
+          renders:
+              t: { positionFromAnchor: top }
+    - do: typeText
+      name: w
+      value: bogus
+      expect:
+          renders:
+              t: { positionFromAnchor: center }
+          diagnostics:
+              - { level: info, marks: positionFromAnchor="$w" }
+    - do: typeText
+      name: w
+      value: right
+      expect:
+          renders:
+              t: { positionFromAnchor: right }
+expectedFailures:
+    js:
+        ref: "#4238"
+        reason: "the info is at the whole text, and stays once the value is a position"
+        fails:
+            - 'after step 2 (typeText): no info at "positionFromAnchor=\"$w\""'
+            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<text name=\"t\"'
+            - 'after step 3 (typeText): unexpected info doenet-i0048 at "<text name=\"t\"'
+    cells:
+        ref: "#4238"
+        reason: "the text is centered whatever the value, with no info"
+        fails:
+            - "after the load: renders t: positionFromAnchor"
+            - "after step 1 (typeText): renders t: positionFromAnchor"
+            - 'after step 2 (typeText): no info at "positionFromAnchor=\"$w\""'
+            - "after step 3 (typeText): renders t: positionFromAnchor"
+```
+
+### graph.placement: a graph may be written in a figure, a table, a cell or a list item
+
+**Statement.** A graph is drawn where it is written (PLACEMENT-1.1), and may be written in a
+`<figure>`, a `<table>`, a `<cell>` of a `<tabular>` or an `<li>`, with no diagnostic.
+
+```yaml case
+# Pinning: no principle says where a graph may be written; both cores draw it in a figure, a
+# table, a cell and a list item, with no diagnostic. The case marks what they do, so that a
+# change shows.
+name: in a figure, a table, a cell and a list item
+doenetML: |
+    <figure><graph><point>(1,2)</point></graph></figure>
+    <table><title>t</title><graph><point>(1,2)</point></graph></table>
+    <tabular><row><cell><graph><point>(1,2)</point></graph></cell></row></tabular>
+    <ol><li><graph><point>(1,2)</point></graph></li></ol>
+expect:
+    shows: "[graph: point]Figure 1 t[graph: point] [graph: point] [graph: point]"
+```
+
+### graph.in-paragraph: a graph in a `<p>` is drawn, with a warning
+
+**Statement.** A graph is a block of its own, and a `<p>` doesn't take one: a graph written in a
+`<p>` is drawn where it is written, with a warning, as a table in a `<p>` is: by DIAGNOSTICS-2.1,
+a misplaced tag that means something on its own is still drawn, and a graph does. The warning is as
+decided on #3250.
+
+```yaml case
+name: a graph in a paragraph, with a warning
+doenetML: <p name="p">a <graph><point>(1,2)</point></graph> b</p>
+expect:
+    shows: "a [graph: point] b"
+    diagnostics:
+        - { level: warning, marks: '<p name="p">a <graph><point>(1,2)</point></graph> b</p>' }
+expectedFailures:
+    cells:
+        ref: "#4061"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
+```

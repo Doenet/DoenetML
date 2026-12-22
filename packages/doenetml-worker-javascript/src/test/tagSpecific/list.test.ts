@@ -1,17 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
 } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<list>`, the one tag for a list (D46 part 1): its entry type is decided at
+ * `<list>`, the one tag for a list (LISTS-1.8): its entry type is decided at
  * load, and it is made the typed list of that type, so each behavior of the
  * typed lists is checked written as `<list>`.
  */
@@ -36,7 +40,11 @@ describe("list tag tests @group3", async () => {
             );
             return stateVariables[await resolvePathToNodeIdx(name)];
         }
-        const diagnostics = getDiagnosticsByType(core);
+        // the deprecation of each typed list tag written is checked apart
+        const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+            core,
+            doenetML,
+        );
         return {
             core,
             resolvePathToNodeIdx,
@@ -51,28 +59,37 @@ describe("list tag tests @group3", async () => {
         return records.map((record) => record.code);
     }
 
-    it("text alone is a math list, written as <list>", async () => {
-        const { core, resolvePathToNodeIdx, textOf, component, diagnostics } =
-            await load(`
+    it(
+        "text alone is a math list, written as <list>",
+        { tags: ["internal"] },
+        async () => {
+            const {
+                core,
+                resolvePathToNodeIdx,
+                textOf,
+                component,
+                diagnostics,
+            } = await load(`
     <p name="p"><list name="l">1, x+1, 2z</list></p>
     <p name="p2">$l[2] $l.numItems</p>
     `);
-        expect(await textOf("p")).eq("1, x + 1, 2 z");
-        expect(await textOf("p2")).eq("x + 1 3");
-        const l = await component("l");
-        expect(l.componentType).eq("mathList");
-        expect(
-            (core as any).core._components[await resolvePathToNodeIdx("l")]
-                .doenetAttributes.writtenAs,
-        ).eq("list");
-        expect(l.stateValues.maths.map((math: any) => math.tree)).eqls([
-            1,
-            ["+", "x", 1],
-            ["*", 2, "z"],
-        ]);
-        expect(diagnostics.errors).eqls([]);
-        expect(diagnostics.warnings).eqls([]);
-    });
+            expect(await textOf("p")).eq("1, x + 1, 2 z");
+            expect(await textOf("p2")).eq("x + 1 3");
+            const l = await component("l");
+            expect(l.componentType).eq("mathList");
+            expect(
+                (core as any).core._components[await resolvePathToNodeIdx("l")]
+                    .doenetAttributes.writtenAs,
+            ).eq("list");
+            expect(l.stateValues.maths.map((math: any) => math.tree)).eqls([
+                1,
+                ["+", "x", 1],
+                ["*", 2, "z"],
+            ]);
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+        },
+    );
 
     it("type says the entry type, each a typed list", async () => {
         const { textOf, component } = await load(`
@@ -242,7 +259,7 @@ describe("list tag tests @group3", async () => {
     it("items of more than one type are e0076", async () => {
         const { component, diagnostics } = await load(`
     <list name="l1"><point/><text>a</text></list>
-    <list name="l2" type="text"><math>x</math></list>
+    <list name="l2" type="point"><line through="(0,0) (1,1)"/></list>
     `);
         expect((await component("l1")).componentType).eq("_error");
         expect((await component("l2")).componentType).eq("_error");
@@ -255,53 +272,57 @@ describe("list tag tests @group3", async () => {
             "`<list>` takes items of one type, but it has a `<point>` and a `<text>`. Give each type a `<list>` of its own.",
         );
         expect(messages[1]).eq(
-            '`<list>` takes items of one type, but it has `type="text"` and a `<math>`. Give each type a `<list>` of its own.',
+            '`<list>` takes items of one type, but it has `type="point"` and a `<line>`. Give each type a `<list>` of its own.',
         );
     });
 
-    it("an attribute the list's type doesn't take is e0004", async () => {
-        const doenetML = `
+    it(
+        "an attribute the list's type doesn't take is e0004",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            const doenetML = `
     <p name="p1"><list name="l1" type="text" displayDigits="3">a b</list></p>
     <p name="p2"><list name="l2" type="number" splitSymbols="false">1 2</list></p>
     <list name="l3" draggable>1 2</list>
     <list name="l4" displayDigits="3">1 2</list>
     `;
-        const { component, diagnostics, textOf } = await load(doenetML);
-        // each is made as if the attribute weren't written (D76 decision 5)
-        expect((await component("l1")).componentType).eq("textList");
-        expect((await component("l2")).componentType).eq("numberList");
-        expect((await component("l3")).componentType).eq("mathList");
-        expect((await component("l4")).componentType).eq("mathList");
-        expect(codes(diagnostics.errors)).eqls([
-            "doenet-e0004",
-            "doenet-e0004",
-            "doenet-e0004",
-        ]);
-        // `draggable` is no attribute of any list, so is found first, as
-        // the tag's attributes are read
-        expect(diagnostics.errors.map((e) => e.message).sort()).eqls([
-            'Invalid attribute "displayDigits" for a component of type `<list>`.',
-            'Invalid attribute "draggable" for a component of type `<list>`.',
-            'Invalid attribute "splitSymbols" for a component of type `<list>`.',
-        ]);
-        // each at the attribute
-        expect(
-            diagnostics.errors
-                .map((e) =>
-                    doenetML.substring(
-                        e.position!.start.offset!,
-                        e.position!.end.offset!,
-                    ),
-                )
-                .sort(),
-        ).eqls([`displayDigits="3"`, `draggable`, `splitSymbols="false"`]);
-        expect(await textOf("p1")).eq("a, b");
-        expect(await textOf("p2")).eq("1, 2");
-    });
+            const { component, diagnostics, textOf } = await load(doenetML);
+            // each is made as if the attribute weren't written (DIAGNOSTICS-2.8)
+            expect((await component("l1")).componentType).eq("textList");
+            expect((await component("l2")).componentType).eq("numberList");
+            expect((await component("l3")).componentType).eq("mathList");
+            expect((await component("l4")).componentType).eq("mathList");
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0004",
+                "doenet-e0004",
+                "doenet-e0004",
+            ]);
+            // `draggable` is no attribute of any list, so is found first, as
+            // the tag's attributes are read
+            expect(diagnostics.errors.map((e) => e.message).sort()).eqls([
+                'Invalid attribute "displayDigits" for a component of type `<list>`.',
+                'Invalid attribute "draggable" for a component of type `<list>`.',
+                'Invalid attribute "splitSymbols" for a component of type `<list>`.',
+            ]);
+            // each at the attribute
+            expect(
+                diagnostics.errors
+                    .map((e) =>
+                        doenetML.substring(
+                            e.position!.start.offset!,
+                            e.position!.end.offset!,
+                        ),
+                    )
+                    .sort(),
+            ).eqls([`displayDigits="3"`, `draggable`, `splitSymbols="false"`]);
+            expect(await textOf("p1")).eq("a, b");
+            expect(await textOf("p2")).eq("1, 2");
+        },
+    );
 
-    // D76: an invalid attribute value is an error. The list still decides
+    // An invalid attribute value is an error here (#3072 asks about the others). The list still decides
     // its type from what it holds. (An object tag, as `line`, is a type,
-    // D83: `listTypeNames.test.ts`.)
+    // LISTS-2.8: `listTypeNames.test.ts`.)
     it("a type in another case is applied with a warning, one naming no type is an error and ignored", async () => {
         const { component, textOf, diagnostics } = await load(`
     <list name="l1" type="Text">a b</list>
@@ -329,7 +350,7 @@ describe("list tag tests @group3", async () => {
     <mathList name="ml">a b c</mathList>
     <p name="p1">$l.numItems</p>
     <p name="p2">$l.numComponents</p>
-    <p name="p3">$ml.numComponents $ml.numValues</p>
+    <p name="p3">$ml.numItems $ml.numItems</p>
     <p name="p4">$l.xs</p>
     `);
         expect(await textOf("p1")).eq("3");
@@ -376,19 +397,25 @@ describe("list tag tests @group3", async () => {
         );
     });
 
-    it("children in an extend of a list of values are entries after its source's (D71 item 8)", async () => {
-        const { component, diagnostics } = await load(`
+    it(
+        "children in an extend of a list of values are entries after its source's (REFERENCES-1.9)",
+        { tags: ["internal"] },
+        async () => {
+            const { component, diagnostics } = await load(`
     <list name="a">1, 2</list>
     <list name="l" extend="$a"><math>3</math></list>
     `);
-        expect((await component("l")).componentType).eq("mathList");
-        expect(diagnostics.errors).eqls([]);
-        expect(
-            (await component("l")).stateValues.maths.map((m: any) => m.tree),
-        ).eqls([1, 2, 3]);
-    });
+            expect((await component("l")).componentType).eq("mathList");
+            expect(diagnostics.errors).eqls([]);
+            expect(
+                (await component("l")).stateValues.maths.map(
+                    (m: any) => m.tree,
+                ),
+            ).eqls([1, 2, 3]);
+        },
+    );
 
-    it("a list made from what a branch shows (D74's amendment), and e0071 suggesting it", async () => {
+    it("a list made from what a branch shows (CHOICES-1.5), and e0071 suggesting it", async () => {
         const { core, resolvePathToNodeIdx, textOf, diagnostics } = await load(`
     <booleanInput name="b">true</booleanInput>
     <conditionalContent name="cc">
@@ -412,9 +439,8 @@ describe("list tag tests @group3", async () => {
     });
 
     it("a list made from what a branch shows takes the type of what the branches hold", async () => {
-        // each branch's `x` is a collection of one type of item (the D74
-        // amendment); a one-pick `<select>` or a `<group>` of one in a branch
-        // is not a collection (D72, COLL-3), so it would be `doenet-e0094`,
+        // each branch's `x` is a collection of one type of item (CHOICES-1.5); a one-pick `<select>` or a `<group>` of one in a branch
+        // is not a collection (CHOICES-1.8, LISTS-2.4), so it would be `doenet-e0094`,
         // in this form as in `<list>$cc.x</list>`
         // (`collectionDescriptionAtLoad.test.ts`)
         const { core, resolvePathToNodeIdx, textOf, component, diagnostics } =
@@ -531,26 +557,32 @@ describe("list tag tests @group3", async () => {
         ]);
     });
 
-    it("a tupleList is a math list of tuples, which checks its brackets", async () => {
-        const { textOf, component, diagnostics } = await load(`
+    it(
+        "a tupleList is a math list of tuples, which checks its brackets",
+        { tags: ["internal"] },
+        async () => {
+            const { textOf, component, diagnostics } = await load(`
     <p name="p1"><tupleList name="t1">(1,2) (3,4)</tupleList></p>
     <p name="p2"><tupleList name="t2">(1,2), (3,4)</tupleList></p>
     <p name="p3"><tupleList name="t3">(1,2 (3,4)</tupleList></p>
     `);
-        expect(await textOf("p1")).eq("(1, 2), (3, 4)");
-        expect(await textOf("p2")).eq("(1, 2), (3, 4)");
-        expect(
-            (await component("t1")).stateValues.maths.map((m: any) => m.tree),
-        ).eqls([
-            ["tuple", 1, 2],
-            ["tuple", 3, 4],
-        ]);
-        expect(codes(diagnostics.warnings)).eqls(["doenet-i0058"]);
-    });
+            expect(await textOf("p1")).eq("(1, 2), (3, 4)");
+            expect(await textOf("p2")).eq("(1, 2), (3, 4)");
+            expect(
+                (await component("t1")).stateValues.maths.map(
+                    (m: any) => m.tree,
+                ),
+            ).eqls([
+                ["tuple", 1, 2],
+                ["tuple", 3, 4],
+            ]);
+            expect(codes(diagnostics.warnings)).eqls(["doenet-i0058"]);
+        },
+    );
 
     // A math is one value; several values are a list (option D). Each math
     // child of a list is one entry, never merged into several.
-    it("each math child is one entry, and the D79 example is 3, 4", async () => {
+    it("each math child is one entry, and the NAMES-1.7 example is 3, 4", async () => {
         const { textOf, component, diagnostics } = await load(`
     <p name="p"><list name="l"><math>3</math><math simplify>$l[1]+1</math></list></p>
     <p name="n">$l.numItems</p>
@@ -574,8 +606,9 @@ describe("list tag tests @group3", async () => {
                 `<${tag} name="l"><math>1, 2</math></${tag}><p name="q">rest</p>`,
             );
             expect(codes(diagnostics.errors), tag).eqls(["doenet-e0098"]);
+            // a typed list tag is a `<list>`, which the message names
             expect(diagnostics.errors[0].message, tag).toContain(
-                `\`<${tag}>1, 2</${tag}>\``,
+                "`<list>1, 2</list>`",
             );
         }
         // with a reference among the items, and beside other children
@@ -588,7 +621,7 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("q")).eq("rest");
     });
 
-    // A math is one value everywhere (D81 item 1, #2709 item 1): a `<math>`
+    // A math is one value everywhere (LISTS-1.7, #2709 item 1): a `<math>`
     // written with commas outside a list is the error too. A list's own text
     // is split at its commas.
     it("a math written with commas outside a list is an error too; a list's own text is not", async () => {
@@ -650,13 +683,13 @@ describe("list tag tests @group3", async () => {
             core,
         });
         // a plain `<mathInput>` takes one value, so a list typed in it is
-        // refused (D81 item 3): the input is blank
+        // refused (LISTS-1.7): the input is blank
         expect(await textOf("n")).eq("3");
         expect(await textOf("p3")).eq("＿");
         expect(await textOf("p")).eq("1, 2, 3, ＿");
     });
 
-    // D46 part 1 item 12: every `<list>` takes `asList`. Its default is set
+    // LISTS-1.8: every `<list>` takes `asList`. Its default is set
     // by kind: commas between inline items, none for content. Written
     // `false`, a list of values shows its entries one after another, as a
     // `<group>` does; the typed tags take it too.
@@ -688,7 +721,7 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("p9")).eq("12, 34");
     });
 
-    // D81: `$$f($l)` of a real list (a `<list>` or a typed list) gives its
+    // LISTS-1.7: `$$f($l)` of a real list (a `<list>` or a typed list) gives its
     // items as the arguments, as `<evaluate input="$l">` reads them. A math
     // holding a list (computed: a written one is `doenet-e0098`) is one
     // argument (a math is one value).
@@ -731,8 +764,8 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("g4")).eq("9");
     });
 
-    // D81 for a property: one holding several values (`$P.xs`) is a list
-    // (D46 part 1 item 3), so its items are the arguments, wherever it is
+    // LISTS-1.7 for a property: one holding several values (`$P.xs`) is a list
+    // (LISTS-1.8), so its items are the arguments, wherever it is
     // among them. A property of one value (`$P.x`, `$P.xs[1]`) is one.
     it("a property holding a list given to a function call gives its items as the arguments", async () => {
         const { textOf, diagnostics } = await load(`
@@ -766,11 +799,14 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("p9")).eq("＿");
     });
 
-    // D81 for what else is many things (COLL-1): a sequence, a collect, a
+    // LISTS-1.7 for what else is many things (LISTS-1.3): a sequence, a collect, a
     // sort, a shuffle, a repeat and a chooser of several are lists, so their
-    // items are the arguments. A group is a wrapper (COLL-3), one argument.
-    it("a sequence, a collect, a sort, a shuffle, a repeat or a select of several given to a function call gives its items", async () => {
-        const { textOf, diagnostics } = await load(`
+    // items are the arguments. A group is a wrapper (LISTS-2.4), one argument.
+    it(
+        "a sequence, a collect, a sort, a shuffle, a repeat or a select of several given to a function call gives its items",
+        { tags: principle("LISTS-1.3", "LISTS-2.4") },
+        async () => {
+            const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+10y</function>
     <sequence name="s" from="2" to="3"/>
     <group name="g"><math>2</math><math>3</math></group>
@@ -788,31 +824,35 @@ describe("list tag tests @group3", async () => {
     <p name="p7">$$f($g)</p>
     <p name="p8"><evaluate function="$f" input="$s"/></p>
     `);
-        expect(diagnostics.errors).eqls([]);
-        for (const name of ["p1", "p2", "p3", "p5", "p8"]) {
-            expect(await textOf(name), name).eq("32");
-        }
-        expect(await textOf("p4")).eq("44");
-        expect(await textOf("p6")).eq("44");
-        expect(await textOf("p7")).eq("＿");
-    });
+            expect(diagnostics.errors).eqls([]);
+            for (const name of ["p1", "p2", "p3", "p5", "p8"]) {
+                expect(await textOf(name), name).eq("32");
+            }
+            expect(await textOf("p4")).eq("44");
+            expect(await textOf("p6")).eq("44");
+            expect(await textOf("p7")).eq("＿");
+        },
+    );
 
-    // R4 (DIAG-7, D75.3): the load check reads the counts the DoenetML
+    // R4 (DIAGNOSTICS-1.1, DIAGNOSTICS-2.7): the load check reads the counts the DoenetML
     // decides, so an entry reading another after a nested list, a sequence,
     // a repeat or a reference to a list is not a false `e0005`.
-    it("an entry after a child whose count is written reads the entry it names, not itself", async () => {
-        for (const [tag, inner] of [
-            ["list", "math"],
-            ["mathList", "math"],
-            ["numberList", "number"],
-        ]) {
-            const { textOf, diagnostics } = await load(`
+    it(
+        "an entry after a child whose count is written reads the entry it names, not itself",
+        { tags: principle("DIAGNOSTICS-1.1") },
+        async () => {
+            for (const [tag, inner] of [
+                ["list", "math"],
+                ["mathList", "math"],
+                ["numberList", "number"],
+            ]) {
+                const { textOf, diagnostics } = await load(`
     <p name="p"><${tag} name="l">1 <${tag}>5 6</${tag}> <${inner}${inner === "math" ? " simplify" : ""}>$l[3]+10</${inner}></${tag}></p>
     `);
-            expect(diagnostics.errors, tag).eqls([]);
-            expect(await textOf("p"), tag).eq("1, 5, 6, 16");
-        }
-        const { textOf, diagnostics } = await load(`
+                expect(diagnostics.errors, tag).eqls([]);
+                expect(await textOf("p"), tag).eq("1, 5, 6, 16");
+            }
+            const { textOf, diagnostics } = await load(`
     <list name="k">7 8</list>
     <p name="p1"><list name="l1">1 <sequence length="2"/> <math simplify>$l1[3]+10</math></list></p>
     <p name="p2"><list name="l2">1 <sequence from="4" to="6"/> <math simplify>$l2[4]+10</math></list></p>
@@ -821,14 +861,15 @@ describe("list tag tests @group3", async () => {
     <p name="p5"><list name="l5">1 <repeat for="$k" valueName="v"><math>$v</math></repeat> <math simplify>$l5[3]+10</math></list></p>
     <p name="p6"><list name="l6">1 <list>5 <math simplify>$l6[1]+1</math></list> <math simplify>$l6[3]+10</math></list></p>
     `);
-        expect(diagnostics.errors).eqls([]);
-        expect(await textOf("p1")).eq("1, 1, 2, 12");
-        expect(await textOf("p2")).eq("1, 4, 5, 6, 16");
-        expect(await textOf("p3")).eq("1, 4, 5, 15");
-        expect(await textOf("p4")).eq("1, 7, 8, 18");
-        expect(await textOf("p5")).eq("1, 7, 8, 18");
-        expect(await textOf("p6")).eq("1, 5, 2, 12");
-    });
+            expect(diagnostics.errors).eqls([]);
+            expect(await textOf("p1")).eq("1, 1, 2, 12");
+            expect(await textOf("p2")).eq("1, 4, 5, 6, 16");
+            expect(await textOf("p3")).eq("1, 4, 5, 15");
+            expect(await textOf("p4")).eq("1, 7, 8, 18");
+            expect(await textOf("p5")).eq("1, 7, 8, 18");
+            expect(await textOf("p6")).eq("1, 5, 2, 12");
+        },
+    );
 
     // A count the DoenetML leaves open (`length="$n"`) is left to the run
     // time: the entry after it is the one named only for some counts.

@@ -68,7 +68,7 @@ type UnmatchedChildren = {
     /**
      * Where the first child it names is written, to mark it at when the
      * parent is the `<document>`, which is written nowhere or around
-     * everything (DIAG-4).
+     * everything (DIAGNOSTICS-2.4).
      */
     child?: { position?: any; sourceDoc?: number };
 };
@@ -89,7 +89,7 @@ export interface CoreOptions {
     allDoenetMLs: string[];
     preliminaryDiagnostics?: any;
     /**
-     * What happens to an error reported after load (DIAG-7,
+     * What happens to an error reported after load (DIAGNOSTICS-1.1,
      * `ErrorsAfterLoad`). Left out, `"assert"` in tests and `"warn"` in a
      * browser (`defaultErrorsAfterLoad`).
      */
@@ -294,7 +294,7 @@ export default class Core {
      * entered (`setComponentNeedingUpdateValue`), until it is entered, is
      * withheld or deleted (`inputNoLongerFocused`), or is disabled
      * (`_stopEditingIfDisabled`), none of which it can be while focused.
-     * Kept only in memory: after a reload nothing is being edited (D50).
+     * Kept only in memory: after a reload nothing is being edited (SAVING-2.4).
      */
     componentBeingEdited: number | null = null;
     /**
@@ -312,7 +312,7 @@ export default class Core {
     }) => void;
     /**
      * Inputs made, or shown again, since unentered edits were last committed
-     * (`commitUnenteredEdits`, D50), and the input an `extend` withheld or
+     * (`commitUnenteredEdits`, SAVING-2.4), and the input an `extend` withheld or
      * deleted while edited extends (`inputNoLongerFocused`), and the input
      * being edited once it is disabled (`_stopEditingIfDisabled`): each of
      * those that shows an edit not entered, other than the edit of the input
@@ -521,7 +521,7 @@ export default class Core {
             getStateVariableValue: this.getStateVariableValue, // bound above
             addDiagnostic: this.addDiagnostic.bind(this),
             // The path of the source of an `<answer>`'s response, from the
-            // answer, for the `submitted` event (D84 item 6).
+            // answer, for the `submitted` event (ANSWERS-1.2).
             fieldPathOfResponseSource: ({
                 answerIdx,
                 sourceIdx,
@@ -537,7 +537,7 @@ export default class Core {
                 }),
             // Whether the component at `componentIdx` is withheld from what
             // is shown (a case not shown, an iteration a repeat no longer
-            // has), for an action not to act on it (SAVE-4, #2152). An index
+            // has), for an action not to act on it (SAVING-1.1, #2152). An index
             // with no component, as one reserved for a list entry, is not.
             componentIsWithheld: async (componentIdx: number) =>
                 Boolean(
@@ -553,7 +553,7 @@ export default class Core {
             // copy to find the `<conditionalContent>` a save held it was
             // made through (`heldSourceInCase` in `Copy.js`).
             // What can change as a reader works, for a component to decide
-            // the level of a diagnostic it reports (DIAG-2,
+            // the level of a diagnostic it reports (DIAGNOSTICS-2.2,
             // `utils/decidedByDoenetML.ts`). Good only while the components
             // stay as they are.
             changeContext: () => changeContext(this),
@@ -842,7 +842,7 @@ export default class Core {
         );
 
         // An input restored with an edit not entered shows it no longer
-        // (D50): nothing is being edited after a reload.
+        // (SAVING-2.4): nothing is being edited after a reload.
         await this.commitUnenteredEdits();
 
         if (!this.receivedStateVariableChanges) {
@@ -883,14 +883,14 @@ export default class Core {
                     // `input` is `doenet-e0094`, is not expanded, so a
                     // reference in its attributes is left a `_copy`, which
                     // nothing matches. Its error is reported at its cause:
-                    // one cause, one diagnostic (DIAG-4). A reference to
+                    // one cause, one diagnostic (DIAGNOSTICS-2.4). A reference to
                     // what wouldn't fit there either (`grid="$P"` of a
                     // point) has a cause of its own, and is reported.
                     continue;
                 }
                 // at the parent, or, for the `<document>` (written nowhere,
                 // or written around everything), at the first child it
-                // names (DIAG-4)
+                // names (DIAGNOSTICS-2.4)
                 const where =
                     parent.position && parent.componentType !== "document"
                         ? parent
@@ -907,7 +907,7 @@ export default class Core {
             }
         }
 
-        // The document has loaded: every error is decided by now (DIAG-7).
+        // The document has loaded: every error is decided by now (DIAGNOSTICS-1.1).
         this.diagnosticsManager.markLoaded();
 
         let diagnostics: any = undefined;
@@ -1381,25 +1381,25 @@ export default class Core {
      * this was last run (`inputsToCommit`), other than the input being edited
      * (`componentBeingEdited`): its `immediateValue` becomes its `value`, as
      * when the reader enters it (its `updateValue` action), so an input that
-     * isn't focused never shows an edit that wasn't entered (D50, SAVE-1).
+     * isn't focused never shows an edit that wasn't entered (SAVING-2.4).
      * Such an input was made from saved state (at load, or in a case shown
      * again), carried by a `copyWithState` of an input with an edit not
      * entered, or withheld while the reader edited it; or it is extended by
      * an input withheld or deleted while the reader edited it.
      *
      * A disabled input can't be focused, so it is treated as one withheld
-     * (D50 decision 2): one made disabled is committed as it is made, and
+     * (SAVING-2.4): one made disabled is committed as it is made, and
      * the input being edited is committed once it is disabled, and is no
      * longer being edited. Its edit is entered with the `answered` event a
      * blur would record. Under `flags.readOnly`, an edit is entered with no
-     * event and nothing saved (D50 decision 3). Both are asked of the action
+     * event and nothing saved (SAVING-2.4). Both are asked of the action
      * with `ENTERED_BY_CORE`, which a reader's action can't carry.
      *
      * Run at the end of load and after each update or action request
      * (`ProcessQueue`), never during an update. Each input is committed on
      * its own: an error committing one is logged, and the others are still
      * committed (#2614 item 6). A cycle is not caught: at load, the
-     * document is built again around it (D57, `rebuildAroundLoadCycle`);
+     * document is built again around it (DIAGNOSTICS-2.5, `rebuildAroundLoadCycle`);
      * after load, it stops the document, as anywhere else. Skipped: an input withheld (committed when
      * shown again), and an input showing the edit of the input being edited,
      * with the same source (`sourceOfInput`): the input itself, what it
@@ -1461,7 +1461,7 @@ export default class Core {
 
     /**
      * If the input being edited is now disabled, it isn't focused: nothing
-     * is being edited, and it is committed (D50 decision 2,
+     * is being edited, and it is committed (SAVING-2.4,
      * `commitUnenteredEdits`).
      */
     async _stopEditingIfDisabled(): Promise<void> {
@@ -1505,7 +1505,7 @@ export default class Core {
      * The input `componentIdx` is withheld or deleted, and so isn't focused:
      * if it is the input being edited, nothing is, and the input whose edit
      * it showed (`sourceOfInput`, an input it extends, which may still be
-     * shown) is committed (D50, `commitUnenteredEdits`).
+     * shown) is committed (SAVING-2.4, `commitUnenteredEdits`).
      */
     inputNoLongerFocused(componentIdx: number): void {
         if (this.componentBeingEdited !== componentIdx) {
@@ -1750,7 +1750,7 @@ export default class Core {
 
     /**
      * This core's load stopped on a circular dependency, and the document is
-     * being built again by another (D57, `rebuildAroundLoadCycle`): stop
+     * being built again by another (DIAGNOSTICS-2.5, `rebuildAroundLoadCycle`): stop
      * what this one started without saving anything, as nothing it made was
      * shown.
      */

@@ -457,7 +457,7 @@ export function returnLabelStateVariableDefinitions({
                 };
                 // An input written as the one input of an `<answer>` with a
                 // `<label>`, and no label of its own, is labeled by the
-                // answer's, as one the answer adds is (D66 decision 2,
+                // answer's, as one the answer adds is (ANSWERS-1.7,
                 // `answerTypesAtLoad.ts`).
                 dependencies.labelFromAnswer = {
                     dependencyType: "doenetAttribute",
@@ -491,7 +491,7 @@ export function returnLabelStateVariableDefinitions({
                 // A `<label hide>` leaves the object unlabeled. The label's
                 // own `hide` is read, not its `hidden`: a label hidden only
                 // with the object it labels still labels it, so a reference
-                // or a copy that shows the object shows the label (CTX-11,
+                // or a copy that shows the object shows the label (INHERITANCE-1.9,
                 // #571). Reading `hidden` would also ask where the object is
                 // drawn, a cycle while a `<section>` still wraps loose text
                 // holding `$x.label` into a paragraph (#1463).

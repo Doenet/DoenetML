@@ -6,7 +6,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A reference is decided by what it names (D35, DIAG-2): a reference to a
+ * A reference is decided by what it names (DIAGNOSTICS-2.2): a reference to a
  * component that cannot change is decided by the DoenetML, so a condition
  * it causes is a warning; one to a component that can change (an input, a
  * random choice, the active case, or something a reader can write to) makes

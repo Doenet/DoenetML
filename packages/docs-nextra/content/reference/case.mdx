@@ -40,6 +40,20 @@ its condition is met within a `<conditionalContent>{:dn}`.
 </conditionalContent>      
 ```
 
+```yaml expect
+expect:
+    shows: "[]"
+steps:
+    - do: choose
+      name: letter
+      text: A
+      expect: { shows: "[A] A is for apple." }
+    - do: choose
+      name: letter
+      text: B
+      expect: { shows: "[B] B is for balloon." }
+```
+
 
 
 Each `<case>{:dn}` component defines content that is only rendered 
@@ -74,6 +88,27 @@ when the specified `condition` attribute is `true`.
 </conditionalContent>
 ```
 
+```yaml expect
+expect:
+    shows: "[answer] false false"
+steps:
+    - do: typeMath
+      name: intAns
+      value: "4"
+      expect: { shows: "[answer] true true You've entered an even integer." }
+    - do: typeMath
+      name: intAns
+      value: "3"
+      expect: { shows: "[answer] false true You've entered an odd integer." }
+    - do: typeMath
+      name: intAns
+      value: "2.5"
+      expect: { shows: "[answer] false false" }
+    - do: submit
+      name: intAns
+      expect: { shows: "[answer] false false That number is not an integer." }
+```
+
 
 
 Each `<case>{:dn}` component defines content that is 
@@ -98,6 +133,22 @@ only rendered when the specified `condition` attribute is `true`.
 </conditionalContent>
 <p><c>conditionSatisfied</c> for case 1 = $case1.conditionSatisfied</p>
 <p><c>conditionSatisfied</c> for case 2 = $case2.conditionSatisfied</p>   
+```
+
+```yaml expect
+expect:
+    shows: "[] conditionSatisfied for case 1 = false conditionSatisfied for case 2 = false"
+steps:
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect:
+          shows: "[1] You've entered a 1. conditionSatisfied for case 1 = true conditionSatisfied for case 2 = false"
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect:
+          shows: "[2] You've entered a 2. conditionSatisfied for case 1 = false conditionSatisfied for case 2 = true"
 ```
 
 

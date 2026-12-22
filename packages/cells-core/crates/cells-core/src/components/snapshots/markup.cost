@@ -1,0 +1,6 @@
+an input and a value inside inline markup: cells 17 · essential 1 · constant 14 · instrs 2 · components 17
+every character, a break and a rule load with nothing to say: cells 10 · essential 0 · constant 10 · instrs 0 · components 13
+values in the plain blocks: cells 12 · essential 1 · constant 10 · instrs 1 · components 7
+a value in an ordered list's item: cells 18 · essential 1 · constant 16 · instrs 1 · components 7
+an attribute nothing reads is an error, and the tag is made without it: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
+values in deleted and inserted text: cells 12 · essential 1 · constant 10 · instrs 1 · components 7

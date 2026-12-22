@@ -46,7 +46,7 @@ export default class VariableNameList extends MathList {
                 }
                 // whether the variables are written in the DoenetML, so one
                 // that is not a variable is a warning, or come from values
-                // that can change, so it is an info (DIAG-2)
+                // that can change, so it is an info (DIAGNOSTICS-2.2)
                 let globalDependencies = {
                     variablesDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",

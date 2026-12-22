@@ -22,7 +22,31 @@ const require = createRequire(import.meta.url);
 // (`packages/doenetml/vite.config.ts` carries the same rule for the published
 // side, where the sibling that ends up carrying the copies is
 // `doenet-standalone.js`; standalone does not consume this package.)
-const EXTERNAL_DEPS = ["react", "react-dom", "math-expressions"];
+//
+// `@doenet/doenetml` is the legacy editor that `DoenetEditor`
+// (`src/doenet-editor.tsx`) mounts around `DoenetML` (#3967). Bundling it
+// would put a second copy of the editor, CodeMirror and the JavaScript
+// core's viewer in this library; the host already has (or installs) it.
+// Its subpaths (`@doenet/doenetml/style.css`, `.../codemirror.js`) are
+// external too, see `isExternal`.
+const EXTERNAL_DEPS = [
+    "react",
+    "react-dom",
+    "math-expressions",
+    "@doenet/doenetml",
+];
+
+// The packages whose subpaths are external as well as the package itself.
+// Matched on a `/` after the name, so `@doenet/doenetml-worker` and
+// `@doenet/doenetml-to-pretext`, which this library does bundle, are not.
+const EXTERNAL_WITH_SUBPATHS = ["@doenet/doenetml"];
+
+function isExternal(id: string) {
+    return (
+        EXTERNAL_DEPS.includes(id) ||
+        EXTERNAL_WITH_SUBPATHS.some((dep) => id.startsWith(dep + "/"))
+    );
+}
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -57,6 +81,15 @@ export default defineConfig({
                     dest: "doenetml-worker/",
                 },
                 {
+                    // The cells core's worker and WASM, served beside the
+                    // other worker (ADR 0020 in packages/cells-core).
+                    src: path.join(
+                        require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
+                        "../*",
+                    ),
+                    dest: "doenetml-worker/",
+                },
+                {
                     src: "package.json",
                     dest: "./",
                     transform: transformPackageJson,
@@ -85,7 +118,7 @@ export default defineConfig({
             cssFileName: "style",
         },
         rollupOptions: {
-            external: EXTERNAL_DEPS,
+            external: isExternal,
             output: {
                 globals: Object.fromEntries(
                     EXTERNAL_DEPS.map((dep) => [dep, dep]),

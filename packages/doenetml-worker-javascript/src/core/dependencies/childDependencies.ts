@@ -57,7 +57,7 @@ export class ChildDependency extends Dependency {
         // among them one child, rather than once the lists are expanded into
         // their entries, so that a parent that knows where an entry is (a
         // list's `entryStructure`) reads that child alone, not every child
-        // to place it (D79).
+        // to place it (NAMES-1.7).
         this.childIndicesBeforeExpansion =
             this.definition.childIndicesBeforeExpansion;
         // With `childIndicesBeforeExpansion`, the entry of a list component
@@ -83,7 +83,7 @@ export class ChildDependency extends Dependency {
         // as a wrapper holding several components (`wrapperOfSeveral` of
         // `compositeReplacementRange`, `isWrapperOfSeveral`): a `<group>`, as
         // written or made for an iteration, a pick or a case, holding
-        // several, which a `<shuffle>` moves as one item (COLL-4).
+        // several, which a `<shuffle>` moves as one item (LISTS-2.5).
         // A bare reference to a group (`$g`) stands for it, and is marked.
         this.markWrappersOfSeveral = this.definition.markWrappersOfSeveral;
     }
@@ -1010,7 +1010,7 @@ export class ChildDependency extends Dependency {
      * replacement, as a copy of an empty composite gets one there
      * (`utils/copy.js`); or a list written directly in a `<math>` (or a
      * `<boolean>`) between brackets or commas (`listIsWrittenInBrackets`),
-     * which gives the brackets no items (D82).
+     * which gives the brackets no items (LISTS-2.9).
      */
     listMustHaveAnEntry(comp: any) {
         const listParent = this.dependencyHandler._components[comp.parentIdx];
@@ -1043,7 +1043,7 @@ export class ChildDependency extends Dependency {
         const blank = comp.constructor.listBlankEntryStateValues(componentType);
         // `emptyList`: the blank stands for a list with no entries, which a
         // parent that writes its children out, a `<math>`, reads as no items
-        // (D82): `{$l}` of an empty list is `{}`, not `{＿}`. Where the list
+        // (LISTS-2.9): `{$l}` of an empty list is `{}`, not `{＿}`. Where the list
         // was referenced (`$l`), for what the parent says about it.
         // (A list written in the math, not referenced, is marked where it
         // is written.)
@@ -1097,7 +1097,7 @@ export class ChildDependency extends Dependency {
      * Mark each child that is the blank made in place of a collection built
      * as a composite that made nothing (`emptyCollection`, set by
      * `verifyReplacementsMatchSpecifiedType`), as a list with no entries is
-     * marked (`blankListEntry`): it gives the parent no items (D82).
+     * marked (`blankListEntry`): it gives the parent no items (LISTS-2.9).
      */
     markEmptyCollections(values: any[]) {
         for (const [ind, item] of values.entries()) {

@@ -72,7 +72,7 @@ describe("BinaryTree tag tests @group4", async () => {
             doenetML: `
     <binaryTree name="t" editable>20 10 28</binaryTree>
     <answer name="ans">
-      <award><when>$t.items = <textList>20 10 28 _ 13</textList></when></award>
+      <award><when>$t.items = <list type="text">20 10 28 _ 13</list></when></award>
     </answer>
     <p name="bst">$t.isBST</p>
     `,
@@ -187,7 +187,7 @@ describe("BinaryTree tag tests @group4", async () => {
         });
         const warnings = getDiagnosticsByType(core).warnings;
         expect(
-            warnings.filter((w: any) => w.code === "doenet-w0266").length,
+            warnings.filter((w: any) => w.code === "doenet-w0268").length,
         ).eq(1);
     });
 

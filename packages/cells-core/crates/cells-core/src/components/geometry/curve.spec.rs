@@ -1,0 +1,183 @@
+//! `<curve>` and `<equilibriumCurve>` (ADR 0049): a function's graph, a
+//! parametric curve and a Bézier spline, as the current core draws them
+//! (`curve.function.test.ts`, `curve.parametrized.test.ts`,
+//! `curve.bezier.test.ts`, `equilibriumcurve.test.ts`).
+
+use crate::spec;
+
+spec! {
+    curve;
+
+    case "a function's graph, cut to its domain" {
+        doenet r#"<graph xMin="-2" xMax="2">
+                    <curve name="c"><function domain="[-1, 5]">x^2</function></curve>
+                  </graph>"#;
+        expect {
+            "c.curveType" = 0, "c.xmin" = -1, "c.xmax" = 2, "c.parMin" = -1,
+            "c.samples" = 1, "c.parametric" = 0,
+        }
+    }
+
+    case "a function's graph flipped is sampled over the graph's y-range (ADR 0092)" {
+        doenet r#"<graph yMin="-2" yMax="3">
+                    <curve name="c" flipFunction><function>x^2</function></curve>
+                  </graph>"#;
+        expect {
+            "c.curveType" = 0, "c.flipFunction" = 1, "c.parametric" = 1,
+            "c.parMin" = -2, "c.parMax" = 3, "c.samplesX" = 4, "c.samples" = -2,
+        }
+    }
+
+    case "a point rides a flipped graph by its y (ADR 0092)" {
+        doenet r#"<graph>
+                    <curve name="c" flipFunction><function variables="u">u^2 - 1</function></curve>
+                    <point name="P" x="5" y="3"><constrainTo>$c</constrainTo></point>
+                  </graph>"#;
+        expect { "P.x" = 8, "P.y" = 3 }
+        request { "P.y" = 2 }
+        expect { "P.x" = 3, "P.y" = 2 }
+    }
+
+    case "a parametric curve written as a tuple in its variable" {
+        doenet r#"<graph>
+                    <curve name="c" variable="t" parMin="-1" parMax="0.5">(5t^3, 3t^5)</curve>
+                  </graph>"#;
+        expect {
+            "c.curveType" = 1, "c.parMin" = -1, "c.parMax" = 0.5,
+            "c.samplesX" = -5, "c.samples" = -3, "c.parametric" = 1,
+        }
+    }
+
+    case "a parametric curve of two functions, each in its own variable" {
+        doenet r#"<graph>
+                    <curve name="c">
+                      <function variables="q">5q^3</function>
+                      <function variables="u">3u^5</function>
+                    </curve>
+                  </graph>"#;
+        expect { "c.curveType" = 1, "c.parMin" = -10, "c.samplesX" = -5000, "c.samples" = -300000 }
+    }
+
+    case "a parametric curve of a function returning a tuple" {
+        doenet r#"<graph>
+                    <curve name="c" parMin="1" parMax="2">
+                      <function variables="q">(q + 1, 2q)</function>
+                    </curve>
+                  </graph>"#;
+        expect { "c.samplesX" = 2, "c.samples" = 2 }
+    }
+
+    case "a parameter range that follows an input" {
+        doenet r#"<numberInput name="n" value="2"/>
+                  <graph><curve name="c" parMin="$n" parMax="3">(x, x^2)</curve></graph>"#;
+        expect { "c.samplesX" = 2, "c.samples" = 4 }
+        request { "n.value" = -1 }
+        expect { "c.samplesX" = -1, "c.samples" = 1 }
+    }
+
+    case "a spline through points, which a drag moves" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4) (-5, 6) (2, 1)"/>
+                  </graph>"#;
+        expect {
+            "c.curveType" = 2, "c.parMin" = 0, "c.parMax" = 3,
+            "c.samplesX" = 1, "c.samples" = 2,
+            "c.throughPoints" = [1, 2, 3, 4, -5, 6, 2, 1],
+        }
+        request { "c.throughPoint1" = (0, -1) }
+        expect { "c.samplesX" = 0, "c.samples" = -1 }
+    }
+
+    case "its spline's tension, as written" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4)"/>
+                    <curve name="u" splineForm="uniform" splineTension="0.4" through="(1, 2) (3, 4)"/>
+                  </graph>"#;
+        expect { "c.splineTension" = 0.8, "u.splineTension" = 0.4 }
+    }
+
+    // ADR 0100: centripetal unless given, a function's graph too.
+    case "its spline form, as written" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4)" />
+                    <curve name="u" splineForm="uniform" through="(1, 2) (3, 4)" />
+                    <curve name="f"><function>x^2</function></curve>
+                  </graph>"#;
+        expect { "c.splineForm" = "centripetal", "u.splineForm" = "uniform", "f.splineForm" = "centripetal" }
+    }
+
+    case "control vectors written as vectors" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4)">
+                      <bezierControls>(3,1) (-1,5)</bezierControls>
+                    </curve>
+                    <curve name="d" through="(1, 2) (3, 4)">
+                      <bezierControls>
+                        <controlVectors direction="both">(0,0) (2,0)</controlVectors>
+                        <controlVectors pointNumber="2"><vector>(-1,5)</vector></controlVectors>
+                      </bezierControls>
+                    </curve>
+                  </graph>"#;
+        expect { "c.samplesX" = 1, "c.samples" = 2, "d.samplesX" = 1 }
+    }
+
+    case "a control vector direction it does not know is an error" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4)">
+                      <bezierControls>
+                        <controlVectors direction="sideways">(0,0)</controlVectors>
+                      </bezierControls>
+                    </curve>
+                  </graph>"#;
+        diagnostics["cells-bad-attribute-value"]
+    }
+
+    case "its control directions, vectors and points, by its points (ADR 0091)" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4) (-5, 6)">
+                      <bezierControls>
+                        <controlVectors>(3,1)</controlVectors>
+                        <controlVectors direction="both">(1,0) (0,1)</controlVectors>
+                      </bezierControls>
+                    </curve>
+                    <curve name="d" through="(1, 2) (3, 4)"/>
+                  </graph>"#;
+        expect {
+            "c.vectorControlDirections" = [4, 1, 0],
+            // The last, none, from the spline through its one neighbor.
+            // Each side a list of points, x then y (ADR 0091).
+            "c.previousControls" = [3.0, 1.0, 1.0, 0.0, 32.0 / 15.0, -8.0 / 15.0],
+            "c.nextControls" = [-3.0, -1.0, 0.0, 1.0, -32.0 / 15.0, 8.0 / 15.0],
+            "c.previousControlPoints" = [4.0, 3.0, 4.0, 4.0, -43.0 / 15.0, 82.0 / 15.0],
+            "c.nextControlPoints" = [-2.0, 1.0, 3.0, 5.0, -107.0 / 15.0, 98.0 / 15.0],
+            "d.vectorControlDirections" = [0, 0],
+        }
+    }
+
+    case "a control vector or point by its side and point, or by the current core's indexing (ADR 0091)" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4) (-5, 6)">
+                      <bezierControls>
+                        <controlVectors>(3,1)</controlVectors>
+                        <controlVectors direction="both">(1,0) (0,1)</controlVectors>
+                      </bezierControls>
+                    </curve>
+                  </graph>
+                  <point name="a" extend="$c.nextControls[1]"/>
+                  <point name="b" extend="$c.controlVectors[2][2]"/>
+                  <number name="c1">$c.controlVectors[1][2][2]</number>
+                  <number name="c2">$c.controlVectors[2][1].x</number>
+                  <point name="d" extend="$c.controlPoints[1][1]"/>
+                  <number name="e">$c.previousControlPoints[2].y</number>"#;
+        expect {
+            "a.x" = -3, "a.y" = -1, "b.x" = 0, "b.y" = 1, "c1.value" = -1,
+            "c2.value" = 1, "d.x" = 4, "d.y" = 3, "e.value" = 4,
+        }
+    }
+
+    case "both control vectors at a point, or all of them, wait for a decision (ADR 0091)" {
+        doenet r#"<graph><curve name="c" through="(1, 2) (3, 4)"/></graph>
+                  <p>$c.controlVectors[1]</p>"#;
+        diagnostics["cells-unsupported"]
+    }
+}

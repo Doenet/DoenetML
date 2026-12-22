@@ -21,7 +21,7 @@ are in total, `<tally>{:dn}` reports how many there are of each kind.
 
 ```doenet-editor-horiz
 <setup>
-  <textList name="fruit">apple fig apple pear fig apple</textList>
+  <list type="text" name="fruit">apple fig apple pear fig apple</list>
   <tally name="t">$fruit</tally>
 </setup>
 
@@ -29,6 +29,12 @@ are in total, `<tally>{:dn}` reports how many there are of each kind.
 <p>Categories: $t.categories</p>
 <p>Counts: $t</p>
 ```
+
+```yaml expect
+expect:
+    shows: "Fruit: apple, fig, apple, pear, fig, apple Categories: apple, fig, pear Counts: 3, 2, 1"
+```
+
 
 
 
@@ -44,8 +50,8 @@ in sorted order.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="pop">30 45 12 60</numberList>
-  <textList name="labels">North South East West</textList>
+  <list type="number" name="pop">30 45 12 60</list>
+  <list type="text" name="labels">North South East West</list>
   <cumulativeSum name="cum">$pop</cumulativeSum>
   <number name="total"><sum>$pop</sum></number>
 </setup>
@@ -67,6 +73,12 @@ in sorted order.
 </callAction>
 ```
 
+```yaml expect
+expect:
+    shows: "Subpopulation sizes: 30, 45, 12, 60 (total 147) Regions: North, South, East, West Sampled counts: «a» Total sampled: 60 Draw again"
+```
+
+
 
 
 Three tags do the whole simulation:
@@ -83,10 +95,18 @@ subpopulation, the counts always sum to the number of samples.
 
 
 ```doenet-editor-horiz
-<numberList name="scores">1 2 9 9</numberList>
+<list type="number" name="scores">1 2 9 9</list>
 
 <p>Counts: <tally categories="1 2">$scores</tally></p>
 ```
+
+```yaml expect
+expect:
+    shows: "1, 2, 9, 9 Counts: 1, 1"
+    diagnostics:
+        - { level: info, marks: '<tally categories="1 2">$scores</tally>' }
+```
+
 
 
 
@@ -101,11 +121,17 @@ message.
 
 
 ```doenet-editor-horiz
-<numberList name="rolls">3 1 6 3 3 5 1</numberList>
+<list type="number" name="rolls">3 1 6 3 3 5 1</list>
 
 <p>Rolls: $rolls</p>
 <p>Counts: <tally categories="1 2 3 4 5 6">$rolls</tally></p>
 ```
+
+```yaml expect
+expect:
+    shows: "3, 1, 6, 3, 3, 5, 1 Rolls: 3, 1, 6, 3, 3, 5, 1 Counts: 2, 0, 3, 0, 1, 1"
+```
+
 
 
 
@@ -136,6 +162,12 @@ one math twice).
 <p>Words, with <c>type="text"</c>: $words.categories — $words</p>
 ```
 
+```yaml expect
+expect:
+    shows: '3 As maths: 2 x — 3 1, 2 With type="text": 2*x, 2x — 1, 2 2, 1 Words, with type="text": apple, fig — 2, 1'
+```
+
+
 
 
 Bare strings are maths unless `type` says otherwise, as the text of a
@@ -158,7 +190,7 @@ no value (`NaN`) equal nothing, not even another blank, so it is counted in no c
 
 
 ```doenet-editor-horiz
-<textList name="fruit">apple fig apple pear fig apple</textList>
+<list type="text" name="fruit">apple fig apple pear fig apple</list>
 <tally name="t">$fruit</tally>
 
 <p>Categories: $t.categories</p>
@@ -169,6 +201,12 @@ no value (`NaN`) equal nothing, not even another blank, so it is counted in no c
   $t
 </chart>
 ```
+
+```yaml expect
+expect:
+    shows: "apple, fig, apple, pear, fig, apple 3, 2, 1 Categories: apple, fig, pear Counts: 3, 2, 1"
+```
+
 
 
 

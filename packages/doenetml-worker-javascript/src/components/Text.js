@@ -35,7 +35,7 @@ export default class Text extends InlineComponent {
         });
     }
     static componentType = "text";
-    // A value, of its value's type (COLL-4, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
     static isValue = true;
 
     static componentDocs = {
@@ -49,7 +49,7 @@ export default class Text extends InlineComponent {
     static descendantCompositesMustHaveAReplacement = true;
     static descendantCompositesDefaultReplacementType = "text";
 
-    // a value instead of a blank (D88, `BaseComponent.takesValueOnBlank`),
+    // a value instead of a blank (VALUES-2.5, `BaseComponent.takesValueOnBlank`),
     // on `<text>`, not the tags built on it
     static get takesValueOnBlank() {
         return this.componentType === "text";
@@ -115,7 +115,7 @@ export default class Text extends InlineComponent {
                     "_singleCharacterInline",
                     "_inlineRenderInlineChildren",
                     // a bare reference to one thing that names nothing
-                    // (`$nothing`), which reads as a blank (D37)
+                    // (`$nothing`), which reads as a blank (VALUES-1.2)
                     "_missing",
                 ],
             },
@@ -178,7 +178,7 @@ export default class Text extends InlineComponent {
                     dependencyType: "child",
                     childGroups: ["textLike"],
                     // a missing child reads as a blank (`textFromComponent`,
-                    // D37); like any child, whether or not it is hidden, as
+                    // VALUES-1.2); like any child, whether or not it is hidden, as
                     // a `<text>` reads its children's values and ignores
                     // their `hide`
                     variableNames: ["text", "valueMissing"],
@@ -244,7 +244,7 @@ export default class Text extends InlineComponent {
         };
 
         if (this.takesValueOnBlank) {
-            // a value instead of a blank, when `valueOnBlank` is given (D88).
+            // a value instead of a blank, when `valueOnBlank` is given (VALUES-2.5).
             // The value the text holds, its essential one included
             // (`<text/>`, or one an input bound to it wrote), is
             // `valuePreBlank` (saved state holds a write under that name);
@@ -350,8 +350,8 @@ export default class Text extends InlineComponent {
             }) {
                 // Not a `NaN` (`x` typed into an input bound to an entry of
                 // a `<numberList>` made from the text): a text that isn't a
-                // number makes a missing number, not `NaN` (VAL-5), so the
-                // write is refused and the input snaps back (INT-1), as a
+                // number makes a missing number, not `NaN` (VALUES-1.2), so the
+                // write is refused and the input snaps back (INTERACTION-1.1), as a
                 // `<number>` made from a text refuses it (`Number.js`).
                 const desiredTree = desiredStateVariableValues.math?.tree;
                 if (

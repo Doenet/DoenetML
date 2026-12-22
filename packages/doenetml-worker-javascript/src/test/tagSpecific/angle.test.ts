@@ -590,7 +590,7 @@ describe("Angle tag tests @group4", async () => {
         await check_rightangle(core, resolvePathToNodeIdx);
     });
 
-    it("empty angle is blank, not a right angle (D40)", async () => {
+    it("empty angle is blank, not a right angle (VALUES-2.3)", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <graph name="g"><angle name="angle1" /></graph>
@@ -624,11 +624,14 @@ describe("Angle tag tests @group4", async () => {
         await check_rightangle(core, resolvePathToNodeIdx);
     });
 
-    it("an angle between one line whose measure is missing is blank, and comes back", async () => {
-        // A `radians` with no value left the angle with only its third point,
-        // which stopped the document from loading.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an angle between one line whose measure is missing is blank, and comes back",
+        { tags: ["internal"] },
+        async () => {
+            // A `radians` with no value left the angle with only its third point,
+            // which stopped the document from loading.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <numberList name="l">1</numberList>
 <mathInput name="i" prefill="5"/>
 <graph>
@@ -638,38 +641,39 @@ describe("Angle tag tests @group4", async () => {
 </graph>
 <p name="p">$a.radians, $b.radians</p>
 `,
-        });
+            });
 
-        async function check(radians: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-            ).eq(`${radians}, ＿`);
-            const a =
-                stateVariables[await resolvePathToNodeIdx("a")].stateValues;
-            expect(a.numericalPoints[1]).eqls([0, 0]);
-        }
+            async function check(radians: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                ).eq(`${radians}, ＿`);
+                const a =
+                    stateVariables[await resolvePathToNodeIdx("a")].stateValues;
+                expect(a.numericalPoints[1]).eqls([0, 0]);
+            }
 
-        await check("＿");
+            await check("＿");
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await check("1");
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await check("1");
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await check("＿");
-    });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await check("＿");
+        },
+    );
 
     async function check_alphaangle(
         core: PublicDoenetMLCore,
@@ -1446,9 +1450,12 @@ describe("Angle tag tests @group4", async () => {
         ).eq("This is \\(\\frac{m}{2}\\)");
     });
 
-    it("display digits and decimals, overwrite in copies", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "display digits and decimals, overwrite in copies",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <angle name="a">1.39372582305929123842034823</angle>
   <angle name="aDig5a" displayDigits="5" extend="$a" />
   <angle name="aDec6a" displayDecimals="6" extend="$a" />
@@ -1465,63 +1472,67 @@ describe("Angle tag tests @group4", async () => {
   <angle name="aDec6f" displayDecimals="6" extend="$aDig5e" />
 
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .latexForRenderer,
-        ).eq("1.39");
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .latexForRenderer,
+            ).eq("1.39");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDig5a")].stateValues
-                .latexForRenderer,
-        ).eq("1.3937");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDec6a")].stateValues
-                .latexForRenderer,
-        ).eq("1.393726");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDig5b")].stateValues
-                .latexForRenderer,
-        ).eq("1.3937");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDec6b")].stateValues
-                .latexForRenderer,
-        ).eq("1.393726");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDig5c")].stateValues
-                .latexForRenderer,
-        ).eq("1.3937");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDec6c")].stateValues
-                .latexForRenderer,
-        ).eq("1.393726");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDig5d")].stateValues
-                .latexForRenderer,
-        ).eq("1.3937");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDec6d")].stateValues
-                .latexForRenderer,
-        ).eq("1.393726");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDig5e")].stateValues
-                .latexForRenderer,
-        ).eq("1.3937");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDec6e")].stateValues
-                .latexForRenderer,
-        ).eq("1.393726");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDig5f")].stateValues
-                .latexForRenderer,
-        ).eq("1.3937");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aDec6f")].stateValues
-                .latexForRenderer,
-        ).eq("1.393726");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDig5a")].stateValues
+                    .latexForRenderer,
+            ).eq("1.3937");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDec6a")].stateValues
+                    .latexForRenderer,
+            ).eq("1.393726");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDig5b")].stateValues
+                    .latexForRenderer,
+            ).eq("1.3937");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDec6b")].stateValues
+                    .latexForRenderer,
+            ).eq("1.393726");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDig5c")].stateValues
+                    .latexForRenderer,
+            ).eq("1.3937");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDec6c")].stateValues
+                    .latexForRenderer,
+            ).eq("1.393726");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDig5d")].stateValues
+                    .latexForRenderer,
+            ).eq("1.3937");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDec6d")].stateValues
+                    .latexForRenderer,
+            ).eq("1.393726");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDig5e")].stateValues
+                    .latexForRenderer,
+            ).eq("1.3937");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDec6e")].stateValues
+                    .latexForRenderer,
+            ).eq("1.393726");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDig5f")].stateValues
+                    .latexForRenderer,
+            ).eq("1.3937");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("aDec6f")].stateValues
+                    .latexForRenderer,
+            ).eq("1.393726");
+        },
+    );
 
     it("emphasize right angle", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1626,26 +1637,33 @@ describe("Angle tag tests @group4", async () => {
         expect(diagnosticsByType.warnings[0].position.end.column).eq(47);
     });
 
-    it("avoidScientificNotation in angle latex", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "avoidScientificNotation in angle latex",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <angle name="a1" radians="0.000000000007" />
   <angle name="a2" radians="0.000000000007" avoidScientificNotation />
             `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const a1Latex =
-            stateVariables[await resolvePathToNodeIdx("a1")].stateValues
-                .latexForRenderer;
-        const a2Latex =
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues
-                .latexForRenderer;
+            const a1Latex =
+                stateVariables[await resolvePathToNodeIdx("a1")].stateValues
+                    .latexForRenderer;
+            const a2Latex =
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .latexForRenderer;
 
-        expect(a1Latex).match(/10\^{-12}|10\^\{-12\}/);
-        expect(a2Latex).eq("0.000000000007");
-    });
+            expect(a1Latex).match(/10\^{-12}|10\^\{-12\}/);
+            expect(a2Latex).eq("0.000000000007");
+        },
+    );
 
     it("a symbolic through point leaves the derived point NaN", async () => {
         // With two points and a measure given, the third is placed at that
@@ -1667,34 +1685,44 @@ describe("Angle tag tests @group4", async () => {
         expect(points[2].map((v) => v.tree)).eqls([NaN, NaN]);
     });
 
-    it("a coordinate with no real value leaves numericalPoints NaN", async () => {
-        // The leg that measures the `numericalPoints` guard rather than the
-        // engine. `sqrt(-4)` *has* a value — `evaluate_to_constant()` answers
-        // a math.js `Complex` — so unlike the symbolic case above, the engine
-        // does not report `NaN` here and only `evaluateToNumber` does.
-        // `numericalPoints` is `forRenderer`, and a `Complex` crosses the
-        // structured clone prototype-stripped into an array JSXGraph reads as
-        // coordinates.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a coordinate with no real value leaves numericalPoints NaN",
+        { tags: ["internal"] },
+        async () => {
+            // The leg that measures the `numericalPoints` guard rather than the
+            // engine. `sqrt(-4)` *has* a value — `evaluate_to_constant()` answers
+            // a math.js `Complex` — so unlike the symbolic case above, the engine
+            // does not report `NaN` here and only `evaluateToNumber` does.
+            // `numericalPoints` is `forRenderer`, and a `Complex` crosses the
+            // structured clone prototype-stripped into an array JSXGraph reads as
+            // coordinates.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <angle name="a" through="(sqrt(-4),1) (0,0) (1,0)" />
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .numericalPoints,
-        ).eqls([
-            [NaN, 1],
-            [0, 0],
-            [1, 0],
-        ]);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .numericalPoints,
+            ).eqls([
+                [NaN, 1],
+                [0, 0],
+                [1, 0],
+            ]);
+        },
+    );
 
-    it("angles of a repeat's unlinked copy are measured from their points", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "angles of a repeat's unlinked copy are measured from their points",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,0)</point>
     <line name="l1" through="(0,0) $P" />
@@ -1706,53 +1734,68 @@ describe("Angle tag tests @group4", async () => {
     <repeat copy="$r" name="rc" />
   </graph>
   `,
-        });
+            });
 
-        async function check_items(ra: number[], rb: number, swap: boolean[]) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            for (const name of ["r", "rc"]) {
-                for (const i of [0, 1]) {
-                    const a =
-                        stateVariables[
-                            await resolvePathToNodeIdx(`${name}[${i + 1}].a`)
-                        ].stateValues;
-                    expect(a.radians.evaluate_to_constant()).closeTo(
-                        ra[i],
-                        1e-12,
-                    );
-                    expect(a.swapPointOrder).eq(swap[i]);
-                    const b =
-                        stateVariables[
-                            await resolvePathToNodeIdx(`${name}[${i + 1}].b`)
-                        ].stateValues;
-                    expect(b.radians.evaluate_to_constant()).closeTo(rb, 1e-12);
+            async function check_items(
+                ra: number[],
+                rb: number,
+                swap: boolean[],
+            ) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                for (const name of ["r", "rc"]) {
+                    for (const i of [0, 1]) {
+                        const a =
+                            stateVariables[
+                                await resolvePathToNodeIdx(
+                                    `${name}[${i + 1}].a`,
+                                )
+                            ].stateValues;
+                        expect(a.radians.evaluate_to_constant()).closeTo(
+                            ra[i],
+                            1e-12,
+                        );
+                        expect(a.swapPointOrder).eq(swap[i]);
+                        const b =
+                            stateVariables[
+                                await resolvePathToNodeIdx(
+                                    `${name}[${i + 1}].b`,
+                                )
+                            ].stateValues;
+                        expect(b.radians.evaluate_to_constant()).closeTo(
+                            rb,
+                            1e-12,
+                        );
+                    }
                 }
             }
-        }
 
-        await check_items([Math.PI / 2, Math.PI / 2], Math.PI / 2, [
-            false,
-            true,
-        ]);
+            await check_items([Math.PI / 2, Math.PI / 2], Math.PI / 2, [
+                false,
+                true,
+            ]);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 1,
-            y: 1,
-            core,
-        });
-        await check_items([Math.PI / 4, (3 * Math.PI) / 4], Math.PI / 4, [
-            false,
-            true,
-        ]);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 1,
+                y: 1,
+                core,
+            });
+            await check_items([Math.PI / 4, (3 * Math.PI) / 4], Math.PI / 4, [
+                false,
+                true,
+            ]);
+        },
+    );
 
-    it("a copy's angle through points is blank when its points drop below three", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a copy's angle through points is blank when its points drop below three",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="n" prefill="3" />
   <graph>
     <repeatForSequence name="pts" length="$n" valueName="i"><point>($i, $i^2)</point></repeatForSequence>
@@ -1765,57 +1808,58 @@ describe("Angle tag tests @group4", async () => {
     <angle name="D" copy="$C" />
   </graph>
   `,
-        });
+            });
 
-        // `rb` of `null`: `B`, `C` and `D` are missing, as `$pts[3]` names
-        // no point (D40), not an angle with a point at the origin
-        // `ra` of `NaN`: with fewer than three points and no measure, the
-        // angle is blank (D40)
-        async function check_items(ra: number, rb: number | null) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            for (const [name, radians] of [
-                ["r[1].a", ra],
-                ["rc[1].a", ra],
-                ["B", rb],
-                ["C", rb],
-                ["D", rb],
-            ] as const) {
-                const stateValues =
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .stateValues;
-                expect(Boolean(stateValues.valueMissing), name).eq(
-                    radians === null,
+            // `rb` of `null`: `B`, `C` and `D` are missing, as `$pts[3]` names
+            // no point (VALUES-2.3), not an angle with a point at the origin
+            // `ra` of `NaN`: with fewer than three points and no measure, the
+            // angle is blank (VALUES-2.3)
+            async function check_items(ra: number, rb: number | null) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
-                if (Number.isNaN(radians)) {
-                    expect(stateValues.radians.tree, name).eq("\uff3f");
-                } else if (radians !== null) {
-                    expect(
-                        stateValues.radians.evaluate_to_constant(),
-                        name,
-                    ).closeTo(radians, 1e-12);
+                for (const [name, radians] of [
+                    ["r[1].a", ra],
+                    ["rc[1].a", ra],
+                    ["B", rb],
+                    ["C", rb],
+                    ["D", rb],
+                ] as const) {
+                    const stateValues =
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues;
+                    expect(Boolean(stateValues.valueMissing), name).eq(
+                        radians === null,
+                    );
+                    if (Number.isNaN(radians)) {
+                        expect(stateValues.radians.tree, name).eq("\uff3f");
+                    } else if (radians !== null) {
+                        expect(
+                            stateValues.radians.evaluate_to_constant(),
+                            name,
+                        ).closeTo(radians, 1e-12);
+                    }
                 }
             }
-        }
 
-        const ra3 = 2 * Math.PI - Math.atan2(5, 1) + Math.atan2(-3, -1);
-        const rb3 = Math.atan2(9, 3);
-        await check_items(ra3, rb3);
+            const ra3 = 2 * Math.PI - Math.atan2(5, 1) + Math.atan2(-3, -1);
+            const rb3 = Math.atan2(9, 3);
+            await check_items(ra3, rb3);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(NaN, null);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(NaN, null);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(ra3, rb3);
-    });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(ra3, rb3);
+        },
+    );
 });

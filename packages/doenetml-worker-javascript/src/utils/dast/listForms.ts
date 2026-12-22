@@ -16,7 +16,7 @@ import { serializedAttributeComponent } from "../literalAttribute";
  *   of the types of `REORDERED_LIST_BASES`, or a list of them: an authored
  *   component, the text its sugar split into such components, a reference
  *   whose type the document gives, a list component, or a `<group>` of
- *   one such child (a group of several is moved as one item, COLL-4);
+ *   one such child (a group of several is moved as one item, LISTS-2.5);
  * - and none is an `extend` or `copy`, or takes an attribute the list does
  *   not (`sortByProp`, or, for a `<collect>`, one it would pass on to the
  *   copies it makes, other than the display settings and `hide`).
@@ -58,8 +58,8 @@ const LIST_FORMS: Record<string, string> = {
 
 /**
  * The attributes that each composite can have as a list: those of the list
- * form that mean what they meant on the composite. Matched exactly (NAME-0,
- * D51), as an attribute in another case was given the component's spelling
+ * form that mean what they meant on the composite. Matched exactly (NAMES-1.1,
+ * NAMES-1.1), as an attribute in another case was given the component's spelling
  * before the document loads.
  */
 const LIST_FORM_ATTRIBUTES: Record<string, Set<string>> = {
@@ -129,7 +129,7 @@ const LIST_FORM_COPY_ATTRIBUTES: Record<string, Set<string>> = {
 
 /**
  * Disable the pass, to compare a document with its `<collect>`, `<sort>` and
- * `<shuffle>` built as lists and as composites in tests (COMP-4).
+ * `<shuffle>` built as lists and as composites in tests (LISTS-2.2).
  */
 let listFormsEnabled = true;
 export function setListFormsEnabled(enabled: boolean) {
@@ -174,7 +174,7 @@ export function collectIsListFormAsWritten(
     ) {
         return false;
     }
-    // A tag name, matched exactly (D62): one in another case was given the
+    // A tag name, matched exactly (NAMES-1.1): one in another case was given the
     // tag's spelling before the document loads (`correctValueNameCase`).
     const written = (component.children as string[]).join("").trim();
     return Object.hasOwn(COLLECT_LIST_BASES, written);
@@ -192,314 +192,8 @@ export function convertToListForms({
     if (!listFormsEnabled) {
         return { nComponents };
     }
-    const { componentsByIdx, copiesByCreatedIdx, referentType, referentClass } =
-        documentReferents({ serializedComponents, componentInfoObjects });
-
-    const candidates: SerializedComponent[] = [];
-    const references: SerializedComponent[] = [];
-    for (const component of componentsByIdx.values()) {
-        if (component.componentType in LIST_FORMS) {
-            candidates.push(component);
-        } else if (component.componentType === "_copy" && component.extending) {
-            // a reference, or an `extend` or `copy`
-            references.push(component);
-        }
-    }
-    if (candidates.length === 0) {
-        return { nComponents };
-    }
-
-    /**
-     * The candidate an `extend` or `copy` of one of the three composites
-     * copies, following a chain of such copies (`copy="$e"` of an
-     * `<sort extend="$s" name="e"/>`), or `undefined`.
-     */
-    function copiedCandidate(
-        copy: SerializedComponent,
-        seen = new Set<number>(),
-    ): SerializedComponent | undefined {
-        const createdType = createdCompositeType(copy);
-        if (createdType === undefined || seen.has(copy.componentIdx)) {
-            return undefined;
-        }
-        seen.add(copy.componentIdx);
-        const refResolution = unwrapSource(copy.extending!);
-        if (refResolution.unresolvedPath?.length) {
-            return undefined;
-        }
-        const target = componentsByIdx.get(refResolution.nodeIdx);
-        if (target !== undefined) {
-            return target.componentType === createdType ? target : undefined;
-        }
-        const targetCopy = copiesByCreatedIdx.get(refResolution.nodeIdx);
-        return targetCopy && createdCompositeType(targetCopy) === createdType
-            ? copiedCandidate(targetCopy, seen)
-            : undefined;
-    }
-
-    /** The composite of `LIST_FORMS` a copy makes, if one. */
-    function createdCompositeType(copy: SerializedComponent) {
-        const createdType = copy.attributes._createComponentOfType;
-        if (createdType?.type !== "primitive") {
-            return undefined;
-        }
-        const type = String(createdType.primitive.value);
-        return type in LIST_FORMS ? type : undefined;
-    }
-
-    // The `extend`s and `copy`s of each candidate, through chains of them.
-    const copiesOfCandidate = new Map<number, SerializedComponent[]>();
-    for (const reference of references) {
-        const candidate = copiedCandidate(reference);
-        if (candidate) {
-            const copies = copiesOfCandidate.get(candidate.componentIdx) ?? [];
-            copies.push(reference);
-            copiesOfCandidate.set(candidate.componentIdx, copies);
-        }
-    }
-
-    /** Whether every copy of `component` sets only what a copy can. */
-    function copiesKeepTheList(component: SerializedComponent) {
-        const allowed = LIST_FORM_COPY_ATTRIBUTES[component.componentType];
-        return (copiesOfCandidate.get(component.componentIdx) ?? []).every(
-            (copy) =>
-                Object.keys(copy.attributes).every((name) => allowed.has(name)),
-        );
-    }
-
-    // The type of the entries of each candidate made a list, or `null` for
-    // one that stays a composite.
-    const decided = new Map<number, string | null>();
-    const deciding = new Set<number>();
-
-    /**
-     * The type of the values of a component of type `componentType`, when
-     * it is one of the types of `REORDERED_LIST_BASES` itself. A type that
-     * inherits from one (`<interval>`, `<integer>`, `<latex>`, `<sum>`) keeps
-     * the composite, whose copies keep that type (`<collect
-     * componentType="interval">` of the sort, `<intervalList>$s</intervalList>`).
-     */
-    function valueTypeOf(componentType: string) {
-        return componentType in REORDERED_LIST_BASES
-            ? componentType
-            : undefined;
-    }
-
-    /**
-     * The type of the values a child of a `<sort>` or `<shuffle>` gives,
-     * or `undefined` when the document does not say, or it is not one value
-     * or a list of them.
-     */
-    function childValueType(
-        child: SerializedComponent | string,
-    ): string | null | undefined {
-        if (typeof child === "string") {
-            // Text the sugar did not split, beside other children, which the
-            // composite reports and leaves out.
-            return child.trim() === "" ? null : undefined;
-        }
-        if (child.componentType in LIST_FORMS) {
-            return decide(child) ?? undefined;
-        }
-        if (child.componentType === "_copy") {
-            return referenceValueType(child);
-        }
-        if (child.componentType === "group") {
-            return groupValueType(child);
-        }
-        const componentClass = componentInfoObjects.allComponentClasses[
-            child.componentType
-        ] as any;
-        if (componentClass?.listEntryComponentType !== undefined) {
-            return valueTypeOf(
-                componentClass.classForSerializedComponent(child)
-                    .listEntryComponentType,
-            );
-        }
-        if (
-            componentInfoObjects.isCompositeComponent({
-                componentType: child.componentType,
-                includeNonStandard: true,
-            })
-        ) {
-            return undefined;
-        }
-        return valueTypeOf(child.componentType);
-    }
-
-    /** The type of the values a reference among the children reads. */
-    function referenceValueType(reference: SerializedComponent) {
-        if (!reference.extending || !("Ref" in reference.extending)) {
-            return undefined;
-        }
-        const createdType = reference.attributes._createComponentOfType;
-        if (createdType !== undefined) {
-            // an `extend` or `copy` that makes a component of its own
-            return undefined;
-        }
-        const refResolution = reference.extending.Ref;
-        if (refResolution.nodeIdx < 0) {
-            return undefined;
-        }
-        const node = componentsByIdx.get(refResolution.nodeIdx);
-        const wholeComponent = !refResolution.unresolvedPath?.length;
-        if (node && node.componentType in LIST_FORMS) {
-            const type = decide(node);
-            return wholeComponent ? (type ?? undefined) : undefined;
-        }
-        const targetComponentType = referentType(refResolution.nodeIdx);
-        if (targetComponentType === undefined) {
-            return undefined;
-        }
-        const targetClass = referentClass(
-            refResolution.nodeIdx,
-            targetComponentType,
-        );
-        if (targetClass === undefined) {
-            return undefined;
-        }
-        if (wholeComponent && targetClass.listEntryComponentType) {
-            return valueTypeOf(targetClass.listEntryComponentType);
-        }
-        // a whole point or vector (`$P`), which the list takes as it is
-        if (wholeComponent && GRAPHICAL_ENTRY_TYPES.has(targetComponentType)) {
-            return targetComponentType;
-        }
-        const target = staticValueReferenceTarget({
-            targetComponentType,
-            targetClass,
-            unresolvedPath: refResolution.unresolvedPath,
-            componentInfoObjects,
-        });
-        return target ? valueTypeOf(target.valueComponentType) : undefined;
-    }
-
-    /**
-     * The type of the values of a `<group>` among the children: that of its
-     * children, which the list reads through the group, as an authored list
-     * reads through a `<group>` among its children. Only a group that is not
-     * an `extend` or `copy` and sets nothing but its name and `hide`
-     * qualifies, so that a hidden group hides its entries in the list as it
-     * hides them anywhere else (#2390). A group of several components is not
-     * flattened (COLL-4): a `<shuffle>` moves it as one item, which the
-     * composite does, and a `<sort>` of it is an error.
-     */
-    function groupValueType(
-        group: SerializedComponent,
-    ): string | null | undefined {
-        if (
-            group.extending !== undefined ||
-            !Object.keys(group.attributes).every((name) =>
-                GROUP_ATTRIBUTES.has(name),
-            ) ||
-            group.children.filter(
-                (child) => typeof child !== "string" || child.trim() !== "",
-            ).length > 1
-        ) {
-            return undefined;
-        }
-        return childrenValueType(group.children);
-    }
-
-    /**
-     * The one type of the values of `children`, `null` when they give no
-     * value, or `undefined` when the document does not say or they give
-     * values of more than one type.
-     */
-    function childrenValueType(
-        children: (SerializedComponent | string)[],
-    ): string | null | undefined {
-        let type: string | null = null;
-        for (const child of children) {
-            const childType = childValueType(child);
-            if (childType === null) {
-                continue;
-            }
-            if (childType === undefined || (type && type !== childType)) {
-                return undefined;
-            }
-            type = childType;
-        }
-        return type;
-    }
-
-    function hasOnlyListFormAttributes(component: SerializedComponent) {
-        const allowed = LIST_FORM_ATTRIBUTES[component.componentType];
-        return Object.keys(component.attributes).every(
-            (name) =>
-                allowed.has(name) &&
-                !(
-                    component.componentType !== "collect" &&
-                    component.attributes[name].type === "unresolved"
-                ),
-        );
-    }
-
-    /**
-     * The type of the entries `component`, a candidate, has as a list, or
-     * `null` when it stays a composite.
-     */
-    function decide(component: SerializedComponent): string | null {
-        const idx = component.componentIdx;
-        if (decided.has(idx)) {
-            return decided.get(idx)!;
-        }
-        if (deciding.has(idx)) {
-            return null;
-        }
-        deciding.add(idx);
-        let type: string | null = null;
-        if (
-            component.extending === undefined &&
-            // one whose items are not of one type is an error, shown by the
-            // composite (`reorderedItemsAtLoad.ts`)
-            component.doenetAttributes?.reorderErrorAtLoad === undefined &&
-            hasOnlyListFormAttributes(component) &&
-            copiesKeepTheList(component)
-        ) {
-            type =
-                component.componentType === "collect"
-                    ? collectedType(component)
-                    : reorderedType(component);
-        }
-        deciding.delete(idx);
-        decided.set(idx, type);
-        return type;
-    }
-
-    /** The type a `<collect>` collects, if it can be a list of it. */
-    function collectedType(collect: SerializedComponent): string | null {
-        const component = serializedAttributeComponent(
-            collect.attributes.componentType,
-        );
-        if (
-            !component ||
-            !component.children.every((child) => typeof child === "string")
-        ) {
-            return null;
-        }
-        // matched exactly (D62), as above
-        const written = (component.children as string[]).join("").trim();
-        return Object.hasOwn(COLLECT_LIST_BASES, written) ? written : null;
-    }
-
-    /**
-     * The type of the values a `<sort>` or `<shuffle>` reorders, if one.
-     * One with none (`<sort/>`) is a list of maths, as an empty `<list>`
-     * with no `type` is (D83), so it gives a `<math>` no items between
-     * brackets: `{<sort/>, 7}` is `{7}`, as `{$s, 7}` is.
-     */
-    function reorderedType(component: SerializedComponent): string | null {
-        const type = childrenValueType(component.children);
-        if (type === null) {
-            return "math";
-        }
-        return type && type in REORDERED_LIST_BASES ? type : null;
-    }
-
-    for (const candidate of candidates) {
-        decide(candidate);
-    }
+    const { candidates, decided, copiesOfCandidate, componentsByIdx } =
+        decideListForms({ serializedComponents, componentInfoObjects });
 
     for (const candidate of candidates) {
         const type = decided.get(candidate.componentIdx);
@@ -631,4 +325,334 @@ function childrenAsText(
         keptText ||= lastWasPiece;
     }
     return { children: result, keptText };
+}
+
+/**
+ * The type of the entries each `<collect>`, `<sort>` and `<shuffle>` of
+ * `serializedComponents` has as a list (`decided`, by `componentIdx`), or
+ * `null` for one that stays a composite, decided from the document as
+ * `convertToListForms` makes them, without changing anything. A
+ * `<sort>` or `<shuffle>` in error (`doenetAttributes.reorderErrorAtLoad`)
+ * stays a composite. Read by the cycle check too (`referenceCycles.ts`),
+ * which runs before the list forms are made.
+ */
+export function decideListForms({
+    serializedComponents,
+    componentInfoObjects,
+}: {
+    serializedComponents: (SerializedComponent | string)[];
+    componentInfoObjects: ComponentInfoObjects;
+}) {
+    const { componentsByIdx, copiesByCreatedIdx, referentType, referentClass } =
+        documentReferents({ serializedComponents, componentInfoObjects });
+
+    const candidates: SerializedComponent[] = [];
+    // The type of the entries of each candidate made a list, or `null` for
+    // one that stays a composite.
+    const decided = new Map<number, string | null>();
+    // The `extend`s and `copy`s of each candidate, through chains of them.
+    const copiesOfCandidate = new Map<number, SerializedComponent[]>();
+    if (!listFormsEnabled) {
+        return { candidates, decided, copiesOfCandidate, componentsByIdx };
+    }
+
+    const references: SerializedComponent[] = [];
+    for (const component of componentsByIdx.values()) {
+        if (component.componentType in LIST_FORMS) {
+            candidates.push(component);
+        } else if (component.componentType === "_copy" && component.extending) {
+            // a reference, or an `extend` or `copy`
+            references.push(component);
+        }
+    }
+
+    /**
+     * The candidate an `extend` or `copy` of one of the three composites
+     * copies, following a chain of such copies (`copy="$e"` of an
+     * `<sort extend="$s" name="e"/>`), or `undefined`.
+     */
+    function copiedCandidate(
+        copy: SerializedComponent,
+        seen = new Set<number>(),
+    ): SerializedComponent | undefined {
+        const createdType = createdCompositeType(copy);
+        if (createdType === undefined || seen.has(copy.componentIdx)) {
+            return undefined;
+        }
+        seen.add(copy.componentIdx);
+        const refResolution = unwrapSource(copy.extending!);
+        if (refResolution.unresolvedPath?.length) {
+            return undefined;
+        }
+        const target = componentsByIdx.get(refResolution.nodeIdx);
+        if (target !== undefined) {
+            return target.componentType === createdType ? target : undefined;
+        }
+        const targetCopy = copiesByCreatedIdx.get(refResolution.nodeIdx);
+        return targetCopy && createdCompositeType(targetCopy) === createdType
+            ? copiedCandidate(targetCopy, seen)
+            : undefined;
+    }
+
+    /** The composite of `LIST_FORMS` a copy makes, if one. */
+    function createdCompositeType(copy: SerializedComponent) {
+        const createdType = copy.attributes._createComponentOfType;
+        if (createdType?.type !== "primitive") {
+            return undefined;
+        }
+        const type = String(createdType.primitive.value);
+        return type in LIST_FORMS ? type : undefined;
+    }
+
+    for (const reference of references) {
+        const candidate = copiedCandidate(reference);
+        if (candidate) {
+            const copies = copiesOfCandidate.get(candidate.componentIdx) ?? [];
+            copies.push(reference);
+            copiesOfCandidate.set(candidate.componentIdx, copies);
+        }
+    }
+
+    /** Whether every copy of `component` sets only what a copy can. */
+    function copiesKeepTheList(component: SerializedComponent) {
+        const allowed = LIST_FORM_COPY_ATTRIBUTES[component.componentType];
+        return (copiesOfCandidate.get(component.componentIdx) ?? []).every(
+            (copy) =>
+                Object.keys(copy.attributes).every((name) => allowed.has(name)),
+        );
+    }
+
+    // The candidates being decided, as one may be decided from another.
+    const deciding = new Set<number>();
+
+    /**
+     * The type of the values of a component of type `componentType`, when
+     * it is one of the types of `REORDERED_LIST_BASES` itself. A type that
+     * inherits from one (`<interval>`, `<integer>`, `<latex>`, `<sum>`) keeps
+     * the composite, whose copies keep that type (`<collect
+     * componentType="interval">` of the sort, `<intervalList>$s</intervalList>`).
+     */
+    function valueTypeOf(componentType: string) {
+        return componentType in REORDERED_LIST_BASES
+            ? componentType
+            : undefined;
+    }
+
+    /**
+     * The type of the values a child of a `<sort>` or `<shuffle>` gives,
+     * or `undefined` when the document does not say, or it is not one value
+     * or a list of them.
+     */
+    function childValueType(
+        child: SerializedComponent | string,
+    ): string | null | undefined {
+        if (typeof child === "string") {
+            // Text the sugar did not split, beside other children, which the
+            // composite reports and leaves out.
+            return child.trim() === "" ? null : undefined;
+        }
+        if (child.componentType in LIST_FORMS) {
+            return decide(child) ?? undefined;
+        }
+        if (child.componentType === "_copy") {
+            return referenceValueType(child);
+        }
+        if (child.componentType === "group") {
+            return groupValueType(child);
+        }
+        const componentClass = componentInfoObjects.allComponentClasses[
+            child.componentType
+        ] as any;
+        if (componentClass?.listEntryComponentType !== undefined) {
+            return valueTypeOf(
+                componentClass.classForSerializedComponent(child)
+                    .listEntryComponentType,
+            );
+        }
+        if (
+            componentInfoObjects.isCompositeComponent({
+                componentType: child.componentType,
+                includeNonStandard: true,
+            })
+        ) {
+            return undefined;
+        }
+        return valueTypeOf(child.componentType);
+    }
+
+    /** The type of the values a reference among the children reads. */
+    function referenceValueType(reference: SerializedComponent) {
+        if (!reference.extending || !("Ref" in reference.extending)) {
+            return undefined;
+        }
+        const createdType = reference.attributes._createComponentOfType;
+        if (createdType !== undefined) {
+            // an `extend` or `copy` that makes a component of its own
+            return undefined;
+        }
+        const refResolution = reference.extending.Ref;
+        if (refResolution.nodeIdx < 0) {
+            return undefined;
+        }
+        const node = componentsByIdx.get(refResolution.nodeIdx);
+        const wholeComponent = !refResolution.unresolvedPath?.length;
+        if (node && node.componentType in LIST_FORMS) {
+            const type = decide(node);
+            return wholeComponent ? (type ?? undefined) : undefined;
+        }
+        const targetComponentType = referentType(refResolution.nodeIdx);
+        if (targetComponentType === undefined) {
+            return undefined;
+        }
+        const targetClass = referentClass(
+            refResolution.nodeIdx,
+            targetComponentType,
+        );
+        if (targetClass === undefined) {
+            return undefined;
+        }
+        if (wholeComponent && targetClass.listEntryComponentType) {
+            return valueTypeOf(targetClass.listEntryComponentType);
+        }
+        // a whole point or vector (`$P`), which the list takes as it is
+        if (wholeComponent && GRAPHICAL_ENTRY_TYPES.has(targetComponentType)) {
+            return targetComponentType;
+        }
+        const target = staticValueReferenceTarget({
+            targetComponentType,
+            targetClass,
+            unresolvedPath: refResolution.unresolvedPath,
+            componentInfoObjects,
+        });
+        return target ? valueTypeOf(target.valueComponentType) : undefined;
+    }
+
+    /**
+     * The type of the values of a `<group>` among the children: that of its
+     * children, which the list reads through the group, as an authored list
+     * reads through a `<group>` among its children. Only a group that is not
+     * an `extend` or `copy` and sets nothing but its name and `hide`
+     * qualifies, so that a hidden group hides its entries in the list as it
+     * hides them anywhere else (#2390). A group of several components is not
+     * flattened (LISTS-2.5): a `<shuffle>` moves it as one item, which the
+     * composite does, and a `<sort>` of it is an error.
+     */
+    function groupValueType(
+        group: SerializedComponent,
+    ): string | null | undefined {
+        if (
+            group.extending !== undefined ||
+            !Object.keys(group.attributes).every((name) =>
+                GROUP_ATTRIBUTES.has(name),
+            ) ||
+            group.children.filter(
+                (child) => typeof child !== "string" || child.trim() !== "",
+            ).length > 1
+        ) {
+            return undefined;
+        }
+        return childrenValueType(group.children);
+    }
+
+    /**
+     * The one type of the values of `children`, `null` when they give no
+     * value, or `undefined` when the document does not say or they give
+     * values of more than one type.
+     */
+    function childrenValueType(
+        children: (SerializedComponent | string)[],
+    ): string | null | undefined {
+        let type: string | null = null;
+        for (const child of children) {
+            const childType = childValueType(child);
+            if (childType === null) {
+                continue;
+            }
+            if (childType === undefined || (type && type !== childType)) {
+                return undefined;
+            }
+            type = childType;
+        }
+        return type;
+    }
+
+    function hasOnlyListFormAttributes(component: SerializedComponent) {
+        const allowed = LIST_FORM_ATTRIBUTES[component.componentType];
+        return Object.keys(component.attributes).every(
+            (name) =>
+                allowed.has(name) &&
+                !(
+                    component.componentType !== "collect" &&
+                    component.attributes[name].type === "unresolved"
+                ),
+        );
+    }
+
+    /**
+     * The type of the entries `component`, a candidate, has as a list, or
+     * `null` when it stays a composite.
+     */
+    function decide(component: SerializedComponent): string | null {
+        const idx = component.componentIdx;
+        if (decided.has(idx)) {
+            return decided.get(idx)!;
+        }
+        if (deciding.has(idx)) {
+            return null;
+        }
+        deciding.add(idx);
+        let type: string | null = null;
+        if (
+            component.extending === undefined &&
+            // one whose items are not of one type is an error, shown by the
+            // composite (`reorderedItemsAtLoad.ts`)
+            component.doenetAttributes?.reorderErrorAtLoad === undefined &&
+            hasOnlyListFormAttributes(component) &&
+            copiesKeepTheList(component)
+        ) {
+            type =
+                component.componentType === "collect"
+                    ? collectedType(component)
+                    : reorderedType(component);
+        }
+        deciding.delete(idx);
+        decided.set(idx, type);
+        return type;
+    }
+
+    /** The type a `<collect>` collects, if it can be a list of it. */
+    function collectedType(collect: SerializedComponent): string | null {
+        const component = serializedAttributeComponent(
+            collect.attributes.componentType,
+        );
+        if (
+            !component ||
+            !component.children.every((child) => typeof child === "string")
+        ) {
+            return null;
+        }
+        // matched exactly (NAMES-1.1), as above
+        const written = (component.children as string[]).join("").trim();
+        return Object.hasOwn(COLLECT_LIST_BASES, written) ? written : null;
+    }
+
+    /**
+     * The type of the values a `<sort>` or `<shuffle>` reorders, if one.
+     * One with none (`<sort/>`) is a list of maths, as an empty `<list>`
+     * with no `type` is (LISTS-2.8), so it gives a `<math>` no items between
+     * brackets: `{<sort/>, 7}` is `{7}`, as `{$s, 7}` is.
+     */
+    function reorderedType(component: SerializedComponent): string | null {
+        const type = childrenValueType(component.children);
+        if (type === null) {
+            return "math";
+        }
+        return type && type in REORDERED_LIST_BASES ? type : null;
+    }
+
+    for (const candidate of candidates) {
+        decide(candidate);
+    }
+
+    return { candidates, decided, copiesOfCandidate, componentsByIdx };
 }

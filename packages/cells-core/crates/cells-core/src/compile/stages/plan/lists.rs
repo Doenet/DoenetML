@@ -1,0 +1,753 @@
+//! Planning, lists: what a reference or an element among a list's or an
+//! operator's children contributes, told from the records alone (ADR 0041,
+//! decisions 2, 5 and 9). A reference to a static sequence (a value list
+//! whose count is a fact of the source, or a `<sequence>` or sampler whose
+//! record counts it) contributes its entries, spliced;
+//! a reference to one entry past such a list's end, one missing entry (ADR
+//! 0046: a blank in a list, the missing value to an operator); anything
+//! else, one value, as a reference always did.
+
+use super::Planning;
+use crate::compile::ir::record::{ListPiece, PieceFrag};
+use crate::compile::*;
+use crate::components::TypeDecl;
+
+/// What a reference among a list's children contributes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Splice {
+    /// One value: the reference itself, as many cells as it names.
+    Value,
+    /// A literal index past the end of a static sequence (`$l[9]` of
+    /// three): one entry, the missing value the reference reads (ADR 0046).
+    Nothing,
+    /// The `n` entries of a static sequence, each read as `$p[k]`.
+    Entries(usize),
+}
+
+/// One entry a list's children contribute, in order: a piece of text (with
+/// the position of its piece, which gives it), math text, or a reference
+/// naming one value.
+#[derive(Debug, Clone)]
+pub(crate) enum ListEntry {
+    Text(u32, String),
+    Math(ExprId),
+    Ref(RefId),
+}
+
+/// What a `<group>` among a value list's children holds, to an author
+/// (ADR 0076 §5, LISTS-2.11).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum GroupItem {
+    /// One component, which the group stands in as: the path from the
+    /// group down to it.
+    One(Vec<ElemId>),
+    /// Several components; `collection` when it holds a list or a
+    /// collection, an item that would make a list of lists wherever it is.
+    Several { collection: bool },
+}
+
+/// Planning, lists: how many entries a reference contributes, from the
+/// records of what it names, never their plans (ADR 0029).
+impl<'a> Planning<'a> {
+    /// What plan `p`, planned from template `t` and read by element `e`,
+    /// contributes among a list's children. A read of a sequence is
+    /// recorded, so a box it names boxes `e` (ADR 0032).
+    pub(super) fn splice(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Splice {
+        let points = self.rd.own_row(t, e).component_type.lists_points();
+        let splice = self.splice_within(t, p, &mut Vec::new(), points);
+        if splice != Splice::Value {
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
+        }
+        if splice == Splice::Nothing {
+            self.report_past_end(p);
+        }
+        splice
+    }
+
+    /// An error at reference `p`, planned from template `t`, when it is a
+    /// literal index past an end the DoenetML fixes (`$l[5]` of a list of
+    /// three), which names nothing in any state (DIAGNOSTICS-2.7).
+    pub(super) fn error_past_fixed_end(&mut self, t: TemplateId, p: RefId) {
+        if self.splice_within(t, p, &mut Vec::new(), false) == Splice::Nothing {
+            self.report_past_end(p);
+        }
+    }
+
+    /// The error at reference `p`, which [`Splice::Nothing`] found past a
+    /// fixed end. One below 1 is reported where the reference is planned.
+    fn report_past_end(&mut self, p: RefId) {
+        let plan = &self.ar.refs[p.index()];
+        let past_end = plan
+            .entries
+            .first()
+            .and_then(|x| x.index.constant_value())
+            .is_some_and(|k| k >= 1);
+        if past_end && plan.node != NodeId::NONE && self.rd.dast.kind(plan.node) == NodeKind::Macro
+        {
+            let node = plan.node;
+            let written = self.rd.dast.macro_written(node);
+            self.ar.error_at(node, &Error::BadIndex(written));
+        }
+    }
+
+    fn splice_within(
+        &self,
+        t: TemplateId,
+        p: RefId,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+    ) -> Splice {
+        let plan = &self.ar.refs[p.index()];
+        let mut last = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(x) => last = Some(*x),
+                // A reference that names nothing is one missing entry.
+                Step::Iter(_) | Step::Item(..) | Step::Iface(..) | Step::Nothing => {
+                    return Splice::Value;
+                }
+            }
+        }
+        let Some(x) = last else {
+            return Splice::Value;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let ty = self.rd.referent_row(rt, x).component_type;
+        if !is_value_list(ty, points) {
+            return Splice::Value;
+        }
+        // The list itself, by its default prop or its list prop by name.
+        let names_list = match plan.prop {
+            None => true,
+            Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
+        };
+        if !names_list {
+            return Splice::Value;
+        }
+        let Some(n) = self.list_len(rt, x, visiting, points) else {
+            return Splice::Value;
+        };
+        match &plan.entries[..] {
+            [] => Splice::Entries(n),
+            // `$l[k]`: one entry, or none past the end.
+            [only] => match only.index.constant_value() {
+                Some(_) if only.index.entry_in(n).is_none() => Splice::Nothing,
+                _ => Splice::Value,
+            },
+            _ => Splice::Value,
+        }
+    }
+
+    /// How many entries value list `x` of template `t` has, when its
+    /// record tells: one per piece of text, the entries each reference and
+    /// element child among its children contributes, less as many as its
+    /// list declares (`from_children`) and cut at its `maxNumber`; a bare
+    /// copy's, its referent's. None for one in a loop
+    /// of lists, or one whose children did not parse.
+    fn list_len(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+    ) -> Option<usize> {
+        if visiting.contains(&(t, x)) {
+            return None;
+        }
+        let record = self.parsed.record_ref(t, x)?;
+        let el = self.rd.referent_row(t, x);
+        // A sequence or a sampler counts its own (a copy's are its
+        // referent's, merged into its record).
+        if let Some(count) = el.component_type.def().static_count {
+            return count(record);
+        }
+        visiting.push((t, x));
+        // A sequence counted from an attribute's entries (ADR 0078).
+        if let Some(counted) = el.component_type.def().counted_entries {
+            let mut n = 0;
+            for piece in &(counted.pieces)(record) {
+                n += match piece {
+                    ListPiece::Text(_) | ListPiece::Math(_) => 1,
+                    ListPiece::Reference(q) | ListPiece::Element(q) => {
+                        match self.splice_within(t, *q, visiting, points) {
+                            Splice::Value | Splice::Nothing => 1,
+                            Splice::Entries(k) => k,
+                        }
+                    }
+                };
+            }
+            visiting.pop();
+            return Some((counted.count)(record, n));
+        }
+        let pieces = record.list_pieces();
+        let n = match (pieces, el.extend) {
+            // A copy with no children of its own has its referent's.
+            ([], Some(q)) => match self.splice_within(t, q, visiting, points) {
+                Splice::Entries(n) => Some(n),
+                _ => None,
+            },
+            _ => {
+                let mut n = 0;
+                for piece in pieces {
+                    n += match piece {
+                        ListPiece::Text(_) | ListPiece::Math(_) => 1,
+                        ListPiece::Reference(q) | ListPiece::Element(q) => {
+                            match self.splice_within(t, *q, visiting, points) {
+                                Splice::Value | Splice::Nothing => 1,
+                                Splice::Entries(k) => k,
+                            }
+                        }
+                    };
+                }
+                let less = el.component_type.list_from_children().unwrap_or(0);
+                // An extend of a list has its referent's entries before its
+                // own (REFERENCES-1.6); one of a prop has its own alone.
+                match el.extend {
+                    Some(q) if self.ar.refs[q.index()].prop.is_none() => {
+                        match self.splice_within(t, q, visiting, points) {
+                            Splice::Entries(k) => Some(k + n.saturating_sub(usize::from(less))),
+                            _ => None,
+                        }
+                    }
+                    _ => Some(n.saturating_sub(usize::from(less))),
+                }
+            }
+        };
+        visiting.pop();
+        let max = el
+            .component_type
+            .list_max_attr()
+            .and_then(|a| record.literal(a, f64::INFINITY).ok())
+            .unwrap_or(f64::INFINITY);
+        n.map(|n| cut_at(n, max))
+    }
+
+    /// The entries `pieces`, the children of element `e` of template `t`,
+    /// contribute (ADR 0041, decision 9): a reference to a static sequence
+    /// spliced into its entries, one past such a list's end dropped, and a
+    /// piece with references inside its brackets parsed as math. At most
+    /// `max` of them (a list's `maxNumber`).
+    pub(super) fn list_entries(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        pieces: Vec<ListPiece>,
+        max: f64,
+    ) -> Result<Vec<ListEntry>> {
+        let mut entries = Vec::with_capacity(pieces.len());
+        // Whether `e` converts its entries to a value type (LISTS-2.8): a
+        // typed list, where a group of several cannot be one entry.
+        // The list a `<list type=…>` makes, not an operator that lists its
+        // results (a `<tally>`, a `<cumulativeSum>`).
+        let own = self.rd.own_row(t, e).component_type;
+        let converts = match own.type_decl() {
+            TypeDecl::ListOf(entry) => {
+                crate::components::values::list::of_entry(entry) == Some(own)
+            }
+            _ => false,
+        };
+        // A list of components, a `<sort>` or a `<shuffle>` of them, typed
+        // by what is written in it (LISTS-2.5): a group holding a list is
+        // an error there too (LISTS-2.11).
+        let lists = converts || own.type_decl() == TypeDecl::ByElement;
+        for (k, piece) in pieces.into_iter().enumerate() {
+            let piece_kind = match &piece {
+                ListPiece::Element(p) => ListPiece::Element(*p),
+                _ => ListPiece::Text(String::new()),
+            };
+            match piece {
+                ListPiece::Text(text) => entries.push(ListEntry::Text(k as u32, text)),
+                ListPiece::Math(frags) => entries.push(ListEntry::Math(self.piece_math(&frags)?)),
+                // An input written as an item stands for a value, which it
+                // isn't: an error at the input, which shows the blank
+                // (REFERENCES-1.11), as written alone or as a group's one
+                // component.
+                ListPiece::Element(p) if let Some(input) = self.written_input(t, p) => {
+                    let (node, tag) = input;
+                    let own = self.rd.own_row(t, e).component_type.tag();
+                    self.ar.error_at(
+                        node,
+                        &Error::InputNotShown {
+                            input: tag.into(),
+                            tag: own.into(),
+                        },
+                    );
+                    entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                }
+                ListPiece::Reference(p) | ListPiece::Element(p) => match self.group_item(t, p) {
+                    // A group of one is its component (ADR 0076 §5): the
+                    // entry reads it, as written where it is.
+                    Some(GroupItem::One(path)) => {
+                        let mut q = self.ar.refs[p.index()].clone();
+                        let rt = self.rd.template_up(t, q.hops);
+                        if let (ListPiece::Element(_), Some(&last)) = (&piece_kind, path.last()) {
+                            q.node = self.rd.referent_row(rt, last).node;
+                        }
+                        q.steps.extend(path.into_iter().map(Step::Elem));
+                        let q = self.ar.push_ref(q);
+                        self.push_spliced(t, e, q, &mut entries);
+                    }
+                    // A group of a list, or of several where the entries
+                    // are values, is not one value: an error at the item,
+                    // which shows the blank (LISTS-2.11, DIAGNOSTICS-2.5).
+                    // Elsewhere a group of several is one component.
+                    Some(GroupItem::Several { collection })
+                        if (collection && lists) || converts =>
+                    {
+                        // Marked at the item as written: the `<group>`
+                        // itself, or the reference to it.
+                        let plan = &self.ar.refs[p.index()];
+                        let node = match (&piece_kind, plan.steps.last()) {
+                            (ListPiece::Element(_), Some(&Step::Elem(x))) => {
+                                let rt = self.rd.template_up(t, plan.hops);
+                                self.rd.referent_row(rt, x).node
+                            }
+                            _ => plan.node,
+                        };
+                        if node != NodeId::NONE {
+                            self.ar.error_at(node, &Error::ListOfLists);
+                        }
+                        entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                    }
+                    // A reference to a repeat whose iterations each hold a
+                    // collection would make its items lists: an error at
+                    // the reference, which shows the blank (LISTS-2.11).
+                    None if self.repeat_of_collections(t, p) => {
+                        let plan = &self.ar.refs[p.index()];
+                        if plan.node != NodeId::NONE {
+                            let shown = format!("`${}`", display_of(self.rd.dast, plan));
+                            self.ar.error_at(plan.node, &Error::RepeatOfLists(shown));
+                        }
+                        entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                    }
+                    Some(GroupItem::Several { .. }) | None => {
+                        self.push_spliced(t, e, p, &mut entries)
+                    }
+                },
+            }
+        }
+        entries.truncate(cut_at(entries.len(), max));
+        Ok(entries)
+    }
+
+    /// A reference like `p` that names nothing: one blank entry (ADR 0046).
+    fn nothing_ref(&mut self, p: RefId) -> RefId {
+        let mut q = self.ar.refs[p.index()].clone();
+        q.steps = vec![Step::Nothing];
+        q.prop = None;
+        q.entries.clear();
+        self.ar.push_ref(q)
+    }
+
+    /// The node and tag of the input written element reference `p` names,
+    /// alone or as a written group's one component.
+    fn written_input(&self, t: TemplateId, p: RefId) -> Option<(NodeId, &'static str)> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let mut el = self.rd.referent_row(rt, x);
+        if let Some(GroupItem::One(path)) = self.group_holds(rt, el) {
+            el = self.rd.referent_row(rt, *path.last()?);
+        }
+        (el.component_type.is_input() && el.node != NodeId::NONE)
+            .then(|| (el.node, el.component_type.tag()))
+    }
+
+    /// The entries reference `p` among list `e`'s children contributes,
+    /// pushed onto `entries`: a static sequence's spliced, else one.
+    fn push_spliced(&mut self, t: TemplateId, e: ElemId, p: RefId, entries: &mut Vec<ListEntry>) {
+        match self.splice(t, e, p) {
+            // Past the end, the reference reads the missing value: a
+            // blank entry (ADR 0046).
+            Splice::Value | Splice::Nothing => entries.push(ListEntry::Ref(p)),
+            Splice::Entries(n) => {
+                for k in 1..=n {
+                    entries.push(ListEntry::Ref(self.entry_ref(t, p, k)));
+                }
+            }
+        }
+    }
+
+    /// What the `<group>` reference `p`, planned from template `t`, names
+    /// holds, when it names a group by its path alone (ADR 0076 §5,
+    /// LISTS-2.11): `None` for anything else.
+    fn group_item(&self, t: TemplateId, p: RefId) -> Option<GroupItem> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let el = self.rd.referent_row(rt, x);
+        self.group_holds(rt, el)
+    }
+
+    /// What group `el` of template `t` holds, or `None` when `el` is no
+    /// group or holds nothing but text.
+    fn group_holds(&self, t: TemplateId, el: &Elem) -> Option<GroupItem> {
+        let ty = el.component_type;
+        if ty.type_decl() != TypeDecl::ByElement
+            || ty.structure_kind().is_none()
+            || !matches!(el.body, Body::Plain)
+        {
+            return None;
+        }
+        // Text that is not blank is one of what the group holds: with a
+        // component beside it, the group holds several.
+        let mut comps = el.children.iter().filter(|c| match c {
+            Child::Text(id) => !self.rd.dast.strings.get(*id).trim().is_empty(),
+            _ => true,
+        });
+        match (comps.next(), comps.next()) {
+            (None, _) => None,
+            (Some(Child::Elem(y)), None) => {
+                let child = self.rd.referent_row(t, *y);
+                if self.is_collection(child) {
+                    return Some(GroupItem::Several { collection: true });
+                }
+                Some(match self.group_holds(t, child) {
+                    Some(GroupItem::One(mut path)) => {
+                        path.insert(0, *y);
+                        GroupItem::One(path)
+                    }
+                    Some(several) => several,
+                    None => GroupItem::One(vec![*y]),
+                })
+            }
+            // One `$ref` child: what it names is decided when it resolves.
+            (Some(Child::Macro(_) | Child::Text(_)), None) => None,
+            (Some(_), Some(_)) => {
+                let collection = el.children.iter().any(|c| match c {
+                    Child::Elem(y) => self.is_collection(self.rd.referent_row(t, *y)),
+                    _ => false,
+                });
+                Some(GroupItem::Several { collection })
+            }
+        }
+    }
+
+    /// Whether reference `p`, planned from template `t`, names a repeat
+    /// by its path alone whose iterations each hold a collection
+    /// ([`Self::is_collection`]): its items would be lists (LISTS-2.11).
+    fn repeat_of_collections(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let Body::Repeat { template } = self.rd.referent_row(rt, x).body else {
+            return false;
+        };
+        self.rd
+            .template_elems(template)
+            .into_iter()
+            .any(|y| self.is_collection(self.rd.referent_row(template, y)))
+    }
+
+    /// Whether `el` holds any number of components: a repeat, a collect, a
+    /// select of other than one pick (CHOICES-1.8), a list.
+    fn is_collection(&self, el: &Elem) -> bool {
+        match el.body {
+            Body::Repeat { .. } | Body::Collect { .. } => true,
+            Body::Choice(cid) => {
+                let c = self.rd.choice(cid);
+                !c.reactive && c.num_to_select != Some(1)
+            }
+            Body::Plain => {
+                is_value_list(el.component_type, false) || el.component_type.plays(Role::ItemList)
+            }
+        }
+    }
+
+    /// The entries of value list `e` of template `t` that are its element
+    /// children as they stand (ADR 0041, decision 4), recorded on its plan
+    /// for a build to make them the entries' rows: a child of the type the
+    /// list's entries are, contributing one entry. `pieces` are its
+    /// children, `n` how many entries they make.
+    pub(super) fn element_rows(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        pieces: &[ListPiece],
+        n: usize,
+    ) {
+        let Some(row) = self.rd.own_row(t, e).component_type.entry_row() else {
+            return;
+        };
+        let children = self.rd.elem_children(t, e);
+        let mut rows = Vec::new();
+        let mut k = 0;
+        for piece in pieces {
+            k += match piece {
+                ListPiece::Text(_) | ListPiece::Math(_) => 1,
+                ListPiece::Reference(q) | ListPiece::Element(q) => {
+                    match self.splice_within(t, *q, &mut Vec::new(), row.entry_ports().len() == 2) {
+                        // An entry past a list's end is one missing entry
+                        // (ADR 0046).
+                        Splice::Nothing => 1,
+                        Splice::Entries(m) => m,
+                        Splice::Value => {
+                            let plan = &self.ar.refs[q.index()];
+                            if let (ListPiece::Element(_), 0, [Step::Elem(x)], None, true) = (
+                                piece,
+                                plan.hops,
+                                &plan.steps[..],
+                                plan.prop,
+                                plan.entries.is_empty(),
+                            ) && children.contains(x)
+                                && stands_as_row(self.rd.owned_row(t, e, *x).component_type, row)
+                                && k < n
+                            {
+                                rows.push((k as u32, *x));
+                            }
+                            1
+                        }
+                    }
+                }
+            };
+        }
+        self.tables[t.index()].plans[e.index()].entry_elems = rows;
+    }
+
+    /// A list of components `e` of template `t` (a `<sort>` or
+    /// `<shuffle>` of them, LISTS-2.5): its children, the components
+    /// written in it and the copies its references make, are its rows as
+    /// they stand.
+    pub(super) fn component_rows(&mut self, t: TemplateId, e: ElemId) {
+        self.tables[t.index()].plans[e.index()].keeps_children = true;
+    }
+
+    /// The items of the list of components reference `p`, planned from
+    /// template `t`, names, each a reference to it: none where `p` names
+    /// no such list, or one with an item written as a reference.
+    pub(super) fn item_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+        let plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        if !self
+            .rd
+            .referent_row(rt, x)
+            .component_type
+            .plays(Role::ItemList)
+        {
+            return None;
+        }
+        let mut out = Vec::new();
+        for item in self.rd.list_items(rt, x) {
+            let Child::Elem(i) = item else {
+                return None;
+            };
+            let mut q = plan.clone();
+            q.steps.push(Step::Elem(i));
+            out.push(self.ar.push_ref(q));
+        }
+        Some(out)
+    }
+
+    /// The points `pieces`, the children of point list `e` of template
+    /// `t`, contribute (ADR 0041, decision 9): a piece of text or math
+    /// text is a pair (`(1,2)`, `($a, 2)`); a reference or an element
+    /// child the point it names, a point list's points spliced, a list
+    /// prop's points (`$pg.vertices`) one per item, and an entry past such
+    /// a list's end a missing point (ADR 0046). At most `max` of them (`maxNumber`).
+    pub(super) fn point_entries(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        pieces: Vec<ListPiece>,
+        max: f64,
+    ) -> Result<Vec<GivenPoint>> {
+        let mut out = Vec::with_capacity(pieces.len());
+        for piece in pieces {
+            match piece {
+                ListPiece::Text(text) => {
+                    let mut toks = Vec::new();
+                    crate::compile::ir::expr::tokenize(&text, &mut toks).map_err(|reason| {
+                        Error::BadMath {
+                            text: text.clone(),
+                            reason,
+                        }
+                    })?;
+                    out.push(GivenPoint::Tuple(self.piece_point(&toks, &text)?));
+                }
+                ListPiece::Math(frags) => {
+                    let mut toks = Vec::new();
+                    let mut spelled = String::new();
+                    for frag in &frags {
+                        match frag {
+                            PieceFrag::Text(text) => {
+                                crate::compile::ir::expr::tokenize(text, &mut toks).map_err(
+                                    |reason| Error::BadMath {
+                                        text: text.clone(),
+                                        reason,
+                                    },
+                                )?;
+                                spelled.push_str(text);
+                            }
+                            PieceFrag::Ref(p) => toks.push(Token::Cell(*p)),
+                        }
+                    }
+                    out.push(GivenPoint::Tuple(self.piece_point(&toks, &spelled)?));
+                }
+                ListPiece::Reference(p) | ListPiece::Element(p) => match self.splice(t, e, p) {
+                    // An entry past a list's end: a missing point (ADR 0046).
+                    Splice::Nothing => out.push(GivenPoint::Ref(p)),
+                    Splice::Entries(n) => {
+                        for k in 1..=n {
+                            out.push(GivenPoint::Ref(self.entry_ref(t, p, k)));
+                        }
+                    }
+                    Splice::Value => match self.rd.array_items_of_plan(&self.ar, t, p)? {
+                        Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
+                        None => out.push(GivenPoint::Ref(p)),
+                    },
+                },
+            }
+        }
+        out.truncate(cut_at(out.len(), max));
+        Ok(out)
+    }
+
+    /// A piece of a point list, `(a, b)`, as its two coordinates.
+    fn piece_point(&mut self, toks: &[Token], text: &str) -> Result<[Source; 2]> {
+        let bad = || Error::BadMath {
+            text: text.to_string(),
+            reason: "a point list's entry is a pair, `(a, b)`".into(),
+        };
+        let entries = crate::compile::ir::expr::tuple_entries(toks).ok_or_else(bad)?;
+        if entries.len() != 2 {
+            return Err(bad());
+        }
+        self.rd
+            .point_from_entries(&mut self.ar, &entries, MathSrc(&[]))
+    }
+
+    /// Plan `p`, which names a value list, with entry `k` taken: `$p[k]`.
+    pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
+        let mut plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_none()
+            && let Some(x) = plan.steps.iter().rev().find_map(|s| match s {
+                Step::Elem(x) => Some(*x),
+                _ => None,
+            })
+        {
+            let ty = self
+                .rd
+                .referent_row(self.rd.template_up(t, plan.hops), x)
+                .component_type;
+            plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
+        }
+        let width = plan.prop.map_or(1, |rp| rp.of.list_width().max(1) as u8);
+        plan.entries.push(EntryIndex {
+            index: IndexPlan::constant(k as i64),
+            width,
+        });
+        self.ar.push_ref(plan)
+    }
+
+    /// Math text with references inside its brackets (`($a, 2)`) as an
+    /// expression, its references its leaves.
+    fn piece_math(&mut self, frags: &[PieceFrag]) -> Result<ExprId> {
+        let mut toks = Vec::new();
+        let mut spelled = String::new();
+        for frag in frags {
+            match frag {
+                PieceFrag::Text(text) => {
+                    crate::compile::ir::expr::tokenize(text, &mut toks).map_err(|reason| {
+                        Error::BadMath {
+                            text: text.clone(),
+                            reason,
+                        }
+                    })?;
+                    spelled.push_str(text);
+                }
+                PieceFrag::Ref(p) => {
+                    toks.push(Token::Cell(*p));
+                    spelled.push(' ');
+                    spelled.push_str(&crate::sym::engine::leaf_name(p.get(), false));
+                    spelled.push(' ');
+                }
+            }
+        }
+        let id = self.rd.parse_tokens(&mut self.ar, &toks, MathSrc(&[]))?;
+        self.ar.sym_text.insert(id, SymText::Spelled(spelled));
+        Ok(id)
+    }
+
+    /// A piece of text parsed as math, as written (`1+1`, `pi`, `x`); None
+    /// when it is no math.
+    pub(super) fn text_math(&mut self, text: &str) -> Option<ExprId> {
+        let mut toks = Vec::new();
+        crate::compile::ir::expr::tokenize(text, &mut toks).ok()?;
+        let id = self
+            .rd
+            .parse_tokens(&mut self.ar, &toks, MathSrc(&[]))
+            .ok()?;
+        self.ar
+            .sym_text
+            .insert(id, SymText::Spelled(text.to_string()));
+        Some(id)
+    }
+}
+
+/// Whether a type is a list of values whose count follows its children's
+/// (ADR 0041, a static sequence): a value list's, cut at its `maxNumber`,
+/// or a list operator's (`<sort>`, `<cumulativeSum>`, `<differences>`),
+/// as its list declares (`from_children`).
+fn is_value_list(ty: ComponentType, points: bool) -> bool {
+    (ty.def().static_count.is_some()
+        || ty.def().counted_entries.is_some()
+        || ty.def().children.kind == crate::components::ChildrenKind::List
+            && ty.list_from_children().is_some())
+        && ty
+            .list_entry()
+            .is_some_and(|k| (k == crate::components::EntryKind::Point) == points)
+}
+
+/// `n` entries cut at `maxNumber` `max`: none below 1, the whole entries
+/// below a fractional one.
+fn cut_at(n: usize, max: f64) -> usize {
+    if max.is_nan() || max >= n as f64 {
+        n
+    } else if max < 1.0 {
+        0
+    } else {
+        max.floor() as usize
+    }
+}
+
+/// Whether an element child of type `child` is an entry's row of type
+/// `row` as it stands: one of the row's type, or the value tag the row
+/// holds the value of (a `<math>` for a math value, a `<number>` for a
+/// number, a `<text>`, a `<boolean>`), so the entry the author wrote is
+/// drawn as written, hidden where it is hidden (LISTS-1.5), and its props
+/// are an index's (`$l[1].hide`).
+fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
+    use crate::components::Role;
+    child == row
+        || matches!(
+            (child.tag(), row),
+            ("math", r) if r == Role::MathValue.ty()
+        )
+        || matches!((child.tag(), row), ("number", r) if r == Role::Value.ty())
+        || matches!((child.tag(), row), ("text", r) if r == Role::TextValue.ty())
+        || matches!((child.tag(), row), ("boolean", r) if r == Role::BooleanValue.ty())
+}

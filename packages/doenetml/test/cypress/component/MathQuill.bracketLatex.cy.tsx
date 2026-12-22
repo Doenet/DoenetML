@@ -1,6 +1,8 @@
 import React from "react";
-import { EditableMathField } from "../../../src/Viewer/renderers/mathquill/EditableMathField";
-import type { MathField } from "../../../src/Viewer/renderers/mathquill/types";
+import {
+    EditableMathField,
+    type MathField,
+} from "@doenet/ui-components/mathquill";
 
 // The delimiters MathQuill's LaTeX parser reads as commands rather than through
 // `\left` / `\right` -- `\langle`, `\rangle`, `\lVert`, `\rVert` -- used to take

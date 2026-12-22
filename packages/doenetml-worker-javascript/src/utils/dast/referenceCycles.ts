@@ -1,9 +1,9 @@
 /**
- * Reference cycles decided at load, from the DoenetML alone (D14, NAME-7,
- * DIAG-7). A reference whose value depends, through what is written, on the
+ * Reference cycles decided at load, from the DoenetML alone (DIAGNOSTICS-2.5, NAMES-1.7,
+ * DIAGNOSTICS-1.1). A reference whose value depends, through what is written, on the
  * reference itself is a circular dependency: the reference is an error
  * (`doenet-e0005`) at where it is written, and the rest of the document
- * renders (DIAG-5). The cycle is found from the references the resolver
+ * renders (DIAGNOSTICS-2.5). The cycle is found from the references the resolver
  * resolved, over everything written, so over every case of a
  * `<conditionalContent>`, every option of a `<select>` and every template of
  * a `<repeat>`, whether shown now or not: the same errors whatever the
@@ -23,7 +23,7 @@
  *     `<booleanList>`: written as a number,
  *     to the children that may give that entry and those before it whose
  *     count of entries may vary, which decide where it is
- *     (`entryReadEdges`, D79), so an entry may read an earlier entry of its
+ *     (`entryReadEdges`, NAMES-1.7), so an entry may read an earlier entry of its
  *     own list; otherwise (`$l[$i]`, or into a list written with `extend`
  *     or `copy`, or, in one with a child that
  *     may be a list, an entry not surely a piece of text, which reads every
@@ -58,24 +58,52 @@
  *   `<number>` or a `<boolean>` names nothing (`doenet-w0100`), so none of
  *   these is an edge, but for a reference written as a tag that names the
  *   tag itself, whatever its path (`<group name="g" extend="$g.x"/>`);
- * - a whole reference to a graphical component (a `<point>`, a `<line>`, …)
- *   that copies the component, label and all, to its `<label>`, and those of
- *   what it extends: one written as content (in a `<p>`, a `<span>`, an
- *   `<em>`), so that `$b` in a `<p>` in the label of `a` holds itself when
- *   `b` extends or copies `a`, and a `$` reference anywhere else the
- *   value-reference pass leaves it a copy. Where a value is read (a
- *   `<label>`, a `<text>`, an `<m>`, a `<math>`, through a `<group>`), one
- *   with a math or text value is read as that value, not copied (VAL-10,
- *   Doenet/DoenetML#2643 item 1), so `<label>$b</label>` in `a` reads b's
- *   value, as `<label>$P</label>` in `P` reads P's (#1384);
- * - a tag whose content is its children (below) holding, as content, a
- *   graphical component written with `extend`, `copy` or `copyWithState`
- *   (`<point name="b" extend="$a"/>` in a `<p>`), to the labels of what it
- *   is of, as a copy of the tag copies that label (`heldNode`): so
- *   `<p name="q">` holding `b` holds itself when `$q` is in a's label. The
- *   edges are from a node apart from `b`'s own, as a reference to `b` read
- *   as a value (`$b` in a `<when>` in what a's label holds) reads no label;
- *   when that node is on a cycle, `b` is reported;
+ * - apart from values, the copies a copy makes as it is made
+ *   (`madeCopyNode`, one for each reference or tag written with `extend`,
+ *   `copy` or `copyWithState` that makes one, `madeCopyOf`):
+ *   - a copy of what is written in a tag: a whole reference to, or an
+ *     `extend` or `copy` of, a tag whose content is its children (a `<p
+ *     name="q">`, a `<graph>`, a `<caption>`) or a composite (a `<group>`,
+ *     a `<repeat>`, a `<select>`, …), and a `copy` or `copyWithState` of
+ *     any tag, which pastes what is written in it (`<text copy="$t"/>`),
+ *     to the copy of that tag (`copiedNode`), and that to the copy each
+ *     reference or tag written in it makes in turn, and, for a tag that is
+ *     itself a reference, to the copy that one makes (`<p name="w2"
+ *     extend="$w"/>`);
+ *   - a copy of what a `<collect>` collects, as an `extend` of it makes
+ *     (`collectedCopies`), also through what a copy or another `<collect>`
+ *     in what it collects from makes (`collectedBy`), and of what an index
+ *     into what a `<repeat>` or a `<collect>`, or an extend of one, makes
+ *     copies (`$r[1]`, `$r[1].w`, `itemsCopied`);
+ *   - for a whole `$` reference to a `<sort>`, a `<shuffle>` or a
+ *     `<collect>` that is a composite, where a value is read (a `<label>`,
+ *     a `<text>`), a copy of each item it makes but a graphical one, which
+ *     is read as its value, label and all left out (VALUES-1.1,
+ *     `copiesOfItems`); none of a `<sort>` or `<shuffle>` made a list of
+ *     values (`decideListForms`), which holds values, or of one in error
+ *     (`doenet-e0076`, `doenet-e0080`), and none for an `extend` of a
+ *     `<module>`, or of an extend of one, setting one of its module
+ *     attributes (`doenet-e0060`), which makes nothing (`makesNothing`,
+ *     review 6 and the read-only pass after it);
+ *   - a copy of a graphical component, label and all: a tag written with
+ *     `extend`, `copy` or `copyWithState` of one (`<point name="b"
+ *     extend="$a"/>`), wherever it is written, or a whole reference to one
+ *     written as content (in a `<p>`, a `<span>`, an `<em>`) or anywhere
+ *     else the value-reference pass leaves it a copy (`copiesTargetsLabel`),
+ *     to the copies made in its `<label>`, and in those of what it extends.
+ *     Where a value is read (a `<label>`, a `<text>`, an `<m>`, a `<math>`,
+ *     through a `<group>`), one with a math or text value is read as that
+ *     value, not copied (VALUES-2.2, Doenet/DoenetML#2643 item 1), so
+ *     `<label>$b</label>` in `a` reads b's value, as `<label>$P</label>` in
+ *     `P` reads P's (#1384).
+ *
+ *   So `$q` in the label of a point in `q`, or in a `<text>` there, holds
+ *   itself (Doenet/DoenetML#2669 item 5), as does `<p name="q">` holding
+ *   `b` with `$q` in a's label, and `$b` in a `<p>` in a's label. No value
+ *   reaches these nodes, as what reads the value of a copy reads no label
+ *   in it: `$t` in a's label is no cycle with `<text name="t">$q</text>`,
+ *   or with `<em name="q">` holding `b` or `$a` (review). Each is a start of
+ *   the search, and the `_copy` making it is reported;
  * - a reference to the `hidden` of a component (`$n.hidden`), to the
  *   components in its `hide` and in the `hide` of each component it is
  *   written in, as whether it is hidden reads whether they are
@@ -85,7 +113,7 @@
  * - a reference to the components in its index (`$i` in `$l[$i]`), which it
  *   reads to know what it names;
  * - a reference to a name the branches of a `<conditionalContent>` or a
- *   one-pick `<select>` declare (`$x`, `$cc.x`, D22), which the resolver
+ *   one-pick `<select>` declare (`$x`, `$cc.x`, CHOICES-1.5), which the resolver
  *   leaves for the container to resolve, to what the name names in each
  *   branch (`branchReads`, from the type check), read as above, as any of
  *   them may be shown, and to what decides which is shown (the `condition`
@@ -126,7 +154,7 @@
  *   composite (`expansionEdges`) is to what its count is made from
  *   (`countEdges`: what it is made from but what only chooses a case, the
  *   `condition` of a `<conditionalContent>` or a `<case>` and the
- *   `selectWeight` of an `<option>`, D61 decision 1), to the index
+ *   `selectWeight` of an `<option>`, DIAGNOSTICS-2.5), to the index
  *   of a reference and the expansion of what it is of (and, for an item of
  *   a repeat or a select, `$r[1]`, of the composites written in the item,
  *   though not to its values), to the expansion of
@@ -145,7 +173,7 @@
  * dependency when the document ran before the cycle was decided at load: a
  * property or attribute not listed is not an edge, and a cycle through it is
  * still reported when it is reached: at load, by the run-time backstop, which
- * builds the document again with one node on it as `doenet-e0005` (D57,
+ * builds the document again with one node on it as `doenet-e0005` (DIAGNOSTICS-2.5,
  * `loadCycleBlame.ts`), and after load, by stopping the document.
  *
  * Every reference in a strongly connected part of that graph with an edge
@@ -168,14 +196,14 @@
  * reported when it is reached, as above (Doenet/DoenetML#2515).
  *
  * The edges from a reference to a section's number are a prediction of what
- * the run time waits for. D57 makes it an optimization: a cycle it misses is
+ * the run time waits for. DIAGNOSTICS-2.5 makes it an optimization: a cycle it misses is
  * caught by the backstop, so it should err toward a missing edge rather than
  * an extra one, which is a false `doenet-e0005`. A cycle through what a
  * composite counts (`<repeatForSequence to="$s.sectionNumber">`) runs away
  * without throwing, so only the edge stops it; a cycle through what chooses
  * a case can only flip it, so it has no edge, and the run time settles,
  * reports a loop at the composite, or throws and the backstop catches it
- * (D61 decision 1). A generated test checks it against the run time
+ * (DIAGNOSTICS-2.5). A generated test checks it against the run time
  * (`T/diagnostics/sectionNumberingDifferential.test.ts`, with
  * `setSectionNumberEdges`).
  */
@@ -185,7 +213,12 @@ import type { BranchRead } from "./typeChangeAtLoad";
 import { codedDiagnostic } from "../diagnostics";
 import { errorComponentState } from "./errors";
 import type { DiagnosticRecord } from "@doenet/utils";
-import { collectIsListFormAsWritten } from "./listForms";
+import { collectIsListFormAsWritten, decideListForms } from "./listForms";
+import {
+    declaredModuleAttributeNames,
+    moduleAttributesWritten,
+} from "../moduleAttributeNames";
+import { serializedAttributeComponent } from "../literalAttribute";
 import { propertyTypeReader } from "./propertyTypesAtLoad";
 import { documentReferents } from "./valueReferences";
 import { getSelfReferentialFallbackPropName } from "../copy";
@@ -209,7 +242,7 @@ import { calculateSequenceParameters } from "../sequence";
 
 /**
  * The lists of values whose entries an index written as a number reads one
- * by one (`entryReadEdges`, D79), and whose children's counts the load reads
+ * by one (`entryReadEdges`, NAMES-1.7), and whose children's counts the load reads
  * (`knownEntryCount`).
  */
 const VALUE_LISTS = ["mathList", "numberList", "textList", "booleanList"];
@@ -221,7 +254,7 @@ let sectionNumberEdgesOn = true;
  * Turn on or off the edges from a reference to a section's number to what
  * its numbering waits for, returning what it was. For tests only: the
  * generated differential test runs a document with them off, so the run
- * time alone decides whether it is a cycle (D57).
+ * time alone decides whether it is a cycle (DIAGNOSTICS-2.5).
  */
 export function setSectionNumberEdges(on: boolean): boolean {
     const was = sectionNumberEdgesOn;
@@ -284,7 +317,7 @@ const CONTENT_FROM_CHILDREN = [
     // first left out because this list also said where an `extend` holds
     // its target's label (`writtenAsContent`), which gave a false
     // `doenet-e0005` to an `extend` of a point in a graph; now only what
-    // holds the `extend` does (`copiesTargetsLabel`, `heldNode`).
+    // holds the `extend` does (`copiesTargetsLabel`).
     "caption",
     "figure",
     "table",
@@ -392,7 +425,7 @@ export const PROPERTIES_READ: [string, string[]][] = [
         "mathList",
         [
             // (its `text` and `latex` are its entries', which name nothing
-            // after it, D59)
+            // after it, LISTS-2.3)
             "numComponents",
             "displayDigits",
             "displayDecimals",
@@ -520,7 +553,7 @@ export const INPUTS: [
  * prefill="$l[1]"/>` is valid, as is the same through a `<math>` that reads
  * the index (`<math name="y">$l[1]</math>`, `prefill="$y"`). An index
  * written as a number reads its entry and what decides where it is
- * (`entryReadEdges`, D79), so a cycle through it and one of these attributes
+ * (`entryReadEdges`, NAMES-1.7), so a cycle through it and one of these attributes
  * is found here when there is one (`prefill="$l[2]"`, which reads the input
  * itself); one through an index that reads the whole list (`$l[$i]`, or an
  * index into a list `entryReadEdges` gives no edges for) is not, and is
@@ -707,7 +740,7 @@ const BRANCH_ATTRIBUTES_READ: Record<string, string[]> = {
  * them: the `condition` of a `<conditionalContent>` (the sugar for one
  * case). Lower case. With the attributes of its branches
  * (`BRANCH_ATTRIBUTES_READ`), they are not read by its count (`countEdges`,
- * D61 decision 1).
+ * DIAGNOSTICS-2.5).
  */
 const CASE_CHOICE_ATTRIBUTES: Record<string, string[]> = {
     conditionalContent: ["condition"],
@@ -747,6 +780,16 @@ function indexComponents(path: any[] | null | undefined) {
     return found;
 }
 
+/**
+ * A copy a `_copy` makes as it is made (`madeCopyOf`): of what is written in
+ * `target` (`holder`), of the labels of the graphical `target` (`labels`),
+ * or of the items `target` makes, each judged where `copy` is written
+ * (`items`, `copiesOfItems`).
+ */
+type MadeCopy =
+    | { kind: "holder" | "labels"; target: SerializedComponent }
+    | { kind: "items"; target: SerializedComponent; copy: SerializedComponent };
+
 /** The reference a `_copy` is of, if it was resolved to a component. */
 function referenceOf(copy: SerializedComponent) {
     const extending: any = copy.extending;
@@ -768,7 +811,7 @@ function referenceOf(copy: SerializedComponent) {
 
 /**
  * What a load that stopped on a circular dependency blamed, for the rebuild
- * (D57, `blameLoadCycle`): the authored node blamed and the authored nodes
+ * (DIAGNOSTICS-2.5, `blameLoadCycle`): the authored node blamed and the authored nodes
  * on the cycle. `made` is set to the component the cycle check made the
  * error.
  */
@@ -801,7 +844,7 @@ export function breakReferenceCycles({
     branchReads?: Map<SerializedComponent, BranchRead>;
     /**
      * What each load that stopped on a circular dependency blamed, when it
-     * is rebuilt (D57, D61 decision 2, `blameLoadCycle`), in the order
+     * is rebuilt (DIAGNOSTICS-2.5, `blameLoadCycle`), in the order
      * blamed, each made `doenet-e0005` as though found on a cycle, whatever
      * its type.
      */
@@ -1006,7 +1049,7 @@ export function breakReferenceCycles({
     /**
      * The first reference to the number of a section in `onCycle`, in
      * document order, among the components `onCycle` and the references
-     * written in their attributes (D57, rule 1), if there is one. Of a
+     * written in their attributes (DIAGNOSTICS-2.5, rule 1), if there is one. Of a
      * component whose state variables on the cycle are known
      * (`variablesOnCycle`), only the attributes the cycle runs through, those
      * with a state variable on it (`a`, or `__a_…` of an expression
@@ -1171,19 +1214,99 @@ export function breakReferenceCycles({
             ) {
                 continue;
             }
-            edges.push(child.componentIdx);
-            if (
-                child.componentType === "_copy" &&
-                child.extending &&
-                !("Ref" in child.extending) &&
-                writtenAsContent(child)
-            ) {
-                // a tag written with `extend` or `copy` holds the label of
-                // what it is of, as what holds it copies it (`heldNode`)
-                edges.push(heldNode(child.componentIdx));
+            if (dropped(component, child)) {
+                continue;
             }
+            edges.push(child.componentIdx);
         }
         return edges;
+    }
+
+    /**
+     * Whether `child`, a whole `$` reference written in `component`, a tag
+     * whose value is made from its children (`valueFromChildren`: a
+     * `<text>`, a `<math>`), is copied to a component that tag takes as no
+     * child, and drops (`doenet-w0107`): `$q` of a `<p name="q">` in `<text
+     * name="t">`. The value of `t` reads nothing of it, so `$t` in `q` is no
+     * cycle. What the copy makes is still made (`madeCopyNode`).
+     */
+    function dropped(
+        component: SerializedComponent,
+        child: SerializedComponent,
+    ) {
+        const parentType = typeOf(component);
+        if (
+            child.componentType !== "_copy" ||
+            !child.extending ||
+            !("Ref" in child.extending) ||
+            writtenType(child) !== undefined ||
+            parentType === undefined ||
+            !valueFromChildren(parentType)
+        ) {
+            return false;
+        }
+        const reference = referenceOf(child);
+        if (!reference || reference.unresolvedPath?.length) {
+            return false;
+        }
+        const target = targetOf(child);
+        const targetType = target ? typeOf(target) : undefined;
+        if (
+            !target ||
+            target === child ||
+            targetType === undefined ||
+            !holdsAsContent(targetType) ||
+            staticValueReferenceTarget({
+                targetComponentType: targetType,
+                unresolvedPath: null,
+                componentInfoObjects,
+            }) !== undefined
+        ) {
+            // only a tag holding content (a `<p>`, a `<section>`), which
+            // has no value: a composite gives what it holds, a list its
+            // entries, and a component with a value may be read as it
+            return false;
+        }
+        const parentClass =
+            componentInfoObjects.allComponentClasses[parentType];
+        return (
+            parentClass !== undefined &&
+            planReferentAdapterReference({
+                parentClass,
+                targetComponentType: targetType,
+                componentInfoObjects,
+            }) === undefined &&
+            !takes(parentClass, targetType)
+        );
+    }
+
+    /**
+     * Whether a child of `componentType` is taken by a component of class
+     * `parentClass`, as `ChildMatcher`'s `findChildGroup` decides: as its
+     * own type, or as the type of one of its adapters.
+     */
+    function takes(parentClass: any, componentType: string) {
+        const takesAs = (type: string) =>
+            (parentClass.childGroups ?? []).some((group: any) =>
+                group.componentTypes.some((base: string) =>
+                    inherits(type, base),
+                ),
+            );
+        if (takesAs(componentType)) {
+            return true;
+        }
+        const childClass =
+            componentInfoObjects.allComponentClasses[componentType];
+        for (let n = 0; n < (childClass?.numAdapters ?? 0); n++) {
+            const adapterType = childClass.getAdapterComponentType(
+                n,
+                componentInfoObjects.publicStateVariableInfo,
+            );
+            if (adapterType && takesAs(adapterType)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -1223,7 +1346,7 @@ export function breakReferenceCycles({
      * The node for what the count of the composite `idx` is made from
      * (`countEdges`): how many components its expansion makes, which the
      * number of a section after it waits for, apart from which of its cases
-     * is shown (D61 decision 1). Negative, apart from the other nodes.
+     * is shown (DIAGNOSTICS-2.5). Negative, apart from the other nodes.
      */
     const COUNT = 3 * RESPONSES;
     function countNode(idx: number) {
@@ -1231,15 +1354,33 @@ export function breakReferenceCycles({
     }
 
     /**
-     * The node for the tag `idx` written with `extend` or `copy` as content
-     * (`<point name="b" extend="$a"/>` in a `<p>`), as what holds it copies
-     * it (`heldEdges`): with the label of what it is of. Apart from the tag,
-     * which a reference to it as a value (`$b` in a `<when>`) reads without
-     * that label. Negative, apart from the other nodes.
+     * The node for a copy of what is written in the tag `idx` (`$q` of a
+     * `<p name="q">`, `$g` of a `<group>`, `<text copy="$t"/>`), which
+     * copies all that is written in it, with the labels of the graphical
+     * components written with `extend` or `copy` there (`copiedEdges`). Its
+     * edges are to the copies that copy makes in turn (`madeCopyNode`), not
+     * to values: what reads the value of a copy of `q` (`<text
+     * name="t">$q</text>`, read in a label in `q` as `$t`) reads no label in
+     * it, so it is on no cycle through those labels (Doenet/DoenetML#2669
+     * item 5, review). Negative, apart from the other nodes.
      */
-    const HELD = 4 * RESPONSES;
-    function heldNode(idx: number) {
-        return -HELD - idx;
+    const COPIED = 4 * RESPONSES;
+    function copiedNode(idx: number) {
+        return -COPIED - idx;
+    }
+
+    /**
+     * The node for the copy the `_copy` `idx` makes as it is itself copied,
+     * written in what a copy copies (`copiedEdges`): the copy of what is
+     * written in the tag it is of (`$q` of a `<p name="q">`, to
+     * `copiedNode`), or of the labels of the graphical component it is of
+     * (`<point name="b" extend="$a"/>`, `$P` written as content), whose own
+     * copies it makes (`madeCopyEdges`). On a cycle, the `_copy` is.
+     * Negative, apart from the other nodes.
+     */
+    const MADE_COPY = 5 * RESPONSES;
+    function madeCopyNode(idx: number) {
+        return -MADE_COPY - idx;
     }
 
     /**
@@ -1311,7 +1452,7 @@ export function breakReferenceCycles({
      * index names, which is made from it. Every one, not the first: in
      * branches (a case and the `<else>` each naming `m`) which one the item
      * holds is decided when the document runs, and a cycle through any
-     * branch is reported, whichever branch is written first (NAME-7).
+     * branch is reported, whichever branch is written first (NAMES-1.7).
      */
     function namedIn(root: SerializedComponent, name: string) {
         const lower = name.toLowerCase();
@@ -1357,7 +1498,7 @@ export function breakReferenceCycles({
     /**
      * How many entries the child `child` of a list of values (a
      * `<mathList>`, a `<numberList>`, …) gives, as far as the DoenetML says
-     * (D79 item 1):
+     * (NAMES-1.7):
      * - `"one"`, whatever its value: a component that is neither a list
      *   nor a composite (a `<math>`, a `<number>`, a `<text>`, a
      *   `<boolean>`, an input), written as a tag or as a reference to one,
@@ -1370,7 +1511,7 @@ export function breakReferenceCycles({
      * An index into a list is one entry of it whether or not it is written
      * as a number (`$o[$i]`), and a reference to a property is counted by
      * the type of one value the property holds, which the load decides
-     * (TYPE-3, D45, `propertyTypeReader`): `$P.x` is one entry, and
+     * (TYPES-2.3, TYPES-1.1, `propertyTypeReader`): `$P.x` is one entry, and
      * `$P.xs`, which holds several, is `"any"`.
      */
     function entryCountOf(child: SerializedComponent) {
@@ -1417,7 +1558,7 @@ export function breakReferenceCycles({
 
     /**
      * How many entries `child`, a child of a list of values, gives when the
-     * DoenetML decides it, whatever the values (DIAG-7, D79 item 1), with
+     * DoenetML decides it, whatever the values (DIAGNOSTICS-1.1, NAMES-1.7), with
      * the components that decide where the entries after it are
      * (`placement`: the index of a reference written with one not given as
      * a number, `$o[$l[2]]`, which the list reads to find the entries after
@@ -1438,7 +1579,7 @@ export function breakReferenceCycles({
      *
      * The run time reads such a child's count from how it is written, never
      * from a value, so an entry after it is placed exactly
-     * (`AuthoredValueList`'s `entryStructure`, D79). `visiting` keeps a list
+     * (`AuthoredValueList`'s `entryStructure`, NAMES-1.7). `visiting` keeps a list
      * that holds or repeats over itself from being counted (`undefined`).
      */
     function knownEntryCount(
@@ -1745,7 +1886,7 @@ export function breakReferenceCycles({
      * The edges from an index written as a number into the `<mathList>`,
      * `<numberList>`, `<textList>` or `<booleanList>` `list`, of its entry
      * `entry` (from 1), when the list's children are what is written in it
-     * (D79): to the child that gives that entry, and to what decides where it
+     * (NAMES-1.7): to the child that gives that entry, and to what decides where it
      * is, but not to the other children. So an entry may read another entry
      * of its own list (`<numberList name="l"><number>3</number>
      * <number>$l[1]+1</number></numberList>`). A piece of text is as many
@@ -1764,9 +1905,9 @@ export function breakReferenceCycles({
      * not known (`<sequence length="$n"/>`) is an edge for every entry: it
      * decides where the entries after it are, may hold the entry, and the
      * list's size, which every entry is read through, reads it. After it, a
-     * child is the entry only for some counts, so is no edge (D75.3, DIAG-7:
+     * child is the entry only for some counts, so is no edge (DIAGNOSTICS-2.7, DIAGNOSTICS-1.1:
      * a false `e0005` is worse than a missed one). Such a cycle, when the
-     * document loads, is found by the load's backstop (D57); a `<textList>`
+     * document loads, is found by the load's backstop (DIAGNOSTICS-2.5); a `<textList>`
      * that reads every child when it runs (Doenet/DoenetML#2699 item 7) is
      * found there too.
      *
@@ -1884,14 +2025,14 @@ export function breakReferenceCycles({
      * Whether `copy`, a whole reference to the component `target`, makes a
      * copy of it, label and all, rather than reading its value. A tag
      * written with `extend` or `copy` (`<point name="b" extend="$a"/>`) is
-     * not such a reference, wherever it is written (what holds it holds
-     * the label instead, `heldNode`). A `$` reference does when
+     * not such a reference, wherever it is written (it copies the label
+     * itself, `madeCopyOf`). A `$` reference does when
      * it is written as content (`writtenAsContent`: in a `<p>`, an `<em>`),
      * and wherever else the value-reference pass leaves it a copy, but not
      * where a value is read (a `<label>`, a `<text>`, an `<m>`, a `<math>`,
      * through a `<group>`: `getSelfReferentialFallbackPropName`) of a
      * graphical component with a math or text value, which is read as that
-     * value (`valueInPlaceOfCopy` in `Copy.js`, VAL-10), and not inside what
+     * value (`valueInPlaceOfCopy` in `Copy.js`, VALUES-2.2), and not inside what
      * it names: `<label>$P</label>` in the label of `P` reads P's value
      * (#1384).
      */
@@ -1904,21 +2045,15 @@ export function breakReferenceCycles({
             // holds its label as the component does, wherever it is
             // written: in a `<p>`, a `<cell>` or a `<stack>` too, where
             // `$b` in a `<when>` in what its label holds reads its value,
-            // not its label (Doenet/DoenetML#2654, review). What holds it
-            // as content holds that label (`heldNode`).
+            // not its label (Doenet/DoenetML#2654, review). It copies that
+            // label as it is made (`madeCopyOf`).
             return false;
         }
         if (writtenAsContent(copy)) {
             return true;
         }
-        for (
-            let ancestor = parentOf.get(copy.componentIdx);
-            ancestor;
-            ancestor = parentOf.get(ancestor.componentIdx)
-        ) {
-            if (ancestor === target) {
-                return false;
-            }
+        if (writtenIn(copy, target)) {
+            return false;
         }
         const parent = parentOf.get(copy.componentIdx);
         const targetType = typeOf(target);
@@ -1988,6 +2123,25 @@ export function breakReferenceCycles({
     }
 
     /**
+     * Whether `component` is written in `target`.
+     */
+    function writtenIn(
+        component: SerializedComponent,
+        target: SerializedComponent,
+    ) {
+        for (
+            let ancestor = parentOf.get(component.componentIdx);
+            ancestor;
+            ancestor = parentOf.get(ancestor.componentIdx)
+        ) {
+            if (ancestor === target) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The edges to the labels `target` has: its own, and, if it is a
      * reference, those of what it is of, which a copy of it holds too.
      */
@@ -2015,55 +2169,798 @@ export function breakReferenceCycles({
     }
 
     /**
-     * The edges from the tag `held`, written with `extend` or `copy` as
-     * content (`heldNode`), as what holds it copies it: to the labels of the
-     * graphical component it is of, which it holds as that component does
-     * (`<p name="q"><point name="b" extend="$a"/></p>` with `$q` in a's
-     * label holds itself). Not from the tag itself, which a reference to it
-     * as a value (`$b` in a `<when>` in what a's label holds) reads without
-     * its label (Doenet/DoenetML#2654, review).
-     */
-    function heldEdges(held: SerializedComponent): number[] {
-        if (typeof held.doenetAttributes?.typeChangeAtLoad === "object") {
-            // an error already, which holds nothing
-            return [];
-        }
-        const reference = referenceOf(held);
-        if (
-            !reference ||
-            reference.unresolvedPath?.length ||
-            branchReads.has(held) ||
-            indexThroughCopy(reference)
-        ) {
-            return [];
-        }
-        const target = targetOf(held);
-        const targetType = target ? typeOf(target) : undefined;
-        if (
-            !target ||
-            target === held ||
-            targetType === undefined ||
-            !inherits(targetType, "_graphical")
-        ) {
-            return [];
-        }
-        return labelEdges(target);
-    }
-
-    /**
      * Whether `copy` is written in what holds it as content, in a `<p>`, a
      * `<span>` or an `<em>`, where a reference to a component is a copy of
      * it, label and all, not its value, as in a `<text>`, a `<math>` or a
      * `<label>`.
      */
     function writtenAsContent(copy: SerializedComponent) {
-        const parent = parentOf.get(copy.componentIdx);
-        const parentType = parent ? typeOf(parent) : undefined;
+        const holderType = contentHolderTypeOf(copy);
+        return holderType !== undefined && holdsAsContent(holderType);
+    }
+
+    /**
+     * Whether a tag of type `componentType` holds what is written in it as
+     * content, which a copy of it copies, a graphical component label and
+     * all: a `<p>`, a `<span>`, an `<em>`, a `<graph>`, ….
+     */
+    function holdsAsContent(componentType: string) {
+        return [...CONTENT_FROM_CHILDREN, "_inlineRenderInlineChildren"].some(
+            (base) => inherits(componentType, base),
+        );
+    }
+
+    /**
+     * Whether `componentType` passes what is written in it to what holds
+     * it: a composite (a `<group>`, a `<conditionalContent>`, a `<select>`,
+     * a `<repeat>`), or a case or option of one. Not a `<setup>`, which
+     * makes nothing.
+     */
+    function passesItsContent(componentType: string) {
         return (
-            parentType !== undefined &&
-            [...CONTENT_FROM_CHILDREN, "_inlineRenderInlineChildren"].some(
-                (base) => inherits(parentType, base),
+            componentType !== "setup" &&
+            (isComposite(componentType) ||
+                ["case", "else", "option"].includes(componentType))
+        );
+    }
+
+    /**
+     * The type of what holds `component` as what it shows, past the
+     * composites (and their cases and options) it is written in, which pass
+     * it on (`passesItsContent`): `<p>` for `b` in `<p><group><point
+     * name="b" extend="$a"/></group></p>` (Doenet/DoenetML#2669 item 4).
+     */
+    function contentHolderTypeOf(component: SerializedComponent) {
+        for (
+            let holder = parentOf.get(component.componentIdx);
+            holder;
+            holder = parentOf.get(holder.componentIdx)
+        ) {
+            const holderType = typeOf(holder);
+            if (holderType === undefined || !passesItsContent(holderType)) {
+                return holderType;
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * What the `_copy` `copy` copies as it is made (`madeCopyNode`):
+     * `holder`, a tag what is written in which it copies, for a whole
+     * reference to, or an `extend` or `copy` of, a tag holding what is
+     * written in it as content (`$q` of a `<p name="q">`, which the copy is
+     * made of, wherever it is written: in a `<text>` in a label too) or a
+     * composite (`$g` of a `<group>`, a `<repeat>`), and for a `copy` or
+     * `copyWithState` of any other tag, which pastes what is written in it
+     * (`<text copy="$t"/>`); `labels`, a graphical component, for a tag
+     * written with `extend` of one, or a whole reference to one that copies
+     * its label (`copiesTargetsLabel`), whose labels it copies. A whole
+     * reference to a name the branches of a `<conditionalContent>` or a
+     * `<select>` declare (`branchReads`) copies what it names in each, as
+     * any may be shown. None, for a reference that makes no such copy.
+     */
+    function madeCopyOf(copy: SerializedComponent): MadeCopy[] {
+        if (copy.componentType === "collect") {
+            let collected = collectedCopiesOf.get(copy);
+            if (collected === undefined) {
+                collected = collectedCopies(copy);
+                collectedCopiesOf.set(copy, collected);
+            }
+            return collected;
+        }
+        if (
+            copy.componentType !== "_copy" ||
+            typeof copy.doenetAttributes?.typeChangeAtLoad === "object"
+        ) {
+            return [];
+        }
+        const branchRead = branchReads.get(copy);
+        if (branchRead) {
+            if (branchRead.rest.length > 0) {
+                return [];
+            }
+            return branchRead.named.flatMap((idx) => {
+                const named = nodeFor(idx);
+                const made = named ? madeCopyOfTarget(copy, named) : undefined;
+                return made ? [made] : [];
+            });
+        }
+        const reference = referenceOf(copy);
+        if (!reference || indexThroughCopy(reference)) {
+            return [];
+        }
+        const target = targetOf(copy);
+        if (!target) {
+            return [];
+        }
+        if (reference.unresolvedPath?.length) {
+            return itemsCopied(copy, target, reference.unresolvedPath).flatMap(
+                (item) => {
+                    const made = madeCopyOfTarget(copy, item);
+                    return made ? [made] : [];
+                },
+            );
+        }
+        if (makesNothing(copy, target)) {
+            return [];
+        }
+        if (readsItsItems(copy, target) && itemCopyEdges(copy, target)) {
+            return [{ kind: "items", target, copy }];
+        }
+        const made = madeCopyOfTarget(copy, target);
+        return made ? [made] : [];
+    }
+
+    /**
+     * Whether the `_copy` `copy` of `target` is in error as written, so
+     * makes nothing: of a `<sort>` or `<shuffle>` whose items are not of
+     * one type (`doenetAttributes.reorderErrorAtLoad`, `doenet-e0076`,
+     * `doenet-e0080`, which shows the error in place of its items), or an
+     * `extend` of a `<module>`, or of an extend of one, setting one of its
+     * module attributes
+     * (`doenet-e0060`, `extendChangesContentErrors` in `Copy.js`).
+     */
+    function makesNothing(
+        copy: SerializedComponent,
+        target: SerializedComponent,
+    ) {
+        if (inError(target)) {
+            return true;
+        }
+        // an extend of an extend of a `<module>` is a module made from the
+        // same children (`extendChangesContentErrors` reads the
+        // replacement's), so follow the chain to it
+        const seen = new Set<SerializedComponent>();
+        while (target.componentType === "_copy" && !seen.has(target)) {
+            seen.add(target);
+            const reference = referenceOf(target);
+            const next = targetOf(target);
+            if (!next || !reference || reference.unresolvedPath?.length) {
+                return false;
+            }
+            target = next;
+        }
+        const targetType = typeOf(target);
+        if (
+            target.componentType === "_copy" ||
+            targetType === undefined ||
+            !inherits(targetType, "module") ||
+            !copy.extending ||
+            !("ExtendAttribute" in copy.extending)
+        ) {
+            return false;
+        }
+        const { writtenFor } = moduleAttributesWritten({
+            written: Object.keys(copy.attributes ?? {}),
+            declared: declaredModuleAttributeNames(target.children ?? []),
+        });
+        return writtenFor.size > 0;
+    }
+
+    /**
+     * Whether `component` is a `<sort>` or `<shuffle>` in error as written
+     * (`reorderedItemsAtLoad.ts`), which makes nothing of what is written in
+     * it.
+     */
+    function inError(component: SerializedComponent) {
+        return component.doenetAttributes?.reorderErrorAtLoad !== undefined;
+    }
+
+    /**
+     * The type of the entries of each `<sort>` and `<shuffle>` made a list
+     * of values (`decideListForms`), by `componentIdx`, decided once.
+     */
+    let listFormTypes: Map<number, string | null> | undefined;
+    function isReorderedList(component: SerializedComponent) {
+        if (!["sort", "shuffle"].includes(component.componentType)) {
+            return false;
+        }
+        listFormTypes ??= decideListForms({
+            serializedComponents,
+            componentInfoObjects,
+        }).decided;
+        return Boolean(listFormTypes.get(component.componentIdx));
+    }
+
+    /**
+     * Whether the `_copy` `copy` of `target` copies what `target` makes
+     * item by item, each judged where `copy` is written (`copiesOfItems`): a
+     * whole `$` reference to a `<sort>`, a `<shuffle>` or a `<collect>` that
+     * is a composite, or to an `extend` or `copy` of one. Its items are
+     * components the composite made itself (`Sort.js`, `Collect.js`), and
+     * where a value is read (a `<label>`, a `<text>`) a graphical one is
+     * read as its value, label and all left out (`valueInPlaceOfCopy` in
+     * `Copy.js`, VALUES-1.1): `$s` in the label of `a`, of `<sort name="s"
+     * sortByProp="x"><point extend="$a"/></sort>`, shows the points'
+     * coordinates, and is no cycle when the document runs (review 6). Not a
+     * `<group>`, a `<select>`, a `<repeat>` or a `<module>`, whose copy, in
+     * the same place, is a cycle when the document runs.
+     */
+    function readsItsItems(
+        copy: SerializedComponent,
+        target: SerializedComponent,
+    ) {
+        if (
+            !copy.extending ||
+            !("Ref" in copy.extending) ||
+            writtenType(copy) !== undefined ||
+            writtenAsContent(copy)
+        ) {
+            return false;
+        }
+        const targetType = typeOf(target);
+        return (
+            targetType !== undefined &&
+            ["sort", "shuffle", "collect"].includes(targetType) &&
+            !isReorderedList(target) &&
+            !collectIsListFormAsWritten(target, componentInfoObjects)
+        );
+    }
+
+    /**
+     * Whether a graphical component of type `itemType` that `copy` copies
+     * is read as its value where `copy` is written (a `<label>`, a `<text>`,
+     * an `<m>`, through a `<group>`), not copied, label and all
+     * (`valueInPlaceOfCopy` in `Copy.js`, VALUES-1.1).
+     */
+    function readsAsValue(copy: SerializedComponent, itemType: string) {
+        if (!inherits(itemType, "_graphical")) {
+            return false;
+        }
+        const ancestors: { componentClass: any }[] = [];
+        for (
+            let ancestor = parentOf.get(copy.componentIdx);
+            ancestor;
+            ancestor = parentOf.get(ancestor.componentIdx)
+        ) {
+            const ancestorClass =
+                componentInfoObjects.allComponentClasses[
+                    ancestor.componentType
+                ];
+            if (!ancestorClass) {
+                break;
+            }
+            ancestors.push({ componentClass: ancestorClass });
+        }
+        return (
+            getSelfReferentialFallbackPropName({
+                componentAncestors: ancestors,
+                componentInfoObjects,
+                replacementSourceComponentType: itemType,
+            }) !== undefined
+        );
+    }
+
+    /**
+     * The type of the item `item` is: its tag, or, for a reference, the tag
+     * it is written as or, if none, that of what it names.
+     */
+    function itemTypeOf(item: SerializedComponent) {
+        const type = typeOf(item);
+        if (type !== undefined || item.componentType !== "_copy") {
+            return type;
+        }
+        if (referenceOf(item)?.unresolvedPath?.length) {
+            return undefined;
+        }
+        const target = targetOf(item);
+        return target ? typeOf(target) : undefined;
+    }
+
+    /**
+     * The edges from the copy `copy` makes of the items of `target`
+     * (`copiesOfItems`), when it reads one of them as its value, or `null`
+     * when it reads none so, and copies `target` as any copy of it does
+     * (`madeCopyOfTarget`). Decided once for each `copy`: while it is
+     * being decided, `null`.
+     */
+    const itemCopyEdgesOf = new Map<SerializedComponent, number[] | null>();
+    function itemCopyEdges(
+        copy: SerializedComponent,
+        target: SerializedComponent,
+    ): number[] | null {
+        const known = itemCopyEdgesOf.get(copy);
+        if (known !== undefined) {
+            return known;
+        }
+        itemCopyEdgesOf.set(copy, null);
+        const readAsValue = { some: false };
+        const edges = copiesOfItems(copy, target, new Set(), readAsValue);
+        const result = readAsValue.some ? edges : null;
+        itemCopyEdgesOf.set(copy, result);
+        return result;
+    }
+
+    /**
+     * The edges from the copy `copy` makes of the items of `target`, a
+     * `<sort>`, a `<shuffle>` or a `<collect>` (`readsItsItems`): each item
+     * is copied as it is (`copiesMadeIn`), but a graphical one where `copy`
+     * reads it as its value (`readsAsValue`), which copies nothing. Items
+     * are what is written in a `<sort>` or `<shuffle>`, through the
+     * composites written there (a `<group>`, `$r[1]` of a `<repeat>`) to
+     * what they hold, and what a `<collect>` collects (`collectedCopies`);
+     * through an `extend` or `copy` of one, those of what it is of.
+     */
+    function copiesOfItems(
+        copy: SerializedComponent,
+        target: SerializedComponent,
+        seen: Set<SerializedComponent>,
+        readAsValue: { some: boolean },
+    ): number[] {
+        if (seen.has(target)) {
+            return [];
+        }
+        seen.add(target);
+        if (target.componentType === "_copy") {
+            return [
+                ...madeCopyOf(target).flatMap((made) =>
+                    made.kind === "holder"
+                        ? copiesOfItems(copy, made.target, seen, readAsValue)
+                        : madeCopyEdgesOf(made),
+                ),
+                ...itemEdges(copy, target.children, seen, readAsValue),
+            ];
+        }
+        if (target.componentType === "collect") {
+            const collected = collectedCopies(target);
+            const copied = collected.filter((made) => {
+                const itemType =
+                    made.kind === "labels"
+                        ? typeOf(made.target)
+                        : made.target.componentType === "_copy"
+                          ? itemTypeOf(made.target)
+                          : undefined;
+                return itemType === undefined || !readsAsValue(copy, itemType);
+            });
+            if (copied.length === collected.length) {
+                // the copy the collect makes, through which a cycle reports
+                // it too
+                return collected.length > 0
+                    ? [madeCopyNode(target.componentIdx)]
+                    : [];
+            }
+            readAsValue.some = true;
+            return copied.flatMap(madeCopyEdgesOf);
+        }
+        return itemEdges(copy, target.children, seen, readAsValue);
+    }
+
+    /** The edges of `copiesOfItems` from the items in `children`. */
+    function itemEdges(
+        copy: SerializedComponent,
+        children: SerializedComponent["children"] | undefined,
+        seen: Set<SerializedComponent>,
+        readAsValue: { some: boolean },
+    ): number[] {
+        const edges: number[] = [];
+        for (const child of children ?? []) {
+            if (
+                typeof child !== "object" ||
+                child === null ||
+                child.componentType === "setup"
+            ) {
+                continue;
+            }
+            const itemType = itemTypeOf(child);
+            if (itemType !== undefined && readsAsValue(copy, itemType)) {
+                readAsValue.some = true;
+                continue;
+            }
+            if (
+                child.componentType !== "_copy" &&
+                itemType !== undefined &&
+                passesItsContent(itemType)
+            ) {
+                edges.push(
+                    ...itemEdges(copy, child.children, seen, readAsValue),
+                );
+                continue;
+            }
+            const made =
+                child.componentType === "_copy" ? madeCopyOf(child) : [];
+            if (
+                made.length > 0 &&
+                made.every(
+                    (one) =>
+                        one.kind === "holder" &&
+                        !holdsAsContent(typeOf(one.target) ?? ""),
+                )
+            ) {
+                // a copy of a composite (`$r[1]`, `$g`), whose items are
+                // those of what it copies
+                for (const one of made) {
+                    edges.push(
+                        ...copiesOfItems(copy, one.target, seen, readAsValue),
+                    );
+                }
+                edges.push(...copiesMadeIn(child.children));
+                continue;
+            }
+            edges.push(...copiesMadeIn([child]));
+        }
+        return edges;
+    }
+
+    /**
+     * What a reference with the path `path` after the composite `target`
+     * copies (`madeCopyOf`): for an index into what a `<repeat>` or a
+     * `<collect>` makes (`$r[1]`, `$r[$n]`, `$c[1]`), the composite, as any
+     * item may be the one named and each is a copy of what is written in
+     * it; with a name after it (`$r[1].w`), what the name names in what is
+     * written in it. None for any other path (`$q.text`, an index into a
+     * `<select>`, which names one of what its option holds, or into a list
+     * of values).
+     */
+    function itemsCopied(
+        copy: SerializedComponent,
+        target: SerializedComponent,
+        path: any[],
+    ): SerializedComponent[] {
+        // through what it is a copy of (`<repeat name="r2" extend="$r"/>`),
+        // whose items it copies
+        const seen = new Set<SerializedComponent>();
+        while (
+            target.componentType === "_copy" &&
+            !seen.has(target) &&
+            !referenceOf(target)?.unresolvedPath?.length
+        ) {
+            seen.add(target);
+            const source = targetOf(target);
+            if (!source) {
+                break;
+            }
+            target = source;
+        }
+        const targetType = typeOf(target);
+        if (
+            target.componentType === "_copy" ||
+            targetType === undefined ||
+            !(
+                ["repeat", "repeatForSequence"].includes(targetType) ||
+                (targetType === "collect" &&
+                    !collectIsListFormAsWritten(target, componentInfoObjects))
             )
+        ) {
+            return [];
+        }
+        let numIndices = 0;
+        while (
+            numIndices < path.length &&
+            path[numIndices].name === "" &&
+            path[numIndices].index?.length > 0
+        ) {
+            numIndices++;
+        }
+        if (numIndices === 0) {
+            return [];
+        }
+        if (numIndices === path.length) {
+            return [target];
+        }
+        const namePart = path[numIndices];
+        if (
+            numIndices + 1 !== path.length ||
+            typeof namePart?.name !== "string" ||
+            namePart.index?.length > 0 ||
+            targetType === "collect"
+        ) {
+            return [];
+        }
+        return namedIn(target, namePart.name).filter(
+            (named) => !writtenIn(copy, named),
+        );
+    }
+
+    /**
+     * What a `<collect>` copies as it is made (`madeCopyOf`): each component
+     * it collects (`collectedBy`), copied as a tag written with `extend` of
+     * it is (`madeCopyOfTarget`): a `<p>` with what is written in it, a
+     * graphical component with its labels; and each reference or tag
+     * written with `extend` or `copy` it collects, with the copy it makes.
+     * So with `$c` in the label of a point in `<p name="q">` and `<p>$q</p>`
+     * in what `c` collects from, each copy of `q` makes another (the run
+     * time overflowed its stack, review 4). A `<collect>` made a list of
+     * values reads no label of a point it collects (`$c` in the label of a
+     * point `c` collects is no cycle), but an extend of a point it collects
+     * is made with that point's label there (the run time threw), so only
+     * those count; a `copy` collected there is no cycle at run time.
+     */
+    const collectedCopiesOf = new Map<SerializedComponent, MadeCopy[]>();
+    function collectedCopies(collect: SerializedComponent): MadeCopy[] {
+        const listForm = collectIsListFormAsWritten(
+            collect,
+            componentInfoObjects,
+        );
+        const made: MadeCopy[] = [];
+        for (const { component: found, copied } of collectedBy(collect)) {
+            if (found.componentType === "_copy") {
+                // the copy it makes is collected
+                const pastes =
+                    found.extending !== undefined &&
+                    ("CopyAttribute" in found.extending ||
+                        "CopyWithStateAttribute" in found.extending);
+                if (!(listForm && pastes) && madeCopyOf(found).length > 0) {
+                    made.push({ kind: "holder", target: found });
+                }
+                continue;
+            }
+            // a list of values made of what is written there reads no
+            // label in it (`$c` in the label of a point `c` collects), but
+            // one collected in a copy of a tag holding it is made as an
+            // extend of it is, label and all (the run time threw)
+            const one =
+                listForm && !copied
+                    ? undefined
+                    : madeCopyOfTarget(collect, found);
+            if (one) {
+                made.push(one);
+            }
+        }
+        return made;
+    }
+
+    /**
+     * What the `<collect>` `collect` collects, as written: each component
+     * of the type it collects in what its `from` names, not in a `<setup>`
+     * and not in one already of that type, and each reference or tag
+     * written with `extend` or `copy` of that type, whose copy is
+     * collected. Through the copies made there of what is written
+     * elsewhere (`$g` of a `<group>`, `<section extend="$w"/>`, `$r[1]`,
+     * as `from` too) and what a `<collect>` there collects, as it collects
+     * from what they make. None for a `<collect>` whose `componentType` is
+     * not written as a tag name, or with an `extend`.
+     */
+    const collectedByOf = new Map<
+        SerializedComponent,
+        { component: SerializedComponent; copied: boolean }[]
+    >();
+    function collectedBy(
+        collect: SerializedComponent,
+    ): { component: SerializedComponent; copied: boolean }[] {
+        const known = collectedByOf.get(collect);
+        if (known !== undefined) {
+            return known;
+        }
+        // a ring of collects collecting from each other: what is found
+        // there is found from the first
+        collectedByOf.set(collect, []);
+        // each with whether it is collected in a copy of a tag holding it
+        // as content (`$g` of a `<graph>`), but for a `copy`, which pastes
+        const found: { component: SerializedComponent; copied: boolean }[] = [];
+        const typeAttribute = collect.extending
+            ? undefined
+            : serializedAttributeComponent(collect.attributes?.componentType);
+        const collected =
+            typeAttribute &&
+            typeAttribute.children.every((child) => typeof child === "string")
+                ? (typeAttribute.children as string[]).join("").trim()
+                : undefined;
+        if (
+            collected === undefined ||
+            !componentInfoObjects.allComponentClasses[collected]
+        ) {
+            return found;
+        }
+        const visited = new Set<SerializedComponent>();
+        const isCollected = (component: SerializedComponent) => {
+            const target =
+                component.componentType === "_copy"
+                    ? targetOf(component)
+                    : undefined;
+            const type =
+                typeOf(component) ?? (target ? typeOf(target) : undefined);
+            return type !== undefined && inherits(type, collected);
+        };
+        // what is written in `container`, and in what it is a copy of
+        function visitContent(container: SerializedComponent, copied: boolean) {
+            if (visited.has(container) || inError(container)) {
+                // a `<sort>` or `<shuffle>` in error makes nothing
+                return;
+            }
+            visited.add(container);
+            if (container.componentType === "collect") {
+                // it shows what it collects, which is collected in turn
+                for (const item of collectedBy(container)) {
+                    if (isCollected(item.component)) {
+                        found.push({
+                            component: item.component,
+                            copied: copied || item.copied,
+                        });
+                    } else {
+                        visitContent(item.component, copied || item.copied);
+                    }
+                }
+                return;
+            }
+            for (const child of container.children ?? []) {
+                if (typeof child === "object" && child !== null) {
+                    visit(child, copied);
+                }
+            }
+            if (container.componentType === "_copy") {
+                const pastes =
+                    container.extending !== undefined &&
+                    ("CopyAttribute" in container.extending ||
+                        "CopyWithStateAttribute" in container.extending);
+                for (const made of madeCopyOf(container)) {
+                    if (made.kind === "holder") {
+                        const madeType = typeOf(made.target);
+                        visitContent(
+                            made.target,
+                            copied ||
+                                (!pastes &&
+                                    madeType !== undefined &&
+                                    holdsAsContent(madeType)),
+                        );
+                    }
+                }
+            }
+        }
+        function visit(component: SerializedComponent, copied: boolean) {
+            if (component.componentType === "setup") {
+                return;
+            }
+            if (isCollected(component)) {
+                found.push({ component, copied });
+                return;
+            }
+            visitContent(component, copied);
+        }
+        // one reference: with more, it collects nothing (`doenet-w0072`)
+        const fromReads = componentsOfAttribute(collect.attributes?.from);
+        for (const read of fromReads.length === 1 ? fromReads : []) {
+            if (read.componentType !== "_copy") {
+                continue;
+            }
+            // what the reference names, or, for one into what a composite
+            // makes (`$r[1]`), what that is made from
+            const reference = referenceOf(read);
+            const target = targetOf(read);
+            if (!reference || !target || indexThroughCopy(reference)) {
+                continue;
+            }
+            const path = reference.unresolvedPath ?? [];
+            let sources = [target];
+            if (path.length > 0) {
+                sources = itemsCopied(read, target, path);
+                const targetType = typeOf(target);
+                if (
+                    sources.length === 0 &&
+                    path.length === 1 &&
+                    !(path[0].index?.length > 0) &&
+                    typeof path[0].name === "string" &&
+                    targetType !== undefined &&
+                    ["conditionalContent", "select"].some((base) =>
+                        inherits(targetType, base),
+                    )
+                ) {
+                    // a name its branches declare (`$w` of a `<section
+                    // name="w">` in a case), in each branch
+                    sources = namedIn(target, path[0].name);
+                }
+            }
+            for (const source of sources) {
+                visitContent(source, false);
+            }
+        }
+        collectedByOf.set(collect, found);
+        return found;
+    }
+
+    /** What `madeCopyOf` gives for `copy`, of `target`. */
+    function madeCopyOfTarget(
+        copy: SerializedComponent,
+        target: SerializedComponent,
+    ): MadeCopy | undefined {
+        const targetType = typeOf(target);
+        if (
+            target === copy ||
+            targetType === undefined ||
+            inError(target) ||
+            isReorderedList(target)
+        ) {
+            // a `<sort>` or `<shuffle>` made a list of values holds values,
+            // which a reference to it reads, as of any list (review 6)
+            return undefined;
+        }
+        const pastes =
+            copy.extending !== undefined &&
+            ("CopyAttribute" in copy.extending ||
+                "CopyWithStateAttribute" in copy.extending);
+        if (
+            holdsAsContent(targetType) ||
+            (targetType !== "setup" && isComposite(targetType)) ||
+            pastes
+        ) {
+            if (!holdsAsContent(targetType) && writtenIn(copy, target)) {
+                // A copy of a composite or a `copy` of a tag in what it is
+                // of meets itself as it is made, which the run time catches
+                // at once, or where a value is read reads the value instead
+                // (`$g` in the label of a point in `<group name="g">`,
+                // `Copy.js`); the values it reads are checked as for any
+                // reference.
+                return undefined;
+            }
+            return { kind: "holder", target };
+        }
+        if (
+            inherits(targetType, "_graphical") &&
+            (!copy.extending ||
+                !("Ref" in copy.extending) ||
+                copiesTargetsLabel(copy, target))
+        ) {
+            return { kind: "labels", target };
+        }
+        return undefined;
+    }
+
+    /**
+     * The copies made by copying what is written in `children` and in what
+     * they hold (`madeCopyNode`), but in a `<setup>`.
+     */
+    function copiesMadeIn(
+        children: SerializedComponent["children"] | undefined,
+    ): number[] {
+        const edges: number[] = [];
+        const toVisit = [...(children ?? [])];
+        while (toVisit.length > 0) {
+            const child = toVisit.pop();
+            if (
+                typeof child !== "object" ||
+                child === null ||
+                child.componentType === "setup" ||
+                inError(child)
+            ) {
+                continue;
+            }
+            if (madeCopyOf(child).length > 0) {
+                edges.push(madeCopyNode(child.componentIdx));
+            }
+            toVisit.push(...(child.children ?? []));
+        }
+        return edges;
+    }
+
+    /**
+     * The edges from a copy of what is written in `container`
+     * (`copiedNode`): to the copies it makes in turn, of each reference or
+     * tag written in it that makes one (`copiesMadeIn`), as it copies all
+     * that is written in it, and, if `container` is itself a reference
+     * (`<p name="w2" extend="$w"/>`), to the copy that makes. So `<p
+     * name="q"><point name="a"><label>$q</label></point></p>` holds itself
+     * (Doenet/DoenetML#2669 item 5), as it does in a `<graph>` or a
+     * `<caption>`, and with `<text>$q</text>`, `$g` of `<group
+     * name="g">$q</group>` or `<text copy="$t"/>` of `<text
+     * name="t">$q</text>` in that label. To no value: `$q.text` in that
+     * label reads no label, nor does `$t` there.
+     */
+    function copiedEdges(container: SerializedComponent): number[] {
+        const edges = copiesMadeIn(container.children);
+        if (madeCopyOf(container).length > 0) {
+            edges.push(madeCopyNode(container.componentIdx));
+        }
+        return edges;
+    }
+
+    /**
+     * The edges from the copy the `_copy` `copy` makes as it is itself
+     * copied (`madeCopyNode`): to the copy of the tag it holds as content
+     * (`copiedNode`), or to the copies made in the labels it copies.
+     */
+    function madeCopyEdges(copy: SerializedComponent): number[] {
+        return madeCopyOf(copy).flatMap(madeCopyEdgesOf);
+    }
+
+    /** The edges of `madeCopyEdges` from one copy `made` it makes. */
+    function madeCopyEdgesOf(made: MadeCopy): number[] {
+        if (made.kind === "holder") {
+            return [copiedNode(made.target.componentIdx)];
+        }
+        if (made.kind === "items") {
+            return itemCopyEdges(made.copy, made.target) ?? [];
+        }
+        return labelEdges(made.target).flatMap((idx) =>
+            copiesMadeIn(componentsByIdx.get(idx)?.children),
         );
     }
 
@@ -2088,7 +2985,7 @@ export function breakReferenceCycles({
      * one of them can only flip a case, so the number of a section waiting
      * for the composite has no edge to it: the run time settles, reports a
      * loop at the composite, or throws, and the load backstop catches it
-     * (D61 decision 1). A cycle through a count (a `<repeatForSequence>`'s
+     * (DIAGNOSTICS-2.5). A cycle through a count (a `<repeatForSequence>`'s
      * `to`, a `<repeat>`'s `for`, a `<select>`'s `numToSelect`) can run away
      * without throwing, so only this edge stops it.
      */
@@ -2297,7 +3194,7 @@ export function breakReferenceCycles({
         if (numIndices === path.length) {
             if (VALUE_LISTS.some((base) => inherits(targetType, base))) {
                 // An index written as a number reads its entry and what
-                // decides where it is (D79), wherever the index is written:
+                // decides where it is (NAMES-1.7), wherever the index is written:
                 // so `<booleanList name="l">true $l[1]</booleanList>` is
                 // valid, and so is `$l[5]` there, a blank entry, as every
                 // entry is one. Otherwise (`$l[$i]`, or a list
@@ -2335,7 +3232,7 @@ export function breakReferenceCycles({
                     // valid beside `<textList name="t"><text>$x</text>
                     // b</textList>` when `n` is 2. Which entry is decided only
                     // then, so this is no edge; the cycle when `n` is 1 is
-                    // found when it is reached (D57: a missed edge, not a
+                    // found when it is reached (DIAGNOSTICS-2.5: a missed edge, not a
                     // false `e0005`).
                     return [];
                 }
@@ -2587,20 +3484,12 @@ export function breakReferenceCycles({
                 edges.push(
                     ...readEdges(component, target, reference!.unresolvedPath),
                 );
-                const targetType = typeOf(target);
-                if (
-                    !reference!.unresolvedPath?.length &&
-                    targetType !== undefined &&
-                    inherits(targetType, "_graphical") &&
-                    copiesTargetsLabel(component, target)
-                ) {
-                    // A copy of the component, its label too: `$P` in a
-                    // `<p>` in the `<label>` of `P` holds itself, though as
-                    // the value of the label it does not (#1384). An extend
-                    // of a component holds its label too (`<point name="b"
-                    // extend="$a"/>`, `$b` in a `<p>` in a's label).
-                    edges.push(...labelEdges(target));
-                }
+                // A copy of a graphical component, its label too, makes
+                // the copies in that label apart from values
+                // (`madeCopyNode`): `$P` in a `<p>` in the `<label>` of `P`
+                // holds itself, though as the value of the label it does
+                // not (#1384), and what reads the value of the `<p>` reads
+                // no label.
             }
             const written = writtenType(component);
             if (
@@ -2798,13 +3687,24 @@ export function breakReferenceCycles({
 
     const edgesByIdx = new Map<number, number[]>();
     const onCycle = new Set<number>();
+    // what a copy makes as it is copied is reached by no value, so each is
+    // a start of the search (`madeCopyNode`)
+    const madeCopyStarts: number[] = [];
+    for (const [idx, component] of componentsByIdx) {
+        if (madeCopyOf(component).length > 0) {
+            madeCopyStarts.push(madeCopyNode(idx));
+        }
+    }
 
     function edges(idx: number) {
         let result = edgesByIdx.get(idx);
         if (result === undefined) {
-            if (idx <= -HELD) {
-                const held = componentsByIdx.get(-idx - HELD);
-                result = held ? heldEdges(held) : [];
+            if (idx <= -MADE_COPY) {
+                const copy = componentsByIdx.get(-idx - MADE_COPY);
+                result = copy ? madeCopyEdges(copy) : [];
+            } else if (idx <= -COPIED) {
+                const container = componentsByIdx.get(-idx - COPIED);
+                result = container ? copiedEdges(container) : [];
             } else if (idx <= -COUNT) {
                 const composite = componentsByIdx.get(-idx - COUNT);
                 result = composite ? countEdges(composite) : [];
@@ -2848,7 +3748,7 @@ export function breakReferenceCycles({
             return out;
         }
 
-        for (const start of componentsByIdx.keys()) {
+        for (const start of [...componentsByIdx.keys(), ...madeCopyStarts]) {
             if (index.has(start)) {
                 continue;
             }
@@ -2918,24 +3818,32 @@ export function breakReferenceCycles({
     if (inputStartEdges.size > 0) {
         findCycles(listIndexEdges);
     }
-    // a tag written with `extend` or `copy` is on a cycle through what it
-    // holds as what holds it copies it (`heldNode`)
+    // the reference or tag making a copy is on a cycle through the copies
+    // it makes (`madeCopyNode`); a `<collect>` making one is reported too,
+    // though it is no `_copy`, as a cycle of collects has no other
+    const collectsOnCycle = new Set<number>();
     for (const idx of [...onCycle]) {
-        if (idx <= -HELD) {
-            onCycle.add(-idx - HELD);
+        if (idx <= -MADE_COPY) {
+            onCycle.add(-idx - MADE_COPY);
+            if (
+                componentsByIdx.get(-idx - MADE_COPY)?.componentType ===
+                "collect"
+            ) {
+                collectsOnCycle.add(-idx - MADE_COPY);
+            }
         }
     }
 
-    // What a load that stopped on a circular dependency blamed (D57). First,
+    // What a load that stopped on a circular dependency blamed (DIAGNOSTICS-2.5). First,
     // a reference to the number of a section on the cycle, itself on the
     // cycle or written in an attribute of a node on it, the first in
-    // document order (D57's rule 1): one written in an attribute
+    // document order (DIAGNOSTICS-2.5's rule 1): one written in an attribute
     // (`hide="$s.sectionNumber=1"`) is compiled into an expression after this
     // check, so the run time's cycle names the component it is in, not it.
     // Else the node blamed, or, if it is no
     // reference, the first reference written in it, to it or to another node
     // on the cycle, which is where the author wrote the cycle (`$P.x` in
-    // `<point name="P">($P.x+1, 2)</point>`, DIAG-4). The first written in
+    // `<point name="P">($P.x+1, 2)</point>`, DIAGNOSTICS-2.4). The first written in
     // the most other nodes on the cycle is chosen: with that point in a
     // `<repeatForSequence>` blamed, after a `<p>$P.y</p>`, `$P.y` is to the
     // point but not on the cycle, and making it the error would leave the
@@ -2991,6 +3899,7 @@ export function breakReferenceCycles({
     for (const [idx, component] of componentsByIdx) {
         if (
             !forcedCycleMembers.has(idx) &&
+            !collectsOnCycle.has(idx) &&
             (!onCycle.has(idx) || component.componentType !== "_copy")
         ) {
             continue;
@@ -3002,7 +3911,7 @@ export function breakReferenceCycles({
             branchNamed !== undefined
                 ? nodeFor(branchNamed)
                 : targetOf(component);
-        // a typed list made from a `<list>` is named as written (DIAG-2)
+        // a typed list made from a `<list>` is named as written (DIAGNOSTICS-2.2)
         const named = target
             ? target.componentType === "_copy"
                 ? typeOf(target)

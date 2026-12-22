@@ -6,11 +6,11 @@ import { codedDiagnostic } from "../utils/diagnostics";
 
 export default class Matrix extends MathComponent {
     static componentType = "matrix";
-    // An object, not a value, though built on `<math>` (D46).
+    // An object, not a value, though built on `<math>` (LISTS-2.5).
     static isValue = false;
 
     /**
-     * A matrix uses one `<math>` child, the last one written (REF-4a), so a
+     * A matrix uses one `<math>` child, the last one written (REFERENCES-1.7), so a
      * `<math>` written on a copy replaces its source's, and one written on
      * an extend is ignored (`addChildrenFromComposite`, #2546).
      */
@@ -20,7 +20,7 @@ export default class Matrix extends MathComponent {
      * Of the children written on a copy or extend (`added`), those a matrix
      * does not use beside those from its source (`fromSource`): a `<math>`
      * is its value only when it has no rows or columns. On a copy, rows or
-     * a `<math>` written replace the source's (D78 decision 2), so this is a
+     * a `<math>` written replace the source's (COPIES-1.10), so this is a
      * `<math>` written on an extend. Rows written beside a `<math>` are the
      * matrix's own, which it warns of itself (`doenet-w0194`), as when
      * written without `copy`. (`addChildrenFromComposite`, #2486)
@@ -45,7 +45,7 @@ export default class Matrix extends MathComponent {
     static rendererType = "math";
 
     // An index selects a row, as a 1×n matrix, and a second index an entry:
-    // `$M[i]` is `$M.matrix[i]` (D27).
+    // `$M[i]` is `$M.matrix[i]` (NAMES-1.3).
     static variableForIndexAsProp = "matrix";
 
     // Include children that can be added due to sugar
@@ -163,7 +163,7 @@ export default class Matrix extends MathComponent {
             /**
              * Rows and columns a composite written in the matrix expands to
              * are the matrix's rows and columns, as if written in its place
-             * (COMP-1, #1873): a `<repeat>` of rows, a `<group>`, a case or
+             * (PLACEMENT-1.1, #1873): a `<repeat>` of rows, a `<group>`, a case or
              * an option holding them. Each is renamed, at any depth through
              * composites and the options and cases of a `<select>` or
              * `<conditionalContent>`. Returns whether any was found.
@@ -305,7 +305,7 @@ export default class Matrix extends MathComponent {
                 }
             } else if (nonBlank.length > 1 && nonBlank.every(isMath)) {
                 // A matrix uses one `<math>` child: of several written, the
-                // last (REF-4a). They are not joined into one expression, as
+                // last (REFERENCES-1.7). They are not joined into one expression, as
                 // the children of a `<math>` are (#2546). The matrix reads
                 // the last (`childIndices: [-1]`).
                 diagnostics.push(
@@ -393,7 +393,7 @@ export default class Matrix extends MathComponent {
                     childGroups: ["columns"],
                     variableNames: ["numComponents"],
                 },
-                // the last `<math>`, the one a matrix uses (REF-4a)
+                // the last `<math>`, the one a matrix uses (REFERENCES-1.7)
                 mathChildren: {
                     dependencyType: "child",
                     childGroups: ["maths"],

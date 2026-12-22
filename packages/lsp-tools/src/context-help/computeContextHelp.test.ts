@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { principle } from "../../test/principle";
 import { AutoCompleter } from "../auto-completer";
 import type { RustResolverAdapter } from "../auto-completer/rust-resolver-adapter";
 import type { DastElement } from "@doenet/parser";
@@ -1278,10 +1279,10 @@ describe("computeContextHelp — docsSlug propagation", () => {
     });
 
     it("emits the override slug for components with explicit docsSlug", async () => {
-        const source = `<answer>$x</answer>`;
+        const source = `<pile></pile>`;
         const help = await helpAt(source, 3);
         if (help.kind === "element") {
-            expect(help.docsSlug).toBe("answer1");
+            expect(help.docsSlug).toBe("cardSort");
         } else {
             expect.fail(`expected element help, got ${help.kind}`);
         }
@@ -1532,25 +1533,29 @@ describe("computeContextHelpForCompletion", () => {
 });
 
 describe("computeContextHelp — repeat-introduced names (valueName/indexName)", () => {
-    it("returns refName help with derivedFrom for a valueName binding", async () => {
-        // `$v` inside the repeat body resolves to the iteration value;
-        // `getReferentAtOffset` misses it (no `name="v"` anywhere), so the
-        // derived-repeat fallback supplies the binding info. Pure AST —
-        // works without any resolver attached.
-        const source = `<repeatForSequence name="rep" from="1" to="3" valueName="v">$v</repeatForSequence>`;
-        const offset = source.indexOf("$v") + 2;
-        const help = await helpAt(source, offset);
-        expect(help).toMatchObject({
-            kind: "refName",
-            refName: "v",
-            targetElementName: "repeatForSequence",
-            derivedFrom: {
-                role: "valueName",
-                ownerElementName: "repeatForSequence",
-                ownerLine: 1,
-            },
-        });
-    });
+    it(
+        "returns refName help with derivedFrom for a valueName binding",
+        { tags: principle("EDITOR-2.3") },
+        async () => {
+            // `$v` inside the repeat body resolves to the iteration value;
+            // `getReferentAtOffset` misses it (no `name="v"` anywhere), so the
+            // derived-repeat fallback supplies the binding info. Pure AST —
+            // works without any resolver attached.
+            const source = `<repeatForSequence name="rep" from="1" to="3" valueName="v">$v</repeatForSequence>`;
+            const offset = source.indexOf("$v") + 2;
+            const help = await helpAt(source, offset);
+            expect(help).toMatchObject({
+                kind: "refName",
+                refName: "v",
+                targetElementName: "repeatForSequence",
+                derivedFrom: {
+                    role: "valueName",
+                    ownerElementName: "repeatForSequence",
+                    ownerLine: 1,
+                },
+            });
+        },
+    );
 
     it("returns refName help with derivedFrom for an indexName binding on <repeat>", async () => {
         const source = `<repeat name="rep" for="1 2 3" indexName="i">$i</repeat>`;

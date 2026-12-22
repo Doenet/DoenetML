@@ -1,0 +1,3 @@
+an input and a value in one item: cells 15 · essential 1 · constant 13 · instrs 1 · components 6
+an item holds blocks: cells 20 · essential 0 · constant 20 · instrs 0 · components 7
+an attribute nothing reads is an error, and the tag is made without it: cells 13 · essential 0 · constant 13 · instrs 0 · components 4

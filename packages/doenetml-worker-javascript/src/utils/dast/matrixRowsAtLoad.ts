@@ -4,7 +4,7 @@
  * column of a table. It is made one here, as the document loads, before
  * anything reads its attributes, so that they are read as the matrix row's
  * (`functionSymbols`, `splitSymbols`, …) and an attribute neither has is
- * `doenet-e0004`, the same inside a matrix as outside one (#1186, D76).
+ * `doenet-e0004`, the same inside a matrix as outside one (#1186, DIAGNOSTICS-2.8).
  * Until then the rename was left to `<matrix>`'s sugar, which comes after the
  * attributes are read, so `<row>` and `<column>` declared the matrix row's
  * attributes too, and a table's `<row functionSymbols>` was silently ignored.

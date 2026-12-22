@@ -27,9 +27,12 @@ export default class triggerSet extends InlineComponent {
         });
     }
     static componentType = "triggerSet";
+    // A button is drawn in its style's color, so with no style it is style
+    // 1, as a graphical object is (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
     // Its children are a set of like things it holds (the actions it triggers), so a
     // `copy` given children adds them after its source's, as a container's
-    // does (D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    // does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
     static holdsItems = true;
 
     static componentDocs = {

@@ -1,6 +1,6 @@
 /**
  * A name or a property after a collection is the collection's own, never
- * each item's (D59, COLL-1, COLL-2; Doenet/DoenetML#2626).
+ * each item's (LISTS-2.3, LISTS-1.3; Doenet/DoenetML#2626).
  *
  * A collection is a list (`<mathList>` … `<vectorList>`), a `<sequence>`, a
  * `<collect>`, a `<sort>` or `<shuffle>`, a `<sortIndices>`, a `<repeat>` or
@@ -18,8 +18,8 @@
  * `numToSelect="$n"` is a collection), so this is decided here, from the
  * DoenetML, before anything runs. A `<conditionalContent>`, and a `<select>`
  * or other chooser that picks one, are not collections for this: each stands
- * for what it shows (COLL-3, COMP-11), and is left as it is. A `<group>`
- * holding one component stands for it (COLL-3), so `$g.x` of `<group
+ * for what it shows (LISTS-2.4, CHOICES-1.5), and is left as it is. A `<group>`
+ * holding one component stands for it (LISTS-2.4), so `$g.x` of `<group
  * name="g">$r</group>` names nothing, as `$r.x` does.
  *
  * A reference written as a tag (`<point extend="$pl.x"/>`) is missing, with
@@ -94,7 +94,7 @@ const NAMES_BELONG_TO_ITEMS = new Set([
 /**
  * What the type checks at load read of the branches of a
  * `<conditionalContent>` or a `<select>` (`typeChangeAtLoad.ts`), so that a
- * name in branches is followed by the one every-branch rule (COMP-11):
+ * name in branches is followed by the one every-branch rule (CHOICES-1.5):
  *
  * - `containerAt`: the container the component at `idx` is (through copies),
  *   for a name after it, or, with `indexed`, after an index into its picks
@@ -124,7 +124,7 @@ export type BranchReader = {
  * A reference decided here to name nothing (`doenet-w0200`), with the
  * collection it follows, so that the warning is dropped if the load finds
  * either in a cycle (`doenet-e0005`, `breakReferenceCycles`): a reference to
- * a component in error reports nothing more (DIAG-5). The warning is
+ * a component in error reports nothing more (DIAGNOSTICS-2.5). The warning is
  * `diagnostic`, or, for a reference written as a tag, the mark on it.
  */
 export type NameAfterCollection = {
@@ -136,7 +136,7 @@ export type NameAfterCollection = {
 /**
  * The warnings of `checkNamesAfterCollectionsAtLoad`, once the cycles at
  * load are found: none for a reference, or a collection it follows, that is
- * in error now (DIAG-5), whose tag form is then left to the run time, which
+ * in error now (DIAGNOSTICS-2.5), whose tag form is then left to the run time, which
  * reports nothing more of a reference into an error.
  */
 export function namesAfterCollectionsDiagnostics(
@@ -189,8 +189,8 @@ export function checkNamesAfterCollectionsAtLoad({
     /**
      * The tag of the list a property of the component at `idx` named
      * `part` is, when it holds several values of one type (`$P.xs`, a list
-     * of maths, `$poly.vertices`, of points; D46 part 1 item 3), so that a
-     * name or property after it is the list's own (COLL-2); `undefined`
+     * of maths, `$poly.vertices`, of points; LISTS-1.8), so that a
+     * name or property after it is the list's own (LISTS-2.3); `undefined`
      * otherwise, a composite's property included.
      */
     function propertyListAt(idx: number, part: any): string | undefined {
@@ -226,8 +226,8 @@ export function checkNamesAfterCollectionsAtLoad({
         any
     >;
 
-    // Matched exactly, as a tag is (NAME-0, D51), and a tag written as a
-    // value (`<collect componentType>`, D62), which was given the tag's
+    // Matched exactly, as a tag is (NAMES-1.1), and a tag written as a
+    // value (`<collect componentType>`, NAMES-1.1), which was given the tag's
     // spelling before the document loads if written in another case.
     function canonicalType(type: string | undefined) {
         return type === undefined
@@ -255,11 +255,11 @@ export function checkNamesAfterCollectionsAtLoad({
 
     /**
      * The tag of the collection the component at `idx` is, as written, or
-     * `undefined` when it is not one (COLL-1). A tag written with `copy` or
+     * `undefined` when it is not one (LISTS-1.3). A tag written with `copy` or
      * `extend` is the tag written, a `<select>` copied without a
      * `numToSelect` of its own picks what the one it copies picks, a bare
      * reference given a name stands for what it names, and a `<group>`
-     * holding one component stands for it (COLL-3).
+     * holding one component stands for it (LISTS-2.4).
      */
     function collectionAt(
         idx: number,
@@ -298,7 +298,7 @@ export function checkNamesAfterCollectionsAtLoad({
             return writtenInside(ref.nodeIdx, name, seen);
         }
         if (node.componentType === "group") {
-            // a `<group>` holding one component stands for it (COLL-3)
+            // a `<group>` holding one component stands for it (LISTS-2.4)
             const content = contentOf(node);
             if (
                 content.length === 1 &&
@@ -374,7 +374,7 @@ export function checkNamesAfterCollectionsAtLoad({
      * `<select>` of several among the children of a `<sort>`, a `<shuffle>`
      * or a list makes once per iteration or pick (`$so.P`, `$pl.P`). Its index alone names it,
      * so the suggestion is `$c[1]`, not `$c[1].A`, which names nothing too
-     * (DIAG-3, #2638 item 3).
+     * (DIAGNOSTICS-2.3, #2638 item 3).
      */
     function isItemItself(
         node: SerializedComponent | undefined,
@@ -505,10 +505,10 @@ export function checkNamesAfterCollectionsAtLoad({
 
     /**
      * Whether `name` is a property of the collection `componentType` itself
-     * (COLL-2): one a collection built as a composite keeps public, with the
+     * (LISTS-2.3): one a collection built as a composite keeps public, with the
      * settings every component has, or a public property of a list. Matched
      * without regard to case, so that one written in another case is left
-     * for the suggestion of its spelling (D51, `nameCase.ts`).
+     * for the suggestion of its spelling (NAMES-1.1, `nameCase.ts`).
      */
     function isOwnProperty(componentType: string, name: string) {
         const lower = name.toLowerCase();
@@ -646,7 +646,7 @@ export function checkNamesAfterCollectionsAtLoad({
 
     /**
      * The name or property `name`, written after a collection, as an item
-     * has it when it is written in another case (D51, #2627 item 14): a
+     * has it when it is written in another case (NAMES-1.1, #2627 item 14): a
      * property of the items' tags (`X` → `x`, `X1` → `xs[1]`), or a name
      * written in the collection. `undefined` when there is none.
      */
@@ -736,7 +736,7 @@ export function checkNamesAfterCollectionsAtLoad({
 
     /**
      * The collection the branches of `container` each stand for, through the
-     * one component each holds (COLL-3), at any depth of containers held so
+     * one component each holds (LISTS-2.4), at any depth of containers held so
      * (`$cc.x` of a case holding a `<pointList>`, or holding a
      * `<conditionalContent>` whose cases each hold one), with the number of
      * containers passed through (`levels`). `undefined` when they don't all
@@ -763,7 +763,7 @@ export function checkNamesAfterCollectionsAtLoad({
         for (const part of parts) {
             let content = contentOf(part);
             // through a `<group>` holding one component, as the one sugar
-            // makes of what a case holds (COLL-3)
+            // makes of what a case holds (LISTS-2.4)
             while (
                 content.length === 1 &&
                 typeof content[0] === "object" &&
@@ -807,7 +807,7 @@ export function checkNamesAfterCollectionsAtLoad({
      * - one a name reaches through the branches of a `<conditionalContent>`
      *   or a `<select>` (one that picks one, or any after an index into its
      *   picks), read by the every-branch rule of the type checks
-     *   (`branches.named`, COMP-11), one name at a time, up to the first
+     *   (`branches.named`, CHOICES-1.5), one name at a time, up to the first
      *   collection: `$cc.r.P`, `$r.P` of a repeat in a case, `$s[1].t.T`. A
      *   name not every branch declares, or declared twice, is not followed
      *   (it is `doenet-e0093` or ambiguous there). One naming components of
@@ -819,9 +819,9 @@ export function checkNamesAfterCollectionsAtLoad({
      *   (`$o[1].t.T`), read the same way in what is written in it, but not
      *   its value or index (`$o[1].v`, `namedBySetup`);
      * - one every branch stands for, through the one component each holds
-     *   (`$cc.x` of a case holding a list, COLL-3), to which the suggestion
+     *   (`$cc.x` of a case holding a list, LISTS-2.4), to which the suggestion
      *   gives one index (`$cc[1].x`): an index after a
-     *   `<conditionalContent>` reaches into what it shows (D72).
+     *   `<conditionalContent>` reaches into what it shows (CHOICES-1.8).
      *
      * `undefined` when no collection is followed by a name or property.
      */
@@ -845,7 +845,7 @@ export function checkNamesAfterCollectionsAtLoad({
             }
         }
         // a property holding several values, followed by a name or a
-        // property (`$P.xs.text`): a list's own, or nothing (COLL-2)
+        // property (`$P.xs.text`): a list's own, or nothing (LISTS-2.3)
         if (typeof second?.name === "string" && second.name !== "") {
             const listTag = propertyListAt(idx, first);
             if (listTag !== undefined) {
@@ -912,7 +912,7 @@ export function checkNamesAfterCollectionsAtLoad({
                 }
                 // One index, for the collection: a `<conditionalContent>`
                 // or a one-pick `<select>` on the way takes none, as an
-                // index after one reaches into what it shows (D72), and an
+                // index after one reaches into what it shows (CHOICES-1.8), and an
                 // index into the picks or the items is written already
                 // (`afterIndex`).
                 return {
@@ -984,7 +984,7 @@ export function checkNamesAfterCollectionsAtLoad({
             if (collections.every((collection) => collection !== undefined)) {
                 // collections of different tags in different branches,
                 // which the every-branch rule compares by what they hold
-                // (the D74 amendment): a property some of their tags have
+                // (CHOICES-1.5): a property some of their tags have
                 // as their own and others don't (`selectedIndices` of a
                 // `<select>` and a `<repeat>`) is decided by that rule
                 // (`doenet-e0093`)
@@ -1015,7 +1015,7 @@ export function checkNamesAfterCollectionsAtLoad({
      * For the names `names` (up to `path[at]`), which name components of
      * which only some are collections in the branches of `container`, or
      * components of different tags: the first collection among them, so
-     * that what follows it names nothing (D59), unless the every-branch rule
+     * that what follows it names nothing (LISTS-2.3), unless the every-branch rule
      * reports the reference already (`doenet-e0093`, `doenet-e0094`), as it
      * does when what the whole path names differs between branches. Without
      * this, such a reference would read a pick's items while one branch is
@@ -1070,9 +1070,9 @@ export function checkNamesAfterCollectionsAtLoad({
 
     /**
      * For a name written inside a collection, after a `<group>` or a bare
-     * reference that stands for the collection (COLL-3), the reference made
+     * reference that stands for the collection (LISTS-2.4), the reference made
      * as if written after the collection, which names that component as it
-     * does there (D59 decision 8, #2638 item 5): `$g.P` of `<group
+     * does there (LISTS-2.3, #2638 item 5): `$g.P` of `<group
      * name="g">$pl</group>` with `<point name="P">` written in `pl` is `P`,
      * as `$pl.P` is, rather than a blank. The resolver can't reach it, as
      * `P` is not written in `g`. Left as it is when the name is not written
@@ -1217,10 +1217,10 @@ export function checkNamesAfterCollectionsAtLoad({
         const path = fullPath.slice(at);
         const first = path[0];
         // A `<list>` (made the typed list of its type) counts its items only
-        // with `numItems` (D46 part 1 item 10): a count property of the
-        // typed tags names nothing after it.
-        // A property holding several values is a `<list>` (D46 part 1 item
-        // 3), as the messages name it.
+        // with `numItems` (LISTS-1.8): another count property of the typed
+        // list classes (`numComponents`, …) names nothing after it.
+        // A property holding several values is a `<list>` (LISTS-1.8), as the
+        // messages name it.
         const writtenAs = ofProperty
             ? "list"
             : collectionNode?.componentType === collection
@@ -1231,7 +1231,7 @@ export function checkNamesAfterCollectionsAtLoad({
             COUNT_PROPERTIES_NOT_ON_LIST.includes(first.name);
         // A list a property makes has a list's own properties, `numItems`,
         // not its owner's settings (`$P.xs.hide` names nothing; #2794 item
-        // 2, COLL-2, D46.3).
+        // 2, LISTS-2.3, LISTS-1.8).
         if (
             !countNotOnList &&
             (ofProperty
@@ -1315,10 +1315,11 @@ export function checkNamesAfterCollectionsAtLoad({
                           itemItself,
                       ) ?? reference),
         };
-        // After a `<list>`, a new tag, it is an error (D75: the DoenetML
-        // proves it gives nothing); after the typed tags, and a property
-        // holding several values, a warning for now. It names nothing (a
-        // blank, or a missing tag) either way.
+        // After a `<list>`, which every list an author writes is (the parser
+        // rewrites a typed list tag to one), it is an error (DIAGNOSTICS-2.7:
+        // the DoenetML proves it gives nothing); after a property holding
+        // several values, or a typed list the core made itself, a warning
+        // for now. It names nothing (a blank, or a missing tag) either way.
         const onList = writtenAs === "list" && !ofProperty;
         const isTag =
             !inReferences &&
@@ -1353,7 +1354,7 @@ export function checkNamesAfterCollectionsAtLoad({
                 sourceDoc: component.sourceDoc,
             }),
         });
-        // a blank, as a reference that names nothing is (D37, `Copy.js`)
+        // a blank, as a reference that names nothing is (VALUES-1.2, `Copy.js`)
         const extending: any = component.extending;
         const key = Object.keys(extending)[0];
         component.extending = {
@@ -1421,7 +1422,7 @@ export function checkNamesAfterCollectionsAtLoad({
 }
 
 /**
- * What a `<group>` holds, as an author counts it (COLL-3): not blank text,
+ * What a `<group>` holds, as an author counts it (LISTS-2.4): not blank text,
  * nor a `<setup>`.
  */
 function contentOf(group: SerializedComponent) {
@@ -1523,7 +1524,7 @@ function withIndex(
 /**
  * Mark each chooser or sampler that picks one with
  * `doenetAttributes.onePick`, which the checks at load and the worker read
- * as it runs (D72): its `numItems` is not its own, and an index after it
+ * as it runs (CHOICES-1.8): its `numItems` is not its own, and an index after it
  * reaches into its pick. One written as a tag picks one by its own
  * `numToSelect` or `numSamples` ({@link isOnePickChooserWritten}); one
  * written with `copy` or `extend` (a `_copy` making it) by its own, or, with

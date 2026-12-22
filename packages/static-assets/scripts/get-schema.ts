@@ -115,7 +115,7 @@ function isMathExpression(
  * The slug declared by a component class (or its default).
  * - undefined `docsSlug` field (or missing) → falls back to the component type.
  * - explicit `null` → intentionally undocumented.
- * - explicit string → override (e.g. `"answer1"` for `<answer>`).
+ * - explicit string → override (e.g. `"cardSort"` for `<pile>`).
  *
  * Explicit `undefined` (e.g. `{ ...other, docsSlug: undefined }` from a spread)
  * is treated the same as a missing field — only `null` reserves the
@@ -172,11 +172,15 @@ type AttributeObject = {
     valueNamesComponentType?: boolean;
     valueForTrue?: unknown;
     valueForFalse?: unknown;
+    /** See `AttributeDefinition.fallBackIgnoresValues` in the worker. */
+    fallBackIgnoresValues?: unknown[];
+    /** See `AttributeDefinition.fallBackToParentDefault` in the worker. */
+    fallBackToParentDefault?: boolean;
     description: string;
 };
 
 /**
- * The values of an attribute naming a `<list>`'s type (D83,
+ * The values of an attribute naming a `<list>`'s type (LISTS-2.8,
  * `listTypeNamed`): the value types, `content` and every author tag that
  * names an object, and, for a tag naming none but meaning one, the type to
  * write (`integer` → `number`, a content tag → `content`).
@@ -310,7 +314,7 @@ type ComponentClass = {
         /**
          * Reference-page slug for this component, used to link from editor help.
          * - Undefined → default to the component type (e.g. "abs" → /reference/abs).
-         * - String → explicit override (e.g. "answer" → /reference/answer1).
+         * - String → explicit override (e.g. "pile" → /reference/cardSort).
          * - null → component is intentionally undocumented; no link is shown.
          */
         docsSlug?: string | null;
@@ -497,7 +501,7 @@ type SchemaAttribute = {
      */
     suggestedValuesOnly?: boolean;
     /**
-     * For an attribute naming a `<list>`'s type (`namesListType`, D83), the
+     * For an attribute naming a `<list>`'s type (`namesListType`, LISTS-2.8), the
      * type to write for a value that names none but means one: `number` for
      * `integer`, `content` for a content tag (`p`, `section`). Its `values`
      * are then every type a list may be (the value types, `content` and
@@ -507,7 +511,7 @@ type SchemaAttribute = {
     valueSuggestions?: Record<string, string>;
     /**
      * `true` when the attribute's value names a tag (`<collect
-     * componentType>`, a `<list>`'s `type`), matched exactly (NAME-0, D62):
+     * componentType>`, a `<list>`'s `type`), matched exactly (NAMES-1.1):
      * a value naming a tag in another case is applied under the tag's
      * spelling, with `doenet-w0197`, for now.
      */
@@ -524,6 +528,19 @@ type SchemaAttribute = {
     description: string;
     /** Default value for the attribute (if defined). */
     defaultValue?: unknown;
+    /**
+     * Values a parent or container has for the attribute that this element
+     * doesn't inherit, taking its own `defaultValue` instead (the worker's
+     * `fallBackIgnoresValues`): a graphical object's `styleNumber` doesn't
+     * inherit 0. Read by the editor to follow the runtime's style number.
+     */
+    notInheritedValues?: unknown[];
+    /**
+     * `true` when the element takes its parent's value even when that is the
+     * parent's own default (the worker's `fallBackToParentDefault`): a
+     * `<label>`'s `styleNumber` is its object's.
+     */
+    inheritsParentDefault?: boolean;
     /** Docs-only: functional group this attribute belongs to in the reference
      * docs (e.g. `"number-display"`). See `AttributeDefinition.groupName`. */
     groupName?: string;
@@ -1075,6 +1092,18 @@ export function getSchema(
                 attrSpec.defaultValue =
                     encodeDefaultValueForJson(resolvedDefault);
             }
+            // How the attribute is inherited where the runtime departs from
+            // "a value written around it": read by the editor so its style
+            // number matches the runtime's (INHERITANCE-1.5).
+            if (
+                attrDef.fallBackIgnoresValues &&
+                attrDef.fallBackIgnoresValues.length > 0
+            ) {
+                attrSpec.notInheritedValues = attrDef.fallBackIgnoresValues;
+            }
+            if (attrDef.fallBackToParentDefault) {
+                attrSpec.inheritsParentDefault = true;
+            }
 
             const booleanAliasValues: string[] = [];
             if (attrDef.valueForTrue !== undefined)
@@ -1139,7 +1168,7 @@ export function getSchema(
                 attrSpec.autocompleteValues = attrDef.suggestedValues;
                 attrSpec.suggestedValuesOnly = true;
                 if (attrDef.namesListType) {
-                    // every type a `<list>` may be (D83), as the load reads
+                    // every type a `<list>` may be (LISTS-2.8), as the load reads
                     // it: too many to offer, but the language server checks
                     // a value against them, and suggests a type for a value
                     // naming none but meaning one

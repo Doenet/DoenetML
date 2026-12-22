@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -63,9 +64,12 @@ describe("Conditional content tag tests @group2", async () => {
         await check_text("something else");
     }
 
-    it("inline content containing sign of number", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "inline content containing sign of number",
+        { tags: principle("CHOICES-1.3") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="n" />
 
   <p name="p">You typed 
@@ -83,14 +87,18 @@ describe("Conditional content tag tests @group2", async () => {
     </conditionalContent>
   </p>
   `,
-        });
+            });
 
-        await check_inline_sign_number(core, resolvePathToNodeIdx);
-    });
+            await check_inline_sign_number(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("inline content containing sign of number, use XML entities", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "inline content containing sign of number, use XML entities",
+        { tags: principle("CHOICES-1.3") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="n" />
 
   <p name="p">You typed 
@@ -108,14 +116,18 @@ describe("Conditional content tag tests @group2", async () => {
     </conditionalContent>
   </p>
   `,
-        });
+            });
 
-        await check_inline_sign_number(core, resolvePathToNodeIdx);
-    });
+            await check_inline_sign_number(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("block content containing sign of number", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "block content containing sign of number",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" />
 
     <section name="section1"><conditionalContent condition="$n>0" >
@@ -131,66 +143,71 @@ describe("Conditional content tag tests @group2", async () => {
       <p>You typed something else.</p>
     </conditionalContent></section>
   `,
-        });
+            });
 
-        const options = [
-            "a positive number",
-            "a negative number",
-            "zero",
-            "something else",
-        ];
-        async function check_text(index: number) {
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            const options = [
+                "a positive number",
+                "a negative number",
+                "zero",
+                "something else",
+            ];
+            async function check_text(index: number) {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            for (let i = 1; i <= 4; i++) {
+                for (let i = 1; i <= 4; i++) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`section${i}`)
+                        ].activeChildren.length,
+                    ).eq(i === index ? 3 : 0);
+                }
+
+                let p =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`section${index}`)
+                    ].activeChildren[1].componentIdx;
+
                 expect(
-                    stateVariables[await resolvePathToNodeIdx(`section${i}`)]
-                        .activeChildren.length,
-                ).eq(i === index ? 3 : 0);
+                    stateVariables[p].stateValues.text
+                        .replace(/\s+/g, " ")
+                        .trim(),
+                ).eq(`You typed ${options[index - 1]}.`);
             }
 
-            let p =
-                stateVariables[await resolvePathToNodeIdx(`section${index}`)]
-                    .activeChildren[1].componentIdx;
+            await check_text(4);
 
-            expect(
-                stateVariables[p].stateValues.text.replace(/\s+/g, " ").trim(),
-            ).eq(`You typed ${options[index - 1]}.`);
-        }
+            await updateMathInputValue({
+                latex: "10",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_text(1);
 
-        await check_text(4);
+            await updateMathInputValue({
+                latex: "-5/9",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_text(2);
 
-        await updateMathInputValue({
-            latex: "10",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_text(1);
+            await updateMathInputValue({
+                latex: "5-5",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_text(3);
 
-        await updateMathInputValue({
-            latex: "-5/9",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_text(2);
-
-        await updateMathInputValue({
-            latex: "5-5",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_text(3);
-
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_text(4);
-    });
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_text(4);
+        },
+    );
 
     it("include blank string between tags", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -574,7 +591,7 @@ describe("Conditional content tag tests @group2", async () => {
             ).eqls(math);
 
             // `c` is in one case only, so `$cc2.c` and `$cc3.c` can't be used
-            // whichever case is active, an error at load (D74), and `c1`,
+            // whichever case is active, an error at load (CHOICES-1.5), and `c1`,
             // written as a tag, is an `_error` (checked below). The `c` of the active case is
             // still there, reached through the container.
             if (optional) {
@@ -602,7 +619,7 @@ describe("Conditional content tag tests @group2", async () => {
                 );
             }
             // `$cc2.c` and `$cc3.c` are errors at load, an `_error` in their
-            // place, whose text is "" (D74).
+            // place, whose text is "" (CHOICES-1.5).
             expect(
                 stateVariables[await resolvePathToNodeIdx(`pc2`)].stateValues
                     .text,
@@ -657,11 +674,11 @@ describe("Conditional content tag tests @group2", async () => {
 
         // A name not in every case can't be used: an error at load for each
         // reference, whether bare or written as a tag, shown in its place
-        // (D74).
+        // (CHOICES-1.5).
         const { warnings, errors } = getDiagnosticsByType(core);
         // `d` is no name of the document, so it is a property. Every case
         // holds several components, so a property after `cc` names nothing
-        // whichever is shown, a warning at load (D41 decision 3,
+        // whichever is shown, a warning at load (LISTS-2.4,
         // `doenet-w0191`). Each message names the container as the
         // reference does (`cc2`, a copy of `cc`).
         expect(warnings.map((w) => w.message)).eqls([
@@ -687,9 +704,12 @@ describe("Conditional content tag tests @group2", async () => {
         expect(d1.stateValues.valueMissing).eq(true);
     }
 
-    it("case/else with text, math, and optional", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "case/else with text, math, and optional",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" />
     <p>original: <conditionalContent name="cc">
       <case condition="$n<0" ><text name="a">dog</text>  <math name="b">x</math>
@@ -719,10 +739,11 @@ describe("Conditional content tag tests @group2", async () => {
     <p name="pb3">$cc3.b</p>
     <p name="pc3">$cc3.c</p>
     `,
-        });
+            });
 
-        await check_test_math_optional(core, resolvePathToNodeIdx);
-    });
+            await check_test_math_optional(core, resolvePathToNodeIdx);
+        },
+    );
 
     async function check_internal_external({
         core,
@@ -1261,8 +1282,8 @@ describe("Conditional content tag tests @group2", async () => {
     `,
         });
 
-        // a reference to a hidden conditionalContent is hidden with it (D9,
-        // D66 decision 1, #246)
+        // a reference to a hidden conditionalContent is hidden with it (INHERITANCE-2.4,
+        // #246)
         async function check_items(item: string, hidden: string[]) {
             const stateVariables = await core.returnAllStateVariables(
                 false,
@@ -1376,7 +1397,7 @@ describe("Conditional content tag tests @group2", async () => {
                     .stateValues.text,
             ).eq(`pieces: The ${animal} ${verb}.`);
 
-            // Each index is an error at load, its tag an `_error` (D74).
+            // Each index is an error at load, its tag an `_error` (CHOICES-1.5).
             for (const piece of ["b1", "c1", "d1", "e1"]) {
                 expect(
                     stateVariables[await resolvePathToNodeIdx(`p${piece}`)]
@@ -1408,10 +1429,10 @@ describe("Conditional content tag tests @group2", async () => {
         await check_items("elephant", "trumpets");
 
         // An index after a conditionalContent reaches into what the case
-        // shown holds (D72). The case and the `<else>` each hold several
+        // shown holds (CHOICES-1.8). The case and the `<else>` each hold several
         // pieces, as written, so each index is an error decided when the
         // document loads, whichever case is shown, and nothing more is
-        // reported as it changes (D74).
+        // reported as it changes (CHOICES-1.5).
         const { warnings, errors, infos } = getDiagnosticsByType(core);
         expect(infos.filter((w) => w.code === "doenet-w0188")).eqls([]);
         expect(warnings).eqls([]);
@@ -1487,9 +1508,18 @@ describe("Conditional content tag tests @group2", async () => {
         expect(getDiagnosticsByType(core).warnings).eqls([]);
     });
 
-    it("copy with invalid source gets expanded", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy with invalid source gets expanded (DIAGNOSTICS-2.5, DIAGNOSTICS-1.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.5", "DIAGNOSTICS-1.1"),
+                "changed",
+                "internal",
+            ],
+        },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <section name="s">
   <mathInput name="n" />
   before
@@ -1499,38 +1529,46 @@ describe("Conditional content tag tests @group2", async () => {
   after
 </section>
   `,
-        });
+            });
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-
-        const stateVariables = await core.returnAllStateVariables(false, true);
-
-        // `$nada` names nothing, so it is a blank (D37)
-        const activeChildren =
-            stateVariables[await resolvePathToNodeIdx("s")].activeChildren;
-        expect(activeChildren).eqls([
-            "\n  ",
-            {
+            await updateMathInputValue({
+                latex: "1",
                 componentIdx: await resolvePathToNodeIdx("n"),
-                componentType: "mathInput",
-            },
-            "\n  before\n  ",
-            "nothing: ",
-            {
-                componentIdx: activeChildren[4].componentIdx,
-                componentType: "_missing",
-            },
-            "\n  after\n",
-        ]);
-    });
+                core,
+            });
 
-    it("use original names if no assignNames", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            // `$nada` names nothing whatever the document does, so it is the
+            // error in its place, made with the case (DIAGNOSTICS-2.7)
+            const activeChildren =
+                stateVariables[await resolvePathToNodeIdx("s")].activeChildren;
+            expect(activeChildren).eqls([
+                "\n  ",
+                {
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    componentType: "mathInput",
+                },
+                "\n  before\n  ",
+                "nothing: ",
+                {
+                    componentIdx: activeChildren[4].componentIdx,
+                    componentType: "_error",
+                },
+                "\n  after\n",
+            ]);
+        },
+    );
+
+    it(
+        "use original names if no assignNames",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="n" />
 
   <conditionalContent condition="$n > 0" name="cc1">
@@ -1552,143 +1590,157 @@ describe("Conditional content tag tests @group2", async () => {
     </else>
   </conditionalContent>
   `,
-        });
+            });
 
-        async function check_items(num_winners: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function check_items(num_winners: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            if (num_winners > 0) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc1.winner1")]
-                        .stateValues.text,
-                ).eq("first winner");
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc1.p1")]
-                        .stateValues.text,
-                ).eq("We have a first winner!");
-            } else {
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("cc1.winner1")
-                    ] === undefined ||
+                if (num_winners > 0) {
+                    expect(
                         stateVariables[
                             await resolvePathToNodeIdx("cc1.winner1")
-                        ].stateValues.isInactiveCompositeReplacement,
-                ).eq(true);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc1.p1")] ===
-                        undefined ||
+                        ].stateValues.text,
+                    ).eq("first winner");
+                    expect(
                         stateVariables[await resolvePathToNodeIdx("cc1.p1")]
-                            .stateValues.isInactiveCompositeReplacement,
-                ).eq(true);
+                            .stateValues.text,
+                    ).eq("We have a first winner!");
+                } else {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("cc1.winner1")
+                        ] === undefined ||
+                            stateVariables[
+                                await resolvePathToNodeIdx("cc1.winner1")
+                            ].stateValues.isInactiveCompositeReplacement,
+                    ).eq(true);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("cc1.p1")] ===
+                            undefined ||
+                            stateVariables[await resolvePathToNodeIdx("cc1.p1")]
+                                .stateValues.isInactiveCompositeReplacement,
+                    ).eq(true);
+                }
+
+                if (num_winners === 1) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("cc2.winner1b")
+                        ].stateValues.text,
+                    ).eq("first winner");
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("cc2.p2")]
+                            .stateValues.text,
+                    ).eq("Just emphasizing that we have that first winner!");
+                } else {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("cc2.winner1b")
+                        ],
+                    ).eq(undefined);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("cc2.p2")],
+                    ).eq(undefined);
+                }
+
+                if (num_winners === 2) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("cc2.winner2")
+                        ].stateValues.text,
+                    ).eq("second winner");
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("cc2.p3")]
+                            .stateValues.text,
+                    ).eq("We have a second winner!");
+                } else {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("cc2.winner2")
+                        ],
+                    ).eq(undefined);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("cc2.p3")],
+                    ).eq(undefined);
+                }
+
+                if (num_winners > 2) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("cc2.winner3")
+                        ].stateValues.text,
+                    ).eq("third winner");
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("cc2.p4")]
+                            .stateValues.text,
+                    ).eq("We have a third winner!");
+                } else {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("cc2.winner3")
+                        ],
+                    ).eq(undefined);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("cc2.p4")],
+                    ).eq(undefined);
+                }
+
+                if (num_winners === 0) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("cc2.winner0")
+                        ].stateValues.text,
+                    ).eq("no winner");
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("cc2.p5")]
+                            .stateValues.text,
+                    ).eq("We have no winner.");
+                } else {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("cc2.winner0")
+                        ],
+                    ).eq(undefined);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("cc2.p5")],
+                    ).eq(undefined);
+                }
             }
 
-            if (num_winners === 1) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.winner1b")]
-                        .stateValues.text,
-                ).eq("first winner");
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.p2")]
-                        .stateValues.text,
-                ).eq("Just emphasizing that we have that first winner!");
-            } else {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.winner1b")],
-                ).eq(undefined);
-                expect(stateVariables[await resolvePathToNodeIdx("cc2.p2")]).eq(
-                    undefined,
-                );
-            }
+            await check_items(0);
 
-            if (num_winners === 2) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.winner2")]
-                        .stateValues.text,
-                ).eq("second winner");
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.p3")]
-                        .stateValues.text,
-                ).eq("We have a second winner!");
-            } else {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.winner2")],
-                ).eq(undefined);
-                expect(stateVariables[await resolvePathToNodeIdx("cc2.p3")]).eq(
-                    undefined,
-                );
-            }
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(1);
 
-            if (num_winners > 2) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.winner3")]
-                        .stateValues.text,
-                ).eq("third winner");
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.p4")]
-                        .stateValues.text,
-                ).eq("We have a third winner!");
-            } else {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.winner3")],
-                ).eq(undefined);
-                expect(stateVariables[await resolvePathToNodeIdx("cc2.p4")]).eq(
-                    undefined,
-                );
-            }
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(2);
 
-            if (num_winners === 0) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.winner0")]
-                        .stateValues.text,
-                ).eq("no winner");
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.p5")]
-                        .stateValues.text,
-                ).eq("We have no winner.");
-            } else {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("cc2.winner0")],
-                ).eq(undefined);
-                expect(stateVariables[await resolvePathToNodeIdx("cc2.p5")]).eq(
-                    undefined,
-                );
-            }
-        }
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(3);
 
-        await check_items(0);
-
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(1);
-
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(2);
-
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(3);
-
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(0);
-    });
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(0);
+        },
+    );
 
     it("primitive replacements removed from text when conditional content is hidden", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

@@ -106,7 +106,7 @@ export function convertToErrorComponent(
         attributes: {},
         doenetAttributes: {},
         // where the author wrote the cause: an attribute of the component,
-        // when the error names one (DIAG-4), so the error is reported there
+        // when the error names one (DIAGNOSTICS-2.4), so the error is reported there
         position:
             (eOrMessage instanceof DiagnosticError
                 ? eOrMessage.position

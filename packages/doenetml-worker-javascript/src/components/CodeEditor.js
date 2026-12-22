@@ -19,9 +19,9 @@ export default class CodeEditor extends BlockComponent {
     static componentType = "codeEditor";
     // An edit not yet entered (`immediateValue`) is committed when the input
     // is made, or shown again, unless it is the input the reader is editing
-    // (`Core.commitUnenteredEdits`, D50).
+    // (`Core.commitUnenteredEdits`, SAVING-2.4).
     static holdsUnenteredEdit = true;
-    // A value, of its value's type (COLL-4, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
     static isValue = true;
 
     static componentDocs = {
@@ -307,7 +307,7 @@ export default class CodeEditor extends BlockComponent {
             }) {
                 // A code editor holds text. A value of another type, such as
                 // the math an `<updateValue>` without `type="text"` sends,
-                // is refused rather than stored (DIAG-5, #2607).
+                // is refused rather than stored (DIAGNOSTICS-2.5, #2607).
                 if (typeof desiredStateVariableValues.value !== "string") {
                     return { success: false };
                 }

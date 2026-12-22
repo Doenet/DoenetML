@@ -667,7 +667,7 @@ const DIAGNOSTIC_CODE_USE_PATTERN = /code:\s*["'`](doenet-[a-z]\d+)["'`]/g;
  * message anyone has to translate.
  *
  * A severity chosen by where the condition comes from is written
- * `type: levelFromSource(…)` (a warning or an info, DIAG-2, in the worker's
+ * `type: levelFromSource(…)` (a warning or an info, DIAGNOSTICS-2.2, in the worker's
  * `utils/decidedByDoenetML.ts`), and counts the same as a literal one.
  */
 const DIAGNOSTIC_CONSTRUCTION_PATTERN =

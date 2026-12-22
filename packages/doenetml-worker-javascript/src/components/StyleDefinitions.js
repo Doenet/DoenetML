@@ -22,9 +22,13 @@ export class StyleDefinition extends BaseComponent {
             createPrimitiveOfType: "integer",
             createStateVariable: "styleNumber",
             defaultValue: 1,
-            clamp: [1, Infinity],
+            // 0 and below are kept as 0: style 0 is the page's text, which an
+            // author can't redefine. It is an error at load
+            // (`styleDefinitionStyleZeroAtLoad.ts`) and the section's merge
+            // ignores it (INHERITANCE-1.5, #2695).
+            clamp: [0, Infinity],
             description:
-                "Index identifying which style this definition applies to.",
+                "Index identifying which style this definition applies to: 1 or more. Style 0 is the page's text, which a style definition can't change.",
         };
 
         for (let styleAttr in styleAttributes) {
@@ -96,7 +100,7 @@ export class StyleDefinitions extends BaseComponent {
     static componentType = "styleDefinitions";
     // Its children are a set of like things it holds (its definitions), so a
     // `copy` given children adds them after its source's, as a container's
-    // does (D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    // does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
     static holdsItems = true;
 
     static rendererType = undefined;

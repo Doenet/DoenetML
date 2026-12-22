@@ -1,0 +1,20 @@
+/* An error's box (DIAGNOSTICS-1.2): inline, so that it can stand in a paragraph in
+   place of what it is about. */
+:where(.doenet-document) .dast-error {
+    display: inline-block;
+    padding: 0.1em 0.4em;
+    border: 1px solid #c62828;
+    border-radius: 3px;
+    background: #fdecea;
+    color: #7f1d1d;
+    font-family: monospace;
+    font-size: 0.9em;
+}
+
+/* A warning's box: a change the core refused, the document as it was
+   (#3042). */
+:where(.doenet-document) .dast-error.dast-warning {
+    border-color: #b26a00;
+    background: #fff4e5;
+    color: #663c00;
+}

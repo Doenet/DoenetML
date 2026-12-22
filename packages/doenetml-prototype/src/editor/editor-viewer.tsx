@@ -1,21 +1,23 @@
 import React from "react";
 import { CodeMirror } from "@doenet/codemirror";
 import { ResizablePanelPair } from "./components/resizable-panel-pair";
-import { DoenetML } from "../DoenetML";
+import { DoenetMLWithStore } from "../DoenetML";
 import { VscRefresh, VscWarning, VscCloudDownload } from "react-icons/vsc";
 
 import "./editor-viewer.css";
 import { prettyPrint } from "@doenet/parser/pretty-printer";
 import { DownloadMarkdownDropdownItem } from "./components/download-markdown";
 import { Provider } from "react-redux";
-import { store } from "../state/store";
+import type { DoenetStore } from "../state/store";
+import { useDoenetStore } from "../state/use-doenet-store";
 import { DownloadPretextDropdownItem } from "./components/download-pretext";
 import { DownloadInspector } from "./components/download-inspector";
+import { DiagnosticsList } from "./components/diagnostics-list";
+import type { DiagnosticFormatter } from "@doenet/i18n";
 import { Alert } from "./components/ui/alert";
 import { Button } from "./components/ui/button";
 import { ButtonGroup } from "./components/ui/button-group";
 import { Dropdown } from "./components/ui/dropdown";
-import type { CoreType } from "../state/redux-slices/core/slice";
 import { isSaveShortcutKeydown, isMacPlatform } from "@doenet/utils";
 import { doenetGlobalConfig } from "../global-config";
 
@@ -24,14 +26,17 @@ declare const DOENETML_VERSION: string;
 
 export type EditorViewerProps = {
     doenetML: string;
-    /**
-     * Which core backs the rendered viewer panel. The editor-only features
-     * (PreTeXt/Markdown export) operate on the FlatDast in the store and are not
-     * intended to work with the JavaScript core.
-     */
-    coreType?: CoreType;
     /** Called whenever the source in the editor changes. */
     onChange?: (source: string) => void;
+    /** Renders a diagnostic in the language of the editor's chrome: a
+     * formatter a host makes with `@doenet/i18n`'s
+     * `createDiagnosticFormatter`, from the copy of `@doenet/i18n` the rest
+     * of its page uses. Without one, the worker's English is shown. */
+    diagnosticFormatter?: DiagnosticFormatter;
+    /** The store to show the document from (`createDoenetStore`), for a
+     * page that reads the document's worker or state itself, as the dev
+     * page does; without one, the editor makes its own. */
+    store?: DoenetStore;
 };
 
 /**
@@ -39,9 +44,12 @@ export type EditorViewerProps = {
  */
 export function EditorViewer({
     doenetML = "",
-    coreType = "rust",
     onChange,
+    diagnosticFormatter,
+    store: givenStore,
 }: EditorViewerProps) {
+    // The viewer's and the diagnostics' store: one per editor.
+    const store = useDoenetStore(givenStore);
     const [sourceForRender, setSourceForRender] = React.useState(doenetML);
     const [sourceInEditor, setSourceInEditor] = React.useState(doenetML);
     const [formatMode, setFormatMode] = React.useState<"doenetml" | "xml">(
@@ -169,6 +177,7 @@ export function EditorViewer({
                                         }}
                                     />
                                 </div>
+                                <DiagnosticsList format={diagnosticFormatter} />
                                 <div className="editor-panel-footer">
                                     <Dropdown>
                                         <ButtonGroup>
@@ -234,9 +243,9 @@ export function EditorViewer({
                             </div>
                         }
                         panelB={
-                            <DoenetML
+                            <DoenetMLWithStore
+                                store={store}
                                 doenetML={sourceForRender}
-                                coreType={coreType}
                             />
                         }
                     />

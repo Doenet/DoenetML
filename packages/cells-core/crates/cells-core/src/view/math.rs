@@ -1,0 +1,454 @@
+//! Values and math (ADR 0120, step 5, PR 4): numbers, booleans, maths and
+//! the math notation that refers to them, the operators, and the values
+//! drawn as text. The bridge's contracts for them (`contracts.ts`),
+//! ported.
+
+use serde_json::Value;
+
+use crate::document::{Child, CompIdx, Document};
+use crate::program::ValueType;
+
+use super::elements::{Contract, Props, atom_prop_name};
+use super::graph::math_number;
+use super::read::{BLANK, Reader, children_of_type, prop_cell};
+use super::values::{format_number_decimals, group_digits, number_latex};
+
+fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
+    entries
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect()
+}
+
+/// Whether the cell of `c`'s prop `name` holds text (the bridge's
+/// `cell_holds(cell) === "text"`).
+fn holds_text(doc: &Document, c: CompIdx, name: &str) -> bool {
+    prop_cell(doc, c, name)
+        .is_some_and(|cell| doc.value_types.get(cell.index()) == Some(&ValueType::Text))
+}
+
+/// A number's `value` as text, rounded and written by its number-display
+/// settings, as the current core writes a number's `text` (ADR 0071); the
+/// blank when it is missing (the bridge's `numberText`).
+fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
+    if r.missing(c, "value") {
+        return BLANK.into();
+    }
+    let value = r.num(c, "value");
+    r.display(c).number_text(value)
+}
+
+/// A boolean prop as a boolean element's value: the blank when it is
+/// missing, which the renderer prints as it prints the value.
+fn bool_value(r: &mut Reader<'_>, c: CompIdx, name: &str) -> Value {
+    if r.missing(c, name) {
+        BLANK.into()
+    } else {
+        r.bool(c, name).into()
+    }
+}
+
+/// LaTeX of a value that is a number or, when the core made it one, an
+/// expression in `expr` (an operator over math; ADR 0043): the expression
+/// when its cell holds one, else the number `prop`.
+fn expr_or_number_latex(r: &mut Reader<'_>, c: CompIdx, expr: &str, prop: &str) -> String {
+    if let Some(cell) = prop_cell(r.doc, c, expr)
+        && !r.cell(cell).is_nan()
+    {
+        return r.doc.math_latex(cell);
+    }
+    number_latex(r.num(c, prop))
+}
+
+/// The text of a `<latex>`: its text as written and the LaTeX of the
+/// values inside it, each trimmed and the empty left out, joined by
+/// spaces. A text inside shows its text.
+fn latex_text(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
+    let pieces: Vec<String> = doc
+        .children(c)
+        .map(|child| match child {
+            Child::Text(t) => t.trim().to_string(),
+            Child::Component(k) => {
+                let tag = doc.component_type(k).tag();
+                if tag == "text" || tag == "textInput" {
+                    r.text(k, "value").trim().to_string()
+                } else {
+                    r.value_latex(k).trim().to_string()
+                }
+            }
+        })
+        .filter(|p| !p.is_empty())
+        .collect();
+    pieces.join(" ")
+}
+
+/// An atom's `electronConfiguration` referred to by prop: math whose
+/// products are spaces, as the current core's `ElectronConfiguration`
+/// writes its LaTeX.
+pub(crate) fn electron_configuration(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let latex = match prop_cell(r.doc, c, "value") {
+        Some(cell) if !r.cell(cell).is_nan() => r.doc.math_latex(cell),
+        _ => BLANK.to_string(),
+    };
+    props([
+        (
+            "latex",
+            latex.replace("\\,", "").replace("\\cdot", "~").into(),
+        ),
+        ("renderMode", "inline".into()),
+    ])
+}
+
+/// A summary statistics' statistics, in the order its `statisticsShown`
+/// mask names them (bit `k` the `k`th), by the names the current core
+/// keys them by.
+const STATISTICS: &[&str] = &[
+    "mean",
+    "stdev",
+    "variance",
+    "stderr",
+    "count",
+    "minimum",
+    "quartile1",
+    "median",
+    "quartile3",
+    "maximum",
+    "range",
+    "sum",
+];
+
+fn summary_statistics(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let shown = r.num(c, "statisticsShown");
+    let display = r.display(c);
+    let mut out = serde_json::Map::new();
+    for (k, name) in STATISTICS.iter().enumerate() {
+        if shown.fract() != 0.0 || !shown.is_finite() || (shown as i64 >> k) & 1 == 0 {
+            continue;
+        }
+        let text = if r.missing(c, name) {
+            BLANK.to_string()
+        } else {
+            let v = r.num(c, name);
+            display.number_text(v)
+        };
+        out.insert((*name).to_string(), text.into());
+    }
+    props([("summaryStatistics", Value::Object(out))])
+}
+
+/// A math, drawn inline from its LaTeX.
+fn math_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    props([
+        ("latex", r.math_latex(c).into()),
+        ("renderMode", "inline".into()),
+    ])
+}
+
+/// An operator: its value as math notation, the expression an operator
+/// over math holds (ADR 0043), else its number.
+fn operator_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    props([
+        ("latex", expr_or_number_latex(r, c, "expr", "value").into()),
+        ("renderMode", "inline".into()),
+    ])
+}
+
+/// The contracts of the values and math, by tag.
+pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
+    let with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
+        props: Some(props),
+        ..Contract::default()
+    };
+    let bare_with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
+        props: Some(props),
+        no_children: true,
+        ..Contract::default()
+    };
+    let as_math = |no_children| Contract {
+        name: Some("math"),
+        props: Some(math_props),
+        no_children,
+        ..Contract::default()
+    };
+    let mut out = vec![
+        // Whether a click on it presses something, as the core says (ADR
+        // 0092); fixed by the build, so it reads no cell.
+        (
+            "number",
+            with(|r, c| {
+                props([
+                    ("text", number_text(r, c).into()),
+                    ("clickTarget", r.doc.click_target(c).into()),
+                ])
+            }),
+        ),
+        (
+            "boolean",
+            with(|r, c| props([("value", bool_value(r, c, "value"))])),
+        ),
+        ("math", with(math_props)),
+        // `<m>` and `<md>` are drawn from the `latex` prop alone: text as
+        // written, and a component referred to as its value.
+        (
+            "m",
+            bare_with(|r, c| {
+                props([
+                    ("latex", r.children_latex(c, " ").into()),
+                    ("renderMode", "inline".into()),
+                ])
+            }),
+        ),
+        (
+            "md",
+            bare_with(|r, c| {
+                let rows = children_of_type(r.doc, c, "mrow").len();
+                props([
+                    ("latex", r.md_latex(c).into()),
+                    (
+                        "renderMode",
+                        if rows > 1 { "align" } else { "display" }.into(),
+                    ),
+                ])
+            }),
+        ),
+        // A numbered equation (ADR 0044, amended): `<men>` is drawn
+        // numbered by its tag; `<mdn>` as an `<md>`, its rows tagged.
+        (
+            "men",
+            bare_with(|r, c| {
+                props([
+                    ("latex", r.children_latex(c, " ").into()),
+                    ("renderMode", "numbered".into()),
+                    ("equationTag", r.text(c, "equationTag").into()),
+                ])
+            }),
+        ),
+        (
+            "mdn",
+            bare_with(|r, c| {
+                props([
+                    ("latex", r.md_latex(c).into()),
+                    ("renderMode", "align".into()),
+                ])
+            }),
+        ),
+        // A number shown as math notation.
+        ("clampNumber", with(math_props)),
+        ("evaluate", with(math_props)),
+        (
+            "tuple",
+            with(|r, c| {
+                let n = r.num(c, "n");
+                let count = if n.fract() == 0.0 && n.is_finite() {
+                    n.clamp(0.0, 8.0) as usize
+                } else {
+                    0
+                };
+                let entries: Vec<String> = (1..=count)
+                    .map(|i| {
+                        let name = format!("x{i}");
+                        if r.missing(c, &name) {
+                            BLANK.to_string()
+                        } else {
+                            math_number(r.num(c, &name))
+                        }
+                    })
+                    .collect();
+                props([
+                    (
+                        "latex",
+                        format!("\\left( {} \\right)", entries.join(", ")).into(),
+                    ),
+                    ("renderMode", "inline".into()),
+                ])
+            }),
+        ),
+        // A part of a math, and its top operator as text (ADR 0104).
+        (
+            "extractMathOperator",
+            bare_with(|r, c| props([("text", r.text(c, "value").into())])),
+        ),
+        // A `<substitute type="text">` is a text; the other a math.
+        (
+            "substitute",
+            Contract {
+                name_of: Some(|doc, c, _| {
+                    Some(if holds_text(doc, c, "value") {
+                        "text"
+                    } else {
+                        "substitute"
+                    })
+                }),
+                props: Some(|r, c| {
+                    if holds_text(r.doc, c, "value") {
+                        props([("value", r.text(c, "value").into())])
+                    } else {
+                        operator_props(r, c)
+                    }
+                }),
+                no_children: true,
+                ..Contract::default()
+            },
+        ),
+        (
+            "integer",
+            with(|r, c| {
+                let decimals = r.doc.attr_through(c, "displayDecimals");
+                let text = match prop_cell(r.doc, c, "value") {
+                    None => format_number_decimals(f64::NAN, decimals),
+                    Some(cell) => {
+                        if r.missing_cell(cell) {
+                            BLANK.into()
+                        } else {
+                            format_number_decimals(r.cell(cell), decimals)
+                        }
+                    }
+                };
+                props([("text", text.into())])
+            }),
+        ),
+        (
+            "intComma",
+            with(|r, c| props([("text", group_digits(&r.num_text(c, "value")).into())])),
+        ),
+        (
+            "pluralize",
+            with(|r, c| props([("text", r.text(c, "value").into())])),
+        ),
+        (
+            "latex",
+            bare_with(|r, c| props([("text", latex_text(r, c).into())])),
+        ),
+        // A math value: a text when its value holds text, else a math.
+        (
+            "mathValue",
+            Contract {
+                name_of: Some(|doc, c, _| {
+                    atom_prop_name(doc, c).or(Some(if holds_text(doc, c, "value") {
+                        "text"
+                    } else {
+                        "math"
+                    }))
+                }),
+                props: Some(|r, c| {
+                    match atom_prop_name(r.doc, c) {
+                        Some("orbitalDiagram") => {
+                            let rows = serde_json::from_str(&r.text(c, "value")).unwrap_or_else(
+                                |_| serde_json::json!([{ "orbitalText": "", "boxes": [] }]),
+                            );
+                            return props([("value", rows)]);
+                        }
+                        Some(_) => return electron_configuration(r, c),
+                        None => {}
+                    }
+                    let Some(cell) = prop_cell(r.doc, c, "value") else {
+                        return props([("latex", BLANK.into()), ("renderMode", "inline".into())]);
+                    };
+                    if holds_text(r.doc, c, "value") {
+                        let value = if r.missing_cell(cell) {
+                            BLANK.to_string()
+                        } else {
+                            r.text(c, "value")
+                        };
+                        return props([("value", value.into())]);
+                    }
+                    props([
+                        ("latex", r.held_latex(cell).into()),
+                        ("renderMode", "inline".into()),
+                    ])
+                }),
+                ..Contract::default()
+            },
+        ),
+        // Values with entries inside a math (ADR 0041, decision 8): each
+        // a math, drawn as one; a matrix's rows and columns (ADR 0055) are
+        // what it is made of, never drawn.
+        ("interval", as_math(false)),
+        ("subsetOfReals", as_math(false)),
+        ("matrix", as_math(true)),
+        ("coords", as_math(false)),
+        // Summary statistics (ADR 0067): the statistics `statisticsShown`
+        // masks in, each as text rounded by its number-display settings
+        // (ADR 0071); its operands are never drawn.
+        ("summaryStatistics", bare_with(summary_statistics)),
+        // Deleted and inserted text: no props, each drawn by its own tag.
+        ("delete", Contract::default()),
+        ("insert", Contract::default()),
+        // Placeholder text: its items are texts, each a paragraph, a
+        // sentence or a word (`unit` 2, 1 or 0; ADR 0119).
+        (
+            "lorem",
+            with(|r, c| props([("paragraphs", (r.num(c, "unit") == 2.0).into())])),
+        ),
+    ];
+    // The operators (`components/operators` in the core): a number drawn
+    // as math notation, a boolean as `true` or `false`. Their children
+    // are their operands, never drawn.
+    for tag in OPERATORS {
+        out.push((tag, bare_with(operator_props)));
+    }
+    for tag in BOOLEAN_OPERATORS {
+        out.push((
+            tag,
+            bare_with(|r, c| props([("value", bool_value(r, c, "value"))])),
+        ));
+    }
+    out
+}
+
+const OPERATORS: [&str; 25] = [
+    "abs",
+    "sign",
+    "floor",
+    "ceil",
+    "round",
+    "setSmallToZero",
+    "wrapNumberPeriodic",
+    "sum",
+    "product",
+    "mean",
+    "median",
+    "variance",
+    "standardDeviation",
+    "count",
+    "min",
+    "max",
+    "mod",
+    "gcd",
+    "lcm",
+    "extractMath",
+    "convertSetToList",
+    "argMin",
+    "argMax",
+    "indexOf",
+    "searchSorted",
+];
+
+const BOOLEAN_OPERATORS: [&str; 12] = [
+    "and",
+    "or",
+    "xor",
+    "iff",
+    "implies",
+    "not",
+    "isBlank",
+    "isInteger",
+    "isNumber",
+    "isBetween",
+    "hasSameFactoring",
+    "matchesPattern",
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tuple_entry_has_six_significant_digits() {
+        assert_eq!(math_number(1.0 / 3.0), "0.333333");
+        assert_eq!(math_number(123_456_789.0), "123457000");
+        assert_eq!(math_number(2.0), "2");
+        assert_eq!(math_number(f64::NAN), "NaN");
+    }
+}

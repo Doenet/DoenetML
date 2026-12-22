@@ -27,8 +27,8 @@ import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtL
 /**
  * The settings of the `_copy` an unlinked copy is made into: `_link` false,
  * and, for `copyWithState`, `_copyWithState`, so the copy carries its
- * source's reader state and random choices (D33). A `copy` carries neither:
- * it is the source's DoenetML pasted (CPY-1).
+ * source's reader state and random choices (COPIES-1.2, COPIES-1.3). A `copy` carries neither:
+ * it is the source's DoenetML pasted (COPIES-1.1).
  */
 function unlinkedCopyAttributes(
     extending: Parameters<typeof isCopySource>[0],
@@ -48,9 +48,9 @@ function unlinkedCopyAttributes(
 /**
  * Report each attribute written on a tag with `copy`, `copyWithState` or
  * `extend` that the tag does not have, and drop it. It is the error
- * `doenet-e0004`, as on a tag written without one (D76, DIAG-1): it can do
+ * `doenet-e0004`, as on a tag written without one (DIAGNOSTICS-2.8, DIAGNOSTICS-2.1): it can do
  * nothing as written. It is marked at the attribute, and the rest of the tag
- * is made as written (DIAG-5): the component is still shown, as what it
+ * is made as written (DIAGNOSTICS-2.5): the component is still shown, as what it
  * copies. It is decided here, from the tag the author wrote, so that it is
  * the same for every kind of component: one made from its replacement
  * (`convertUnresolvedAttributesForComponentType`, which would otherwise drop
@@ -82,7 +82,7 @@ export function reportAttributesTheTagDoesNotHave({
     if (!componentClass || componentClass.acceptAnyAttribute) {
         return;
     }
-    // Matched exactly (D51), as everywhere.
+    // Matched exactly (NAMES-1.1), as everywhere.
     const known = new Set([
         ...Object.keys(componentClass.createAttributesObject()),
         ...Object.keys(
@@ -258,7 +258,7 @@ export function convertRefsToCopies({
         const extending = newComponent.extending;
 
         // A tag written with `extend`, `copy` or `copyWithState` is matched
-        // exactly, as the tag written alone is (D51): one that is not a
+        // exactly, as the tag written alone is (NAMES-1.1): one that is not a
         // component type as written is the same error (`doenet-e0002`), so
         // that `<Award copy="$aw"/>` in an `<answer>` is not read as an award
         // by its sugar, nor `<MATH extend="$m"/>` as a math. What it is made
@@ -273,6 +273,13 @@ export function convertRefsToCopies({
             )
         ) {
             delete newComponent.extending;
+            if ("ExtendAttribute" in extending) {
+                // for the tag its error suggests (`tagDifferingOnlyInCase`)
+                newComponent.doenetAttributes = {
+                    ...newComponent.doenetAttributes,
+                    writtenWithExtend: true,
+                };
+            }
             newComponents.push(newComponent);
             continue;
         }
@@ -339,7 +346,7 @@ export function convertRefsToCopies({
                 // alone: left as written, without what it is made from, it
                 // becomes an `_error` there. Made into a copy,
                 // the error was thrown when the copy made its replacement,
-                // and stopped the whole document (DIAG-5).
+                // and stopped the whole document (DIAGNOSTICS-2.5).
                 newComponent.attributes = outerAttributes;
                 delete newComponent.extending;
                 newComponents.push(newComponent);
@@ -618,7 +625,7 @@ export function convertRefsToCopies({
 
         if (wrappingComponent) {
             // The entries written on a `copy` of a list are added after the
-            // source's (D71 item 8, D78 decision 2: lists are `holdsItems`),
+            // source's (COPIES-1.10: lists are `holdsItems`),
             // so the `_copy` the list is made with gives all of its source's
             // entries, and the list takes what it is given as it takes what
             // is written in it alone.
@@ -768,7 +775,7 @@ function convertEvaluate({
     //
     // An argument that is only a reference (`$$f($l)`, `$$f($P.xs)`) is
     // marked `functionCallArgument`: when what it names is a list, its items
-    // are the arguments (D81), which is decided once the types are known
+    // are the arguments (LISTS-1.7), which is decided once the types are known
     // (`listArgumentsAtLoad.ts`).
     let listChildren: UnflattenedComponent[] = [];
 

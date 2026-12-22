@@ -31,6 +31,21 @@ A point is one value, so its coordinates are written in brackets, as a tuple: `<
 <p><m>P = $p</m></p>
 ```
 
+```yaml expect
+expect:
+    shows: "Drag the point to change its location. [graph: point] P = (0,0)"
+    renders:
+        p: { movable: true }
+steps:
+    - do: drag
+      name: p
+      to: [3, -2]
+      expect:
+          shows: "Drag the point to change its location. [graph: point] P = (3,-2)"
+          renders:
+              p: { coords: [3, -2] }
+```
+
 
 
 Here a default `<point>{:dn}` is illustrated without any additional attributes.
@@ -50,6 +65,21 @@ Here a default `<point>{:dn}` is illustrated without any additional attributes.
 </graph>
 
 <p><m>P = $p</m></p>
+```
+
+```yaml expect
+expect:
+    shows: "Drag the point to change its location. [graph: point] P = (2,3)"
+    renders:
+        p: { coords: [2, 3], movable: true }
+steps:
+    - do: drag
+      name: p
+      to: [-1, 4]
+      expect:
+          shows: "Drag the point to change its location. [graph: point] P = (-1,4)"
+          renders:
+              p: { coords: [-1, 4] }
 ```
 
 
@@ -83,6 +113,15 @@ The initial coordinates of a `<point>{:dn}` may be specified between opening and
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "p1 = (4,0) p2 = (-4,0) p3 = (0,-4) [graph: point, point, point]"
+    renders:
+        p1: { coords: [4, 0], label: p1 }
+        p2: { coords: [-4, 0], label: p2 }
+        p3: { coords: [0, -4], label: p3 }
+```
+
 
 
 Three different ways to specify the coordinates of a `<point>{:dn}` using its attributes are illustrated.
@@ -107,18 +146,21 @@ An array in square brackets, such as `[5,6]`, isn't coordinates: the content of
 `(5,6)`. Neither is a set, `{5,6}`, or an interval, `(5,6]`. A vector in angle
 brackets, `⟨5,6⟩`, gives the coordinates `5` and `6`.
 An entry of a list of points written as an array, such as `[3,4]` in
-`<lineSegment endpoints="[3,4] (1,2)"/>{:dn}` or in a `<pointList>{:dn}`, is blank in
+`<lineSegment endpoints="[3,4] (1,2)"/>{:dn}` or in a `<list type="point">{:dn}`, is blank in
 the same way, with a warning at the list, and so is a point written as an
 attribute, such as `<ray endpoint="[3,4]"/>{:dn}`, with a warning at the attribute.
 When the array comes from a value that can change, such as a `<mathInput/>{:dn}` in
-`<point>$mi</point>{:dn}` or an entry `$mi` of a `<pointList>{:dn}`, it is an info
+`<point>$mi</point>{:dn}` or an entry `$mi` of a `<list type="point">{:dn}`, it is an info
 instead. A blank coordinate takes no drag: dragging the point leaves what the array
 comes from as it was.
 
-A point is missing only when a coordinate it uses names nothing:
-`<point x="3" y="4">$nothing</point>{:dn}` is `(3, 4)`, while
-`<point x="3">$nothing</point>{:dn}` is missing, since its `y` would come from
-the content.
+A point is missing only when a coordinate it uses names nothing for now, such
+as `$l[$i]{:dn}` with an index past the end of the list `l`:
+`<point x="3" y="4">$l[$i]</point>{:dn}` is `(3, 4)`, while
+`<point x="3">$l[$i]</point>{:dn}` is missing, since its `y` would come from
+the content. A reference that names nothing whatever the document does, such as
+a misspelled name, is an error instead (see
+[references](../concepts/references)).
 
 
 
@@ -143,6 +185,17 @@ the content.
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "A = (-5,5) B = (5,5) [graph: point, point]"
+    renders:
+        A: { coords: [-5, 5], label: A }
+        B:
+            coords: [5, 5]
+            label: '\(B\)'
+            labelHasLatex: true
+```
+
 
 
 Point labels can be created either with the shortcut attribute `labelIsName` or by 
@@ -158,25 +211,37 @@ giving the `<point>{:dn}` a `<label>{:dn}` child.
 ```doenet-editor-horiz
 <graph size="small" displayXAxis="false" displayYAxis="false">
   <shortDescription>A graph of six points with different styles</shortDescription>
-  <point styleNumber="1" coords="(-5,5)">
+  <point name="P1" styleNumber="1" coords="(-5,5)">
     <label>1</label>
   </point>
-  <point styleNumber="2" coords="(0,5)">
+  <point name="P2" styleNumber="2" coords="(0,5)">
     <label>2</label>
   </point>
-  <point styleNumber="3" coords="(5,5)">
+  <point name="P3" styleNumber="3" coords="(5,5)">
     <label>3</label>
   </point>
-  <point styleNumber="4" coords="(-5,-5)">
+  <point name="P4" styleNumber="4" coords="(-5,-5)">
     <label>4</label>
   </point>
-  <point styleNumber="5" coords="(0,-5)">
+  <point name="P5" styleNumber="5" coords="(0,-5)">
     <label>5</label>
   </point>
-  <point styleNumber="6" coords="(5,-5)">
+  <point name="P6" styleNumber="6" coords="(5,-5)">
     <label>6</label>
   </point>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, point, point, point, point, point]"
+    renders:
+        P1: { label: "1", style: { markerStyle: circle } }
+        P2: { label: "2", style: { markerStyle: square } }
+        P3: { label: "3", style: { markerStyle: triangle } }
+        P4: { label: "4", style: { markerStyle: diamond } }
+        P5: { label: "5", style: { markerStyle: circle } }
+        P6: { label: "6", style: { markerStyle: circle } }
 ```
 
 
@@ -205,6 +270,31 @@ Points with standard styleNumbers one through six are illustrated. If unspecifie
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "A = (-2,2) (Constrained to grid) B = (2,2) (Attracted to grid) [graph: point, point]"
+steps:
+    - do: drag
+      name: A
+      to: [1.3, 2.8]
+      expect:
+          renders:
+              A: { coords: [1, 3] }
+    - do: drag
+      name: B
+      to: [3.1, -0.9]
+      expect:
+          renders:
+              B: { coords: [3, -1] }
+    - do: drag
+      name: B
+      to: [2.5, -1.5]
+      expect:
+          shows: "A = (1,3) (Constrained to grid) B = (2.5,-1.5) (Attracted to grid) [graph: point, point]"
+          renders:
+              B: { coords: [2.5, -1.5] }
+```
+
 
 
 Points can take constraints as children. Several different types of constraints are possible; in this example, the `<constrainToGrid/>{:dn}` and `<attractToGrid/>{:dn}` constraints are illustrated.
@@ -226,6 +316,19 @@ Points can take constraints as children. Several different types of constraints 
     <constrainTo>$line1</constrainTo>
   </point>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "p = (-2,-2) [graph: line, point]"
+steps:
+    - do: drag
+      name: p
+      to: [2, 0]
+      expect:
+          shows: "p = (1,1) [graph: line, point]"
+          renders:
+              p: { coords: [1, 1] }
 ```
 
 
@@ -254,6 +357,22 @@ Points can take constraints as children. Several different types of constraints 
 <animateFromSequence target="$t" from="-4pi" to="4pi" step="pi/16" animationInterval="100" animationOn="$on"/>
 ```
 
+```yaml expect
+expect:
+    renders:
+        p: { coords: [-12.566370614359172, 0] }
+steps:
+    - do: setBoolean
+      name: on
+      value: true
+      expect: {}
+    - do: wait
+      ms: 800
+      expect:
+          renders:
+              p: { coords: [-10.995574287564276, 1] }
+```
+
 
 
 A `<point>{:dn}` is animated by paraterizing its coordinates with respect to the `<number>{:dn}` `t`. The parameter is animated using the `<animateFromSequence/>{:dn}` component.
@@ -275,9 +394,37 @@ A `<point>{:dn}` is animated by paraterizing its coordinates with respect to the
 <p><mathInput bindValueTo="$A.x"><label><m>A_x = </m></label></mathInput>,
   <mathInput bindValueTo="$A.y"><label><m>A_y = </m></label></mathInput></p>
 <p><mathInput bindValueTo="$B.x"><label><m>B_x = </m></label></mathInput>,
-  <mathInput bindValueTo="$B.y"><label><m>B_y = </m></label></mathInput></p>
+  <mathInput name="By" bindValueTo="$B.y"><label><m>B_y = </m></label></mathInput></p>
 <p><mathInput bindValueTo="$C.x"><label><m>C_x = </m></label></mathInput>,
   <mathInput bindValueTo="$C.y"><label><m>C_y = </m></label></mathInput></p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, point, point] [5], [7] [7], [-2] [-2], [5]"
+    renders:
+        A: { coords: [5, 7] }
+        B: { coords: [7, -2] }
+        C: { coords: [-2, 5] }
+steps:
+    - do: drag
+      name: A
+      to: [1, 3]
+      expect:
+          shows: "[graph: point, point, point] [1], [3] [3], [-2] [-2], [1]"
+          renders:
+              A: { coords: [1, 3] }
+              B: { coords: [3, -2] }
+              C: { coords: [-2, 1] }
+    - do: typeMath
+      name: By
+      value: "4"
+      expect:
+          shows: "[graph: point, point, point] [1], [3] [3], [4] [4], [1]"
+          renders:
+              A: { coords: [1, 3] }
+              B: { coords: [3, 4] }
+              C: { coords: [4, 1] }
 ```
 
 
@@ -297,14 +444,22 @@ This example also illustrates how one can change a point either by dragging it o
 ```doenet-example
 <graph size="small">
   <shortDescription>A graph of a draggable point and a non-draggable point</shortDescription>
-  <point>(-6,0)
+  <point name="free">(-6,0)
     <label>I'm free!</label>
   </point>
-  <point draggable="false" styleNumber="2">
+  <point name="stuck" draggable="false" styleNumber="2">
     (6,0)
     <label>I'm stuck!</label>
   </point>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, point]"
+    renders:
+        free: { movable: true }
+        stuck: { movable: false }
 ```
 
 
@@ -327,6 +482,13 @@ The `draggable` attribute determines whether the `<point>{:dn}` can be dragged a
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "p = (3,2) [graph: point]"
+    renders:
+        p: { coords: [3, 2] }
+```
+
 
 
 The `x` and `y` attributes are used to specify isolated `<point>{:dn}` coordinates.
@@ -347,6 +509,13 @@ The `x` and `y` attributes are used to specify isolated `<point>{:dn}` coordinat
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "p = (2,3) [graph: point]"
+    renders:
+        p: { coords: [2, 3] }
+```
+
 
 
 The `coords` attribute specifies the `<point>{:dn}` coordinates.
@@ -365,6 +534,13 @@ The `coords` attribute specifies the `<point>{:dn}` coordinates.
   <shortDescription>A graph of a point with xs="2 3"</shortDescription>
   <point name="p" xs="2 3"/>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "p = (2,3) [graph: point]"
+    renders:
+        p: { coords: [2, 3] }
 ```
 
 
@@ -395,6 +571,20 @@ where `xs` is written, and gives a warning. `x`, `y` and `z` still come first:
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: point, point, point, point, point, point, point, point]"
+    renders:
+        A: { label: A, labelPosition: upperleft }
+        B: { label: B, labelPosition: upperright }
+        C: { label: C, labelPosition: top }
+        D: { label: D, labelPosition: left }
+        E: { label: E, labelPosition: right }
+        F: { label: F, labelPosition: lowerleft }
+        G: { label: G, labelPosition: bottom }
+        H: { label: H, labelPosition: lowerright }
+```
+
 
 
 The `labelPosition` attribute specifies the location of the point's label. Valid values are `upperleft`, `upperright`, `top`, `left`, `right`, `lowerleft`, `bottom`, `lowerright`. The default value is `upperright`.
@@ -419,6 +609,14 @@ The `labelPosition` attribute specifies the location of the point's label. Valid
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "Drag each of the points to observe the difference. [graph: point, point]"
+    references:
+        - { ref: $A.showCoordsWhenDragging, value: true }
+        - { ref: $B.showCoordsWhenDragging, value: false }
+```
+
 
 
 By default, a light-grey set of coordinates is shown while the user drags the point. To turn off this default behavior, set the `showCoordsWhenDragging` attribute to false.
@@ -439,6 +637,17 @@ By default, a light-grey set of coordinates is shown while the user drags the po
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "To see both points A and B, use the (-) button at the bottom of the graph to zoom out. [graph: point, point]"
+    renders:
+        A: { coords: [-15, 4] }
+        B: { coords: [15, 4] }
+    references:
+        - { ref: $A.hideOffGraphIndicator, value: true }
+        - { ref: $B.hideOffGraphIndicator, value: false }
+```
+
 
 
 By default, when a `<point>{:dn}` is dragged outside the extents of the `<graph>{:dn}`, or when a point is located outside the extents, an triangle-shaped indicator appears at the edge of the `<graph>{:dn}`. The user can either click this indicator to bring the `<point>{:dn}` back to the position of the cursor, or zoom out until the `<point>{:dn}` is visible again. 
@@ -456,15 +665,33 @@ In this example, only one indicator appears initially, since point A has the `hi
 ```doenet-example
 <graph size="small" displayXAxis="false" displayYAxis="false">
   <shortDescription>A graph of points drawn with different marker shapes</shortDescription>
-  <point coords="(-6,1)" markerStyle="circle"><label>circle</label></point>
-  <point coords="(-2,3)" markerStyle="square"><label>square</label></point>
-  <point coords="(2,5)" markerStyle="triangle"><label>triangle</label></point>
-  <point coords="(6,7)" markerStyle="diamond"><label>diamond</label></point>
-  <point coords="(-6,-7)" markerStyle="triangleDown"><label>triangleDown</label></point>
-  <point coords="(-2,-5)" markerStyle="triangleLeft"><label>triangleLeft</label></point>
-  <point coords="(2,-3)" markerStyle="cross"><label>cross</label></point>
-  <point coords="(6,-1)" markerStyle="plus"><label>plus</label></point>
+  <point coords="(-6,1)" markerStyle="circle" name="circle"><label>circle</label></point>
+  <point coords="(-2,3)" markerStyle="square" name="square"><label>square</label></point>
+  <point coords="(2,5)" markerStyle="triangle" name="triangle"><label>triangle</label></point>
+  <point coords="(6,7)" markerStyle="diamond" name="diamond"><label>diamond</label></point>
+  <point coords="(-6,-7)" markerStyle="triangleDown" name="triangleDown"><label>triangleDown</label></point>
+  <point coords="(-2,-5)" markerStyle="triangleLeft" name="triangleLeft"><label>triangleLeft</label></point>
+  <point coords="(2,-3)" markerStyle="cross" name="cross"><label>cross</label></point>
+  <point coords="(6,-1)" markerStyle="plus" name="plus"><label>plus</label></point>
+  <point coords="(-8,9)" markerStyle="triangleUp" name="triangleUp"><label>triangleUp</label></point>
+  <point coords="(8,-9)" markerStyle="triangleRight" name="triangleRight"><label>triangleRight</label></point>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, point, point, point, point, point, point, point, point, point]"
+    renders:
+        circle: { style: { markerStyle: circle, filled: true } }
+        square: { style: { markerStyle: square, filled: true } }
+        triangle: { style: { markerStyle: triangle, filled: true } }
+        diamond: { style: { markerStyle: diamond, filled: true } }
+        triangleDown: { style: { markerStyle: triangledown, filled: true } }
+        triangleLeft: { style: { markerStyle: triangleleft, filled: true } }
+        cross: { style: { markerStyle: cross, filled: false } }
+        plus: { style: { markerStyle: plus, filled: false } }
+        triangleUp: { style: { markerStyle: triangle, filled: true } }
+        triangleRight: { style: { markerStyle: triangleright, filled: true } }
 ```
 
 
@@ -481,11 +708,21 @@ The `markerStyle` attribute sets the shape of the marker drawn at the point. Val
 ```doenet-example
 <graph size="small" displayXAxis="false" displayYAxis="false">
   <shortDescription>A graph of points drawn at increasing marker sizes</shortDescription>
-  <point coords="(-6,0)" markerSize="3"><label>3</label></point>
-  <point coords="(-2,0)" markerSize="6"><label>6</label></point>
-  <point coords="(2,0)" markerSize="10"><label>10</label></point>
-  <point coords="(6,0)" markerSize="16"><label>16</label></point>
+  <point coords="(-6,0)" markerSize="3" name="size3"><label>3</label></point>
+  <point coords="(-2,0)" markerSize="6" name="size6"><label>6</label></point>
+  <point coords="(2,0)" markerSize="10" name="size10"><label>10</label></point>
+  <point coords="(6,0)" markerSize="16" name="size16"><label>16</label></point>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, point, point, point]"
+    renders:
+        size3: { style: { markerSize: 3 } }
+        size6: { style: { markerSize: 6 } }
+        size10: { style: { markerSize: 10 } }
+        size16: { style: { markerSize: 16 } }
 ```
 
 
@@ -502,9 +739,17 @@ The `markerSize` attribute sets the size of the marker in pixels. The default va
 ```doenet-example
 <graph size="small" displayXAxis="false" displayYAxis="false">
   <shortDescription>A graph of a filled marker and an open marker</shortDescription>
-  <point coords="(-3,0)" markerStyle="square"><label>filled</label></point>
-  <point coords="(3,0)" markerStyle="square" markerFilled="false"><label>open</label></point>
+  <point name="filled" coords="(-3,0)" markerStyle="square"><label>filled</label></point>
+  <point name="open" coords="(3,0)" markerStyle="square" markerFilled="false"><label>open</label></point>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, point]"
+    renders:
+        filled: { style: { filled: true } }
+        open: { style: { filled: false } }
 ```
 
 
@@ -550,6 +795,38 @@ The `markerFilled` attribute determines whether the marker is drawn solid (`true
     </ul>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: circle, point, point] [false] Standard graphical attributes: hide layer (0) is default value. styleNumber 1 - 6 applyStyleToLabel maskLabel labelIsName"
+    renders:
+        A:
+            label: A
+            style:
+                markerColor: "#a6510c"
+                markerColorDarkMode: "#F19143"
+                labelColor: "#a6510c"
+                labelColorDarkMode: "#F19143"
+        B:
+            coords: [3, 3]
+            label: B
+            style:
+                markerColor: "#D4042D"
+                markerColorDarkMode: "#F1466A"
+                labelColor: "#D4042D"
+                labelColorDarkMode: "#F1466A"
+    references:
+        - { ref: $A.layer, value: 1 }
+        - { ref: $B.layer, value: 0 }
+        - { ref: $A.maskLabel, value: false }
+        - { ref: $B.maskLabel, value: true }
+steps:
+    - do: setBoolean
+      name: hidePointA
+      value: true
+      expect:
+          shows: "[graph: circle, point] [true] Standard graphical attributes: hide layer (0) is default value. styleNumber 1 - 6 applyStyleToLabel maskLabel labelIsName"
+```
+
 
 
 The uses of the following standard graphical attributes are illustrated: `hide`, `layer`, `styleNumber`, `applyStyleToLabel`, `maskLabel` and `labelIsName`.
@@ -576,6 +853,11 @@ By default, a point's label is drawn with a transparent background; setting `mas
 <p><c>showCoordsWhenDragging</c> = $p.showCoordsWhenDragging</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: point] x, y = 2 , 3 coords = (2,3) xs = 2, 3 labelPosition = upperright showCoordsWhenDragging = true"
+```
+
 
 
 The above listed `<point>{:dn}` attributes are also accessible as properties.
@@ -594,6 +876,11 @@ The above listed `<point>{:dn}` attributes are also accessible as properties.
 </graph>
 
 <p><c>numDimensions</c> = $p.numDimensions</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point] numDimensions = 2"
 ```
 
 
@@ -616,6 +903,11 @@ An edit doesn't change it: typing a value with another number of coordinates int
 </graph>
 
 <p><c>latex</c> = $p.latex</p>
+```
+
+```yaml expect
+expect:
+    shows: '[graph: point] latex = \left( 0, 3 \right)'
 ```
 
 
@@ -641,6 +933,22 @@ The `latex` property renders the latex code associated with rendering the coordi
     <attractToGrid dx="2" dy="2"/>
   </point>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "Move the point on and off the grid to observe changes to the property. p = (1.5,1.5) constraintUsed = false [graph: point]"
+steps:
+    - do: drag
+      name: p
+      to: [2.1, 1.9]
+      expect:
+          shows: "Move the point on and off the grid to observe changes to the property. p = (2,2) constraintUsed = true [graph: point]"
+    - do: drag
+      name: p
+      to: [3, 1]
+      expect:
+          shows: "Move the point on and off the grid to observe changes to the property. p = (3,1) constraintUsed = false [graph: point]"
 ```
 
 

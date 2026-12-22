@@ -93,6 +93,7 @@ const PHASES: Phase[] = [
 describe.runIf(DRAGBENCH_ENABLED)("drag benchmark", () => {
     it(
         "reports per-phase drag cost with and without the tabular",
+        { tags: ["internal"] },
         async () => {
             const withTabular = await measure({ withTabular: true });
             const withoutTabular = await measure({ withTabular: false });
@@ -116,6 +117,7 @@ describe.runIf(DRAGBENCH_ENABLED)("drag benchmark", () => {
 
     it(
         "reports keystroke cost with the dependents on and off screen",
+        { tags: ["internal"] },
         async () => {
             const onScreen = await measureTyping({ offscreen: false });
             const offScreen = await measureTyping({ offscreen: true });
