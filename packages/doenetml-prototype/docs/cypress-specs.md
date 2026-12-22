@@ -446,7 +446,7 @@ reload/host cases, which move to family 7.
    - **Ported** whole after all: `prototype/tabularTag.cy.js` (`tagSpecific/tabular.cy.js`,
      the cell padding, all 5 pass) and `prototype/mathdisplayTag.cy.js`
      (`tagSpecific/mathdisplay.cy.js`). In mathdisplay, the 4 numbered-equation cases are
-     known failures: a ref to a numbered equation draws no text (sent to L).
+     known failures: a ref to a numbered equation draws no text (CORE-REQUESTS row 105).
    - MathJax:
      - `tagSpecific/mathdisplay.cy.js`
      - `tagSpecific/mathEmbeddedInputs.cy.js`: **ported** whole in

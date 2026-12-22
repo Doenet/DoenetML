@@ -20,7 +20,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "a ref to a numbered equation draws no text where it should show its number, (1) (sent to L)",
+            "a ref to a numbered equation draws no text where it should show its number, (1) (CORE-REQUESTS row 105)",
             "numbered equations",
             () => {
                 cy.window().then(async (win) => {
@@ -92,7 +92,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "a ref to a numbered equation draws no text where it should show its number, (1) (sent to L)",
+            "a ref to a numbered equation draws no text where it should show its number, (1) (CORE-REQUESTS row 105)",
             "dynamic numbered equations",
             () => {
                 cy.window().then(async (win) => {
@@ -335,7 +335,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "a ref to a numbered equation draws no text where it should show its number, (1) (sent to L)",
+            "a ref to a numbered equation draws no text where it should show its number, (1) (CORE-REQUESTS row 105)",
             "dynamic numbered aligned equations",
             () => {
                 cy.window().then(async (win) => {
@@ -601,7 +601,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "a ref to a numbered equation draws no text where it should show its number, (1) (sent to L)",
+            "a ref to a numbered equation draws no text where it should show its number, (1) (CORE-REQUESTS row 105)",
             "dynamic numbered aligned equations, numbering swapped",
             () => {
                 cy.window().then(async (win) => {
