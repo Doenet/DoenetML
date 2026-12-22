@@ -266,6 +266,10 @@ const ALIASES = new Map([
     ...SECTION_TAGS.map((t) => [t, "division"]),
     ["integer", "number"],
     ["me", "md"],
+    // the cells view draws a `<term>` as an `<alert>` (view/elements.rs
+    // names it so, and the bridge's contract checks the name), so the two
+    // are one renderer here
+    ["term", "alert"],
 ]);
 export function canonicalComp(comp) {
     return ALIASES.get(comp) ?? comp;

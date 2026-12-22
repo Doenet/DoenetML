@@ -103,3 +103,13 @@ test("what an input's label holds is the label's on both sides", () => {
     assert.deepEqual(dom, []);
     assert.deepEqual(styles, []);
 });
+
+test("a term the cells view draws as an alert is no difference", () => {
+    const rows = (comp) => [
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["p", "div.para[role=paragraph]", "", 0, 1, {}],
+        [comp, "strong", "word", 1, 2, {}],
+    ];
+    const { dom } = compareRenders(render(rows("term")), render(rows("alert")));
+    assert.deepEqual(dom, []);
+});
