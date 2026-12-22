@@ -107,8 +107,6 @@ expectedFailures:
         reason: "the value property is 1 or 0, and shows as 1 or 0; a boolean input has no text or prefill property"
         fails:
             - "after the load: shows"
-            - "after the load: $bi.value is [0]"
-            - "after the load: $bt.value is [1]"
             - "after the load: $bi.text is"
             - "after the load: $bi.prefill is"
             - "after the load: $bt.prefill is"

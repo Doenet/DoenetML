@@ -11,7 +11,6 @@ import init, {
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 import { encodeDast } from "@doenet/cells-core/cdast-encode";
 import type { DastRoot } from "@doenet/parser";
-import { resolveWasmInput } from "../../../../doenetml-worker/src/wasmLoading";
 import { CellsBridge } from "./bridge";
 
 export const CELLS_WASM_FILE_NAME = "cells_wasm_bg.wasm";
@@ -30,17 +29,25 @@ export function cellsCoreGeneration() {
     return generation;
 }
 
-/** Instantiate the cells core's wasm, once; `wasm` overrides where it comes
- * from (the bytes, in a test). */
+/** Where the cells core's wasm comes from: its bytes, its compiled module,
+ * a response or a URL. */
+export type CellsWasmInput =
+    BufferSource | WebAssembly.Module | Response | URL | string;
+
+/** Instantiate the cells core's wasm, once. `wasm` says where it comes
+ * from (the bytes, in a test), or is a function that finds it, called only
+ * when nothing is instantiated yet (the cells worker's fetch beside its
+ * script). With neither, it is the file beside the binding's glue. */
 export function initCellsCore(
-    wasm?: BufferSource | WebAssembly.Module,
+    wasm?: CellsWasmInput | (() => Promise<CellsWasmInput>),
 ): Promise<WebAssembly.Memory> {
     if (!memoryPromise) {
         // Cleared on failure, so a later load can retry the fetch.
         memoryPromise = (async () => {
-            const input =
-                wasm ?? (await resolveWasmInput(CELLS_WASM_FILE_NAME));
-            const output = await init({ module_or_path: input });
+            const input = typeof wasm === "function" ? await wasm() : wasm;
+            const output = await init(
+                input === undefined ? undefined : { module_or_path: input },
+            );
             currentMemory = output.memory;
             return output.memory;
         })().catch((e) => {

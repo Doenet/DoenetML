@@ -3,8 +3,8 @@ import {
     coreKindOfSavedState,
     savedStateMismatch,
     savedStateOrigin,
-} from "../src/savedState";
-import { data_format_version } from "../src";
+} from "../src/cells/bridge/savedState";
+import { data_format_version } from "../../utils/src";
 
 /** A JavaScript-core payload, as `reportScoreAndState` carries it. */
 const JS = {

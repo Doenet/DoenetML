@@ -10,11 +10,6 @@
             "unexpected error cells-unsupported at"
         ]
     },
-    "reference/boolean.mdx#45a013ba04": {
-        "ref": "#3544",
-        "reason": "the value property shows as 0 or 1",
-        "fails": ["after the load: shows", "after step 1 (typeMath): shows"]
-    },
     "reference/boolean.mdx#6c0999307b": {
         "ref": "#3535",
         "reason": "a boolean has no comparison-setting properties",
