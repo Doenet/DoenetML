@@ -514,3 +514,52 @@ export function CodeEditorTabPanels({
         </div>
     );
 }
+
+/** The accessibility button beside the viewer's Update button, as the
+ * current viewer's `AccessibilityStatusButton`: it opens and closes the
+ * accessibility report, and says what the report holds. */
+export function AccessibilityStatusButton({
+    diagnostics,
+    isReportOpen,
+    onToggle,
+}: {
+    diagnostics: DiagnosticsByTab;
+    isReportOpen: boolean;
+    onToggle: () => void;
+}) {
+    const level1 = diagnostics.accessibilityLevel1Count;
+    const level2 = diagnostics.accessibilityLevel2Count;
+    const action = isReportOpen ? "close" : "open";
+    let title: string;
+    let label: string;
+    if (level1 > 0) {
+        title = `WCAG AA accessibility violation identified. Click to ${action} accessibility report.`;
+        label = `WCAG AA accessibility violation identified. ${level1} WCAG AA violation${level1 === 1 ? "" : "s"} found. Click to ${action} accessibility report.`;
+    } else if (level2 > 0) {
+        title = `Click to ${action} accessibility report. No WCAG AA violations were found, but additional accessibility recommendations are available.`;
+        label = `No WCAG AA violations identified. ${level2} additional accessibility recommendation${level2 === 1 ? "" : "s"} found. Click to ${action} accessibility report.`;
+    } else {
+        title = `Click to ${action} accessibility report. No accessibility issues were found.`;
+        label = `No WCAG AA violations identified. Click to ${action} accessibility report.`;
+    }
+    return (
+        <button
+            type="button"
+            className={`accessibility-status-button ${
+                level1 > 0 ? "has-level-1-issues" : "no-level-1-issues"
+            }`}
+            onClick={onToggle}
+            title={title}
+            aria-label={label}
+        >
+            {level1 > 0 ? (
+                <>
+                    <IoAccessibility />
+                    <span>WCAG</span>
+                </>
+            ) : (
+                <IoAccessibility />
+            )}
+        </button>
+    );
+}

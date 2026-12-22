@@ -17,6 +17,7 @@ import { useTabStore } from "@ariakit/react";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { prettyPrint } from "@doenet/parser/pretty-printer";
 import {
+    AccessibilityStatusButton,
     CodeEditorFooter,
     CodeEditorTabPanels,
     diagnosticsByTab,
@@ -26,6 +27,7 @@ import { isMacPlatform, isSaveShortcutKeydown } from "@doenet/utils";
 import { RxUpdate } from "react-icons/rx";
 import { BsExclamationTriangleFill } from "react-icons/bs";
 import "./code-editor.css";
+import "./code-editor-help.css";
 
 // The editor is loaded when a document first draws one, so a document
 // without one does not load it.
@@ -301,6 +303,13 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                         ) : undefined}
                     </UiButton>
                 )}
+                <AccessibilityStatusButton
+                    diagnostics={byTab}
+                    isReportOpen={
+                        panelIsOpen && selectedTabId === "accessibility"
+                    }
+                    onToggle={() => activateTab("accessibility")}
+                />
             </div>
             <div className="viewer" id={`${htmlId}-viewer`} tabIndex={-1}>
                 <React.Suspense fallback={null}>
