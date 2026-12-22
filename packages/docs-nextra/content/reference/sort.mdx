@@ -185,11 +185,11 @@ with any other numbers. What a type is depends on the kind of item:
 
 Items of two types, such as a `<number>{:dn}` beside a `<text>{:dn}`, or a `<point>{:dn}`
 beside a `<vector>{:dn}`, are an error, shown in place of the sorted list: give each type
-a `<sort>{:dn}` of its own. For values, `type` is the other way: as on a `<list>{:dn}`, a
+a `<sort>{:dn}` of its own. So is a `<sort>{:dn}` of objects or content without
+`sortByProp`. For values, `type` is the other way: as on a `<list>{:dn}`, a
 `type` written converts a value of another type, so
 `<sort type="number">3 2 <text>5</text></sort>{:dn}` reads the text as the number 5 and
-shows `2, 3, 5`. So is a `<sort>{:dn}` of objects or content without
-`sortByProp`. An `<m>{:dn}` shows LaTeX and isn't a math, so to sort it with maths, write
+shows `2, 3, 5`. An `<m>{:dn}` shows LaTeX and isn't a math, so to sort it with maths, write
 `<math><m>…</m></math>{:dn}`, which reads its LaTeX as math; likewise
 `<text><label>…</label></text>{:dn}` sorts a `<label>{:dn}` with texts.
 

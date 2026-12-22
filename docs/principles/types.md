@@ -845,8 +845,9 @@ is `7`. `type="number"` asks for numbers, and words need `type="text"`: as maths
 product of letters.
 
 Components in those tags are typed by their tags, and a `<number>` beside a `<text>` in a
-`<tally>` or `<markers>` with no `type` is an error at the tag, as LISTS-2.5 makes it for `<sort>`;
-a `type` written converts them, as on a `<list>` (LISTS-2.5). Plain text is never such a mix.
+`<markers>`, or in a `<tally>` with no `type`, is an error at the tag, as LISTS-2.5 makes it for
+`<sort>`; a `type` written on a `<tally>` converts them, as on a `<list>` (LISTS-2.5). Plain text
+is never such a mix.
 
 **Examples.**
 | Written | Result |
