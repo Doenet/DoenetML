@@ -118,11 +118,11 @@ fn census() {
     // one each here.
     // An answer's `numIncorrectSubmissions` (#3760), essential and
     // written by its submit: the golden set's six answers count one each
-    // here. An attribute echoed as a prop (ADR 0124) is an author's value,
-    // a given value no student's action writes; an extend's echo it does
-    // not write aliases its referent's, so it counts once, there (#3500).
-    assert_eq!(golden.0, 725, "the golden set as Context counted it");
-    assert_eq!(sir.0, 5057, "sir.doenet as Context counted it");
+    // here. An attribute echoed as a prop (ADR 0124) is planned only where
+    // the document reads a prop of its name (ADR 0127): the golden set
+    // and sir.doenet read none.
+    assert_eq!(golden.0, 522, "the golden set as Context counted it");
+    assert_eq!(sir.0, 1942, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed

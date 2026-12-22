@@ -56,6 +56,10 @@ impl Planning<'_> {
             let Some(default) = def.echo else {
                 continue;
             };
+            // One the document never reads is the missing value (ADR 0127).
+            if crate::compile::unread_derived(def) {
+                continue;
+            }
             let written = if node == NodeId::NONE {
                 None
             } else {
