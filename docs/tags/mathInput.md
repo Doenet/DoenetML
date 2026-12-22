@@ -867,15 +867,6 @@ steps:
       name: mi
       value: xyz
       expect: { shows: "[xyz] 1; x y z; ＿; x y z; x y z" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no prop list; its vector shows as ( 1, 2 )"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.list"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1173,15 +1164,6 @@ steps:
       expect:
           showsOf: [{ name: p, shows: "5, y, 7|5, NaN, 7" }]
           diagnostics: [{ level: warning, marks: <mathList>$mi.list</mathList> }, { level: warning, marks: <numberList>$mi.list</numberList> }]
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no list property"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.list"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.list"'
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
@@ -1888,14 +1870,6 @@ steps:
       name: mi
       value: x,y,z
       expect: { shows: "[x, y, z] x, y, z|x, y, z" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no prop list"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.list"'
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
