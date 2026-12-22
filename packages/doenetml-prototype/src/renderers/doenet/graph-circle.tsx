@@ -19,6 +19,11 @@ import {
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
+import {
+    placeCircleIndicator,
+    type Sides,
+    useRedrawOnBoxChange,
+} from "./jsxgraph/off-graph";
 
 type CircleData = {
     props: GraphLabelProps &
@@ -30,11 +35,26 @@ type CircleData = {
         };
 };
 
-/** A circle. Dragging it moves its center. */
-export const CircleInGraph: BasicComponent<CircleData> = ({ node }) => {
+/** A circle. Dragging it moves its center. Wholly off the board, it is
+ * marked at the board's edge nearest it by a triangle pointing its way,
+ * which a drag moves the circle by (#2921), as in `DoenetViewer`. */
+export const CircleInGraph: BasicComponent<CircleData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
     const dispatch = useAppDispatch();
     const id = node.data.id;
+    const latest = React.useRef(node.data.props);
+    latest.current = node.data.props;
+    // Whether the marker was last drawn.
+    const marked = React.useRef(false);
+    useRedrawOnBoxChange(board, (board) => {
+        const { numericalCenter, numericalRadius } = latest.current;
+        const at = placeCircleIndicator(
+            numericalCenter,
+            numericalRadius,
+            board,
+        );
+        return at !== null || marked.current;
+    });
 
     useGraphObjects(board, node.data.props, {
         ready: ({ numericalCenter, numericalRadius }) =>
@@ -65,25 +85,79 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node }) => {
             });
             circle.on("up", resync);
             sendClicked(circle, dispatch, id, "circle", "circleClicked");
-            return { objects: [circle, center], circle, center, radius };
+            // The marker off the board: a drag moves the circle with it.
+            const indicator: JSG.Point = board.create("point", [0, 0], {
+                ...look.point(),
+                visible: false,
+                showInfobox: false,
+            });
+            const offset = { current: [0, 0] as [number, number] };
+            indicator.on("down", () => {
+                const [ix, iy] = xy(indicator);
+                const [cx, cy] = xy(center);
+                offset.current = [cx - ix, cy - iy];
+            });
+            indicator.on("drag", () => {
+                const [ix, iy] = xy(indicator);
+                const action: Action = {
+                    component: "circle",
+                    actionName: "moveCircle",
+                    componentIdx: id,
+                    args: {
+                        center: [
+                            ix + offset.current[0],
+                            iy + offset.current[1],
+                        ],
+                    },
+                };
+                dispatch(coreActions.dispatchAction(action));
+            });
+            indicator.on("up", resync);
+            return {
+                objects: [indicator, circle, center],
+                circle,
+                center,
+                radius,
+                indicator,
+                sides: [0, 0] as Sides,
+            };
         },
-        update: (
-            { circle, center, radius },
-            { numericalCenter: [cx, cy], numericalRadius: r, filled },
-        ) => {
-            setFilled(circle, filled === true);
+        update: (made, props) => {
+            const { circle, center, radius, indicator } = made;
+            const {
+                numericalCenter: [cx, cy],
+                numericalRadius: r,
+                filled,
+                selectedStyle,
+            } = props;
+            setFilled(
+                circle,
+                filled === true,
+                0,
+                typeof selectedStyle?.fillOpacity === "number",
+            );
             setVisible(circle, finite(cx, cy, r));
             setCoords(center, cx, cy);
             radius.current = r;
             refresh(circle);
+            const at = placeCircleIndicator([cx, cy], r, indicator.board);
+            setVisible(indicator, at !== null);
+            if (at) setCoords(indicator, at.x, at.y);
+            made.sides = at?.sides ?? [0, 0];
+            marked.current = at !== null;
         },
-        style: ({ circle }, { filled }) => ({
+        style: ({ circle, indicator, sides }, { filled }) => ({
             stroke: [circle],
             fill: [circle],
             filled: filled === true,
-            drag: [circle],
+            drag: [circle, indicator],
+            // Its marker is filled, whatever the circle's marker style says.
+            marker: indicator,
+            open: false,
+            offSides: sides,
         }),
         label: { of: (made) => made.circle, kind: "shape", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

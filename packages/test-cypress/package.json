@@ -51,6 +51,7 @@
                 "../prefigure:build",
                 "../ui-components:build",
                 "../standalone:build",
+                "../doenetml-prototype:build:standalone",
                 "../math:build"
             ]
         }

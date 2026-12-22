@@ -433,6 +433,12 @@ impl Share<'_> {
             {
                 return None;
             }
+            // So is math text with no reference (`<math>y</math>`): an
+            // expression a reader may write through an input bound to it,
+            // which two maths written alike hold apart (#3486).
+            Flow::MathHandle(x, _) | Flow::MathValue(x) if self.c.arena.no_cells(*x) => {
+                return None;
+            }
             // Lowered from its expression alone.
             Flow::Math(x) if own_math => {
                 (What::Math(self.c.expr_class[x.index()].get()), None, vec![])

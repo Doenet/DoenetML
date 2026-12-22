@@ -157,6 +157,10 @@ fn an_index_between_iterations_is_rounded() {
     assert!(nan(&doc, "byk"));
     doc.request(&[req(&doc, "k", "value", 3.0)]);
     assert_eq!(v(&doc, "byk", "value"), 3.0);
+    doc.request(&[req(&doc, "k", "value", 1.4)]);
+    assert_eq!(v(&doc, "byk", "value"), 1.0);
+    doc.request(&[req(&doc, "k", "value", 3.6)]);
+    assert!(nan(&doc, "byk"));
 }
 
 /// Entries inside a repeat whose iterations a cell index also chooses

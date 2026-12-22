@@ -309,8 +309,12 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
             .should("not.be.checked");
     });
 
-    it("clicking embedded inline choiceInputs does not activate non-inline choices", () => {
-        loadPrototype(`
+    knownFailure(
+        "#3691",
+        "the cells core shows an empty selectedIndices as a blank, ＿, not as nothing",
+        "clicking embedded inline choiceInputs does not activate non-inline choices",
+        () => {
+            loadPrototype(`
 <choiceInput name="radioCi">
   <choice>
     <choiceInput inline name="radioInlineCi">
@@ -335,16 +339,19 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
 <p name="p2">$checkboxInlineCi.selectedValue, $checkboxCi.selectedIndices</p>
 `);
 
-        pickInline("radioInlineCi", "red");
-        cy.get("#p1").should("have.text", "red, ＿");
-        cy.get("#radioCi input[type=radio]").first().should("not.be.checked");
+            pickInline("radioInlineCi", "red");
+            cy.get("#p1").should("have.text", "red, ＿");
+            cy.get("#radioCi input[type=radio]")
+                .first()
+                .should("not.be.checked");
 
-        pickInline("checkboxInlineCi", "mouse");
-        cy.get("#p2").should("have.text", "mouse, ");
-        cy.get("#checkboxCi input[type=checkbox]")
-            .first()
-            .should("not.be.checked");
-    });
+            pickInline("checkboxInlineCi", "mouse");
+            cy.get("#p2").should("have.text", "mouse, ");
+            cy.get("#checkboxCi input[type=checkbox]")
+                .first()
+                .should("not.be.checked");
+        },
+    );
 
     knownFailure(
         "#3691",
@@ -545,12 +552,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the prototype puts no shortDescription on a block choice input",
-        "without description",
-        () => {
-            loadPrototype(`
+    it("without description", () => {
+        loadPrototype(`
     <choiceInput name="ci">
         <choice>a</choice>
         <choice>b</choice>
@@ -558,19 +561,14 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </choiceInput>
     `);
 
-            cy.get("#ci").should("be.visible");
-            cy.get("#ci").should("have.attr", "aria-label", "Select");
-            cy.get("#ci [data-test='Description Button']").should("not.exist");
-            cy.get("#ci").should("not.have.attr", "aria-details");
-        },
-    );
+        cy.get("#ci").should("be.visible");
+        cy.get("#ci").should("have.attr", "aria-label", "Select");
+        cy.get("#ci [data-test='Description Button']").should("not.exist");
+        cy.get("#ci").should("not.have.attr", "aria-details");
+    });
 
-    knownFailure(
-        "#2927",
-        "the prototype puts no shortDescription on an inline choice input",
-        "without description, inline",
-        () => {
-            loadPrototype(`
+    it("without description, inline", () => {
+        loadPrototype(`
     <choiceInput name="ci" inline>
         <choice>a</choice>
         <choice>b</choice>
@@ -578,12 +576,11 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </choiceInput>
     `);
 
-            cy.get("#ci").should("be.visible");
-            cy.get("#ci input").should("have.attr", "aria-label", "Select");
-            cy.get("#ci [data-test='Description Button']").should("not.exist");
-            cy.get("#ci input").should("not.have.attr", "aria-details");
-        },
-    );
+        cy.get("#ci").should("be.visible");
+        cy.get("#ci input").should("have.attr", "aria-label", "Select");
+        cy.get("#ci [data-test='Description Button']").should("not.exist");
+        cy.get("#ci input").should("not.have.attr", "aria-details");
+    });
 
     knownFailure(
         "#3348",

@@ -40,16 +40,29 @@ type PolygonData = {
  * one, each only where the core's flags allow it. A change in the number
  * of vertices draws it anew.
  */
-export const PolygonInGraph: BasicComponent<PolygonData> = ({ node }) => (
-    <Shape node={node} closed actionName="movePolygon" />
+export const PolygonInGraph: BasicComponent<PolygonData> = ({
+    node,
+    htmlId,
+}) => (
+    <>
+        <Shape node={node} closed actionName="movePolygon" />
+        {/* Its anchor, as in production: the board draws the rest. */}
+        <span id={htmlId} />
+    </>
 );
 
 /**
  * A polyline that is a shape (ADR 0075): a polygon that is not closed,
  * dragged as a polygon is (`movePolyline`).
  */
-export const OpenPolygonInGraph: BasicComponent<PolygonData> = ({ node }) => (
-    <Shape node={node} closed={false} actionName="movePolyline" />
+export const OpenPolygonInGraph: BasicComponent<PolygonData> = ({
+    node,
+    htmlId,
+}) => (
+    <>
+        <Shape node={node} closed={false} actionName="movePolyline" />
+        <span id={htmlId} />
+    </>
 );
 
 function Shape({
@@ -138,7 +151,22 @@ function Shape({
             // a vertex is dragged.
             const held = isHeld(props);
             const draggable = props.draggable !== false && !held;
-            if (closed) setFilled(polygon, filled === true, 0.1);
+            // Not filled, its inside is clear and it is dragged by its
+            // sides, as DoenetViewer's.
+            if (closed) {
+                setFilled(
+                    polygon,
+                    filled === true,
+                    0,
+                    typeof props.selectedStyle?.fillOpacity === "number",
+                );
+                if (
+                    polygon.getAttribute("hasInnerPoints") !==
+                    (filled === true)
+                ) {
+                    polygon.setAttribute({ hasInnerPoints: filled === true });
+                }
+            }
             if (vertices.length !== numericalVertices.length) {
                 return; // about to be made anew
             }

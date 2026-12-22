@@ -49,13 +49,28 @@ type PolylineData = {
  * where it has them, and an equilibrium curve is
  * dashed while it is unstable, which a click on a switchable one switches.
  */
-export const PolylineInGraph: BasicComponent<PolylineData> = ({ node }) => {
+export const PolylineInGraph: BasicComponent<PolylineData> = ({
+    node,
+    htmlId,
+}) => {
     // A polyline the core sends drag flags for is a shape (ADR 0075),
     // drawn and dragged as an open polygon.
     if ((node.data.props as { draggable?: boolean }).draggable !== undefined) {
-        return <OpenPolygonInGraph node={node as any} ancestors="" />;
+        return (
+            <OpenPolygonInGraph
+                node={node as any}
+                ancestors=""
+                htmlId={htmlId}
+            />
+        );
     }
-    return <Curve node={node} />;
+    return (
+        <>
+            <Curve node={node} />
+            {/* Its anchor, as in production: the board draws the rest. */}
+            <span id={htmlId} />
+        </>
+    );
 };
 
 /** A curve through its vertices: a function's samples, a curve through
@@ -81,6 +96,9 @@ function Curve({
             const curve: JSG.Curve = board.create("curve", [[], []], {
                 ...look.line(),
                 fixed: true,
+                // Not lit on hover, and its ends square, as DoenetViewer's.
+                highlight: false,
+                lineCap: "butt",
             });
             onClick(curve, () => {
                 if (!latest.current.switchable) {

@@ -68,9 +68,15 @@ const KNOWN_UNCLEAN = new Map([
  * where a `FlatDastRoot` was declared. Add a package's `test` here once it
  * type-checks clean. The cells worker (`doenetml-worker/src/cells`) is one
  * too: it imports the core API's source, outside the worker's composite
- * project, so it is checked as a project of its own.
+ * project, so it is checked as a project of its own. So is the prototype's
+ * standalone entry (`doenetml-prototype/standalone`), which imports
+ * `@doenet/standalone`'s source.
  */
-const TEST_PROJECTS = ["doenetml-prototype/test", "doenetml-worker/src/cells"];
+const TEST_PROJECTS = [
+    "doenetml-prototype/test",
+    "doenetml-prototype/standalone",
+    "doenetml-worker/src/cells",
+];
 
 const packagesDir = join(repoRoot, "packages");
 const packages = readdirSync(packagesDir, { withFileTypes: true })

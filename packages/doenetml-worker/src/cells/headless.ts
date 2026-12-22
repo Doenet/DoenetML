@@ -34,8 +34,8 @@ import {
     loadCore,
     type CreateDocumentOptions,
     type LoadCoreOptions,
-} from "./cells/core";
-import { FATAL_PREFIX } from "./cells/document";
+} from "../../../doenetml-core/src/cells/core";
+import { FATAL_PREFIX } from "../../../doenetml-core/src/cells/document";
 import type {
     CallResult,
     DoenetDocument,
@@ -43,7 +43,7 @@ import type {
     Flags,
     PropChange,
     SavedState,
-} from "./index";
+} from "../../../doenetml-core/src/index";
 
 export type CellsApiHeadlessCoreFactoryOptions = {
     /** The cells core's wasm (`cells_wasm_bg.wasm`); see `loadCore`. */

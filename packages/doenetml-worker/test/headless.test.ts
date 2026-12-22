@@ -1,5 +1,5 @@
 /**
- * The cells core's `HeadlessCore` over the core API (`../src/headless.ts`):
+ * The cells core's `HeadlessCore` over the core API (`../src/cells/headless.ts`):
  * what a headless caller relies on beyond what a document shows. The
  * principle cases and the docs examples run the cells core through it too.
  */
@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { HeadlessCoreFactory } from "@doenet/utils";
-import { createCellsApiHeadlessCoreFactory } from "../src/headless";
+import { createCellsApiHeadlessCoreFactory } from "../src/cells/headless";
 
 const WASM = fileURLToPath(
     new URL("../../cells-core/pkg-test/cells_wasm_bg.wasm", import.meta.url),

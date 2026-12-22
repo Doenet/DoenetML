@@ -150,13 +150,6 @@ steps:
     - do: click
       name: free
       expect: { shows: "[graph] 0 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the click on the fixed point triggers the updateValue: 1"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case
@@ -927,12 +920,6 @@ expect: { shows: "y 4 c x + 1 3 a" }
 name: a hidden boolean isn't drawn, and its value is still read
 doenetML: <boolean name="b" hide>true</boolean><boolean hide="false">false</boolean><p>$b.value</p>
 expect: { shows: "false true" }
-expectedFailures:
-    cells:
-        ref: "#3544"
-        reason: "a boolean's value property shows as 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2422,12 +2409,6 @@ expectedFailures:
 name: an extend of a sequence's entry is fixed
 doenetML: <sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/><p>$m.fixed</p>
 expect: { shows: "1, 2 1 true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend of a sequence entry reports fixed false"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2752,12 +2733,6 @@ steps:
       name: mi2
       value: "5"
       expect: { shows: "[5] [5]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an extend with an attribute of its own doesn't share its source's entry: typing 5 in mi2 leaves mi empty"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3229,18 +3204,9 @@ expectedFailures:
     ref: "#3844"
     reason: "a copy takes its container's fixed, not the fixed, fixLocation and headDraggable written on its source"
     fails:
-      - "after the load: renders UF: movable"
       - "after the load: renders UG: movable"
-      - "after the load: renders UHF: movable"
-      - "after the load: renders UK: movable"
       - "after the load: renders UV: headMovable"
-      - "after the load: $UF.fixLocation is"
       - "after the load: $UG.fixed is"
-      - "after the load: $UHF.fixLocation is"
-      - "after the load: $UK.fixed is"
-      - "after step 1 (setBoolean): renders U: movable"
-      - "after step 1 (setBoolean): $U.fixed is"
-      - "after step 1 (setBoolean): $UH.fixed is"
       - "after step 4 (drag): $UF is"
       - "after step 5 (drag): $UHF is"
       - "after step 6 (drag): $UK is"
