@@ -1,9 +1,6 @@
 import React from "react";
-import { Action } from "@doenet/doenetml-worker";
 import { useContentT } from "../../i18n";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { ToggleButton } from "@doenet/ui-components";
 // Its toggle button's own styles, which a host page may not load.
 import "@doenet/ui-components/style.css";
@@ -19,6 +16,7 @@ import { useDescription } from "./_description";
 // `DoenetViewer`'s own stylesheet for the checkbox, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/booleanInput.css";
 import { suffixedId } from "../utils";
+import { useCoreAction } from "./_core-action";
 
 type BooleanInputData = {
     props: {
@@ -43,7 +41,7 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("booleanInput", node.data.id);
     const onServer = useAppSelector(renderingOnServerSelector);
     const tContent = useContentT();
     const checkWork = useDelegatedCheckWork(htmlId);
@@ -76,15 +74,9 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     }
 
     const toggle = () => {
-        const action: Action = {
-            component: "booleanInput",
-            componentIdx: node.data.id,
-            actionName: "updateBoolean",
-            args: { boolean: !immediateValue },
-        };
         setPending(!immediateValue);
         inFlight.current += 1;
-        Promise.resolve(dispatch(coreActions.dispatchAction(action)))
+        send("updateBoolean", { boolean: !immediateValue })
             .catch((e) => console.warn("Boolean input action failed", e))
             .finally(() => {
                 inFlight.current -= 1;

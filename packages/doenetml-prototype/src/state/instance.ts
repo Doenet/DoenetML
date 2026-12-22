@@ -118,12 +118,26 @@ export function sendDiagnostics(
         source,
         raw: diagnostics,
     };
+    instance.host.setDiagnosticsCallback?.(
+        localizeDiagnostics(instance, diagnostics),
+        source,
+    );
+}
+
+/**
+ * `diagnostics`, each message in the chrome's language
+ * (`formatDiagnostic`). A record whose message the formatter leaves as it
+ * was is kept as it came.
+ */
+export function localizeDiagnostics(
+    instance: DoenetInstance,
+    diagnostics: DiagnosticRecord[],
+): DiagnosticRecord[] {
     const format = instance.formatDiagnostic;
-    const localized = format
+    return format
         ? diagnostics.map((d) => {
               const message = format(d);
               return message === d.message ? d : { ...d, message };
           })
         : diagnostics;
-    instance.host.setDiagnosticsCallback?.(localized, source);
 }
