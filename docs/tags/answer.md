@@ -5464,7 +5464,7 @@ steps:
 expectedFailures:
     js:
         ref: "#3683"
-        reason: "the label's field reads nothing, and the angle's a blank"
+        reason: "the label's field and the angle's read a blank"
         fails:
             - "after step 1 (submit): shows"
             - "after step 2 (reload): shows"
