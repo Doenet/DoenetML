@@ -37,6 +37,9 @@ component! {
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
+        // The least width of each box, in pixels, which the renderer
+        // reads: 0 where none is written (#2996).
+        minComponentWidth: by_planner { rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         labelPosition: echo_choice(&["start", "end"]),
         labelIsName: echo("false"),
@@ -52,6 +55,7 @@ component! {
         prefillNumerator: Content,
         prefillDenominator: Content,
         bindValueTo: Ref,
+        minComponentWidth: Number(0.0),
     }
     params { VALUE_CHANGED }
     inner {
@@ -124,6 +128,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         expr: expr.into(),
         numerator: num.port(at.expr).into(),
         denominator: den.port(at.expr).into(),
+        // A whole number from 0, as the current core's integer clamped.
+        minComponentWidth: Wire::constant(attrs.minComponentWidth.round().max(0.0)),
     });
     Ok(wiring)
 }

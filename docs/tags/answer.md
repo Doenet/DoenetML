@@ -5035,10 +5035,9 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3680"
-        reason: "a blank text response shows empty, not a blank, and a matrix response is read back after a reload as a tuple"
+        reason: "a blank text response shows empty, not a blank"
         fails:
             - "after the load: shows"
-            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case

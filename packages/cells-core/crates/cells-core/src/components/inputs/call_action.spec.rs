@@ -75,4 +75,10 @@ spec! {
         act("ca", "trigger")
         expect { "n.value" = 1 }
     }
+
+    // Its label as text (INHERITANCE-1.9, #2984).
+    case "its label is its name with labelIsName" {
+        doenet r#"<number name="n">0</number><updateValue name="uv" target="$n" newValue="$n+1"/><callAction name="roll_dice" target="$uv" actionName="updateValue" labelIsName/><triggerSet name="go_now" labelIsName><updateValue target="$n" newValue="$n+1"/></triggerSet><text name="t">$roll_dice.label|$go_now.label</text>"#;
+        expect { "t.value" = "roll dice|go now" }
+    }
 }
