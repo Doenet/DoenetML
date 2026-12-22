@@ -4,7 +4,7 @@
 
 use cells_core::dast::Dast;
 use cells_core::testing::dast::{self, Node, document, el, mac, part, text};
-use cells_core::testing::test_utils::{dast_json, load_unpruned};
+use cells_core::testing::test_utils::dast_json;
 
 fn same_as_parsed(source: &str, built: Dast) {
     let parsed = Dast::from_json(&dast_json(source)).unwrap();
@@ -88,7 +88,10 @@ fn without_what_the_core_skips_the_values_are_the_same() {
     )]);
     // `dast::load` computes every prop (ADR 0019); so must the other.
     let built = dast::load(built).unwrap();
-    let parsed = load_unpruned(source).unwrap();
+    // Loaded the same way: with every value essential, as the built one
+    // is, a presentation setting's given text (ADR 0089, ADR 0124) is a
+    // cell of each element, not one constant they share.
+    let parsed = dast::load(Dast::from_json(&dast_json(source)).unwrap()).unwrap();
     assert_eq!(built.cells.len(), parsed.cells.len());
     for (name, prop) in [("c", "radius"), ("d", "radius"), ("d", "center")] {
         let read = |doc: &cells_core::Document| -> Vec<f64> {

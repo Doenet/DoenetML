@@ -35,6 +35,19 @@ component! {
         equation: by_planner,
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        flipFunction: echo("false"),
+        numDiscretizationPoints: echo("1000"),
+        periodic: echo("false"),
+        splineTension: echo("0.8"),
+        extrapolateBackward: echo("false"),
+        extrapolateForward: echo("false"),
+        splineForm: echo_choice(&["centripetal", "uniform"]),
+        showCoordsWhenDragging: echo("true"),
     }
     combined_props {
         vertex: [vertexX, vertexY],

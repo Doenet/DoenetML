@@ -19,7 +19,7 @@ use crate::compile::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Node {
     /// Port `.1` of element `.0`.
-    Local(u32, u8),
+    Local(u32, u16),
     /// What a reference names, by its plan's class.
     Ext(u32, SelKey),
     /// A literal an operator reads.
@@ -86,7 +86,7 @@ struct HoldKey(Vec<(HoldFlagKey, Vec<u16>)>);
 enum HoldFlagKey {
     Always,
     Class(u32),
-    Own(ElemId, u8),
+    Own(ElemId, u16),
 }
 
 /// What a class of cells carries that a merge must not change, as bits:
@@ -295,7 +295,7 @@ impl Share<'_> {
             let flag = match by.flag {
                 HoldFlag::Always => HoldFlagKey::Always,
                 HoldFlag::Ref(r) => HoldFlagKey::Class(self.refs.class(&self.c.refs, r)),
-                HoldFlag::Own(p) => HoldFlagKey::Own(e, p.index() as u8),
+                HoldFlag::Own(p) => HoldFlagKey::Own(e, p.index() as u16),
             };
             key.push((flag, by.spares.clone()));
         }
@@ -305,8 +305,8 @@ impl Share<'_> {
     /// The node an argument of element `e` of template `t` names.
     fn arg_node(&mut self, t: TemplateId, e: ElemId, arg: Arg) -> Node {
         match arg {
-            Arg::Own(p) => Node::Local(e.get(), p.index() as u8),
-            Arg::Elem(e2, p) => Node::Local(e2.get(), p.index() as u8),
+            Arg::Own(p) => Node::Local(e.get(), p.index() as u16),
+            Arg::Elem(e2, p) => Node::Local(e2.get(), p.index() as u16),
             Arg::Const(v) => Node::Const(v.to_bits()),
             Arg::Ref(r, sel) => self
                 .port_of_ref(t, r, sel)
@@ -357,7 +357,7 @@ impl Share<'_> {
                 },
                 _ => return None,
             };
-        (port < n_ports).then_some(Node::Local(e.get(), port as u8))
+        (port < n_ports).then_some(Node::Local(e.get(), port as u16))
     }
 
     /// The class of symbolic math text `expr`: its expression's class and
@@ -571,7 +571,7 @@ impl Share<'_> {
             let b = nodes.id(Node::Local(e.get(), 0)) as usize;
             self.carried(t, e, &mut carried[b..b + n_ports]);
             for k in 0..n_ports {
-                let node = Node::Local(e.get(), k as u8);
+                let node = Node::Local(e.get(), k as u16);
                 let i = nodes.id(node);
                 let source = &self.c.templates[t.index()].tables.plans[e.index()].props[k];
                 if let Source::Flow(Flow::Alias(arg)) = *source {

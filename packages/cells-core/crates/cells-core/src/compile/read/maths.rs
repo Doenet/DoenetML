@@ -230,6 +230,19 @@ impl SourceReader<'_> {
                 m,
                 "math: write its content there, or name it and write its value as a reference",
             )?;
+            // A group of one stands in as its component, read as its
+            // value here as in a text (ADR 0076 §5, LISTS-2.4); not a
+            // `<when>`, which an award reads as its condition.
+            let p = match self.stand_in_plan(ar, t, p) {
+                Some(q)
+                    if !self.static_target(ar, t, q).is_some_and(|(qt, qe)| {
+                        self.elem(qt, qe).component_type.plays(Role::When)
+                    }) =>
+                {
+                    q
+                }
+                _ => p,
+            };
             // A text is the expression it writes, which the build parses in
             // the tick in symbolic math (`SymKind::TextAsMath`); the type
             // pass refuses one in math lowered to numbers, which would read

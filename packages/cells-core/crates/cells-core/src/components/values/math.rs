@@ -6,6 +6,19 @@ use crate::components::{ComponentType, Settle};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind};
 
+/// What a math's `simplify` takes (ADR 0095), as the current core shows
+/// it: `full` written bare or `true`, `none` written `false`.
+pub(crate) const SIMPLIFY: &[&str] = &[
+    "none",
+    "full",
+    "numbers",
+    "numberspreserveorder=numbersPreserveOrder",
+    "normalizeorder=normalizeOrder",
+    "true=full",
+    "false=none",
+    "=full",
+];
+
 component! {
     /// A math, and a `<coords>`, a math whose tuples are vectors.
     tags {
@@ -67,6 +80,16 @@ component! {
         // math that is (planned as a display setting is: a sole child's,
         // ADR 0104); not given (NaN) otherwise.
         unordered: display,
+        // Its attributes, read back as the current core shows them (ADR
+        // 0124): a flag on or off, a keyword among its values.
+        expand: echo("false"),
+        createVectors: echo("false"),
+        createIntervals: echo("false"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
+        format: echo_choice(&["text", "latex"]),
+        renderMode: echo_choice(&["inline", "display"]),
         ..anchor
     }
     attributes {
