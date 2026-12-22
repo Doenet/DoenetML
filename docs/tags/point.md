@@ -868,6 +868,40 @@ steps:
 ```
 
 ```yaml case
+name: constrained to the interior of a circle, and following the circle when it moves
+doenetML: |
+    <graph>
+      <circle name="c" center="(0,0)" radius="2" filled/>
+      <point name="P" xs="4 0"><constrainToInterior>$c</constrainToInterior></point>
+      <point name="Q" xs="0 5"><constrainTo>$c</constrainTo></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [2, 0] }
+        Q: { coords: [0, 2] }
+steps:
+    - do: drag
+      name: P
+      to: [1, 1]
+      expect:
+          renders:
+              P: { coords: [1, 1] }
+    - do: drag
+      name: P
+      to: [0, -5]
+      expect:
+          renders:
+              P: { coords: [0, -2] }
+    - do: drag
+      name: c
+      to: [0, 4]
+      expect:
+          renders:
+              P: { coords: [0, 2] }
+              Q: { coords: [0, 6] }
+```
+
+```yaml case
 name: constrained to the interior of a polygon
 doenetML: |
     <graph>

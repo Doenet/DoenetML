@@ -203,6 +203,142 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
+        "reference/circle.mdx#4330e54d0f": {
+            ref: "#3447",
+            reason: "throughPoints gives one coordinate, not points",
+            fails: [
+                "after the load: $c.throughPoints[1] is",
+                "after the load: $c.throughPoints[2] is",
+                "after the load: $c.throughPoints[3] is",
+            ],
+        },
+        "reference/circle.mdx#38fc70bc69": {
+            ref: "#3447",
+            reason: "throughPoints gives one coordinate, so the graphs draw a number, not the points",
+            fails: ["after the load: shows"],
+        },
+        "reference/circle.mdx#5bc83fa1c7": {
+            ref: "#4162, #2982",
+            reason: "draggable and hide are unsupported attributes on a circle: errors at the whole tag, the circle can be dragged, and it is still drawn when hidden",
+            fails: [
+                "after the load: renders circleA: movable",
+                'after the load: unexpected error cells-unsupported-attribute at "<circle \\n    name=\\"circleA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideCircleA\\" \\n    draggable=\\"false\\" \\n    center=\\"(2,2)\\" \\n    radius=\\"5\\"/>": attribute \'draggable\'',
+                'after the load: unexpected error cells-unsupported-attribute at "<circle \\n    name=\\"circleA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideCircleA\\" \\n    draggable=\\"false\\" \\n    center=\\"(2,2)\\" \\n    radius=\\"5\\"/>": attribute \'hide\'',
+                "after step 1 (setBoolean): shows",
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<circle \\n    name=\\"circleA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideCircleA\\" \\n    draggable=\\"false\\" \\n    center=\\"(2,2)\\" \\n    radius=\\"5\\"/>": attribute \'draggable\'',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<circle \\n    name=\\"circleA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideCircleA\\" \\n    draggable=\\"false\\" \\n    center=\\"(2,2)\\" \\n    radius=\\"5\\"/>": attribute \'hide\'',
+            ],
+        },
+        "reference/circle.mdx#c031f8797d": {
+            ref: "#3447",
+            reason: "throughPoints gives one coordinate, not points",
+            fails: ["after the load: shows"],
+        },
+        "reference/circle.mdx#bd7aa0f657": {
+            ref: "#2983",
+            reason: "the style descriptions are unknown properties: an error box for each",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$circle1.styleDescription"',
+                'after the load: unexpected error cells-unknown-prop at "$circle1.styleDescriptionWithNoun"',
+                'after the load: unexpected error cells-unknown-prop at "$circle1.fillStyleDescription"',
+                'after the load: unexpected error cells-unknown-prop at "$circle1.borderStyleDescription"',
+            ],
+        },
+        "reference/regionHalfPlane.mdx#aa5307ed56": {
+            ref: "#3981",
+            reason: "a constraint with a half plane written inside it is an error, and the point is not made",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported at "<point name=\\"P\\"',
+                "after step 1 (drag): Error: no drag for a <_error>",
+            ],
+        },
+        "reference/regionHalfPlane.mdx#a329e494c6": {
+            ref: "#3981",
+            reason: "a constraint with a half plane written inside it is an error, and the point is not made",
+            fails: [
+                "after the load: renders P: it is not drawn",
+                'after the load: unexpected error cells-unsupported at "<point name=\\"P\\"',
+                "after step 1 (drag): Error: no drag for a <_error>",
+            ],
+        },
+        "reference/regionHalfPlane.mdx#e3bc5bf2dc": {
+            ref: "#3981",
+            reason: "a constraint with a half plane written inside it is an error, and the point is not made",
+            fails: [
+                "after the load: renders P: it is not drawn",
+                'after the load: unexpected error cells-unsupported at "<point name=\\"P\\"',
+                "after step 1 (drag): Error: no drag for a <_error>",
+            ],
+        },
+        "reference/regionHalfPlane.mdx#d4aabd244a": {
+            ref: "#3981",
+            reason: "a constraint with a half plane written inside it is an error, and the point is not made",
+            fails: [
+                "after the load: renders P: it is not drawn",
+                'after the load: unexpected error cells-unsupported at "<point name=\\"P\\"',
+                "after step 1 (drag): Error: no drag for a <_error>",
+            ],
+        },
+        "reference/triangle.mdx#f1ceb19111": {
+            ref: "#3616",
+            reason: "filled is an unsupported attribute on a triangle: an error at the whole tag",
+            fails: [
+                'after the load: unexpected error cells-unsupported-attribute at "<triangle name=\\"t\\"',
+                'after step 1 (drag): unexpected error cells-unsupported-attribute at "<triangle name=\\"t\\"',
+            ],
+        },
+        "reference/triangle.mdx#be0fa95b4f": {
+            ref: "#3447",
+            reason: "vertices gives one coordinate, not points",
+            fails: ["after the load: shows"],
+        },
+        "reference/triangle.mdx#747754fce4": {
+            ref: "#3616, #4059",
+            reason: "filled is an unsupported attribute on a triangle, and an unknown property: an error box for each",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<triangle name=\\"p1\\"',
+                'after the load: unexpected error cells-unsupported-attribute at "<triangle name=\\"p2\\"',
+                'after the load: unexpected error cells-unsupported-attribute at "<triangle name=\\"p3\\"',
+                'after the load: unexpected error cells-unsupported-attribute at "<triangle name=\\"p4\\"',
+                'after the load: unexpected error cells-unsupported-attribute at "<triangle name=\\"p5\\"',
+                'after the load: unexpected error cells-unsupported-attribute at "<triangle name=\\"p6\\"',
+                'after the load: unexpected error cells-unknown-prop at "$p1.filled"',
+            ],
+        },
+        "reference/triangle.mdx#711cb5b3f1": {
+            ref: "#3320",
+            reason: "draggable reads as a number, 1 or 0",
+            fails: ["after the load: shows"],
+        },
+        "reference/triangle.mdx#4029f972a7": {
+            ref: "#3320",
+            reason: "verticesDraggable reads as a number, 1 or 0",
+            fails: ["after the load: shows"],
+        },
+        "reference/triangle.mdx#c26b1ccdf7": {
+            ref: "#2982",
+            reason: "hide is an unsupported attribute on a triangle: an error at the whole tag, and it is still drawn when hidden",
+            fails: [
+                'after the load: unexpected error cells-unsupported-attribute at "<triangle \\n    name=\\"tri1\\"',
+                "after step 1 (setBoolean): shows",
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<triangle \\n    name=\\"tri1\\"',
+            ],
+        },
+        "reference/triangle.mdx#2c91a48ba2": {
+            ref: "#3616, #2983",
+            reason: "filled is an unsupported attribute on a triangle, and the style descriptions are unknown properties: an error box for each",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<triangle \\n    name=\\"tri1\\"',
+                'after the load: unexpected error cells-unknown-prop at "$tri1.styleDescription"',
+                'after the load: unexpected error cells-unknown-prop at "$tri1.styleDescriptionWithNoun"',
+                'after the load: unexpected error cells-unknown-prop at "$tri1.fillStyleDescription"',
+                'after the load: unexpected error cells-unknown-prop at "$tri1.borderStyleDescription"',
+            ],
+        },
         "reference/cell.mdx#bd0fbda5f0": {
             ref: "#4023",
             reason: "a cell has no colSpan, hAlign, bottomBorder, endBorder or prefill property: cells-unknown-prop",
@@ -2042,6 +2178,75 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 1 (typeMath): shows",
                 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$randomPoints"',
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
+            ],
+        },
+        "reference/line.mdx#de58bcdd50": {
+            ref: "#3808",
+            reason: "a line written as an equation shows its equation rearranged, not as written",
+            fails: ["after the load: shows"],
+        },
+        "reference/line.mdx#34f34f0205": {
+            ref: "#2999",
+            reason: "yIntercept is an unknown property",
+            fails: ["after step 1 (typeMath): $line1.yIntercept is"],
+        },
+        "reference/line.mdx#872152341a": {
+            ref: "#2999",
+            reason: "yIntercept is an unknown property",
+            fails: ["after step 1 (typeMath): $line1.yIntercept is"],
+        },
+        "reference/line.mdx#4e41500c92": {
+            ref: "#4162, #2982",
+            reason: "draggable and hide are unsupported attributes on a line: error boxes, the line can be dragged, and it is still drawn when hidden",
+            fails: [
+                "after the load: renders lineA: movable",
+                'after the load: unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideLineA\\" \\n    draggable=\\"false\\">\\n      y = x\\n    </line>": attribute \'draggable\'',
+                'after the load: unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideLineA\\" \\n    draggable=\\"false\\">\\n      y = x\\n    </line>": attribute \'hide\'',
+                "after step 1 (setBoolean): shows",
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideLineA\\" \\n    draggable=\\"false\\">\\n      y = x\\n    </line>": attribute \'draggable\'',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideLineA\\" \\n    draggable=\\"false\\">\\n      y = x\\n    </line>": attribute \'hide\'',
+            ],
+        },
+        "reference/line.mdx#7b474498e0": {
+            ref: "#2999",
+            reason: "variables is an unknown property",
+            fails: [
+                "after the load: $line1.variables is",
+                'after the load: unexpected error cells-unknown-prop at "$line1.variables"',
+            ],
+        },
+        "reference/line.mdx#b95abfd9f0": {
+            ref: "#2999",
+            reason: "points as a whole is an unknown property: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$line1.points"',
+            ],
+        },
+        "reference/line.mdx#dafb9ea610": {
+            ref: "#2999",
+            reason: "xIntercept and yIntercept are unknown properties: an error box for each",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$line1.xIntercept"',
+                'after the load: unexpected error cells-unknown-prop at "$line1.yIntercept"',
+            ],
+        },
+        "reference/line.mdx#2f7f23ae5f": {
+            ref: "#2999",
+            reason: "coeffVar1 and coeffVar2 are unknown properties, and coeff0 has the other sign",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$line1.coeffVar1"',
+                'after the load: unexpected error cells-unknown-prop at "$line1.coeffVar2"',
+            ],
+        },
+        "reference/line.mdx#a7c431b73b": {
+            ref: "#2999",
+            reason: "latex is an unknown property: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$line1.latex"',
             ],
         },
         "reference/graph.mdx#f804fe76fa": {

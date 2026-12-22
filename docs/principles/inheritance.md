@@ -854,6 +854,44 @@ steps:
 ```
 
 ```yaml case
+name: draggable="false" holds a line
+doenetML: |
+    <graph>
+      <line name="l" draggable="false" through="(1,2) (3,5)"/>
+      <line name="free" through="(0,0) (1,1)"/>
+    </graph>
+expect:
+    shows: "[graph: line, line]"
+    renders:
+        l: { points: [[1, 2], [3, 5]], movable: false }
+        free: { movable: true }
+steps:
+    - do: drag
+      name: l
+      to: [[2, 2], [4, 5]]
+      expect:
+          renders:
+              l: { points: [[1, 2], [3, 5]] }
+    - do: drag
+      name: free
+      to: [[1, 0], [2, 1]]
+      expect:
+          renders:
+              free: { points: [[1, 0], [2, 1]] }
+expectedFailures:
+    cells:
+        ref: "#4162"
+        reason: "draggable is an unsupported attribute on a line: an error at the whole tag, and the line moves"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders l: movable"
+            - "after step 1 (drag): renders l: points"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<line name=\"l\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<line name=\"l\"'
+```
+
+```yaml case
 name: draggable holds a polygon, polyline or rectangle whole, and verticesDraggable each vertex alone
 doenetML: |
     <graph>
@@ -1037,6 +1075,62 @@ steps:
       expect:
           renders:
               b: { endpoints: [[0, 0], [5, 5]] }
+```
+
+```yaml case
+name: draggable="false" holds a circle
+doenetML: |
+    <graph>
+      <circle name="c" draggable="false" center="(1,2)" radius="1"/>
+      <circle name="d" draggable="false" through="(0,0) (2,0)"/>
+      <circle name="free" radius="1"/>
+    </graph>
+expect:
+    renders:
+        c: { center: [1, 2], movable: false }
+        d: { center: [1, 0], movable: false }
+steps:
+    - do: drag
+      name: c
+      to: [3, 3]
+      expect:
+          renders:
+              c: { center: [1, 2] }
+    - do: drag
+      name: d
+      to: [3, 3]
+      expect:
+          renders:
+              d: { center: [1, 0] }
+    - do: drag
+      name: free
+      to: [3, 3]
+      expect:
+          renders:
+              free: { center: [3, 3] }
+expectedFailures:
+    js:
+        ref: "#4162"
+        reason: "a circle is drawn as not movable, but a drag of its center still moves it"
+        fails:
+            - "after step 1 (drag): renders c: center"
+            - "after step 2 (drag): renders d: center"
+    cells:
+        ref: "#4162"
+        reason: "draggable is an unsupported attribute on a circle: an error at the whole tag, and the circle moves"
+        fails:
+            - "after the load: renders c: movable"
+            - "after the load: renders d: movable"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
+            - "after step 1 (drag): renders c: center"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
+            - "after step 2 (drag): renders d: center"
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
 ```
 
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable
