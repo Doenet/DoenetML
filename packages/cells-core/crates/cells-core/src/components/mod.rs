@@ -2148,9 +2148,10 @@ mod tests {
         // `splitSymbols` and `functionSymbols` (#2986).
         // A label's text with its elements shown (`children_shown`,
         // #2984) one more.
+        // `shows_correctness` reads whether an element writing no
+        // `showCorrectness` shows it, a matching's item feedback (#3349).
         // `ref_list_parts` says a reference names a point's `xs`, which an
-        // `<updateValue>` writes as the point (#2989). (The branch had one
-        // method more than its count after a merge.)
+        // `<updateValue>` writes as the point (#2989).
         const PLAN_CTX_METHODS: usize = 103;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();

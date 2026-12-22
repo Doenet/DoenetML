@@ -9,12 +9,9 @@
         ]
     },
     "reference/collect.mdx#3bea1b015a": {
-        "ref": "#3003, #3797",
-        "reason": "a collect has no numItems, and the empty count gives no info",
-        "fails": [
-            "after the load: no info at \"to=\\\"$n\\\"\"",
-            "after step 1 (typeMath): $collectPoints.numItems is"
-        ]
+        "ref": "#3797",
+        "reason": "the empty count gives no info",
+        "fails": ["after the load: no info at \"to=\\\"$n\\\"\""]
     },
     "reference/collect.mdx#40f693b6eb": {
         "ref": "#3015",
@@ -30,14 +27,6 @@
         "fails": [
             "after the load: shows",
             "after the load: unexpected error cells-uncopyable-type at \"$collectPoints\""
-        ]
-    },
-    "reference/collect.mdx#56ed0a1f95": {
-        "ref": "#3003",
-        "reason": "a collect has no numItems",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$c.numItems\""
         ]
     },
     "reference/collect.mdx#f6d58b6179": {

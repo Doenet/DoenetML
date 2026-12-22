@@ -983,10 +983,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// one cell or the expression that cell stands for.
     pub(crate) fn entry_math(&mut self, entry: &ListEntry) -> Option<ExprId> {
         match entry {
-            ListEntry::Text(_, text) => {
-                let opts = self.list_read_opts();
-                self.p.text_math(text, opts)
-            }
+            ListEntry::Text(_, text) => self.p.text_math(text),
             ListEntry::Math(id) => Some(*id),
             ListEntry::Ref(p) => {
                 let id = self.p.ar.arena.push(Expr::Cell(*p));
