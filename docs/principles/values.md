@@ -549,10 +549,9 @@ expect: { shows: "\\frac{y}{3} \\frac{y}{3}" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "no latex property: an error, and the math is ＿"
+        reason: "a math that reads a latex property does not read it as LaTeX: the math is ＿"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$mm.latex"'
 ```
 
 ```yaml case

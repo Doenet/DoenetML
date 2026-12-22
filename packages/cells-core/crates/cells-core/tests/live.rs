@@ -278,8 +278,9 @@ fn census() {
     // `scoring.doenet`'s nine have 63 more, all dead.
     // A text's and a text input's `numCharacters` (#2988), which a
     // choice's interface stand-in chooses among the cases' as it does
-    // every port: 2 more, dead.
-    assert!(golden[0] <= 239 && golden[1] == 453, "{golden:?}");
+    // every port: 2 more, dead. A math's `text` and `latex` (#2987),
+    // the same: 8 more, dead.
+    assert!(golden[0] <= 239 && golden[1] == 461, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

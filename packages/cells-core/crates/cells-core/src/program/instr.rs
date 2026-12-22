@@ -589,6 +589,16 @@ pub enum SymKind {
     /// makes; missing past the last. A `<split>`'s item, which reads its
     /// owner's ports alone.
     SplitPiece,
+    /// Inputs (expression, value, `displayDigits`, `displayDecimals`,
+    /// `displaySmallAsZero`, `padZeros`, `avoidScientificNotation`,
+    /// `displayBlanks`): a math's text, its numbers' subscripts and
+    /// superscripts in Unicode (`latex` false), or its LaTeX, rounded and
+    /// written as its own display settings ask, a NaN setting not given;
+    /// a string id it makes (#2987).
+    MathText {
+        /// LaTeX, not text.
+        latex: bool,
+    },
     // An ODE system (`<odeSystem>`, ADR 0118). Inputs, both: the
     // independent variable (a math cell holding a symbol), its initial
     // value, `chunkSize`, `tolerance`, `maxIterations`,
@@ -1012,6 +1022,7 @@ impl SymKind {
                 // math-operators group
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
+                | SymKind::MathText { .. }
                 | SymKind::OdeLatex { .. }
         ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
@@ -1058,6 +1069,7 @@ impl SymKind {
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitCount { .. }
                 | SymKind::SplitPiece
+                | SymKind::MathText { .. }
                 | SymKind::OdeLatex { .. }
         )
     }
@@ -1316,6 +1328,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
+            OpSpec::Sym(SymKind::MathText { .. }) => 8,
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
@@ -1622,6 +1635,7 @@ mod arity {
                 by: crate::program::text_ops::SplitBy::Letter,
             }),
             OpSpec::Sym(SymKind::SplitPiece),
+            OpSpec::Sym(SymKind::MathText { latex: false }),
             OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
@@ -1785,12 +1799,13 @@ mod arity {
                     SymKind::PeriodicSet { .. } => 88,
                     SymKind::ListOfMath => 89,
                     SymKind::ListJoin { .. } => 90,
+                    SymKind::MathText { .. } => 91,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 119;
+    const N_TAGS: usize = 120;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

@@ -874,7 +874,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::Chem { .. }
         | SymKind::SubstituteText { .. }
         | SymKind::SplitCount { .. }
-        | SymKind::SplitPiece => {
+        | SymKind::SplitPiece
+        | SymKind::MathText { .. } => {
             unreachable!("text runs in step_sym")
         }
         SymKind::SampleQuadratic => {
@@ -1303,6 +1304,41 @@ fn run_text(
             out[0] = match (piece, texts) {
                 (Some(piece), Some(t)) => t.intern(&piece),
                 _ => MISSING,
+            };
+        }
+        SymKind::MathText { latex } => {
+            // As `Document::display_settings` reads one component's own
+            // settings: digits and decimals together when either is given.
+            let mut d = crate::sym::Display::default();
+            let given = |x: f64| (!x.is_nan()).then_some(x);
+            if given(v(2)).is_some() || given(v(3)).is_some() {
+                d.digits = given(v(2)).unwrap_or(0.0);
+                d.decimals = given(v(3)).unwrap_or(f64::NEG_INFINITY);
+            }
+            if let Some(x) = given(v(4)) {
+                d.small_as_zero = x;
+            }
+            if let Some(x) = given(v(5)) {
+                d.pad_zeros = x != 0.0;
+            }
+            if let Some(x) = given(v(6)) {
+                d.avoid_scientific_notation = x != 0.0;
+            }
+            if let Some(x) = given(v(7)) {
+                d.show_blanks = x != 0.0;
+            }
+            let shown = match handle(v(0)) {
+                Some(h) if latex => engine.display_latex(h, &d),
+                Some(h) => engine.display_text(h, &d),
+                None if is_missing(v(1)) || (v(1).is_nan() && is_missing(v(0))) => {
+                    if d.show_blanks { BLANK.to_string() } else { String::new() }
+                }
+                None if latex => d.number_latex(v(1)),
+                None => d.number_text(v(1)),
+            };
+            out[0] = match texts {
+                Some(t) => t.intern(&shown),
+                None => f64::NAN,
             };
         }
         SymKind::OdeLatex { n, kinds } => {
