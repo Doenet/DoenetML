@@ -2,11 +2,8 @@ import React from "react";
 import { SubmitAllButton } from "./_check-work";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { Element } from "../element";
-import type { DivisionPropsInText, XrefLabel } from "@doenet/doenetml-worker";
-import { Header } from "./_header";
-
-import classNames from "classnames";
-import type { Action } from "@doenet/doenetml-worker";
+import type { Action, XrefLabel } from "@doenet/doenetml-worker";
+import { cesc } from "@doenet/utils";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
@@ -20,7 +17,6 @@ import {
 import { suffixedId } from "../utils";
 import { ClickToToggle, DisclosureButton } from "./_disclosure";
 
-import "./division.css";
 import "../../../../doenetml/src/Viewer/renderers/section.css";
 
 type DivisionData = {
@@ -28,10 +24,24 @@ type DivisionData = {
         /**
          * The id of the title element.
          */
-        title: number;
+        title: number | null;
         titlePrefix: string;
         codeNumber: string;
         divisionDepth: number;
+        /** Its heading level, as the current core's `level`: drawn as
+         * `h{level + 1}`. */
+        level?: number;
+        /** Drawn as a list item (a `<problems>`' problem, a `<part>`):
+         * its number hangs in the gutter. */
+        isListItem?: boolean;
+        /** An untitled, unboxed list item led by something: its number
+         * and its content are a grid's two columns. */
+        useListItemGridLayout?: boolean;
+        /** A component leads it, so that component's top margin is
+         * dropped. */
+        firstVisibleChildAdjustedForListItem?: boolean;
+        /** Where its number lines up with its lead. */
+        firstChildListItemAlignment?: string;
         /**
          * Is there a toggle button to collapse this?
          */
@@ -54,41 +64,8 @@ type DivisionData = {
     };
 };
 
-/**
- * Render a division element. E.g., <section>, <aside>, etc.
- * 
- * Sample code
- * -----------
- * ```
-   <section boxed>
-    <aside includeAutoNumber>
-        <title>Title with <m>math</m></title>
-        <p>
-        This aside is nested inside a section. The default number does not include
-        the parent number.
-        </p>
-    </aside>
-    </section>
-
-    <section>
-    <aside includeParentNumber="true" startOpen="true">
-        <p>
-        This aside is nested inside a section. Rendering of the parent section
-        number has been included.
-        </p>
-    </aside>
-    <aside collapsible="false" boxed>
-        <title>foo</title>
-        <p>
-        This aside is nested inside a section. Rendering of the parent section
-        number has been included.
-        </p>
-    </aside>
-   </section>
-   ```
- */
 /** The heading level the JS core gives a division of these tags whatever
- * it sits in (its `Sectioning.js`). */
+ * it sits in (its `Sectioning.js`), for a view that sends no `level`. */
 const FIXED_LEVEL: Record<string, number> = {
     aside: 3,
     objectives: 3,
@@ -96,6 +73,139 @@ const FIXED_LEVEL: Record<string, number> = {
     paragraphs: 4,
 };
 
+/** The width a list item's hanging number takes, and the space after it,
+ * as `DoenetViewer`'s `section.tsx`. */
+const LIST_ITEM_INDENT = "2em";
+const LIST_ITEM_SPACING = "0.3em";
+const BOX_PADDING = "6px";
+
+/** A hanging number: in the gutter on the side the text starts from. */
+const HANGING = `
+    display: inline-block;
+    width: calc(${LIST_ITEM_INDENT} - ${LIST_ITEM_SPACING});
+    margin-inline-start: calc(-1 * ${LIST_ITEM_INDENT});
+    margin-inline-end: ${LIST_ITEM_SPACING};
+    text-align: end;`;
+
+/**
+ * The rules that draw a list item's number, as `DoenetViewer`'s
+ * `section.tsx`: a `::before` in a `<style>` of the document's head, so
+ * no style element sits among the item's content.
+ */
+function useListItemNumberStyles({
+    id,
+    isListItem,
+    boxed,
+    titled,
+    grid,
+    baseline,
+    componentLead,
+    codeNumber,
+}: {
+    id: string | undefined;
+    isListItem: boolean;
+    boxed: boolean;
+    titled: boolean;
+    grid: boolean;
+    baseline: boolean;
+    componentLead: boolean;
+    codeNumber: string;
+}) {
+    React.useLayoutEffect(() => {
+        if (!isListItem || id == null) {
+            return;
+        }
+        const content = JSON.stringify(`${codeNumber}.`);
+        const escapedId = cesc(id);
+        const rules: string[] = [];
+        if (boxed) {
+            rules.push(`#${escapedId} .${cesc(`section-heading-${id}`)}::before {
+                content: ${content};
+                ${
+                    titled
+                        ? `${HANGING}\n                flex-shrink: 0;`
+                        : `position: absolute;
+                inset-inline-start: 0;
+                width: calc(${LIST_ITEM_INDENT} - ${LIST_ITEM_SPACING});
+                text-align: end;`
+                }
+            }`);
+        } else if (titled) {
+            rules.push(`#${cesc(`${id}-heading-wrapper`)}::before {
+                content: ${content};${HANGING}
+                flex-shrink: 0;
+            }`);
+        } else if (grid) {
+            const wrapper = cesc(`${id}-content-wrapper`);
+            rules.push(`#${escapedId} {
+                display: grid;
+                grid-template-columns: ${LIST_ITEM_INDENT} minmax(0, 1fr);
+                align-items: ${baseline ? "baseline" : "flex-start"};
+            }
+            #${escapedId}::before {
+                content: ${content};
+                grid-column: 1;
+                text-align: end;
+                padding-inline-end: ${LIST_ITEM_SPACING};
+            }
+            #${wrapper} {
+                grid-column: 2;
+                min-width: 0;
+            }`);
+            if (componentLead) {
+                rules.push(`#${wrapper} > :first-child {
+                margin-block-start: 0;
+            }`);
+            }
+        } else {
+            rules.push(`#${escapedId}::before {
+                content: ${content};${HANGING}
+                vertical-align: baseline;
+            }`);
+        }
+        const style = document.createElement("style");
+        style.id = `section-list-item-styles-${id}`;
+        style.textContent = rules.join("\n");
+        document.head.appendChild(style);
+        return () => style.remove();
+    }, [
+        id,
+        isListItem,
+        boxed,
+        titled,
+        grid,
+        baseline,
+        componentLead,
+        codeNumber,
+    ]);
+}
+
+/** Its children without the blank text that leads them. */
+function withoutLeadingBlanks(children: React.ReactNode): React.ReactNode[] {
+    const list = React.Children.toArray(children);
+    let start = 0;
+    while (
+        start < list.length &&
+        typeof list[start] === "string" &&
+        (list[start] as string).trim() === ""
+    ) {
+        start++;
+    }
+    return list.slice(start);
+}
+
+/**
+ * Render a division element (a section, a problem, an aside, a proof…),
+ * as `DoenetViewer`'s `section.tsx` draws it, in its container (the
+ * view's `containerTag`):
+ *
+ * - plain: its heading (`<id>_title`), then its content;
+ * - boxed or collapsible: a bordered box of a heading box
+ *   (`section-heading-<id>`) and its content (`<id>_content` when
+ *   collapsible, drawn only while open);
+ * - a list item: its number hanging in the gutter, beside its heading or
+ *   its first line.
+ */
 export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     children,
     node,
@@ -105,228 +215,223 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
 }) => {
     const elmType = node.name;
     const dispatch = useAppDispatch();
-    const { collapsible, open } = node.data.props;
-    const titleElmId = node.data.props.title;
-    const codeNumber = node.data.props.codeNumber;
-    const xrefLabel = node.data.props.xrefLabel;
-    // The Rust core sends no `xrefLabel` for every division.
-    const displayName = `${xrefLabel?.label ?? ""}${
-        codeNumber ? ` ${codeNumber}.` : ""
-    }`;
-    const boxed = node.data.props.boxed || node.data.props.collapsible;
     const darkMode = useAppSelector(darkModeSelector);
-    const { titleColor, titleColorDarkMode } = node.data.props;
+    const {
+        collapsible,
+        open,
+        codeNumber,
+        xrefLabel,
+        titleColor,
+        titleColorDarkMode,
+    } = node.data.props;
+    const titleElmId = node.data.props.title;
+    const titled = titleElmId != null;
+    const boxed = Boolean(node.data.props.boxed || collapsible);
+    const isListItem = Boolean(node.data.props.isListItem);
+    const grid =
+        isListItem && !boxed && !titled
+            ? Boolean(node.data.props.useListItemGridLayout)
+            : false;
     const headingColor =
         darkMode && titleColorDarkMode != null
             ? titleColorDarkMode
             : titleColor;
+    const id = htmlId ?? String(node.data.id);
 
-    const title =
-        titleElmId != null ? (
-            <Element id={titleElmId} ancestors={ancestors} />
-        ) : (
-            ""
-        );
+    useListItemNumberStyles({
+        id: htmlId,
+        isListItem,
+        boxed,
+        titled,
+        grid,
+        baseline: node.data.props.firstChildListItemAlignment !== "flex-start",
+        componentLead: Boolean(
+            node.data.props.firstVisibleChildAdjustedForListItem,
+        ),
+        codeNumber: codeNumber ?? "",
+    });
 
-    // The container element will be `<details>` or `<aside>` as needed.
-    const ContainerElement: React.FC<
-        React.HTMLAttributes<HTMLElement> & {
-            open?: boolean;
-            ref?: typeof visibilityRef;
-        }
-    > = React.useCallback(
-        (props) => {
-            if (collapsible) {
-                return <details {...props} />;
-            }
-            if (elmType === "aside") {
-                return <aside {...props} />;
-            }
-            return <section {...props} />;
-        },
-        [collapsible, elmType],
+    const Container = node.data.props.containerTag ?? "section";
+    const level = Math.min(
+        Math.max(
+            node.data.props.level ??
+                FIXED_LEVEL[elmType] ??
+                node.data.props.divisionDepth ??
+                1,
+            0,
+        ),
+        5,
     );
+    const Heading = `h${level + 1}` as "h1";
 
-    // Neither boxed nor collapsible: as `DoenetViewer` draws it, its
-    // container (the view's `containerTag`) holding its heading, then its
-    // content. The heading is its title, or else its name and number
-    // ("Section 1").
+    // Its title, else nothing for a list item (its number says it), else
+    // its name and number ("Section 1").
+    const headingText: React.ReactNode = titled ? (
+        <>
+            {node.data.props.titlePrefix}
+            <Element id={titleElmId} ancestors={ancestors} />
+        </>
+    ) : isListItem ? (
+        ""
+    ) : (
+        `${xrefLabel?.label ?? ""} ${codeNumber ?? ""}`.trim()
+    );
+    const hasHeading = headingText !== "";
+    const titleId = suffixedId(htmlId, "_title");
+    const contentId = suffixedId(htmlId, "_content");
+    const checkWork = <SubmitAllButton node={node as any} htmlId={htmlId} />;
+
     if (!boxed) {
-        const Container = node.data.props.containerTag ?? "section";
-        const headingText =
-            titleElmId != null
-                ? title
-                : `${xrefLabel?.label ?? ""} ${codeNumber ?? ""}`.trim();
-        const level = Math.min(
-            Math.max(node.data.props.divisionDepth ?? 1, 0),
-            5,
-        );
-        const Heading = `h${level + 1}` as "h1";
+        const heading = hasHeading ? (
+            <Heading id={titleId}>{headingText}</Heading>
+        ) : null;
+        const style: React.CSSProperties =
+            isListItem && !grid
+                ? {
+                      margin: "12px 0",
+                      position: "relative",
+                      marginInlineStart: LIST_ITEM_INDENT,
+                  }
+                : { margin: "12px 0" };
         return (
-            <Container
-                id={htmlId}
-                ref={visibilityRef as any}
-                style={{ margin: "12px 0" }}
-            >
-                {headingText !== "" ? (
-                    <Heading id={htmlId ? `${htmlId}_title` : undefined}>
-                        {headingText}
-                    </Heading>
-                ) : null}
-                {children}
-                <SubmitAllButton node={node as any} htmlId={htmlId} />
+            <Container id={htmlId} ref={visibilityRef as any} style={style}>
+                {isListItem && heading ? (
+                    <div
+                        id={`${id}-heading-wrapper`}
+                        style={{
+                            display: "flex",
+                            alignItems: "baseline",
+                            position: "relative",
+                        }}
+                    >
+                        {heading}
+                    </div>
+                ) : (
+                    heading
+                )}
+                {grid ? (
+                    <div id={`${id}-content-wrapper`}>
+                        {withoutLeadingBlanks(children)}
+                        {checkWork}
+                    </div>
+                ) : (
+                    <>
+                        {children}
+                        {checkWork}
+                    </>
+                )}
             </Container>
         );
     }
 
-    // Collapsible: as `DoenetViewer` draws it (#2927), its container (the
-    // view's `containerTag`) around a bordered box: a heading box, whose
-    // heading (`<id>_title`) holds a native button (`DisclosureButton`)
-    // with a caret, the title and "(click to open)", then its content
-    // (`<id>_content`) while it is open. The button has no handler of its
-    // own: Enter and Space make it fire a `click`, which reaches the
-    // heading box's, so a click anywhere in the box and a key on the button
-    // ask the core alike. Whether it is open is the core's (ADR 0084).
-    if (collapsible) {
-        const Container = node.data.props.containerTag ?? "section";
-        // Its heading's level, as the JS core sets it: fixed for these
-        // tags (an aside's is an `<h4>`), else by how deep it sits.
-        const level = Math.min(
-            Math.max(
-                FIXED_LEVEL[elmType] ?? node.data.props.divisionDepth ?? 1,
-                0,
-            ),
-            5,
-        );
-        const Heading = `h${level + 1}` as "h1";
-        const headingText =
-            titleElmId != null ? (
-                <>
-                    {node.data.props.titlePrefix}
-                    {title}
-                </>
-            ) : (
-                `${xrefLabel?.label ?? ""} ${codeNumber ?? ""}`.trim()
-            );
-        const hasTitleText = titleElmId != null || headingText !== "";
-        const contentId = suffixedId(htmlId, "_content");
-        const toggle = () => {
-            const action: Action = {
-                component: elmType,
-                actionName: open ? "closeSection" : "revealSection",
-                componentIdx: node.data.id,
-                args: {},
-            };
-            dispatch(coreActions.dispatchAction(action));
+    // Boxed or collapsible. A collapsible one's heading holds a native
+    // button (`DisclosureButton`) with a caret, its heading and "(click to
+    // open)"; the button has no handler of its own: Enter and Space make it
+    // fire a `click`, which reaches the heading box's, so a click anywhere
+    // in the box and a key on the button ask the core alike. Whether it is
+    // open is the core's (ADR 0084).
+    const toggle = () => {
+        const action: Action = {
+            component: elmType,
+            actionName: open ? "closeSection" : "revealSection",
+            componentIdx: node.data.id,
+            args: {},
         };
-        return (
-            <Container
-                id={htmlId}
-                ref={visibilityRef as any}
-                style={{ margin: "12px 0" }}
+        dispatch(coreActions.dispatchAction(action));
+    };
+    const shown = !collapsible || open;
+    const headingInner = collapsible ? (
+        <DisclosureButton
+            className="section-disclosure-button"
+            open={open}
+            contentId={contentId}
+        >
+            <FontAwesomeIcon
+                icon={(open ? twirlIsOpen : twirlIsClosed) as IconProp}
+            />{" "}
+            {headingText} <ClickToToggle open={open} inName={!hasHeading} />
+        </DisclosureButton>
+    ) : (
+        headingText
+    );
+    const heading =
+        collapsible || hasHeading ? (
+            <Heading
+                id={titleId}
+                style={{ marginBlockStart: 0, marginBlockEnd: 0 }}
+            >
+                {headingInner}
+            </Heading>
+        ) : null;
+    const headingBoxStyle: React.CSSProperties = {
+        padding: BOX_PADDING,
+        backgroundColor: headingColor ?? "var(--sectionHeadingSurface)",
+        borderTopLeftRadius: "var(--mainBorderRadius)",
+        borderTopRightRadius: "var(--mainBorderRadius)",
+        ...(collapsible
+            ? {
+                  cursor: "pointer",
+                  borderBottom: open ? "var(--mainBorder)" : "none",
+              }
+            : { borderBottom: "var(--mainBorder)" }),
+        ...(isListItem &&
+            (heading
+                ? {
+                      display: "flex",
+                      alignItems: "baseline",
+                      paddingInlineStart: LIST_ITEM_INDENT,
+                  }
+                : {
+                      position: "relative",
+                      paddingInlineStart: LIST_ITEM_INDENT,
+                  })),
+    };
+    return (
+        <Container
+            id={htmlId}
+            ref={visibilityRef as any}
+            style={{ margin: "12px 0" }}
+        >
+            <div
+                style={{
+                    border: "var(--mainBorder)",
+                    borderRadius: "var(--mainBorderRadius)",
+                    marginTop: "24px",
+                }}
             >
                 <div
-                    style={{
-                        border: "var(--mainBorder)",
-                        borderRadius: "var(--mainBorderRadius)",
-                        marginTop: "24px",
-                    }}
+                    className={`section-heading-${id}`}
+                    style={headingBoxStyle}
+                    onClick={collapsible ? toggle : undefined}
                 >
-                    <div
-                        className={`section-heading-${htmlId ?? node.data.id}`}
-                        style={{
-                            padding: "6px",
-                            backgroundColor: headingColor,
-                            borderTopLeftRadius: "var(--mainBorderRadius)",
-                            borderTopRightRadius: "var(--mainBorderRadius)",
-                            cursor: "pointer",
-                            borderBottom: open ? "var(--mainBorder)" : "none",
-                        }}
-                        onClick={toggle}
-                    >
-                        <Heading
-                            id={suffixedId(htmlId, "_title")}
-                            style={{ marginBlockStart: 0, marginBlockEnd: 0 }}
-                        >
-                            <DisclosureButton
-                                className="section-disclosure-button"
-                                open={open}
-                                contentId={contentId}
+                    {heading ??
+                        (isListItem ? (
+                            <span
+                                style={{
+                                    minHeight: "1.5em",
+                                    display: "inline-block",
+                                }}
                             >
-                                <FontAwesomeIcon
-                                    icon={
-                                        (open
-                                            ? twirlIsOpen
-                                            : twirlIsClosed) as IconProp
-                                    }
-                                />{" "}
-                                {headingText}{" "}
-                                <ClickToToggle
-                                    open={open}
-                                    inName={!hasTitleText}
-                                />
-                            </DisclosureButton>
-                        </Heading>
-                    </div>
-                    {open ? (
-                        <div
-                            id={contentId}
-                            style={{ display: "block", padding: "6px" }}
-                        >
-                            {children}
-                            <SubmitAllButton
-                                node={node as any}
-                                htmlId={htmlId}
-                            />
-                        </div>
-                    ) : null}
+                                {"\u00a0"}
+                            </span>
+                        ) : null)}
                 </div>
-            </Container>
-        );
-    }
-
-    return (
-        <ContainerElement
-            // Make this tag appear like an `<aside>` to screen readers.
-            role="complementary"
-            className={classNames("division", elmType, {
-                collapsible: node.data.props.collapsible,
-                boxed,
-            })}
-            ref={visibilityRef}
-            id={htmlId}
-            open={open || !collapsible}
-        >
-            <summary
-                onClick={(e) => {
-                    // Whether it is open is the core's (ADR 0084): a click
-                    // asks the core, which redraws it open or closed.
-                    e.preventDefault();
-                    if (!collapsible) return;
-                    const action: Action = {
-                        component: elmType,
-                        actionName: open ? "closeSection" : "revealSection",
-                        componentIdx: node.data.id,
-                        args: {},
-                    };
-                    dispatch(coreActions.dispatchAction(action));
-                }}
-                className="summary"
-                style={
-                    boxed && headingColor
-                        ? { backgroundColor: headingColor }
-                        : undefined
-                }
-            >
-                <Header depth={node.data.props.divisionDepth}>
-                    <span className="title-prefix">{displayName}</span>{" "}
-                    <span className="title">{title}</span>
-                </Header>
-            </summary>
-            <div className="content">
-                {children}
-                <SubmitAllButton node={node as any} htmlId={htmlId} />
+                {shown ? (
+                    <div
+                        id={collapsible ? contentId : undefined}
+                        style={{
+                            display: "block",
+                            padding: BOX_PADDING,
+                            ...(isListItem && {
+                                paddingInlineStart: LIST_ITEM_INDENT,
+                            }),
+                        }}
+                    >
+                        {children}
+                        {checkWork}
+                    </div>
+                ) : null}
             </div>
-        </ContainerElement>
+        </Container>
     );
 };

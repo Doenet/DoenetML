@@ -620,6 +620,10 @@
                 {
                     "diff": "style:choiceInput:white-space",
                     "issue": 2991
+                },
+                {
+                    "diff": "style:division:background-color",
+                    "issue": 3350
                 }
             ]
         },
