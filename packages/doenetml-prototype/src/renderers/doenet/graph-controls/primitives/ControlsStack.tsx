@@ -1,3 +1,4 @@
+import { useT } from "../../../../i18n";
 import React from "react";
 
 type ControlsStackProps = {
@@ -8,14 +9,18 @@ type ControlsStackProps = {
 
 export default function ControlsStack({
     id,
-    ariaLabel = "Graph controls",
+    ariaLabel,
     children,
 }: ControlsStackProps) {
+    const t = useT();
     return (
         <div id={id} style={{ marginTop: "12px", marginBottom: "12px" }}>
             <div
                 role="group"
-                aria-label={ariaLabel}
+                aria-label={
+                    ariaLabel ??
+                    t("graph-controls", undefined, "Graph controls")
+                }
                 style={{
                     display: "flex",
                     flexDirection: "column",
