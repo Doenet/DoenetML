@@ -9,14 +9,12 @@ import Select, {
     type SingleValue,
     type StylesConfig,
 } from "react-select";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import {
     darkModeSelector,
     renderingOnServerSelector,
 } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
 import {
     accessibleName,
@@ -41,6 +39,7 @@ import {
     usePlacementDescription,
     useMathSlotEditing,
 } from "./_math-slots";
+import { useCoreAction } from "./_core-action";
 
 type ChoiceInputData = {
     props: {
@@ -144,7 +143,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     ancestors,
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("choiceInput", node.data.id);
     const componentId = node.data.id;
     const props = node.data.props;
     const validationState = useInputValidationState(props.creditAchieved);
@@ -179,13 +178,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     }
 
     function sendSelected(selectedIndices: number[]) {
-        const action: Action = {
-            component: "choiceInput",
-            componentIdx: componentId,
-            actionName: "updateSelectedIndices",
-            args: { selectedIndices },
-        };
-        dispatch(coreActions.dispatchAction(action));
+        send("updateSelectedIndices", { selectedIndices });
     }
 
     function handleChange(displayIdx: number, checked: boolean) {
