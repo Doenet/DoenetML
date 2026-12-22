@@ -20,6 +20,7 @@ import { defaultHost } from "../src/host";
 import { createDoenetStore } from "../src/state/store";
 import { dastActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
+import { DescriptionPopover } from "../src/renderers/doenet/_description";
 import { defaultFlags } from "../src/DoenetML";
 import { DocumentI18nProvider, authoredDocumentLang } from "../src/i18n";
 import { CheckWorkButton } from "../src/renderers/doenet/_check-work";
@@ -70,33 +71,33 @@ function render(
 }
 
 const document = <Element id={0} ancestors="" annotation="original" />;
+// A UI word drawn as an attribute, so a page drawn as HTML holds it: the
+// info button of a description (a footnote's words are in a tooltip
+// shown only on hover).
+const description = <DescriptionPopover>d</DescriptionPopover>;
 
 describe("the prototype's UI strings in the host's uiLocale", () => {
     it("are English without a locale", async () => {
-        await load(`<p>a<footnote>b</footnote></p>`);
-        expect(render(document, {})).toContain('title="Show footnote"');
+        await load(`<p>a</p>`);
+        expect(render(description, {})).toContain('title="more information"');
     });
 
     it("are Spanish with a Spanish uiLocale", async () => {
-        await load(`<p>a<footnote>b</footnote></p>`);
-        expect(render(document, { uiLocale: "es" })).toContain(
-            'title="Mostrar la nota al pie"',
+        await load(`<p>a</p>`);
+        expect(render(description, { uiLocale: "es" })).toContain(
+            'title="más información"',
         );
     });
 
     it("follow a <document lang> without a uiLocale", async () => {
-        await load(
-            `<document lang="es"><p>a<footnote>b</footnote></p></document>`,
-        );
+        await load(`<document lang="es"><p>a</p></document>`);
         expect(authoredDocumentLang(store.getState().dast.dastFromSource)).toBe(
             "es",
         );
-        expect(render(document, {})).toContain(
-            'title="Mostrar la nota al pie"',
-        );
+        expect(render(description, {})).toContain('title="más información"');
         // A uiLocale still wins.
-        expect(render(document, { uiLocale: "en" })).toContain(
-            'title="Show footnote"',
+        expect(render(description, { uiLocale: "en" })).toContain(
+            'title="more information"',
         );
     });
 

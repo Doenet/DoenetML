@@ -1,6 +1,9 @@
 import React from "react";
 import { useAppSelector } from "../state/hooks";
-import { elementsArraySelector } from "../state/redux-slices/dast";
+import {
+    elementsArraySelector,
+    flatDastSelector,
+} from "../state/redux-slices/dast";
 import { DastErrorComponent } from "./error";
 import { ComponentConstraint, getComponent } from "./get-component";
 import { VisibilitySensor } from "./visibility-sensor";
@@ -65,6 +68,21 @@ export const Element = React.memo(
             }
             return elementsArray[id];
         });
+        // Where an error box's error was found, for its "Found on line N."
+        // line: the view sends the box its message only, and the
+        // document's diagnostics, which carry positions, name no element.
+        // Taken only when exactly one error has the box's message, so the
+        // line is never another error's.
+        const errorPosition = useAppSelector((state) => {
+            const element = elementsArraySelector(state)[id] as any;
+            if (element?.type !== "error" || element.position) {
+                return undefined;
+            }
+            const found = (flatDastSelector(state).diagnostics ?? []).filter(
+                (d: any) => d.type === "error" && d.message === element.message,
+            );
+            return found.length === 1 ? (found[0] as any).position : undefined;
+        });
         const renderMode = useAppSelector(renderModeSelector);
         const idPrefix = React.useContext(IdPrefixContext);
         // Rendered again once the PreTeXt renderers have loaded.
@@ -94,7 +112,13 @@ export const Element = React.memo(
             const kept: FlatDastElementContent[] | undefined = value.children;
             return (
                 // @ts-ignore
-                <DastErrorComponent errorNode={value}>
+                <DastErrorComponent
+                    errorNode={
+                        errorPosition
+                            ? { ...value, position: errorPosition }
+                            : value
+                    }
+                >
                     {kept && kept.length > 0
                         ? flatDastChildrenToReactChildren(
                               kept,

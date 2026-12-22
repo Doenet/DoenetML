@@ -21,7 +21,6 @@ import {
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
-import "./choice-input.css";
 import { useT, type Translator } from "../../i18n";
 
 type ChoiceInputData = {

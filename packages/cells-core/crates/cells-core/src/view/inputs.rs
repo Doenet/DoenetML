@@ -249,9 +249,14 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let Some(a) = doc.input_answer(c) else {
         return;
     };
-    // Where the answer doesn't color its inputs, the input shows no credit
-    // (answer.color-correctness).
-    if prop_cell(doc, a, "colorCorrectness").is_some() && !r.bool(a, "colorCorrectness") {
+    // Where the answer doesn't show its correctness or doesn't color its
+    // inputs, the input shows no credit and is drawn uncolored
+    // (answer.color-correctness): `colorCorrectness` false, as
+    // DoenetViewer's input reads it. Sent only then.
+    let holds =
+        |r: &mut Reader<'_>, name: &str| prop_cell(doc, a, name).is_none() || r.bool(a, name);
+    if !holds(r, "showCorrectness") || !holds(r, "colorCorrectness") {
+        out.insert("colorCorrectness".into(), false.into());
         return;
     }
     let own = doc
