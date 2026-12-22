@@ -427,8 +427,7 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
 - `a step that types into a spreadsheet cell`: a reader typing into, or clearing, a cell of a
-  `<spreadsheet>`, at a place a `<cell>` is written or one no cell fills, which the cells core has
-  no action for yet.
+  `<spreadsheet>`, at a place a `<cell>` is written or one no cell fills, which no step does yet.
 
 ### The check
 
