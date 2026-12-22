@@ -127,12 +127,12 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         answerEach();
 
         cy.log("switch to section wide check work");
-        cy.get("#swcw_input").click();
+        cy.get("#swcw_input").click({ force: true });
         cy.get("#swcw_input").should("be.checked");
         checkBySection("#theProblem_button");
 
         cy.log("turn off section wide check work");
-        cy.get("#swcw_input").click();
+        cy.get("#swcw_input").click({ force: true });
         cy.get("#swcw_input").should("not.be.checked");
         checkEachAgain("#theProblem_button");
     });
@@ -150,11 +150,11 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.get("#theProblem_button").should("not.exist");
         answerEach();
 
-        cy.get("#swcw_input").click();
+        cy.get("#swcw_input").click({ force: true });
         cy.get("#swcw_input").should("be.checked");
         checkBySection("#theProblem_button");
 
-        cy.get("#swcw_input").click();
+        cy.get("#swcw_input").click({ force: true });
         checkEachAgain("#theProblem_button");
     });
 
@@ -171,11 +171,11 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.get("#theDocument_button").should("not.exist");
         answerEach();
 
-        cy.get("#dwcw_input").click();
+        cy.get("#dwcw_input").click({ force: true });
         cy.get("#dwcw_input").should("be.checked");
         checkBySection("#theDocument_button");
 
-        cy.get("#dwcw_input").click();
+        cy.get("#dwcw_input").click({ force: true });
         checkEachAgain("#theDocument_button");
     });
 
@@ -243,10 +243,10 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
     `);
 
             cy.get("#theProblem_button").should("not.exist");
-            cy.get("#swcw_input").click();
+            cy.get("#swcw_input").click({ force: true });
             shows("#theProblem_button", "unvalidated");
             cy.get(twoxButton).should("not.exist");
-            cy.get("#swcw_input").click();
+            cy.get("#swcw_input").click({ force: true });
             shows(twoxButton, "unvalidated");
             cy.get("#theProblem_button").should("not.exist");
         },
@@ -266,7 +266,7 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
     `);
 
             answerEach();
-            cy.get("#swcw_input").click();
+            cy.get("#swcw_input").click({ force: true });
             cy.get(twoxButton).should("not.exist");
             shows("#theProblem_button", "correct");
         },
@@ -410,7 +410,7 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         shows("#subProblem_button", "correct");
 
         cy.log("switch to section wide check work");
-        cy.get("#swcw_input").click();
+        cy.get("#swcw_input").click({ force: true });
         cy.get("#swcw_input").should("be.checked");
         cy.get(twoxButton).should("not.exist");
         cy.get(helloButton).should("not.exist");
@@ -429,7 +429,7 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         cy.get("#theProblem_button").should("contain.text", "33% Correct");
 
         cy.log("turn off section wide check work");
-        cy.get("#swcw_input").click();
+        cy.get("#swcw_input").click({ force: true });
         cy.get("#swcw_input").should("not.be.checked");
         shows(twoxButton, "incorrect");
         shows(helloButton, "incorrect");
