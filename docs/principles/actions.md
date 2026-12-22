@@ -3099,8 +3099,8 @@ steps:
           references: [{ ref: "$pl[2].x", value: 3 }, { ref: $lt.numItems, value: 2 }]
 expectedFailures:
     cells:
-        ref: "#4107, #4331"
-        reason: "a text list can never take a change (a warning at load, and a list of texts refuses a b), a boolean list refuses three entries, and $pl[2].x past the end of the list as loaded is an unknown reference"
+        ref: "#4107"
+        reason: "a text list can never take a change (a warning at load, and a list of texts refuses a b), and a boolean list refuses three entries"
         fails:
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"utl\"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"utl\"'
@@ -3109,7 +3109,6 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ubl\"'
             - "after step 4 (click): v shows"
             - "after step 4 (click): c shows"
-            - "after step 4 (click): $pl[2].x is"
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"utl\"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ubl\"'
             - "after step 5 (click): w shows"
@@ -3120,7 +3119,6 @@ expectedFailures:
             - "after step 6 (reload): v shows"
             - "after step 6 (reload): c shows"
             - "after step 6 (reload): w shows"
-            - "after step 6 (reload): $pl[2].x is"
             - "after step 6 (reload): $lt.numItems is"
             - 'after step 6 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"utl\"'
 ```
@@ -3820,10 +3818,9 @@ steps:
     - { do: click, name: u1, expect: { showsOf: [ { name: pr, shows: "7, 8" } ] } }
 expectedFailures:
     cells:
-        ref: "#3819, #3824"
-        reason: "the value from literal text in for refuses the change (w0223), and the index before .value is dropped: an unknown reference"
+        ref: "#3819"
+        reason: "the value from literal text in for refuses the change (w0223)"
         fails:
-            - 'unexpected error doenet-w0104 at "$r[2].value"'
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - "after step 2 (click): pr shows"

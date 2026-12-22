@@ -1058,8 +1058,10 @@ impl Document {
     /// What `c` refers to, and what that refers to in turn: a click on a
     /// reference is a click on each.
     fn referents(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
-        std::iter::successors(self.components.referent(c), |&r| self.components.referent(r))
-            .take(64)
+        std::iter::successors(self.components.referent(c), |&r| {
+            self.components.referent(r)
+        })
+        .take(64)
     }
 }
 

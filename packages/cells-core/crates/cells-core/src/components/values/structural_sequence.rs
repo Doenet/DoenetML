@@ -44,6 +44,10 @@ component! {
         // 1 when a sequence of letters shows them in lower case (ADR 0074).
         lowercase: by_planner,
     }
+    alternate_names {
+        // Its count, as a collection's is named (LISTS-2.3, #3003).
+        numItems: numComponents,
+    }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
     attributes {
