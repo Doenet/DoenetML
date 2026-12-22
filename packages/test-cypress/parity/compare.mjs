@@ -194,12 +194,15 @@ function frameAsPage(nodes) {
     // renderer's and what it holds (an `<m>`'s spans) is the children's;
     // the prototype's core sends the label as text, so all of it is the
     // input's. The span and everything in it are the label's on both
-    // sides. (Nodes come parents first.)
+    // sides. (Nodes come parents first.) Only an input's label, `for`
+    // another element: a choice's `label.radio-container` holds the
+    // choice's own text.
     const inLabel = new Set();
     nodes = nodes.map((n, k) => {
         if (
             inLabel.has(n.p) ||
-            (n.sig === "span" && /^label\b/.test(nodes[n.p]?.sig ?? ""))
+            (n.sig === "span" &&
+                /^label\b[^ ]*\[for=/.test(nodes[n.p]?.sig ?? ""))
         ) {
             inLabel.add(k);
             return n.comp === "label" ? n : { ...n, comp: "label" };

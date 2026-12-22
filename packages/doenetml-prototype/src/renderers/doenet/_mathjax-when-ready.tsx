@@ -10,7 +10,8 @@ const started = new WeakSet<object>();
 /**
  * better-react-mathjax's `<MathJax inline dynamic>`, drawn once the page's
  * MathJax has started. Until then, the same span with the LaTeX as text,
- * which is what `<MathJax>` shows before it typesets.
+ * which is what `<MathJax>` shows before it typesets; with no MathJax
+ * context at all, always that.
  *
  * `<MathJax>` typesets its element when MathJax's startup promise settles.
  * If the element is taken away before that (a host draws a second document
@@ -20,8 +21,10 @@ const started = new WeakSet<object>();
  */
 export function MathJaxWhenReady({ children }: { children: string }) {
     const context = React.useContext(MathJaxBaseContext);
+    // Without a MathJax context (no page MathJax) the LaTeX stays text:
+    // `<MathJax>` would throw.
     const [ready, setReady] = React.useState(
-        () => !context || started.has(context),
+        () => !!context && started.has(context),
     );
     React.useEffect(() => {
         if (ready || !context) return;
