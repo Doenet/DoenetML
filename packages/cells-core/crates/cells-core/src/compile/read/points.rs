@@ -91,6 +91,40 @@ impl<'a> SourceReader<'a> {
                     {
                         return Ok(points);
                     }
+                    // A number (`vertices="(1,2) 3"`), signed or not, is no
+                    // point: an error at the attribute, and the point blank;
+                    // the element is made with the others (#4070).
+                    let len = match (other, toks.get(i + 1)) {
+                        (Token::Num(_), _) => 1,
+                        (Token::Op('-' | '+'), Some(Token::Num(_))) => 2,
+                        _ => 0,
+                    };
+                    let alone = len > 0
+                        && matches!(
+                            toks.get(i + len),
+                            None | Some(
+                                Token::Comma
+                                    | Token::LParen
+                                    | Token::Cell(_)
+                                    | Token::Ident(_)
+                                    | Token::Num(_)
+                            )
+                        );
+                    if alone {
+                        let error = Error::BadMath {
+                            text: src.text(d),
+                            reason: "a number is no point".into(),
+                        }
+                        .at_attr(d.attr_name(a));
+                        ar.error_at(node, &error);
+                        let w = Warned::raised();
+                        out.push(GivenPoint::Tuple([
+                            Source::undefined(w),
+                            Source::undefined(w),
+                        ]));
+                        i += len;
+                        continue;
+                    }
                     return Err(Error::BadMath {
                         text: src.text(d),
                         reason: format!("unexpected {other:?} in a point list"),

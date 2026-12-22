@@ -153,10 +153,18 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     let (premise_indices, active_premises) = slots(&s.premises, r);
     let (response_indices, active_responses) = slots(&s.responses, r);
+    // Each item's text with its white space collapsed to single spaces and
+    // trimmed, as the current core's `clean`.
     let text = |r: &mut Reader<'_>, items: &[CompIdx]| -> Vec<String> {
         items
             .iter()
-            .map(|&k| r.doc.rendered_text(k).trim().to_string())
+            .map(|&k| {
+                r.doc
+                    .rendered_text(k)
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
             .collect()
     };
     let premise_texts = text(r, &s.premises);
@@ -211,6 +219,22 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("premisesLabel".into(), r.text(c, "premisesLabel").into());
     out.insert("responsesLabel".into(), r.text(c, "responsesLabel").into());
     out.insert("justSubmitted".into(), r.bool(c, "justSubmitted").into());
+    // The places shown of the premises to check again just after a
+    // submission (`showItemFeedback`, #3349), as the core computes them: a
+    // list of places, from 1.
+    let feedback: Vec<usize> = match prop_cell(r.doc, c, "itemFeedback") {
+        Some(cell) => {
+            r.cell(cell);
+            r.doc
+                .math_text(cell)
+                .split(|ch: char| !ch.is_ascii_digit())
+                .filter_map(|n| n.parse().ok())
+                .collect()
+        }
+        None => Vec::new(),
+    };
+    out.insert("numItemFeedback".into(), feedback.len().into());
+    out.insert("itemFeedback".into(), feedback.into());
     out.insert(
         "creditAchieved".into(),
         (if credit.is_nan() { 0.0 } else { credit }).into(),
