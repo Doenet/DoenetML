@@ -131,9 +131,11 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "label",
                 Contract {
                     props: Some(|r, c| {
-                        // A label elsewhere is drawn by its children.
+                        // A label elsewhere is drawn by its children, a
+                        // click target when an action waits on a click on
+                        // it, as the current core's label is (#4019).
                         if !r.in_graph {
-                            return Props::new();
+                            return props([("clickTarget", r.doc.click_target(c).into())]);
                         }
                         let value = super::inputs::label_value(r, c);
                         let mut out = props([
@@ -992,15 +994,20 @@ const CHECK_WORK: &[&str] = &["document", "section", "p", "div", "span", "ol", "
 
 /// What a renderer shows of a container's section-wide check work, when
 /// `c` is one of [`CHECK_WORK`] and suppresses its answers' buttons. When
-/// it doesn't, it says so: the view sends no removal, so check work turned
-/// off must send `false` over the `true` it sent while it was on (#3973).
+/// it doesn't, and could (its check work is given by a reference), it says
+/// so: the view sends no removal, so check work turned off must send
+/// `false` over the `true` it sent while it was on (#3973).
 pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    if !CHECK_WORK.contains(&r.doc.component_type(c).tag())
-        || prop_cell(r.doc, c, "suppressAnswerSubmitButtons").is_none()
-    {
+    if !CHECK_WORK.contains(&r.doc.component_type(c).tag()) {
         return;
     }
+    let Some(suppress) = prop_cell(r.doc, c, "suppressAnswerSubmitButtons") else {
+        return;
+    };
     if !r.bool(c, "suppressAnswerSubmitButtons") {
+        if r.doc.is_const(suppress) {
+            return;
+        }
         out.insert("createSubmitAllButton".into(), false.into());
         out.insert("suppressAnswerSubmitButtons".into(), false.into());
         return;

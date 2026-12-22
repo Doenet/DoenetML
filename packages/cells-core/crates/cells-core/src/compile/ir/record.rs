@@ -409,6 +409,17 @@ impl Record {
     /// way, each part on its own: the referent's math text or value when
     /// the element has none, and the referent's members of a group of which
     /// the element has none.
+    /// [`Self::merged_over`], where a list's entries this record writes
+    /// replace the referent's instead of following them: what a module's
+    /// attribute gives (ADR 0117, #4206).
+    pub(crate) fn replacing_over(self, referent: &Record) -> Record {
+        let mut theirs = referent.clone();
+        if matches!(self.children.content, Content::List(_)) {
+            theirs.children.content = Content::Absent;
+        }
+        self.merged_over(&theirs)
+    }
+
     pub(crate) fn merged_over(mut self, referent: &Record) -> Record {
         let n = self.values.len().max(referent.values.len());
         self.values.resize(n, AttrValue::Absent);

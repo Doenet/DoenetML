@@ -400,6 +400,46 @@ fn check_work_turned_off_takes_the_sections_button_away() {
     assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
 }
 
+/// A label outside a graph is a click target when an action waits on a
+/// click on it, as the current core's label is (#4019).
+#[test]
+fn a_label_an_action_waits_on_is_a_click_target() {
+    let doc = load(
+        r#"<p><label name="lab">a label</label> <label name="other">other</label></p><number name="n">0</number><updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$lab" hide />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "lab"))["clickTarget"], true);
+    assert_eq!(
+        props(element(&root, &v, &doc, "other"))["clickTarget"],
+        false
+    );
+}
+
+/// An image sends where it came from as written, as the current core
+/// sends it to its renderer (#2920): text, null when not written; the
+/// license codes it names, lower-cased; the license version, `4.0` unless
+/// written.
+#[test]
+fn an_image_sends_its_author_and_license() {
+    let doc = load(
+        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(element(&root, &v, &doc, "a"));
+    assert_eq!(a["authorName"], "Ann");
+    assert_eq!(a["authorUrl"], "https://a.example");
+    assert_eq!(a["imageName"], "Sun");
+    assert_eq!(a["originalUrl"], "https://o.example");
+    assert_eq!(a["licenseCodes"], serde_json::json!(["cc-by-sa", "mit"]));
+    assert_eq!(a["licenseVersion"], "3.0");
+    let b = props(element(&root, &v, &doc, "b"));
+    assert_eq!(b["authorName"], Value::Null);
+    assert_eq!(b["licenseCodes"], Value::Null);
+    assert_eq!(b["licenseVersion"], "4.0");
+}
+
 #[test]
 fn a_list_is_separated_by_commas() {
     let doc =
@@ -2607,6 +2647,24 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
     .map(Value::from)
     .collect();
     assert_eq!(names, want);
+}
+
+/// An input written in a cell beside other content is drawn there, with no
+/// error: the cell's content is then no math (REFERENCES-1.11; the
+/// benchmark's hardware-assignment-2).
+#[test]
+fn an_input_in_a_cell_beside_math_is_drawn() {
+    let doc = load(
+        r#"<tabular><row><cell name="c"><mathInput name="q"/><m>\div 2</m></cell></row></tabular>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-e0100"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert!(shown(&root).contains(&"mathInput".to_string()));
 }
 
 /// A definition's value written as a reference to a `<text>` of literal
