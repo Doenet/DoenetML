@@ -28,6 +28,7 @@ import {
     useVirtualKeyboardFocus,
 } from "../../viewer/virtual-keyboard";
 import * as Ariakit from "@ariakit/react";
+import { useInMathSlot, useMathSlotEditing } from "./_math-slots";
 import {
     MathInputPreviewPopover,
     useMathInputPreview,
@@ -229,6 +230,12 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     );
     const focusHandlers = useVirtualKeyboardFocus(getElement, commit);
 
+    // In an expression's slot (an `<m>` with this input in it), as
+    // `DoenetViewer`'s: the expression is typeset in step while the field is
+    // focused, and told the field's new size as it is typed into.
+    const inMathSlot = useInMathSlot();
+    const slotEditing = useMathSlotEditing();
+
     // The preview of the parsed expression (`showPreview`), as
     // `DoenetViewer`'s: it follows what the field holds while focused.
     const [focused, setFocused] = React.useState(false);
@@ -242,6 +249,9 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         errorMessageRawRenderer:
             node.data.props.errorMessageRawRenderer ?? null,
         focused,
+        // Beside the field is where the rest of the expression is, once the
+        // field is in one, as `DoenetViewer`'s.
+        placement: inMathSlot ? "top" : "right",
         onEscapeFromPreview: () => textareaRef.current?.focus(),
     });
 
@@ -365,20 +375,22 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             : undefined
                     }
                     shortDescriptionId={shortDescriptionId}
-                    onChange={
-                        showPreview
-                            ? (field: MathField) => setTypedLatex(field.latex())
-                            : undefined
-                    }
+                    onChange={(field: MathField) => {
+                        // The field has already been redrawn at its new size.
+                        slotEditing.resized();
+                        if (showPreview) setTypedLatex(field.latex());
+                    }}
                     mathquillDidMount={(field: MathField) => {
                         mathField.current = field;
                     }}
                     onFocus={(e: React.FocusEvent<HTMLElement>) => {
                         setFocused(true);
+                        slotEditing.setEditing(true);
                         focusHandlers.onFocus(e);
                     }}
                     onBlur={(e: React.FocusEvent<HTMLElement>) => {
                         setFocused(false);
+                        slotEditing.setEditing(false);
                         // Tabbing into the preview keeps it open.
                         const next = e.relatedTarget;
                         if (

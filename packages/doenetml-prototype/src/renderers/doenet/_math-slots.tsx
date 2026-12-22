@@ -25,9 +25,46 @@ type SlotPosition = { left: number; baseline: number; revision: number };
 type MathSlotContextValue = {
     reportSize(id: number, box: SlotBox, revision: number): void;
     positions: ReadonlyMap<number, SlotPosition>;
+    /** An input in a slot began or stopped being edited. */
+    setSlotEditing(id: number, editing: boolean): void;
 };
 
 const MathSlotContext = React.createContext<MathSlotContextValue | null>(null);
+
+/**
+ * True while rendering inside a slot, so an input keeps its visible label
+ * out of the expression, as `DoenetViewer`'s does: the expression names the
+ * input instead (its slot's label).
+ */
+const InMathSlotContext = React.createContext(false);
+
+export function useInMathSlot() {
+    return React.useContext(InMathSlotContext);
+}
+
+/**
+ * How an input tells the expression around it that it is being edited, and
+ * that it has just changed size, as `DoenetViewer`'s `MathSlotEditing`.
+ * While an input is edited the expression is typeset in step with each
+ * keystroke rather than a beat behind. Outside a slot both are no-ops, so
+ * an input can call them unconditionally.
+ */
+export interface MathSlotEditing {
+    /** The reader began using this input, or has finished with it. */
+    setEditing(editing: boolean): void;
+    /** The input's content just changed, in the event that changed it: its
+     * new size is reported now, so the expression can be typeset around it
+     * in the same frame, not once the resize observer notices. */
+    resized(): void;
+}
+
+const notInASlot: MathSlotEditing = { setEditing() {}, resized() {} };
+
+const MathSlotEditingContext = React.createContext(notInASlot);
+
+export function useMathSlotEditing() {
+    return React.useContext(MathSlotEditingContext);
+}
 
 const REVISION_CLASS_PREFIX = "doenet-math-slot-r";
 
@@ -134,6 +171,23 @@ export function useMathSlots({
     const [positions, setPositions] = React.useState<
         ReadonlyMap<number, SlotPosition>
     >(new Map());
+
+    // Whether an input in a slot is being edited: the expression is then
+    // typeset in step with it (`immediate`).
+    const editingSlots = React.useRef(new Set<number>());
+    const [editing, setEditing] = React.useState(false);
+    const setSlotEditing = React.useCallback(
+        (id: number, nowEditing: boolean) => {
+            const slots = editingSlots.current;
+            if (nowEditing) {
+                slots.add(id);
+            } else {
+                slots.delete(id);
+            }
+            setEditing(slots.size > 0);
+        },
+        [],
+    );
 
     const ids = React.useMemo(
         () =>
@@ -264,11 +318,18 @@ export function useMathSlots({
     }, [readPositions]);
 
     const contextValue = React.useMemo<MathSlotContextValue>(
-        () => ({ reportSize, positions }),
-        [reportSize, positions],
+        () => ({ reportSize, positions, setSlotEditing }),
+        [reportSize, positions, setSlotEditing],
     );
 
-    return { rootRef, layerRef, latexForTypeset, readPositions, contextValue };
+    return {
+        rootRef,
+        layerRef,
+        latexForTypeset,
+        readPositions,
+        contextValue,
+        editing,
+    };
 }
 
 export function MathSlotProvider({
@@ -327,6 +388,36 @@ export function MathSlot({
         reportSize(id, box, revision.current);
     }, [id, reportSize]);
 
+    const setSlotEditing = context?.setSlotEditing;
+    const editing = React.useRef(false);
+    const slotEditing = React.useMemo<MathSlotEditing>(
+        () => ({
+            setEditing(nowEditing: boolean) {
+                if (editing.current === nowEditing) {
+                    return;
+                }
+                editing.current = nowEditing;
+                setSlotEditing?.(id, nowEditing);
+            },
+            resized() {
+                measure();
+            },
+        }),
+        [id, measure, setSlotEditing],
+    );
+
+    // An input unmounted mid-edit would otherwise leave the expression
+    // counting it as edited.
+    React.useLayoutEffect(
+        () => () => {
+            if (editing.current) {
+                editing.current = false;
+                setSlotEditing?.(id, false);
+            }
+        },
+        [id, setSlotEditing],
+    );
+
     React.useLayoutEffect(() => {
         measure();
         if (typeof ResizeObserver === "undefined") {
@@ -352,7 +443,11 @@ export function MathSlot({
                     : { left: 0, top: 0, visibility: "hidden" }
             }
         >
-            {children}
+            <MathSlotEditingContext.Provider value={slotEditing}>
+                <InMathSlotContext.Provider value={true}>
+                    {children}
+                </InMathSlotContext.Provider>
+            </MathSlotEditingContext.Provider>
             <span
                 ref={baselineRef}
                 aria-hidden="true"
