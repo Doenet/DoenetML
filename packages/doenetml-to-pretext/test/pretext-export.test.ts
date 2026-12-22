@@ -104,10 +104,7 @@ describe("Pretext export", async () => {
         `);
     });
 
-    failsOnCells(
-        "#2952",
-        "a doenet: link is exported as an xref, and an xref's target id is undefined",
-    )("a ref to a URL becomes a PreTeXt url", async () => {
+    it("a ref to a URL becomes a PreTeXt url", async () => {
         source = `<p><ref to="https://example.com/a?b=1">Example</ref> <ref to="https://example.com" /> <ref to="doenet:abc123">Activity</ref></p>`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
@@ -136,20 +133,14 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "a doenet: link is exported as an xref, and an xref's target id is undefined",
-    )(
-        "a ref to a URL escapes the address and keeps a doenet postfix",
-        async () => {
-            source = `<p><ref to="https://a.com/?x=1&y=2">A</ref> <ref to="doenet:abc?x=1#sec">B</ref></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<p><url href="https://a.com/?x=1&#x26;y=2">A</url> <url href="https://doenet.org/activityViewer/abc?x=1#sec">B</url></p>"`,
-            );
-        },
-    );
+    it("a ref to a URL escapes the address and keeps a doenet postfix", async () => {
+        source = `<p><ref to="https://a.com/?x=1&y=2">A</ref> <ref to="doenet:abc?x=1#sec">B</ref></p>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<p><url href="https://a.com/?x=1&#x26;y=2">A</url> <url href="https://doenet.org/activityViewer/abc?x=1#sec">B</url></p>"`,
+        );
+    });
 
     // <br /> and <hr /> are removed when converting to PreTeXt
     it("<br /> and <hr /> are removed when converting to PreTeXt", async () => {
@@ -2128,13 +2119,8 @@ describe("Pretext export", async () => {
     // for. Two shapes do *not* validate, both from markup PreTeXt has no
     // reading of and both unchanged by these renderers: a `<tabular>` with no
     // `<row>`, and a `<row>` with no `<cell>`.
-    failsOnCells(
-        "#2952",
-        'a table is exported with width="100%" and its cells\' text or settings differ',
-    )(
-        "<tabular> keeps its borders and alignment, in PreTeXt's spelling",
-        async () => {
-            source = `<tabular hAlign="end" topBorder="major" startBorder="minor" bottomBorder="medium" endBorder="minor">
+    it("<tabular> keeps its borders and alignment, in PreTeXt's spelling", async () => {
+        source = `<tabular hAlign="end" topBorder="major" startBorder="minor" bottomBorder="medium" endBorder="minor">
   <row header vAlign="top" bottomBorder="major">
     <cell>Name</cell>
     <cell hAlign="center" endBorder="medium">Value</cell>
@@ -2143,13 +2129,12 @@ describe("Pretext export", async () => {
     <cell colSpan="2">everything</cell>
   </row>
 </tabular>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<tabular width="100%" halign="right" top="major" bottom="medium" left="minor" right="minor"><row header="yes" valign="top" bottom="major"><cell>Name</cell><cell halign="center" right="medium">Value</cell></row><row left="major"><cell colspan="2">everything</cell></row></tabular>"`,
-            );
-        },
-    );
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<tabular width="100%" halign="right" top="major" bottom="medium" left="minor" right="minor"><row header="yes" valign="top" bottom="major"><cell>Name</cell><cell halign="center" right="medium">Value</cell></row><row left="major"><cell colspan="2">everything</cell></row></tabular>"`,
+        );
+    });
 
     it("<column> settings are written out as <col>s ahead of the rows", async () => {
         source = `<tabular>
@@ -2217,53 +2202,41 @@ describe("Pretext export", async () => {
             `);
     });
 
-    failsOnCells(
-        "#2952",
-        'a table is exported with width="100%" and its cells\' text or settings differ',
-    )(
-        "a setting a cell only inherited is written once, on the element that set it",
-        async () => {
-            source = `<tabular hAlign="center">
+    it("a setting a cell only inherited is written once, on the element that set it", async () => {
+        source = `<tabular hAlign="center">
   <column hAlign="end" />
   <row>
     <cell>a</cell>
     <cell>b</cell>
   </row>
 </tabular>`;
-            // Neither cell repeats an alignment: the first takes "right" from its
-            // `<col>` and the second "center" from the `<tabular>`, and both are
-            // already written on those.
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<tabular width="100%" halign="center"><col halign="right"></col><col></col><row><cell>a</cell><cell>b</cell></row></tabular>"`,
-            );
-        },
-    );
+        // Neither cell repeats an alignment: the first takes "right" from its
+        // `<col>` and the second "center" from the `<tabular>`, and both are
+        // already written on those.
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<tabular width="100%" halign="center"><col halign="right"></col><col></col><row><cell>a</cell><cell>b</cell></row></tabular>"`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        'a table is exported with width="100%" and its cells\' text or settings differ',
-    )(
-        "a spanning cell's trailing border comes from the last column it covers",
-        async () => {
-            source = `<tabular>
+    it("a spanning cell's trailing border comes from the last column it covers", async () => {
+        source = `<tabular>
   <column hAlign="center" endBorder="minor" />
   <column hAlign="end" endBorder="major" />
   <row>
     <cell colSpan="2">A</cell>
   </row>
 </tabular>`;
-            // The cell's right edge falls at the right of the second column, so
-            // `right="major"` is what it already inherits and nothing is repeated
-            // on the cell; its alignment comes from the first column it covers.
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<tabular width="100%"><col halign="center" right="minor"></col><col halign="right" right="major"></col><row><cell colspan="2">A</cell></row></tabular>"`,
-            );
-        },
-    );
+        // The cell's right edge falls at the right of the second column, so
+        // `right="major"` is what it already inherits and nothing is repeated
+        // on the cell; its alignment comes from the first column it covers.
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<tabular width="100%"><col halign="center" right="minor"></col><col halign="right" right="major"></col><row><cell colspan="2">A</cell></row></tabular>"`,
+        );
+    });
 
     it("a colSpan that is not a genuine span is not written out", async () => {
         // Each of these occupies exactly one column, in the worker and in
