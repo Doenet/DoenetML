@@ -69,6 +69,20 @@ is the number that tracks the renderers; the unmasked count follows it. Renderer
 ranked on the same masked differences, and a document's pixels count toward a renderer
 only when it holds no error box (`maskedSame` in `report.mjs`).
 
+## Accepted differences
+
+Where DoenetViewer and the spec (docs/principles, docs/tags) disagree, the spec wins (the
+user's standing rule); these differences are expected and not reported as gaps:
+
+- **Unnamed composite spans.** DoenetViewer wraps every composite in text (a list, a
+  `repeat`, each repeat iteration, a copy of a composite) in an id-only `<span>`; the
+  prototype wraps only one its author names (`data.props.wraps` marks it). The extra spans are
+  invisible to layout, CSS and the accessibility tree, and no author reference can target
+  one, so `extract.js` unwraps them on both sides.
+- **SAVING-2.4.** DoenetViewer keeps an edit typed and not entered at a reload and when its
+  input is hidden; the spec and the cells core enter it. (Disabled, and shown again after
+  being withheld, agree: both enter it.)
+
 ## Corpus
 
 `corpus.mjs` gathers, deduplicated by DoenetML:
@@ -161,7 +175,8 @@ math to be typeset, and a page that changes by itself between two looks a
 second apart (an animation) is listed under `unstable`, not compared.
 Controls named by an id React's `useId` made, which differs from one load
 to the next, are named by their place. `--recheck FILE` scans only the
-documents an earlier result flagged.
+documents an earlier result flagged, and `--shard k/n` every n-th document
+from the k-th, so a long scan can run in parts.
 The page before is compared after a blur, once its state is taken: a reload
 enters an edit not entered (SAVING-2.4), and nothing on it has focus. A board's labels are compared as a set: after a pan one comes last, or twice,
 where a fresh board draws each once, in order. `--fixtures` adds a typed math answer and a typed text answer.

@@ -1,27 +1,33 @@
 import React from "react";
 import { SubmitAllButton } from "./_check-work";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import type { OlPropsInText } from "@doenet/doenetml-worker";
+import type { OlPropsInText, UlPropsInText } from "@doenet/doenetml-worker";
 import { listStyleType, type ListMarkerProps } from "./_list-marker";
 
-export const Ol: BasicComponentWithPassthroughChildren<{
-    props: OlPropsInText & ListMarkerProps;
-}> = ({ children, node, htmlId }) => {
-    return (
+/** A list, numbered (`<ol>`) or bulleted (`<ul>`): its items marked by
+ * its `marker` and nesting `level`, then its section-wide check work. */
+function list<P>(ordered: boolean): BasicComponentWithPassthroughChildren<{
+    props: P & ListMarkerProps;
+}> {
+    const Tag = ordered ? "ol" : "ul";
+    return ({ children, node, htmlId }) => (
         <>
-            <ol
+            <Tag
                 id={htmlId}
                 style={{
                     listStyleType: listStyleType(
-                        true,
+                        ordered,
                         node.data.props.marker,
                         node.data.props.level,
                     ),
                 }}
             >
                 {children}
-            </ol>
+            </Tag>
             <SubmitAllButton node={node as any} htmlId={htmlId} unwrapped />
         </>
     );
-};
+}
+
+export const Ol = list<OlPropsInText>(true);
+export const Ul = list<UlPropsInText>(false);

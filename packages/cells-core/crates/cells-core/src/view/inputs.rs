@@ -204,13 +204,32 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .doc
         .attr_text(c, "prefillLatex")
         .filter(|_| untouched && typing.is_none());
+    // Its value shows rounded by its display settings, 10 significant
+    // digits and no small number as zero where it writes none, as the
+    // current core's math input (#3630).
+    let display = {
+        let mut d = r.display(c);
+        let unwritten = |r: &mut Reader<'_>, name: &str| {
+            prop_cell(r.doc, c, name).is_none_or(|k| r.cell(k).is_nan())
+        };
+        if unwritten(r, "displayDigits") && unwritten(r, "displayDecimals") {
+            d.digits = 10.0;
+        }
+        if unwritten(r, "displaySmallAsZero") {
+            d.small_as_zero = 0.0;
+        }
+        d
+    };
     let (text, latex) = match (&typing, expr) {
         _ if prefill_latex.is_some() => {
             let l = prefill_latex.clone().unwrap_or_default();
             (l.clone(), l)
         }
         (Some(t), _) if !t.handle.is_nan() => r.doc.handle_text_latex(t.handle),
-        (_, Some(cell)) if !handle.is_nan() => (r.doc.math_text(cell), r.doc.math_latex(cell)),
+        (_, Some(cell)) if !handle.is_nan() => (
+            r.doc.display_plain_text(cell, &display),
+            r.doc.display_latex(cell, &display),
+        ),
         // NaN shows an empty box, unless `hideNaN` is false (#2996).
         _ if value.is_nan() && !super::graph::flag_or(r.doc, c, "hideNaN", true) => {
             ("NaN".to_string(), "NaN".to_string())
