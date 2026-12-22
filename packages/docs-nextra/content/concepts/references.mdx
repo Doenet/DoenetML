@@ -970,7 +970,9 @@ When the problem is that something is missing from a `<conditionalContent>{:dn}`
 a `<repeat>{:dn}` or a list (an `<updateValue>{:dn}` whose target holds nothing,
 a `<collect>{:dn}` whose `from` names what isn't there), what matters is whether
 what it holds can change. A case whose condition is `false` never holds
-anything, however its content is written to, so it gives a warning.
+anything, however its content is written to, so what is missing from it gives a
+warning, not an info; an `<updateValue>{:dn}` aimed at it, or at a component
+named in it, can never act, so it is an error, with an error box in its place.
 
 ## Referencing repeated content
 
