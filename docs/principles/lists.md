@@ -205,12 +205,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3015"
-        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type: an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\"/>"'
 ```
 
 ```yaml case
