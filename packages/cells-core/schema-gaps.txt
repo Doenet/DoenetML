@@ -34,14 +34,11 @@ matching@submitLabel               #3349
 premise.styleNumber                #3349
 premise.text                       #3349
 
-# On every type: hide, disabled, isResponse; hidden, disabled, doenetML.
-*@disabled                         #2982
-*@hide                             #2982
+# On every type: disabled (an accepted divergence) and doenetML (ADR 0133).
+*@disabled                         #3212  accepted: INHERITANCE-1.4, only what a reader works and containers (ADR 0122, 0133)
 *.disabled                         #2982
 *.doenetML                         #2982
 *.hidden                           #2982
-*.hide                             #2982
-*.isResponse                       #2982
 
 # Every public property and attribute of the shared tags: a name no tag has,
 *@addControls                      #2866

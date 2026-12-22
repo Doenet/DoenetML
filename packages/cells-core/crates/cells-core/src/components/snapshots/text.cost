@@ -2,7 +2,7 @@ a copy of a number as a text is the number's text (COPIES-1.8): cells 8 · essen
 a number reference is shown as its source's display settings round it (VALUES-2.1): cells 15 · essential 0 · constant 15 · instrs 0 · components 7
 literal text is its value, no text the empty one: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
 an input bound to it writes it: cells 19 · essential 5 · constant 11 · instrs 3 · components 4
-a reference to a list is its entries joined: cells 28 · essential 0 · constant 28 · instrs 0 · components 21
+a reference to a list is its entries joined: cells 30 · essential 0 · constant 30 · instrs 0 · components 21
 a reference to a number or a boolean is its text, following it: cells 13 · essential 3 · constant 8 · instrs 2 · components 7
 a text inside math is the number it writes: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
 a reference to a math is its expression, following it: cells 24 · essential 5 · constant 14 · instrs 5 · components 6

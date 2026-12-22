@@ -5,7 +5,7 @@ a numeric prefill is its value: cells 19 · essential 5 · constant 10 · instrs
 a prefill reference seeds it without binding it: cells 22 · essential 5 · constant 13 · instrs 4 · components 7
 bound to a number it stays numeric: cells 26 · essential 10 · constant 10 · instrs 6 · components 8
 a reference child binds it as bindValueTo does: cells 18 · essential 5 · constant 10 · instrs 3 · components 4
-bound to a math list's entry, typing writes an expression there: cells 27 · essential 10 · constant 11 · instrs 6 · components 8
+bound to a math list's entry, typing writes an expression there: cells 29 · essential 10 · constant 13 · instrs 6 · components 8
 bound to a symbolic math, it shows and writes its expression: cells 37 · essential 14 · constant 11 · instrs 12 · components 9
 bound to a point, typing a pair writes its coordinates: cells 58 · essential 21 · constant 23 · instrs 14 · components 8
 splitSymbols written with a reference is an error at it: cells 10 · essential 2 · constant 8 · instrs 0 · components 3

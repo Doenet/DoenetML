@@ -11,7 +11,7 @@ simplify and expand: cells 12 · essential 1 · constant 7 · instrs 4 · compon
 a tuple counts its entries: cells 16 · essential 0 · constant 16 · instrs 0 · components 4
 a text read as math in its own notation: cells 20 · essential 0 · constant 20 · instrs 0 · components 9
 a math copy of a number prop: cells 29 · essential 7 · constant 22 · instrs 0 · components 5
-a list in a tuple is its items: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
+a list in a tuple is its items: cells 18 · essential 0 · constant 18 · instrs 0 · components 7
 format=latex reads LaTeX: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
 LaTeX holding a reference is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 symbols split unless splitSymbols is false: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
@@ -30,7 +30,7 @@ parseScientificNotation reads numbers in scientific notation: cells 11 · essent
 it simplifies under its assumptions: cells 26 · essential 0 · constant 26 · instrs 0 · components 9
 a point is a tuple that follows the point: cells 34 · essential 6 · constant 20 · instrs 8 · components 7
 a vector and a tuple are tuples: cells 37 · essential 8 · constant 23 · instrs 3 · components 6
-a list in brackets is its items written there: cells 44 · essential 5 · constant 31 · instrs 8 · components 25
+a list in brackets is its items written there: cells 47 · essential 5 · constant 34 · instrs 8 · components 25
 a list outside brackets is a type mismatch, whatever its count: cells 21 · essential 0 · constant 15 · instrs 6 · components 9
 a list of one in brackets is its value, and a list of none the blank: cells 21 · essential 0 · constant 15 · instrs 6 · components 9
 a copy of a list whose count only a build knows: cells 30 · essential 2 · constant 26 · instrs 2 · components 20
