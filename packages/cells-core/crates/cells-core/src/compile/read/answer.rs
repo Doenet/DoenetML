@@ -257,18 +257,17 @@ impl SourceReader<'_> {
             .map(|k| (k, &self.outlined(t).elems[k.index()]))
             .filter(|(_, k)| k.node != NodeId::NONE && !self.is_presentation_child(k.node))
             .collect();
-        let lone_boolean = |k: ElemId, node: NodeId| {
+        // A typed component beside other content decides the type
+        // (ANSWERS-1.3, #3666): `not <boolean>false</boolean>`.
+        let lone_boolean = |k: ElemId, _node: NodeId| {
             let kids = self.elem_children(t, k);
             kids.len() == 1
                 && self.outlined(t).elems[kids[0].index()]
                     .component_type
                     .plays(Role::BooleanValue)
-                && self.content_nodes(node).is_empty()
         };
         match kids[..] {
-            [(_, k)] if k.component_type.plays(Role::BooleanValue) => {
-                self.content_nodes(el).is_empty()
-            }
+            [(_, k)] if k.component_type.plays(Role::BooleanValue) => true,
             [] => false,
             _ => kids.iter().all(|&(k, row)| {
                 row.component_type.plays(Role::Award) && lone_boolean(k, row.node)
@@ -533,19 +532,39 @@ impl SourceReader<'_> {
             }
         }
         // Elements written as values, the math among them: the award's
-        // own content, each element read as a reference to it.
-        if !values.is_empty() {
+        // own content, each element read as a reference to it. So is a
+        // lone math or text beside text or references (`$x+<math>y</math>`,
+        // #3666).
+        let beside_text = !self.content_nodes(el).is_empty() && when.is_none();
+        if !values.is_empty() || (beside_text && (math_child.is_some() || boolean.is_some())) {
             values.extend(math_child.take());
+            // A boolean beside text is part of the condition its content
+            // is (`not <boolean>false</boolean>`, #3666).
+            if beside_text {
+                values.extend(
+                    boolean
+                        .take()
+                        .map(|k| self.outlined(t).elems[k.index()].node),
+                );
+            }
             let d = self.dast;
-            let nodes: Vec<NodeId> = d
+            // The spaces between the pieces are kept, a text's content
+            // (#3666); only those at either end are not.
+            let mut nodes: Vec<NodeId> = d
                 .children(el)
                 .iter()
                 .copied()
                 .filter(|&n| match d.kind(n) {
                     NodeKind::Element => values.contains(&n),
-                    _ => !self.is_blank(n),
+                    _ => true,
                 })
                 .collect();
+            while nodes.first().is_some_and(|&n| self.is_blank(n)) {
+                nodes.remove(0);
+            }
+            while nodes.last().is_some_and(|&n| self.is_blank(n)) {
+                nodes.pop();
+            }
             return Ok(AwardForm {
                 superseded: superseded.clone(),
                 e: a,
