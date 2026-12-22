@@ -496,6 +496,16 @@ pub(crate) fn is_display_math(doc: &Document, c: CompIdx) -> bool {
         .any(|t| is_tag(doc, c, t))
 }
 
+/// An input written inside math notation, not a reference to one: the
+/// current core draws a math input, text input or choice input there over
+/// a slot of the expression (`embeddedInputComponentIndices`).
+pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
+    matches!(
+        doc.component_type(k).tag(),
+        "mathInput" | "textInput" | "choiceInput"
+    ) && doc.components.referent(k).is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -531,14 +541,4 @@ mod tests {
         assert_eq!(fixed(-0.001, "2"), "-0.00");
         assert_eq!(fixed(2.0 / 3.0, "x"), "0.6666666667");
     }
-}
-
-/// An input written inside math notation, not a reference to one: the
-/// current core draws a math input, text input or choice input there over
-/// a slot of the expression (`embeddedInputComponentIndices`).
-pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
-    matches!(
-        doc.component_type(k).tag(),
-        "mathInput" | "textInput" | "choiceInput"
-    ) && doc.components.referent(k).is_none()
 }

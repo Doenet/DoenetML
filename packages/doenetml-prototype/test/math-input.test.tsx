@@ -86,4 +86,58 @@ describe("the mathInput renderer", () => {
         await act(() => root.unmount());
         container.remove();
     });
+    it("names its textarea by a <label for> written apart from it, then MathQuill's description (#2927)", async () => {
+        const store = {
+            getState: () => ({
+                global: { renderingOnServer: false },
+                dast: {
+                    flatDastRoot: {
+                        elements: { 7: { data: { id: 7, htmlId: "lbl" } } },
+                    },
+                },
+            }),
+            subscribe: () => () => {},
+            dispatch: () => Promise.resolve(),
+        } as any;
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        const node = {
+            type: "element",
+            name: "mathInput",
+            attributes: {},
+            children: [],
+            data: {
+                id: 4,
+                props: {
+                    text: "y^3",
+                    latex: "y^{3}",
+                    label: "",
+                    labelHasLatex: false,
+                    labelPosition: "start",
+                    externalLabel: "External label for math:",
+                    externalLabelElementId: 7,
+                },
+            },
+        } as any;
+        await act(() =>
+            root.render(
+                <Provider store={store}>
+                    <MathInput node={node} htmlId="mi" ancestors="" />
+                </Provider>,
+            ),
+        );
+        const ids = (
+            container
+                .querySelector("textarea")
+                ?.getAttribute("aria-labelledby") ?? ""
+        ).split(" ");
+        // The label first, no id twice, and no short description of its own.
+        expect(ids[0]).toBe("lbl");
+        expect(ids.length).toBeGreaterThan(1);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(container.querySelector("#mi-short-description")).toBeNull();
+        await act(() => root.unmount());
+        container.remove();
+    });
 });

@@ -1303,6 +1303,41 @@ impl Engine {
         self.push(me::round_numbers_to_decimals(&e, decimals))
     }
 
+    /// The value of `h` as a number, as math (`$m.number`, #3646): a real
+    /// number, `a + b i` for a complex one, and the number NaN where it
+    /// has none.
+    pub fn number_math(&mut self, h: Handle) -> Handle {
+        let e = &self.exprs[h.index()];
+        let z = if has_blank(e) {
+            None
+        } else {
+            me::evaluate_to_constant(e)
+        };
+        match z {
+            Some(z) if z.im.abs() <= 1e-12 * z.re.abs().max(1.0) => self.num(z.re),
+            Some(z) => {
+                let re = if z.re.abs() <= 1e-12 * z.im.abs() {
+                    String::new()
+                } else {
+                    format!("{} + ", z.re)
+                };
+                self.parse(&format!("{re}{} i", z.im))
+                    .unwrap_or_else(|_| self.num(f64::NAN))
+            }
+            None => self.num(f64::NAN),
+        }
+    }
+
+    /// Whether `h` is a number as it stands, not evaluated (`$m.isNumber`):
+    /// `5` and `-5`, not `3+4`.
+    pub fn is_number(&self, h: Handle) -> bool {
+        match &self.exprs[h.index()] {
+            Expr::Num(_) => true,
+            Expr::Neg(x) => matches!(**x, Expr::Num(_)),
+            _ => false,
+        }
+    }
+
     /// `h` with every number in it rounded to `digits` significant digits,
     /// after floating them as [`Engine::round_decimals`] does.
     pub fn round_digits(&mut self, h: Handle, digits: i32) -> Handle {
