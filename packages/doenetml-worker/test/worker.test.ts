@@ -1602,6 +1602,21 @@ describe("the force flags", () => {
         expect(errors).toEqual(plain.errors);
     });
 
+    it("readOnly and forceDisable leave a paginator's controls as written", async () => {
+        const source = `<paginatorControls paginator="$pgn" name="pc"/><paginatorControls paginator="$pgn" name="off" disabled/><paginator name="pgn"><section><p>one</p></section><section><p>two</p></section></paginator><textInput name="ti"/>`;
+        for (const flags of [{ readOnly: true }, { forceDisable: true }]) {
+            const worker = await start(source);
+            await worker.initialize({ flags: { ...FLAGS, ...flags } });
+            const root = await worker.returnDast();
+            const all = (name: string) =>
+                (root.elements as any[]).filter((e) => e?.name === name);
+            expect(
+                all("paginatorControls").map((e) => e.data.props.disabled),
+            ).toEqual([false, true]);
+            expect(all("textInput")[0].data.props.disabled).toBe(true);
+        }
+    });
+
     it("readOnly draws every input disabled, as forceDisable does", async () => {
         const plain = await drawn({});
         const { props, errors } = await drawn({ readOnly: true });
