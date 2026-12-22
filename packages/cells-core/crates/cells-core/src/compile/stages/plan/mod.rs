@@ -302,8 +302,12 @@ impl<'a> Planning<'a> {
                         // One linked to its counterpart in the repeat is
                         // that component (`link_rebuilt_iterations`).
                         let linked = row.cloned && row.copy == CopyKind::Extend;
+                        // An action (a type that declares its triggers)
+                        // holds no state of its own: it writes its target,
+                        // and an extend's is its own (REFERENCES-2.3).
+                        let action = ty.def().triggers.is_some();
                         !linked
-                            && (ty.reader_works()
+                            && ((ty.reader_works() && !action)
                         || ty.takes_submissions()
                         // A bare `$r` shows what is drawn as text, which
                         // no drag reaches.
@@ -358,6 +362,15 @@ impl<'a> Planning<'a> {
         {
             let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
             self.plan_unlinked_clone(t, e, w, maps);
+            // A clone of a repeat whose items follow its table (ADR 0091:
+            // a `<lorem>`, a structural `<sequence>`) wires its own item
+            // from its table, as a linked clone does (`ElemShape::Cloned`);
+            // else nothing defined it (CORE-REQUESTS row 13).
+            if matches!(self.rd.own_row(t, e).body, Body::Repeat { .. })
+                && !self.tables[t.index()].is_box(e)
+            {
+                self.plan_iteration_names(t, e);
+            }
             return;
         }
         let r = self

@@ -32,7 +32,7 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
-pub use shape::ListShape;
+pub use shape::{ListShape, Live};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
@@ -188,6 +188,10 @@ component_types! {
     TextList => values::text_list::DEFINITION,
     BooleanList => values::boolean_list::DEFINITION,
     MathList => values::math_list::DEFINITION,
+    CappedNumberList => values::capped_number_list::DEFINITION,
+    CappedTextList => values::capped_text_list::DEFINITION,
+    CappedBooleanList => values::capped_boolean_list::DEFINITION,
+    CappedMathList => values::capped_math_list::DEFINITION,
     MathValue => values::math_value::DEFINITION,
     P => containers::check_work::p::TAGS["p"],
     ShortDescription => containers::short_description::DEFINITION,
@@ -2216,7 +2220,9 @@ mod tests {
         // `own_elem` names the element a spreadsheet plans, whose grid's
         // counts alias its own (ADR 0133). `within` says a `<cell>` sits in
         // a spreadsheet, whose cells a reader types into (ADR 0133).
-        const PLAN_CTX_METHODS: usize = 115;
+        // `last_child_written` finds a graph's `<xLabel>` and `<yLabel>`
+        // children, one type told apart by its tag (#3000).
+        const PLAN_CTX_METHODS: usize = 116;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

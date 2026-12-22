@@ -853,6 +853,8 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         "displayYAxisTicks",
         "displayXAxisTickLabels",
         "displayYAxisTickLabels",
+        // Whether it describes nothing (#3000).
+        "decorative",
     ] {
         out.insert(name.into(), r.bool(c, name).into());
     }
@@ -877,6 +879,19 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             .filter(|&k| doc.written_tag(k) == Some(tag))
             .last()
         else {
+            // With no label child, the graph's own `xLabel` (`yLabel`),
+            // which an `<updateValue>` may write (#3000).
+            let name = format!("{axis}Label");
+            if prop_cell(doc, c, &name).is_some() && !r.missing(c, &name) {
+                let text = r.text(c, &name);
+                if !text.is_empty() {
+                    out.insert(
+                        format!("{axis}LabelHasLatex"),
+                        label_has_latex(&text).into(),
+                    );
+                    out.insert(name, text.into());
+                }
+            }
             continue;
         };
         // A hidden label is drawn as none (#2982).

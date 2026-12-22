@@ -56,6 +56,7 @@ pub(crate) mod coverage;
 mod define;
 mod emit;
 mod expand;
+pub(crate) use expand::capped_list_type;
 mod live;
 mod orient;
 mod slot_cells;

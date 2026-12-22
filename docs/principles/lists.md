@@ -2324,13 +2324,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$h[4]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$h[5]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$h[6]"'
-    cells:
-        ref: "#4356"
-        reason: "the reference to the group holding a sequence whose length is read from an input is an error box with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

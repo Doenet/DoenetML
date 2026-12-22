@@ -1039,7 +1039,6 @@ gcd.unordered                      #2866
 gcd.x                              #2866
 gcd.y                              #2866
 givenAnswer.styleNumber            #2866
-graph@decorative                   #2866
 graph.avoidScientificNotation      #2866
 graph.displayDecimals              #2866
 graph.displayDigits                #2866
@@ -1214,7 +1213,6 @@ mathInput@draggable                #2866
 mathInput@format                   #2866
 mathInput@positionFromAnchor       #2866
 mathInput.draggable                #2866
-mathInput.matrixSize               #2866
 mathInput.prefill                  #2866
 mathInput.rows                     #2866
 mathInput.styleNumber              #2866
@@ -2052,7 +2050,6 @@ xLabel.draggable                   #2866
 xLabel.latex                       #2866
 xLabel.styleNumber                 #2866
 xLabel.text                        #2866
-xLabel.value                       #2866
 xor.styleNumber                    #2866
 xor.text                           #2866
 yLabel@anchor                      #2866
@@ -2062,4 +2059,3 @@ yLabel.draggable                   #2866
 yLabel.latex                       #2866
 yLabel.styleNumber                 #2866
 yLabel.text                        #2866
-yLabel.value                       #2866

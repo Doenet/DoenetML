@@ -501,13 +501,9 @@ expectedFailures:
             - 'after the load: no error at "through=\"(1,2) 3\""'
     cells:
         ref: "#4070"
-        reason: "the center is NaN with a warning at the whole tag, and the through point is an error at the whole tag, and that circle isn't made"
+        reason: "the center written as a number is an error at center, but it shows as NaN, not blank"
         fails:
             - "after the load: p shows"
-            - 'after the load: no error at "center=\"3\""'
-            - 'after the load: no error at "through=\"(1,2) 3\""'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\"'
-            - 'after the load: unexpected error cells-bad-math at "<circle name=\"d\" through=\"(1,2) 3\"/>"'
 ```
 
 ```yaml case
