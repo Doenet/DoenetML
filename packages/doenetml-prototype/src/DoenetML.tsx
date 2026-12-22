@@ -8,6 +8,7 @@ import { mathjaxConfig } from "@doenet/utils";
 import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
 import { IdPrefixContext } from "./renderers/utils";
+import { AnswerResponsesContext } from "./renderers/doenet/_answer-responses";
 import { Provider } from "react-redux";
 import type { DoenetStore } from "./state/store";
 import { useDoenetStore } from "./state/use-doenet-store";
@@ -148,6 +149,11 @@ export type DoenetMLProps = {
     requestScrollTo?: (offset: number) => void;
     /** The DoenetML a `copy="doenet:…"` names, as in `DoenetViewer`. */
     fetchExternalDoenetML?: (arg: string) => Promise<string>;
+    /** Whether each answer shows a button with the count of responses
+     * to it the host gives in `answerResponseCounts`, by the answer's
+     * name, as in `DoenetViewer`; a click posts `requestAnswerResponses`. */
+    showAnswerResponseButton?: boolean;
+    answerResponseCounts?: Record<string, number>;
     /** What the document's html ids start with, as `DoenetViewer`'s: for a
      * document drawn inside another (a code editor's results), whose ids
      * would else repeat its host's. */
@@ -159,8 +165,6 @@ export type DoenetMLProps = {
 
     // Accepted, inactive (the README's table).
     styleOverrides?: ReaderStyleOverrides | null;
-    showAnswerResponseButton?: boolean;
-    answerResponseCounts?: Record<string, number>;
     onSourcePositionClick?: (position: SourcePosition) => void;
     scrollToSourceOffset?: number | null;
 };
@@ -225,11 +229,20 @@ export function DoenetMLWithStore({
     requestScrollTo,
     resolvedUiLocaleCallback,
     fetchExternalDoenetML,
+    showAnswerResponseButton = false,
+    answerResponseCounts,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
     const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
     const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
+    const answerResponses = React.useMemo(
+        () => ({
+            showAnswerResponseButton,
+            answerResponseCounts: answerResponseCounts ?? {},
+        }),
+        [showAnswerResponseButton, answerResponseCounts],
+    );
     const hostUrls = React.useMemo(
         () => ({ doenetViewerUrl, requestScrollTo }),
         [doenetViewerUrl, requestScrollTo],
@@ -262,39 +275,44 @@ export function DoenetMLWithStore({
                         >
                             <HostUrlsProvider value={hostUrls}>
                                 <IdPrefixContext.Provider value={prefixForIds}>
-                                    <PageViewer
-                                        source={doenetML}
-                                        flags={flags}
-                                        darkMode={darkMode || "system"}
-                                        attempt={{
-                                            activityId,
-                                            docId,
-                                            attemptNumber,
-                                            requestedVariantIndex,
-                                            initialState,
-                                            localeData: localeDataFor(
-                                                documentLocale,
-                                                localeResources,
-                                            ),
-                                        }}
-                                        host={{
-                                            activityId,
-                                            docId,
-                                            attemptNumber,
-                                            userId,
-                                            messageParent: flags.messageParent,
-                                            reportScoreAndStateCallback,
-                                            setIsInErrorState,
-                                            generatedVariantCallback,
-                                            documentStructureCallback,
-                                            initializedCallback,
-                                            setDiagnosticsCallback,
-                                            coreStartFailedCallback,
-                                            onInit,
-                                            fetchExternalDoenetML,
-                                            doenetImagesUrl,
-                                        }}
-                                    />
+                                    <AnswerResponsesContext.Provider
+                                        value={answerResponses}
+                                    >
+                                        <PageViewer
+                                            source={doenetML}
+                                            flags={flags}
+                                            darkMode={darkMode || "system"}
+                                            attempt={{
+                                                activityId,
+                                                docId,
+                                                attemptNumber,
+                                                requestedVariantIndex,
+                                                initialState,
+                                                localeData: localeDataFor(
+                                                    documentLocale,
+                                                    localeResources,
+                                                ),
+                                            }}
+                                            host={{
+                                                activityId,
+                                                docId,
+                                                attemptNumber,
+                                                userId,
+                                                messageParent:
+                                                    flags.messageParent,
+                                                reportScoreAndStateCallback,
+                                                setIsInErrorState,
+                                                generatedVariantCallback,
+                                                documentStructureCallback,
+                                                initializedCallback,
+                                                setDiagnosticsCallback,
+                                                coreStartFailedCallback,
+                                                onInit,
+                                                fetchExternalDoenetML,
+                                                doenetImagesUrl,
+                                            }}
+                                        />
+                                    </AnswerResponsesContext.Provider>
                                 </IdPrefixContext.Provider>
                             </HostUrlsProvider>
                         </MathJaxContext>
