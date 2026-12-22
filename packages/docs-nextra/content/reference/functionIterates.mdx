@@ -45,9 +45,9 @@ expect:
 
 In this example, the `<function>{:dn}` is first defined, then referenced 
 in the `<functionIterates>{:dn}` component in the `function` attribute. 
-The `numIterates` attribute specifies the number of iterations to perform,
-0 when it isn't written. The `initialValue` attribute gives the value to start
-from.
+The `numIterates` attribute specifies the number of iterations to perform.
+It is required: a `<functionIterates>{:dn}` without it is an error, and has no
+iterates. The `initialValue` attribute gives the value to start from.
 
 
 
