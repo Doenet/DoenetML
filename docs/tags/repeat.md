@@ -876,8 +876,7 @@ expectedFailures:
         reason: "$rp is cells-uncopyable-type, and a repeat in a <sum> is cells-no-default-prop: error boxes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$rp\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.y"'
+            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"$rp\" valueName=\"ev\">$ev.y</repeat></'
 ```
 
 ```yaml case
