@@ -36,14 +36,9 @@
         "fails": [
             "after the load: shows",
             "unexpected error cells-unknown-prop at \"$mi1.prefill",
-            "unexpected error cells-unknown-prop at \"$mi1.format",
             "unexpected error cells-unknown-prop at \"$mi1.functionSymbols",
-            "unexpected error cells-unknown-prop at \"$mi1.splitSymbols",
-            "unexpected error cells-unknown-prop at \"$mi1.unionFromU",
-            "unexpected error cells-unknown-prop at \"$mi1.hideNaN",
-            "unexpected error cells-unknown-prop at \"$mi1.minWidth",
-            "unexpected error cells-unknown-prop at \"$mi2.prefillLatex",
-            "unexpected error cells-unknown-prop at \"$mi2.format"
+            "unexpected error cells-unsupported-attribute at \"<mathInput",
+            "unexpected error cells-unknown-prop at \"$mi2.prefillLatex"
         ]
     },
     "reference/mathInput.mdx#554437ac89": {
@@ -145,16 +140,10 @@
     },
     "reference/mathInput.mdx#e81cce0330": {
         "ref": "#2996",
-        "reason": "minWidth is an unsupported attribute on <mathInput>, and has no value",
+        "reason": "minWidth is an unsupported attribute on <mathInput>",
         "fails": [
-            "after the load: $mi1.minWidth is",
-            "after the load: $mi2.minWidth is",
-            "after the load: $mi3.minWidth is",
             "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"mi2\\\" minWidth",
-            "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"mi3\\\" minWidth",
-            "after the load: renders mi1: minWidth is not sent",
-            "after the load: renders mi2: minWidth is not sent",
-            "after the load: renders mi3: minWidth is not sent"
+            "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"mi3\\\" minWidth"
         ]
     }
 }

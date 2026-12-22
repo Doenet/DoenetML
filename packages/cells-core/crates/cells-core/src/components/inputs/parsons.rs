@@ -71,6 +71,9 @@ component! {
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094), and so does `updateArrangement`.
         valueChanged: by_planner { interactive, boolean },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelPosition: echo_choice(&["start", "end"]),
+        labelIsName: echo("false"),
     }
     alternate_names {
         immediateValueChanged: valueChanged,

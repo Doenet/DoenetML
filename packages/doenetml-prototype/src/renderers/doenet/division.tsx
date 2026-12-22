@@ -27,10 +27,9 @@ type DivisionData = {
         title: number | null;
         titlePrefix: string;
         codeNumber: string;
-        divisionDepth: number;
         /** Its heading level, as the current core's `level`: drawn as
-         * `h{level + 1}`. */
-        level?: number;
+         * `h{divisionDepth + 1}`. */
+        divisionDepth: number;
         /** Drawn as a list item (a `<problems>`' problem, a `<part>`):
          * its number hangs in the gutter. */
         isListItem?: boolean;
@@ -62,15 +61,6 @@ type DivisionData = {
         /** The element `DoenetViewer` draws it in. */
         containerTag?: "section" | "article" | "aside" | "div";
     };
-};
-
-/** The heading level the JS core gives a division of these tags whatever
- * it sits in (its `Sectioning.js`), for a view that sends no `level`. */
-const FIXED_LEVEL: Record<string, number> = {
-    aside: 3,
-    objectives: 3,
-    proof: 3,
-    paragraphs: 4,
 };
 
 /** The width a list item's hanging number takes, and the space after it,
@@ -252,16 +242,9 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     });
 
     const Container = node.data.props.containerTag ?? "section";
-    const level = Math.min(
-        Math.max(
-            node.data.props.level ??
-                FIXED_LEVEL[elmType] ??
-                node.data.props.divisionDepth ??
-                1,
-            0,
-        ),
-        5,
-    );
+    // One below the division it is in, an aside's too (aside.depth,
+    // #4149), where the JS core fixes an aside's at 3 (#4152).
+    const level = Math.min(Math.max(node.data.props.divisionDepth ?? 1, 0), 5);
     const Heading = `h${level + 1}` as "h1";
 
     // Its title, else nothing for a list item (its number says it), else

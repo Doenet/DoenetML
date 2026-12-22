@@ -199,8 +199,6 @@ expectedFailures:
         reason: "asToggleButton is an unsupported attribute: an error box, and no property"
         fails:
             - "after the load: shows"
-            - "after the load: $bi.asToggleButton is"
-            - "after the load: $c.asToggleButton is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'

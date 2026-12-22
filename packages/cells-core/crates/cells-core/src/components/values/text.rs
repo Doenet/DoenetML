@@ -29,6 +29,8 @@ component! {
         math: by_planner { expr_of: math },
         number: by_planner,
         isLatex: by_planner { boolean },
+        // Attributes read back as the current core shows them (ADR 0124).
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
     }
     alternate_names {
