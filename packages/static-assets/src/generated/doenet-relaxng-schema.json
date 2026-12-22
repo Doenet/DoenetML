@@ -185,6 +185,7 @@
         "intersection",
         "conditionalContent",
         "asList",
+        "discreteGraph",
         "parsons",
         "block",
         "anyOrder",
@@ -3882,6 +3883,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -4877,6 +4881,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -5870,6 +5877,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -7805,6 +7815,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -39464,6 +39477,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -40807,6 +40823,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -42037,6 +42056,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -43003,6 +43025,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -43953,6 +43978,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -44915,6 +44943,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -59398,6 +59429,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -60614,6 +60648,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -61834,6 +61871,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -63050,6 +63090,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -64277,6 +64320,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -65493,6 +65539,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -66720,6 +66769,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -67943,6 +67995,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -69170,6 +69225,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -70395,6 +70453,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -71611,6 +71672,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -72831,6 +72895,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -74047,6 +74114,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -75267,6 +75337,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -76483,6 +76556,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -77703,6 +77779,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -78913,6 +78992,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -80114,6 +80196,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -81338,6 +81423,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -83025,6 +83113,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -91516,6 +91607,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -92435,6 +92529,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -93432,6 +93529,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -94368,6 +94468,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -95228,6 +95331,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -96120,6 +96226,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -99991,6 +100100,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -103415,6 +103527,7 @@
                         "constraintUnion",
                         "curve",
                         "derivative",
+                        "discreteGraph",
                         "eigenDecomposition",
                         "else",
                         "endpoint",
@@ -104011,6 +104124,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -105087,6 +105203,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -123247,6 +123366,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -125429,6 +125551,9 @@
                 },
                 {
                     "ref": "intersection"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "evaluate"
@@ -129629,6 +129754,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -132007,6 +132135,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -135475,6 +135606,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -136471,6 +136605,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -137865,6 +138002,9 @@
                     "ref": "conditionalContent"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "anyOrder"
                 },
                 {
@@ -138274,6 +138414,9 @@
                 },
                 {
                     "ref": "conditionalContent"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "anyOrder"
@@ -139074,6 +139217,9 @@
                     "ref": "conditionalContent"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "anyOrder"
                 },
                 {
@@ -139348,6 +139494,9 @@
                 },
                 {
                     "ref": "polyline"
+                },
+                {
+                    "ref": "discreteGraph"
                 }
             ],
             "textChildrenAllowed": false,
@@ -140028,6 +140177,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -140935,6 +141087,947 @@
                     "type": "latex",
                     "isArray": false,
                     "description": "The children rendered as a comma-separated LaTeX string."
+                }
+            ]
+        },
+        "discreteGraph": {
+            "type": "element",
+            "name": "discreteGraph",
+            "attributes": {
+                "name": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "hide": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "disabled": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "fixed": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "fixLocation": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "styleNumber": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "isResponse": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "extend": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "copy": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "copyWithState": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "labelIsName": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "applyStyleToLabel": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "maskLabel": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "layer": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "lineStyle": {
+                    "optional": true,
+                    "type": [
+                        "solid",
+                        "dashed",
+                        "dotted"
+                    ]
+                },
+                "lineWidth": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "draggable": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "verticesDraggable": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "vertices": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "showCoordsWhenDragging": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "rigid": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "preserveSimilarity": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "rotationHandleVertices": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "rotateAround": {
+                    "optional": true,
+                    "type": [
+                        "centroid",
+                        "vertex",
+                        "point"
+                    ]
+                },
+                "rotationCenter": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "rotationVertex": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "allowRotation": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "allowTranslation": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "allowDilation": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "minShrink": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "allowReflection": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "displayDigits": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "displayDecimals": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "displaySmallAsZero": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "padZeros": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "avoidScientificNotation": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "numVertices": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "edges": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "vertexLabels": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "weights": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "directed": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "editable": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                }
+            },
+            "children": [
+                {
+                    "ref": "xLabel"
+                },
+                {
+                    "ref": "yLabel"
+                },
+                {
+                    "ref": "list"
+                },
+                {
+                    "ref": "collect"
+                },
+                {
+                    "ref": "repeat"
+                },
+                {
+                    "ref": "repeatForSequence"
+                },
+                {
+                    "ref": "conditionalContent"
+                },
+                {
+                    "ref": "anyOrder"
+                },
+                {
+                    "ref": "select"
+                },
+                {
+                    "ref": "group"
+                },
+                {
+                    "ref": "module"
+                },
+                {
+                    "ref": "setup"
+                },
+                {
+                    "ref": "sort"
+                },
+                {
+                    "ref": "shuffle"
+                },
+                {
+                    "ref": "label"
+                },
+                {
+                    "ref": "rightHandSide"
+                },
+                {
+                    "ref": "m"
+                },
+                {
+                    "ref": "me"
+                },
+                {
+                    "ref": "men"
+                },
+                {
+                    "ref": "mrow"
+                },
+                {
+                    "ref": "sum"
+                },
+                {
+                    "ref": "product"
+                },
+                {
+                    "ref": "clampNumber"
+                },
+                {
+                    "ref": "wrapNumberPeriodic"
+                },
+                {
+                    "ref": "round"
+                },
+                {
+                    "ref": "setSmallToZero"
+                },
+                {
+                    "ref": "convertSetToList"
+                },
+                {
+                    "ref": "ceil"
+                },
+                {
+                    "ref": "floor"
+                },
+                {
+                    "ref": "abs"
+                },
+                {
+                    "ref": "sign"
+                },
+                {
+                    "ref": "mean"
+                },
+                {
+                    "ref": "median"
+                },
+                {
+                    "ref": "variance"
+                },
+                {
+                    "ref": "standardDeviation"
+                },
+                {
+                    "ref": "count"
+                },
+                {
+                    "ref": "min"
+                },
+                {
+                    "ref": "max"
+                },
+                {
+                    "ref": "mod"
+                },
+                {
+                    "ref": "gcd"
+                },
+                {
+                    "ref": "lcm"
+                },
+                {
+                    "ref": "extractMath"
+                },
+                {
+                    "ref": "cumulativeSum"
+                },
+                {
+                    "ref": "cumulativeProduct"
+                },
+                {
+                    "ref": "cumulativeMin"
+                },
+                {
+                    "ref": "cumulativeMax"
+                },
+                {
+                    "ref": "differences"
+                },
+                {
+                    "ref": "argMin"
+                },
+                {
+                    "ref": "argMax"
+                },
+                {
+                    "ref": "indexOf"
+                },
+                {
+                    "ref": "searchSorted"
+                },
+                {
+                    "ref": "tally"
+                },
+                {
+                    "ref": "binCounts"
+                },
+                {
+                    "ref": "clampFunction"
+                },
+                {
+                    "ref": "wrapFunctionPeriodic"
+                },
+                {
+                    "ref": "derivative"
+                },
+                {
+                    "ref": "extractMathOperator"
+                },
+                {
+                    "ref": "equilibriumPoint"
+                },
+                {
+                    "ref": "equilibriumLine"
+                },
+                {
+                    "ref": "atom"
+                },
+                {
+                    "ref": "ion"
+                },
+                {
+                    "ref": "ionicCompound"
+                },
+                {
+                    "ref": "electronConfiguration"
+                },
+                {
+                    "ref": "matrixInput"
+                },
+                {
+                    "ref": "fractionInput"
+                },
+                {
+                    "ref": "text"
+                },
+                {
+                    "ref": "math"
+                },
+                {
+                    "ref": "point"
+                },
+                {
+                    "ref": "coords"
+                },
+                {
+                    "ref": "line"
+                },
+                {
+                    "ref": "vector"
+                },
+                {
+                    "ref": "angle"
+                },
+                {
+                    "ref": "mathInput"
+                },
+                {
+                    "ref": "choice"
+                },
+                {
+                    "ref": "number"
+                },
+                {
+                    "ref": "integer"
+                },
+                {
+                    "ref": "function"
+                },
+                {
+                    "ref": "piecewiseFunction"
+                },
+                {
+                    "ref": "interval"
+                },
+                {
+                    "ref": "sequence"
+                },
+                {
+                    "ref": "cell"
+                },
+                {
+                    "ref": "intersection"
+                },
+                {
+                    "ref": "selectFromSequence"
+                },
+                {
+                    "ref": "evaluate"
+                },
+                {
+                    "ref": "selectRandomNumbers"
+                },
+                {
+                    "ref": "sampleRandomNumbers"
+                },
+                {
+                    "ref": "sampleMultivariateRandomNumber"
+                },
+                {
+                    "ref": "selectPrimeNumbers"
+                },
+                {
+                    "ref": "samplePrimeNumbers"
+                },
+                {
+                    "ref": "substitute"
+                },
+                {
+                    "ref": "periodicSet"
+                },
+                {
+                    "ref": "intComma"
+                },
+                {
+                    "ref": "pluralize"
+                },
+                {
+                    "ref": "lorem"
+                },
+                {
+                    "ref": "functionIterates"
+                },
+                {
+                    "ref": "endpoint"
+                },
+                {
+                    "ref": "sortIndices"
+                },
+                {
+                    "ref": "subsetOfReals"
+                },
+                {
+                    "ref": "split"
+                },
+                {
+                    "ref": "bestFitLine"
+                },
+                {
+                    "ref": "matrix"
+                },
+                {
+                    "ref": "latex"
+                }
+            ],
+            "textChildrenAllowed": false,
+            "properties": [
+                {
+                    "name": "hide",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to hide this component from the rendered output.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "styleNumber",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "isResponse",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component is treated as a response for the purposes of assessment.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "labelIsName",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to use this component's name as its rendered label.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "applyStyleToLabel",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to apply this component's selected style to its label.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "maskLabel",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to give the label an opaque background so it stays legible when it overlaps an axis, grid line, or another object.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "layer",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "Z-order layer index used to stack graphical components (higher values render on top).",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "draggable",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the polyline can be dragged on a graph.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "showCoordsWhenDragging",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to show coordinate labels while dragging.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "rigid",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the polyline is treated as rigid (preserves shape under drag).",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "allowRotation",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the polyline can be rotated under drag.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "allowTranslation",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the polyline can be translated under drag.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "allowReflection",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the polyline can be reflected by the reflect action (`reflectPolyline`, or `reflectPolygon` on a polygon). Drags don't check it: a drag of a polyline that is `rigid` or has `preserveSimilarity` never reflects it.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "editable",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether students can change the graph. Selecting one vertex and then another adds the edge between them, or removes it if it is already there. Clicking an empty spot adds a vertex there; pressing Delete removes the selected vertex and its edges.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "hidden",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component is hidden from the rendered output."
+                },
+                {
+                    "name": "disabled",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component is disabled and cannot be interacted with."
+                },
+                {
+                    "name": "fixed",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component's value is fixed and cannot be modified."
+                },
+                {
+                    "name": "fixLocation",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component's location is fixed (preventing it from being moved while still allowing other modifications)."
+                },
+                {
+                    "name": "doenetML",
+                    "type": "text",
+                    "isArray": false,
+                    "description": "The DoenetML source code that produced this component."
+                },
+                {
+                    "name": "label",
+                    "type": "label",
+                    "isArray": false,
+                    "description": "The label rendered with this component."
+                },
+                {
+                    "name": "displayDigits",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "Number of significant digits to display when rendering this number."
+                },
+                {
+                    "name": "displayDecimals",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "Number of decimal places to display when rendering this number."
+                },
+                {
+                    "name": "displaySmallAsZero",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "Threshold below which numbers are displayed as zero."
+                },
+                {
+                    "name": "padZeros",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to pad displayed numbers with trailing zeros to fill the requested digits/decimals."
+                },
+                {
+                    "name": "avoidScientificNotation",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to render numbers in full decimal form rather than scientific notation."
+                },
+                {
+                    "name": "styleDescription",
+                    "type": "text",
+                    "isArray": false,
+                    "description": "A textual description of the discrete graph's style."
+                },
+                {
+                    "name": "styleDescriptionWithNoun",
+                    "type": "text",
+                    "isArray": false,
+                    "description": "Style description including the noun \"discrete graph\"."
+                },
+                {
+                    "name": "preserveSimilarity",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the polyline preserves its shape (up to similarity)."
+                },
+                {
+                    "name": "allowDilation",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the polyline can be dilated under drag."
+                },
+                {
+                    "name": "verticesDraggable",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether each vertex can be dragged independently."
+                },
+                {
+                    "name": "numVertices",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "The number of vertices."
+                },
+                {
+                    "name": "numDimensions",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The number of dimensions the polyline lives in."
+                },
+                {
+                    "name": "vertices",
+                    "type": "math",
+                    "isArray": true,
+                    "description": "The vertices of the polyline.",
+                    "numDimensions": 2,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "point",
+                            "numDimensions": 1
+                        },
+                        {
+                            "isArray": false,
+                            "type": "point"
+                        }
+                    ],
+                    "indexAliases": [
+                        [],
+                        [
+                            "x",
+                            "y",
+                            "z"
+                        ]
+                    ]
+                },
+                {
+                    "name": "center",
+                    "type": "math",
+                    "isArray": true,
+                    "description": "The centroid of the polyline's vertices.",
+                    "numDimensions": 1,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": false,
+                            "type": "point"
+                        }
+                    ]
+                },
+                {
+                    "name": "directed",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether each edge goes one way, from its first vertex to its second."
+                },
+                {
+                    "name": "numEdges",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "The number of edges."
+                },
+                {
+                    "name": "edges",
+                    "type": "integer",
+                    "isArray": true,
+                    "description": "The edges, each a pair of vertex numbers. `edge2` is the second edge; `edgeVertex2_1` is the number of its first vertex.",
+                    "numDimensions": 2,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "point",
+                            "numDimensions": 1
+                        },
+                        {
+                            "isArray": false,
+                            "type": "point"
+                        }
+                    ]
+                },
+                {
+                    "name": "degrees",
+                    "type": "integer",
+                    "isArray": true,
+                    "description": "The degree of each vertex: how many edge ends touch it. `$g.degrees[2]` is the degree of the second vertex.",
+                    "numDimensions": 1,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "integer",
+                            "numDimensions": 1
+                        }
+                    ]
+                },
+                {
+                    "name": "outDegrees",
+                    "type": "integer",
+                    "isArray": true,
+                    "description": "For a directed graph, how many edges leave each vertex. `$g.outDegrees[2]` is for the second vertex.",
+                    "numDimensions": 1,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "integer",
+                            "numDimensions": 1
+                        }
+                    ]
+                },
+                {
+                    "name": "inDegrees",
+                    "type": "integer",
+                    "isArray": true,
+                    "description": "For a directed graph, how many edges arrive at each vertex. `$g.inDegrees[2]` is for the second vertex.",
+                    "numDimensions": 1,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "integer",
+                            "numDimensions": 1
+                        }
+                    ]
+                },
+                {
+                    "name": "numComponents",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "How many connected pieces the graph is in, ignoring edge direction."
+                },
+                {
+                    "name": "isConnected",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether every vertex can be reached from every other, ignoring edge direction."
+                },
+                {
+                    "name": "isTree",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the graph is a tree: connected, with no cycles."
+                },
+                {
+                    "name": "isBipartite",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the vertices split into two groups with every edge going between the groups."
+                },
+                {
+                    "name": "totalWeight",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "The sum of the weights of the edges."
                 }
             ]
         },
@@ -141947,6 +143040,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -142840,6 +143936,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -144408,6 +145507,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -147981,6 +149083,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -150387,6 +151492,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -152580,6 +153688,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -153433,6 +154544,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -154302,6 +155416,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -155755,6 +156872,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -157181,6 +158301,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -158093,6 +159216,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -158959,6 +160085,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -162111,6 +163240,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -163127,6 +164259,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -164039,6 +165174,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -166782,6 +167920,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -170193,6 +171334,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -176655,6 +177799,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -177517,6 +178664,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -178105,6 +179255,9 @@
                 },
                 {
                     "ref": "intersection"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "evaluate"
@@ -179741,6 +180894,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -180607,6 +181763,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"
@@ -182130,6 +183289,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -183241,6 +184403,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "discreteGraph"
+                },
+                {
                     "ref": "parsons"
                 },
                 {
@@ -184105,6 +185270,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "discreteGraph"
                 },
                 {
                     "ref": "parsons"

@@ -3790,3 +3790,10 @@ parsons-duplicate-blocks =
 
 tabular-column-cells-ignored =
     The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders.
+
+## `<discreteGraph>`
+
+# $edgeNumber counts the edges in `edges` from 1. $numVertices is how many
+# vertices the graph has.
+discrete-graph-invalid-edge =
+    Edge { $edgeNumber } of this `<discreteGraph>` is left out. An edge must join two different vertices, each given by its number (1 to { $numVertices }) or its label.

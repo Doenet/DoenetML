@@ -357,6 +357,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0265": "parsons-duplicate-blocks",
     "doenet-w0266": "tabular-column-cells-ignored",
     "doenet-w0267": "deprecated-typed-list-tag",
+    "doenet-w0269": "discrete-graph-invalid-edge",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

@@ -88,6 +88,7 @@ noun =
     .vector-field = vector field
     .parabola = parabola
     .polyline = polyline
+    .discrete-graph = discrete graph
     .polygon = polygon
     .triangle = triangle
     .rectangle = rectangle

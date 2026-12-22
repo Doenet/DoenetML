@@ -16,6 +16,7 @@
 # Tags.
 <card>                             #3349  matching and cardSort
 <cardSort>                         #3349  matching and cardSort
+<discreteGraph>                    #2865
 <else>                             #3052  a branch its parent reads: the export lists types
 <match>                            #3349  matching and cardSort
 <matching>                         #3349  matching and cardSort

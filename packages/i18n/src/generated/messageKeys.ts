@@ -172,6 +172,7 @@ export type MessageKey =
     | "noun.vector-field"
     | "noun.parabola"
     | "noun.polyline"
+    | "noun.discrete-graph"
     | "noun.polygon"
     | "noun.triangle"
     | "noun.rectangle"
@@ -795,6 +796,7 @@ export type MessageKey =
     | "parsons-empty-block"
     | "parsons-duplicate-blocks"
     | "tabular-column-cells-ignored"
+    | "discrete-graph-invalid-edge"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1033,6 +1035,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "noun.vector-field",
     "noun.parabola",
     "noun.polyline",
+    "noun.discrete-graph",
     "noun.polygon",
     "noun.triangle",
     "noun.rectangle",
@@ -1656,6 +1659,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-empty-block",
     "parsons-duplicate-blocks",
     "tabular-column-cells-ignored",
+    "discrete-graph-invalid-edge",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

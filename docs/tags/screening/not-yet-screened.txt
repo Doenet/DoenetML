@@ -136,6 +136,7 @@ tagSpecific/curve.function.test.ts
 tagSpecific/curve.parametrized.test.ts
 tagSpecific/curve.test.ts
 tagSpecific/deepPropertyChains.test.ts
+tagSpecific/discretegraph.test.ts
 tagSpecific/dragLeftovers.test.ts
 tagSpecific/dragWholeObjectWritesDisagree.test.ts
 tagSpecific/dragWritesOneValueTwice.test.ts

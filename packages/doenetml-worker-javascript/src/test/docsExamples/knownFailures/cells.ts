@@ -2130,4 +2130,33 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: 'doenet-e0099: type="content" names no type of list; the type is decided from the items',
     },
+    // error doenet-e0002: unsupported tag <discreteGraph> (7)
+    "reference/discreteGraph.mdx#0c472c47fd": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <discreteGraph>",
+    },
+    "reference/discreteGraph.mdx#0fa5f49f53": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <discreteGraph>",
+    },
+    "reference/discreteGraph.mdx#28121c7f33": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <discreteGraph>",
+    },
+    "reference/discreteGraph.mdx#528995b8fb": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <discreteGraph>",
+    },
+    "reference/discreteGraph.mdx#5e406cde2d": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <discreteGraph>",
+    },
+    "reference/discreteGraph.mdx#9aeb622f64": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <discreteGraph>",
+    },
+    "reference/discreteGraph.mdx#bfa5ecaed8": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <discreteGraph>",
+    },
 };
