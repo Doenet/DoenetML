@@ -532,10 +532,11 @@ fn section_number(r: &mut Reader<'_>, c: CompIdx) -> String {
 }
 
 /// A division's heading level, which DoenetViewer draws as
-/// `h{level + 1}`: its written `level` when above zero, else one deeper
-/// than its nearest sectioning ancestor's, else 1. An aside, objectives,
-/// proof or paragraphs too (aside.depth, #4149), where the current core
-/// fixes it at 3 or 4 (#4152).
+/// `h{level + 1}`: its written `level` when above zero (section.depth:
+/// "level sets the depth", though the cells core still refuses the
+/// attribute, #2994), else one deeper than its nearest sectioning
+/// ancestor's, else 1. An aside, objectives, proof or paragraphs too
+/// (aside.depth, #4149), where the current core fixes it at 3 or 4 (#4152).
 fn division_level(r: &mut Reader<'_>, c: CompIdx) -> usize {
     if let Some(level) = r
         .doc
@@ -622,13 +623,13 @@ fn division_props(
 ) -> Props {
     let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
     let level = division_level(r, c);
+    let prefix = title_prefix(r, c, number, &label, title.is_some());
     let mut out = props([
         ("title", title.map_or(Value::Null, Value::from)),
-        ("titlePrefix", "".into()),
+        ("titlePrefix", prefix.into()),
         ("containerTag", container_tag(division_type).into()),
         ("codeNumber", number.into()),
         ("divisionDepth", level.into()),
-        ("level", level.into()),
         ("divisionType", division_type.into()),
         (
             "xrefLabel",
@@ -647,6 +648,31 @@ fn division_props(
         title_colors(r, c, &mut out);
     }
     out
+}
+
+/// What a titled division's heading shows before its title
+/// (`titlePrefix`, section.heading): its number with `includeAutoNumber`
+/// ("1. "), its name with `includeAutoName` ("Section: "), both with both
+/// ("Section 2: "); else nothing. Its name is its `renameTo`, else the
+/// word for its kind. An untitled division is headed by its automatic
+/// title instead, so it has none.
+fn title_prefix(r: &mut Reader<'_>, c: CompIdx, number: &str, word: &str, titled: bool) -> String {
+    if !titled {
+        return String::new();
+    }
+    let name = r
+        .doc
+        .attr_text(c, "renameTo")
+        .map(|n| n.trim().to_string())
+        .unwrap_or_else(|| word.to_string());
+    let with_number = flag(r.doc, c, "includeAutoNumber") && !number.is_empty();
+    let with_name = flag(r.doc, c, "includeAutoName") && !name.is_empty();
+    match (with_name, with_number) {
+        (true, true) => format!("{name} {number}: "),
+        (true, false) => format!("{name}: "),
+        (false, true) => format!("{number}. "),
+        (false, false) => String::new(),
+    }
 }
 
 /// Whether a division is drawn as a list item (a `<problems>`' problem,

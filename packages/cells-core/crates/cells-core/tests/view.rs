@@ -258,22 +258,39 @@ fn a_division_says_its_heading_level() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // An aside, a proof or a paragraphs is one below the division it is
+    // in, as a section is (aside.depth, #4149).
+    // A written `level` sets it, and its children count from it
+    // (section.depth).
     for (name, level) in [
         ("s", 1),
         ("p", 2),
-        // An aside, a proof or a paragraphs is one below the division it
-        // is in, as a section is (aside.depth, #4149).
         ("a", 3),
         ("u", 4),
         ("pf", 2),
         ("ps", 2),
-        // A written `level` wins, and its children count from it.
         ("w", 5),
         ("e", 6),
     ] {
-        assert_eq!(p(name)["level"], level, "{name}");
         assert_eq!(p(name)["divisionDepth"], level, "{name}");
     }
+}
+
+#[test]
+fn a_division_sends_the_words_of_its_heading() {
+    let doc = load(
+        r#"<section name="a" includeAutoNumber><title>A</title></section><section name="b" includeAutoName includeAutoNumber><title>B</title></section><section name="c" includeAutoName><title>C</title></section><section name="d"><title>D</title></section><section name="e" includeAutoName includeAutoNumber/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // As section.heading draws a titled section's heading.
+    assert_eq!(p("a")["titlePrefix"], "1. ");
+    assert_eq!(p("b")["titlePrefix"], "Section 2: ");
+    assert_eq!(p("c")["titlePrefix"], "Section: ");
+    assert_eq!(p("d")["titlePrefix"], "");
+    // An untitled one is headed by its automatic title alone.
+    assert_eq!(p("e")["titlePrefix"], "");
 }
 
 #[test]
