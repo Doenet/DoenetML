@@ -1465,17 +1465,18 @@ expect:
 expectedFailures:
     cells:
         ref: "#2970, #3868"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with nothing fixed or typed into, and an extend of one holding a repeat is refused"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with nothing fixed or typed into; so is its extend"
         fails:
-            - "after the load: renders s: rows"
-            - "after the load: renders s: editable"
-            - "after the load: renders s: fixedCells"
-            - "after the load: renders t: it is not drawn"
-            - "after the load: renders u: rows"
-            - "after the load: renders u: editable"
-            - "after the load: renders u: fixedCells"
-            - "after the load: renders u: headerCells"
-            - 'after the load: unexpected error cells-uncopyable-type at "<spreadsheet name=\"t\" extend=\"$s\"/>"'
+            - 'after the load: renders s: rows: 2 drawn, expected 3'
+            - 'after the load: renders s: editable is false, expected true'
+            - 'after the load: renders s: fixedCells is [], expected ["A1","B1"]'
+            - 'after the load: renders t: rows: 2 drawn, expected 3'
+            - 'after the load: renders t: editable is false, expected true'
+            - 'after the load: renders t: fixedCells is [], expected ["A1","B1"]'
+            - 'after the load: renders u: rows: 1 drawn, expected 3'
+            - 'after the load: renders u: editable is false, expected true'
+            - 'after the load: renders u: fixedCells is [], expected ["B1"]'
+            - 'after the load: renders u: headerCells is ["A1"], expected ["C3"]'
 ```
 
 ## Copies
@@ -1521,18 +1522,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3868, #3367"
-        reason: "an extend of a spreadsheet holding a repeat is refused, and a spreadsheet has no cell properties"
+        reason: "a named cell's prop through a spreadsheet's extend ($t.cellA1.text) is cells-path-too-deep, and the extend's numRows and numColumns are blank"
         fails:
-            - "after the load: $t.cellA1.text is"
-            - "after the load: $t.cellC1.text is"
-            - "after the load: $t.cellA2.text is"
-            - "after the load: $t.numRows is"
-            - "after the load: $t.numColumns is"
-            - 'after the load: unexpected error cells-uncopyable-type at "<spreadsheet name=\"t\" extend=\"$s\"/>"'
+            - 'after the load: $t.cellA1.text is [null], expected "a"'
+            - 'after the load: $t.cellC1.text is [null], expected "2"'
+            - 'after the load: $t.cellA2.text is [null], expected "b"'
+            - 'after the load: $t.numRows is [null], expected 2'
+            - 'after the load: $t.numColumns is [null], expected 3'
             - 'after the load: unexpected error cells-path-too-deep at "$t.cellA2.text"'
-            - "after step 1 (typeText): $t.cellA2.text is"
-            - "after step 1 (typeText): $s.cellA2.text is"
-            - 'after step 1 (typeText): unexpected error cells-uncopyable-type at "<spreadsheet name=\"t\" extend=\"$s\"/>"'
+            - 'after step 1 (typeText): $t.cellA2.text is [null], expected "z"'
+            - 'after step 1 (typeText): $s.cellA2.text is [null], expected "z"'
             - 'after step 1 (typeText): unexpected error cells-path-too-deep at "$t.cellA2.text"'
 ```
 
