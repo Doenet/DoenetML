@@ -1308,3 +1308,18 @@ fn an_inputs_and_an_answers_own_label_is_sent_as_an_element_with_its_markup() {
     );
     assert!(!props(element(&root, &v, &doc, "plain")).contains_key("labelElementId"));
 }
+
+#[test]
+fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
+    let doc = load(
+        r#"<tabular><row><cell name="p" prefill="hi" /><cell name="e" /><cell name="c" prefill="no">own</cell></row></tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "p"))["text"],
+        Value::from("hi")
+    );
+    assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
+    assert!(!props(element(&root, &v, &doc, "c")).contains_key("text"));
+}

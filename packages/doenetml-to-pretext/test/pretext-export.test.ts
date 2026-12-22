@@ -2271,10 +2271,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        'a table is exported with width="100%" and its cells\' text or settings differ',
-    )("a cell with no children still exports its text", async () => {
+    it("a cell with no children still exports its text", async () => {
         // `<cell prefill>` sets the cell's content without giving it a child,
         // so the fallback to the cell's `text` is what carries it across.
         source = `<tabular>
