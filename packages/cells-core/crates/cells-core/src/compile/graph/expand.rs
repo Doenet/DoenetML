@@ -150,6 +150,15 @@ impl<'c> Stamp<'c> {
             (at, Some(prop)) => {
                 // A prop its element types (an answer's `submitted`), of an
                 // element planning decided reads as a boolean (#3706).
+                // An answer's credit shows the digits the answer asks
+                // (#3760).
+                let credit_digits = match &at {
+                    At::Comp(c) => self
+                        .component_type(*c)
+                        .credit_digits(prop.sel)
+                        .map(|digits| self.slot(*c, digits)),
+                    _ => None,
+                };
                 let boolean = match &at {
                     At::Comp(Comp::Elem(rt_t, re)) => {
                         prop.of.prop_by_element(prop.sel)
@@ -191,6 +200,12 @@ impl<'c> Stamp<'c> {
                 let target = self.or_missing(target);
                 self.set(s, Def::Alias(target));
                 self.label(s, target, &label);
+                if let Some(digits) = credit_digits
+                    && let Some(pi) = component_type.prop_index("displayDigits")
+                {
+                    let d = self.slot(Comp::Made(m), pi);
+                    self.set(d, Def::Alias(digits));
+                }
             }
             (at, None) => {
                 let Some(referent) = self.single_component(at) else {

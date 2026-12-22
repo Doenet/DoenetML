@@ -1598,6 +1598,12 @@ impl<'c> Builder<'c> {
             (target, Some(prop)) => {
                 // A prop its element types, of an element planning decided
                 // reads as a boolean (an answer's `submitted`, #3706).
+                let credit_digits = match &target {
+                    Resolved::Comp(c) => self.components.component_type[c.index()]
+                        .credit_digits(prop.sel)
+                        .map(|digits| (*c, digits)),
+                    _ => None,
+                };
                 let boolean = match &target {
                     Resolved::Comp(c) => {
                         prop.of.prop_by_element(prop.sel)
@@ -1640,6 +1646,15 @@ impl<'c> Builder<'c> {
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
                 self.set_source(s, BuiltSource::Alias(targets[0]));
+                // An answer's credit shows the digits the answer asks
+                // (`displayDigitsForCreditAchieved`, #3760).
+                if let Some((answer, digits)) = credit_digits
+                    && let Some(pi) = component_type.prop_index("displayDigits")
+                {
+                    let from = self.slot(answer, digits);
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Alias(from));
+                }
             }
             (target, None) => {
                 let referent = self.single_component(target, plan)?;

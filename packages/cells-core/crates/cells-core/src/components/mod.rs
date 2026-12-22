@@ -871,6 +871,16 @@ impl ComponentType {
         }
     }
 
+    /// Where an answer keeps the digits its credit shows, when `sel` is
+    /// its credit (`displayDigitsForCreditAchieved`, #3760).
+    pub fn credit_digits(self, sel: PropSel) -> Option<usize> {
+        let credit = self.prop_index("credit")?;
+        (self.def().machinery == Some(Machinery::Answer)
+            && sel == PropSel::At(PropAt::Position(credit)))
+        .then(|| self.prop_index("displayDigitsForCreditAchieved"))
+        .flatten()
+    }
+
     /// Whether the prop at `sel` is one its element types
     /// ([`PropType::ByElement`]): an answer's `submitted` and `response`,
     /// which planning decides (#3706).
