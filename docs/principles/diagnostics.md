@@ -263,6 +263,11 @@ parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a 
 - Which references are errors: DIAGNOSTICS-2.7. Which attributes: DIAGNOSTICS-2.8.
 - Accessibility diagnostics (`doenet-a…`) are a category of their own; this rule doesn't cover
   them.
+- Content a `<graph>` or a `<legend>` can't hold isn't drawn, though it means something on its
+  own: a `<p>`, a `<section>` or loose text in a graph, and a `<point>` or text in a legend, each
+  with a warning (`graph.children`, `legend.children`). Everything in a graph is placed by
+  coordinates, and a legend holds only labels, so neither has a place for other content (decided
+  on #3250).
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8.
 

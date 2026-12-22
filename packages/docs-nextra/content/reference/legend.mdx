@@ -30,7 +30,7 @@ legend entries are defined with the `<label>{:dn}` component.
   <point name="D" styleNumber="2">(8,3)
     <label>D</label>
   </point>
-  <legend>
+  <legend name="lg">
     <label>This is point A</label>
     <label>This is point B, $B</label>
     <label>This is point C</label>
@@ -39,10 +39,24 @@ legend entries are defined with the `<label>{:dn}` component.
 </graph>     
 ```
 
+```yaml expect
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: marker, label: This is point A, style: { markerColor: "#1f5dff" } }
+                - { swatch: marker, style: { markerColor: "#a6510c" } }
+                - { swatch: marker, label: This is point C, style: { markerColor: "#644CD6" } }
+                - { swatch: marker, style: { markerColor: "#D4042D" } }
+```
 
 
-By default, `<label>{:dn}` children are assigned to graphical objects with unique `styleNumber` 
-attributes in the order in which they are defined within the `<graph>{:dn}`.
+
+By default, the `<label>{:dn}` children are paired, in order, with the styles of the graphical
+objects in the order in which those objects are defined within the `<graph>{:dn}`: each label
+takes the next style that no earlier label has taken, so objects that share a `styleNumber`
+share one label. Points are paired apart from the other objects, so a point and a line with the
+same `styleNumber` take a label each.
 
 
 
@@ -83,9 +97,6 @@ expect:
 
 
 
-By default, `<label>{:dn}` children are assigned to graphical objects with unique `styleNumber` 
-attributes in the order in which they are defined within the `<graph>{:dn}`.
-
 This default order can be altered by giving each `<label>{:dn}` child a `forObject` attribute: 
 a reference to the component the label is for, such as `forObject="$line3"`.
 
@@ -102,7 +113,7 @@ a reference to the component the label is for, such as `forObject="$line3"`.
   <shortDescription>graph with two labeled points and a default-positioned legend</shortDescription>
   <point name="A" labelIsName styleNumber="1">(2,3)</point>
   <point name="B" labelIsName styleNumber="3">(4,3)</point>
-  <legend>
+  <legend name="lg1">
     <label>This is point A</label>
     <label>This is point B</label>
   </legend>
@@ -114,7 +125,7 @@ a reference to the component the label is for, such as `forObject="$line3"`.
   <shortDescription>graph with two labeled points and a legend in the upper left</shortDescription>
   <point name="A" labelIsName styleNumber="1">(-2,3)</point>
   <point name="B" labelIsName styleNumber="3">(-4,3)</point>
-  <legend position="upperleft">
+  <legend name="lg2" position="upperleft">
     <label>This is point A</label>
     <label>This is point B</label>
   </legend>
@@ -126,7 +137,7 @@ a reference to the component the label is for, such as `forObject="$line3"`.
   <shortDescription>graph with two labeled points and a legend in the lower right</shortDescription>
   <point name="A" labelIsName styleNumber="1">(2,-3)</point>
   <point name="B" labelIsName styleNumber="3">(4,-3)</point>
-  <legend position="lowerright">
+  <legend name="lg3" position="lowerright">
     <label>This is point A</label>
     <label>This is point B</label>
   </legend>
@@ -136,11 +147,20 @@ a reference to the component the label is for, such as `forObject="$line3"`.
   <shortDescription>graph with two labeled points and a legend in the lower left</shortDescription>
   <point name="A" labelIsName styleNumber="1">(-2,-3)</point>
   <point name="B" labelIsName styleNumber="3">(-4,-3)</point>
-  <legend position="lowerleft">
+  <legend name="lg4" position="lowerleft">
     <label>This is point A</label>
     <label>This is point B</label>
   </legend>
 </graph>  
+```
+
+```yaml expect
+expect:
+    renders:
+        lg1: { position: upperright }
+        lg2: { position: upperleft }
+        lg3: { position: lowerright }
+        lg4: { position: lowerleft }
 ```
 
 
@@ -161,11 +181,17 @@ are: `upperright`, `upperleft`, `lowerright` and `lowerleft`.
   <shortDescription>graph of two functions with a legend drawn over an opaque box</shortDescription>
   <function name="f">x^2</function>
   <function name="g" styleNumber="2">x</function>
-  <legend boxed>
+  <legend name="lg" boxed>
     <label forObject="$f"><m>f(x)</m></label>
     <label forObject="$g"><m>g(x)</m></label>
   </legend>
 </graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        lg: { boxed: true }
 ```
 
 
@@ -179,7 +205,7 @@ legend's `<styleDefinition>{:dn}` names a `backgroundColor`:
 <graph xMin="-2" yMin="-2" size="small">
   <shortDescription>graph of a function with a legend on a pale yellow box</shortDescription>
   <function name="f">x^2</function>
-  <legend boxed styleNumber="10">
+  <legend name="lg" boxed styleNumber="10">
     <label forObject="$f"><m>f(x)</m></label>
   </legend>
 </graph>
@@ -187,6 +213,12 @@ legend's `<styleDefinition>{:dn}` names a `backgroundColor`:
 <setup>
   <styleDefinition styleNumber="10" backgroundColor="#fff8c4" backgroundColorDarkMode="#3b3410" />
 </setup>
+```
+
+```yaml expect
+expect:
+    renders:
+        lg: { boxed: true }
 ```
 
 
@@ -214,10 +246,18 @@ drawn in the color that object is actually drawn in.
   <shortDescription>graph of a function, a filled rectangle, and a legend drawn above the rectangle</shortDescription>
   <function name="f">x^2</function>
   <rectangle vertices="(4,6) (9.5,9.5)" filled styleNumber="2" layer="2" fixLocation />
-  <legend layer="3">
+  <legend name="lg" layer="3">
     <label forObject="$f"><m>f(x)</m></label>
   </legend>
 </graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: line, label: '\(f(x)\)', style: { lineColor: "#1f5dff" } }
 ```
 
 
@@ -246,13 +286,24 @@ swatches behind a curve but not its labels.
   <rectangle center="(7,3)" width="2" height="4" styleNumber="2" filled/>
   <line styleNumber="4">y = 1/4 x</line>
   <point styleNumber="3">(4,6)</point>
-  <legend displayClosedSwatches>
+  <legend name="lg" displayClosedSwatches>
     <label>Circle</label>
     <label>Rectangle</label>
     <label>Line</label>
     <label>Point</label>
   </legend>
 </graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        lg:
+            entries:
+                - { swatch: rectangle, label: Circle, style: { filled: true } }
+                - { swatch: rectangle, label: Rectangle, style: { filled: true } }
+                - { swatch: line, label: Line, style: { lineColor: "#644CD6" } }
+                - { swatch: marker, label: Point, style: { markerColor: "#a6510c" } }
 ```
 
 

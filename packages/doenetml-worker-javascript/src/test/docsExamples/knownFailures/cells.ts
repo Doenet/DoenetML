@@ -509,25 +509,25 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/legend.mdx#73b5954000": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/legend.mdx#8dc97284cc": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/legend.mdx#dd8dc54d15": {
-        ref: "#3163",
+    "reference/legend.mdx#48d435470d": {
+        ref: "#3989",
         reason: "cells-unsupported-attribute: attribute 'position' is not supported on <legend> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/legend.mdx#f2bc2d548f": {
+    "reference/legend.mdx#6cca3d19c9": {
+        ref: "#3616",
+        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/legend.mdx#75d32d3e92": {
+        ref: "#3616",
+        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/legend.mdx#c2e560d771": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/legend.mdx#f58301ed67": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <rectangle> in this core: nothing reads it, so the tag is made without it",
+    "reference/legend.mdx#cc4bcadc9f": {
+        ref: "#3001",
+        reason: "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/line.mdx#4e41500c92": {
         ref: "#2985",

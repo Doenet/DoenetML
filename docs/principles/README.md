@@ -554,7 +554,8 @@ An `expect` has any of:
       `fixed` holds it.
     - `style`: its style as resolved, not its `styleNumber`: `markerColor` and
       `markerColorDarkMode` (the light and dark themes), `markerStyle` (`circle`, `square`, …;
-      `triangleUp`, the same shape as `triangle`, is `triangle`),
+      `triangleup`, which a core sends for `triangleUp`, the same shape as `triangle`, is
+      `triangle`),
       `markerSize` (as written, before a renderer scales it by shape), `filled` (whether the
       marker is drawn filled: not when `markerFilled="false"` or it is open, nor for a `cross` or
       a `plus`), `markerOpacity`, and, when it has a label, `labelColor` and
@@ -620,7 +621,8 @@ An `expect` has any of:
       (`line`, `marker` or `rectangle`); `label` and `labelHasLatex`, as a point's; and `style`,
       the swatch's style: for a `line`, `lineColor`, `lineColorDarkMode`, `lineWidth`,
       `lineStyle` (`solid`, `dashed` or `dotted`) and `lineOpacity`; for a `marker`,
-      `markerStyle` (`triangle` for `triangleUp`), `markerColor`, `markerColorDarkMode` and
+      `markerStyle` (`triangle` where a core sends `triangleup`, the same shape, as for a point),
+      `markerColor`, `markerColorDarkMode` and
       `markerSize`; for a `rectangle`, a line's, `filled`, and, when it is filled, `fillColor`,
       `fillColorDarkMode` and `fillOpacity`. `entries` is compared as a list: first how many
       are drawn, then each entry by the fields the case writes for it, so a case says which

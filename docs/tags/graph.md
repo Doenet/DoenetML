@@ -2151,9 +2151,15 @@ expectedFailures:
 ### graph.children: a graph draws the graphical objects in it, and what it can place at an anchor
 
 **Statement.** A graph draws the graphical objects written in it (points, lines, curves, …),
-those in a `<group>` in it (PLACEMENT-1.2), and what it can place at an anchor (a `<text>`, a
-`<math>`, a `<number>`, an `<image>`), its axis labels and its legend. Other content (text, a
-`<p>`, a `<section>`) isn't drawn, with a warning at the graph. A graph written inside a graph is
+those in a `<group>` in it (PLACEMENT-1.2), what it can place at an anchor, its axis labels and
+its legend. What it places at an anchor (`anchor`, with `positionFromAnchor`) is a `<text>`, a
+`<math>`, an `<m>`, an `<md>`, a `<number>`, an `<image>`, a `<label>`, a `<textInput>`, a
+`<mathInput>`, a `<booleanInput>`, and an `<updateValue>`, a `<callAction>` and a `<triggerSet>`
+(each a button). An input placed there takes typing as it does anywhere, and what follows it
+outside the graph follows it; a button placed there acts when clicked. How a `<label>` placed in a
+graph is drawn is not stated here. Other content (text, a
+`<p>`, a `<section>`) isn't drawn, with a warning at the graph: an exception, in DIAGNOSTICS-2.1,
+to its rule that a misplaced tag that means something on its own is still drawn. A graph written inside a graph is
 drawn in the outer graph, in the outer graph's region: its objects are drawn there, and
 navigating it, or changing its bounds or scales through an input bound to them, changes the outer
 graph's. Bounds written on the inner graph are ignored, since it is drawn on the outer graph's axes:
@@ -2173,6 +2179,73 @@ expect:
     renders:
         P: { coords: [1, 2] }
         Q: { coords: [3, 4] }
+```
+
+```yaml case
+name: a text input and a math input placed at an anchor in a graph take typing, and a reference outside the graph follows each
+doenetML: |
+    <graph>
+        <textInput name="ti" anchor="(1,2)" positionFromAnchor="upperRight" prefill="a"/>
+        <mathInput name="mi" anchor="(3,4)" positionFromAnchor="lowerLeft" prefill="x"/>
+    </graph>
+    <p name="p">$ti $mi</p>
+expect:
+    shows: "[graph: textInput, mathInput] a x"
+    references:
+        - { ref: $ti.anchor, value: "(1,2)" }
+        - { ref: $mi.anchor, value: "(3,4)" }
+steps:
+    - do: typeText
+      name: ti
+      value: hello
+      expect: { shows: "[graph: textInput, mathInput] hello x" }
+    - do: typeMath
+      name: mi
+      value: y^2
+      expect: { shows: "[graph: textInput, mathInput] hello y^{2}" }
+expectedFailures:
+    cells:
+        ref: "#2996, #4153"
+        reason: "anchor and positionFromAnchor are refused on both inputs, with error boxes (#2996 for a math input's anchor, #4153 for the rest); typing still works"
+        fails:
+            - "after the load: shows"
+            - "after the load: $ti.anchor is"
+            - "after the load: $mi.anchor is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+```
+
+```yaml case
+name: an update-value button placed at an anchor in a graph acts when clicked
+doenetML: |
+    <number name="n">1</number>
+    <graph>
+        <updateValue name="uv" target="$n" newValue="$n+1" anchor="(1,1)"><label>add one</label></updateValue>
+    </graph>
+expect:
+    shows: "1 [graph: updateValue]"
+    references:
+        - { ref: $uv.anchor, value: "(1,1)" }
+steps:
+    - do: click
+      name: uv
+      expect: { shows: "2 [graph: updateValue]" }
+expectedFailures:
+    cells:
+        ref: "#4110"
+        reason: "anchor is refused on the button, with an error box; clicking it still acts"
+        fails:
+            - "after the load: shows"
+            - "after the load: $uv.anchor is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -2302,11 +2375,11 @@ expect:
 ### graph.in-paragraph: a graph in a `<p>` is drawn, with a warning
 
 **Statement.** A graph is a block of its own, and a `<p>` doesn't take one: a graph written in a
-`<p>` is drawn where it is written, with a warning (DIAGNOSTICS-2.1), as a table in a `<p>` is.
+`<p>` is drawn where it is written, with a warning, as a table in a `<p>` is: by DIAGNOSTICS-2.1,
+a misplaced tag that means something on its own is still drawn, and a graph does. The warning is as
+decided on #3250.
 
 ```yaml case
-# Pinning: the warning is as decided on #3250; that the graph is still drawn where it is written is
-# what both cores do (no principle says), marked so that a change shows.
 name: a graph in a paragraph, with a warning
 doenetML: <p name="p">a <graph><point>(1,2)</point></graph> b</p>
 expect:

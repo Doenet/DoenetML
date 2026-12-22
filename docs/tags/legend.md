@@ -522,7 +522,8 @@ expectedFailures:
 ### legend.children: a legend holds labels; anything else in it isn't drawn, with a warning
 
 **Statement.** A legend draws only its `<label>`s. Other content written in it (text, a point)
-isn't drawn, in the legend or in the graph, with a warning at the legend (DIAGNOSTICS-2.1).
+isn't drawn, in the legend or in the graph, with a warning at the legend: an exception, in
+DIAGNOSTICS-2.1, to its rule that a misplaced tag that means something on its own is still drawn.
 
 ```yaml case
 name: text and a point in a legend aren't drawn, with a warning
@@ -568,3 +569,11 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<legend><label>b</label></legend>"'
 ```
+
+## Open items
+
+- **`layer`.** Which layer a legend's swatches and box are drawn on (`layer`, 1 unless written) is
+  not stated yet: `renders` doesn't describe a legend's layer.
+- **The box's color.** A boxed legend's box is painted the graph's background color unless the
+  legend's style names a `backgroundColor`; this is not stated yet: `renders` doesn't describe the
+  box's color, nor the labels' text color.
