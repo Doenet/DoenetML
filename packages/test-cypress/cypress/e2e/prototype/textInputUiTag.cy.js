@@ -239,8 +239,8 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
 
     it("labels a handGraded answer's check-work button Submit Response", () => {
         loadPrototype(`
-<p><answer name="big" handGraded><textInput name="bigTi" expanded /></answer></p>
-`);
+    <p><answer name="big" handGraded><textInput name="bigTi" expanded /></answer></p>
+    `);
         cy.get("#bigTi_button").should(($btn) => {
             expect(visibleButtonLabel($btn[0])).to.contain("Submit Response");
         });
