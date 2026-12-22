@@ -430,15 +430,13 @@ expect: { shows: "«a», «b», «c», «d» |«c», «d»|«c»|«d»|" }
 expectedFailures:
     cells:
         ref: "#3894"
-        reason: "an extend of a pick is cells-uncopyable-type, and an index after a name in a pick ($o[2].s[1]) is cells-banned"
+        reason: "an extend of a pick is cells-uncopyable-type, so a name through it ($g.s[2]) is unknown"
         fails:
             - "after the load (variant 1): shows"
             - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 1): unexpected error cells-banned at "$o[2].s[1]"'
             - 'after the load (variant 1): unexpected error cells-unknown-prop at "$g.s[2]"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'after the load (variant 2): unexpected error cells-banned at "$o[2].s[1]"'
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$g.s[2]"'
 ```
 
