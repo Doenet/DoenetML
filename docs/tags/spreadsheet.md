@@ -207,15 +207,6 @@ expect:
         - { ref: $s.columnHeaders, value: true }
         - { ref: $s.fixedRowsTop, value: 0 }
         - { ref: $s.fixedColumnsLeft, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet's layout attributes are not properties"
-        fails:
-            - "after the load: $s.rowHeaders is"
-            - "after the load: $s.columnHeaders is"
-            - "after the load: $s.fixedRowsTop is"
-            - "after the load: $s.fixedColumnsLeft is"
 ```
 
 ```yaml case
@@ -237,10 +228,6 @@ expectedFailures:
         ref: "#2970"
         reason: "a spreadsheet's layout attributes are not properties"
         fails:
-            - "after the load: $s.rowHeaders is"
-            - "after the load: $s.columnHeaders is"
-            - "after the load: $s.fixedRowsTop is"
-            - "after the load: $s.fixedColumnsLeft is"
             - "after the load: $s.hiddenRows[1] is"
             - "after the load: $s.hiddenRows[2] is"
             - "after the load: $s.hiddenColumns[1] is"
@@ -423,7 +410,6 @@ expectedFailures:
             - "after the load: $t.numColumns is"
             - "after the load: $t.fixedRowsTop is"
             - "after the load: $t.fixedColumnsLeft is"
-            - "after the load: $f.fixedRowsTop is"
             - 'after the load: no error at "minNumRows=\"-1\""'
             - 'after the load: no error at "minNumColumns=\"-2\""'
             - 'after the load: no error at "fixedRowsTop=\"-1\""'

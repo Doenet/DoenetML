@@ -74,20 +74,10 @@
     },
     "reference/spreadsheet.mdx#e58437bc27": {
         "ref": "#2970",
-        "reason": "a spreadsheet's layout attributes are not properties, and it is drawn as a plain table, with no rows or columns fixed",
+        "reason": "a spreadsheet is drawn as a plain table, with no rows or columns fixed",
         "fails": [
-            "after the load: $s.fixedRowsTop is",
-            "after the load: $s.fixedColumnsLeft is",
             "after the load: renders s: fixedRowsTop is",
             "after the load: renders s: fixedColumnsLeft is"
-        ]
-    },
-    "reference/spreadsheet.mdx#e77ccac659": {
-        "ref": "#2970",
-        "reason": "a spreadsheet's layout attributes are not properties",
-        "fails": [
-            "after the load: $s.rowHeaders is",
-            "after the load: $s.columnHeaders is"
         ]
     },
     "reference/spreadsheet.mdx#ebf057d892": {

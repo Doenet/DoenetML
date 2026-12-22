@@ -33,6 +33,8 @@ impl Outlining<'_> {
         let mut keeps_blank: Vec<bool> = Vec::new();
         // Each option's `selectForVariants` (ADR 0085).
         let mut for_variants: Vec<Vec<String>> = Vec::new();
+        // The `<case>` or `<else>` each branch is written in, if any.
+        let mut written_in: Vec<Option<NodeId>> = Vec::new();
         // A case's or option's key (ADR 0017): its name, else its tag and
         // its position among the branches with that tag.
         let mut tag_counts: HashMap<&str, u32> = HashMap::new();
@@ -72,6 +74,7 @@ impl Outlining<'_> {
                         branches.push((d.attr(n, "condition"), self.branch_body(n), 1.0));
                         branch_keys.push(branch_key(n));
                         keeps_blank.push(self.blank_receiver);
+                        written_in.push(Some(n));
                     }
                     NodeKind::Element if !reactive && d.str(n) == "option" => {
                         // An option written with copy is the option it
@@ -150,8 +153,18 @@ impl Outlining<'_> {
             )
         };
         let mut templates = Vec::with_capacity(branches.len());
-        for ((_, nodes, _), &keep) in branches.iter().zip(&keeps_blank) {
+        written_in.resize(branches.len(), None);
+        for (((_, nodes, _), &keep), &case) in branches.iter().zip(&keeps_blank).zip(&written_in) {
             let sub = self.push_template(Some((t, e)));
+            // A case's `fixed` and `fixLocation` hold what it holds, as
+            // any container's do (INHERITANCE-1.1): read, even where its
+            // content plans no hold.
+            if let Some(case) = case {
+                for name in &crate::components::HOLD_PROPS[..crate::components::DISABLED] {
+                    d.attr(case, name);
+                }
+            }
+            self.outlined_mut(sub).written_in = case;
             let kids = self.add_children(sub, None, ROOT_SCOPE, nodes, keep);
             self.outlined_mut(sub).children = kids;
             templates.push(sub);

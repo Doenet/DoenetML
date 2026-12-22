@@ -13,7 +13,8 @@ use crate::program::{OpSpec, SymKind};
 /// the props `args`; or, with `echo`, the attribute of that name as the
 /// element writes it (ADR 0124), with no operator and no args.
 pub(crate) struct Derived {
-    pub(crate) of: ComponentType,
+    /// The types that have it.
+    pub(crate) of: &'static [ComponentType],
     pub(crate) name: &'static str,
     pub(crate) spec: OpSpec,
     pub(crate) args: &'static [&'static str],
@@ -46,7 +47,7 @@ impl Echo {
 }
 
 /// The row of an echo of `of` named `name`.
-const fn echo(of: ComponentType, name: &'static str, default: &'static str) -> Derived {
+const fn echo(of: &'static [ComponentType], name: &'static str, default: &'static str) -> Derived {
     Derived {
         of,
         name,
@@ -61,7 +62,7 @@ const fn echo(of: ComponentType, name: &'static str, default: &'static str) -> D
 
 /// The row of a keyword echo of `of` named `name`.
 const fn echo_choice(
-    of: ComponentType,
+    of: &'static [ComponentType],
     name: &'static str,
     choices: &'static [&'static str],
 ) -> Derived {
@@ -106,10 +107,62 @@ const NUMBER_SHOWN: &[&str] = &[
 /// The empty text.
 const NOTHING_WRITTEN: OpSpec = OpSpec::Sym(SymKind::EmptyText);
 
+/// The operators over math (`MathOperators.js`), whose math-parsing and display attributes the current core echoes as props.
+const MATH_OPERATORS: &[ComponentType] = &[
+    ComponentType::Abs,
+    ComponentType::ArgMax,
+    ComponentType::ArgMin,
+    ComponentType::Ceil,
+    ComponentType::Count,
+    ComponentType::Floor,
+    ComponentType::Gcd,
+    ComponentType::Lcm,
+    ComponentType::Max,
+    ComponentType::Mean,
+    ComponentType::Median,
+    ComponentType::Min,
+    ComponentType::Mod,
+    ComponentType::Product,
+    ComponentType::Sign,
+    ComponentType::StandardDeviation,
+    ComponentType::Sum,
+    ComponentType::Variance,
+];
+/// The operators over several operands, which take `forceSymbolic` and `forceNumeric`.
+const FOLDS: &[ComponentType] = &[
+    ComponentType::Count,
+    ComponentType::Gcd,
+    ComponentType::Lcm,
+    ComponentType::Max,
+    ComponentType::Mean,
+    ComponentType::Median,
+    ComponentType::Min,
+    ComponentType::Mod,
+    ComponentType::Product,
+    ComponentType::StandardDeviation,
+    ComponentType::Sum,
+    ComponentType::Variance,
+];
+/// The boolean operators, with the comparison settings of a `<boolean>`.
+const BOOLEAN_OPERATORS: &[ComponentType] = &[
+    ComponentType::And,
+    ComponentType::Iff,
+    ComponentType::Implies,
+    ComponentType::Or,
+    ComponentType::Xor,
+];
+/// The function types, with a function's graph settings.
+const FUNCTIONS: &[ComponentType] = &[
+    ComponentType::ClampFunction,
+    ComponentType::Derivative,
+    ComponentType::Function,
+    ComponentType::WrapFunctionPeriodic,
+];
+
 /// Every derived prop.
 pub(crate) const DERIVED: &[Derived] = &[
     Derived {
-        of: ComponentType::Number,
+        of: &[ComponentType::Number],
         name: "text",
         spec: OpSpec::Sym(SymKind::MathText {
             latex: false,
@@ -119,7 +172,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
     },
     Derived {
-        of: ComponentType::Number,
+        of: &[ComponentType::Number],
         name: "latex",
         spec: OpSpec::Sym(SymKind::MathText {
             latex: true,
@@ -129,7 +182,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
     },
     Derived {
-        of: ComponentType::Number,
+        of: &[ComponentType::Number],
         name: "math",
         spec: OpSpec::Sym(SymKind::NumberAsMath),
         args: &["value"],
@@ -137,12 +190,12 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     // A point's attributes read back (ADR 0124): six on every point, which
     // as table ports cost each point a fifth of its load.
-    echo(ComponentType::Point, "labelIsName", "false"),
-    echo(ComponentType::Point, "applyStyleToLabel", "false"),
-    echo(ComponentType::Point, "maskLabel", "false"),
-    echo(ComponentType::Point, "showCoordsWhenDragging", "true"),
+    echo(&[ComponentType::Point], "labelIsName", "false"),
+    echo(&[ComponentType::Point], "applyStyleToLabel", "false"),
+    echo(&[ComponentType::Point], "maskLabel", "false"),
+    echo(&[ComponentType::Point], "showCoordsWhenDragging", "true"),
     echo_choice(
-        ComponentType::Point,
+        &[ComponentType::Point],
         "addControls",
         &[
             "both",
@@ -153,13 +206,13 @@ pub(crate) const DERIVED: &[Derived] = &[
             "false",
         ],
     ),
-    echo(ComponentType::Point, "controlOrder", "0"),
-    echo(ComponentType::Number, "renderAsMath", "false"),
-    echo_choice(ComponentType::Number, "positionFromAnchor", POSITIONS),
+    echo(&[ComponentType::Point], "controlOrder", "0"),
+    echo(&[ComponentType::Number], "renderAsMath", "false"),
+    echo_choice(&[ComponentType::Number], "positionFromAnchor", POSITIONS),
     // A math's size read as a matrix's (#2987): rows and columns of the
     // value it holds, a tuple a column, anything else 1 by 1.
     Derived {
-        of: ComponentType::Math,
+        of: &[ComponentType::Math],
         name: "numRows",
         spec: OpSpec::Sym(SymKind::MatrixSize {
             cols: false,
@@ -169,7 +222,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
     },
     Derived {
-        of: ComponentType::Math,
+        of: &[ComponentType::Math],
         name: "numColumns",
         spec: OpSpec::Sym(SymKind::MatrixSize {
             cols: true,
@@ -178,10 +231,10 @@ pub(crate) const DERIVED: &[Derived] = &[
         args: &["expr"],
         echo: None,
     },
-    echo_choice(ComponentType::Math, "positionFromAnchor", POSITIONS),
+    echo_choice(&[ComponentType::Math], "positionFromAnchor", POSITIONS),
     // A math input's size read as a matrix's, as a math's (#2996).
     Derived {
-        of: ComponentType::MathInput,
+        of: &[ComponentType::MathInput],
         name: "numRows",
         spec: OpSpec::Sym(SymKind::MatrixSize {
             cols: false,
@@ -191,7 +244,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
     },
     Derived {
-        of: ComponentType::MathInput,
+        of: &[ComponentType::MathInput],
         name: "numColumns",
         spec: OpSpec::Sym(SymKind::MatrixSize {
             cols: true,
@@ -202,7 +255,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
-        of: ComponentType::Graph,
+        of: &[ComponentType::Graph],
         name: "shortDescription",
         spec: NOTHING_WRITTEN,
         args: &[],
@@ -210,7 +263,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
-        of: ComponentType::Image,
+        of: &[ComponentType::Image],
         name: "shortDescription",
         spec: NOTHING_WRITTEN,
         args: &[],
@@ -218,13 +271,238 @@ pub(crate) const DERIVED: &[Derived] = &[
     },
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
-        of: ComponentType::Video,
+        of: &[ComponentType::Video],
         name: "shortDescription",
         spec: NOTHING_WRITTEN,
         args: &[],
         echo: None,
     },
+    // Attributes read back as the current core shows them (ADR 0124), on
+    // the types whose planner does not plan them: each row on every type
+    // it lists. A list, a size or a math (`functionSymbols`,
+    // `assumptions`, `width`) is no echo.
+    echo_choice(MATH_OPERATORS, "format", &["text", "latex"]),
+    echo_choice(
+        MATH_OPERATORS,
+        "simplify",
+        &[
+            "none",
+            "full",
+            "numbers",
+            "numberspreserveorder=numbersPreserveOrder",
+            "normalizeorder=normalizeOrder",
+            "true=full",
+            "false=none",
+            "=full",
+        ],
+    ),
+    echo(MATH_OPERATORS, "expand", "false"),
+    echo_choice(MATH_OPERATORS, "renderMode", &["inline", "display"]),
+    echo(MATH_OPERATORS, "createVectors", "false"),
+    echo(MATH_OPERATORS, "createIntervals", "false"),
+    echo(MATH_OPERATORS, "splitSymbols", "true"),
+    echo(MATH_OPERATORS, "parseScientificNotation", "false"),
+    echo(
+        &[
+            ComponentType::Abs,
+            ComponentType::ArgMax,
+            ComponentType::ArgMin,
+            ComponentType::Ceil,
+            ComponentType::Floor,
+            ComponentType::Sign,
+        ],
+        "displayBlanks",
+        "true",
+    ),
+    echo_choice(
+        &[
+            ComponentType::Abs,
+            ComponentType::ArgMax,
+            ComponentType::ArgMin,
+            ComponentType::Ceil,
+            ComponentType::Coords,
+            ComponentType::Count,
+            ComponentType::Floor,
+            ComponentType::Gcd,
+            ComponentType::Lcm,
+            ComponentType::InlineMath,
+            ComponentType::Max,
+            ComponentType::DisplayMath,
+            ComponentType::Mean,
+            ComponentType::Median,
+            ComponentType::Min,
+            ComponentType::Mod,
+            ComponentType::Product,
+            ComponentType::RightHandSide,
+            ComponentType::Sign,
+            ComponentType::StandardDeviation,
+            ComponentType::Sum,
+            ComponentType::Variance,
+            ComponentType::AxisLabel,
+        ],
+        "positionFromAnchor",
+        POSITIONS,
+    ),
+    echo(BOOLEAN_OPERATORS, "symbolicEquality", "false"),
+    echo(BOOLEAN_OPERATORS, "expandOnCompare", "false"),
+    echo_choice(
+        BOOLEAN_OPERATORS,
+        "simplifyOnCompare",
+        &[
+            "none",
+            "full",
+            "numbers",
+            "numberspreserveorder=numbersPreserveOrder",
+            "normalizeorder=normalizeOrder",
+            "true=full",
+            "false=none",
+            "=full",
+        ],
+    ),
+    echo(BOOLEAN_OPERATORS, "unorderedCompare", "false"),
+    echo(BOOLEAN_OPERATORS, "matchByExactPositions", "false"),
+    echo(BOOLEAN_OPERATORS, "allowedErrorInNumbers", "0"),
+    echo(BOOLEAN_OPERATORS, "includeErrorInNumberExponents", "false"),
+    echo(BOOLEAN_OPERATORS, "allowedErrorIsAbsolute", "false"),
+    echo(BOOLEAN_OPERATORS, "numSignErrorsMatched", "0"),
+    echo(BOOLEAN_OPERATORS, "numPeriodicSetMatchesRequired", "3"),
+    echo(BOOLEAN_OPERATORS, "caseInsensitiveMatch", "false"),
+    echo(BOOLEAN_OPERATORS, "matchBlanks", "false"),
+    echo(
+        &[
+            ComponentType::AnyOrder,
+            ComponentType::Group,
+            ComponentType::ItemList,
+            ComponentType::Match,
+        ],
+        "rendered",
+        "true",
+    ),
+    echo(&[ComponentType::BooleanInput], "prefill", "false"),
+    echo(
+        &[
+            ComponentType::CascadeMessage,
+            ComponentType::Conclusion,
+            ComponentType::Introduction,
+            ComponentType::Statement,
+        ],
+        "sectionWideCheckWork",
+        "false",
+    ),
+    echo(
+        &[
+            ComponentType::CascadeMessage,
+            ComponentType::Conclusion,
+            ComponentType::Div,
+            ComponentType::Introduction,
+            ComponentType::ListItem,
+            ComponentType::Matching,
+            ComponentType::Ol,
+            ComponentType::P,
+            ComponentType::Span,
+            ComponentType::Statement,
+            ComponentType::List,
+        ],
+        "displayDigitsForCreditAchieved",
+        "3",
+    ),
+    echo(FUNCTIONS, "xScale", "1"),
+    echo(FUNCTIONS, "yScale", "1"),
+    echo(
+        &[
+            ComponentType::ClampFunction,
+            ComponentType::Derivative,
+            ComponentType::Function,
+            ComponentType::Legend,
+            ComponentType::Matching,
+            ComponentType::WrapFunctionPeriodic,
+        ],
+        "labelIsName",
+        "false",
+    ),
+    echo(
+        &[
+            ComponentType::ClampFunction,
+            ComponentType::Derivative,
+            ComponentType::Function,
+            ComponentType::Legend,
+            ComponentType::WrapFunctionPeriodic,
+        ],
+        "applyStyleToLabel",
+        "false",
+    ),
+    echo_choice(
+        &[
+            ComponentType::ClampFunction,
+            ComponentType::WrapFunctionPeriodic,
+        ],
+        "labelPosition",
+        &[
+            "upperright=upperRight",
+            "upperleft=upperLeft",
+            "lowerright=lowerRight",
+            "lowerleft=lowerLeft",
+            "top",
+            "bottom",
+            "left",
+            "right",
+        ],
+    ),
+    echo(&[ComponentType::CobwebPolyline], "rigid", "false"),
+    echo(&[ComponentType::CobwebPolyline], "allowRotation", "true"),
+    echo(&[ComponentType::CobwebPolyline], "allowTranslation", "true"),
+    echo(&[ComponentType::CobwebPolyline], "allowReflection", "true"),
+    echo(FOLDS, "forceSymbolic", "false"),
+    echo(FOLDS, "forceNumeric", "false"),
+    echo(
+        &[ComponentType::Legend, ComponentType::AxisLabel],
+        "maskLabel",
+        "false",
+    ),
+    echo_choice(
+        &[ComponentType::Legend],
+        "position",
+        &[
+            "upperright=upperRight",
+            "upperleft=upperLeft",
+            "lowerright=lowerRight",
+            "lowerleft=lowerLeft",
+        ],
+    ),
+    echo(&[ComponentType::Legend], "boxed", "false"),
+    echo(&[ComponentType::Legend], "displayClosedSwatches", "false"),
+    echo(&[ComponentType::Matching], "disableAfterCorrect", "false"),
+    echo(
+        &[ComponentType::Matching],
+        "displayDigitsForResponses",
+        "10",
+    ),
+    echo(&[ComponentType::LooseOption], "selectWeight", "1"),
+    echo(
+        &[ComponentType::SlopeField, ComponentType::VectorField],
+        "xOffset",
+        "0",
+    ),
+    echo(
+        &[ComponentType::SlopeField, ComponentType::VectorField],
+        "yOffset",
+        "0",
+    ),
+    echo(&[ComponentType::Spreadsheet], "minNumRows", "4"),
+    echo(&[ComponentType::Spreadsheet], "minNumColumns", "4"),
+    echo(&[ComponentType::Spreadsheet], "columnHeaders", "true"),
+    echo(&[ComponentType::Spreadsheet], "rowHeaders", "true"),
+    echo(&[ComponentType::Spreadsheet], "fixedRowsTop", "0"),
+    echo(&[ComponentType::Spreadsheet], "fixedColumnsLeft", "0"),
+    echo(
+        &[ComponentType::SubsetOfRealsInput, ComponentType::TextInput],
+        "prefill",
+        "",
+    ),
 ];
+
+// A row's place is a `u8` (`PropSel::Derived`).
+const _: () = assert!(DERIVED.len() <= u8::MAX as usize + 1);
 
 /// The echo of row `op`, if it is one.
 pub(crate) fn echo_of(op: u8) -> Option<Echo> {
@@ -232,12 +510,28 @@ pub(crate) fn echo_of(op: u8) -> Option<Echo> {
 }
 
 /// The rows that are echoes of `ty`, with their places.
+/// Planned for every element, so looked up once per type.
 pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static Derived)> {
-    DERIVED
+    static BY_TYPE: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
+    let by_type = BY_TYPE.get_or_init(|| {
+        let mut by_type = vec![Vec::new(); ComponentType::ALL.len()];
+        for (i, d) in DERIVED.iter().enumerate() {
+            if d.echo.is_some() {
+                for &t in d.of {
+                    by_type[t as usize].push(i as u8);
+                }
+            }
+        }
+        by_type
+    });
+    by_type[ty as usize]
         .iter()
-        .enumerate()
-        .filter(move |(_, d)| d.of == ty && d.echo.is_some())
-        .map(|(i, d)| (i as u8, d))
+        .map(|&i| (i, &DERIVED[i as usize]))
+}
+
+/// The echo of `ty` named `name`, if it has one.
+pub(crate) fn echo_named(ty: ComponentType, name: &str) -> Option<Echo> {
+    echoes_of(ty).find(|(_, d)| d.name == name)?.1.echo
 }
 
 impl ComponentType {
@@ -246,7 +540,7 @@ impl ComponentType {
         let (op, d) = DERIVED
             .iter()
             .enumerate()
-            .find(|(_, d)| d.of == self && d.name == name)?;
+            .find(|(_, d)| d.of.contains(&self) && d.name == name)?;
         let mut idx = [0u8; MAX_PARTS];
         for (slot, arg) in idx.iter_mut().zip(d.args) {
             *slot = self.prop_index(arg)? as u8;

@@ -1,18 +1,18 @@
 {
     "summary": {
-        "attribute_errors": 21,
-        "attributes": 4832,
+        "attribute_errors": 20,
+        "attributes": 4829,
         "missing_by_kind": {
-            "attribute echo": 424,
-            "computed": 1422,
+            "attribute echo": 100,
+            "computed": 1419,
             "meta": 1416,
             "style": 292
         },
-        "missing_properties": 3554,
+        "missing_properties": 3227,
         "probed_tags": 266,
         "properties": 6372,
         "property_errors": 27,
-        "refused_attributes": 1288,
+        "refused_attributes": 1265,
         "schema_tags_not_in_cells": [
             "else",
             "asList",
@@ -41,20 +41,7 @@
         "abs": {
             "attributes": 28,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "displayBlanks",
-                    "assumptions",
-                    "positionFromAnchor"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "displayDigits",
@@ -145,20 +132,6 @@
         "and": {
             "attributes": 18,
             "missing": {
-                "attribute echo": [
-                    "symbolicEquality",
-                    "expandOnCompare",
-                    "simplifyOnCompare",
-                    "unorderedCompare",
-                    "matchByExactPositions",
-                    "allowedErrorInNumbers",
-                    "includeErrorInNumberExponents",
-                    "allowedErrorIsAbsolute",
-                    "numSignErrorsMatched",
-                    "numPeriodicSetMatchesRequired",
-                    "caseInsensitiveMatch",
-                    "matchBlanks"
-                ],
                 "computed": ["text"],
                 "meta": [
                     "hide",
@@ -188,7 +161,6 @@
             ]
         },
         "angle": {
-            "attribute_errors": ["betweenLines: cells-unknown-prop"],
             "attributes": 26,
             "missing": {
                 "computed": [
@@ -277,7 +249,6 @@
         "anyOrder": {
             "attributes": 8,
             "missing": {
-                "attribute echo": ["rendered"],
                 "meta": ["hide", "styleNumber", "doenetML"]
             },
             "properties": 4,
@@ -286,20 +257,7 @@
         "argMax": {
             "attributes": 29,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "displayBlanks",
-                    "assumptions",
-                    "positionFromAnchor"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "displayDigits",
@@ -363,20 +321,7 @@
         "argMin": {
             "attributes": 29,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "displayBlanks",
-                    "assumptions",
-                    "positionFromAnchor"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "displayDigits",
@@ -532,29 +477,21 @@
             "attributes": 8,
             "missing": {},
             "properties": 10,
-            "refused": ["hide", "disabled", "fixed", "fixLocation"],
+            "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "attractToConstraint": {
             "attributes": 7,
             "missing": {},
             "properties": 9,
-            "refused": ["hide", "disabled", "fixed", "fixLocation"],
+            "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "attractToGrid": {
             "attributes": 16,
             "missing": {},
             "properties": 18,
-            "refused": [
-                "hide",
-                "disabled",
-                "fixed",
-                "fixLocation",
-                "dz",
-                "zOffset",
-                "zThreshold"
-            ],
+            "refused": ["hide", "disabled", "dz", "zOffset", "zThreshold"],
             "unnamed": true
         },
         "award": {
@@ -638,13 +575,7 @@
             "attributes": 7,
             "missing": {},
             "properties": 9,
-            "refused": [
-                "hide",
-                "disabled",
-                "fixed",
-                "fixLocation",
-                "alwaysVisible"
-            ],
+            "refused": ["hide", "disabled", "alwaysVisible"],
             "unnamed": true
         },
         "binCounts": {
@@ -730,7 +661,6 @@
         "booleanInput": {
             "attributes": 15,
             "missing": {
-                "attribute echo": ["prefill"],
                 "computed": ["shortDescription", "focused", "anchor", "text"],
                 "meta": [
                     "styleNumber",
@@ -827,10 +757,6 @@
         "cascadeMessage": {
             "attributes": 15,
             "missing": {
-                "attribute echo": [
-                    "sectionWideCheckWork",
-                    "displayDigitsForCreditAchieved"
-                ],
                 "computed": [
                     "submitLabel",
                     "numSubmissions",
@@ -881,25 +807,12 @@
                 "doenetML: doenet-w0104",
                 "conditionSatisfied: doenet-w0104"
             ],
-            "refused": ["hide", "disabled", "fixed", "fixLocation"]
+            "refused": ["hide"]
         },
         "ceil": {
             "attributes": 28,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "displayBlanks",
-                    "assumptions",
-                    "positionFromAnchor"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "displayDigits",
@@ -1118,13 +1031,6 @@
         "clampFunction": {
             "attributes": 35,
             "missing": {
-                "attribute echo": [
-                    "xScale",
-                    "yScale",
-                    "labelIsName",
-                    "applyStyleToLabel",
-                    "labelPosition"
-                ],
                 "computed": [
                     "expandSpecified",
                     "label",
@@ -1270,12 +1176,6 @@
         "cobwebPolyline": {
             "attributes": 40,
             "missing": {
-                "attribute echo": [
-                    "rigid",
-                    "allowRotation",
-                    "allowTranslation",
-                    "allowReflection"
-                ],
                 "computed": [
                     "label",
                     "displayDigits",
@@ -1368,10 +1268,6 @@
         "conclusion": {
             "attributes": 15,
             "missing": {
-                "attribute echo": [
-                    "sectionWideCheckWork",
-                    "displayDigitsForCreditAchieved"
-                ],
                 "computed": [
                     "submitLabel",
                     "numSubmissions",
@@ -1437,57 +1333,42 @@
             "attributes": 7,
             "missing": {},
             "properties": 9,
-            "refused": ["hide", "disabled", "fixed", "fixLocation"],
+            "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "constrainToGraph": {
             "attributes": 7,
             "missing": {},
             "properties": 9,
-            "refused": ["hide", "disabled", "fixed", "fixLocation"],
+            "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "constrainToGrid": {
             "attributes": 12,
             "missing": {},
             "properties": 14,
-            "refused": [
-                "hide",
-                "disabled",
-                "fixed",
-                "fixLocation",
-                "dz",
-                "zOffset"
-            ],
+            "refused": ["hide", "disabled", "dz", "zOffset"],
             "unnamed": true
         },
         "constrainToInterior": {
             "attributes": 7,
             "missing": {},
             "properties": 9,
-            "refused": ["hide", "disabled", "fixed", "fixLocation"],
+            "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "constraintUnion": {
             "attributes": 6,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled", "fixed", "fixLocation"],
+            "refused": ["hide", "disabled"],
             "unnamed": true
         },
         "controlVectors": {
             "attributes": 16,
             "missing": {},
             "properties": 21,
-            "refused": [
-                "hide",
-                "disabled",
-                "fixed",
-                "fixLocation",
-                "asList",
-                "maxNumber",
-                "unordered"
-            ],
+            "refused": ["hide", "disabled", "asList", "maxNumber", "unordered"],
             "unnamed": true
         },
         "convertSetToList": {
@@ -1553,11 +1434,7 @@
         "coords": {
             "attributes": 27,
             "missing": {
-                "attribute echo": [
-                    "functionSymbols",
-                    "assumptions",
-                    "positionFromAnchor"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "vector",
                     "list",
@@ -1590,21 +1467,7 @@
         "count": {
             "attributes": 30,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -1794,12 +1657,6 @@
         "derivative": {
             "attributes": 35,
             "missing": {
-                "attribute echo": [
-                    "xScale",
-                    "yScale",
-                    "labelIsName",
-                    "applyStyleToLabel"
-                ],
                 "computed": [
                     "expandSpecified",
                     "domain",
@@ -1894,7 +1751,6 @@
         "div": {
             "attributes": 15,
             "missing": {
-                "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": ["submitLabel"],
                 "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
             },
@@ -2439,20 +2295,7 @@
         "floor": {
             "attributes": 28,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "displayBlanks",
-                    "assumptions",
-                    "positionFromAnchor"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "displayDigits",
@@ -2560,12 +2403,6 @@
         "function": {
             "attributes": 33,
             "missing": {
-                "attribute echo": [
-                    "xScale",
-                    "yScale",
-                    "labelIsName",
-                    "applyStyleToLabel"
-                ],
                 "computed": [
                     "expandSpecified",
                     "domain",
@@ -2632,21 +2469,7 @@
         "gcd": {
             "attributes": 30,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -2750,7 +2573,6 @@
         "group": {
             "attributes": 8,
             "missing": {
-                "attribute echo": ["rendered"],
                 "meta": ["styleNumber", "doenetML"]
             },
             "properties": 4,
@@ -2814,20 +2636,6 @@
         "iff": {
             "attributes": 18,
             "missing": {
-                "attribute echo": [
-                    "symbolicEquality",
-                    "expandOnCompare",
-                    "simplifyOnCompare",
-                    "unorderedCompare",
-                    "matchByExactPositions",
-                    "allowedErrorInNumbers",
-                    "includeErrorInNumberExponents",
-                    "allowedErrorIsAbsolute",
-                    "numSignErrorsMatched",
-                    "numPeriodicSetMatchesRequired",
-                    "caseInsensitiveMatch",
-                    "matchBlanks"
-                ],
                 "computed": ["text"],
                 "meta": [
                     "hide",
@@ -2891,20 +2699,6 @@
         "implies": {
             "attributes": 18,
             "missing": {
-                "attribute echo": [
-                    "symbolicEquality",
-                    "expandOnCompare",
-                    "simplifyOnCompare",
-                    "unorderedCompare",
-                    "matchByExactPositions",
-                    "allowedErrorInNumbers",
-                    "includeErrorInNumberExponents",
-                    "allowedErrorIsAbsolute",
-                    "numSignErrorsMatched",
-                    "numPeriodicSetMatchesRequired",
-                    "caseInsensitiveMatch",
-                    "matchBlanks"
-                ],
                 "computed": ["text"],
                 "meta": [
                     "hide",
@@ -3102,10 +2896,6 @@
         "introduction": {
             "attributes": 15,
             "missing": {
-                "attribute echo": [
-                    "sectionWideCheckWork",
-                    "displayDigitsForCreditAchieved"
-                ],
                 "computed": [
                     "submitLabel",
                     "numSubmissions",
@@ -3364,21 +3154,7 @@
         "lcm": {
             "attributes": 30,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -3433,14 +3209,6 @@
         "legend": {
             "attributes": 13,
             "missing": {
-                "attribute echo": [
-                    "labelIsName",
-                    "applyStyleToLabel",
-                    "maskLabel",
-                    "position",
-                    "boxed",
-                    "displayClosedSwatches"
-                ],
                 "computed": ["label"],
                 "meta": [
                     "hide",
@@ -3463,7 +3231,6 @@
         "li": {
             "attributes": 15,
             "missing": {
-                "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": ["submitLabel"],
                 "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
             },
@@ -3598,7 +3365,6 @@
         "m": {
             "attributes": 10,
             "missing": {
-                "attribute echo": ["positionFromAnchor"],
                 "computed": ["anchor", "latex", "text", "math"],
                 "meta": [
                     "styleNumber",
@@ -3620,7 +3386,6 @@
         "match": {
             "attributes": 8,
             "missing": {
-                "attribute echo": ["rendered"],
                 "meta": ["styleNumber", "doenetML"]
             },
             "properties": 4,
@@ -3661,12 +3426,6 @@
         "matching": {
             "attributes": 22,
             "missing": {
-                "attribute echo": [
-                    "disableAfterCorrect",
-                    "displayDigitsForResponses",
-                    "displayDigitsForCreditAchieved",
-                    "labelIsName"
-                ],
                 "computed": [
                     "submitLabel",
                     "showCorrectness",
@@ -3858,21 +3617,7 @@
         "max": {
             "attributes": 30,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -3927,7 +3672,6 @@
         "md": {
             "attributes": 10,
             "missing": {
-                "attribute echo": ["positionFromAnchor"],
                 "computed": ["anchor", "latex", "text"],
                 "meta": [
                     "styleNumber",
@@ -3986,7 +3730,6 @@
         "me": {
             "attributes": 10,
             "missing": {
-                "attribute echo": ["positionFromAnchor"],
                 "computed": ["anchor", "latex", "text", "math"],
                 "meta": [
                     "styleNumber",
@@ -4008,21 +3751,7 @@
         "mean": {
             "attributes": 30,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -4077,21 +3806,7 @@
         "median": {
             "attributes": 30,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -4167,21 +3882,7 @@
         "min": {
             "attributes": 30,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -4236,21 +3937,7 @@
         "mod": {
             "attributes": 30,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -4475,7 +4162,6 @@
         "ol": {
             "attributes": 17,
             "missing": {
-                "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": ["submitLabel"],
                 "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
             },
@@ -4485,7 +4171,7 @@
         "option": {
             "attributes": 8,
             "missing": {
-                "attribute echo": ["selectForVariants", "selectWeight"],
+                "attribute echo": ["selectForVariants"],
                 "meta": [
                     "hide",
                     "styleNumber",
@@ -4500,20 +4186,6 @@
         "or": {
             "attributes": 18,
             "missing": {
-                "attribute echo": [
-                    "symbolicEquality",
-                    "expandOnCompare",
-                    "simplifyOnCompare",
-                    "unorderedCompare",
-                    "matchByExactPositions",
-                    "allowedErrorInNumbers",
-                    "includeErrorInNumberExponents",
-                    "allowedErrorIsAbsolute",
-                    "numSignErrorsMatched",
-                    "numPeriodicSetMatchesRequired",
-                    "caseInsensitiveMatch",
-                    "matchBlanks"
-                ],
                 "computed": ["text"],
                 "meta": [
                     "hide",
@@ -4574,7 +4246,6 @@
         "p": {
             "attributes": 15,
             "missing": {
-                "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": ["submitLabel"],
                 "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
             },
@@ -5061,21 +4732,7 @@
         "product": {
             "attributes": 30,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -5405,11 +5062,7 @@
         "rightHandSide": {
             "attributes": 28,
             "missing": {
-                "attribute echo": [
-                    "functionSymbols",
-                    "assumptions",
-                    "positionFromAnchor"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "vector",
                     "list",
@@ -5692,15 +5345,14 @@
             "refused": ["disabled"]
         },
         "selectFromSequence": {
-            "attributes": 23,
+            "attributes": 22,
             "missing": {
                 "computed": [
                     "displayDigits",
                     "displayDecimals",
                     "displaySmallAsZero",
                     "padZeros",
-                    "avoidScientificNotation",
-                    "numItems"
+                    "avoidScientificNotation"
                 ],
                 "meta": [
                     "styleNumber",
@@ -5714,15 +5366,14 @@
             "refused": ["disabled"]
         },
         "selectPrimeNumbers": {
-            "attributes": 19,
+            "attributes": 18,
             "missing": {
                 "computed": [
                     "displayDigits",
                     "displayDecimals",
                     "displaySmallAsZero",
                     "padZeros",
-                    "avoidScientificNotation",
-                    "numItems"
+                    "avoidScientificNotation"
                 ],
                 "meta": [
                     "styleNumber",
@@ -5745,7 +5396,7 @@
                 "numDraws: doenet-w0127",
                 "probability: doenet-w0129"
             ],
-            "attributes": 33,
+            "attributes": 32,
             "missing": {
                 "computed": [
                     "displayDigits",
@@ -5753,7 +5404,6 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation",
-                    "numItems",
                     "step",
                     "from",
                     "to",
@@ -5928,20 +5578,7 @@
         "sign": {
             "attributes": 28,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "displayBlanks",
-                    "assumptions",
-                    "positionFromAnchor"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "displayDigits",
@@ -6012,7 +5649,6 @@
         "slopeField": {
             "attributes": 16,
             "missing": {
-                "attribute echo": ["xOffset", "yOffset"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -6097,7 +5733,6 @@
         "span": {
             "attributes": 15,
             "missing": {
-                "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": ["submitLabel"],
                 "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
             },
@@ -6115,17 +5750,7 @@
         "spreadsheet": {
             "attributes": 16,
             "missing": {
-                "attribute echo": [
-                    "width",
-                    "minNumRows",
-                    "minNumColumns",
-                    "columnHeaders",
-                    "rowHeaders",
-                    "fixedRowsTop",
-                    "fixedColumnsLeft",
-                    "hiddenColumns",
-                    "hiddenRows"
-                ],
+                "attribute echo": ["width", "hiddenColumns", "hiddenRows"],
                 "computed": [
                     "numRows",
                     "numColumns",
@@ -6183,21 +5808,7 @@
         "standardDeviation": {
             "attributes": 31,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -6252,10 +5863,6 @@
         "statement": {
             "attributes": 15,
             "missing": {
-                "attribute echo": [
-                    "sectionWideCheckWork",
-                    "displayDigitsForCreditAchieved"
-                ],
                 "computed": [
                     "submitLabel",
                     "numSubmissions",
@@ -6404,7 +6011,6 @@
         "subsetOfRealsInput": {
             "attributes": 11,
             "missing": {
-                "attribute echo": ["prefill"],
                 "computed": ["label"],
                 "meta": [
                     "hide",
@@ -6451,21 +6057,7 @@
         "sum": {
             "attributes": 30,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -6668,7 +6260,6 @@
         "textInput": {
             "attributes": 17,
             "missing": {
-                "attribute echo": ["prefill"],
                 "computed": [
                     "shortDescription",
                     "focused",
@@ -6772,7 +6363,6 @@
         "ul": {
             "attributes": 17,
             "missing": {
-                "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": ["submitLabel"],
                 "meta": ["styleNumber", "isResponse", "hidden", "doenetML"]
             },
@@ -6797,21 +6387,7 @@
         "variance": {
             "attributes": 31,
             "missing": {
-                "attribute echo": [
-                    "format",
-                    "simplify",
-                    "expand",
-                    "renderMode",
-                    "createVectors",
-                    "createIntervals",
-                    "functionSymbols",
-                    "splitSymbols",
-                    "parseScientificNotation",
-                    "assumptions",
-                    "positionFromAnchor",
-                    "forceSymbolic",
-                    "forceNumeric"
-                ],
+                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": [
                     "anchor",
                     "unordered",
@@ -6918,7 +6494,6 @@
         "vectorField": {
             "attributes": 17,
             "missing": {
-                "attribute echo": ["xOffset", "yOffset"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -6980,13 +6555,6 @@
         "wrapFunctionPeriodic": {
             "attributes": 35,
             "missing": {
-                "attribute echo": [
-                    "xScale",
-                    "yScale",
-                    "labelIsName",
-                    "applyStyleToLabel",
-                    "labelPosition"
-                ],
                 "computed": [
                     "expandSpecified",
                     "label",
@@ -7132,7 +6700,6 @@
         "xLabel": {
             "attributes": 13,
             "missing": {
-                "attribute echo": ["maskLabel", "positionFromAnchor"],
                 "computed": ["anchor", "hasLatex", "text", "latex", "value"],
                 "meta": [
                     "styleNumber",
@@ -7161,20 +6728,6 @@
         "xor": {
             "attributes": 18,
             "missing": {
-                "attribute echo": [
-                    "symbolicEquality",
-                    "expandOnCompare",
-                    "simplifyOnCompare",
-                    "unorderedCompare",
-                    "matchByExactPositions",
-                    "allowedErrorInNumbers",
-                    "includeErrorInNumberExponents",
-                    "allowedErrorIsAbsolute",
-                    "numSignErrorsMatched",
-                    "numPeriodicSetMatchesRequired",
-                    "caseInsensitiveMatch",
-                    "matchBlanks"
-                ],
                 "computed": ["text"],
                 "meta": [
                     "hide",
@@ -7206,7 +6759,6 @@
         "yLabel": {
             "attributes": 13,
             "missing": {
-                "attribute echo": ["maskLabel", "positionFromAnchor"],
                 "computed": ["anchor", "hasLatex", "text", "latex", "value"],
                 "meta": [
                     "styleNumber",

@@ -118,7 +118,7 @@ component! {
         symbolicEquality: echo("false"),
         forceFullCheckWorkButton: echo("false"),
         forceSmallCheckWorkButton: echo("false"),
-        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
         expandOnCompare: echo("false"),
         unorderedCompare: echo("false"),
         matchByExactPositions: echo("false"),

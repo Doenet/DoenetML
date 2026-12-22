@@ -369,6 +369,19 @@ impl ComponentType {
                 };
             }
         }
+        // An attribute echoed where a reference reads it (ADR 0124, 0127)
+        // holds what its row reads it as, whatever the props of that name
+        // elsewhere hold (a matrix input's `prefill` is math, a boolean
+        // input's a flag).
+        if let Some(echo) = crate::components::derived::echo_named(self, name) {
+            return Some(Is(if echo.boolean() {
+                C::Boolean
+            } else if echo.text() {
+                C::Text
+            } else {
+                C::Number
+            }));
+        }
         common(name)
     }
 
