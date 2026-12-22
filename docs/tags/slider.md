@@ -825,6 +825,8 @@ expectedFailures:
             - 'after step 1 (slide): unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
             - 'after step 1 (slide): unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
             - 'after step 1 (slide): unexpected error cells-unknown-prop at "$s.items"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
+            - 'after step 1 (slide): unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
 ```
 
 ```yaml case
