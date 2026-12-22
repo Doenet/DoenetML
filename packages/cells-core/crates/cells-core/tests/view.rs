@@ -2019,3 +2019,20 @@ fn a_math_value_is_written_by_its_display_settings() {
     assert_eq!(latexes("p1"), ["1.05", "1.082", "1.168", "1.133"]);
     assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
 }
+
+/// A math input's `minWidth` goes to its editor as a number of pixels, 50
+/// where none is written (mathInput.min-width).
+#[test]
+fn a_math_inputs_min_width_is_sent() {
+    let doc = load(r#"<p><mathInput name="a" minWidth="15"/><mathInput name="b"/></p>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &view, &doc, "a"))["minWidth"], 15.0);
+    assert_eq!(props(element(&root, &view, &doc, "b"))["minWidth"], 50.0);
+}

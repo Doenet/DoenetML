@@ -151,6 +151,14 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("immediateValueLatex", latex.into()),
         ("rawRendererValue", raw.into()),
     ]);
+    // The least width of its box, in pixels, as its renderer draws it
+    // (mathInput.min-width); one in em, which it can't draw, is not sent.
+    if prop_cell(r.doc, c, "minWidth").is_some() {
+        let text = r.text(c, "minWidth");
+        if let Some((w, "px")) = crate::components::inputs::text_input::read_size(&text) {
+            out.insert("minWidth".into(), w.into());
+        }
+    }
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
     out
