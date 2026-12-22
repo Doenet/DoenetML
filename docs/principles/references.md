@@ -1260,12 +1260,6 @@ doenetML: |
     <boolean name="b">x+x = 2x</boolean>
     <p><boolean name="b1" extend="$b" symbolicEquality/>|<boolean name="b2" extend="$b1" symbolicEquality="false"/>|<boolean name="b3" extend="$b2" symbolicEquality="true"/>|<boolean name="b4" extend="$b1" simplifyOnCompare/>|<boolean name="b5" extend="$b4" simplifyOnCompare="false"/>|<boolean name="b6" extend="$b5" simplifyOnCompare="true"/></p>
 expect: { shows: "true false|true|false|true|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "simplifyOnCompare=\"false\" on an extend doesn't replace the source's: b5 is true"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

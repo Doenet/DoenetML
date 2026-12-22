@@ -1574,7 +1574,7 @@ expectedFailures:
         reason: "the constraint is left out of the list, with a warning: the points aren't constrained"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0107 at "<list type=\"point\" name=\"pl\"><constrainToGrid/>(1.2,2.1) (3.4,4.4)</list>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<list type=\"point\" name=\"pl\"><constrainToGrid/>(1.2,2.1)'
 ```
 
 ```yaml case
@@ -1710,7 +1710,7 @@ expectedFailures:
         reason: "constrainToAngles isn't supported, and its point has no coordinates"
         fails:
             - 'after the load: no warning at "<constrainToAngles>0 / pi</constrainToAngles>"'
-            - 'after the load: unexpected warning doenet-w0222 at "<point name=\"P\">(-3,4)<constrainToAngles>0 / pi</'
+            - 'after the load: unexpected warning doenet-w0222 at "<point name=\"P\">(-3,4)<constrainToAngles>0 / pi</constrainToAngles></point>"'
 ```
 
 ```yaml case

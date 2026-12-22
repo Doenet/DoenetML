@@ -131,3 +131,29 @@ rarely reaches: the inline `<choiceInput>` dropdown. The result is
 `out-crash/crash.json` (`--out`), apart from `run.mjs`'s `out/`. The exit code is 1 when anything is flagged.
 `--sources`, `--sample`, `--seed`, `--only`, `--jobs`, `--url` and `--dist`
 are as above.
+
+### Round trip
+
+`--roundtrip` checks that saved state reloads to the same document state,
+for every document of the sources (not only interactive ones: a random
+choice must come back too). After the `--interact` actions, it does what
+a host does. It keeps the last `state` the page reports
+(`SPLICE.reportScoreAndState`, sent because no `reportScoreAndStateCallback`
+is given), asks for any state held back (`SPLICE.flushState`), and loads the
+document in a fresh page with that state as `initialState`. The Cypress page
+passes a message's `initialState` to the viewer. A document is flagged
+(`roundtrip`) when the reloaded one differs from the one before. The
+comparison covers what is drawn (`extract.js`'s elements and their own
+text) and each control's value: a field's text, a box's checked state, a
+MathQuill field's content. It is also flagged when the page reports no
+state (`nostate`) or the worker says it did not restore it (`notrestored`).
+Drags grab only points: a drag inside a circle pans the board, and a pan
+isn't saved. `--fixtures` adds a typed math answer and a typed text answer.
+
+```bash
+npm run parity:crash -w @doenet/test-cypress -- --roundtrip --sources docs --fixtures
+# also type into each field last and leave it, with no Enter or blur
+npm run parity:crash -w @doenet/test-cypress -- --unentered --sources docs
+# keep the state in IndexedDB (`allowLocalState`) rather than through the host
+npm run parity:crash -w @doenet/test-cypress -- --roundtrip --local --only answer
+```
