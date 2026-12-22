@@ -219,7 +219,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
     </choiceInput>
   </answer>`,
             enter: (name, correct) => {
-                cy.get(`#${name} .choice-input`).click();
+                cy.get(`#${name} .custom-select`).click();
                 openInlineChoiceMenu()
                     .contains(correct ? "yes" : "no")
                     .click({ force: true });
@@ -378,7 +378,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
             cy.log("the inline answer is a menu");
             cy.get("#answer1 input").should("be.visible");
             shows(inlineButton, "unvalidated");
-            cy.get("#answer1 .choice-input").click();
+            cy.get("#answer1 .custom-select").click();
             openInlineChoiceMenu().contains("dog").click({ force: true });
             shows(inlineButton, "unvalidated");
             cy.get(inlineButton).click();

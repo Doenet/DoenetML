@@ -190,6 +190,14 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3348
+                },
+                {
                     "diff": "style:slider:margin-bottom",
                     "issue": 3348
                 },
@@ -845,6 +853,14 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:callAction:background-color",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:document:display",
+                    "issue": 3348
                 },
                 {
                     "diff": "style:slider:margin-bottom",
@@ -1546,6 +1562,10 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:callAction:background-color",
+                    "issue": 3348
                 }
             ]
         },
