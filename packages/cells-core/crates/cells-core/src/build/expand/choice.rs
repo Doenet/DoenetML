@@ -91,45 +91,79 @@ impl<'c> Builder<'c> {
 
     /// The components carrying interface name `name` in every built
     /// branch: the ones its interface component stands for.
-    fn members(&self, def: &ChoiceDef, name: &str, inst: &ChoiceInst) -> Vec<CompIdx> {
+    fn members(&mut self, def: &ChoiceDef, name: &str, inst: &ChoiceInst) -> Vec<CompIdx> {
         let elems = &def.iface[name].1;
-        inst.scopes
+        let found: Vec<CompIdx> = inst
+            .scopes
             .iter()
             .zip(&inst.branch_of)
             .map(|(&s, &b)| self.scope_comps[s.index()][elems[b].index()])
             .filter(|&m| m != CompIdx::NONE)
-            .map(|m| self.picked(m))
-            .collect()
+            .collect();
+        found.into_iter().map(|m| self.picked(m)).collect()
     }
 
-    /// What member `m` of a branch interface stands for: itself, or, for a
+    /// What member `m` of a branch interface stands for: itself; for a
     /// `<select>` that picks one whose pick holds one component, that
-    /// component (CHOICES-1.5).
-    fn picked(&self, m: CompIdx) -> CompIdx {
+    /// component; for a `<conditionalContent>` whose every case shows one
+    /// component of one type, a stand-in choosing among them by its cases,
+    /// missing while none is shown (CHOICES-1.5).
+    fn picked(&mut self, m: CompIdx) -> CompIdx {
         let Some(&i) = self.comp_choice.get(&m) else {
             return m;
         };
-        let inst = &self.choice_insts[i];
-        let def = &self.compiled.plans.choices[inst.cid.index()];
-        if def.reactive || def.num_to_select != Some(1) || inst.scopes.len() != 1 {
+        if let Some(&w) = self.shown_stand_ins.get(&m) {
+            return w;
+        }
+        let inst = self.choice_insts[i].clone();
+        let c = self.compiled.plans;
+        let def = &c.choices[inst.cid.index()];
+        let one = |b: usize, s: ScopeId| -> Option<CompIdx> {
+            let ones: Vec<ElemId> = c.templates[def.branches[b].index()]
+                .children
+                .iter()
+                .filter_map(|c| match c {
+                    &Child::Elem(y) => Some(y),
+                    _ => None,
+                })
+                .collect();
+            match ones[..] {
+                [y] => Some(self.scope_comps[s.index()][y.index()]).filter(|&c| c != CompIdx::NONE),
+                _ => None,
+            }
+        };
+        if !def.reactive {
+            if def.num_to_select != Some(1) || inst.scopes.len() != 1 {
+                return m;
+            }
+            return match one(inst.branch_of[0], inst.scopes[0]) {
+                Some(y) => self.picked(y),
+                None => m,
+            };
+        }
+        let Some(shown) = inst
+            .scopes
+            .iter()
+            .zip(&inst.branch_of)
+            .map(|(&s, &b)| one(b, s))
+            .collect::<Option<Vec<CompIdx>>>()
+        else {
+            return m;
+        };
+        let members: Vec<CompIdx> = shown.into_iter().map(|y| self.picked(y)).collect();
+        let component_type = self.components.component_type[members[0].index()];
+        if members
+            .iter()
+            .any(|&y| self.components.component_type[y.index()] != component_type)
+        {
             return m;
         }
-        let o = def.branches[inst.branch_of[0]];
-        let ones: Vec<ElemId> = self.compiled.plans.templates[o.index()]
-            .children
-            .iter()
-            .filter_map(|c| match c {
-                &Child::Elem(y) => Some(y),
-                _ => None,
-            })
-            .collect();
-        match ones[..] {
-            [y] => match self.scope_comps[inst.scopes[0].index()][y.index()] {
-                c if c == CompIdx::NONE => m,
-                c => c,
-            },
-            _ => m,
-        }
+        let scope = self.components.scope[m.index()];
+        let w = self.stand_in(component_type, &members, m, scope);
+        self.stand_ins.insert(w, members);
+        self.choice_insts[i].iface_comps.push(w);
+        self.shown_stand_ins.insert(m, w);
+        w
     }
 
     /// A component standing for `members`, of their type, with as many

@@ -436,6 +436,24 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// A graph sends its short description, its accessible name (#3345).
+#[test]
+fn a_graph_sends_its_short_description() {
+    let doc = load(
+        r#"<graph name="g"><shortDescription>Two labels</shortDescription></graph>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("shortDescription")
+            .cloned()
+    };
+    assert_eq!(prop("g"), Some("Two labels".into()));
+    assert_eq!(prop("h"), Some("".into()));
+}
+
 /// What is drawn in a graph sends its style and what holds it in place
 /// (#3292): a vector, a line, a circle and a polygon as a point does.
 #[test]
@@ -471,6 +489,37 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
         "its own override over its style"
     );
     assert_eq!(prop("P", "movable"), Some(false.into()));
+}
+
+/// A button sends the style `DoenetViewer` fills it with (#3348): its
+/// `highContrastColor`, its style number's.
+#[test]
+fn a_button_sends_its_style() {
+    let doc = load(
+        r#"<number name="n">1</number>
+<updateValue name="u" target="$n" newValue="2" styleNumber="2" />
+<callAction name="a" target="$n" actionName="updateValue" />
+<triggerSet name="t"><updateValue target="$n" newValue="3" /></triggerSet>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let style = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("selectedStyle")
+            .cloned()
+            .unwrap_or_else(|| panic!("{name} sends no style"))
+    };
+    for name in ["u", "a", "t"] {
+        assert!(
+            style(name)["highContrastColor"].is_string(),
+            "{name}'s fill color"
+        );
+    }
+    assert_ne!(
+        style("u")["highContrastColor"],
+        style("a")["highContrastColor"],
+        "its style number's"
+    );
 }
 
 /// The lines and curves that other tags make send their label and style in
@@ -940,4 +989,15 @@ fn a_block_that_leads_a_list_item_says_so() {
     assert_eq!(lead("f"), (Value::from(true), Value::from("flex-start")));
     assert_eq!(lead("q"), (Value::from(true), Value::from("baseline")));
     assert_eq!(lead("later"), (Value::from(false), Value::from("none")));
+}
+
+/// A list in an `<m>` shows its items, comma-separated (LISTS-2.1).
+#[test]
+fn a_list_in_an_m_shows_its_items() {
+    let doc = load(r#"<list name="l">1 2 3</list><p><m name="m">$l + 1</m></p>"#).unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "m"))["latex"],
+        "1, 2, 3 + 1"
+    );
 }
