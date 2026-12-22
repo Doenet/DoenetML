@@ -486,10 +486,12 @@ function renderer(flatDast: HeadlessFlatDast) {
     };
 }
 
-/** What `shows` compares: whitespace aside, commas kept, and a box as
- * `⟦⟧`, whatever code it names. */
+/** What `shows` compares: whitespace aside (but a no-break space, which
+ * `<nbsp/>` draws), commas kept, and a box as `⟦⟧`, whatever code it
+ * names. */
 export function canonicalShows(s: string): string {
-    return s.replace(/\s+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
+    // A no-break space is drawn as one: kept, unlike other whitespace.
+    return s.replace(/[^\S\u00a0]+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
 }
 
 /** Thrown by `showsMatch` for a `«≠name»` whose `name` nothing has bound:

@@ -15,8 +15,8 @@ as `[answer]` and an input its value in brackets.
 ### label.for: a label with `for` is drawn where it is written, and labels the input it names
 
 **Statement.** A `<label>` with `for` naming an input, or an answer with the input it makes, is
-drawn where it is written, in a `<p>` or a `<div>`, with its markup, and labels that input: a
-reader of the input hears the label's words. It gives no diagnostic. A `for` naming an answer whose
+drawn where it is written, in a `<p>` or a `<div>`, with its markup, and labels that input (which
+the cases don't check: `renders` doesn't read an input's accessible label). It gives no diagnostic. A `for` naming an answer whose
 inputs are written inside it is a warning at the label: name the input instead.
 
 ```yaml case
@@ -77,8 +77,8 @@ expectedFailures:
 
 ### label.alone: a label with no `for` that labels nothing is drawn, with a warning
 
-**Statement.** A `<label>` with no `for`, written where nothing it is in takes a label (in a `<p>`,
-a `<div>`, or the document), is drawn where it is written, with a warning at it that it labels
+**Statement.** A `<label>` with no `for`, written where nothing it is in takes a label (in a `<p>` or
+a `<div>`), is drawn where it is written, with a warning at it that it labels
 nothing. One written in a `<setup>` isn't drawn and gives no warning: an author writes it there to
 reference it, and a reference to it shows its text.
 
@@ -97,10 +97,31 @@ expectedFailures:
             - 'after the load: no warning at "<label>A label</label>"'
     cells:
         ref: "#4128"
-        reason: "the label isn't drawn (#3982), and no warning"
+        reason: "the label isn't drawn (#3982), and no warning (#4128)"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<label>A label</label>"'
+```
+
+```yaml case
+name: a label that labels nothing in a div is drawn, with a warning
+doenetML: <div><label>In a div</label></div>
+expect:
+    shows: In a div
+    diagnostics:
+        - { level: warning, marks: <label>In a div</label> }
+expectedFailures:
+    js:
+        ref: "#4127"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<label>In a div</label>"'
+    cells:
+        ref: "#4128"
+        reason: "the label isn't drawn (#3982), and no warning (#4128)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<label>In a div</label>"'
 ```
 
 ```yaml case

@@ -1,11 +1,13 @@
 # `<ul>`
 
 What a `<ul>` does: it draws its `<li>`s as a bulleted list, each item marked by a bullet in the
-style its `marker` asks for. This is a tag spec ([README](README.md)): each statement has an id from what it says, `ul.marker`,
+style its `marker` asks for. This is a tag spec ([README](README.md)): each statement has an id from
+what it says, `ul.marker`,
 and under it the cases that check it, run on the JavaScript core and the cells core.
 
-What a `<ul>` shares with an `<ol>` (what it may hold, a misplaced child's warning) is stated in the
-`<ol>` spec ([ol.md](ol.md)) and holds here too. A result reads as the principle cases do: `shows`
+What a `<ul>` shares with an `<ol>` (what it may hold, a misplaced child's warning: `ol.content`;
+a hidden item, and the items a composite makes: `ol.marker`) is stated in the `<ol>` spec
+([ol.md](ol.md)) and holds here too. A result reads as the principle cases do: `shows`
 is what the document shows, an item's content without its bullet. What bullet an item is drawn
 with is read with `renders` (`marker`): `•` (a disc), `◦` (a circle), `▪` (a square).
 

@@ -1,7 +1,8 @@
 # `<div>`
 
 What a `<div>` does: it draws its content as a block, and is no section: it has no heading and no
-number. This is a tag spec ([README](README.md)): each statement has an id from what it says, `div.content`,
+number. This is a tag spec ([README](README.md)): each statement has an id from what it says,
+`div.content`,
 and under it the cases that check it, run on the JavaScript core and the cells core.
 
 That a `<div>` doesn't interrupt the numbering of the sections and blocks around it is

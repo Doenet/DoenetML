@@ -407,6 +407,93 @@ expectedFailures:
             - "after step 1 (open): Error: the cells bridge has no renderer action"
 ```
 
+### section.extend: a collapsible section made by `extend` opens and closes on its own, sharing its content
+
+**Statement.** A collapsible section made by `extend` shows its source's content again, the
+reader's work in it shared, but is opened and closed on its own: closing it doesn't close its
+source, nor the other way, and a reload keeps each as the reader left it (REFERENCES-1.9,
+SAVING-2.2). It starts as its own `startOpen` says, else as its source is written to start, and
+`startOpen` on it keeps applying to it after a click on either.
+
+```yaml case
+name: closing an extended section leaves its source open, and a reload keeps each
+doenetML: <section name="s" collapsible><title>C</title><p>x</p></section><section name="t" extend="$s"/>
+expect:
+    shows: C x C x
+    renders:
+        s: { open: true }
+        t: { open: true }
+steps:
+    - { do: close, name: t, expect: { shows: C x C, renders: { s: { open: true }, t: { open: false } } } }
+    - { do: reload, expect: { shows: C x C, renders: { s: { open: true }, t: { open: false } } } }
+expectedFailures:
+    js:
+        ref: "#4132"
+        reason: "the extend shares its source's open: closing t closes s"
+        fails:
+            - "after step 1 (close): shows"
+            - "after step 1 (close): renders s: open"
+            - "after step 2 (reload): shows"
+            - "after step 2 (reload): renders s: open"
+    cells:
+        ref: "#4084"
+        reason: "a collapsible section can't be opened or closed"
+        fails:
+            - "after step 1 (close): Error: the cells bridge has no renderer action"
+```
+
+```yaml case
+name: startOpen on the extend applies to it, through clicks on either
+doenetML: <section name="s" collapsible><title>C</title><p>x</p></section><section name="t" extend="$s" startOpen="false"/>
+expect:
+    shows: C x C
+    renders:
+        s: { open: true }
+        t: { open: false }
+steps:
+    - { do: close, name: s, expect: { shows: C C, renders: { s: { open: false }, t: { open: false } } } }
+    - { do: open, name: t, expect: { shows: C C x, renders: { s: { open: false }, t: { open: true } } } }
+    - { do: reload, expect: { shows: C C x, renders: { s: { open: false }, t: { open: true } } } }
+expectedFailures:
+    js:
+        ref: "#4132"
+        reason: "after a click the two are tied: opening t opens s"
+        fails:
+            - "after step 2 (open): shows"
+            - "after step 2 (open): renders s: open"
+            - "after step 3 (reload): shows"
+            - "after step 3 (reload): renders s: open"
+    cells:
+        ref: "#4084"
+        reason: "a collapsible section can't be opened or closed"
+        fails:
+            - "after step 1 (close): Error: the cells bridge has no renderer action"
+```
+
+```yaml case
+name: work entered in an extended section shows in both, whichever is open
+doenetML: <section name="s" collapsible><title>C</title><mathInput name="mi"/></section><section name="t" extend="$s"/><p>$mi</p>
+expect: { shows: "C [] C [] ＿" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "C [x] C [x] x" } }
+    - { do: close, name: t, expect: { shows: "C [x] C x", renders: { s: { open: true }, t: { open: false } } } }
+    - { do: reload, expect: { shows: "C [x] C x", renders: { s: { open: true }, t: { open: false } } } }
+expectedFailures:
+    js:
+        ref: "#4132"
+        reason: "the extend shares its source's open: closing t closes s"
+        fails:
+            - "after step 2 (close): shows"
+            - "after step 2 (close): renders s: open"
+            - "after step 3 (reload): shows"
+            - "after step 3 (reload): renders s: open"
+    cells:
+        ref: "#4084"
+        reason: "a collapsible section can't be opened or closed"
+        fails:
+            - "after step 2 (close): Error: the cells bridge has no renderer action"
+```
+
 ## Content
 
 ### section.introduction: an `<introduction>` and a `<conclusion>` show where they are written

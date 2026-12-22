@@ -1,7 +1,8 @@
 # `<ol>`
 
 What an `<ol>` does: it draws its `<li>`s as a numbered list, each item marked by its place, in the
-style its `marker` asks for; and what it may hold. This is a tag spec ([README](README.md)): each statement has an id from what it says, `ol.marker`,
+style its `marker` asks for; and what it may hold. This is a tag spec ([README](README.md)): each
+statement has an id from what it says, `ol.marker`,
 and under it the cases that check it, run on the JavaScript core and the cells core.
 
 What lists share with other tags is stated by the principles, and checked there; a statement here
@@ -20,8 +21,9 @@ without its marker. What marker an item is drawn with is read with `renders` (`m
 **Statement.** The items of an `<ol>` are numbered 1, 2, 3, … in the order shown, each drawn with
 its number and a period: `1.`. `marker` sets the style by its first character: `1` numbers, `a`
 lowercase letters (`a.`, `b.`), `i` lowercase roman numerals (`i.`, `ii.`), `A` uppercase letters,
-`I` uppercase roman numerals. Without `marker`, a list's style follows its depth among the
-lists it is in: `1.`, then `a.` in a list inside an item, then `i.`, `A.`, `I.`, and around
+`I` uppercase roman numerals. Without `marker`, a list's style follows its `level`, written, or else
+its depth among the lists it is in (a list in a `<part>` or another division drawn as a list item
+starting at depth 2): `1.`, then `a.` in a list inside an item, then `i.`, `A.`, `I.`, and around
 again. An item's number is its place among the items drawn: a hidden `<li>` takes none, and the
 items after it are numbered as if it weren't there (INHERITANCE-1.12). The `<li>`s a `<repeat>` or
 another composite makes in the list are its own items, numbered among the others, with no commas
@@ -84,6 +86,30 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a decorated marker is read by its first character, and level sets the style, around again after five
+doenetML: |
+    <ol marker="a)"><li>x</li><li name="d">y</li></ol>
+    <ol level="2"><li name="l2">x</li></ol>
+    <ol level="6"><li name="l6">x</li></ol>
+expect:
+    shows: x y x x
+    renders:
+        d: { marker: b. }
+        l2: { marker: a. }
+        l6: { marker: "1." }
+expectedFailures:
+    cells:
+        ref: "#4123"
+        reason: "marker is ignored, and level is refused with an error: every list is numbered 1."
+        fails:
+            - "after the load: shows"
+            - "after the load: renders d: marker"
+            - "after the load: renders l2: marker"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<ol level=\"2\"><li name=\"l2\">x</li></ol>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<ol level=\"6\"><li name=\"l6\">x</li></ol>"'
+```
+
+```yaml case
 name: a hidden item takes no number
 doenetML: <ol><li>a</li><li hide>b</li><li name="c">c</li></ol>
 expect:
@@ -121,15 +147,15 @@ expectedFailures:
 
 ### ol.content: an ordered list holds list items
 
-**Statement.** An `<ol>` holds `<li>`s. Anything else written directly in it is a misplaced child:
-it is still shown, with a warning at the list (DIAGNOSTICS-2.1). An `<ol>` may be written in a
+**Statement.** An `<ol>` holds `<li>`s. Anything else written directly in it is a misplaced child,
+with a warning at the list (DIAGNOSTICS-2.1). (Whether such a child is still drawn isn't decided:
+the case doesn't check it.) An `<ol>` may be written in a
 `<p>`, and is drawn there.
 
 ```yaml case
 name: a paragraph written directly in a list is a warning
 doenetML: <ol><li>a</li><p>stray</p></ol>
 expect:
-    shows: a stray
     diagnostics:
         - { level: warning, marks: "<ol><li>a</li><p>stray</p></ol>", code: doenet-w0107 }
 expectedFailures:

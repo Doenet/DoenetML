@@ -1,6 +1,7 @@
 # `<nbsp>`
 
-What an `<nbsp>` does: it draws a space the line doesn't break at. This is a tag spec ([README](README.md)): each statement has an id from what it says, `nbsp.character`,
+What an `<nbsp>` does: it draws a space the line doesn't break at. This is a tag spec
+([README](README.md)): each statement has an id from what it says, `nbsp.character`,
 and under it the cases that check it, run on the JavaScript core and the cells core.
 
 ## Character

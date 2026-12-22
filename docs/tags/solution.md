@@ -72,3 +72,41 @@ expectedFailures:
             - "after step 1 (open): shows"
             - "after step 2 (close): shows"
 ```
+
+## Extending
+
+### solution.extend: a solution made by `extend` opens and closes on its own, and shows the same content
+
+**Statement.** A `<solution>` made by `extend` shows its source's content again, but is opened and
+closed on its own: opening it doesn't open its source, nor the other way, and a reload keeps each as
+the reader left it (REFERENCES-1.9, SAVING-2.2).
+
+```yaml case
+name: opening an extended solution leaves its source closed, and a reload keeps each
+doenetML: <solution name="s"><p>x</p></solution><solution name="t" extend="$s"/><p>end</p>
+expect:
+    shows: end
+    renders:
+        s: { open: false }
+        t: { open: false }
+steps:
+    - { do: open, name: t, expect: { shows: x end, renders: { s: { open: false }, t: { open: true } } } }
+    - { do: reload, expect: { shows: x end, renders: { s: { open: false }, t: { open: true } } } }
+expectedFailures:
+    js:
+        ref: "#4132"
+        reason: "the extend shares its source's open: opening t opens s"
+        fails:
+            - "after step 1 (open): shows"
+            - "after step 1 (open): renders s: open"
+            - "after step 2 (reload): shows"
+            - "after step 2 (reload): renders s: open"
+    cells:
+        ref: "#4133"
+        reason: "the extend shares its source's open: opening t opens s"
+        fails:
+            - "after step 1 (open): shows"
+            - "after step 1 (open): renders s: open"
+            - "after step 2 (reload): shows"
+            - "after step 2 (reload): renders s: open"
+```

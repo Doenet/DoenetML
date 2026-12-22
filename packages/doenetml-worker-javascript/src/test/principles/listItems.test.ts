@@ -73,6 +73,22 @@ describe("a list item's marker", () => {
         expect(marker(ul({ marker: "square" }), 1)).toBe("▪");
     });
 
+    it("takes no place for text or another element between items, reads a decorated marker by its first character, and falls back for a marker that is no bullet", () => {
+        const d = dast([
+            ["ol", { numbered: true, level: 1, marker: "a)" }, [1, 2, 3]],
+            ["li", {}],
+            ["p", {}],
+            ["li", {}],
+        ]);
+        (d.elements as any)[0].children.splice(1, 0, "text");
+        expect(marker(d, 3)).toBe("b.");
+        const ul = dast([
+            ["ul", { numbered: false, level: 2, marker: "lower-greek" }, [1]],
+            ["li", {}],
+        ]);
+        expect(marker(ul, 1)).toBe("◦");
+    });
+
     it("is none for an item outside a list, and nothing is described for another element", () => {
         const d = dast([
             ["p", {}, [1]],

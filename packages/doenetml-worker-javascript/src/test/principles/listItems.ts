@@ -101,7 +101,9 @@ function jsStyle(props: Record<string, any>): string {
         }
         return NUMBERED[(level - 1) % NUMBERED.length];
     }
-    if (marker !== "") return marker.toLowerCase();
+    // A marker that is no bullet style falls back to the level's, as in
+    // `list.tsx`.
+    if (UNNUMBERED.includes(marker.toLowerCase())) return marker.toLowerCase();
     return UNNUMBERED[(level - 1) % UNNUMBERED.length];
 }
 

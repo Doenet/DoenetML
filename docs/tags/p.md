@@ -16,8 +16,8 @@ list. `$p.text` is the text of what it draws.
 
 ```yaml case
 name: a paragraph draws its content in order
-doenetML: <p>One <em>two</em> <math>3</math> <text>four</text></p><p>Five</p>
-expect: { shows: One two 3 four Five }
+doenetML: <p>One <em>two</em> <math>3</math> <text>four</text> <mathInput/> <ul><li>six</li></ul></p><p>Five</p>
+expect: { shows: "One two 3 four [] six Five" }
 ```
 
 ```yaml case

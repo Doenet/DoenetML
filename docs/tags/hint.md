@@ -70,14 +70,15 @@ expectedFailures:
 
 ## Extending
 
-### hint.extend: a hint made by `extend` shares its source's open state
+### hint.extend: a hint made by `extend` opens and closes on its own, and shows the same content
 
-**Statement.** A `<hint>` made by `extend` is the same hint drawn again: opening or closing either
-opens or closes both, and a reload keeps them so (SAVING-2.2, REFERENCES-2.3). A title written in
-the extend replaces the source's for it (REFERENCES-1.7).
+**Statement.** A `<hint>` made by `extend` shows its source's content again, but is opened and
+closed on its own: opening it doesn't open its source, nor the other way, and a reload keeps each as
+the reader left it (REFERENCES-1.9, SAVING-2.2). A title written in the extend replaces the source's
+for it (REFERENCES-1.7).
 
 ```yaml case
-name: opening an extended hint opens its source, and a reload keeps both open
+name: opening an extended hint leaves its source closed, and a reload keeps each
 doenetML: <hint name="h"><title>A</title><p>x</p></hint><hint name="g" extend="$h"/>
 expect:
     shows: A A
@@ -85,17 +86,17 @@ expect:
         h: { open: false }
         g: { open: false }
 steps:
-    - { do: open, name: g, expect: { shows: A x A x, renders: { h: { open: true }, g: { open: true } } } }
-    - { do: reload, expect: { shows: A x A x, renders: { h: { open: true }, g: { open: true } } } }
-    - { do: close, name: h, expect: { shows: A A, renders: { h: { open: false }, g: { open: false } } } }
+    - { do: open, name: g, expect: { shows: A A x, renders: { h: { open: false }, g: { open: true } } } }
+    - { do: reload, expect: { shows: A A x, renders: { h: { open: false }, g: { open: true } } } }
+    - { do: open, name: h, expect: { shows: A x A x, renders: { h: { open: true }, g: { open: true } } } }
 expectedFailures:
-    js:
-        ref: "#4129"
-        reason: "the extend keeps its own open: opening g leaves h closed"
+    cells:
+        ref: "#4133"
+        reason: "the extend shares its source's open: opening g opens h"
         fails:
             - "after step 1 (open): shows"
             - "after step 1 (open): renders h: open"
             - "after step 2 (reload): shows"
             - "after step 2 (reload): renders h: open"
-            - "after step 3 (close): Error: can't close"
+            - "after step 3 (open): Error: can't open"
 ```

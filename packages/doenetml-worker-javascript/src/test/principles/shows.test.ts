@@ -576,6 +576,14 @@ describe("shows", () => {
         ).toBe("|5, , y");
     });
 
+    it("keeps a no-break space when comparing, unlike other whitespace", () => {
+        const none = new Map<string, string>();
+        expect(showsMatch("a\u00a0b", "a\u00a0b", none)).toBe(true);
+        expect(showsMatch("a\u00a0b", "a b", none)).toBe(false);
+        expect(showsMatch("a\u00a0b", "ab", none)).toBe(false);
+        expect(showsMatch("a b", "ab", none)).toBe(true);
+    });
+
     it("compares without whitespace, with commas, and every box as ⟦⟧", () => {
         expect(canonicalShows("1, 2,  3 [0] ＿ ⟦e0104⟧")).toBe(
             canonicalShows("1,2,3[0]＿⟦⟧"),

@@ -1,6 +1,7 @@
 # `<ndash>`
 
-What a `<ndash>` does: it draws an en dash, `–`. This is a tag spec ([README](README.md)): each statement has an id from what it says, `ndash.character`,
+What a `<ndash>` does: it draws an en dash, `–`. This is a tag spec ([README](README.md)): each
+statement has an id from what it says, `ndash.character`,
 and under it the cases that check it, run on the JavaScript core and the cells core.
 
 ## Character
