@@ -16,7 +16,8 @@
  *
  * A point, a vector, a line, a line segment, a ray, a circle, a polygon
  * (with a triangle, a rectangle and a regular polygon, each its own kind),
- * a polyline and a legend have descriptions so far, and so has a graph
+ * a polyline, a curve (a function's) and a legend have descriptions so
+ * far, and so has a graph
  * itself (`describeGraph`, with its `description`, which `runCase` reads
  * with `./descriptions.ts`, and its `shortDescription` and `decorative`),
  * drawn outside a graph; a graph drawn in a graph
@@ -195,6 +196,30 @@ export type PolylineDescription = LineLikeCommon & {
     verticesMovable: boolean[];
 };
 
+/** Where a curve is drawn: the `y` it passes through at `x`, `null` where
+ * it isn't drawn; `undefined` where what a core sends can't tell. */
+export type CurveHeights = (x: number) => number | null | undefined;
+
+/** A curve's description: a function's, drawn over its domain. */
+export type CurveDescription = {
+    kind: "curve";
+    /** Its label as typeset, math in `\(…\)`; `""` when it has none. */
+    label: string;
+    labelHasLatex: boolean;
+    labelPosition: string;
+    style: LineLikeStyle;
+    /** The `x` range a function's curve is drawn over, its domain within
+     * the graph: `null` for an end at or past the graph's edge, so a
+     * curve over the whole line is `[null, null]` whatever the graph's
+     * bounds; `null` when it is drawn over no `x` range within the graph
+     * (its domain is past the graph's edge, or empty); `undefined` when
+     * what a core sends doesn't give it. */
+    extent: [number | null, number | null] | null | undefined;
+    /** The heights it is drawn at, which a check of `passesThrough`, a
+     * list of points `[x, y]` (`y` `null` where it isn't drawn), reads. */
+    passesThrough: CurveHeights;
+};
+
 /** What is placed in a graph at an anchor: a text, a math, a number, a
  * label, an input, a button or an image. */
 export type AnchoredDescription = {
@@ -310,6 +335,7 @@ export type GraphicalDescription =
     | CircleDescription
     | PolygonDescription
     | PolylineDescription
+    | CurveDescription
     | GraphDescription
     | LegendDescription
     | AnchoredDescription
@@ -410,6 +436,17 @@ export const POLYLINE_FIELDS = new Set([
     "vertices",
     "verticesMovable",
 ]);
+/** The fields a `renders` check may name for a curve. Whether a reader can
+ * drag a function's curve is stated nowhere, so it has no `movable`. */
+export const CURVE_FIELDS = new Set([
+    "kind",
+    "label",
+    "labelHasLatex",
+    "labelPosition",
+    "style",
+    "extent",
+    "passesThrough",
+]);
 /** The fields of a line's, a line segment's, a ray's and a polyline's
  * style; and of a circle's and a polygon's, which have a fill. */
 export const LINE_LIKE_STYLE_FIELDS = new Set(LINE_STYLE_FIELDS);
@@ -499,6 +536,7 @@ export const RENDERS_FIELDS = new Set([
     ...CIRCLE_FIELDS,
     ...POLYGON_FIELDS,
     ...POLYLINE_FIELDS,
+    ...CURVE_FIELDS,
     ...GRAPH_FIELDS,
     ...LEGEND_FIELDS,
 ]);
@@ -847,6 +885,175 @@ export function describePolyline(
     };
 }
 
+/** The bounds of the graph a curve is drawn in, its `xMin` and `xMax`, as
+ * the graph's element is sent (the cells core's) or the curve's own
+ * `graphXmin` and `graphXmax` (the JavaScript core's). */
+export type GraphXBounds = { xMin?: unknown; xMax?: unknown };
+
+/** An end of a curve's `x` range: `null` at or past the graph's bound on
+ * that side (`side` -1 the left, 1 the right), where it runs off the graph;
+ * `undefined` when not a number. */
+function curveEnd(
+    end: unknown,
+    bound: unknown,
+    side: -1 | 1,
+): number | null | undefined {
+    if (typeof end !== "number" || Number.isNaN(end)) return undefined;
+    if (!Number.isFinite(end)) return null;
+    if (typeof bound === "number" && Number.isFinite(bound)) {
+        if (side * (end - bound) >= -1e-9 * Math.max(1, Math.abs(bound))) {
+            return null;
+        }
+    }
+    return end;
+}
+
+/** Whether a curve drawn from `lo` to `hi` is drawn over no `x` range
+ * within a graph from `xMin` to `xMax`: `lo` at or past `hi`, or the whole
+ * range at or past one edge. Its domain within the graph is then empty
+ * (an empty domain, or one past an edge of the graph), which the
+ * JavaScript core sends as `parMin` past `parMax`, and the cells core as
+ * samples from its first `x` back to its last. */
+function drawnNowhere(
+    lo: unknown,
+    hi: unknown,
+    xMin: unknown,
+    xMax: unknown,
+): boolean {
+    if (typeof lo !== "number" || typeof hi !== "number") return false;
+    if (lo >= hi) return true;
+    if (typeof xMax === "number" && lo >= xMax) return true;
+    if (typeof xMin === "number" && hi <= xMin) return true;
+    return false;
+}
+
+/** The heights of a function's curve as the JavaScript core sends it
+ * (`curveType` `function`, one formula in `fDefinitions`): its formula
+ * evaluated at `x`, over `parMin` to `parMax`, its domain. `undefined` for a
+ * curve drawn any other way. */
+function heightsFromFormula(props: Record<string, any>): CurveHeights {
+    const definition = Array.isArray(props.fDefinitions)
+        ? props.fDefinitions[0]
+        : undefined;
+    if (
+        props.curveType !== "function" ||
+        props.fDefinitions?.length !== 1 ||
+        definition?.functionType !== "formula" ||
+        props.flipFunction === true
+    ) {
+        return () => undefined;
+    }
+    const variable = definition.variables?.[0] ?? "x";
+    let expression: any;
+    try {
+        expression = me.fromAst(definition.formula);
+    } catch {
+        return () => undefined;
+    }
+    const min = typeof props.parMin === "number" ? props.parMin : -Infinity;
+    const max = typeof props.parMax === "number" ? props.parMax : Infinity;
+    return (x: number) => {
+        if (x < min || x > max) return null;
+        let y: unknown;
+        try {
+            y = expression
+                .substitute({ [variable]: me.fromAst(x) })
+                .evaluate_to_constant();
+        } catch {
+            return null;
+        }
+        return typeof y === "number" && Number.isFinite(y) ? y : null;
+    };
+}
+
+/** The heights of a curve sent as points along it (the cells core's
+ * `numericalVertices`, a function sampled over its domain): read between
+ * two points on a line through them; `null` before the first point and
+ * after the last, and next to one that isn't a number. */
+function heightsFromSamples(samples: (number | null)[][]): CurveHeights {
+    const points = samples.filter(
+        (p) => p.length >= 2 && typeof p[0] === "number",
+    ) as [number, number | null][];
+    return (x: number) => {
+        for (let i = 0; i < points.length; i++) {
+            const [x0, y0] = points[i];
+            if (x0 === x) return y0;
+            const next = points[i + 1];
+            if (!next) break;
+            const [x1, y1] = next;
+            if ((x0 < x && x < x1) || (x1 < x && x < x0)) {
+                if (y0 === null || y1 === null) return null;
+                return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+            }
+        }
+        return null;
+    };
+}
+
+/** What a curve's element draws: a function's curve, as each core sends
+ * it. The JavaScript core sends a `curve` with the function's formula
+ * (`fDefinitions`) and the `x` range it is drawn over (`parMin`,
+ * `parMax`, past the graph's bounds `graphXmin`, `graphXmax` where it has
+ * no domain); the cells core sends a `polyline` of 200 points along it
+ * (#3292), over its domain within the graph's bounds, `graph`. Its label
+ * and its style are read as a line's. */
+export function describeCurve(
+    props: Record<string, any>,
+    graph: GraphXBounds = {},
+): CurveDescription {
+    const { label, labelHasLatex } = labelOf(props);
+    let extent: [number | null, number | null] | null | undefined;
+    let passesThrough: CurveHeights;
+    if (Array.isArray(props.numericalVertices)) {
+        const samples = pointList(props.numericalVertices).filter(
+            (p) => typeof p[0] === "number",
+        );
+        const xs = samples.map((p) => p[0] as number);
+        const left = curveEnd(
+            xs.length ? Math.min(...xs) : undefined,
+            graph.xMin,
+            -1,
+        );
+        const right = curveEnd(
+            xs.length ? Math.max(...xs) : undefined,
+            graph.xMax,
+            1,
+        );
+        extent =
+            left === undefined || right === undefined
+                ? undefined
+                : drawnNowhere(xs[0], xs[xs.length - 1], graph.xMin, graph.xMax)
+                  ? null
+                  : [left, right];
+        passesThrough = heightsFromSamples(samples);
+    } else {
+        const xMin = props.graphXmin ?? graph.xMin;
+        const xMax = props.graphXmax ?? graph.xMax;
+        const left = curveEnd(props.parMin, xMin, -1);
+        const right = curveEnd(props.parMax, xMax, 1);
+        extent =
+            props.curveType !== "function" ||
+            left === undefined ||
+            right === undefined
+                ? undefined
+                : drawnNowhere(props.parMin, props.parMax, xMin, xMax)
+                  ? null
+                  : [left, right];
+        passesThrough = heightsFromFormula(props);
+    }
+    return {
+        kind: "curve",
+        label,
+        labelHasLatex,
+        labelPosition: String(
+            props.labelPosition ?? "upperright",
+        ).toLowerCase(),
+        style: lineLikeStyle(props, label, {}),
+        extent,
+        passesThrough,
+    };
+}
+
 /** A boolean as sent, `undefined` when a core doesn't send one. */
 function booleanSent(sent: unknown): boolean | undefined {
     return typeof sent === "boolean" ? sent : undefined;
@@ -1028,6 +1235,8 @@ export function describe(
     /** What `element` shows, as `shows` writes it (`./shows.ts`), for one
      * placed at an anchor. */
     textOf: () => string = () => "",
+    /** The graph it is drawn in, whose bounds a curve's `extent` reads. */
+    graph?: HeadlessFlatDastElement,
 ): GraphicalDescription {
     const kind = kindOf(element);
     if (kind === "point") return describePoint(propsOf(element));
@@ -1039,6 +1248,9 @@ export function describe(
     if (POLYGON_KINDS.has(kind)) return describePolygon(kind, propsOf(element));
     if (kind === "polyline") return describePolyline(propsOf(element));
     if (kind === "legend") return describeLegend(propsOf(element));
+    if (kind === "curve") {
+        return describeCurve(propsOf(element), graph ? propsOf(graph) : {});
+    }
     const anchored = describeAnchored(kind, propsOf(element), textOf);
     if (anchored) return anchored;
     return { kind };
@@ -1120,30 +1332,82 @@ export function drawnInGraph(
     return drawn;
 }
 
-/** The element drawn in a graph for the component `componentIdx`, found
- * from the root through what is drawn; `null` if none is. */
-export function elementInGraph(
+/** The element drawn in a graph for the component `componentIdx`, with
+ * the graph it is drawn in, found from the root through what is drawn;
+ * `null` if none is. */
+export function placeInGraph(
     flatDast: HeadlessFlatDast,
     componentIdx: number,
-): HeadlessFlatDastElement | null {
-    function search(
-        children: HeadlessFlatDastContent[],
-    ): HeadlessFlatDastElement | null {
+): { element: HeadlessFlatDastElement; graph: HeadlessFlatDastElement } | null {
+    return findInGraphs(flatDast, (el) => el.data?.id === componentIdx);
+}
+
+/** The first element drawn in a graph that `test` accepts, with its graph. */
+function findInGraphs(
+    flatDast: HeadlessFlatDast,
+    test: (element: HeadlessFlatDastElement) => boolean,
+): { element: HeadlessFlatDastElement; graph: HeadlessFlatDastElement } | null {
+    const all = allInGraphs(flatDast, test, true);
+    return all[0] ?? null;
+}
+
+/** Every element drawn in a graph that `test` accepts, with its graph, in
+ * document order (the first alone, with `first`). */
+function allInGraphs(
+    flatDast: HeadlessFlatDast,
+    test: (element: HeadlessFlatDastElement) => boolean,
+    first = false,
+): { element: HeadlessFlatDastElement; graph: HeadlessFlatDastElement }[] {
+    const found: {
+        element: HeadlessFlatDastElement;
+        graph: HeadlessFlatDastElement;
+    }[] = [];
+    function search(children: HeadlessFlatDastContent[]): boolean {
         for (const child of children) {
             if (typeof child === "string") continue;
             const element = flatDast.elements[child.id] as Element | undefined;
             if (!element || propsOf(element).hidden === true) continue;
             if (element.type === "element" && element.name === "graph") {
                 for (const el of drawnInGraph(flatDast, element)) {
-                    if (el.data?.id === componentIdx) return el;
+                    if (test(el)) {
+                        found.push({ element: el, graph: element });
+                        if (first) return true;
+                    }
                 }
             }
-            const inside = search(element.children ?? []);
-            if (inside) return inside;
+            if (search(element.children ?? [])) return true;
         }
-        return null;
+        return false;
     }
-    return search(flatDast.children);
+    search(flatDast.children);
+    return found;
+}
+
+/** The element drawn in a graph for the component `componentIdx`, found
+ * from the root through what is drawn; `null` if none is. */
+export function elementInGraph(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+): HeadlessFlatDastElement | null {
+    return placeInGraph(flatDast, componentIdx)?.element ?? null;
+}
+
+/** The elements drawn in a graph that the JavaScript core adapted from the
+ * component `componentIdx`, with their graphs, in document order: it draws
+ * a `<function>` in a graph through a `curve` of its own, whose id isn't
+ * the function's, and its flat DAST records the function's id as the
+ * curve's `adapted_from`. A component drawn as itself, as the cells core
+ * draws a function, is found by `placeInGraph` instead. */
+export function adaptedInGraphs(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+): { element: HeadlessFlatDastElement; graph: HeadlessFlatDastElement }[] {
+    return allInGraphs(
+        flatDast,
+        (el) =>
+            (el.data as { adapted_from?: number } | undefined)?.adapted_from ===
+            componentIdx,
+    );
 }
 
 /** The kinds that have a description, with the fields of their style. */
@@ -1154,6 +1418,7 @@ const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
     lineSegment: { style: LINE_LIKE_STYLE_FIELDS },
     ray: { style: LINE_LIKE_STYLE_FIELDS },
     polyline: { style: LINE_LIKE_STYLE_FIELDS },
+    curve: { style: LINE_LIKE_STYLE_FIELDS },
     circle: { style: FILLED_STYLE_FIELDS },
     polygon: { style: FILLED_STYLE_FIELDS },
     triangle: { style: FILLED_STYLE_FIELDS },
@@ -1237,6 +1502,47 @@ function entriesDifferences(want: unknown, got: LegendEntry[]): string[] {
         }
     }
     return differences;
+}
+
+/** How a curve's heights differ from `want`, a list of points `[x, y]`:
+ * at each `x`, the height it is drawn at, to within 1e-2 (1e-2 of its
+ * size, for a height larger than 1: the cells core sends points along the
+ * curve, read between them on a line), or not drawn there, for `y`
+ * `null`. */
+function passesThroughDifferences(
+    want: unknown,
+    heights: CurveHeights,
+): string[] {
+    if (!Array.isArray(want)) return ["passesThrough is not a list"];
+    const differences: string[] = [];
+    for (const point of want) {
+        if (!Array.isArray(point) || typeof point[0] !== "number") continue;
+        const [x, y] = point as [number, number | null];
+        const got = heights(x);
+        if (got === undefined) {
+            differences.push(
+                `passesThrough: its height at x = ${x} can't be read from what is sent`,
+            );
+        } else if (y === null || got === null) {
+            if (y !== got) {
+                differences.push(
+                    got === null
+                        ? `passesThrough: it isn't drawn at x = ${x}, expected ${y}`
+                        : `passesThrough: it is drawn at (${x}, ${round(got)}), expected none at x = ${x}`,
+                );
+            }
+        } else if (Math.abs(got - y) > 1e-2 * Math.max(1, Math.abs(y))) {
+            differences.push(
+                `passesThrough: it is drawn at (${x}, ${round(got)}), expected (${x}, ${y})`,
+            );
+        }
+    }
+    return differences;
+}
+
+/** A height in a message, to six significant digits. */
+function round(n: number): number {
+    return Number(n.toPrecision(6));
 }
 
 /** A kind with its article: `a circle`, `an angle`. */
@@ -1350,6 +1656,15 @@ export function rendersDifferences(
                 ...checkWorkDifferences(
                     value,
                     gotFields.checkWork as CheckWork | null,
+                ),
+            );
+            continue;
+        }
+        if (field === "passesThrough" && got.kind === "curve") {
+            differences.push(
+                ...passesThroughDifferences(
+                    value,
+                    (got as CurveDescription).passesThrough,
                 ),
             );
             continue;

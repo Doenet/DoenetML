@@ -3840,16 +3840,6 @@ steps:
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 0.5" } }
   - { do: drag, name: A, to: [6.9, 9], expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<list>$A $B</list>"'
-            - 'after step 2 (submit): shows'
-            - 'after step 4 (submit): shows'
-            - 'after step 6 (submit): shows'
 ```
 
 ```yaml case
@@ -4934,14 +4924,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { shows: "[1] [] [answer] [answer] [answer] 1 1 1 | 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "an index written as a reference plus a literal (`$j - 1`) into a collect is refused (cells-dynamic-index)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -4962,15 +4944,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { shows: "[1] [] [answer] [answer] [answer] 0 0 0 | 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "an index written as a reference plus a literal (`$j - 1`) into a collect is refused (cells-dynamic-index)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a3\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -5031,10 +5004,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming an input in a case is refused"
+        reason: "an input in a case that considerAsResponses names is recorded as a value, which currentResponses does not reach by its name"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"m1\"/><'
             - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
             - "after step 1 (setBoolean): shows"
             - "after step 2 (typeMath): shows"

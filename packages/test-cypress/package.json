@@ -30,7 +30,7 @@
         "test:group5": "cypress run -b 'chrome' --config video=false --headless --expose grepTags='@group5',grepFilterSpecs=true,grepOmitFiltered=true",
         "test:mistagged": "cypress run -b 'chrome' --config video=false --headless --expose grepTags='-@group1+-@group2+-@group3+-@group4+-@group5',grepFilterSpecs=true,grepOmitFiltered=true",
         "test:prefigure-live-accessibility": "cypress open --env RUN_LIVE_PREFIGURE_ACCESSIBILITY=1 --config specPattern=cypress/e2e/prefigure/prefigureLiveAccessibility.cy.js",
-        "parity:test": "node --test parity/compare.test.mjs"
+        "parity:test": "node --test parity/compare.test.mjs parity/extract.test.mjs"
     },
     "wireit": {
         "build": {
@@ -71,6 +71,7 @@
         "vite": "^*"
     },
     "devDependencies": {
-        "cypress-vite": "^1.6.0"
+        "cypress-vite": "^1.6.0",
+        "jsdom": "^30.1.2"
     }
 }

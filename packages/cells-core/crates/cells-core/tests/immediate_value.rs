@@ -114,6 +114,34 @@ fn an_edit_saved_unentered_is_entered_on_reload() {
     assert_eq!(shown(&fresh, "m"), "2 y");
 }
 
+/// An edit typed over an entered value, saved and not entered, is entered
+/// on a reload too (SAVING-2.4, CORE-REQUESTS row 43): the edit's base is
+/// saved by what it is, the value entered, not by a handle a reload makes
+/// anew.
+#[test]
+fn an_edit_typed_over_an_entered_value_is_entered_on_reload() {
+    let src = r#"<textInput name="ti"/><answer name="a"><mathInput name="mi"/><award><when>$mi=1</when></award></answer>
+                 <p name="t">$ti</p><p name="m">$mi</p>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "mi", "2x^2/3");
+    enter(&mut doc, "mi");
+    type_math(&mut doc, "mi", "2x^2/3*5");
+    type_text(&mut doc, "ti", "a");
+    enter(&mut doc, "ti");
+    type_text(&mut doc, "ti", "b");
+    let before = shown(&doc, "m");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    // Another session interns expressions in another order: the handles
+    // the saved base held name others here.
+    for k in 0..5 {
+        fresh.parse_math(&format!("q{k}+r")).unwrap();
+    }
+    fresh.restore_state(&saved).unwrap();
+    assert_ne!(shown(&fresh, "m"), before);
+    assert_eq!(text(&fresh, "ti", "value"), "b");
+}
+
 /// An input whose value does not run backward (a text of several pieces,
 /// INTERACTION-2.2): entering is refused, and the input shows its value
 /// again, not the edit.
