@@ -108,12 +108,6 @@ expect: { shows: "( 1, 2 ) ( 2, 4 )|( 1, 2 ) + 1" }
 name: a number reference in a math is one operand, not added up
 doenetML: <number name="n">3</number><p><math>$n+1</math></p>
 expect: { shows: "3 3 + 1" }
-expectedFailures:
-    cells:
-        ref: "#3471"
-        reason: "a math of numbers is added up, as a number would be"
-        fails:
-            - "after the load: shows"
 ```
 
 ### VALUES-1.5: what is written inside a value component is part of its value
@@ -166,11 +160,6 @@ expectedFailures:
         reason: "the collect walks into the <math> and finds 3 4 7"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3471"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -181,11 +170,6 @@ expectedFailures:
     js:
         ref: "#3219"
         reason: "the collect also finds a math inside the <number>, 6 + 1"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3471"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
 ```
@@ -212,23 +196,12 @@ expectedFailures:
         reason: "the collect finds the number 3 inside the <math>"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3471"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a name inside a value component still works
 doenetML: <math><number name="k">3</number>+1</math><p>$k</p>
 expect: { shows: 3 + 1 3 }
-expectedFailures:
-    cells:
-        ref: "#3471"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1925,7 +1898,6 @@ expectedFailures:
         reason: "$n + 0 is read as true, with no warning; a6 shows credit before a submission (#3009) and reads $b = 1 as true (#3539)"
         fails:
             - 'no warning at "$n'
-            - 'no warning at "$b'
             - "after step 9 (submit): shows"
             - "after step 17 (submit): shows"
 ```

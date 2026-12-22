@@ -11,12 +11,12 @@ a derivative keeps its function's domain: cells 18 · essential 0 · constant 18
 the curve is cut to the domain: cells 431 · essential 4 · constant 23 · instrs 4 · components 4
 a point constrained to it is held in a closed domain: cells 233 · essential 5 · constant 24 · instrs 4 · components 4
 a point constrained to it stays a step inside an open domain: cells 232 · essential 5 · constant 23 · instrs 4 · components 4
-its extrema, searched as the current core searches them (ADR 0061): cells 35 · essential 0 · constant 35 · instrs 0 · components 11
+its extrema, searched as the current core searches them (ADR 0061): cells 36 · essential 0 · constant 36 · instrs 0 · components 11
 extrema that follow an input, on a domain: cells 7 · essential 1 · constant 6 · instrs 0 · components 3
 an evaluation is symbolic: its input substituted, then simplified (ADR 0081): cells 19 · essential 0 · constant 19 · instrs 0 · components 5
 a symbolic evaluation: the blank outside the domain, a symbol substituted: cells 20 · essential 0 · constant 20 · instrs 0 · components 5
 symbolic false: numeric, a symbol no number; forced either way: cells 20 · essential 0 · constant 20 · instrs 0 · components 7
-a variable a reference names: cells 14 · essential 0 · constant 14 · instrs 0 · components 4
+a variable a reference names: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
 a variable that is no name is warned about and the default used: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
 a function of a function: in its variable, on its domain: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
 an interpolated function evaluates numerically, through its pieces: cells 59 · essential 0 · constant 59 · instrs 0 · components 4

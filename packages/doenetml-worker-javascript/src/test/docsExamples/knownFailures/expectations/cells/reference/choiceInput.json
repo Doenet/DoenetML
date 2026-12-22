@@ -1,14 +1,4 @@
 {
-    "reference/choiceInput.mdx#463bb80c2a": {
-        "ref": "#2995",
-        "reason": "bindValueTo is an unsupported attribute: the choice input is bound to nothing",
-        "fails": [
-            "after the load: bound shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"bound\\\" bindValueTo=\\\"$m\\\">",
-            "after step 1 (choose): $m is",
-            "after step 1 (choose): unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"bound\\\" bindValueTo=\\\"$m\\\">"
-        ]
-    },
     "reference/choiceInput.mdx#7e027f2b58": {
         "ref": "#3691",
         "reason": "selectedValues shows only the first chosen, and a blank with none",

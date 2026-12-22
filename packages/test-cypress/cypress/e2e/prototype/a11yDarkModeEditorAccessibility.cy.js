@@ -2,7 +2,7 @@
  * `accessibility/darkModeEditorAccessibility.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  */
-import { knownFailure } from "./prototype";
+import { tolerateUncaught } from "./prototype";
 import { expectNoColorContrastViolations } from "../../support/colorContrast";
 
 /**
@@ -52,20 +52,14 @@ describe(
             cy.wait(200);
         }
 
-        knownFailure(
-            "#2919",
-            "the editor's first load throws an uncaught MathJax 'Typesetting failed'",
-            "dark mode: CodeMirror editor area (editable)",
-            () => {
-                loadEditorInDarkMode(
-                    `<p name="p">Hello <em>world</em>.</p>`,
-                    "#p",
-                );
-                // The editor content area (.cm-editor) must be visible.
-                cy.get(".cm-editor").should("exist");
-                expectNoColorContrastViolations(".editor-panel");
-            },
-        );
+        it("dark mode: CodeMirror editor area (editable)", () => {
+            // Some runs, not all, as the editor first loads (#2919).
+            tolerateUncaught("#2919", /Typesetting failed/);
+            loadEditorInDarkMode(`<p name="p">Hello <em>world</em>.</p>`, "#p");
+            // The editor content area (.cm-editor) must be visible.
+            cy.get(".cm-editor").should("exist");
+            expectNoColorContrastViolations(".editor-panel");
+        });
 
         it("dark mode: CodeMirror editor area (read-only)", () => {
             // Switch to read-only mode by toggling the control.

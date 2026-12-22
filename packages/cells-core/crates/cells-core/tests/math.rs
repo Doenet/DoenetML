@@ -11,10 +11,18 @@ use cells_core::testing::test_utils::load;
 use common::{req, set_unchecked};
 
 /// Whether the program runs the engine, other than for a lowered math's
-/// expression, which it makes only while the value is missing (ADR 0046).
+/// expression, made only while the value is missing (ADR 0046), and the
+/// text as written it shows (`written`, #3471): its display alone.
 fn has_symbolic(doc: &Document) -> bool {
+    let written: Vec<_> = cells_core::CompIdx::below(doc.n_components())
+        .filter_map(|c| {
+            let pi = doc.component_type(c).prop_index("written")?;
+            doc.comp_cells(c).get(pi).copied()
+        })
+        .collect();
     doc.program.instrs.iter().any(|i| {
         matches!(i.op, Op::Sym(..))
+            && !written.contains(&i.out)
             && !matches!(
                 doc.program.sym_kind(&i.op),
                 Some(cells_core::program::SymKind::InstantiateBlank { .. })
@@ -29,17 +37,17 @@ fn numeric_math_lowers_to_operators_and_inverts_through_them() {
     assert_eq!(doc.value("m", "value"), Some(8.0));
     assert!(!has_symbolic(&doc), "a numeric math is plain operators");
     // Mul then Add: two instructions, reading the literals' constants;
-    // and the expression shown while the value is missing (ADR 0046).
-    assert_eq!(doc.program.len(), 3);
+    // the expression shown while the value is missing (ADR 0046); and the
+    // text as written, the number in it, it shows (#3471).
+    assert_eq!(doc.program.len(), 4);
     assert_eq!(
         doc.n_const, 8,
         "the document's two credit cells, 3 and 2, the anchor a math has outside a graph, \
          and the document's check work's `justSubmitted`, 0 and infinity (ADR 0097)"
     );
-    let expr = doc.cell("m", "expr").unwrap();
-    assert!(
-        doc.cells[expr.index()].is_nan(),
-        "no expression while the value is there"
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("m").unwrap()),
+        "3 * 2 + 2"
     );
     // Dragging the math's value inverts through the lowered chain.
     set_unchecked(&mut doc, "m", "value", 14.0);

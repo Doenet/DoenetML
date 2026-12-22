@@ -1,8 +1,4 @@
 {
-    "reference/choiceInput.mdx#463bb80c2a": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'bindValueTo' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/choiceInput.mdx#ba2d7289b9": {
         "ref": "#2995",
         "reason": "cells-unknown-prop: component 'question1' has no prop 'choiceMaths'"
