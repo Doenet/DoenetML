@@ -3,14 +3,15 @@ import type {
     HeadlessCoreFactory,
     Position,
 } from "@doenet/utils";
-import { defaultCoreFactory } from "./defaultCore";
+import { coreFactoryOrDefault } from "./defaultCore";
 
 export type CheckOptions = {
     /** The variant to check, numbered from 1. Defaults to 1. */
     variantIndex?: number;
     /** Viewer flags to run the document with. */
     flags?: Record<string, unknown>;
-    /** The core to run. Defaults to the JavaScript core. */
+    /** The core to run. Defaults to the cells core; pass
+     * `javascriptCoreFactory` for the JavaScript core. */
     coreFactory?: HeadlessCoreFactory;
 };
 
@@ -44,13 +45,10 @@ export type CheckResult = {
  */
 export async function check(
     doenetML: string,
-    {
-        variantIndex = 1,
-        flags,
-        coreFactory = defaultCoreFactory,
-    }: CheckOptions = {},
+    { variantIndex = 1, flags, coreFactory }: CheckOptions = {},
 ): Promise<CheckResult> {
-    const core = await coreFactory.create({ doenetML, variantIndex, flags });
+    const factory = await coreFactoryOrDefault(coreFactory);
+    const core = await factory.create({ doenetML, variantIndex, flags });
     try {
         const answers: CheckedAnswer[] = (await core.getAnswers()).map(
             (answer) => ({

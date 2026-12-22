@@ -3,17 +3,18 @@ import type { HeadlessCoreFactory } from "@doenet/utils";
 import {
     check,
     createHeadlessCore,
-    defaultCoreFactory,
     gradeState,
     HeadlessError,
+    javascriptCoreFactory,
+    loadDefaultCoreFactory,
 } from "../src";
 import { stateAfter } from "./helpers";
 
-function countingFactory(
-    dataFormatVersion = defaultCoreFactory.dataFormatVersion,
-) {
+async function countingFactory(dataFormatVersion?: string) {
+    const defaultCoreFactory = await loadDefaultCoreFactory();
     const factory = {
-        dataFormatVersion,
+        dataFormatVersion:
+            dataFormatVersion ?? defaultCoreFactory.dataFormatVersion,
         created: 0,
         create(options: Parameters<HeadlessCoreFactory["create"]>[0]) {
             factory.created++;
@@ -23,10 +24,32 @@ function countingFactory(
     return factory;
 }
 
+describe("the default core", () => {
+    it("is the cells core, made once per process", async () => {
+        const factory = await loadDefaultCoreFactory();
+        expect(factory.dataFormatVersion).toMatch(/^cells-/);
+        expect(await loadDefaultCoreFactory()).toBe(factory);
+        const result = await check(
+            `<p name="p">Two is <number>1+1</number>.</p>`,
+        );
+        expect(result.diagnostics.filter((d) => d.type === "error")).toEqual(
+            [],
+        );
+    });
+
+    it("leaves the JavaScript core one option away", async () => {
+        expect(javascriptCoreFactory.dataFormatVersion).not.toMatch(/^cells-/);
+        const result = await check(`<answer name="ans">x</answer>`, {
+            coreFactory: javascriptCoreFactory,
+        });
+        expect(result.answers.map((a) => a.stableKey)).toEqual(["ans"]);
+    });
+});
+
 describe("the coreFactory option", () => {
     it("is the core createHeadlessCore, gradeState and check run", async () => {
         const doenetML = `<answer name="ans">x</answer>`;
-        const coreFactory = countingFactory();
+        const coreFactory = await countingFactory();
 
         const core = await createHeadlessCore({ doenetML, coreFactory });
         await core.terminate();
@@ -43,7 +66,7 @@ describe("the coreFactory option", () => {
     it("gives gradeState the data_format_version it checks a state against", async () => {
         const doenetML = `<answer name="ans">x</answer>`;
         const state = await stateAfter(doenetML, async () => {});
-        const coreFactory = countingFactory("not-a-version");
+        const coreFactory = await countingFactory("not-a-version");
 
         const error = await gradeState(doenetML, 1, state, {
             coreFactory,

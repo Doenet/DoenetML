@@ -659,7 +659,30 @@ impl<'a> Planning<'a> {
             && base.prop.is_none()
             && base.entries.is_empty()
         {
-            let (bt, x) = self.rd.one_per_iteration(rt, re)?;
+            let Some((bt, x)) = self.rd.one_per_iteration(rt, re) else {
+                // Iterations of several components: the item is a record,
+                // read only by the names after it (CHOICES-1.5).
+                if !self.rd.item_is_record(sub) {
+                    return None;
+                }
+                crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+                let mut counted = base.clone();
+                counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
+                let count = Source::reference(self.ar.push_ref(counted));
+                let hide = self.repeat_hide(t, e);
+                self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+                    count,
+                    numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                    hide,
+                }
+                .into_vec();
+                // The item row itself holds nothing.
+                if let Some(it) = item {
+                    self.tables[sub.index()].plans[0].props =
+                        vec![Source::absent(); it.prop_defs().len()];
+                }
+                return Some(());
+            };
             let it = item?;
             if self.rd.referent_row(bt, x).component_type != it {
                 return None;

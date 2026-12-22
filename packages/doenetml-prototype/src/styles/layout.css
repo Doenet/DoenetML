@@ -20,14 +20,12 @@
 }
 
 /* The one part of Tailwind's preflight the document keeps (the rest is the
-   editor's): a border width or color utility draws a solid border, as the
-   prototype's renderers expect.
-   Form controls, which the browser draws with borders of their own, keep
-   them, as in `DoenetViewer`. */
-.doenet-viewer
-    :where(*:not(input, textarea, select, button, fieldset, hr, iframe)),
-:where(.doenet-viewer *)::before,
-:where(.doenet-viewer *)::after {
+   editor's): an element a border utility names (`border-2`,
+   `border-gray-300`) draws a solid border of that width and no other, as
+   the prototype's renderers expect. Every other element keeps the
+   browser's own borders, as in `DoenetViewer`. `:where` adds no weight,
+   so the utilities' widths win. */
+:where(.doenet-viewer [class*="border"]) {
     border-width: 0;
     border-style: solid;
     border-color: currentColor;
