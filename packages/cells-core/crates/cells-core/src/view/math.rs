@@ -11,7 +11,7 @@ use crate::program::ValueType;
 use super::elements::{Contract, Props, atom_prop_name};
 use super::graph::{insert_text_style, math_number};
 use super::read::{BLANK, Reader, children_of_type, prop_cell};
-use super::values::{format_number_decimals, group_digits, number_latex};
+use super::values::{embedded_input, format_number_decimals, group_digits, number_latex};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
@@ -219,16 +219,29 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ),
         // `<m>` and `<md>` are drawn from the `latex` prop alone: text as
         // written, and a component referred to as its value.
+        // An input written in it is drawn over a slot of its expression,
+        // as the current viewer draws one (`span.doenet-math-root`): the
+        // `latexTemplate` marks where, `embeddedInputs` names them, and
+        // they are its only children. `latex` is the expression with a
+        // blank in each empty one, for what draws no inputs.
         (
             "m",
-            bare_with(|r, c| {
-                let mut out = props([
-                    ("latex", r.children_latex(c, " ").into()),
-                    ("renderMode", "inline".into()),
-                ]);
-                insert_text_style(r, c, &mut out);
-                out
-            }),
+            Contract {
+                props: Some(|r, c| {
+                    let mut out = props([
+                        ("latex", r.children_latex(c, " ").into()),
+                        ("renderMode", "inline".into()),
+                    ]);
+                    if let Some((template, ids)) = r.children_template(c) {
+                        out.insert("latexTemplate".into(), template.into());
+                        out.insert("embeddedInputs".into(), ids.into());
+                    }
+                    insert_text_style(r, c, &mut out);
+                    out
+                }),
+                only_children: Some(embedded_input),
+                ..Contract::default()
+            },
         ),
         (
             "md",
