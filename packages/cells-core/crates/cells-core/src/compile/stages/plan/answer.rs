@@ -461,7 +461,7 @@ impl<'a> Planning<'a> {
         let records_values = !self.rd.value_responses_of(t, e).is_empty();
         self.plan_considered(t, e, &considered, &responses)?;
         if self.rd.color_inputs_separately(el)? {
-            self.plan_input_credits(t, &awards, &reads, &responses, credited)?;
+            self.plan_input_credits(t, e, &awards, &reads, &responses, credited)?;
         }
         let best = credited_awards(&mut wiring, &awards, credited);
         // The answer's own response is its first math or boolean one: a
@@ -784,6 +784,22 @@ impl<'a> Planning<'a> {
         // credit is a record of a submission.
         let raw = wiring.hidden(credit);
         let factor = self.credit_factor(el, wiring)?;
+        // `numAwardsCredited` given by a reference: its value now, and the
+        // count a submission takes, 1 before the first (#3760).
+        let (live_count, submitted_count) = match d.attr(el, "numAwardsCredited") {
+            Some(a) if self.rd.attr_text(a).is_none() => (
+                self.rd.plan_value(
+                    &mut self.ar,
+                    t,
+                    scope,
+                    "numAwardsCredited",
+                    d.attr_children(a),
+                    None,
+                )?,
+                Source::given(1.0),
+            ),
+            _ => (Source::absent(), Source::absent()),
+        };
         // Whether the last submission earned less than full credit, which
         // only `creditByAttempt` counts.
         let last_incorrect = if d.attr(el, "creditByAttempt").is_some() {
@@ -832,6 +848,8 @@ impl<'a> Planning<'a> {
             numIncorrectSubmissions: Source::given(0.0),
             creditFactorUsed: Source::own(factor),
             lastIncorrect: last_incorrect,
+            awardsCreditedLive: live_count,
+            awardsCreditedSubmitted: submitted_count,
             justSubmitted: Source::given(0.0),
             maxNumAttempts: max.unwrap_or(Source::constant(f64::INFINITY)),
             numAttemptsLeft: num_attempts_left,
@@ -2344,13 +2362,14 @@ impl<'a> Planning<'a> {
     fn plan_input_credits(
         &mut self,
         t: TemplateId,
+        answer_e: ElemId,
         awards: &[ElemId],
         reads: &[Vec<(u32, ElemId)>],
         responses: &[((u32, ElemId), ElemId)],
         credited: u8,
     ) -> Result<()> {
         let m = awards.len();
-        if 2 * m > MAX_VEC_IN {
+        if 2 * m + 1 > MAX_VEC_IN {
             return Err(Error::Unsupported(format!(
                 "<answer colorInputsSeparately> with more than {} <award>s",
                 MAX_VEC_IN / 2
@@ -2364,7 +2383,10 @@ impl<'a> Planning<'a> {
             }
             let planned = std::mem::take(&mut self.tables[t.index()].plans[r.index()].props);
             let mut w = ElemWiring::of(Role::Response.ty());
-            let mut every = Vec::with_capacity(2 * m);
+            let mut every = Vec::with_capacity(2 * m + 1);
+            if credited == 0 {
+                every.push(credited_count(&mut w, answer_e));
+            }
             for &a in awards {
                 every.push(award_earned(&mut w, a));
             }
@@ -2379,7 +2401,7 @@ impl<'a> Planning<'a> {
                             k: credited,
                             j: byte(j),
                         },
-                        n: byte(2 * m),
+                        n: byte(every.len()),
                     }),
                     every.clone(),
                 ));
@@ -3018,14 +3040,18 @@ fn award_awarded(
         answer,
         answer::Props::PORTS.responseHasBeenSubmitted,
     )));
-    if j >= m || 2 * m > MAX_VEC_IN {
+    let dynamic = usize::from(credited == 0);
+    if j >= m || 2 * m + dynamic > MAX_VEC_IN {
         let earned = wiring.hidden(Source::op(
             OpSpec::Lt,
             vec![Arg::Const(0.0), Arg::Own(at.creditAchieved)],
         ));
         return Source::computed(OpSpec::Mul, vec![earned, ever]);
     }
-    let mut inputs = Vec::with_capacity(2 * m);
+    let mut inputs = Vec::with_capacity(2 * m + dynamic);
+    if credited == 0 {
+        inputs.push(credited_count(wiring, answer));
+    }
     for (i, &a) in awards.iter().enumerate() {
         inputs.push(if i == j {
             at.creditAchieved
@@ -3043,10 +3069,10 @@ fn award_awarded(
     let used = wiring.hidden(Source::computed(
         OpSpec::Vec(VecOp::Reduce {
             op: crate::program::Reduction::AwardUsed {
-                k: credited.max(1),
+                k: credited,
                 j: byte(j),
             },
-            n: byte(2 * m),
+            n: byte(inputs.len()),
         }),
         inputs,
     ));
@@ -3056,18 +3082,34 @@ fn award_awarded(
 /// The credit of an answer's awards: the best one's, or with
 /// `numAwardsCredited` above 1 the sum of the best that many, 1 within
 /// round-off of it (`Reduction::TopSum`, ADR 0077).
+/// With `credited` 0 (`numAwardsCredited` given by a reference, #3760),
+/// the count the answer's last submission took is the first input.
 fn credited_awards(wiring: &mut ElemWiring, awards: &[ElemId], credited: u8) -> Port {
-    if credited <= 1 || awards.len() > usize::from(u8::MAX) {
+    if credited == 1 || awards.len() >= usize::from(u8::MAX) {
         return best_award(wiring, awards);
     }
-    let awarded: Vec<Port> = awards.iter().map(|&a| award_earned(wiring, a)).collect();
+    let mut awarded: Vec<Port> = Vec::with_capacity(awards.len() + 1);
+    if credited == 0 {
+        awarded.push(answer::Props::PORTS.awardsCreditedSubmitted);
+    }
+    awarded.extend(awards.iter().map(|&a| award_earned(wiring, a)));
     wiring.hidden(Source::computed(
         OpSpec::Vec(VecOp::Reduce {
             op: crate::program::Reduction::TopSum { k: credited },
-            n: byte(awards.len()),
+            n: byte(awarded.len()),
         }),
         awarded,
     ))
+}
+
+/// The count of awards answer `answer` credits, as an input of `wiring`:
+/// the one its last submission took (`numAwardsCredited` given by a
+/// reference, #3760).
+fn credited_count(wiring: &mut ElemWiring, answer: ElemId) -> Port {
+    wiring.hidden(Source::alias(Arg::Elem(
+        answer,
+        answer::Props::PORTS.awardsCreditedSubmitted,
+    )))
 }
 
 /// The best of an answer's awards: the largest `awarded` among them, as a
