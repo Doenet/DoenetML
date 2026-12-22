@@ -16,7 +16,7 @@ describe("Prototype value list rendering", { tags: ["@group4"] }, function () {
     knownFailure(
         "#2862",
 
-        "CORE-REQUESTS: a point has no prop `xs`",
+        "CORE-REQUESTS row 57: a point has no prop `xs`",
 
         "draws each value by the renderer of its type, and follows changes",
 
