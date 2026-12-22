@@ -21,10 +21,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                },
-                {
                     "diff": "dom:textInput",
                     "issue": 3348
                 },
@@ -49,10 +45,6 @@
                 {
                     "diff": "dom:boolean",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
                 },
                 {
                     "diff": "dom:p",
@@ -499,39 +491,11 @@
                     "note": "a text value inside math; choice, label, title and text given 3 cells; feedback children not case or else"
                 },
                 {
-                    "diff": "dom:alert",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:blockQuote",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:c",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:caption",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:cell",
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:choice",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:division",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:em",
                     "issue": 3960
                 },
                 {
@@ -543,31 +507,11 @@
                     "issue": 3350
                 },
                 {
-                    "diff": "dom:label",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:li",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:pre",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:span",
                     "issue": 3960
                 },
                 {
                     "diff": "dom:text",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:title",
                     "issue": 3960
                 },
                 {
@@ -580,16 +524,7 @@
             "origin": "cypress/tagSpecific/ref.cy.js:329",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 4019,
-                    "note": "ref hide unsupported"
-                },
-                {
                     "diff": "dom:aside",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:document",
                     "issue": 3960
                 },
                 {
@@ -599,10 +534,6 @@
                 {
                     "diff": "dom:p",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:ref",
-                    "issue": 3350
                 },
                 {
                     "diff": "dom:text",
@@ -718,10 +649,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                },
-                {
                     "diff": "dom:polygon",
                     "issue": 2921
                 },
@@ -754,14 +681,6 @@
                 {
                     "diff": "dom:_error",
                     "issue": 3998
-                },
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
                 },
                 {
                     "diff": "dom:paginator",
