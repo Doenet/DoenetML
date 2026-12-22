@@ -1,5 +1,6 @@
 import React from "react";
 import { MATH_INPUT_SLOT_PATTERN } from "@doenet/utils";
+import me from "math-expressions";
 
 /**
  * Inputs drawn over the slots of a typeset expression, as `DoenetViewer`
@@ -25,9 +26,165 @@ type SlotPosition = { left: number; baseline: number; revision: number };
 type MathSlotContextValue = {
     reportSize(id: number, box: SlotBox, revision: number): void;
     positions: ReadonlyMap<number, SlotPosition>;
+    /** An input in a slot began or stopped being edited. */
+    setSlotEditing(id: number, editing: boolean): void;
+    /** Each slot's input described by the expression it is a gap in. */
+    descriptions: ReadonlyMap<number, string>;
 };
 
 const MathSlotContext = React.createContext<MathSlotContextValue | null>(null);
+
+/**
+ * True while rendering inside a slot, so an input keeps its visible label
+ * out of the expression, as `DoenetViewer`'s does: the expression names the
+ * input instead (its slot's label).
+ */
+const InMathSlotContext = React.createContext(false);
+
+export function useInMathSlot() {
+    return React.useContext(InMathSlotContext);
+}
+
+/**
+ * How an input tells the expression around it that it is being edited, and
+ * that it has just changed size, as `DoenetViewer`'s `MathSlotEditing`.
+ * While an input is edited the expression is typeset in step with each
+ * keystroke rather than a beat behind. Outside a slot both are no-ops, so
+ * an input can call them unconditionally.
+ */
+export interface MathSlotEditing {
+    /** The reader began using this input, or has finished with it. */
+    setEditing(editing: boolean): void;
+    /** The input's content just changed, in the event that changed it: its
+     * new size is reported now, so the expression can be typeset around it
+     * in the same frame, not once the resize observer notices. */
+    resized(): void;
+}
+
+const notInASlot: MathSlotEditing = { setEditing() {}, resized() {} };
+
+const MathSlotEditingContext = React.createContext(notInASlot);
+
+export function useMathSlotEditing() {
+    return React.useContext(MathSlotEditingContext);
+}
+
+const SlotDescriptionContext = React.createContext<string | undefined>(
+    undefined,
+);
+
+/**
+ * The input in this slot described by the expression it is a gap in ("x =
+ * blank + 3"), as `DoenetViewer`'s core describes an input that nothing
+ * else names (`describeAsMathBlank`); undefined outside a slot. An input
+ * uses it as its short description when it has no label, no
+ * `<label for>` and no short description of its own.
+ */
+export function useMathSlotDescription() {
+    return React.useContext(SlotDescriptionContext);
+}
+
+/** The placeholder math-expressions reads and writes for a missing
+ * operand, so a blank survives being parsed in its place. */
+const BLANK_PLACEHOLDER = "\uFF3F";
+
+/** A row's alignment markers (`&`, `\amp`) dropped, as `DoenetViewer`'s
+ * `stripAlignmentMarkers`; a row break and an escaped `&` stay. */
+function stripAlignmentMarkers(latex: string) {
+    return latex.replace(/\\\\|\\&|\\amp(?![a-zA-Z])|&/g, (match) =>
+        match === "\\\\" || match === "\\&" ? match : "",
+    );
+}
+
+const SUBSCRIPT: Record<string, string> = {
+    0: "\u2080",
+    1: "\u2081",
+    2: "\u2082",
+    3: "\u2083",
+    4: "\u2084",
+    5: "\u2085",
+    6: "\u2086",
+    7: "\u2087",
+    8: "\u2088",
+    9: "\u2089",
+    "+": "\u208A",
+    "-": "\u208B",
+    " ": "",
+};
+const SUPERSCRIPT: Record<string, string> = {
+    0: "\u2070",
+    1: "\u00B9",
+    2: "\u00B2",
+    3: "\u00B3",
+    4: "\u2074",
+    5: "\u2075",
+    6: "\u2076",
+    7: "\u2077",
+    8: "\u2078",
+    9: "\u2079",
+    "+": "\u207A",
+    "-": "\u207B",
+    " ": "",
+};
+
+/** Digit sub- and superscripts as Unicode characters, as `DoenetViewer`'s
+ * `superSubscriptsToUnicode`. */
+function superSubscriptsToUnicode(text: string) {
+    const sub = (_: string, p1: string) =>
+        [...p1].map((c) => SUBSCRIPT[c] ?? c).join("");
+    const sup = (_: string, p1: string) =>
+        [...p1].map((c) => SUPERSCRIPT[c] ?? c).join("");
+    return text
+        .replace(/_(\d+)(?!\.)/g, sub)
+        .replace(/_\(([\d +-]+)\)/g, sub)
+        .replace(/\^(\d+)(?!\.)/g, sup)
+        .replace(/\^\(([\d +-]+)\)/g, sup);
+}
+
+/** The LaTeX read as text, as `DoenetViewer`'s core `latexToText`; LaTeX
+ * that doesn't parse comes back as it is. */
+function latexAsText(latex: string) {
+    try {
+        return superSubscriptsToUnicode(me.fromLatex(latex).toString());
+    } catch {
+        return latex;
+    }
+}
+
+/**
+ * Each slot's input described by the expression it is a gap in, as
+ * `DoenetViewer`'s `describeAsMathBlank`: the expression read as text,
+ * each gap spoken as a blank, the input's own gap numbered when there are
+ * several ("blank 2 of 3"). The gaps go in as a placeholder the parser
+ * keeps in place, and the words after, since the parser passes `\text`
+ * through untouched.
+ */
+export function describeSlotsAsBlanks(
+    template: string,
+    ids: readonly number[],
+    describeSlot: (ordinal: number, total: number) => string,
+): Map<number, string> {
+    const descriptions = new Map<number, string>();
+    if (ids.length === 0) return descriptions;
+    const described = latexAsText(
+        stripAlignmentMarkers(template).replace(
+            MATH_INPUT_SLOT_PATTERN,
+            BLANK_PLACEHOLDER,
+        ),
+    ).trim();
+    const plainBlank = describeSlot(1, 1);
+    ids.forEach((id, index) => {
+        const thisBlank =
+            ids.length > 1 ? describeSlot(index + 1, ids.length) : plainBlank;
+        let position = 0;
+        const named = described.replace(
+            new RegExp(BLANK_PLACEHOLDER, "g"),
+            () => (position++ === index ? thisBlank : plainBlank),
+        );
+        descriptions.set(id, named || thisBlank);
+    });
+    return descriptions;
+}
 
 const REVISION_CLASS_PREFIX = "doenet-math-slot-r";
 
@@ -134,6 +291,23 @@ export function useMathSlots({
     const [positions, setPositions] = React.useState<
         ReadonlyMap<number, SlotPosition>
     >(new Map());
+
+    // Whether an input in a slot is being edited: the expression is then
+    // typeset in step with it (`immediate`).
+    const editingSlots = React.useRef(new Set<number>());
+    const [editing, setEditing] = React.useState(false);
+    const setSlotEditing = React.useCallback(
+        (id: number, nowEditing: boolean) => {
+            const slots = editingSlots.current;
+            if (nowEditing) {
+                slots.add(id);
+            } else {
+                slots.delete(id);
+            }
+            setEditing(slots.size > 0);
+        },
+        [],
+    );
 
     const ids = React.useMemo(
         () =>
@@ -263,12 +437,24 @@ export function useMathSlots({
         };
     }, [readPositions]);
 
-    const contextValue = React.useMemo<MathSlotContextValue>(
-        () => ({ reportSize, positions }),
-        [reportSize, positions],
+    const descriptions = React.useMemo(
+        () => describeSlotsAsBlanks(template, ids, describeSlot),
+        [template, ids, describeSlot],
     );
 
-    return { rootRef, layerRef, latexForTypeset, readPositions, contextValue };
+    const contextValue = React.useMemo<MathSlotContextValue>(
+        () => ({ reportSize, positions, setSlotEditing, descriptions }),
+        [reportSize, positions, setSlotEditing, descriptions],
+    );
+
+    return {
+        rootRef,
+        layerRef,
+        latexForTypeset,
+        readPositions,
+        contextValue,
+        editing,
+    };
 }
 
 export function MathSlotProvider({
@@ -327,6 +513,36 @@ export function MathSlot({
         reportSize(id, box, revision.current);
     }, [id, reportSize]);
 
+    const setSlotEditing = context?.setSlotEditing;
+    const editing = React.useRef(false);
+    const slotEditing = React.useMemo<MathSlotEditing>(
+        () => ({
+            setEditing(nowEditing: boolean) {
+                if (editing.current === nowEditing) {
+                    return;
+                }
+                editing.current = nowEditing;
+                setSlotEditing?.(id, nowEditing);
+            },
+            resized() {
+                measure();
+            },
+        }),
+        [id, measure, setSlotEditing],
+    );
+
+    // An input unmounted mid-edit would otherwise leave the expression
+    // counting it as edited.
+    React.useLayoutEffect(
+        () => () => {
+            if (editing.current) {
+                editing.current = false;
+                setSlotEditing?.(id, false);
+            }
+        },
+        [id, setSlotEditing],
+    );
+
     React.useLayoutEffect(() => {
         measure();
         if (typeof ResizeObserver === "undefined") {
@@ -352,7 +568,15 @@ export function MathSlot({
                     : { left: 0, top: 0, visibility: "hidden" }
             }
         >
-            {children}
+            <MathSlotEditingContext.Provider value={slotEditing}>
+                <InMathSlotContext.Provider value={true}>
+                    <SlotDescriptionContext.Provider
+                        value={context?.descriptions.get(id)}
+                    >
+                        {children}
+                    </SlotDescriptionContext.Provider>
+                </InMathSlotContext.Provider>
+            </MathSlotEditingContext.Provider>
             <span
                 ref={baselineRef}
                 aria-hidden="true"

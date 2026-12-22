@@ -136,7 +136,9 @@ impl Elem {
     /// unless it does not write it and it is rebuilt from a repeat's
     /// DoenetML ([`Elem::source`]), then that repeat's.
     pub(crate) fn attr_node(&self, dast: &Dast, attr: &str) -> NodeId {
-        if self.source != NodeId::NONE && dast.attr_peek(self.node, attr).is_none() {
+        if self.source != NodeId::NONE
+            && (self.node == NodeId::NONE || dast.attr_peek(self.node, attr).is_none())
+        {
             self.source
         } else {
             self.node

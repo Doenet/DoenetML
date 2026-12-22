@@ -1028,19 +1028,12 @@ describe("Pretext export", async () => {
         expect(exported.match(/How many\?/g)).toHaveLength(1);
     });
 
-    failsOnCells(
-        "#2952",
-        "a label's markup (emphasis, insert, delete) is not exported, or an input's label is not printed",
-    )(
-        "a label written on the answer is not repeated by its choice input",
-        async () => {
-            source = `<answer inline><label>Pick one</label><choice credit="1">yes</choice><choice>no</choice></answer>`;
-            const exported =
-                await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported.match(/Pick one/g)).toHaveLength(1);
-            expect(exported).toContain(`Pick one <fillin characters="21">`);
-        },
-    );
+    it("a label written on the answer is not repeated by its choice input", async () => {
+        source = `<answer inline><label>Pick one</label><choice credit="1">yes</choice><choice>no</choice></answer>`;
+        const exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported.match(/Pick one/g)).toHaveLength(1);
+        expect(exported).toContain(`Pick one <fillin characters="21">`);
+    });
 
     it("the label of a choice input is not one of its choices", async () => {
         // The viewer is handed the `<label>` child to show its markup; the export draws

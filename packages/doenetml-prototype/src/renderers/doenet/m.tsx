@@ -94,13 +94,19 @@ function MathWithEmbeddedInputs({
                 : t("math-embedded-input-blank", undefined, "blank"),
         [t],
     );
-    const { rootRef, layerRef, latexForTypeset, readPositions, contextValue } =
-        useMathSlots({
-            rootId: htmlId,
-            template,
-            embeddedInputs,
-            describeSlot,
-        });
+    const {
+        rootRef,
+        layerRef,
+        latexForTypeset,
+        readPositions,
+        contextValue,
+        editing,
+    } = useMathSlots({
+        rootId: htmlId,
+        template,
+        embeddedInputs,
+        describeSlot,
+    });
 
     // The inputs are the element's only children, each an `<Element>` with
     // its id.
@@ -129,6 +135,7 @@ function MathWithEmbeddedInputs({
                     <_ServerSafeMath
                         latex={latexForTypeset}
                         onTypeset={readPositions}
+                        immediate={editing}
                     />
                 )}
                 <span ref={layerRef} className="doenet-math-slot-layer">

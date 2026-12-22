@@ -123,4 +123,84 @@ describe("spreadsheet", () => {
             vi.restoreAllMocks();
         }
     }, 30_000);
+
+    it("is drawn from the `tabular` the cells core sends it as", async () => {
+        // The props the cells view sends a spreadsheet, as it sends them.
+        const VIEW_PROPS = {
+            bottomBorder: "none",
+            cells: [
+                ["2", "=A1*3"],
+                ["", ""],
+            ],
+            cellsInHeader: [
+                [false, false],
+                [false, false],
+            ],
+            columnHeaders: true,
+            columnSpecs: [],
+            columnWidths: [],
+            endBorder: "none",
+            hAlign: "start",
+            height: null,
+            hiddenColumns: [],
+            hiddenRows: [],
+            listItemInlineAlignment: "none",
+            numColumns: 2,
+            renderInlineForListItem: false,
+            rowHeaders: true,
+            startBorder: "none",
+            topBorder: "none",
+            vAlign: "middle",
+            width: { isAbsolute: false, size: 100 },
+        };
+        const store = createDoenetStore();
+        store.dispatch(
+            _dastReducerActions._setFlatDastRoot({
+                type: "root",
+                children: [{ id: 0, annotation: "original" }],
+                elements: [
+                    {
+                        type: "element",
+                        name: "tabular",
+                        attributes: {},
+                        children: [],
+                        data: { id: 0, htmlId: "s", props: VIEW_PROPS },
+                    },
+                ],
+                warnings: [],
+            } as any),
+        );
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () =>
+                root.render(
+                    <Provider store={store}>
+                        <Element id={0} ancestors="" annotation="original" />
+                    </Provider>,
+                ),
+            );
+            await vi.waitFor(
+                () =>
+                    expect(
+                        container.querySelector("#s .handsontable"),
+                    ).not.toBeNull(),
+                { timeout: 10_000 },
+            );
+            const cells = () =>
+                Array.from(
+                    container.querySelectorAll<HTMLElement>(
+                        "#s .ht_master tbody td",
+                    ),
+                ).map((td) => td.textContent);
+            await vi.waitFor(() =>
+                expect(cells().slice(0, 2)).toEqual(["2", "6"]),
+            );
+            expect(container.querySelector("table[data-tabular]")).toBeNull();
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    }, 30_000);
 });
