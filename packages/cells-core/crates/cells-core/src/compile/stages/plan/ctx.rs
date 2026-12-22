@@ -776,6 +776,24 @@ impl<'a> PlanCtx<'_, 'a> {
     /// A condition over the element's content (comparisons and
     /// connectives, `=` compared under the element's compare attributes),
     /// in a hidden port of `wiring` holding 1 while it holds.
+    /// A condition written as math text with references already planned
+    /// (`!$p.open`, a boolean list's entry): its tokens, a
+    /// [`Token::Cell`] per reference, as hidden ports of `wiring`.
+    pub(crate) fn condition_of_tokens(
+        &mut self,
+        toks: &[Token],
+        wiring: &mut ElemWiring,
+    ) -> Result<Port> {
+        let kinds = self.p.ref_kinds(self.t, toks);
+        self.p.plan_condition_tokens(
+            wiring,
+            toks,
+            MathSrc(&[]),
+            super::condition::Compare::default(),
+            kinds,
+        )
+    }
+
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         let scope = self.scope_for(nodes);
         let compare = self.p.compare_attrs(&[self.node()])?;
