@@ -211,6 +211,19 @@ renders:
     mi: { minWidth: "120px" }
 ```
 
+A `<sideBySide>` is described by its layout, as percentages of the width: `widths` (one per
+panel) and `margins` (the margin before and after each panel), `valigns` (`top`, `middle` or
+`bottom`, one per panel) and `gapWidth`, the space left between the panels. An `<image>` and a
+`<video>` are described by the CSS length they are drawn at, `width` (`425px`), their `source`
+(`null` with none), a video's `youtube`, and their `shortDescription`
+(`src/test/principles/layout.ts`):
+
+```yaml
+renders:
+    s: { widths: [30, 50], margins: [5, 5], valigns: [top, top], gapWidth: 0 }
+    i: { width: 425px, source: a.png, shortDescription: d }
+```
+
 ### Reference checks
 
 An `expect`, after the load or after a step, may list `references`: a reference's exact value,
@@ -272,7 +285,8 @@ source.
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
   input and a math input are presented, a list item's marker, what a division, a solution
-  and a hint draw around their content, and the description a component is drawn with. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
+  and a hint draw around their content, the description a component is drawn with, a side by
+  side's layout, and an image's and a video's size, source and short description. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
   and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
   angle, a label) has no description yet, and an off-graph indicator isn't described; of the graph
@@ -425,6 +439,10 @@ The features of the case format a row may name, as `open: needs a format feature
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
+- `a step that reports a video's playback`: what a video's player reports to the core as it plays
+  (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
+  makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
+  after it.
 
 ### The check
 
