@@ -245,16 +245,38 @@ describe("The screening check (fixtures)", () => {
     });
 
     it("fails a test whose name a record can't list", () => {
-        const withVariable = `${source}\nfor (const t of ["a"]) it(t, async () => {});`;
+        const withIndex = `${source}\nconst names = ["a"];\nit(names[0], async () => {});`;
         expect(
             checkScreeningRecord(
                 [...header, ...Object.values(good)].join("\n"),
                 recordFile,
-                { ...context, readTestFile: () => withVariable },
+                { ...context, readTestFile: () => withIndex },
             ),
         ).eqls([
-            "thing.test.ts:11: a test whose name isn't a string or a template, which a record can't list",
+            "thing.test.ts:12: a test whose name isn't a string, a template or a variable, which a record can't list",
         ]);
+    });
+
+    it("lists a test whose name is a variable by the variable's name, as written", () => {
+        const withVariable = `${source}\nfor (const name of ["a", "b"]) it(name, async () => {});`;
+        expect(testsInSource(withVariable, testFile).tests.at(-1)).eqls({
+            line: 11,
+            name: "name",
+            tags: [],
+        });
+        const row =
+            "| 11 | name | open: needs a format feature | `theme` | why |  |";
+        const withRow = (r: string) =>
+            [...header, ...Object.values(good), r].join("\n");
+        const ctx = { ...context, readTestFile: () => withVariable };
+        expect(checkScreeningRecord(withRow(row), recordFile, ctx)).eqls([]);
+        expect(
+            checkScreeningRecord(
+                withRow(row.replace("| name |", "| a |")),
+                recordFile,
+                ctx,
+            ).join("\n"),
+        ).toMatch(/line 11/);
     });
 
     describe("a test named by a template or by it.each, and tags written as an expression", () => {

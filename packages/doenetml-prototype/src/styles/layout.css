@@ -60,12 +60,7 @@
     color-scheme: dark;
 }
 
-@layer components {
-    .dn-outline {
-        @apply outline-dotted outline-2 z-50;
-        outline-color: var(--dn-primary-accent);
-    }
-}
+/* `.dn-outline` is a component of `tailwind.config.js`. */
 
 /* Links take `DoenetViewer`'s link color, which is light in the dark theme. */
 .doenet-document a {

@@ -838,6 +838,23 @@ steps:
 ```
 
 ```yaml case
+name: an answer inside a copy grades the copy's own input
+doenetML: <group name="g"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></group><group copy="$g" name="gc"/><p>$g.a.creditAchieved $gc.a.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - do: typeMath
+      name: gc.a.mi
+      value: x
+      expect: { shows: "[answer] [answer] 0 0" }
+    - { do: submit, name: gc.a, expect: { shows: "[answer] [answer] 0 1" } }
+    - do: typeMath
+      name: g.a.mi
+      value: y
+      expect: { shows: "[answer] [answer] 0 1" }
+    - { do: submit, name: g.a, expect: { shows: "[answer] [answer] 0 1" } }
+```
+
+```yaml case
 name: "through the source's own name too: the rule goes by referent, not spelling"
 doenetML: <p name="P"><mathInput name="h" prefill="1"/> $P.h</p><p copy="$P" name="c"/>
 expect: { shows: "[1] 1 [1] 1" }
@@ -1036,13 +1053,6 @@ value).
 name: a copy of a property holds the property's value
 doenetML: <graph><point name="P">(1,2)</point></graph><p><math copy="$P.x"/></p>
 expect: { shows: "[graph] 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: a copy of $P.x as a <math>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P.x\"/>"'
 ```
 
 ```yaml case

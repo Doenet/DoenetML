@@ -3,10 +3,6 @@
         "ref": "#2982",
         "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <ref> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/callAction.mdx#2fa4ce0e89": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/callAction.mdx#456453a272": {
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'p' has no prop 'styleDescriptionWithNoun'"
@@ -26,5 +22,9 @@
     "reference/callAction.mdx#dae6760c4a": {
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'p' has no prop 'styleDescriptionWithNoun'"
+    },
+    "reference/callAction.mdx#e4de4b3763": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it"
     }
 }
