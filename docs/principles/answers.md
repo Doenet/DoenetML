@@ -2484,7 +2484,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list award adds a plain input, or is cells-unsupported"
+        reason: "a list award adds a plain input, or is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"a10\"><group><award>1, 2<'
@@ -2592,7 +2592,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list entered in a plain input gets no info, or the answer is cells-unsupported"
+        reason: "a list entered in a plain input gets no info, or the answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"a6\"><select type=\"math\'
@@ -2625,7 +2625,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <select> in an answer is cells-unsupported"
+        reason: "a <select> in an answer is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"a\" unorderedCompare><'
@@ -2674,7 +2674,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a select, group or conditional content is cells-no-default-prop"
+        reason: "a bare reference to a select, group or conditional content is cells-no-default-prop; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'

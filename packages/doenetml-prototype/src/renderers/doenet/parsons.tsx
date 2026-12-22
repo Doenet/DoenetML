@@ -18,6 +18,7 @@ import {
 import { Button as UiButton } from "@doenet/ui-components";
 import "./parsons.css";
 import { useT } from "../../i18n";
+import { useElementId } from "../utils";
 
 const INDENT_PX = 32;
 const DRAG_THRESHOLD_PX = 4;
@@ -89,7 +90,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
     const onServer = useAppSelector(renderingOnServerSelector);
     const dispatch = useAppDispatch();
     const props = node.data.props;
-    const id = htmlId ?? `parsons-${node.data.id}`;
+    const id = useElementId(htmlId);
 
     // The arrangement shown, ahead of the core's (optimistic); replaced
     // whenever the core sends a new one.

@@ -21,6 +21,7 @@ import { TextInput } from "../src/renderers/doenet/text-input";
 import { BooleanInput } from "../src/renderers/doenet/boolean-input";
 import { Slider } from "../src/renderers/doenet/slider";
 import { Button } from "../src/renderers/doenet/_button";
+import { OrbitalDiagram } from "../src/renderers/doenet/orbital-diagram";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -167,6 +168,61 @@ describe("element ids", () => {
             }
         }
         expect([...missing].sort()).toEqual([]);
+    });
+    test("no id repeats on the vocabulary's page", async () => {
+        const { html } = await render(readFileSync(VOCABULARY, "utf8"));
+        const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+        const count = new Map<string, number>();
+        for (const id of ids) count.set(id, (count.get(id) ?? 0) + 1);
+        expect([...count].filter(([, n]) => n > 1)).toEqual([]);
+    });
+    test("a renderer with no htmlId gives its parts ids of their own", () => {
+        // A duplicate claims no id, and a renderer drawn outside an
+        // `Element` is given none: its parts' ids must not then repeat
+        // another instance's, as `doenet-id-<id>` would.
+        const node = {
+            type: "element",
+            name: "orbitalDiagram",
+            children: [],
+            data: {
+                id: 3,
+                props: { value: [{ orbitalText: "1s", boxes: ["UD"] }] },
+            },
+        } as any;
+        const html = renderToString(
+            <Provider store={clientStore()}>
+                <OrbitalDiagram node={node} ancestors="" />
+                <OrbitalDiagram node={node} ancestors="" />
+            </Provider>,
+        );
+        const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+        expect(ids.length).toBeGreaterThan(1);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    test("a copy's elements take ids of their own, apart from the original's", async () => {
+        // Unnamed elements inside a copied group: the copy draws each a
+        // second time, which must not take the original's id.
+        const { html } = await render(
+            `<group name="g">` +
+                `<p>Hi</p>` +
+                `<orbitalDiagram/>` +
+                `<orbitalDiagramInput/>` +
+                `<image source="a.png"><shortDescription>A</shortDescription></image>` +
+                `<choiceInput><choice>a</choice><choice>b</choice></choiceInput>` +
+                `<mathInput/>` +
+                `<matching><match><premise>A</premise><response>1</response></match></matching>` +
+                `<graph><point>(1,2)</point></graph>` +
+                `<div>d</div>` +
+                `</group>` +
+                `$g`,
+        );
+        const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+        const seen = new Set<string>();
+        const repeated = new Set<string>();
+        for (const id of ids) (seen.has(id) ? repeated : seen).add(id);
+        expect(ids.length).toBeGreaterThan(10);
+        expect([...repeated].sort()).toEqual([]);
     });
     test("an author's name is the element's id; a name a repeat gives each instance is not", async () => {
         const { html } = await render(
