@@ -330,6 +330,30 @@ describe("Spec-file cases", () => {
         expect(drag(2, "click")).eqls(["step 1: only a drag has a part"]);
     });
 
+    it("checks a drag's path: places, on a drag only", () => {
+        const drag = (path: unknown, step: string = "drag") =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: step, name: "P", to: [1, 2], path, expect: {} }],
+            });
+        expect(
+            drag([
+                [2, 5],
+                [4, 5],
+            ]),
+        ).eqls([]);
+        for (const path of [[], [[1]], [[1, "2"]], [1, 2], "[[1, 2]]"]) {
+            expect(drag(path)).eqls([
+                "step 1: path is not a list of places, [[x1, y1], [x2, y2], …]",
+            ]);
+        }
+        expect(drag([[1, 2]], "click")).eqls([
+            "step 1: only a drag has a path",
+        ]);
+    });
+
     it("refuses an expected failure that doesn't name what fails, naming its line", () => {
         const bad = (failure: string[]) =>
             casesFromMarkdown(

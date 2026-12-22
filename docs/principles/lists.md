@@ -540,6 +540,9 @@ expectedFailures:
 `<sequence>`, or a `<collect>`, `<sort>` or `<shuffle>` of values. `$l[2]` is the second entry, and
 `$l.numItems` the number of entries. A change written to an entry goes to where the entry comes
 from: an input bound to `$s[1]` of `<sort>5 3 1</sort>` changes the `1`, and the sort sorts again.
+A drag stays with the point it started on: when one drag of a sorted point, from press to
+release, takes it past its neighbor, the point grabbed keeps moving and the neighbor doesn't; once
+it is let go, the sorted entries name the points in their new order.
 
 **Examples.**
 
@@ -554,7 +557,9 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Holds.
+**Status.** Known violations: #3859 (the cells core drops a value written to a sorted entry),
+#4313 (on the cells core an index into a sort of points is a number), #4314 (the JavaScript core:
+once one drag of a sorted point passes its neighbor, the rest of the drag moves the neighbor).
 
 **Cases.**
 
@@ -745,6 +750,38 @@ expectedFailures:
       - 'after step 3 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
       - 'after step 4 (typeText): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
       - 'after step 5 (setBoolean): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: one drag of a sorted point past its neighbor keeps moving the point it started on
+doenetML: |
+  <setup><point name="A">(1,1)</point><point name="B">(3,1)</point><sort name="s" sortByComponent="1">$A $B</sort></setup>
+  <graph><point name="P" extend="$s[1]"/></graph>
+  <p>$A $B</p>
+expect:
+  shows: "[graph: point] (1, 1) (3, 1)"
+steps:
+  - do: drag
+    name: P
+    path: [[2, 5], [4, 5]]
+    to: [5, 5]
+    expect:
+      shows: "[graph: point] (5, 5) (3, 1)"
+expectedFailures:
+  js:
+    ref: "#4314"
+    reason: "once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
+    fails:
+      - "after step 1 (drag): shows"
+  cells:
+    ref: "#4313"
+    reason: "an index into a sort of points is a number, so the extend is an error (cells-arity-mismatch), with #4175's infos"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" extend=\"$s[1]\"/>"'
+      - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
+      - "after step 1 (drag): Error: a drag passes through a path only for a point, not a <_error>"
 ```
 
 ```yaml case

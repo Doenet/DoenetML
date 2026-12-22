@@ -416,6 +416,57 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toMatch(/^after step 1 \(drag\): renders P: coords is /);
             });
 
+            it("a point dragged along a path: where each point renders", async () => {
+                // `P` passes over `Q`'s place on its way; only `P` moves.
+                const along = (claim: Expectation): RunnableCase => ({
+                    doenetML:
+                        '<graph><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>',
+                    expect: {},
+                    steps: [
+                        {
+                            do: "drag",
+                            name: "P",
+                            path: [
+                                [3, 4],
+                                [5, 6],
+                            ],
+                            to: [7, 8],
+                            expect: claim,
+                        },
+                    ],
+                });
+                expect(
+                    await failures(
+                        along({
+                            renders: {
+                                P: { coords: [7, 8] },
+                                Q: { coords: [3, 4] },
+                            },
+                        }),
+                        core,
+                    ),
+                ).eq("");
+                // the wrong point claimed moved
+                expect(
+                    await failures(
+                        along({
+                            renders: {
+                                P: { coords: [1, 2] },
+                                Q: { coords: [7, 8] },
+                            },
+                        }),
+                        core,
+                    ),
+                ).toMatch(/^after step 1 \(drag\): renders P: coords is /);
+                // stopped on the way
+                expect(
+                    await failures(
+                        along({ renders: { P: { coords: [5, 6] } } }),
+                        core,
+                    ),
+                ).toMatch(/^after step 1 \(drag\): renders P: coords is /);
+            });
+
             it("a slider's handle, moved", async () => {
                 const slid = (value: number): RunnableCase => ({
                     name: "a slide",
@@ -2273,6 +2324,59 @@ for (const core of ["js", "cells"] as CoreName[]) {
         },
     );
 }
+
+describe("a drag step with a path", () => {
+    const step = {
+        do: "drag",
+        name: "P",
+        path: [
+            [2, 5],
+            [4, 5],
+        ],
+        to: [5, 5],
+        expect: {},
+    } as Extract<Step, { do: "drag" }>;
+    it("is one drag: each core's moves on the way, then the one at the end", () => {
+        expect(stepActions("js", step, 3, "point")).toEqual([
+            {
+                componentIdx: 3,
+                actionName: "movePoint",
+                args: { x: 2, y: 5, transient: true, skippable: true },
+            },
+            {
+                componentIdx: 3,
+                actionName: "movePoint",
+                args: { x: 4, y: 5, transient: true, skippable: true },
+            },
+            { componentIdx: 3, actionName: "movePoint", args: { x: 5, y: 5 } },
+        ]);
+        expect(stepActions("cells", step, 3, "point")).toEqual([
+            { componentIdx: 3, actionName: "move", args: { x: 2, y: 5 } },
+            { componentIdx: 3, actionName: "move", args: { x: 4, y: 5 } },
+            { componentIdx: 3, actionName: "move", args: { x: 5, y: 5 } },
+        ]);
+    });
+    it("is for a point only", () => {
+        for (const core of ["js", "cells"] as CoreName[]) {
+            expect(() => stepActions(core, step, 3, "circle")).toThrow(
+                /a drag passes through a path only for a point, not a <circle>/,
+            );
+        }
+    });
+    it("refuses a path that isn't places", () => {
+        expect(() =>
+            stepActions(
+                "js",
+                { ...step, path: [[2, 5, "x"]] as unknown as number[][] },
+                3,
+                "point",
+            ),
+        ).toThrow(/a drag's path is a list of the places it passes through/);
+        expect(() =>
+            stepActions("js", { ...step, path: [] }, 3, "point"),
+        ).toThrow(/a drag's path is a list of the places it passes through/);
+    });
+});
 
 describe("a navigate step", () => {
     const step = {
