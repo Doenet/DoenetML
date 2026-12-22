@@ -1549,12 +1549,19 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: ["after the load: shows", "after step 1 (drag): shows"],
         },
         "reference/point.mdx#a1c297c023": {
-            ref: "#3000, #2985, #3178",
-            reason: "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors, and an info at load says a request on p.y is dropped",
+            ref: "#3000, #2985, #3178, #4157",
+            reason: "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors, and an info at load says a request on p.y is dropped; and the animation can't set a <number> written -4pi, so the point doesn't move",
             fails: [
                 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\\"p\\" styleNumber=\\"2\\">',
                 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\\"on\\"',
                 'after the load: unexpected error cells-unsupported-attribute at "<graph size=\\"small\\" xMin=\\"-5pi\\"',
+                'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<point name=\\"p\\" styleNumber=\\"2\\">',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"on\\"',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<graph size=\\"small\\" xMin=\\"-5pi\\"',
+                'after step 2 (wait): unexpected info cells-request-meets-no-inverse at "<point name=\\"p\\" styleNumber=\\"2\\">',
+                'after step 2 (wait): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"on\\"',
+                'after step 2 (wait): unexpected error cells-unsupported-attribute at "<graph size=\\"small\\" xMin=\\"-5pi\\"',
+                "after step 2 (wait): renders p: coords is",
             ],
         },
         "reference/point.mdx#7bfc9eb9ef": {
@@ -2226,6 +2233,133 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 "after the load: shows",
                 'after the load: unexpected error cells-unknown-prop at "$line1.latex"',
+            ],
+        },
+        "reference/cellBlock.mdx#56c7b1ad00": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.cellB2.text is",
+                "after the load: $s.cellC2.text is",
+                "after the load: $s.cellB3.text is",
+                "after the load: $s.cellC4.text is",
+                "after the load: $s.cellA1.text is",
+            ],
+        },
+        "reference/cellBlock.mdx#1a790164ef": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.cellA1.text is",
+                "after the load: $s.cellB3.text is",
+                "after the load: $s.cellD1.text is",
+                "after the load: $s.cellD2.text is",
+                "after the load: $s.cellE3.text is",
+            ],
+        },
+        "reference/spreadsheet.mdx#bacd2446b8": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.numRows is",
+                "after the load: $s.numColumns is",
+            ],
+        },
+        "reference/spreadsheet.mdx#894386426c": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$foods.cellA2"',
+            ],
+        },
+        "reference/spreadsheet.mdx#ebf057d892": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.cellA1.text is",
+                "after the load: $s.cellB1.text is",
+                "after the load: $s.cellC3.text is",
+                "after the load: $s.cellD3.text is",
+                "after the load: $s.cellB3.text is",
+                "after the load: $s.cellB2.text is",
+            ],
+        },
+        "reference/spreadsheet.mdx#e47515b96e": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.numRows is",
+                "after the load: $s.numColumns is",
+            ],
+        },
+        "reference/spreadsheet.mdx#e77ccac659": {
+            ref: "#2970",
+            reason: "a spreadsheet's layout attributes are not properties",
+            fails: [
+                "after the load: $s.rowHeaders is",
+                "after the load: $s.columnHeaders is",
+            ],
+        },
+        "reference/spreadsheet.mdx#60e45601dc": {
+            ref: "#2970",
+            reason: "a spreadsheet's layout attributes are not properties, and it is drawn as a plain table: no rows when none are written, no headers, nothing hidden",
+            fails: [
+                "after the load: $s.hiddenRows[1] is",
+                "after the load: $s.hiddenRows[2] is",
+                "after the load: $s.hiddenColumns[1] is",
+                "after the load: $s.hiddenColumns[2] is",
+                "after the load: renders s: rows: 0 drawn",
+                "after the load: renders s: rowHeaders is",
+                "after the load: renders s: columnHeaders is",
+                "after the load: renders s: hiddenRows is",
+                "after the load: renders s: hiddenColumns is",
+            ],
+        },
+        "reference/spreadsheet.mdx#e58437bc27": {
+            ref: "#2970",
+            reason: "a spreadsheet's layout attributes are not properties, and it is drawn as a plain table, with no rows or columns fixed",
+            fails: [
+                "after the load: $s.fixedRowsTop is",
+                "after the load: $s.fixedColumnsLeft is",
+                "after the load: renders s: fixedRowsTop is",
+                "after the load: renders s: fixedColumnsLeft is",
+            ],
+        },
+        "reference/spreadsheet.mdx#cc72bf93db": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table: a formula is drawn as written, not computed",
+            fails: [
+                "after the load: renders s: rows[1][3] is",
+                "after the load: renders s: rows[2][3] is",
+                "after the load: renders s: rows[3][1] is",
+                "after the load: renders s: rows[3][3] is",
+            ],
+        },
+        "reference/spreadsheet.mdx#49740ada05": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table, which a reader can't type into",
+            fails: ["after the load: renders s: editable is"],
+        },
+        "reference/spreadsheet.mdx#3038281fb7": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table: only the rows written, and nothing a reader can type into",
+            fails: [
+                "after the load: renders s: rows: 3 drawn",
+                "after the load: renders s: editable is",
+                "after the load: renders s: fixedCells is",
+            ],
+        },
+        "reference/spreadsheet.mdx#afb7891f78": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table: no width, and an empty one has no rows or columns",
+            fails: [
+                "after the load: renders s: width is",
+                "after the load: renders s: numRows is",
+                "after the load: renders s: numColumns is",
+                "after the load: renders t: width is",
+                "after the load: renders t: numRows is",
+                "after the load: renders t: numColumns is",
             ],
         },
         "reference/lineSegment.mdx#6769a279b4": {

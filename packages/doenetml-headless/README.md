@@ -244,7 +244,11 @@ cannot grade says so with `capabilities.grading` false, and its `getAnswers`
 and `getDocumentCredit` reject. A core can also say what a reference shows and
 is, written where the document doesn't have it (`showReference(ref, at)`),
 without changing the document; one that cannot says so with
-`capabilities.showReference` false, and its `showReference` rejects. A
+`capabilities.showReference` false, and its `showReference` rejects. A core
+with a clock (`capabilities.clock`) has `advanceTime(ms)`, which lets that much
+time pass for the document, so its running animations take the steps due in it;
+time passes only then, so an animation stands still in a core whose caller never
+calls it. A
 `HeadlessCoreFactory` makes cores and says
 which `data_format_version` they read, so a state is checked before a core is
 made from it.

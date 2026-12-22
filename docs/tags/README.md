@@ -411,7 +411,6 @@ not necessarily with the same numbers.
 The features of the case format a row may name, as `open: needs a format feature`:
 
 - `theme`: loading a document in the dark theme.
-- `animation`: a check after an animation has run.
 - `a step that focuses a point`: a focus, which `triggerWhenObjectsFocused` counts.
 - `a step that focuses an input`: a focus and a blur of an input, which its `focused` reports.
 - `the "submitted" event`: the event a host receives when an answer, a pretzel or a container's
@@ -452,6 +451,8 @@ The features of the case format a row may name, as `open: needs a format feature
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
+- `a step that types into a spreadsheet cell`: a reader typing into, or clearing, a cell of a
+  `<spreadsheet>`, at a place a `<cell>` is written or one no cell fills, which no step does yet.
 - `a step that reports a video's playback`: what a video's player reports to the core as it plays
   (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
   makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`

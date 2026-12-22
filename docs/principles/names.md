@@ -565,6 +565,26 @@ doenetML: <group name="g"><repeatForSequence name="r" from="1" to="3" valueName=
 expect: { shows: "1, 4, 9 4" }
 ```
 
+```yaml case
+name: a spreadsheet is indexed through its cells, and an index on it names nothing, with a warning
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1"><cell>a</cell></spreadsheet>
+    <p>|$s[1]|<text>$s.cells[1][1]</text>|</p>
+expect:
+    shows: "|＿|a|"
+    diagnostics:
+        - { level: warning, marks: "$s[1]", code: doenet-w0182 }
+expectedFailures:
+    cells:
+        ref: "#4138, #3367"
+        reason: "an index on a spreadsheet is an error (cells-not-indexable), and it has no cells property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$s[1]"'
+            - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cells[1][1]"'
+```
+
 ---
 
 ## Names in copies and other documents
@@ -1044,4 +1064,3 @@ expect:
 
 - NAMES-1.6 is not a case: the runner loads no URI. `T/copying/external_references.test.ts` checks
   it.
-- A `<spreadsheet>`'s index (NAMES-1.3's exception) is pinned by `spreadsheet.test.ts`, not a case.

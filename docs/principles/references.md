@@ -1649,8 +1649,10 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 
 **Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
-on a `<list>`'s extend is no error), #4132 (the JavaScript core: an extended solution or collapsible
-section shares its source's `open`), #4133 (the cells core: an extended hint or solution shares it).
+on a `<list>`'s extend is no error), #2701 (the JavaScript core: rows written inside a
+`<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's), #4132 (the
+JavaScript core: an extended solution or collapsible section shares its source's `open`), #4133 (the
+cells core: an extended hint or solution shares it).
 
 **Cases.**
 
