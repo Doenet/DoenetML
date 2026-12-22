@@ -35,6 +35,9 @@ component! {
     // #2927): that input's accessible name is its text.
     attributes {
         r#for: Link,
+        // The graphical object whose label it is, drawn there
+        // (`<label forObject="$P">`), as the object's own `<label>` is.
+        forObject: Link,
     }
     // A click or a focus: what waits on it acts (ADR 0092).
     actions {
@@ -46,6 +49,10 @@ component! {
 
 /// Its value: its children's text joined ([`PlanCtx::children_joined`]):
 /// a label's, and a short description's.
+/// The position of `forObject` among its attributes: what
+/// `Document::linked` reads.
+pub(crate) const FOR_OBJECT: u16 = attr::forObject.index() as u16;
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
     // One literal text is a given value, which a change written through

@@ -529,6 +529,18 @@ pub(crate) fn record_all(r: &mut Reader<'_>, c: CompIdx) {
     }
 }
 
+/// The last `<label>` whose `forObject` names `c`.
+pub(crate) fn label_for_object(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    let at = crate::components::containers::label::FOR_OBJECT;
+    // The links are few: read them, not every component.
+    doc.components
+        .links
+        .iter()
+        .filter(|&&(k, a, t)| t == c && a == at && is_tag(doc, k, "label"))
+        .map(|&(k, _, _)| k)
+        .last()
+}
+
 fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     if let Some(last) = kept_child(doc, c, "label") {
@@ -540,6 +552,14 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
     if let Some(text) = doc.attr_text(c, "label") {
         return text;
+    }
+    // A `<label forObject>` written elsewhere naming it.
+    if let Some(k) = label_for_object(doc, c) {
+        return if hidden_by_hide(r, k) {
+            String::new()
+        } else {
+            label_value(r, k)
+        };
     }
     if let Some(is_name) = doc.attr_text(c, "labelIsName")
         && !is_name.trim().eq_ignore_ascii_case("false")
