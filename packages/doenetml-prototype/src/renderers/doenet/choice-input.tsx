@@ -21,7 +21,6 @@ import {
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
-import "./choice-input.css";
 
 type ChoiceInputData = {
     props: {
@@ -366,6 +365,10 @@ const SELECT_STYLES = (disabled: boolean): StylesConfig<Option, boolean> => ({
               ? "color-mix(in srgb, var(--canvasText) 10%, var(--canvas))"
               : "var(--canvas)",
         color: state.isSelected ? "#fff" : "var(--canvasText)",
+        // As `DoenetViewer`'s: a selected option's content drops its style
+        // colors, so its text stays white on the highlight (axe's
+        // color-contrast, #2927).
+        ...(state.isSelected ? { "& *": { color: "inherit !important" } } : {}),
     }),
 });
 

@@ -75,7 +75,7 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
                 ) : null}
                 <div className="doenet-document" id={htmlId} ref={onMount}>
                     {titleId != null ? (
-                        <h1 className="heading document-title">
+                        <h1 id={htmlId ? `${htmlId}_title` : undefined}>
                             <Element id={titleId} ancestors={ancestors} />
                         </h1>
                     ) : null}

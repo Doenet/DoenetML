@@ -29,6 +29,8 @@ type MathInputData = {
         latex?: string;
         /** Whether the field takes no entry (#3305). */
         disabled?: boolean;
+        /** Its least width in px; `DoenetViewer`'s default is 50. */
+        minWidth?: number;
     } & InputLabelProps;
 };
 
@@ -71,7 +73,13 @@ export function latexToText(latex: string): string {
  */
 export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const dispatch = useAppDispatch();
-    const { text, latex, disabled = false, ...labelProps } = node.data.props;
+    const {
+        text,
+        latex,
+        disabled = false,
+        minWidth = 50,
+        ...labelProps
+    } = node.data.props;
     const fromCore = latex ?? text ?? "";
     const mathField = React.useRef<MathField | null>(null);
     // MathQuill's textarea, made once: its disabled state follows the
@@ -129,6 +137,16 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         return null;
     }
     const aria = ariaProps(labelProps);
+    // As `DoenetViewer`'s: an input with neither a label nor a `<label for>`
+    // written apart is labelled by a visually hidden copy of its short
+    // description, which its textarea's `aria-labelledby` names (#2927).
+    const shortDescription = labelProps.shortDescription?.trim();
+    const shortDescriptionId =
+        !labelProps.label?.trim() &&
+        !labelProps.externalLabel?.trim() &&
+        shortDescription
+            ? suffixedId(htmlId, "-short-description")
+            : undefined;
     // The field's box, as `DoenetViewer`'s `mathInputStyle`, its border
     // colored by the credit its answer shows.
     const creditColor =
@@ -149,7 +167,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         outlineColor: creditColor,
         outlineWidth: "2px",
         backgroundColor: "var(--canvas)",
-        minWidth: "0px",
+        minWidth: `${minWidth > 0 ? minWidth : 0}px`,
         // Disabled, as `DoenetViewer`'s: border and background one muted
         // color, and the field takes no pointer.
         ...(disabled
@@ -168,6 +186,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
             labelProps={labelProps}
             server={text}
         >
+            {shortDescriptionId && (
+                <span id={shortDescriptionId} className="visually-hidden">
+                    {shortDescription}
+                </span>
+            )}
             <div
                 className="mathInputWrapper"
                 style={{
@@ -192,6 +215,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             const textarea = document.createElement("textarea");
                             textareaRef.current = textarea;
                             textarea.disabled = disabledRef.current;
+                            // As `DoenetViewer`'s, with no virtual keyboard.
+                            textarea.inputMode = "text";
                             // Its field, as `DoenetViewer` names it.
                             const id = suffixedId(htmlId, "_input");
                             if (id) textarea.id = id;
@@ -202,7 +227,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             textarea.setAttribute("autocomplete", "off");
                             textarea.setAttribute("autocorrect", "off");
                             textarea.spellcheck = false;
-                            if (aria["aria-label"]) {
+                            if (aria["aria-label"] && !shortDescriptionId) {
                                 textarea.setAttribute(
                                     "aria-label",
                                     aria["aria-label"],
@@ -218,7 +243,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             ? [inputLabelId(htmlId)]
                             : undefined
                     }
-                    shortDescriptionId={undefined}
+                    shortDescriptionId={shortDescriptionId}
                     onChange={undefined}
                     mathquillDidMount={(field: MathField) => {
                         mathField.current = field;
