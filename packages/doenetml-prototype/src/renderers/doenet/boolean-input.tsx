@@ -6,11 +6,7 @@ import { ToggleButton } from "@doenet/ui-components";
 import "@doenet/ui-components/style.css";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import {
-    controlAriaProps,
-    InputLabelProps,
-    processLabelWithMath,
-} from "./_labeled-input";
+import { controlAriaProps, InputLabelProps, ownLabel } from "./_labeled-input";
 import { useDelegatedCheckWork } from "./_input-credit";
 import { useDescription } from "./_description";
 // `DoenetViewer`'s own stylesheet for the checkbox, so the two can't drift.
@@ -86,12 +82,10 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
             });
     };
     const inputId = suffixedId(htmlId, "_input");
-    // In the span `DoenetViewer`'s `<label>` component draws.
-    const label = labelProps.label?.trim() ? (
-        <span>
-            {processLabelWithMath(labelProps.label, labelProps.labelHasLatex)}
-        </span>
-    ) : null;
+    // As `DoenetViewer`'s `<label>` component draws it: the label element
+    // the view sends, with its markup and the author's ids, else its text
+    // in a span.
+    const label = ownLabel(labelProps);
     const hasLabel = !!labelProps.label?.trim();
     const aria = controlAriaProps(htmlId, labelProps);
     const labelId = suffixedId(htmlId, "-label");

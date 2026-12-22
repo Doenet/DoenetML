@@ -447,13 +447,21 @@ fn a_label_an_action_waits_on_is_a_click_target() {
 /// An image sends where it came from as written, as the current core
 /// sends it to its renderer (#2920): text, null when not written; the
 /// license codes it names, lower-cased; the license version, `4.0` unless
-/// written.
+/// written; each license's name and URL, side by side, of its codes or
+/// else of `licenseName` and `licenseUrl`. None of them is refused.
 #[test]
 fn an_image_sends_its_author_and_license() {
     let doc = load(
-        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/>"#,
+        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/><image name="c" source="c.png" licenseName="Custom License" licenseUrl="https://c.example"/>"#,
     )
     .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
     let (v, root) = view(&doc, DisplayFlags::default());
     let a = props(element(&root, &v, &doc, "a"));
     assert_eq!(a["authorName"], "Ann");
@@ -462,10 +470,26 @@ fn an_image_sends_its_author_and_license() {
     assert_eq!(a["originalUrl"], "https://o.example");
     assert_eq!(a["licenseCodes"], serde_json::json!(["cc-by-sa", "mit"]));
     assert_eq!(a["licenseVersion"], "3.0");
+    assert_eq!(
+        a["licenseNames"],
+        serde_json::json!(["Creative Commons Attribution-ShareAlike", "MIT License"])
+    );
+    assert_eq!(
+        a["licenseUrls"],
+        serde_json::json!([
+            "https://creativecommons.org/licenses/by-sa/3.0/",
+            "https://opensource.org/license/mit"
+        ])
+    );
     let b = props(element(&root, &v, &doc, "b"));
     assert_eq!(b["authorName"], Value::Null);
     assert_eq!(b["licenseCodes"], Value::Null);
     assert_eq!(b["licenseVersion"], "4.0");
+    assert_eq!(b["licenseNames"], serde_json::json!([]));
+    assert_eq!(b["licenseUrls"], serde_json::json!([]));
+    let c = props(element(&root, &v, &doc, "c"));
+    assert_eq!(c["licenseNames"], serde_json::json!(["Custom License"]));
+    assert_eq!(c["licenseUrls"], serde_json::json!(["https://c.example"]));
 }
 
 /// A fraction input's boxes are described by the part each is, with no
@@ -1558,6 +1582,37 @@ fn a_math_input_is_sent_back_the_latex_being_typed() {
     assert_eq!(p["text"], "1/2");
 }
 
+/// Where a math input shows a preview, LaTeX typed that does not parse is
+/// sent with why (`errorMessageRawRenderer`); null once it parses, and not
+/// sent without a preview (CORE-REQUESTS row 37).
+#[test]
+fn a_math_input_with_a_preview_is_sent_why_the_latex_typed_does_not_parse() {
+    let mut doc = load(r#"<mathInput name="mi" showPreview/><mathInput name="no"/>"#).unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let error = |v: &mut View, doc: &Document, name: &str| {
+        let root = v.flat_dast(doc);
+        props(element(&root, v, doc, name))
+            .get("errorMessageRawRenderer")
+            .cloned()
+    };
+    for name in ["mi", "no"] {
+        let c = doc.resolve_path(name).unwrap();
+        let why = doc.parse_math_latex_for(c, "x@").unwrap_err();
+        v.type_latex(c, Some(("x@".into(), f64::NAN, f64::NAN)));
+        v.type_latex_error(c, Some(why));
+    }
+    let got = error(&mut v, &doc, "mi").unwrap();
+    assert!(
+        got.as_str().unwrap().contains("Invalid symbol '@'"),
+        "{got}"
+    );
+    assert_eq!(error(&mut v, &doc, "no"), None);
+    let mi = doc.resolve_path("mi").unwrap();
+    let x = doc.parse_math_latex_for(mi, "x").unwrap();
+    v.type_latex(mi, Some(("x".into(), x, f64::NAN)));
+    assert_eq!(error(&mut v, &doc, "mi"), Some(Value::Null));
+}
+
 /// A math and a text `<substitute>` in one document load, each keyed apart
 /// (two types of one tag), and each shows its own result.
 #[test]
@@ -1984,11 +2039,11 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let s = props(element(&root, &v, &doc, "s"));
-    // Drawn as a table, as before.
+    // Drawn as a grid, as the current core's spreadsheet is.
     let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "s") else {
         panic!("not an element");
     };
-    assert_eq!(name, "tabular");
+    assert_eq!(name, "spreadsheet");
     assert_eq!(
         s["cells"],
         serde_json::json!([["p", "", "", ""], ["", "x", "y", ""], ["", "1", "", "2"],])
@@ -2045,6 +2100,41 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
         serde_json::json!({ "size": 200.0, "isAbsolute": true })
     );
     assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
+}
+
+/// A spreadsheet's extend that writes nothing of its own shares its
+/// source's grid (ADR 0133): it draws the same cells, typed text included,
+/// and the same fixed ones.
+#[test]
+fn a_spreadsheets_extend_draws_its_sources_cells() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+  <row><cell fixed>a</cell><cell>b</cell></row>
+</spreadsheet>
+<spreadsheet name="t" extend="$s" />"#,
+    )
+    .unwrap();
+    let s = doc.resolve_path("s").unwrap();
+    let z = doc.typed_text("z");
+    doc.act(s, "onChange", &[1.0, 1.0, z]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["cells"], serde_json::json!([["a", "b"], ["", "z"]]));
+    // What is typed into the extend is typed into the source.
+    let t_idx = doc.resolve_path("t").unwrap();
+    let y = doc.typed_text("y");
+    doc.act(t_idx, "onChange", &[1.0, 0.0, y]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s_props = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s_props["cells"],
+        serde_json::json!([["a", "b"], ["y", "z"]])
+    );
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(
+        t["cellsFixed"],
+        serde_json::json!([[true, false], [false, false]])
+    );
 }
 
 /// A cascade's message is drawn as a paragraph, as the current core's
@@ -2585,6 +2675,82 @@ fn a_math_inputs_min_width_is_sent() {
     assert_eq!(props(element(&root, &view, &doc, "b"))["minWidth"], 50.0);
 }
 
+/// A math input's `showPreview` is its own written flag, else its
+/// parent's, an answer's, else false (CORE-REQUESTS row 36).
+#[test]
+fn a_math_inputs_show_preview_is_its_own_else_its_answers() {
+    let doc = load(
+        r#"<p><mathInput name="a" showPreview/><mathInput name="b"/></p>
+           <answer showPreview><mathInput name="c"/>x</answer>
+           <answer showPreview><mathInput name="d" showPreview="false"/>x</answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let preview = |name: &str| props(element(&root, &view, &doc, name))["showPreview"].clone();
+    assert_eq!(preview("a"), true);
+    assert_eq!(preview("b"), false);
+    assert_eq!(preview("c"), true);
+    assert_eq!(preview("d"), false);
+}
+
+/// The names a math input's editor shows as functions: the defaults with
+/// `removedFunctionNames` taken out and `additionalFunctionNames` added,
+/// `resetFunctionNames` alone when written, and not sent where none is
+/// written (CORE-REQUESTS row 38).
+#[test]
+fn a_math_inputs_function_names_are_sent() {
+    let doc = load(
+        r#"<p><mathInput name="a" additionalFunctionNames="erf g" removedFunctionNames="sin"/>
+           <mathInput name="b" resetFunctionNames="erf sin erf"/><mathInput name="c"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let names = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("effectiveFunctionNames")
+            .cloned()
+    };
+    let a = names("a").unwrap();
+    let a: Vec<&str> = a
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert!(a.contains(&"erf") && a.contains(&"cos") && !a.contains(&"sin") && !a.contains(&"g"));
+    assert_eq!(names("b"), Some(serde_json::json!(["erf", "sin"])));
+    assert_eq!(names("c"), None);
+}
+
+/// A choice its `hide` hides is sent hidden among its input's choices, in
+/// the order they are shown (CORE-REQUESTS row 15).
+#[test]
+fn a_hidden_choice_is_sent_hidden() {
+    let doc = load(
+        r#"<choiceInput name="ci"><choice>a</choice><choice hide>b</choice><choice hide="false">c</choice></choiceInput>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "ci"))["choicesHidden"],
+        serde_json::json!([false, true, false])
+    );
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
@@ -3038,4 +3204,100 @@ fn a_matrix_row_or_column_in_text_is_its_entries() {
         panic!("the matrix");
     };
     assert_eq!(name, "math");
+}
+
+/// A matching item's text has its white space collapsed to single spaces
+/// and trimmed, as the current core's `clean` (`B: a dog`).
+#[test]
+fn a_matching_items_text_collapses_its_white_space() {
+    let doc = load(
+        r#"<matching name="m" shuffleOrder="false"><match><premise>  big
+   cat </premise><response>  a   dog  </response></match></matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["premiseSlotTexts"], serde_json::json!(["big cat"]));
+    assert_eq!(p["responseSlotTexts"], serde_json::json!(["a dog"]));
+}
+
+/// A matching with `showItemFeedback` sends the places shown of the
+/// premises to check again just after a submission, as the core computes
+/// them (#3349); none before one.
+#[test]
+fn a_matching_sends_its_item_feedback() {
+    let mut doc = load(
+        r#"<matching name="m" shuffleOrder="false" showItemFeedback><match><premise>A</premise><response>1</response></match><match><premise>B</premise><response>2</response></match></matching>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["itemFeedback"], serde_json::json!([]));
+    assert_eq!(p["numItemFeedback"], 0);
+    // A matched to 2 (wrong), B to 2 (right), then submitted.
+    doc.act(m, "setMatch", &[1.0, 2.0]);
+    doc.act(m, "setMatch", &[2.0, 2.0]);
+    doc.act(m, "submitAnswer", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["itemFeedback"], serde_json::json!([1]));
+    assert_eq!(p["numItemFeedback"], 1);
+}
+
+/// A reference to a component an action waits on a click of is a click
+/// target too, and a click on it is a click on what it refers to
+/// (CORE-REQUESTS 40), whatever type it is.
+#[test]
+fn a_reference_to_a_clicked_component_is_a_click_target() {
+    let mut doc = load(
+        r#"<setup><text name="t">copied</text><number name="n">3</number></setup><p name="p">$t $n</p><number name="k">0</number><updateValue target="$k" newValue="$k+1" triggerWhenObjectsClicked="$t" hide /><updateValue target="$k" newValue="$k+10" triggerWhenObjectsClicked="$n" hide />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let copies: Vec<(String, bool, cells_core::CompIdx)> =
+        match &root.elements[&element_id(&root, &v, &doc, "p")] {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .filter_map(|c| match c {
+                    FlatDastContent::Element(e) => Some(e.id),
+                    FlatDastContent::Text(_) => None,
+                })
+                .map(|id| match &root.elements[&id] {
+                    FlatDastElement::Element { name, data, .. } => (
+                        name.clone(),
+                        data.props["clickTarget"] == true,
+                        v.component_of(id).unwrap(),
+                    ),
+                    FlatDastElement::Error { .. } => panic!("an error box"),
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        };
+    let names: Vec<(&str, bool)> = copies.iter().map(|(n, t, _)| (n.as_str(), *t)).collect();
+    assert_eq!(names, [("text", true), ("number", true)]);
+    doc.act(copies[0].2, "textClicked", &[]);
+    doc.act(copies[1].2, "numberClicked", &[]);
+    assert_eq!(doc.value("k", "value"), Some(11.0));
+}
+
+/// A graph sends whether it is decorative, false unless written
+/// (CORE-REQUESTS 45), and a graph's or an image's short description
+/// written across lines is sent trimmed, as the current core sends it
+/// (CORE-REQUESTS 46).
+#[test]
+fn a_graph_says_if_it_is_decorative_and_a_description_is_trimmed() {
+    let doc = load(
+        "<graph name=\"g\"><shortDescription>\n   a  graph\n  </shortDescription><point>(1,2)</point></graph><graph name=\"d\" decorative><point>(1,2)</point></graph><image name=\"i\" source=\"a.png\"><shortDescription>\n  an image \n</shortDescription></image>",
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let g = props(element(&root, &v, &doc, "g"));
+    assert_eq!(g["shortDescription"], "a  graph");
+    assert_eq!(g["decorative"], false);
+    assert_eq!(props(element(&root, &v, &doc, "d"))["decorative"], true);
+    assert_eq!(
+        props(element(&root, &v, &doc, "i"))["shortDescription"],
+        "an image"
+    );
 }

@@ -607,3 +607,78 @@ fn a_select_multiple_answers_response_is_the_chosen_texts() {
     doc.submit(a);
     assert_eq!(doc.rendered_text(p), "cat, dog|cat, dog|1");
 }
+
+/// An answer in a group an `extend` shows again is the same answer, and
+/// shows its input again, sharing it; a `copyWithState` copy grades an
+/// input of its own (CORE-REQUESTS row 75, #4073).
+#[test]
+fn an_answer_in_an_extended_group_shows_the_input_it_shares() {
+    let mut doc = load(
+        r#"<group name="g"><p>Enter <number name="n">3</number>. <answer name="ans">$n</answer></p></group>
+        <group extend="$g" name="g2"/><group copyWithState="$g" name="g3"/>
+        <p name="p">$g.ans.creditAchieved $g2.ans.creditAchieved $g3.ans.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let input = |doc: &Document, path: &str| {
+        let a = doc.resolve_path(path).unwrap();
+        let [mi] = doc.answer_inputs(a)[..] else {
+            panic!("{path}: one input");
+        };
+        assert!(doc.children(a).count() > 0, "{path} shows its input");
+        doc.comp_cells(mi)[prop::math_input::EXPR]
+    };
+    let (g, g2, g3) = (
+        input(&doc, "g.ans"),
+        input(&doc, "g2.ans"),
+        input(&doc, "g3.ans"),
+    );
+    assert_eq!(g, g2, "the extend shares the input");
+    assert_ne!(g, g3, "the copy has its own");
+    let h = doc.parse_math("3").unwrap();
+    doc.request(&[cells_core::Request { cell: g, value: h }]);
+    let a2 = doc.resolve_path("g2.ans").unwrap();
+    doc.submit(a2);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1 1 0");
+}
+
+/// A `<list>` of maths marked `isResponse` in a `<when>` is one response,
+/// its list of values, not a response per reference in it, and the
+/// answer grades it entry by entry (#3668, ANSWERS-1.8).
+#[test]
+fn a_list_marked_is_response_is_one_response() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<mathInput name="mi1"/><mathInput name="mi2"/>
+        <answer matchPartial name="a"><award><when><list isResponse>$mi1 $mi2</list> = <list>x+y z</list></when></award></answer>
+        <p name="p">$a.creditAchieved $a.numSubmittedResponses $a.submittedResponse</p>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "mi1", "z");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "0.5 1 z, ＿");
+    common::type_into(&mut doc, "mi1", "x+y");
+    common::type_into(&mut doc, "mi2", "z");
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "1 1 x + y, z");
+}
+
+/// The bare record of an answer's several responses (`$a.submittedResponses`)
+/// shows their values joined, the submitted ones nothing before the first
+/// submission, as the current core shows its list; the one response of
+/// several stays an error (ANSWERS-1.2, CORE-REQUESTS row 100).
+#[test]
+fn the_bare_record_of_several_responses_lists_them() {
+    let mut doc = load(
+        r#"<graph><point name="P">(-1,-1)</point></graph>
+        <answer name="a"><award><when>$P.x > 0 and $P.y > 0</when></award></answer>
+        <p name="p">$a.submittedResponses|$a.currentResponses</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "|-1, -1");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "-1, -1|-1, -1");
+}

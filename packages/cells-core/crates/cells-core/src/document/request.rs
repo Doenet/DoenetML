@@ -37,9 +37,13 @@ impl Document {
     /// in `dropped`, while `comp` is disabled (INHERITANCE-1.4, ADR 0122),
     /// else applied as [`Self::request`] applies them. Two inputs may show
     /// one cell (`$n` bound to both), so the cell alone does not say whose
-    /// entry it is.
+    /// entry it is. A read-only document, drawn disabled throughout, still
+    /// takes a reader's navigation (CORE-REQUESTS row 78).
     pub fn request_from(&mut self, comp: CompIdx, requests: &[Request]) -> TickOutcome {
-        if comp.index() < self.n_components() && self.comp_disabled(comp) {
+        if comp.index() < self.n_components()
+            && self.comp_disabled(comp)
+            && !(self.read_only && self.is_navigation(requests))
+        {
             return TickOutcome {
                 dropped: requests.to_vec(),
                 ..TickOutcome::default()
@@ -164,7 +168,12 @@ impl Document {
         // with any value the cell cannot hold (a number asked of a math cell).
         let (mut accepted, refused): (Vec<Request>, Vec<Request>) =
             requests.iter().partition(|r| {
-                (!checked || (self.is_interactive(r.cell) && !self.is_disabled(r.cell)))
+                // A read-only document, drawn disabled throughout, still
+                // takes a reader's navigation (CORE-REQUESTS row 78).
+                (!checked
+                    || (self.is_interactive(r.cell)
+                        && (!self.is_disabled(r.cell)
+                            || (self.read_only && self.is_navigation_cell(r.cell)))))
                     && !self.is_refused(r.cell)
                     && (!r.value.is_infinite() || self.accepts_infinity(r.cell))
                     && self.can_hold(r.cell, r.value)

@@ -340,6 +340,11 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(None);
         }
         let ty = row.component_type;
+        // A reactive choice: the text of the case it shows (CHOICES-1.3,
+        // #3837).
+        if let Body::Choice(cid) = row.body {
+            return self.choice_shown(k, cid, wiring, show);
+        }
         let def = ty.def();
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
@@ -401,6 +406,101 @@ impl<'a> PlanCtx<'_, 'a> {
             parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
         }
         Ok(self.joined_parts(parts))
+    }
+
+    /// Reactive choice `k` (a `<conditionalContent>`) as it shows in text:
+    /// the text of the case it shows, the empty text while none holds
+    /// (CHOICES-1.3, #3837). Each case's text is its text pieces as
+    /// written, its references' values as they show, and each `<text>`
+    /// written in it with text alone, that text; a choose by the choice's
+    /// `choice` picks among them. None for a load-time choice and for a
+    /// case holding anything else (an element of other content, a
+    /// reference to what the case itself holds).
+    fn choice_shown(
+        &mut self,
+        k: ElemId,
+        cid: ChoiceId,
+        wiring: &mut ElemWiring,
+        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Result<Option<Source>> {
+        use crate::components::TextKind;
+        let def = self.p.rd.choice(cid);
+        if !def.reactive || def.branches.len() + 1 > crate::limits::MAX_VEC_IN - 1 {
+            return Ok(None);
+        }
+        let d = self.p.rd.dast;
+        let empty = self.p.ar.intern_literal(d, "");
+        let mut texts = vec![wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))))];
+        for &b in &def.branches {
+            let mut parts = Vec::new();
+            for ch in self.p.rd.template_children(b).to_vec() {
+                let source = match ch {
+                    Child::Text(s) => {
+                        let id = self.p.ar.intern_literal(d, d.strings.get(s));
+                        Source::Leaf(Leaf::GivenText(Some(id)))
+                    }
+                    // Planned where the case stands, read from here: one
+                    // naming what the case itself holds is no text known
+                    // here.
+                    Child::Macro(id) => {
+                        let node = self.p.rd.ref_children(b)[id.index()].node;
+                        let Ok(p) = self.p.rd.plan_ref(&mut self.p.ar, b, ROOT_SCOPE, node) else {
+                            return Ok(None);
+                        };
+                        let mut plan = self.p.ar.refs[p.index()].clone();
+                        if plan.hops == 0 {
+                            return Ok(None);
+                        }
+                        plan.hops -= 1;
+                        let p = self.p.ar.push_ref(plan);
+                        show(self, wiring, p)
+                    }
+                    Child::Elem(j) => {
+                        let el = self.p.rd.own_row(b, j);
+                        let text_alone =
+                            matches!(el.component_type.text_kind(), Some(TextKind::Text(_)))
+                                && el.node != NodeId::NONE
+                                && d.attrs(el.node).next().is_none()
+                                && d.children(el.node)
+                                    .iter()
+                                    .all(|&n| d.kind(n) == NodeKind::Text);
+                        if !text_alone {
+                            return Ok(None);
+                        }
+                        let text: String = d.children(el.node).iter().map(|&n| d.str(n)).collect();
+                        let id = self.p.ar.intern_literal(d, &text);
+                        Source::Leaf(Leaf::GivenText(Some(id)))
+                    }
+                };
+                parts.push(wiring.hidden(source));
+            }
+            let Some(joined) = self.joined_parts(parts) else {
+                return Ok(None);
+            };
+            texts.push(wiring.hidden(joined));
+        }
+        // The case shown, 1-based, 0 for none: one more, to pick past the
+        // empty text.
+        let ty = self.p.rd.own_row(self.t, k).component_type;
+        let choice = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            RefProp::named(ty, "choice"),
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        ));
+        let pick = wiring.hidden(Source::op(
+            OpSpec::Add,
+            vec![Arg::Ref(choice, Sel::Whole), Arg::Const(1.0)],
+        ));
+        let n = texts.len();
+        let mut args = vec![pick];
+        args.extend(texts);
+        Ok(Some(Source::vector(
+            crate::program::VecOp::Choose {
+                n: crate::limits::byte(n),
+            },
+            args,
+        )))
     }
 
     /// The element's children as they show in text (a `<p>`'s and an
@@ -1062,6 +1162,23 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|n| self.p.rd.attr_flag(n, name))
     }
 
+    /// Whether an element above the element, in its template or around
+    /// it, is of a type `which` accepts: where it sits as written, no
+    /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0133).
+    pub(crate) fn within(&self, which: impl Fn(ComponentType) -> bool) -> bool {
+        let (mut t, mut e) = (self.t, self.e);
+        for _ in 0..256 {
+            let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) else {
+                return false;
+            };
+            if which(row.component_type) {
+                return true;
+            }
+            (t, e) = (at, ae);
+        }
+        false
+    }
+
     /// The element's content read as math: its one element child's value
     /// when that is all it holds, else its text and references as math
     /// text. None when it holds nothing, or what it holds is no math.
@@ -1644,6 +1761,22 @@ impl<'a> PlanCtx<'_, 'a> {
             .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
     }
 
+    /// The last of the element's element children written with tag `tag`
+    /// (a graph's `<xLabel>`, #3000): a copy's clone, written nowhere, is
+    /// none.
+    pub(crate) fn last_child_written(&self, tag: &str) -> Option<Inner> {
+        let d = self.p.rd.dast;
+        self.p
+            .rd
+            .elem_children(self.t, self.e)
+            .into_iter()
+            .rfind(|&x| {
+                let node = self.p.rd.owned_row(self.t, self.e, x).node;
+                node != NodeId::NONE && d.str(node).eq_ignore_ascii_case(tag)
+            })
+            .map(Inner)
+    }
+
     /// Whether the element writes an element of tag `tag` among its own
     /// children.
     /// The node the element's `extend` names, as written.
@@ -2002,6 +2135,11 @@ impl<'a> PlanCtx<'_, 'a> {
         plan.list = list;
         let hold = self.p.plan_hold(self.t, inner.0)?;
         self.p.tables[self.t.index()].plans[inner.0.index()].hold = hold;
+        // A repeat-like inner element (a spreadsheet's grid, ADR 0133):
+        // its items, which its own wiring does not plan.
+        if matches!(self.p.rd.own_row(self.t, inner.0).body, Body::Repeat { .. }) {
+            self.p.plan_iteration_names(self.t, inner.0);
+        }
         Ok(())
     }
 
@@ -2306,6 +2444,12 @@ impl PlanCtx<'_, '_> {
             .filter(|&x| self.p.rd.owned_row(at, ae, x).component_type.plays(role))
             .position(|x| x == self.e)
             .map(|k| k + 1)
+    }
+
+    /// The element being planned, as its template's element: what an
+    /// inner element it plans reads of it (`Arg::Elem`, ADR 0133).
+    pub(crate) fn own_elem(&self) -> ElemId {
+        self.e
     }
 
     /// The record of the element's parent, as parsed, when its parent is

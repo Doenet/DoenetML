@@ -789,7 +789,8 @@ impl Reader<'_> {
     /// reference to a component whose content is a number written,
     /// resolved where the element sits (ADR 0028's scope constant, as
     /// amended). A count read through a reference makes the element's
-    /// unique variants uncountable, an info (`doenet-i0023`). Anything
+    /// unique variants uncountable, an info the variants give
+    /// (`doenet-i0023`, CHOICES-2.10). Anything
     /// else is refused: a count computed from a value would be read
     /// before any value is computed.
     fn literal_count(
@@ -797,7 +798,6 @@ impl Reader<'_> {
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
-        node: NodeId,
         a: AttrId,
         name: &str,
     ) -> Result<f64> {
@@ -812,17 +812,7 @@ impl Reader<'_> {
         let m = self.single_macro(a).ok_or_else(refused)?;
         let target = self.literal_target(t, scope, m).ok_or_else(refused)?;
         let text = self.count_text(ar, t, target).ok_or_else(refused)?;
-        let v = text.trim().parse::<f64>().map_err(|_| refused())?;
-        if name == "numToSelect" {
-            let tag = self.dast.str(node).to_string();
-            ar.warn_with(
-                node,
-                "doenet-i0023",
-                &format!("cannot determine unique variants of <{tag}> as numToSelect isn't constant number"),
-                [("component", format!("<{tag}>"))].into_iter().collect(),
-            );
-        }
-        Ok(v)
+        text.trim().parse::<f64>().map_err(|_| refused())
     }
 
     /// The component the reference `m` names, read from `scope`: each
@@ -1573,7 +1563,7 @@ impl Reader<'_> {
                 }
             }
             AttrKind::Literal { .. } => {
-                AttrValue::Literal(self.literal_count(ar, t, scope, node, a, decl.name))
+                AttrValue::Literal(self.literal_count(ar, t, scope, a, decl.name))
             }
             AttrKind::LiteralFlag => AttrValue::LiteralFlag(
                 self.attr_text(a)
