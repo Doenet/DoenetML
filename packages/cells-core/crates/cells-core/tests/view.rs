@@ -473,6 +473,19 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// A graph sends its `<description>` as a child, which DoenetViewer draws
+/// under it in a disclosure (#3345).
+#[test]
+fn a_graph_sends_its_description() {
+    let doc = load(
+        r#"<graph name="g"><point>(1,2)</point><description><p>A described graph.</p></description></graph>"#,
+    )
+    .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    assert!(names.contains(&"description".to_string()), "{names:?}");
+}
+
 /// A graph leading a list item says so, through a `<sideBySide>` too, as
 /// DoenetViewer's graph drops its top margin there (#3345).
 #[test]
