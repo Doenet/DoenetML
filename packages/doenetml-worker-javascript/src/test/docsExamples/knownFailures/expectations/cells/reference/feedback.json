@@ -1,13 +1,4 @@
 {
-    "reference/feedback.mdx#15f46f188e": {
-        "ref": "#3668",
-        "reason": "an award holding a list gives no feedback",
-        "fails": [
-            "after step 2 (submit): shows",
-            "after step 4 (submit): shows",
-            "after step 6 (submit): shows"
-        ]
-    },
     "reference/feedback.mdx#60bab02a65": {
         "ref": "#3762",
         "reason": "a choice answer's submitted response is the place of the choice chosen, so it never equals the choice's text",

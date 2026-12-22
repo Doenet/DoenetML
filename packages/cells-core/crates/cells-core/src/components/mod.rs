@@ -743,6 +743,31 @@ impl ComponentType {
         self.prop_defs().iter().position(|p| p.name == name)
     }
 
+    /// Of `children`, each with its type, in the order written, the ones
+    /// this type supersedes (REFERENCES-1.7): of each type of child it uses
+    /// only one of ([`ComponentDef::read_once`]), every one but the last.
+    /// The one rule the compile pass, the planners and the view all read.
+    pub fn superseded<K>(
+        self,
+        children: impl DoubleEndedIterator<Item = (K, ComponentType)>,
+    ) -> Vec<K> {
+        let read_once = self.def().read_once;
+        let mut seen: Vec<ComponentType> = Vec::new();
+        let mut out = Vec::new();
+        for (k, ty) in children.rev() {
+            if !read_once.contains(&ty) {
+                continue;
+            }
+            if seen.contains(&ty) {
+                out.push(k);
+            } else {
+                seen.push(ty);
+            }
+        }
+        out.reverse();
+        out
+    }
+
     /// A prop name with the current core's spellings mapped to ours.
     pub fn canonical_prop(self, name: &str) -> &str {
         self.alternate_names()
@@ -1898,6 +1923,36 @@ mod tests {
 
     /// [`PlanCtx`]'s planner methods match a recorded count, so the API
     /// grows only deliberately.
+    /// REFERENCES-1.7: of each type of child a type uses only one of, every
+    /// one but the last is superseded; a type it reads many of is not.
+    #[test]
+    fn of_a_child_read_once_the_earlier_ones_are_superseded() {
+        use ComponentType as T;
+        let children = [
+            (0, T::Label),
+            (1, T::Math),
+            (2, T::Label),
+            (3, T::Title),
+            (4, T::Label),
+        ];
+        assert_eq!(T::Point.superseded(children.into_iter()), vec![0, 2]);
+        // A matrix reads one `<math>`, an award one `<when>`.
+        assert_eq!(
+            T::Matrix.superseded([(0, T::Math), (1, T::Math)].into_iter()),
+            vec![0]
+        );
+        assert_eq!(
+            T::Award.superseded([(0, T::When), (1, T::When)].into_iter()),
+            vec![0]
+        );
+        // A legend takes a label per curve.
+        assert!(
+            T::Legend
+                .superseded([(0, T::Label), (1, T::Label)].into_iter())
+                .is_empty()
+        );
+    }
+
     #[test]
     fn plan_ctx_grows_deliberately() {
         // 25: ADR 0045 added `inner`, `plan_inner`, `inner_quotient` and
@@ -1914,7 +1969,7 @@ mod tests {
         // sort compares and what a text joins. 38: ADR 0053 added
         // `ref_prop`, `ref_of_elem` and `ref_cells`, for a sort by a prop
         // of its operands (`sortByProp`, a vector's displacement or tail).
-        // 40: ADR 0058 added `ancestor_prop` and `last_child_text`, for a
+        // 40: ADR 0058 added `ancestor_prop` and `kept_child_text`, for a
         // section's full number and title as text. 41: ADR 0062 added
         // `is_step`, for a step of a cascade, which aggregates its scores.
         // 44: ADR 0064 added `ref_kind`, `not_a_boolean` and `type_mix`, for
@@ -1966,7 +2021,7 @@ mod tests {
         // flag, which a section-wide check work's limit is under.
         // #2945 added `host_word`, a word of the document's language the
         // host gave the load (a section's name and title template).
-        // `last_child` came with a section's title that is not literal
+        // `kept_child` came with a section's title that is not literal
         // text, which reads its `<title>` child's `value`.
         // The markup-text group (ADR 0119) added `children_doenetml`, a
         // `<displayDoenetML>`'s children as DoenetML; the parsons group
@@ -1984,9 +2039,19 @@ mod tests {
         // `sole_literal_text`, a label written as one literal text, a
         // given value a change through `$P.label` sets. `list_pieces`
         // reads an attribute's text and references as a list's children
-        // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4).
-        // `error_not_boxing` reports an attribute in error on an element
-        // made without it (DIAGNOSTICS-2.8: `<math simplify="banana">`).
+        // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4). The
+        // read-once declaration (REFERENCES-1.7) renamed `last_child` and
+        // `last_child_text` to `kept_child` and `kept_child_text`, and added
+        // `supersedes` and `superseded_ref`, which a matrix reads its one
+        // `<math>` through. REFERENCES-1.9 added `extend_shown` and
+        // `writes_child`: what a choice input's extend can't write, choices
+        // of its own and `shuffleOrder`. `stand_in` plans a group or
+        // conditional content of one component, read for its text, as that
+        // component. `error_not_boxing` reports an attribute in error on an
+        // element made without it (DIAGNOSTICS-2.8: `<math simplify="banana">`).
+        // The constraints family (#2962) added `element_refs`: the elements
+        // written in a point's constraint (`<constrainTo><line/>`), each read
+        // as a reference to it.
         // `correctness` is whether a container's answers show and color
         // correctness, its own or its container's (INHERITANCE-1.5), and
         // `submit_label` what its check-work button says.
@@ -2002,7 +2067,7 @@ mod tests {
         // #2993 added `feedback_texts`, a `<choice>`'s feedbacks: the texts
         // its `feedbackCodes` name in the definitions around it, then its
         // `feedbackText`.
-        const PLAN_CTX_METHODS: usize = 90;
+        const PLAN_CTX_METHODS: usize = 95;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

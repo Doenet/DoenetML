@@ -17,7 +17,7 @@ a bare reference to an answer is its submitted response: cells 35 · essential 8
 credits are held from 0 to 1: cells 73 · essential 13 · constant 30 · instrs 28 · components 9
 numbers match within the allowed error: cells 64 · essential 14 · constant 19 · instrs 29 · components 8
 as written, a constant is its float: cells 33 · essential 8 · constant 12 · instrs 12 · components 3
-an award extends another with attributes of its own: cells 45 · essential 8 · constant 17 · instrs 19 · components 6
+an award copied in the same answer compares under attributes of its own: cells 45 · essential 8 · constant 17 · instrs 19 · components 6
 several awards credited add up: cells 47 · essential 8 · constant 19 · instrs 19 · components 10
 six awards of a sixth come to full credit: cells 52 · essential 8 · constant 18 · instrs 25 · components 16
 referencesAreResponses names the inputs a when reads: cells 49 · essential 14 · constant 13 · instrs 21 · components 8
@@ -49,12 +49,12 @@ refused: numAwardsCredited given by a reference: cells 7 · essential 0 · const
 refused: an award's feedback: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: choices beside other content: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-refused: an award outside an answer: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+an award outside an answer does nothing, and gets no warning: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: an award with both a when and content: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 a text in an award decides a text answer (ANSWERS-1.3): cells 41 · essential 8 · constant 17 · instrs 15 · components 6
 refused: a text in a math answer's award: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-refused: an award extending one with a when: cells 17 · essential 5 · constant 8 · instrs 4 · components 3
-refused: an award extending another with content of its own: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+an award extending one with a when is an error at it: cells 35 · essential 8 · constant 13 · instrs 13 · components 7
+an award extending another with content of its own is an error at it: cells 35 · essential 8 · constant 13 · instrs 13 · components 5
 referencesAreResponses may name a point: cells 39 · essential 11 · constant 15 · instrs 12 · components 7
 refused: referencesAreResponses naming an index into a group: cells 22 · essential 7 · constant 11 · instrs 4 · components 5
 a hand-graded answer types into an input and earns nothing: cells 67 · essential 24 · constant 18 · instrs 23 · components 7
