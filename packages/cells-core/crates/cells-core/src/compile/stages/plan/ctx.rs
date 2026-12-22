@@ -649,8 +649,15 @@ impl<'a> PlanCtx<'_, 'a> {
             Child::Elem(k) => Some(*k),
             _ => None,
         });
+        // White space around the one element is no content (a cell's
+        // `<mathInput/>` on a line of its own).
+        let d = self.p.rd.dast;
+        let content = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()))
+            .count();
         if let (Some(k), None) = (elems.next(), elems.next())
-            && children.len() == 1
+            && content == 1
         {
             let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
             ty.def().default_prop?;
