@@ -62,6 +62,7 @@ import {
     Video,
     Embed,
     Spreadsheet,
+    TabularOrSpreadsheet,
     Insert,
     Delete,
     Matching,
@@ -240,7 +241,8 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     label: { component: Label, passthroughChildren: true },
     row: { component: Row, passthroughChildren: true },
     table: { component: Table, passthroughChildren: true },
-    tabular: { component: Tabular, passthroughChildren: true },
+    // A spreadsheet comes as a `tabular` with its cells (#2923).
+    tabular: { component: TabularOrSpreadsheet, passthroughChildren: true },
     cell: { component: Cell, passthroughChildren: true },
     // A span, as the JavaScript viewer draws it (`containerInline`).
     caption: passThroughWithRenamedTag("span"),
