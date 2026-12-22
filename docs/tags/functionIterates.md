@@ -148,9 +148,10 @@ expectedFailures:
 
 **Statement.** A `<functionIterates>` is many things, its iterates (LISTS-1.3): written in text,
 or referred to, it shows them as a list; an index picks one (`$fi[2]`); `numItems` counts them;
-and an operator over a list, such as `<sum>`, takes them. An index past the end while the count
-can change (`numIterates` from a math input) is a blank, with an info at the index (VALUES-1.2,
-DIAGNOSTICS-2.7). A name or a property after it is its own (`$fi.x` names nothing, an error,
+and an operator over a list, such as `<sum>`, takes them. A literal index past the end of iterates
+whose count is written (`$fi[4]` with `numIterates="3"`) names nothing: an error at the index, shown
+in its place (DIAGNOSTICS-2.7). An index past the end while the count can change (`numIterates`
+from a math input) is a blank, with an info at the index (VALUES-1.2, DIAGNOSTICS-2.7). A name or a property after it is its own (`$fi.x` names nothing, an error,
 LISTS-1.3, DIAGNOSTICS-2.7).
 
 ```yaml case
@@ -170,6 +171,34 @@ expectedFailures:
         fails:
             - "after the load: p1 shows"
             - "after the load: p2 shows"
+```
+
+```yaml case
+name: a literal index past the end of iterates whose count is written is an error
+doenetML: |
+    <setup>
+      <function name="f">2x</function>
+      <functionIterates name="fi" function="$f" initialValue="1" numIterates="3"/>
+    </setup>
+    <p name="p">$fi[4]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: "$fi[4]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a literal index past a fixed end is a silent ＿"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$fi[4]"'
+    cells:
+        ref: "#3075"
+        reason: "a literal index past a fixed end is a silent ＿"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$fi[4]"'
 ```
 
 ```yaml case
@@ -844,10 +873,6 @@ expectedFailures:
 - **Symbolic iterates**: a function or an initial value with symbols in it (`x^2+c` from 0, `2x`
   from `a`, `x/3` kept as fractions) iterates symbolically on one core and numerically, or not at
   all, on the other: not stated (#354).
-- **An index past the end of iterates whose count is written** (`$fi[4]` with `numIterates="3"`):
-  DIAGNOSTICS-2.7 makes a literal index past an end the DoenetML fixes an error, and whether a
-  written `numIterates` fixes the end is not stated (open: needs a decision). Both cores show a
-  blank, with no diagnostic.
 - **A cap on `numIterates`**: whether there is one, and where, is not stated (#3576).
 - **`initialValue` not written, and `function` naming a math or written as a formula**: not stated
   (open: needs a decision).

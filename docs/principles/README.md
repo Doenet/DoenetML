@@ -622,7 +622,9 @@ An `expect` has any of:
     The JavaScript core draws a function through a curve of its own, with its formula; the cells
     core sends 200 points along it (#3292), read between them on a line. The JavaScript core's
     curve is found by the function's formula, and by its label among curves of one formula: two
-    functions drawn with one formula and one label can't be told apart, which the check says.
+    functions drawn with one formula and one label can't be told apart, which the check says. A
+    function not drawn (in a `<setup>`, in text, or hidden) is not drawn, whatever other
+    function's curve draws its formula.
 
   A circle's and a polygon's `filled` is a field of its own, not of its `style` as a point's
   `filled` is: it says whether the shape is filled, which is written on it, not how a marker is
