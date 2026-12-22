@@ -30,6 +30,15 @@ export type MessageKey =
     | "footnote-show"
     | "footnote-hide"
     | "description-more-information"
+    | "image-attribution-image"
+    | "image-attribution-title"
+    | "image-attribution-by"
+    | "image-attribution-author-only"
+    | "image-attribution-public-domain"
+    | "image-attribution-licensed"
+    | "image-attribution-cc-license"
+    | "image-attribution-named-license"
+    | "image-attribution-or"
     | "slider-previous"
     | "slider-next"
     | "keyboard-open"
@@ -895,6 +904,15 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "footnote-show",
     "footnote-hide",
     "description-more-information",
+    "image-attribution-image",
+    "image-attribution-title",
+    "image-attribution-by",
+    "image-attribution-author-only",
+    "image-attribution-public-domain",
+    "image-attribution-licensed",
+    "image-attribution-cc-license",
+    "image-attribution-named-license",
+    "image-attribution-or",
     "slider-previous",
     "slider-next",
     "keyboard-open",
