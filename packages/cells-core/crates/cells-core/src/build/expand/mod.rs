@@ -213,6 +213,9 @@ pub(in crate::build) struct Builder<'c> {
     /// shows (CHOICES-1.5), the stand-in made for it.
     pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
     pub(in crate::build) missing: Option<SlotId>,
+    /// The slots of the operators derived props are, made where a
+    /// reference is resolved, by what they hold (ADR 0127).
+    pub(in crate::build) derived: HashMap<SlotId, ValueType>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
     pub(in crate::build) consts: HashMap<u64, SlotId>,
@@ -701,6 +704,7 @@ impl<'c> Builder<'c> {
             stand_ins: HashMap::new(),
             shown_stand_ins: HashMap::new(),
             missing: None,
+            derived: HashMap::new(),
             consts: HashMap::new(),
             holds: Vec::new(),
             seeds: Vec::new(),
@@ -780,7 +784,8 @@ impl<'c> Builder<'c> {
                         .collect(),
                 );
             }
-            PropSel::TableList => return None,
+            // Made where the reference is resolved (ADR 0127).
+            PropSel::TableList | PropSel::Derived { .. } => return None,
             PropSel::At(at) => at,
         };
         let n = self.slots().n_public(comp);
@@ -1593,6 +1598,12 @@ impl<'c> Builder<'c> {
             (target, Some(prop)) => {
                 // A prop its element types, of an element planning decided
                 // reads as a boolean (an answer's `submitted`, #3706).
+                let credit_digits = match &target {
+                    Resolved::Comp(c) => self.components.component_type[c.index()]
+                        .credit_digits(prop.sel)
+                        .map(|digits| (*c, digits)),
+                    _ => None,
+                };
                 let boolean = match &target {
                     Resolved::Comp(c) => {
                         prop.of.prop_by_element(prop.sel)
@@ -1613,8 +1624,16 @@ impl<'c> Builder<'c> {
                 if let Some(expr) = self.expr_target(targets[0]) {
                     targets[0] = expr;
                 }
-                // A string id shows as a text, a math cell as a math.
-                let held = self.value_type(targets[0]);
+                // A string id shows as a text, a math cell as a math; a
+                // derived prop's operator says, made just now (ADR 0127).
+                let held = match prop.sel.derived() {
+                    Some((op, _)) => match crate::components::derived::holds(op) {
+                        2 => ValueType::Text,
+                        1 => ValueType::Math,
+                        _ => ValueType::Number,
+                    },
+                    None => self.value_type(targets[0]),
+                };
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
                     None if boolean => Role::BooleanValue.ty(),
@@ -1627,6 +1646,15 @@ impl<'c> Builder<'c> {
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
                 self.set_source(s, BuiltSource::Alias(targets[0]));
+                // An answer's credit shows the digits the answer asks
+                // (`displayDigitsForCreditAchieved`, #3760).
+                if let Some((answer, digits)) = credit_digits
+                    && let Some(pi) = component_type.prop_index("displayDigits")
+                {
+                    let from = self.slot(answer, digits);
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Alias(from));
+                }
             }
             (target, None) => {
                 let referent = self.single_component(target, plan)?;

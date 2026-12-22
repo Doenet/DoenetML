@@ -611,16 +611,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#2995"
-        reason: "inline on an answer is cells-unsupported-attribute, and shuffleOrder, preserveLastChoice and inline are no properties; the response is the choice's place (#3762)"
+        reason: "the response shown is the choice's place, not its text (#3762)"
         fails:
-            - "after the load (variant 1): shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"a\" shuffleOrder preserveLastChoice inline>'
             - "after step 1 (choose) (variant 1): shows"
             - "after step 3 (submit) (variant 1): shows"
-            - "after the load (variant 2): shows"
             - "after step 1 (choose) (variant 2): shows"
             - "after step 3 (submit) (variant 2): shows"
-            - "after the load (variant 3): shows"
             - "after step 1 (choose) (variant 3): shows"
             - "after step 3 (submit) (variant 3): shows"
 ```
@@ -6830,20 +6826,6 @@ expectedFailures:
         reason: "choosing the disabled choice chooses it"
         fails:
             - "after step 12 (submit): shows"
-    cells:
-        ref: "#3760"
-        reason: "disableWrongChoices is cells-unsupported-attribute; a choice has no disabled property (#3693)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"ans\" disableWrongChoices>'
-            - "after step 1 (submit): shows"
-            - "after step 3 (submit): shows"
-            - "after step 5 (submit): shows"
-            - "after step 7 (submit): shows"
-            - "after step 9 (submit): shows"
-            - "after step 10 (reload): shows"
-            - "after step 11 (choose): shows"
-            - "after step 12 (submit): shows"
 ```
 
 ```yaml case
@@ -6914,15 +6896,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[x^2] [y] [B] [answer] 0.8" } }
     - { do: typeMath, name: mi1, value: x, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[x] [y] [B] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "forAnswer on a choice input is cells-unsupported-attribute"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" forAnswer=\"$ans\">'
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -7164,9 +7137,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#2995, #3879"
-        reason: "forAnswer on a choice input is cells-unsupported-attribute, and an input outside its answer is never colored"
+        reason: "an input outside its answer is never colored"
         fails:
-            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" forAnswer=\"$ans\">'
             - "after step 3 (submit): renders ci: correctness"
             - "after step 3 (submit): renders mi: correctness"
 ```
@@ -7256,14 +7228,6 @@ steps:
           shows: "[answer] [answer] 0.333 0.33333333 8 3 1 2"
           references:
               - { ref: $d.creditAchieved, value: 0.3333333333333333 }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "displayDigitsForCreditAchieved is cells-unsupported-attribute, and neither it nor numAwardsCredited is a property"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"l\" displayDigitsForCreditAchieved=\"8\" numAwardsCredited=\"2\">'
-            - "after step 4 (submit): shows"
 ```
 
 ## E. Attempts, correctness display, check work and the label
@@ -8208,14 +8172,6 @@ doenetML: <answer name="ac" inline><label>Pick:</label><choice credit="1">yes</c
 expect:
     renders:
         ac: { inline: true, label: "Pick:", labelHasLatex: false, labelPosition: start }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "inline is an unsupported attribute on an answer, so its choices are a list of buttons"
-        fails:
-            - 'after the load: renders ac: inline is false'
-            - 'after the load: renders ac: it is drawn as a list of buttons'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"ac\" inline>'
 ```
 
 ```yaml case

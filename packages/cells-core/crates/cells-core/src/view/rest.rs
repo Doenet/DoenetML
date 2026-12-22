@@ -525,7 +525,7 @@ fn in_pretzel(doc: &Document, c: CompIdx) -> bool {
 
 /// Whether a container above `c` has a section-wide check work whose
 /// button submits it (ADR 0097), so it shows none of its own.
-fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
+pub(crate) fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let mut p = r.doc.parent(c);
     while let Some(at) = p {
         if prop_cell(r.doc, at, "suppressAnswerSubmitButtons").is_some()
@@ -750,7 +750,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ),
         ("_fractionInputComponent", math_input_box()),
         // A cascade (ADR 0062): a block around the steps it shows, its
-        // `<title>` not drawn; a message a block, when shown.
+        // `<title>` not drawn; a message, when shown, a paragraph, as the
+        // current core's `cascadeMessage` is a `<p>` (`Aliases.js`).
         (
             "cascade",
             Contract {
@@ -762,7 +763,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "cascadeMessage",
             Contract {
-                name: Some("div"),
+                name: Some("p"),
                 ..Contract::default()
             },
         ),

@@ -374,6 +374,24 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
+        // A derived prop: its operator over the props it reads, made here
+        // (ADR 0127).
+        if let Some(RefProp { of, sel }) = prop
+            && let Some((op, parts)) = sel.derived()
+        {
+            let mut inputs = Vec::with_capacity(parts.len());
+            for &k in parts {
+                let part = RefProp::of(of, PropSel::At(PropAt::Position(k as usize)));
+                let (nodes, _) = self.targets_of(at.clone(), Some(part), label.clone(), t, Some(1));
+                match nodes.first().copied().flatten() {
+                    Some(n) => inputs.push(n),
+                    None => return (vec![None], label),
+                }
+            }
+            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let node = self.op(t, spec, inputs);
+            return (vec![Some(node)], label);
+        }
         let entries = &self.c.plans.refs[p.index()].entries;
         if entries.is_empty() || matches!(at, At::Missing) {
             return self.targets_of(at, prop, label, t, expected);

@@ -254,3 +254,13 @@ test("includeAutoNumber and includeAutoName put the number and the name before a
         "Section 2: B",
     );
 });
+
+test("a lorem's paragraphs are paragraphs, with no wrapper, as DoenetViewer draws them", async () => {
+    await open(
+        `<section name="s"><lorem name="l" generateParagraphs="2"/></section>`,
+    );
+    const paragraphs = container.querySelectorAll("#s > .para[role=paragraph]");
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[0].id).toBe("l");
+    expect(container.querySelector("#s p")).toBeNull();
+});

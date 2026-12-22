@@ -494,6 +494,10 @@ impl Compiler {
             &work.to_plan,
         );
         boxes.enter(Stage::Plan);
+        // A derived prop nothing in the document names is not planned
+        // (ADR 0127).
+        let names = read_names(dast);
+        READ_NAMES.with(|r| *r.borrow_mut() = Some(names));
         let prior = boxes.prior;
         let (mut tables, mut ar, boxes, mut planned) = stages::plan::plan(
             Reader::new(dast, &settled),
@@ -509,6 +513,8 @@ impl Compiler {
         let mut boxes = boxes.relink(prior);
         drop(parsed);
         boxes.restart_if_needed().map_err(one)?;
+        drop_unread_derived(&settled, &mut tables);
+        READ_NAMES.with(|r| *r.borrow_mut() = None);
         boxes.enter(Stage::Link);
         let root_warnings = stages::link::link(
             Reader::new(dast, &settled),
@@ -589,4 +595,88 @@ impl Compiler {
             warnings,
         })
     }
+}
+
+/// Every derived prop ([`crate::components::PropDef::derived`]) the
+/// document reads no prop of its name of, by any reference written in it
+/// (a reference check declared at the load among them), planned as the
+/// missing value: it costs no element anything (ADR 0127). A choice's
+/// stand-in, an extend and a collect read a prop of the same name, so
+/// what one keeps another has.
+fn drop_unread_derived(settled: &Settled, tables: &mut [Tables]) {
+    for (ti, tpl) in settled.templates.iter().enumerate() {
+        for (ei, el) in tpl.elems.iter().enumerate() {
+            let ty = el.component_type;
+            let Some(plan) = tables[ti].plans.get_mut(ei) else {
+                continue;
+            };
+            for (pi, def) in ty.prop_defs().iter().enumerate() {
+                if unread_derived(def)
+                    && let Some(source) = plan.props.get_mut(pi)
+                {
+                    *source = Source::absent();
+                }
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// The derived props' names the document being compiled reads, while
+    /// it is planned: a derived prop of another name is planned as the
+    /// missing value (ADR 0127). None outside a compile: every one is
+    /// planned.
+    static READ_NAMES: std::cell::RefCell<Option<Vec<&'static str>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Whether derived prop `def` goes unread in the document being compiled
+/// (ADR 0127).
+pub(crate) fn unread_derived(def: &crate::components::PropDef) -> bool {
+    def.derived
+        && READ_NAMES.with(|r| {
+            r.borrow()
+                .as_ref()
+                .is_some_and(|read| !read.contains(&def.name))
+        })
+}
+
+/// The names of the derived props of every type, once.
+fn derived_names() -> &'static [&'static str] {
+    static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        let mut names: Vec<&'static str> = ComponentType::ALL
+            .iter()
+            .flat_map(|ty| ty.prop_defs().iter())
+            .filter(|d| d.derived)
+            .map(|d| d.name)
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    })
+}
+
+/// The derived props' names a reference in `dast` has in its path, a
+/// reference site's among them.
+fn read_names(dast: &Dast) -> Vec<&'static str> {
+    let all = derived_names();
+    let mut read = Vec::new();
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        if dast.kind(n) != crate::dast::NodeKind::Macro {
+            continue;
+        }
+        for &part in dast.macro_path(n) {
+            let part = dast.strings.get(part);
+            if let Some(&name) = all.iter().find(|&&a| a == part)
+                && !read.contains(&name)
+            {
+                read.push(name);
+            }
+        }
+        if read.len() == all.len() {
+            break;
+        }
+    }
+    read
 }

@@ -1,0 +1,10 @@
+{
+    "name": "sample-style-palette",
+    "tier": "sample",
+    "mechanism": "graph: the style palette's points and lines, unnamed (first render only)",
+    "source": {
+        "file": "sample-style-palette.doenet"
+    },
+    "steps": [],
+    "notes": "From packages/docs-nextra/content/reference/stylePalette.mdx, the example at line 40. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}
