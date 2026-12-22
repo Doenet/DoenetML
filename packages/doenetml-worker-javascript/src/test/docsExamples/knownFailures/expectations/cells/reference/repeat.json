@@ -15,16 +15,6 @@
             "after the load: unexpected error cells-uncopyable-type at \"$nameR[2]\""
         ]
     },
-    "reference/repeat.mdx#78943a734d": {
-        "ref": "#3825",
-        "reason": "a repeat whose for is another repeat is refused, and $d.P and $d.L name nothing: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported at \"<repeat for=\\\"$data\\\" valueName=\\\"d\\\">",
-            "after the load: unexpected error cells-unknown-prop at \"$d.P\"",
-            "after the load: unexpected error cells-unknown-prop at \"$d.L\""
-        ]
-    },
     "reference/repeat.mdx#e3cc8ee8b1": {
         "ref": "#3015, #3794",
         "reason": "a bare $randomPoints is refused, and so is $randomPoints[$n] in a <p>: error boxes",
