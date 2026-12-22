@@ -102,18 +102,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[3] [answer] 1" } }
     - { do: typeMath, name: m, value: "1/3", expect: { shows: "[1/3] [answer] 1" } }
     - { do: submit, name: a, expect: { shows: "[1/3] [answer] 0" } }
-expectedFailures:
-    cells:
-        ref: "#3707"
-        reason: "a <conditionalContent> inside the award's <text> is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<text><conditionalContent condition=\"abs($m)'
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (submit): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
