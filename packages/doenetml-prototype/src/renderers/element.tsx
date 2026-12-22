@@ -89,6 +89,11 @@ export const Element = React.memo(
             if (element?.type !== "error" || element.position) {
                 return undefined;
             }
+            // The view sends the position of the diagnostic the box shows.
+            if (element.data?.position) {
+                return element.data.position;
+            }
+            // Else, by its message, when only one error diagnostic has it.
             const found = (flatDastSelector(state).diagnostics ?? []).filter(
                 (d: any) => d.type === "error" && d.message === element.message,
             );
@@ -124,6 +129,16 @@ export const Element = React.memo(
             return (
                 // @ts-ignore
                 <DastErrorComponent
+                    htmlId={(() => {
+                        const unprefixed = generateHtmlId(
+                            value as any,
+                            annotation,
+                            ancestors,
+                        );
+                        return unprefixed == null
+                            ? undefined
+                            : idPrefix + unprefixed;
+                    })()}
                     errorNode={
                         errorPosition
                             ? { ...value, position: errorPosition }
