@@ -34,7 +34,7 @@ enum SelKey {
     Whole,
     Coord(u8),
     Item(u8, u8),
-    Port(u8),
+    Port(u16),
 }
 
 impl From<Sel> for SelKey {
@@ -509,7 +509,7 @@ impl Share<'_> {
             }
             let hold = hold_number(hold);
             let rc = self.refs.class(&self.c.refs, p.path);
-            let at = |k: usize| Node::Ext(rc, SelKey::Port(k as u8));
+            let at = |k: usize| Node::Ext(rc, SelKey::Port(k as u16));
             let props = &self.c.templates[p.rt.index()].tables.plans[p.re.index()].props;
             let mut bits = vec![Carried::default(); props.len()];
             self.carried(p.rt, p.re, &mut bits);
