@@ -911,7 +911,7 @@ fn check_sequence(
         _ => (names.len(), ports.len() - 1 - names.len()),
     };
     let mixture = ["means", "standardDeviations", "weights"];
-    // A count read from elsewhere, the draw's last input (ADR 0128).
+    // A count read from elsewhere, the draw's last input (ADR 0129).
     let counted = matches!(op, VecOp::Draws { counted: true, .. });
     for (i, &n) in ports[1..].iter().enumerate() {
         let name = match op {
@@ -955,7 +955,7 @@ fn check_sequence(
     };
     // Coprime values of a computed count, when it can be more than one:
     // positive whole numbers, `from` and `step` sharing no factor (as
-    // the planner refuses for a literal count, ADR 0128).
+    // the planner refuses for a literal count, ADR 0129).
     if let VecOp::Draws {
         dist:
             Dist::Sequence {
