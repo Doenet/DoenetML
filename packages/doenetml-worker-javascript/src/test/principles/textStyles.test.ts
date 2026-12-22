@@ -75,12 +75,25 @@ describe("the renderers that read a text's style", () => {
         }
     });
 
-    it("in a graph: exactly those that call resolveTextColor, but the legend (#4117)", () => {
+    it("in a graph: exactly those that call resolveTextColor, but the legend (docs/tags/legend.md, Open items)", () => {
         expect(Object.keys(TEXT_STYLE_READERS.inGraph).sort()).toEqual(
             renderersMatching(/\bresolveTextColor\(/).filter(
                 (r) => r !== "legend",
             ),
         );
+    });
+
+    it("in a graph, read only the props each renderer passes resolveTextColor", () => {
+        for (const [renderer, props] of Object.entries(
+            TEXT_STYLE_READERS.inGraph,
+        )) {
+            const passed = [
+                ...SOURCES.get(renderer)!.matchAll(
+                    /resolveTextColor\(\s*SVs\.(\w+)/g,
+                ),
+            ].map((m) => m[1]);
+            expect(props, renderer).toEqual([...new Set(passed)]);
+        }
     });
 
     it("draw a label or a choice in their own colors: exactly the controls", () => {
@@ -256,12 +269,16 @@ describe("describeTextStyle, in the JavaScript core's form", () => {
         const d = dast([
             ["document", {}, [1]],
             ["label", { selectedStyle: RED }, [2]],
-            ["graph", {}, [3, 4, 5]],
+            ["graph", {}, [3, 4, 5, 6]],
             ["text", { selectedStyle: BLACK }],
             ["math", { selectedStyle: RED }],
             ["point", { selectedStyle: RED }],
+            ["text", {}],
         ]);
         expect(describeTextStyle(d, 3)).toEqual(PAGE);
+        // A text sent no style in a graph is the page's, not its
+        // container's: the board draws it on its own.
+        expect(describeTextStyle(d, 6)).toEqual(PAGE);
         expect(describeTextStyle(d, 4)).toEqual(RED_DRAWN);
         expect(describeTextStyle(d, 5)).toMatch(
             /^it is drawn in a graph as a <point>: only a text/,
@@ -271,7 +288,7 @@ describe("describeTextStyle, in the JavaScript core's form", () => {
 
     it("doesn't describe a control, what is in one, or a link's words", () => {
         const d = dast([
-            ["document", {}, [1, 3, 5, 7]],
+            ["document", {}, [1, 3, 5, 7, 9]],
             ["updateValue", { selectedStyle: RED }, [2]],
             ["label", { selectedStyle: RED }],
             ["textInput", {}, [4]],
@@ -279,6 +296,8 @@ describe("describeTextStyle, in the JavaScript core's form", () => {
             ["ref", {}, [6]],
             ["em", {}],
             ["ref", {}, [8]],
+            ["text", { selectedStyle: RED }],
+            ["ref", { createButton: true }, [10]],
             ["text", { selectedStyle: RED }],
         ]);
         expect(describeTextStyle(d, 1)).toMatch(
@@ -293,6 +312,10 @@ describe("describeTextStyle, in the JavaScript core's form", () => {
         expect(describeTextStyle(d, 6)).toMatch(/in a link's color/);
         // A text in a link draws its own color over the link's.
         expect(describeTextStyle(d, 8)).toEqual(RED_DRAWN);
+        // A <ref> drawn as a button draws its words in a button's colors.
+        expect(describeTextStyle(d, 10)).toMatch(
+            /^it is drawn inside a <ref>, which draws its words in colors of its own/,
+        );
     });
 
     it("reaches a division's title, sent apart from its children, as drawn inside the division", () => {

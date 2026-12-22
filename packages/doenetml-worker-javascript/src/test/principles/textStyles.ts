@@ -12,7 +12,9 @@
  *   `textRendererStyle`, one in a graph that calls `resolveTextColor`);
  * - else from the nearest enclosing element whose color is read so, as CSS
  *   inherits it (outside a graph only: a graph's board draws each text on
- *   its own);
+ *   its own), but not past a footnote, an error or a `<prefigure>`, whose
+ *   renderers draw their content in the page's color
+ *   (`PAGE_COLOR_RENDERERS`);
  * - else the page's text, `var(--canvasText)`, written as style 0's colors,
  *   `black` and `white` (`PAGE`).
  *
@@ -56,7 +58,8 @@ export const TEXT_STYLE_FIELDS = new Set([
  *   `textStyleWhereDrawn` first: a function or a point drawn as text is in
  *   its container's text color (INHERITANCE-1.5).
  * - `inGraph`: in a graph, the renderers that call `resolveTextColor` for
- *   a text they draw on the board, but `legend` (#4117).
+ *   a text they draw on the board, but `legend`, whose labels' text color
+ *   the `<legend>` spec leaves open (`docs/tags/legend.md`, Open items).
  */
 export const TEXT_STYLE_READERS: {
     outside: Record<string, string[]>;

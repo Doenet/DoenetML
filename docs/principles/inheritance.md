@@ -1929,6 +1929,21 @@ expectedFailures:
 ```
 
 ```yaml case
+name: in a graph, a group's styleNumber reaches the objects in it, through a nested group, and wins over the graph's
+doenetML: |
+    <graph styleNumber="2"><shortDescription>g</shortDescription>
+      <group styleNumber="4"><point name="P">(1,2)</point><group><point name="R">(2,2)</point></group><point name="S" styleNumber="3">(3,3)</point></group>
+      <point name="Q">(3,4)</point>
+    </graph>
+expect:
+    renders:
+        P: { style: { markerColor: "#644CD6" } }
+        R: { style: { markerColor: "#644CD6" } }
+        S: { style: { markerColor: "#a6510c" } }
+        Q: { style: { markerColor: "#D4042D" } }
+```
+
+```yaml case
 name: with no styleNumber, text is style 0 and a graphical object style 1
 doenetML: <text name="t">a</text><graph><point name="P"/></graph><p>$t.styleNumber $P.styleNumber</p>
 expect: { shows: "a [graph] 0 1" }
@@ -2952,13 +2967,18 @@ expectedFailures:
 
 ```yaml case
 name: an alert, an emphasis and a span take the style around them, or their own
-doenetML: <div name="d" styleNumber="3">dw <alert name="a">al</alert> <em name="e">em</em> <span name="sp">sp</span></div><alert name="a2" styleNumber="2">x</alert>
+doenetML: |
+    <div name="d" styleNumber="3">dw <alert name="a">al</alert> <em name="e">em</em> <span name="sp">sp</span>
+      <em name="e2" styleNumber="2">em2 <text name="t2">t</text></em></div>
+    <alert name="a2" styleNumber="2">x</alert>
 expect:
     renders:
         d: { textColor: "#BE5A0E" }
         a: { textColor: "#BE5A0E" }
         e: { textColor: "#BE5A0E" }
         sp: { textColor: "#BE5A0E" }
+        e2: { textColor: "#D4042D" }
+        t2: { textColor: "#D4042D" }
         a2: { textColor: "#D4042D" }
 expectedFailures:
     js:
@@ -2969,15 +2989,18 @@ expectedFailures:
             - "after the load: renders a: textColor"
             - "after the load: renders e: textColor"
             - "after the load: renders sp: textColor"
+            - "after the load: renders e2: textColor"
             - "after the load: renders a2: textColor"
     cells:
         ref: "#4227"
-        reason: "no text color is sent for a container"
+        reason: "no text color is sent for a container or for a text in one"
         fails:
             - "after the load: renders d: textColor"
             - "after the load: renders a: textColor"
             - "after the load: renders e: textColor"
             - "after the load: renders sp: textColor"
+            - "after the load: renders e2: textColor"
+            - "after the load: renders t2: textColor"
             - "after the load: renders a2: textColor"
 ```
 
@@ -5282,9 +5305,11 @@ are in the styles of the objects it names.
 - Three levels of nesting, such as a copy of an extend of an extend inside a fixed group.
 - What INHERITANCE-1.13 says of words `renders` can't reach: a point, a vector or a line drawn as
   text in prose on the JavaScript core (drawn by the math that stands for it, whose name isn't the
-  object's), an entry of a list drawn in prose, the label of an input or a button, and words in a
+  object's), an entry of a list drawn in prose (drawn by a copy inside the list), the label of an input or a button, and words in a
   link; and whether a background fills a block container's box or only an inline one's words (the
-  renderer's layout, which `renders` doesn't read).
+  renderer's layout, which `renders` doesn't read). Reaching the first two needs the headless core
+  to say which element is drawn for a component: neither its flat DAST nor its other calls link
+  the math or the copy drawn to the component it stands for.
 - What INHERITANCE-1.11 says is drawn, for every graphical object but a point: `renders` describes
   only a point so far, so its cases are on points.
 - `disableAfterCorrect` with a `<choiceInput>`.
