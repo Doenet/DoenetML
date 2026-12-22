@@ -193,14 +193,11 @@ expectedFailures:
         fails:
             - "after the load: renders g: xLabel"
     cells:
-        ref: "#2982, #3000"
-        reason: "hide is refused on an xLabel, with an error box, and a graph has no axis labels"
+        ref: "#3000"
+        reason: "a graph has no xLabel property"
         fails:
             - "after the load: $g.xLabel is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<xLabel hide=\"$b\">time</xLabel>"'
             - "after step 1 (setBoolean): $g.xLabel is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<xLabel hide=\"$b\">time</xLabel>"'
-            - 'after the load: renders g: xLabel is "time", expected ""'
 ```
 
 ## Outside a graph

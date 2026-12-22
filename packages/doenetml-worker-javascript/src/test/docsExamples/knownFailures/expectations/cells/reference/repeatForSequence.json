@@ -25,9 +25,7 @@
             "after the load: no info at \"$randomPoints[$n]\"",
             "after the load: unexpected error cells-unsupported at \"$randomPoints[$n]\"",
             "after step 1 (typeMath): shows",
-            "after step 1 (typeMath): unexpected error cells-unsupported at \"$randomPoints[$n]\"",
-            "after the load: unexpected error cells-unsupported at \"$randomPoints\"",
-            "after step 1 (typeMath): unexpected error cells-unsupported at \"$randomPoints\""
+            "after step 1 (typeMath): unexpected error cells-unsupported at \"$randomPoints[$n]\""
         ]
     }
 }

@@ -287,7 +287,11 @@ impl<'a> Planning<'a> {
                     ElemId::below(self.rd.elem_count(b)).any(|x| {
                         let row = self.rd.own_row(b, x);
                         let ty = row.component_type;
-                        ty.reader_works()
+                        // One linked to its counterpart in the repeat is
+                        // that component (`link_rebuilt_iterations`).
+                        let linked = row.cloned && row.copy == CopyKind::Extend;
+                        !linked
+                            && (ty.reader_works()
                         || ty.takes_submissions()
                         // A bare `$r` shows what is drawn as text, which
                         // no drag reaches.
@@ -296,10 +300,13 @@ impl<'a> Planning<'a> {
                         || self.tables[b.index()].plans[x.index()]
                             .props
                             .iter()
-                            .any(|s| matches!(s, Source::Leaf(Leaf::Scope(ScopeConst::Draw))))
+                            .any(|s| matches!(s, Source::Leaf(Leaf::Scope(ScopeConst::Draw)))))
                     })
                 });
             if stateful {
+                // A repeat rebuilt in a copied container is refused at the
+                // copy, which is written.
+                let e = self.clones.rebuilt.get(&(t, e)).copied().unwrap_or(e);
                 self.box_in_place(
                     t,
                     e,
@@ -974,6 +981,20 @@ impl<'a> Planning<'a> {
             return Ok(ElemShape::Cloned);
         }
         if el == NodeId::NONE {
+            // A repeat rebuilt in a copied container (COPIES-1.10) is
+            // planned as the copy of the repeat it is rebuilt from.
+            let row = self.rd.own_row(t, e);
+            if row.source != NodeId::NONE && row.extend.is_some() {
+                // A `<repeat for>` plans its item by its machinery, as a
+                // written extend of one does; any other aliases the
+                // repeat's table, its iteration names planned beside.
+                if component_type.def().machinery.is_some() {
+                    return Ok(ElemShape::ByType(row.extend));
+                }
+                let original = row.extend;
+                self.tables[t.index()].plans[e.index()].extend = original;
+                return Ok(ElemShape::Cloned);
+            }
             return Ok(ElemShape::Synthetic);
         }
         // Every `extend` was planned when outlining (ADR 0031). A container

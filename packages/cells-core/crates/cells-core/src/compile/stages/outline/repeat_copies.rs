@@ -289,6 +289,83 @@ impl Outlining<'_> {
             self.outlined_mut(sub).children = kids;
         }
         self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
+        self.link_rebuilt_iterations(t, e, p, sub, rt, re);
         Ok(())
+    }
+
+    /// The iterations of rebuilt repeat `e` of template `t` (body `sub`,
+    /// `extend` `p`), when it shows the repeat `re` of template `rt`
+    /// again: an `extend` (in a copied container too) or a bare `$r`
+    /// (REFERENCES-1.9). Each component of its iteration `i`, written in
+    /// the same DoenetML, extends its counterpart in the repeat's
+    /// iteration `i`, so they are one: one state, the same draws, and a
+    /// write to either is the repeat's. A `copy` makes new iterations and
+    /// is left as rebuilt. A component with a body of its own (a select,
+    /// a repeat) or in a template inside an iteration has no counterpart
+    /// reached this way and stays its own; planning refuses the repeat if
+    /// it holds state (`refuse_stateful_extends`).
+    fn link_rebuilt_iterations(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        sub: TemplateId,
+        rt: TemplateId,
+        re: ElemId,
+    ) {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        let bare = el.node != NodeId::NONE && d.kind(el.node) == NodeKind::Macro;
+        if !(el.copy == CopyKind::Extend || bare) {
+            return;
+        }
+        let Body::Repeat { template: ob } = self.outlined(rt).elems[re.index()].body else {
+            return;
+        };
+        let by_node: HashMap<NodeId, ElemId> = self
+            .outlined(ob)
+            .elems
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| x.node != NodeId::NONE)
+            .map(|(i, x)| (x.node, ElemId::from_index(i)))
+            .collect();
+        let base = self.ar.refs[p.index()].clone();
+        if base.steps.iter().any(|s| match s {
+            Step::Iter(ix) | Step::Item(_, ix) => {
+                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(_)))
+            }
+            _ => false,
+        }) {
+            return;
+        }
+        for y in ElemId::below(self.outlined(sub).elems.len()) {
+            let node = self.outlined(sub).elems[y.index()].node;
+            let Some(&x) = by_node.get(&node) else {
+                continue;
+            };
+            // One with a body of its own (a select's picks, a repeat's
+            // iterations) is not reached by an alias of its ports: it
+            // stays its own, refused if it draws (decision 3).
+            if !matches!(self.outlined(ob).elems[x.index()].body, Body::Plain) {
+                continue;
+            }
+            let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(1)).collect();
+            steps.push(Step::Iter(IndexPlan {
+                terms: vec![IndexTerm::Iter(0)],
+            }));
+            steps.push(Step::Elem(x));
+            let link = self.ar.push_ref(RefPlan::made(
+                base.hops + 1,
+                steps,
+                None,
+                RefDisplay::Spelled("(the repeat's iteration)".into()),
+            ));
+            let row = &mut self.outlined_mut(sub).elems[y.index()];
+            row.extend = Some(link);
+            row.cloned = true;
+            row.copy = CopyKind::Extend;
+            crate::compile::read::record_read(&mut self.work.reads, sub, y, link);
+        }
     }
 }
