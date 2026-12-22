@@ -1148,6 +1148,78 @@ describe("verbs and credit", () => {
         return r.component.component;
     }
 
+    // A matching's premise and response named by their places shown, the
+    // core's `setMatch` by their places written (#3349). Where it renders,
+    // the orders are computed when its renderer reads them.
+    it("sets and clears a matching's matches by the places the renderer names", () => {
+        const source = (
+            shuffle: boolean,
+        ) => `<matching name="m" shuffleOrder="${shuffle}">
+<match><premise>A</premise><response>1</response></match>
+<match><premise>B</premise><response>2</response></match>
+<match><premise>C</premise><response>3</response></match>
+<match><premise>D</premise><response>4</response></match>
+</matching>`;
+        const open = (shuffle: boolean) => {
+            const doc = core.createDocument({ render: false });
+            doc.load({ source: source(shuffle) });
+            const m = idOf(doc, "m");
+            const send = (
+                actionName: string,
+                args: Record<string, unknown> = {},
+            ) => doc._rendererAction({ componentIdx: m, actionName, args });
+            const read = (name: string) =>
+                doc.readProperties(m, [name])[name] as unknown;
+            // The matches, as the core keeps them: a premise's responses as
+            // the bits of its entry.
+            const matches = () => {
+                const bridge = (doc as any)._bridge;
+                const c = bridge._componentById.get(m);
+                return Array.from(
+                    bridge.core.prop_cells(c, "matchState") as Uint32Array,
+                ).map((cell) => bridge.table.value(cell));
+            };
+            return { doc, send, read, matches };
+        };
+        {
+            const { doc, send, matches } = open(false);
+            send("setMatch", {
+                premiseSlot: 2,
+                responseSlot: 3,
+                matched: true,
+            });
+            send("setMatch", { premiseSlot: 1, responseSlot: 1 });
+            // Premise 2 to response 3, premise 1 to response 1, as bits.
+            expect(matches()).toEqual([1, 4, 0, 0]);
+            send("setMatch", {
+                premiseSlot: 2,
+                responseSlot: 3,
+                matched: false,
+            });
+            expect(matches()).toEqual([1, 0, 0, 0]);
+            // A place out of range, or a card sort's pile, changes nothing.
+            send("setMatch", { premiseSlot: 5, responseSlot: 1 });
+            send("setMatch", { premiseSlot: 3, pile: "new", matched: true });
+            expect(matches()).toEqual([1, 0, 0, 0]);
+            send("clearMatches");
+            expect(matches()).toEqual([0, 0, 0, 0]);
+            doc.dispose();
+        }
+        {
+            // Shuffled: the slot shown is read back as the place written.
+            const { doc, send, read, matches } = open(true);
+            const premises = read("premiseOrder") as number[];
+            const responses = String((read("responseOrder") as string[])[0])
+                .split(",")
+                .map(Number);
+            send("setMatch", { premiseSlot: 1, responseSlot: 4 });
+            const expected = [0, 0, 0, 0];
+            expected[premises[0] - 1] = 1 << (responses[3] - 1);
+            expect(matches()).toEqual(expected);
+            doc.dispose();
+        }
+    });
+
     it("gives each error box the position its diagnostic has, though two say the same", () => {
         const doc = core.createDocument();
         doc.load({

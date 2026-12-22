@@ -1,3 +1,4 @@
+import { useT, type Translator } from "../../../../i18n";
 import React from "react";
 import ControlCard from "../primitives/ControlCard";
 import ControlsStack from "../primitives/ControlsStack";
@@ -30,6 +31,7 @@ type RectangleSectionConfig =
 
 function getRectangleSections(
     mode: RectangleControlsMode,
+    t: Translator,
 ): RectangleSectionConfig[] {
     if (mode === "center") {
         return [{ kind: "center", sectionHeadingHasDivider: false }];
@@ -39,7 +41,11 @@ function getRectangleSections(
         return [
             {
                 kind: "width",
-                sectionHeading: "Dimensions",
+                sectionHeading: t(
+                    "graph-controls-dimensions",
+                    undefined,
+                    "Dimensions",
+                ),
                 sectionHeadingHasDivider: false,
             },
             {
@@ -54,7 +60,11 @@ function getRectangleSections(
             { kind: "center", sectionHeadingHasDivider: false },
             {
                 kind: "width",
-                sectionHeading: "Dimensions",
+                sectionHeading: t(
+                    "graph-controls-dimensions",
+                    undefined,
+                    "Dimensions",
+                ),
                 sectionHeadingHasDivider: true,
             },
             {
@@ -74,6 +84,7 @@ export default React.memo(function RectangleControlsFamily({
     isGraphControlExpanded,
     toggleGraphControlExpanded,
 }: GraphControlsFamilyProps) {
+    const t = useT();
     const graphControlsMode = normalizeGraphControlsMode(SVs.addControls);
     if (graphControlsMode === "none") {
         return null;
@@ -174,12 +185,16 @@ export default React.memo(function RectangleControlsFamily({
     const cards = rectangles
         .map((rectangle) => {
             const mode = normalizeRectangleControlsMode(rectangle.addControls);
-            const sections = getRectangleSections(mode);
+            const sections = getRectangleSections(mode, t);
             if (sections.length === 0) {
                 return null;
             }
 
-            const fallbackLabel = `Rectangle ${rectangle.rectangleNumber}`;
+            const fallbackLabel = t(
+                "graph-controls-rectangle",
+                { number: rectangle.rectangleNumber },
+                `Rectangle ${rectangle.rectangleNumber}`,
+            );
             const labelForAria = accessibleLabelText({
                 label: rectangle.label,
                 labelHasLatex: rectangle.labelHasLatex,
@@ -221,16 +236,44 @@ export default React.memo(function RectangleControlsFamily({
                                     controlId={`rectangle-${rectangle.componentIdx}-center`}
                                     componentIdx={rectangle.componentIdx}
                                     pointRole="rectangle"
-                                    sectionHeading="Center"
+                                    sectionHeading={t(
+                                        "graph-controls-center",
+                                        undefined,
+                                        "Center",
+                                    )}
                                     sectionHeadingHasDivider={
                                         section.sectionHeadingHasDivider
                                     }
-                                    labelForAria={`center of ${labelForAria}`}
-                                    pairAriaLabel={`center coordinates for ${labelForAria}`}
-                                    xSliderAriaLabel={`center x coordinate for ${labelForAria}`}
-                                    ySliderAriaLabel={`center y coordinate for ${labelForAria}`}
-                                    xInputAriaLabel={`center x input for ${labelForAria}`}
-                                    yInputAriaLabel={`center y input for ${labelForAria}`}
+                                    labelForAria={t(
+                                        "graph-controls-center-of",
+                                        { label: labelForAria },
+                                        `center of ${labelForAria}`,
+                                    )}
+                                    pairAriaLabel={t(
+                                        "graph-controls-center-coordinates-for",
+                                        { label: labelForAria },
+                                        `center coordinates for ${labelForAria}`,
+                                    )}
+                                    xSliderAriaLabel={t(
+                                        "graph-controls-center-x-coordinate-for",
+                                        { label: labelForAria },
+                                        `center x coordinate for ${labelForAria}`,
+                                    )}
+                                    ySliderAriaLabel={t(
+                                        "graph-controls-center-y-coordinate-for",
+                                        { label: labelForAria },
+                                        `center y coordinate for ${labelForAria}`,
+                                    )}
+                                    xInputAriaLabel={t(
+                                        "graph-controls-center-x-input-for",
+                                        { label: labelForAria },
+                                        `center x input for ${labelForAria}`,
+                                    )}
+                                    yInputAriaLabel={t(
+                                        "graph-controls-center-y-input-for",
+                                        { label: labelForAria },
+                                        `center y input for ${labelForAria}`,
+                                    )}
                                     graphControlsMode={graphControlsMode}
                                     pointControlsMode="both"
                                     x={rectangle.center.x}
@@ -261,7 +304,19 @@ export default React.memo(function RectangleControlsFamily({
                                 sectionHeadingHasDivider={
                                     section.sectionHeadingHasDivider
                                 }
-                                label={section.kind}
+                                label={
+                                    section.kind === "width"
+                                        ? t(
+                                              "graph-controls-width-label",
+                                              undefined,
+                                              "width",
+                                          )
+                                        : t(
+                                              "graph-controls-height-label",
+                                              undefined,
+                                              "height",
+                                          )
+                                }
                                 graphControlsMode={graphControlsMode}
                                 value={rectangle[section.kind]}
                                 min={0}
@@ -275,8 +330,32 @@ export default React.memo(function RectangleControlsFamily({
                                 }
                                 parseValue={parseSingleMathNumber}
                                 controlFamily="rectangle"
-                                sliderAriaLabel={`${section.kind} for ${labelForAria}`}
-                                inputAriaLabel={`${section.kind} input for ${labelForAria}`}
+                                sliderAriaLabel={
+                                    section.kind === "width"
+                                        ? t(
+                                              "graph-controls-width-for",
+                                              { label: labelForAria },
+                                              `width for ${labelForAria}`,
+                                          )
+                                        : t(
+                                              "graph-controls-height-for",
+                                              { label: labelForAria },
+                                              `height for ${labelForAria}`,
+                                          )
+                                }
+                                inputAriaLabel={
+                                    section.kind === "width"
+                                        ? t(
+                                              "graph-controls-width-input-for",
+                                              { label: labelForAria },
+                                              `width input for ${labelForAria}`,
+                                          )
+                                        : t(
+                                              "graph-controls-height-input-for",
+                                              { label: labelForAria },
+                                              `height input for ${labelForAria}`,
+                                          )
+                                }
                                 commitErrorContext={`[graph-controls] failed to commit rectangle ${rectangle.componentIdx} ${section.kind} input`}
                                 onUpdateScalar={updateRectangleScalar}
                             />
@@ -292,7 +371,14 @@ export default React.memo(function RectangleControlsFamily({
     }
 
     return (
-        <ControlsStack id={`${id}-rectangles`} ariaLabel="Rectangle controls">
+        <ControlsStack
+            id={`${id}-rectangles`}
+            ariaLabel={t(
+                "graph-controls-rectangles",
+                undefined,
+                "Rectangle controls",
+            )}
+        >
             {cards}
         </ControlsStack>
     );

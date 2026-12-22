@@ -422,21 +422,110 @@ parsons-empty-row-removed = Empty row removed
 ## The prototype viewer's controls (`packages/doenetml-prototype`) that the
 ## main viewer draws differently or not at all.
 
-# Beside a matrix input's size buttons: how many rows or columns it has.
-matrix-num-rows =
-    { $count ->
-        [one] { $count } row
-       *[other] { $count } rows
-    }
-matrix-num-columns =
-    { $count ->
-        [one] { $count } column
-       *[other] { $count } columns
-    }
-
 # Shown inside a video player by a browser that cannot play it.
 video-not-supported = Your browser does not support the <video> tag.
 
 # Accessible name of a pretzel exercise's field, where the student types the
 # answer's place in the sequence, or X for a distractor.
 pretzel-response-label = Enter number in sequence for this answer or X if it is a distractor
+
+## The graph's controls panel (`addControls` on a `<graph>`): sliders and
+## inputs that move the points and shapes in it, as `DoenetViewer` draws them.
+## `$label` names what a control moves: its label, or a message below such
+## as `graph-controls-point`. `$number` counts the objects of a kind in the
+## graph from 1, or names a line segment's endpoint (1 or 2).
+
+# Accessible names of the panel and of each kind's list of controls.
+graph-controls = Graph controls
+graph-controls-points = Point controls
+graph-controls-line-segments = Line segment controls
+graph-controls-vectors = Vector controls
+graph-controls-triangles = Triangle controls
+graph-controls-polygons = Polygon controls
+graph-controls-rectangles = Rectangle controls
+graph-controls-regular-polygons = Regular polygon controls
+graph-controls-circles = Circle controls
+
+# The heading of an object's controls when it has no label.
+graph-controls-point = Point { $number }
+graph-controls-line-segment = Line segment { $number }
+graph-controls-vector = Vector { $number }
+graph-controls-triangle = Triangle { $number }
+graph-controls-polygon = Polygon { $number }
+graph-controls-rectangle = Rectangle { $number }
+graph-controls-regular-polygon = Regular polygon { $number }
+graph-controls-circle = Circle { $number }
+
+# The button that shows or hides an object's controls.
+graph-controls-expand = Expand control details
+graph-controls-collapse = Collapse control details
+graph-controls-expand-for = Expand control details for { $label }
+graph-controls-collapse-for = Collapse control details for { $label }
+
+# Under an input whose text is not a number, or not a point's two
+# coordinates.
+graph-controls-invalid-number = Enter a valid number or numeric expression.
+graph-controls-invalid-pair = Enter an ordered pair like (x,y) with numeric values.
+
+# Headings of the sections of an object's controls, and the label of the
+# input that takes both of a point's coordinates.
+graph-controls-coordinates = Coordinates
+graph-controls-center = Center
+graph-controls-dimensions = Dimensions
+graph-controls-head = Head
+graph-controls-tail = Tail
+graph-controls-endpoint = Endpoint { $number }
+graph-controls-radius = Radius
+
+# Labels of a rectangle's and a circle's size sliders.
+graph-controls-width-label = width
+graph-controls-height-label = height
+graph-controls-radius-label = radius
+
+# Accessible names of a point's sliders and inputs.
+graph-controls-coordinates-for = coordinates for { $label }
+graph-controls-x-coordinate-for = x coordinate for { $label }
+graph-controls-y-coordinate-for = y coordinate for { $label }
+graph-controls-x-input-for = x input for { $label }
+graph-controls-y-input-for = y input for { $label }
+graph-controls-x-value-input-for = x value input for { $label }
+graph-controls-y-value-input-for = y value input for { $label }
+
+# Accessible names of the controls of a shape's center.
+graph-controls-center-of = center of { $label }
+graph-controls-center-coordinates-for = center coordinates for { $label }
+graph-controls-center-x-coordinate-for = center x coordinate for { $label }
+graph-controls-center-y-coordinate-for = center y coordinate for { $label }
+graph-controls-center-x-input-for = center x input for { $label }
+graph-controls-center-y-input-for = center y input for { $label }
+
+# Accessible names of a rectangle's, a circle's and a regular polygon's
+# size controls.
+graph-controls-width-for = width for { $label }
+graph-controls-height-for = height for { $label }
+graph-controls-radius-for = radius for { $label }
+graph-controls-width-input-for = width input for { $label }
+graph-controls-height-input-for = height input for { $label }
+graph-controls-radius-input-for = radius input for { $label }
+
+# Accessible names of the controls of a line segment's endpoint `$number`.
+graph-controls-endpoint-for = endpoint { $number } for { $label }
+graph-controls-endpoint-coordinates-for = coordinates for endpoint { $number } for { $label }
+graph-controls-endpoint-x-coordinate-for = endpoint { $number } x coordinate for { $label }
+graph-controls-endpoint-y-coordinate-for = endpoint { $number } y coordinate for { $label }
+graph-controls-endpoint-x-input-for = endpoint { $number } x input for { $label }
+graph-controls-endpoint-y-input-for = endpoint { $number } y input for { $label }
+
+# The parts of a vector its controls move, and their controls' labels and
+# accessible names; `$part` is one of the three parts.
+graph-controls-vector-head = head
+graph-controls-vector-tail = tail
+graph-controls-vector-displacement = displacement
+graph-controls-part-x = { $part } x
+graph-controls-part-y = { $part } y
+graph-controls-part-for = { $part } for { $label }
+graph-controls-part-coordinates-for = coordinates for { $part } for { $label }
+graph-controls-part-x-for = { $part } x for { $label }
+graph-controls-part-y-for = { $part } y for { $label }
+graph-controls-part-x-input-for = { $part } x for { $label } input
+graph-controls-part-y-input-for = { $part } y for { $label } input

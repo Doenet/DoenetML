@@ -1,3 +1,4 @@
+import { useT } from "../../../../i18n";
 import React, { useEffect, useMemo, useState } from "react";
 import { useControlInputState } from "../hooks/useControlInputState";
 import { useLatestValues } from "../hooks/useLatestValues";
@@ -64,6 +65,7 @@ export default function ScalarControlCoordinator({
     commitErrorContext,
     onUpdateScalar,
 }: ScalarControlCoordinatorProps) {
+    const t = useT();
     const {
         draftByKey,
         errorByKey,
@@ -145,7 +147,11 @@ export default function ScalarControlCoordinator({
             key: draftKey,
             rawValue,
             parse: parseValue,
-            errorMessage: "Enter a valid number or numeric expression.",
+            errorMessage: t(
+                "graph-controls-invalid-number",
+                undefined,
+                "Enter a valid number or numeric expression.",
+            ),
             isUnchanged: (parsedValue) => parsedValue === currentValue,
             onParsed: async (parsedValue) => {
                 setLatestValue("scalar", parsedValue);

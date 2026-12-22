@@ -608,8 +608,5 @@ expectedFailures:
         reason: "animationMode and currentAnimationDirection are no properties: error boxes"
         fails:
             - "after the load: pa shows"
-            - "after the load: pb shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.animationMode"'
             - 'after the load: unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.animationMode"'
 ```

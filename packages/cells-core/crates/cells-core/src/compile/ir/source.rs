@@ -29,7 +29,7 @@ pub(crate) enum Sel {
     Whole,
     Coord(u8),
     Item(u8, u8),
-    Port(u8),
+    Port(u16),
 }
 
 /// A value not given (yet): an attribute's default when it has no value
@@ -225,7 +225,11 @@ impl Source {
     /// Port `k` of the element `p` names, whatever prop it is: a copy's
     /// port aliasing its referent's.
     pub(crate) fn port_of(p: RefId, k: usize) -> Self {
-        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(byte(k)))))
+        // An element holds at most `limits::MAX_PORTS` ports, well within a u16.
+        Source::Flow(Flow::Alias(Arg::Ref(
+            p,
+            Sel::Port(u16::try_from(k).unwrap_or(u16::MAX)),
+        )))
     }
 
     /// A given value.

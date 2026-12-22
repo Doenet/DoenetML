@@ -37,6 +37,13 @@ component! {
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
     }
     list {
         names: [points, endpoints],
@@ -226,18 +233,25 @@ pub(super) fn plan_as(
                 equation,
                 // Planned after (`plan_display`).
                 labelPosition: Wire::absent(),
+                label: Wire::absent(),
+                labelIsName: Wire::absent(),
+                applyStyleToLabel: Wire::absent(),
+                maskLabel: Wire::absent(),
             }
             .into_iter()
             .enumerate()
             // A type planned as this one without a label position of its
-            // own (an equilibrium point) has its own props there.
+            // own (an equilibrium point) has its own props there; the echoes
+            // (ADR 0124) are planned after, as display settings.
             // Its `hide` is planned after (`plan_display`), at the type's
             // own place for it, which a type planned as this one has
             // elsewhere.
             .filter(|&(i, _)| {
                 i != Props::AT.hide
                     && (i != Props::AT.labelPosition
-                        || component_type.prop_index("labelPosition").is_some())
+                        || component_type.prop_index("labelPosition") == Some(i))
+                    && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
+                    && i < Props::AT.labelIsName
             })
             .map(|(_, w)| w)
             .chain(extra),
@@ -310,17 +324,24 @@ pub(super) fn plan_as(
             basedOnDirection: based_on_direction,
             equation,
             labelPosition: Wire::absent(),
+            label: Wire::absent(),
+            labelIsName: Wire::absent(),
+            applyStyleToLabel: Wire::absent(),
+            maskLabel: Wire::absent(),
         }
         .into_iter()
         .enumerate()
         // A type planned as this one without a label position of its
-        // own (an equilibrium point) has its own props there.
+        // own (an equilibrium point) has its own props there; the echoes
+        // (ADR 0124) are planned after, as display settings.
         // Its `hide` is planned after (`plan_display`), at the type's own
         // place for it, which a type planned as this one has elsewhere.
         .filter(|&(i, _)| {
             i != Props::AT.hide
                 && (i != Props::AT.labelPosition
-                    || component_type.prop_index("labelPosition").is_some())
+                    || component_type.prop_index("labelPosition") == Some(i))
+                && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
+                && i < Props::AT.labelIsName
         })
         .map(|(_, w)| w)
         .chain(extra),

@@ -698,6 +698,17 @@ function runAction(
                 prop: "stable",
                 value: !doc.readProperties(c, ["stable"]).stable,
             });
+        // A division a reader opens and closes (ADR 0084, #4084): its own
+        // open state (its `open`, which the core writes to it), which shows
+        // while it is collapsible.
+        case "section.revealSection":
+        case "aside.revealSection":
+        case "proof.revealSection":
+            return request({ prop: "open", value: true });
+        case "section.closeSection":
+        case "aside.closeSection":
+        case "proof.closeSection":
+            return request({ prop: "open", value: false });
         case "hint.toggle":
             return request({ prop: "open", value: Boolean(args.open) });
         case "hint.revealHint":
@@ -727,6 +738,18 @@ function runAction(
         case "number.numberClicked":
         case "label.labelClicked":
         case "image.imageClicked":
+        // A click on a graph object (#3346): what waits on it acts.
+        case "line.lineClicked":
+        case "lineSegment.lineSegmentClicked":
+        case "ray.rayClicked":
+        case "vector.vectorClicked":
+        case "circle.circleClicked":
+        case "polygon.polygonClicked":
+        case "triangle.polygonClicked":
+        case "rectangle.polygonClicked":
+        case "regularPolygon.polygonClicked":
+        case "polyline.polylineClicked":
+        case "curve.curveClicked":
             return doc.trigger(c);
         // A drag writes what was dragged, and nothing else: what the rest
         // of the shape does, and whether its drag flags let it move, is the

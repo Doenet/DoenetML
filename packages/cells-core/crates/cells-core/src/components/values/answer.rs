@@ -35,6 +35,15 @@ component! {
         credit: by_planner { rendered, score },
         weight: attr(1.0),
         numSubmissions: attr(0.0) { written_by_action, rendered },
+        // `creditByAttempt` (#3760): how many submissions before the last
+        // earned less than full credit, which its submit counts; the
+        // factor of the attempt that makes (1 without `creditByAttempt`);
+        // and whether the last submission earned less than full credit
+        // before the factor, which its submit reads (always 0 without
+        // `creditByAttempt`, so nothing else it reads changes a submit).
+        numIncorrectSubmissions: by_planner { written_by_action, read_by_action },
+        creditFactorUsed: by_planner,
+        lastIncorrect: by_planner { private, read_by_action, boolean },
         // Section-wide check work (ADR 0097): whether it was just
         // submitted, which its submit sets and a change of what its credit
         // depends on clears (`Document::clear_just_submitted`); how many
@@ -89,6 +98,36 @@ component! {
         // What its button says: the `submitLabel` written, else as
         // correctness is shown (answer.submit-label).
         submitLabel: by_planner { text, rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        matchPartial: echo("false"),
+        disableAfterCorrect: echo("false"),
+        displayDigitsForResponses: echo("10"),
+        displayDigitsForCreditAchieved: echo("3"),
+        inline: echo("false"),
+        symbolicEquality: echo("false"),
+        forceFullCheckWorkButton: echo("false"),
+        forceSmallCheckWorkButton: echo("false"),
+        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        expandOnCompare: echo("false"),
+        unorderedCompare: echo("false"),
+        matchByExactPositions: echo("false"),
+        numAwardsCredited: echo("1"),
+        allowedErrorInNumbers: echo("0"),
+        includeErrorInNumberExponents: echo("false"),
+        allowedErrorIsAbsolute: echo("false"),
+        numSignErrorsMatched: echo("0"),
+        numPeriodicSetMatchesRequired: echo("3"),
+        caseInsensitiveMatch: echo("false"),
+        matchBlanks: echo("false"),
+        selectMultiple: echo("false"),
+        shuffleOrder: echo("false"),
+        preserveLastChoice: echo("false"),
+        disableWrongChoices: echo("false"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        expanded: echo("false"),
+        showPreview: echo("false"),
+        labelIsName: echo("false"),
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
@@ -112,6 +151,8 @@ component! {
         colorCorrectness: OptFlag,
         // Read by its planner as its `submitLabel` (answer.submit-label).
         submitLabel: Text,
+        // The factor of each attempt (#3760), read by its planner.
+        creditByAttempt: Text,
     }
     actions { submitAnswer: submit }
     machinery: Answer,
@@ -135,6 +176,13 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     for r in view.responses_below() {
         requests.extend(view.act(r, "submit"));
     }
+    // The submission before this one counts as incorrect when it earned
+    // less than full credit before its factor (#3760).
+    let before = view.value(at.numSubmissions) > 0.0 && view.value(at.lastIncorrect) == 1.0;
+    requests.push(view.request(
+        at.numIncorrectSubmissions,
+        view.value(at.numIncorrectSubmissions) + f64::from(u8::from(before)),
+    ));
     requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
     requests.push(view.request(at.justSubmitted, 1.0));
     requests

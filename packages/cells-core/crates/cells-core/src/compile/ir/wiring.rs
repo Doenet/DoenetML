@@ -750,22 +750,20 @@ impl ElemWiring {
         } else {
             ListLen::None
         };
+        // A display setting the type's planner leaves alone (an echo past
+        // the prefix a reused planner fills) is absent, as `set_planned`
+        // leaves it: `plan_display` plans it after the planner.
         let defs = self.component_type.prop_defs();
         let props = self
             .props
             .into_iter()
             .enumerate()
-            .map(|(i, p)| {
-                p.unwrap_or_else(|| {
-                    // A display setting (`hide`, `displayDigits`, ...) is
-                    // planned after the type's planner (`plan/display.rs`):
-                    // one the planner leaves unset is absent until then.
-                    if defs.get(i).is_some_and(|d| d.from == PropFrom::Display) {
-                        Source::absent()
-                    } else {
-                        panic!("public prop {i} left unplanned")
-                    }
-                })
+            .map(|(i, p)| match p {
+                Some(p) => p,
+                None if defs.get(i).is_some_and(|d| d.from == PropFrom::Display) => {
+                    Source::absent()
+                }
+                None => panic!("public prop {i} left unplanned"),
             })
             .collect();
         (props, list)

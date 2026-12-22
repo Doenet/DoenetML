@@ -1,3 +1,4 @@
+import { useT } from "../../../../i18n";
 import React from "react";
 import { GraphControlsMode, PointControlsMode } from "../model";
 import SliderUI from "../SliderUI";
@@ -62,6 +63,7 @@ export default function PointControlView({
     pairInput,
     axisControls,
 }: PointControlViewProps) {
+    const t = useT();
     const includeSliders =
         graphControlsMode === "all" || graphControlsMode === "slidersonly";
     const includeInputs =
@@ -150,7 +152,11 @@ export default function PointControlView({
             {showInputsOnly && controlsMode === "both" ? (
                 <div style={GRAPH_CONTROL_INPUT_BLOCK_STYLE}>
                     <label htmlFor={`${id}-${controlId}-pair`}>
-                        Coordinates
+                        {t(
+                            "graph-controls-coordinates",
+                            undefined,
+                            "Coordinates",
+                        )}
                     </label>
                     <InputWithError
                         id={`${id}-${controlId}-pair`}
@@ -175,7 +181,11 @@ export default function PointControlView({
                           ...axisControls.x.input,
                           ariaLabel:
                               axisControls.x.inputOnlyAriaLabel ??
-                              `x input for ${labelForAria}`,
+                              t(
+                                  "graph-controls-x-input-for",
+                                  { label: labelForAria },
+                                  `x input for ${labelForAria}`,
+                              ),
                       },
                   })
                 : null}
@@ -188,7 +198,11 @@ export default function PointControlView({
                           ...axisControls.y.input,
                           ariaLabel:
                               axisControls.y.inputOnlyAriaLabel ??
-                              `y input for ${labelForAria}`,
+                              t(
+                                  "graph-controls-y-input-for",
+                                  { label: labelForAria },
+                                  `y input for ${labelForAria}`,
+                              ),
                       },
                   })
                 : null}

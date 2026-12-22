@@ -69,6 +69,18 @@ component! {
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        numDiscretizationPoints: echo("1000"),
+        periodic: echo("false"),
+        extrapolateBackward: echo("false"),
+        extrapolateForward: echo("false"),
+        showCoordsWhenDragging: echo("true"),
     }
     list {
         names: [throughPoints, through],
@@ -763,9 +775,9 @@ pub(crate) fn plan_curve(
 /// Plans a curve.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let (mut wiring, wires) = plan_curve(ctx, ComponentType::Curve)?;
-    // Its label position after its table's start, planned after
-    // (`plan_display`).
-    wires.finish(&mut wiring, [Wire::absent()]);
+    // Its label position and its label after its table's start, planned
+    // after (`plan_display`, `plan_label`).
+    wires.finish(&mut wiring, [Wire::absent(), Wire::absent()]);
     Ok(wiring)
 }
 

@@ -10,12 +10,12 @@
         "fails": ["after the load: shows"]
     },
     "reference/polygon.mdx#72767038ae": {
-        "ref": "#4065, #3346",
-        "reason": "reflectPolygon isn't an action of a polygon (a warning at each callAction), and a click on a shape isn't an action of the cells core: the click step throws",
+        "ref": "#4065",
+        "reason": "reflectPolygon isn't an action of a polygon (a warning at each callAction, at the load and at each click), so a click reflects nothing",
         "fails": [
-            "after the load: unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
-            "after the load: unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
-            "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked"
+            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
+            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
+            "after step 2 (click): renders poly1: vertices is"
         ]
     },
     "reference/polygon.mdx#819587e7bd": {
@@ -46,14 +46,6 @@
             "after step 3 (click): unexpected error cells-unsupported-attribute at \"<callAction name=\\\"delete\\\"",
             "after step 3 (click): unexpected warning cells-action-unsupported at \"<callAction name=\\\"delete\\\"",
             "after step 3 (click): unexpected error cells-no-default-prop at \"<polygon name=\\\"poly\\\""
-        ]
-    },
-    "reference/polygon.mdx#abb15b1dbb": {
-        "ref": "#4059",
-        "reason": "filled is an unknown property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$p1.filled\""
         ]
     },
     "reference/polygon.mdx#ef266b7977": {

@@ -474,12 +474,6 @@ expect:
         - { ref: $a.expanded, value: true }
         - { ref: $t.expanded, value: true }
         - { ref: $u.expanded, value: false }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "an answer has no expanded property (#2991)"
-        fails:
-            - "after the load: $a.expanded is"
 ```
 
 ### textInput.size: `width` sets how wide the box is, and `height` how tall an expanded one is

@@ -12,15 +12,15 @@ Each measure is the median of the run's rounds; under 1× the cells viewer is fa
 
 ## Summary
 
-The median over the documents of each kind's ratio, cells/JS, and how many of the measures the cells viewer is slower on.
+The median over the documents of each kind's ratio, cells/JS, and how many of the measures the cells viewer is slower on: over every document, and over the comparable ones only (0 of 0): those where the cells viewer drew at least 90% of the JS viewer's elements and no error box the JS page lacks ("What each viewer drew" below).
 
-| Kind | Median cells/JS | Slower on |
-|---|---|---|
-| first render | 0.33× | 0 of 10 |
-| drag | 0.37× | 0 of 2 |
-| action | 0.69× | 0 of 5 |
-| key | 0.20× | 1 of 5 |
-| Enter | 1.11× ⚠ | 4 of 5 |
+| Kind | Median cells/JS | Slower on | Comparable: median | Slower on |
+|---|---|---|---|---|
+| first render | 0.33× | 0 of 10 | 0.33× | 0 of 10 |
+| drag | 0.37× | 0 of 2 | 0.37× | 0 of 2 |
+| action | 0.69× | 0 of 5 | 0.69× | 0 of 5 |
+| key | 0.20× | 1 of 5 | 0.20× | 1 of 5 |
+| Enter | 1.11× ⚠ | 4 of 5 | 1.11× ⚠ | 4 of 5 |
 
 ## By document
 

@@ -68,6 +68,7 @@ const BLANK: PropDef = PropDef {
     derived: false,
     expr: None,
     choices: None,
+    echo: None,
 };
 
 const fn prop_from(name: &'static str, default: f64, source: DeclaredSource) -> Prop {
@@ -96,6 +97,61 @@ pub(super) const fn choice(name: &'static str, choices: &'static [&'static str])
     p.def.text = true;
     p.def.choices = Some(choices);
     p
+}
+
+/// An attribute echoed as a prop of the same name ([`PropDef::echo`], ADR
+/// 0124): what the element writes, read as the prop's type says, else
+/// `default`, written as an author would write the attribute (`"true"`,
+/// `"3"`, `"text"`). A default of `"true"` or `"false"` makes it a flag,
+/// which shows as `true` or `false`.
+pub(super) const fn echo(name: &'static str, default: &'static str) -> Prop {
+    let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
+    p.def.echo = Some(default);
+    p.def.boolean = same(default, "true") || same(default, "false");
+    p
+}
+
+/// A keyword attribute echoed as a prop ([`PropDef::echo`], ADR 0124): a
+/// literal read among `choices` as [`choice`] reads one (trimmed, lower-
+/// cased, `written=value`), else the first; a reference to a text as it
+/// is. Peeked, as every echo is, so the attribute is still refused where
+/// its type does not act on it (ADR 0021).
+pub(super) const fn echo_choice(name: &'static str, choices: &'static [&'static str]) -> Prop {
+    let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
+    p.def.echo = Some(choice_value(choices[0]));
+    p.def.choices = Some(choices);
+    p.def.text = true;
+    p
+}
+
+/// The value a choice stands for: `written=value`'s `value`.
+const fn choice_value(c: &'static str) -> &'static str {
+    let b = c.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'=' {
+            let (_, v) = c.split_at(i + 1);
+            return v;
+        }
+        i += 1;
+    }
+    c
+}
+
+/// Whether `a` and `b` are the same text, in a `const fn`.
+const fn same(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
 /// Given by the attribute of the same name, else an alias of the prop `or`.
@@ -1120,7 +1176,8 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 ///
 /// A prop is `name: source`, the source one of `by_planner`, `children`,
 /// `attr(default)`, `attr_or(other)`, `choice(choices)` (a presentation
-/// setting, ADR 0089), `computed(op, [args])`,
+/// setting, ADR 0089), `echo(default)` (an attribute read back as a prop,
+/// ADR 0124), `computed(op, [args])`,
 /// `aggregate(op, collection)`, `anchor(coord)` or `list_len` (how many
 /// entries its list holds), where an arg is a prop or a literal in
 /// parentheses (`[radius, (2.0)]`), optionally followed by `{ attribute:
@@ -1758,6 +1815,12 @@ macro_rules! component {
     (@planned [$($acc:ident)*] choice $name:ident $($rest:ident)*) => {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
+    (@planned [$($acc:ident)*] echo $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
+    (@planned [$($acc:ident)*] echo_choice $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
     (@planned [$($acc:ident)*] list_len $name:ident $($rest:ident)*) => {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
@@ -2253,6 +2316,12 @@ macro_rules! component {
     (@prop choice $name:ident ($choices:expr)) => {
         $crate::components::define::choice(stringify!($name), $choices)
     };
+    (@prop echo $name:ident ($default:expr)) => {
+        $crate::components::define::echo(stringify!($name), $default)
+    };
+    (@prop echo_choice $name:ident ($choices:expr)) => {
+        $crate::components::define::echo_choice(stringify!($name), $choices)
+    };
     (@prop anchor $name:ident ($coord:expr)) => {
         $crate::components::define::anchor(stringify!($name), $coord)
     };
@@ -2289,7 +2358,7 @@ macro_rules! component {
     (@prop $other:ident $name:ident $($rest:tt)*) => {
         compile_error!(concat!(
             "component!: prop `", stringify!($name), "` has source `", stringify!($other),
-            "`; a source is by_planner, children, attr(default), attr_or(other), choice(choices), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
+            "`; a source is by_planner, children, attr(default), attr_or(other), choice(choices), echo(default), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
         ))
     };
 }

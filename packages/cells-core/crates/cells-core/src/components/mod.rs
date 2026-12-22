@@ -870,6 +870,20 @@ impl ComponentType {
         }
     }
 
+    /// Whether the prop at `sel` is one its element types
+    /// ([`PropType::ByElement`]): an answer's `submitted` and `response`,
+    /// which planning decides (#3706).
+    pub fn prop_by_element(self, sel: PropSel) -> bool {
+        match sel {
+            PropSel::At(PropAt::Position(i)) => self
+                .prop_defs()
+                .get(i)
+                .and_then(|d| self.prop_type(d.name))
+                .is_some_and(|ty| ty == PropType::ByElement),
+            _ => false,
+        }
+    }
+
     /// What an entry of the type's given list is, if it has one.
     pub fn list_entry(self) -> Option<EntryKind> {
         match self.list()?.points {

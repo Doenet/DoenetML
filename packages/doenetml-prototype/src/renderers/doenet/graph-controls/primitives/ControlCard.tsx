@@ -1,3 +1,4 @@
+import { useT } from "../../../../i18n";
 import React from "react";
 import {
     GRAPH_CONTROL_CARD_STYLE,
@@ -59,6 +60,7 @@ export default function ControlCard({
     onToggleExpanded,
     disclosureControlLabel,
 }: ControlCardProps) {
+    const t = useT();
     const resolvedContentId = contentId ?? (id ? `${id}-content` : undefined);
     const [isHeadingButtonFocused, setIsHeadingButtonFocused] =
         React.useState(false);
@@ -90,10 +92,6 @@ export default function ControlCard({
               ...GRAPH_CONTROL_DISCLOSURE_ICON_COLLAPSED_STYLE,
           };
 
-    const disclosureControlLabelSuffix = disclosureControlLabel
-        ? ` for ${disclosureControlLabel}`
-        : "";
-
     return (
         <div
             id={id}
@@ -109,8 +107,28 @@ export default function ControlCard({
                     aria-controls={isExpanded ? resolvedContentId : undefined}
                     aria-label={
                         isExpanded
-                            ? `Collapse control details${disclosureControlLabelSuffix}`
-                            : `Expand control details${disclosureControlLabelSuffix}`
+                            ? disclosureControlLabel
+                                ? t(
+                                      "graph-controls-collapse-for",
+                                      { label: disclosureControlLabel },
+                                      `Collapse control details for ${disclosureControlLabel}`,
+                                  )
+                                : t(
+                                      "graph-controls-collapse",
+                                      undefined,
+                                      "Collapse control details",
+                                  )
+                            : disclosureControlLabel
+                              ? t(
+                                    "graph-controls-expand-for",
+                                    { label: disclosureControlLabel },
+                                    `Expand control details for ${disclosureControlLabel}`,
+                                )
+                              : t(
+                                    "graph-controls-expand",
+                                    undefined,
+                                    "Expand control details",
+                                )
                     }
                     style={disclosureButtonStyle}
                     onClick={onToggleExpanded}

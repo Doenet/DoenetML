@@ -1,8 +1,4 @@
 {
-    "reference/when.mdx#511b35875c": {
-        "ref": "#3163",
-        "reason": "cells-unsupported: unsupported: a <list> inside a <when>"
-    },
     "reference/when.mdx#544d548c7c": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: a <list> inside a <when>"

@@ -113,7 +113,16 @@ impl Planning<'_> {
                     let wires = wire(&mut ctx);
                     let mut wiring = ctx.wiring;
                     wiring.set_planned(wires);
-                    let props = wiring.finish().0;
+                    let mut props = wiring.finish().0;
+                    // An item's label (INHERITANCE-1.9): it has none of
+                    // its own (`plan_label` plans an element's).
+                    if let Some(li) = item_ty
+                        .prop_index("label")
+                        .filter(|&i| item_ty.prop_defs()[i].from == PropFrom::Display)
+                    {
+                        let id = self.ar.intern_literal(self.rd.dast, "");
+                        props[li] = Source::constant(id.to_value());
+                    }
                     // An item that is a repeat-like type of its own (a
                     // matrix input's row, ADR 0045) has its own item.
                     if matches!(el.body, Body::Repeat { .. }) {
@@ -136,6 +145,8 @@ impl Planning<'_> {
                     hide: Source::absent(),
                     anchorX: Source::constant(0.0),
                     anchorY: Source::constant(0.0),
+                    renderAsMath: Source::absent(),
+                    positionFromAnchor: Source::absent(),
                 }
                 .into_vec(),
                 _ => continue,

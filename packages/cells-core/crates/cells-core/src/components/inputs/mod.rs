@@ -129,6 +129,13 @@ pub mod boolean_input {
             valueChanged: by_planner { interactive, boolean },
             // Where its label sits (ADR 0089).
             labelPosition: choice(crate::components::BOOLEAN_INPUT_LABEL_POSITIONS) { rendered },
+            // Its label as text (INHERITANCE-1.9): planned after its planner
+            // (`plan_label`), a reference reading a `<label>` child first.
+            label: display { text },
+            // Attributes read back as the current core shows them (ADR 0124).
+            labelIsName: echo("false"),
+            asToggleButton: echo("false"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         }
         alternate_names {
             immediateValueChanged: valueChanged,
@@ -218,6 +225,7 @@ pub mod choice {
             feedbackText: by_planner { text },
             feedbacks: by_planner { text },
             numFeedbacks: by_planner,
+            // Attributes read back as the current core shows them (ADR 0124).
         }
         attributes {
             credit: Value,
@@ -390,6 +398,12 @@ pub(crate) mod slider {
             scaled: computed(OpSpec::Mul, [index, step]),
             // A request on the value inverts onto `preliminaryValue`.
             value: computed(OpSpec::Add, [scaled, from]) { interactive, rendered },
+            // Attributes read back as the current core shows them (ADR 0124).
+            showControls: echo("false"),
+            showTicks: echo("true"),
+            rotateTickLabels: echo("false"),
+            showValue: echo("true"),
+            labelIsName: echo("false"),
         }
         // How the renderer draws it (#3348): its ticks, its previous and
         // next buttons, and its value beside it.

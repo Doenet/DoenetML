@@ -102,7 +102,6 @@ expectedFailures:
         reason: "a point has no label or styleNumber prop (cells-unknown-prop)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$H.label"'
             - 'after the load: unexpected error cells-unknown-prop at "$H.styleNumber"'
 ```
 
@@ -626,13 +625,6 @@ expect: { shows: 1.2 2 }
 name: a keyword attribute read as a property
 doenetML: <math name="m" simplify>x+x</math><p>$m.simplify</p>
 expect: { shows: 2 x full }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a math has no simplify prop (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.simplify"'
 ```
 
 ```yaml case

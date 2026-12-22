@@ -138,3 +138,18 @@ points still names no vertices.
 and joined as a label's are (decision 4), each as it shows in text, a
 user decision for `<text>` alone (`joins_elements`). An element that
 shows in no text is refused there, where a label's is missing.
+
+2026-12-16 (#2984, INHERITANCE-1.9): the alternative rejected above is
+taken where the child is missing. The types whose renderer draws a label
+(those with a `labelPosition`: the points, lines, curves and inputs) have
+a `label` prop, planned after their planner for every element
+(`plan_label`): the last `<label>` child's value; else the `label`
+attribute; else an extend's or a copy's referent's `label`, whatever it
+writes of `labelIsName`; else, with `labelIsName`, its name made a label as
+the current core makes one (`name_as_label`), a given text a reader may
+change through `$P.label`; else the empty text. `$P.label` still names the
+`<label>` child where there is one, so in a `<p>` it keeps its markup; the
+prop answers where there is none. Its order is the bridge's `label()`
+(`contracts.ts`), now in the core. A constant on a prop that holds text
+(`PropDef::text`) is typed as text when sealed, so the empty label costs
+no state.

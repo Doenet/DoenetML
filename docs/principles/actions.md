@@ -524,12 +524,6 @@ steps:
     - do: click
       name: c
       expect: { shows: "[graph: polygon, rectangle, triangle, lineSegment, polyline] 5" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a shape isn't an action of the cells core: the click step throws"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked"
 ```
 
 ```yaml case
@@ -549,12 +543,6 @@ steps:
     - do: click
       name: s
       expect: { shows: "[graph: lineSegment, polygon] 1" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a shape isn't an action of the cells core: the click step throws"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked"
 ```
 
 ```yaml case
@@ -3330,7 +3318,6 @@ expectedFailures:
             - "after step 1 (click): p shows"
             - "after step 1 (click): unexpected error cells-unknown-prop"
             - "after step 1 (click): unexpected warning doenet-w0223"
-            - "after step 2 (click): p shows"
             - "after step 2 (click): $n is"
             - "after step 2 (click): unexpected error cells-unknown-prop"
             - "after step 2 (click): unexpected warning doenet-w0223"
