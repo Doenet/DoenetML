@@ -34,14 +34,19 @@
         async load(text, waitFor = {}) {
             while (!window.__rust)
                 await new Promise((ok) => setTimeout(ok, 20));
-            const t0 = performance.now();
+            const t0 = (this.loadStart = performance.now());
             await window.__rust.loadSource(text);
-            // The prototype does not give elements their name paths as ids,
-            // so a fixture without a board waits for the rendered document.
+            // On the cells core the elements have their name paths as ids,
+            // as in the JS viewer, so it waits for the same element; the
+            // Rust core's do not, so a fixture without a board waits there
+            // for the rendered document.
             const present = () =>
-                waitFor.board
+                waitFor.board || waitFor.inGraph
                     ? (board()?.objectsList?.length ?? 0) > 0
-                    : document.querySelector("#root .doenet-document") !== null;
+                    : cells() && waitFor.id
+                      ? document.getElementById(waitFor.id) !== null
+                      : document.querySelector("#root .doenet-document") !==
+                        null;
             while (!present()) {
                 if (window.__rust.renderError)
                     throw new Error(
@@ -113,6 +118,12 @@
                 case "submitAnswer":
                     if (cells()) return call("submitAnswer");
                     throw new Error("unsupported: the Rust core has no answer");
+                case "triggerActions":
+                    // A button's click, as the prototype's button sends it.
+                    if (cells()) return call("triggerActions", {});
+                    throw new Error(
+                        "unsupported: the Rust core has no triggerActions",
+                    );
                 default:
                     throw new Error(
                         `unsupported action ${step.action} in the ${this.core} core`,
