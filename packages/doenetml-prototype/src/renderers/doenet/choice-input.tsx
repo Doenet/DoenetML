@@ -24,10 +24,9 @@ import {
     processLabelWithMath,
 } from "./_labeled-input";
 import {
-    creditSuffix,
     useDelegatedCheckWork,
-    useInputCreditClass,
     useInputValidationState,
+    withValidationState,
 } from "./_input-credit";
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
@@ -148,8 +147,10 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const dispatch = useAppDispatch();
     const componentId = node.data.id;
     const props = node.data.props;
-    const creditClass = useInputCreditClass(props.creditAchieved);
     const validationState = useInputValidationState(props.creditAchieved);
+    // The outline its credit draws (`_input-credit.css`), once its answer
+    // was just submitted.
+    const creditClass = CREDIT_CLASS[validationState ?? "unvalidated"];
     const checkWork = useDelegatedCheckWork(htmlId);
     const { descriptionId, description } = useDescription(props, htmlId);
 
@@ -243,7 +244,6 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 selectMultiple={props.selectMultiple}
                 placeHolder={props.placeHolder ?? ""}
                 disabled={!!props.disabled}
-                creditClass={creditClass}
                 validationState={validationState ?? "unvalidated"}
                 label={displayLabel}
                 descriptionId={descriptionId}
@@ -518,6 +518,13 @@ const SELECT_STYLES = (
     }),
 });
 
+/** The class a block choice input takes for the credit it shows. */
+const CREDIT_CLASS: Record<string, string | undefined> = {
+    correct: "input-credit-correct",
+    partialcorrect: "input-credit-partial",
+    incorrect: "input-credit-incorrect",
+};
+
 function InlineChoiceInput({
     htmlId,
     options,
@@ -525,7 +532,6 @@ function InlineChoiceInput({
     selectMultiple,
     placeHolder,
     disabled,
-    creditClass,
     validationState,
     label,
     descriptionId,
@@ -542,8 +548,7 @@ function InlineChoiceInput({
     selectMultiple: boolean;
     placeHolder: string;
     disabled: boolean;
-    creditClass?: string;
-    validationState: string;
+    validationState: ReturnType<typeof useInputValidationState> & string;
     label: React.ReactNode;
     descriptionId?: string;
     descriptionPopover?: React.ReactNode;
@@ -592,7 +597,6 @@ function InlineChoiceInput({
         .filter(Boolean)
         .join(" ");
     const t = useT();
-    const suffix = creditSuffix(creditClass, t);
     // Its name without a label of its own: a `<label for>` written apart
     // from it, else its short description (#2927), with the credit shown.
     // In an expression, one nothing else names is described by its place in
@@ -605,8 +609,7 @@ function InlineChoiceInput({
         shortDescription:
             shortDescription || (!label && !externalLabel ? placement : ""),
     });
-    const base = named.name ?? "";
-    const description = suffix ? (base ? base + " " : "") + suffix : base;
+    const description = withValidationState(named.name, validationState, t);
     // A selected choice now hidden has no option, so drops out.
     const value = selectedIndices
         .map((index) => options.find((option) => option.value === index))

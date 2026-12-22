@@ -22,27 +22,6 @@ export const AnswerSubmitContext = React.createContext<(() => void) | null>(
 );
 
 /**
- * The class an input takes for the credit it shows (ADR 0077): its own,
- * when its answer colors its inputs separately, else its answer's, as the
- * bridge's `creditAchieved` gives it. None when no answer reads it or the
- * answer was not just submitted.
- */
-export function useInputCreditClass(creditAchieved: number | undefined) {
-    const justSubmitted = React.useContext(AnswerJustSubmittedContext);
-    if (!justSubmitted || typeof creditAchieved !== "number") {
-        return undefined;
-    }
-    if (Number.isNaN(creditAchieved)) {
-        return undefined;
-    }
-    return creditAchieved >= 1
-        ? "input-credit-correct"
-        : creditAchieved > 0
-          ? "input-credit-partial"
-          : "input-credit-incorrect";
-}
-
-/**
  * The check-work button of an answer that delegates its check work to its
  * one input (`delegateCheckWorkToInput`), with that input's HTML id: the
  * input draws it in its own row, beside the control, as `DoenetViewer`'s
@@ -85,26 +64,6 @@ export function useInputValidationState(creditAchieved: number | undefined) {
         : creditAchieved > 0
           ? "partialcorrect"
           : "incorrect";
-}
-
-/** What an input's credit adds to its short description once its answer is
- * checked, as `DoenetViewer`'s `addValidationStateToShortDescription`:
- * "(Correct)", "(Incorrect)" or "(Partially correct)", by its credit
- * class (`useInputCreditClass`). */
-const CREDIT_SUFFIX: Record<string, (t: Translator) => string> = {
-    "input-credit-correct": (t) =>
-        t("validation-correct", undefined, "(Correct)"),
-    "input-credit-incorrect": (t) =>
-        t("validation-incorrect", undefined, "(Incorrect)"),
-    "input-credit-partial": (t) =>
-        t("validation-partially-correct", undefined, "(Partially correct)"),
-};
-
-export function creditSuffix(
-    creditClass: string | undefined,
-    t: Translator,
-): string | undefined {
-    return creditClass ? CREDIT_SUFFIX[creditClass]?.(t) : undefined;
 }
 
 /**
