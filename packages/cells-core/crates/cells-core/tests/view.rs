@@ -1446,3 +1446,22 @@ fn an_me_is_sent_by_its_own_name() {
     assert_eq!(name("e"), "me");
     assert_eq!(name("d"), "md");
 }
+
+#[test]
+fn an_empty_input_written_in_math_notation_is_a_blank_to_write_on() {
+    let doc = load(
+        r#"<p><m name="t">x = <textInput /> + 3</m></p>
+<p><m name="a">x = <mathInput name="mi" /> + 3</m></p>
+<p><m name="v">x = <textInput prefill="y^2" /> + 3</m></p>
+<p><m name="r">x = $mi</m></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let latex = |n: &str| props(element(&root, &v, &doc, n))["latex"].clone();
+    let blank = "\\underline{\\hspace{2em}}";
+    assert_eq!(latex("t"), Value::from(format!("x = {blank} + 3")));
+    assert_eq!(latex("a"), Value::from(format!("x = {blank} + 3")));
+    assert_eq!(latex("v"), Value::from("x = y^2 + 3"));
+    // A reference to an input shows its value.
+    assert_ne!(latex("r"), Value::from(format!("x = {blank}")));
+}

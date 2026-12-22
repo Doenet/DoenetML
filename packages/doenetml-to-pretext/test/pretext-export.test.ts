@@ -965,10 +965,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "an input inside math is exported as text, not as a fillin or its value",
-    )("an unfilled input inside an <m> becomes a fillin", async () => {
+    it("an unfilled input inside an <m> becomes a fillin", async () => {
         // An input written inside an expression is a blank the reader writes
         // on, so it exports as PreTeXt's own <fillin> rather than as nothing.
         source = `<p><m>x = <textInput /> + 3</m></p>`;
@@ -994,20 +991,14 @@ describe("Pretext export", async () => {
         expect(exported).not.toContain("fillin");
     });
 
-    failsOnCells(
-        "#2952",
-        "an input inside math is exported as text, not as a fillin or its value",
-    )("an unfilled math input inside an <m> becomes a fillin", async () => {
+    it("an unfilled math input inside an <m> becomes a fillin", async () => {
         source = `<p><m>x = <mathInput /> + 3</m></p>`;
         expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
             `<m>x = <fillin characters="8"></fillin> + 3</m>`,
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "an input inside math is exported as text, not as a fillin or its value",
-    )("an unfilled input inside an <md> becomes a fillin", async () => {
+    it("an unfilled input inside an <md> becomes a fillin", async () => {
         source = `<md><mrow>f(x) \\amp = x^2</mrow><mrow>f'(x) \\amp = <textInput /></mrow></md>`;
         expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
             `<fillin characters="8"></fillin>`,
