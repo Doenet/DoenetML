@@ -191,6 +191,7 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
             ) | (AggOp::ProgressCredit, Collection::ScoredItems)
                 | (AggOp::Completed, Collection::Steps)
                 | (AggOp::JustSubmitted, Collection::ScoredItems)
+                | (AggOp::CarriedWeight, Collection::ScoredItems)
         ),
         "an aggregate's operator does not fit its collection"
     );

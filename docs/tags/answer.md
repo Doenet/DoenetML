@@ -211,14 +211,6 @@ steps:
     - do: submit
       name: e
       expect: { shows: "[answer] [answer] [answer] [answer] [answer] 1 1 1 1 0" }
-expectedFailures:
-    cells:
-        ref: "#3666"
-        reason: "an award with both a <math> and text is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><award>$x+<math>y</'
-            - 'after step 4 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -253,15 +245,6 @@ steps:
       expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1 1" }
     - { do: typeText, name: d, value: hellothere, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3666"
-        reason: "an award with both a <text> and text is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"e\"><award>$h <text>'
-            - 'unexpected error cells-unsupported at "<answer name=\"f\"><award><text>hello</'
-            - 'after step 5 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
 ```yaml case
@@ -309,12 +292,11 @@ steps:
               - { ref: $k.submittedResponse, value: true }
 expectedFailures:
     cells:
-        ref: "#3666"
-        reason: "an award with both a <boolean> and other content is cells-unsupported"
+        ref: "#3706"
+        reason: "a boolean answer's submittedResponse is a number, 0 or 1, not a boolean"
         fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"j\"><award>not <boolean>'
-            - 'after step 9 (setBoolean): Error: the cells bridge has no renderer action _error.'
+            - "after step 20 (submit): $d.submittedResponse is"
+            - "after step 20 (submit): $k.submittedResponse is"
 ```
 
 ```yaml case
