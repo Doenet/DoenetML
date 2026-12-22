@@ -198,6 +198,7 @@ impl<'a> Planning<'a> {
                     p,
                     kind: self.rd.ref_value_kind(&self.ar, t, p)?,
                     node: self.ar.refs[p.index()].node,
+                    list: self.rd.names_a_list(&self.ar, t, p),
                 })
             })
             .collect()
@@ -718,6 +719,8 @@ pub(super) struct RefKind {
     p: RefId,
     kind: ValueKind,
     node: NodeId,
+    /// Whether it names a list, whose entries only the engine compares.
+    list: bool,
 }
 
 /// One side of a comparison: the tokens it spans, and its source when it
@@ -1232,15 +1235,21 @@ impl<'t> CondParser<'t> {
     }
 
     /// The tokens in `span` as a lowered numeric source, `None` when the
-    /// engine reads them (a free symbol, or a function it reads).
+    /// engine reads them (a free symbol, a function it reads, or a list).
     fn numeric_of(
         &self,
         cp: &mut Planning,
         span: std::ops::Range<usize>,
     ) -> Result<Option<Source>> {
         let toks = &self.toks[span];
+        // A list is compared in the engine, as a tuple of its entries is
+        // (#3668).
+        let names_list = toks
+            .iter()
+            .any(|tok| matches!(tok, Token::Cell(p) if self.kind_of(*p).is_some_and(|k| k.list)));
         Ok(match toks {
             [] => return Err(self.err("expected a value".into())),
+            _ if names_list => None,
             [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Some(Source::constant(1.0)),
             [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Some(Source::constant(0.0)),
             _ => match crate::compile::ir::lower::parse(toks, &mut cp.ar.arena) {

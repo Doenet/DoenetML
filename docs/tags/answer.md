@@ -3300,20 +3300,6 @@ steps:
     - { do: submit, name: ansPU, expect: {} }
     - { do: submit, name: ansS, expect: {} }
     - { do: submit, name: ansU, expect: { showsOf: [{ name: cr, shows: "0 0 0 0 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
-        fails:
-            - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ansP\"><award matchPartial><when>$resp ='
-            - 'unexpected error cells-bad-math at "<when>$resp = $ordered</when>"'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\"><award matchPartial '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\"><award matchPartial><when>$resp '
-            - 'unexpected error cells-bad-math at "<when>$resp = $unordered</when>"'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansS\"><award><when>$resp = $ordered</'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansU\"><award><when>$resp = $unordered</'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case

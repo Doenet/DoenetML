@@ -2,8 +2,9 @@ import React from "react";
 import type * as JSG from "jsxgraph";
 import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
+import { GraphContext, LAYER_OFFSETS } from "./graph";
+import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { darkModeSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
@@ -17,7 +18,13 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
-import type { StyleProps } from "./jsxgraph/style";
+import {
+    handleAttributes,
+    handleColor,
+    isHeld,
+    setAttributes,
+    type StyleProps,
+} from "./jsxgraph/style";
 import { OpenPolygonInGraph } from "./graph-polygon";
 
 type PolylineData = {
@@ -38,6 +45,16 @@ type PolylineData = {
             dashed?: boolean;
             /** Whether a click switches `dashed` (`switchCurve`). */
             switchable?: boolean;
+            /** A curve through points: its handles and controls shown at
+             * all times, not only once it is pressed. */
+            bezierControlsAlwaysVisible?: boolean;
+            /** For each through point, whether its controls are never
+             * shown. */
+            hiddenControls?: boolean[];
+            /** Whether the curve goes on past its first (last) point, so
+             * that point's previous (next) control shows. */
+            extrapolateBackward?: boolean;
+            extrapolateForward?: boolean;
         };
 };
 
@@ -74,7 +91,14 @@ export const PolylineInGraph: BasicComponent<PolylineData> = ({
 };
 
 /** A curve through its vertices: a function's samples, a curve through
- * points. */
+ * points.
+ *
+ * A curve through points is drawn as `DoenetViewer`'s Bézier curve: at
+ * rest only the curve shows, its points under the pointer. Pressed, its
+ * points show; pressing a point shows its controls too; a press anywhere
+ * else on the board hides them again. With `bezierControlsAlwaysVisible`
+ * they all show at all times; a point's `hiddenControls` never do; held
+ * in place, it has none. */
 function Curve({
     node,
 }: {
@@ -87,6 +111,41 @@ function Curve({
     const latest = React.useRef(node.data.props);
     latest.current = node.data.props;
     const nThrough = node.data.props.numericalThroughPoints?.length ?? 0;
+    const darkMode = useAppSelector(darkModeSelector);
+    const dark = React.useRef(darkMode);
+    dark.current = darkMode;
+    // Which of its handles show: its points (once it is pressed), and the
+    // points whose controls show. `hit` says a press landed on the curve,
+    // so the board's `up` that follows keeps them.
+    const shown = React.useRef({
+        points: false,
+        controls: new Set<number>(),
+        hit: false,
+    });
+    const redraw = React.useRef<() => void>(() => {});
+    React.useEffect(() => {
+        if (!board) return;
+        const up = () => {
+            const ui = shown.current;
+            if (!ui.hit && (ui.points || ui.controls.size > 0)) {
+                ui.points = false;
+                ui.controls.clear();
+                redraw.current();
+            }
+            ui.hit = false;
+        };
+        board.on("up", up);
+        return () => {
+            board.off("up", up);
+        };
+    }, [board]);
+    const press = (point?: number) => {
+        const ui = shown.current;
+        ui.hit = true;
+        ui.points = true;
+        if (point !== undefined) ui.controls.add(point);
+        redraw.current();
+    };
 
     useGraphObjects(board, node.data.props, {
         ready: ({ numericalVertices }) => isPoints(numericalVertices),
@@ -100,6 +159,8 @@ function Curve({
                 highlight: false,
                 lineCap: "butt",
             });
+            redraw.current = resync;
+            if (nThrough > 0) curve.on("down", () => press());
             onClick(curve, () => {
                 if (!latest.current.switchable) {
                     return;
@@ -118,6 +179,7 @@ function Curve({
                     [0, 0],
                     look.vertex(),
                 );
+                handle.on("down", () => press(i));
                 handle.on("drag", () => {
                     const action: Action = {
                         component: node.name,
@@ -139,6 +201,9 @@ function Curve({
                     const handle: JSG.Point = board.create("point", [0, 0], {
                         ...look.vertex(),
                         size: 2,
+                        strokeWidth: 1,
+                        layer: LAYER_OFFSETS.controlPoint,
+                        visible: false,
                     });
                     const arm: JSG.Segment = board.create(
                         "segment",
@@ -146,10 +211,14 @@ function Curve({
                         {
                             ...look.line(),
                             strokeWidth: 1,
-                            dash: 1,
+                            highlightStrokeWidth: 1,
+                            layer: LAYER_OFFSETS.vertex,
                             fixed: true,
+                            visible: false,
                         },
                     );
+                    handle.on("down", () => press());
+                    arm.on("down", () => press());
                     handle.on("drag", () => {
                         const [px, py] = xy(handles[i]);
                         const [cx, cy] = xy(handle);
@@ -181,16 +250,26 @@ function Curve({
                 controls,
             };
         },
-        update: (
-            { curve, handles, controls },
-            {
+        update: ({ curve, handles, controls }, props) => {
+            const {
                 numericalVertices,
                 numericalThroughPoints,
                 numericalControlPoints,
                 vectorControlDirections,
                 dashed,
-            },
-        ) => {
+            } = props;
+            // Held in place, a curve has no handles (DoenetViewer's
+            // `fixLocation`).
+            const held = isHeld(props) || props.movable === false;
+            const always = props.bezierControlsAlwaysVisible === true;
+            const ui = shown.current;
+            const color = handleColor(dark.current);
+            const solid = {
+                fillColor: color,
+                strokeColor: color,
+                highlightFillColor: color,
+                highlightStrokeColor: color,
+            };
             curve.dataX = numericalVertices.map(([x]) => x);
             curve.dataY = numericalVertices.map(([, y]) => y);
             const dash = dashed ? 2 : 0;
@@ -200,16 +279,36 @@ function Curve({
             refresh(curve);
             handles.forEach((handle, i) => {
                 const [x, y] = numericalThroughPoints?.[i] ?? [NaN, NaN];
-                setVisible(handle, finite(x, y));
+                setVisible(handle, !held && finite(x, y));
+                setAttributes(
+                    handle,
+                    "handle",
+                    always || ui.points
+                        ? solid
+                        : handleAttributes(dark.current),
+                );
                 setCoords(handle, x, y);
             });
+            const last = handles.length - 1;
             controls.forEach((sides, i) => {
                 const direction = vectorControlDirections?.[i] ?? "none";
                 sides.forEach(({ handle, arm }, side) => {
-                    const shown =
+                    const directed =
                         direction === "both" ||
                         direction === "symmetric" ||
                         direction === (side === 0 ? "previous" : "next");
+                    // An end's outer control shows only where the curve
+                    // goes on past it.
+                    const inside =
+                        side === 0
+                            ? i > 0 || props.extrapolateBackward === true
+                            : i < last || props.extrapolateForward === true;
+                    const shown =
+                        directed &&
+                        inside &&
+                        !held &&
+                        props.hiddenControls?.[i] !== true &&
+                        (always || ui.controls.has(i));
                     const [x, y] = numericalControlPoints?.[i]?.[side] ?? [
                         NaN,
                         NaN,
@@ -217,14 +316,19 @@ function Curve({
                     const visible = shown && finite(x, y);
                     setVisible(handle, visible);
                     setVisible(arm, visible);
+                    setAttributes(handle, "handle", solid);
+                    setAttributes(arm, "handle", {
+                        strokeColor: color,
+                        highlightStrokeColor: color,
+                    });
                     setCoords(handle, x, y);
                 });
             });
         },
+        // Its handles are drawn by `update`, as it is pressed.
         style: ({ curve, handles, controls }, { dashed }) => ({
             stroke: [curve],
             dashed: dashed === true,
-            handles,
             parts: [...handles, ...controls.flat().map(({ handle }) => handle)],
         }),
         label: { of: (made) => made.curve, kind: "shape", color: LINE_COLOR },

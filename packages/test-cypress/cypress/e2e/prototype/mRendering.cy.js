@@ -9,7 +9,7 @@
  * are stable.
  */
 
-const inputSelector = ".doenet-document .text-input input";
+const inputSelector = ".doenet-document input.text-input";
 const mSelector = ".doenet-document .para";
 
 function normalizeMath(text) {

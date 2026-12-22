@@ -1230,10 +1230,8 @@ expectedFailures:
         ref: "#3852"
         reason: "a collection's hide and disabled are missing or not booleans, and fixed after an index names nothing"
         fails:
-            - "after the load: p2 shows"
             - "after the load: p3 shows"
             - "after the load: p4 shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$pl.hide"'
             - 'after the load: unexpected error cells-unknown-prop at "$pl.disabled"'
             - 'after the load: unexpected error cells-unknown-prop at "$r.disabled"'
             - 'after the load: unexpected error cells-banned at "$s.disabled"'

@@ -8,7 +8,12 @@ import type {
     ElementRefAnnotation,
     FlatDastElementContent,
 } from "@doenet/doenetml-worker";
-import { AncestorChain, extendAncestorChain, generateHtmlId } from "./utils";
+import {
+    AncestorChain,
+    IdPrefixContext,
+    extendAncestorChain,
+    generateHtmlId,
+} from "./utils";
 import { renderModeSelector } from "../state/redux-slices/global";
 import type { RendererObject } from "./renderers";
 
@@ -60,6 +65,7 @@ export const Element = React.memo(
             return elementsArray[id];
         });
         const renderMode = useAppSelector(renderModeSelector);
+        const idPrefix = React.useContext(IdPrefixContext);
         // Rendered again once the PreTeXt renderers have loaded.
         const [, pretextLoaded] = React.useReducer((n: number) => n + 1, 0);
         const waitsForPretext = renderMode !== "doenet" && !pretextRenderers;
@@ -124,7 +130,9 @@ export const Element = React.memo(
               )
             : undefined;
 
-        const htmlId = generateHtmlId(value, annotation, ancestors);
+        const unprefixedId = generateHtmlId(value, annotation, ancestors);
+        const htmlId =
+            unprefixedId == null ? undefined : idPrefix + unprefixedId;
 
         if (Component.monitorVisibility) {
             return (
