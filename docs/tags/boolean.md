@@ -727,12 +727,6 @@ doenetML: |
     <p><boolean>1 elementof [1,2)</boolean>|<boolean>1 elementof (1,2)</boolean>|<boolean>1.5 elementof (1,2)</boolean>|<boolean>1 notelementof (1,2)</boolean>|<boolean>1 elementof <math>[1,2)</math></boolean>|<boolean>3 elementof (1,4) intersect (2,5)</boolean>|<boolean>2 elementof (1,4) intersect (2,5)</boolean></p>
     <p><boolean>[1,2] subset [0,3]</boolean>|<boolean>{1.5} subset (1,2)</boolean>|<boolean>{1} subset (1,2)</boolean>|<boolean>[1,2] subset (1,2)</boolean>|<boolean>(1,2) superset {1.5}</boolean>|<boolean>(1,2) notsubset [1,2]</boolean>|<boolean>(1,2) subset (0,3)</boolean>|<boolean>[0,3] superset (1,2)</boolean>|<boolean>(0,3) subset (1,2)</boolean></p>
 expect: { shows: "true|false|true|true|true|true|false true|true|false|false|true|false|true|true|false" }
-expectedFailures:
-    cells:
-        ref: "#3542"
-        reason: "an interval is no set: each membership and containment is false, and each negation true"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Properties

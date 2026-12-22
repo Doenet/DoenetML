@@ -35,6 +35,93 @@ impl Outlining<'_> {
         }
     }
 
+    /// The children outlining made for each answer (its responses, an
+    /// implicit input), cloned into every clone of it an unlinked copy
+    /// made, which was cloned before they were (#4073): so planning, which
+    /// plans the clone as its original and remaps what that writes, gives
+    /// each to the clone's own, and the clone grades its own input.
+    /// Clones of clones in the order they were made, so a clone's original
+    /// has its own first.
+    pub(super) fn clone_answer_children(&mut self) {
+        let clones: Vec<(TemplateId, ElemId)> = self
+            .work
+            .to_plan
+            .iter()
+            .copied()
+            .filter(|&(t, e)| {
+                let el = &self.outlined(t).elems[e.index()];
+                el.cloned && el.component_type.def().machinery == Some(Machinery::Answer)
+            })
+            .collect();
+        for (t, ne) in clones {
+            let Some(&((ft, a), root)) = self.work.clones.of.get(&(t, ne)) else {
+                continue;
+            };
+            let Some(map) = self.work.clones.maps.get(&(t, root)) else {
+                continue;
+            };
+            if !map.unlinked {
+                continue;
+            }
+            let path = map.path;
+            let made: Vec<ElemId> = self.outlined(ft).elems[a.index()]
+                .children
+                .iter()
+                .filter_map(|c| match *c {
+                    Child::Elem(c)
+                        if self.outlined(ft).elems[c.index()].node == NodeId::NONE
+                            && !self.work.clones.maps[&(t, root)].elems.contains_key(&c) =>
+                    {
+                        Some(c)
+                    }
+                    _ => None,
+                })
+                .collect();
+            for c in made {
+                let ty = self.outlined(ft).elems[c.index()].component_type;
+                let Ok(nc) = self.push_elem(t, NodeId::NONE, ty, StrId::NONE, ne) else {
+                    continue;
+                };
+                let plan = RefPlan::made(
+                    0,
+                    vec![Step::Elem(c)],
+                    None,
+                    RefDisplay::Spelled(
+                        format!("(copy of {})", self.rd().elem_label(ft, c)).into(),
+                    ),
+                );
+                let ep = self.ar.push_ref(plan);
+                let ep = match path {
+                    Some(path) => Reader::new(self.dast, &self.settled).rebase_ref_through(
+                        &mut self.ar,
+                        path,
+                        ep,
+                    ),
+                    None => ep,
+                };
+                let copy = self.outlined(t).elems[ne.index()].copy;
+                {
+                    let el = &mut self.outlined_mut(t).elems[nc.index()];
+                    el.extend = Some(ep);
+                    el.cloned = true;
+                    el.copy = copy;
+                }
+                self.work.clones.of.insert((t, nc), ((ft, c), root));
+                self.work
+                    .clones
+                    .maps
+                    .get_mut(&(t, root))
+                    .expect("the copy's map")
+                    .elems
+                    .insert(c, nc);
+                crate::compile::read::record_read(&mut self.work.reads, t, nc, ep);
+                self.outlined_mut(t).elems[ne.index()]
+                    .children
+                    .push(Child::Elem(nc));
+            }
+        }
+    }
+
     /// A response for each input written in answer `e` of template `t`
     /// that has none yet, where it makes responses (ANSWERS-1.2): every
     /// input written in an answer is one of its responses, reached by its

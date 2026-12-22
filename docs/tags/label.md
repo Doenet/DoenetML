@@ -23,36 +23,18 @@ inputs are written inside it is a warning at the label: name the input instead.
 name: a label for an answer is drawn in its paragraph
 doenetML: <p><label for="$a">Speed</label></p><answer name="a">x</answer>
 expect: { shows: "Speed [answer]" }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused: an error in the label's place, and the label isn't drawn"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a label for an answer is drawn in its div
 doenetML: <div><label for="$a">Speed</label></div><answer name="a">x</answer>
 expect: { shows: "Speed [answer]" }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused: an error in the label's place, and the label isn't drawn"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a label for an input is drawn in its paragraph
 doenetML: <p><label for="$mi">Speed</label></p><mathInput name="mi"/>
 expect: { shows: "Speed []" }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused: an error in the label's place, and the label isn't drawn"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -67,7 +49,6 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused: an error in the label's place, and the label isn't drawn"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<label for=\"$a\">Speed <m>v</m></label>"'
 ```
 
@@ -97,7 +78,6 @@ expectedFailures:
         ref: "#4128"
         reason: "the label isn't drawn (#3982), and no warning (#4128)"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<label>A label</label>"'
 ```
 
@@ -118,7 +98,6 @@ expectedFailures:
         ref: "#4128"
         reason: "the label isn't drawn (#3982), and no warning (#4128)"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<label>In a div</label>"'
 ```
 

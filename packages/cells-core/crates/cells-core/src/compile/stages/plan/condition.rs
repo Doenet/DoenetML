@@ -1025,12 +1025,15 @@ impl<'t> CondParser<'t> {
                     return Err(self.text_refused(m));
                 }
             }
+            // A side naming a list is the set of its entries
+            // (boolean.lists, #3536).
+            let lists = u8::from(self.names_list(&a)) | (u8::from(self.names_list(&b)) << 1);
             let (a, b) = (
                 self.symbolic(cp, wiring, &a, Post::None),
                 self.symbolic(cp, wiring, &b, Post::None),
             );
             let holds = wiring.hidden(Source::computed(
-                OpSpec::Sym(SymKind::SetRelation { rel }),
+                OpSpec::Sym(SymKind::SetRelation { rel, lists }),
                 vec![a, b],
             ));
             return Ok(if negated {
@@ -1316,6 +1319,12 @@ impl<'t> CondParser<'t> {
         post: Post,
     ) -> Port {
         cp.sym_operand(wiring, render_tokens(&self.toks[a.span.clone()]), post)
+    }
+
+    /// Whether operand `a` is one reference to a list.
+    fn names_list(&self, a: &Operand) -> bool {
+        matches!(self.toks[a.span.clone()], [Token::Cell(p)]
+            if self.kind_of(p).is_some_and(|k| k.list))
     }
 
     /// The argument of an operand that is one call `isblank(...)`.

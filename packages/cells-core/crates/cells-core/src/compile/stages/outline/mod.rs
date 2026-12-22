@@ -234,6 +234,7 @@ impl<'a> Outlining<'a> {
                     .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
             }
         }
+        crate::trace::span("answer clones").run(|| self.clone_answer_children());
         // An extend of an answer: its clones, of the answer's children and
         // of those outlining made for it, and the clone it then is; or the
         // error at what it writes that it can't.
