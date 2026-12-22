@@ -973,8 +973,10 @@ has no definition to paste (COPIES-1.5).
 | `<number name="x0">3</number><number initialValue="$x0">5</number>` | an error at the second `<number>`: content and `initialValue` both give its value |
 
 **Exceptions.** `initialValue` is only on the value tags `<number>`, `<integer>`, `<math>`, `<text>`
-and `<boolean>`, not on graphical objects; there, copy the value (`copy="$P.value"`, or a property
-such as `.x`). With content, `copy` or `extend`, which give the value too, `initialValue` is an error.
+and `<boolean>`, and on a `<slider>`, where it is where the handle starts, read once the same way
+(`slider.initial-value`, decided on #3250). It is not on graphical objects; there, copy the value
+(`copy="$P.value"`, or a property such as `.x`). With content, `copy` or `extend`, which give the
+value too, `initialValue` is an error on a value tag.
 An input's `prefill` isn't read once: the input follows it until the reader enters a value
 (INTERACTION-1.1).
 
@@ -984,7 +986,8 @@ and `initialValue` says what the author means, whatever `x0` is written as.
 
 **Related.** COPIES-1.5, COPIES-1.6, PLACEMENT-1.3, INTERACTION-1.1, INTERACTION-1.3.
 
-**Status.** Known violations: #3244 (`initialValue` is not implemented).
+**Status.** Known violations: #3244 (`initialValue` is not implemented on the value tags), #4260 (a
+slider follows the value until it is moved), #4232 (the cells core: a slider writes back to it).
 
 **Cases.**
 
