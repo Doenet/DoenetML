@@ -13,7 +13,7 @@ import { resolve } from "node:path";
 import { renderToString } from "react-dom/server";
 import { Provider } from "react-redux";
 import { beforeAll, describe, expect, it } from "vitest";
-import { store } from "../src/state/store";
+import { makeStore } from "../src/state/store";
 import { dastActions } from "../src/state/redux-slices/dast";
 import { _coreReducerActions } from "../src/state/redux-slices/core";
 import { workerCache } from "../src/state/redux-slices/core/thunks";
@@ -22,6 +22,8 @@ import { defaultFlags, localeDataFor } from "../src/DoenetML";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
+
+const store = makeStore();
 
 const packages = resolve(__dirname, "../..");
 const SPANISH = readFileSync(

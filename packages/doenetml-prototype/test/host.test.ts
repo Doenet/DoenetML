@@ -11,18 +11,17 @@
 // that only resolves in the order the entry sets.
 import "../src/index";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-    reportScoreAndState,
-    requestSolutionView,
-    sendEvent,
-    setHost,
-} from "../src/host";
 import type { HostSettings } from "../src/host";
-import { store } from "../src/state/store";
+import { hostOf, makeStore } from "../src/state/store";
 import { coreThunks, workerCache } from "../src/state/redux-slices/core/thunks";
 import { _coreReducerActions } from "../src/state/redux-slices/core";
 import { defaultFlags } from "../src/DoenetML";
 import { dastActions } from "../src/state/redux-slices/dast";
+
+const store = makeStore();
+/** The store's host, as `PageViewer` sets it. */
+const setHost = (settings: HostSettings) => hostOf(store).set(settings);
+const { reportScoreAndState, requestSolutionView, sendEvent } = hostOf(store);
 
 const HOST: HostSettings = {
     activityId: "act",

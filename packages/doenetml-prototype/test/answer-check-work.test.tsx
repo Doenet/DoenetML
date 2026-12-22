@@ -23,12 +23,14 @@ import {
     vi,
 } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { makeStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { Answer } from "../src/renderers/doenet/answer";
 import { PENDING_DELAY_MS } from "../src/renderers/doenet/_check-work";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+
+const store = makeStore();
 
 // The thunk sending an action to the worker becomes a plain action the
 // test store hands to the bridge.

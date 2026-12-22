@@ -2,7 +2,7 @@ import React from "react";
 import { MathJaxContext } from "better-react-mathjax";
 import { PageViewer } from "./viewer/page-viewer";
 import { Provider } from "react-redux";
-import { store } from "./state/store";
+import { makeStore, type AppStore } from "./state/store";
 import type {
     DocumentStructure,
     GeneratedVariant,
@@ -78,6 +78,10 @@ export type DoenetMLProps = {
      * loads none of its own, so a language without its catalog here
      * shows English. */
     localeResources?: Record<string, string> | null;
+    /** The store to draw the document in: by default one of its own
+     * (`makeStore`), so documents on one page keep apart. An
+     * `EditorViewer` passes the one its panels read. */
+    store?: AppStore;
 };
 
 /**
@@ -111,8 +115,11 @@ export function DoenetML({
     darkMode,
     documentLocale,
     localeResources,
+    store: givenStore,
 }: DoenetMLProps) {
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
+    const [ownStore] = React.useState(() => (givenStore ? null : makeStore()));
+    const store = givenStore ?? ownStore!;
 
     return (
         <Provider store={store}>

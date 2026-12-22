@@ -3,16 +3,11 @@ import { createLoggingAsyncThunk } from "../../hooks";
 import type { CoreAction, DoenetCoreWorker } from "@doenet/doenetml-worker";
 import type { LocaleData } from "@doenet/i18n";
 import { doenetGlobalConfig } from "../../../global-config";
-import { RootState } from "../../store";
+import type { RootState, StoreExtra } from "../../store";
 import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
-import {
-    getHost,
-    reportScoreAndState,
-    requestSolutionView,
-    sendEvent,
-} from "../../../host";
+import type { HostSettings } from "../../../host";
 
 /** The attempt a document loads as, and the state saved from it. */
 export type Attempt = {
@@ -27,10 +22,17 @@ export type Attempt = {
     localeData?: LocaleData;
 };
 
+/** The host of the store `dispatch` dispatches to (`makeStore`). */
+function hostSettings(dispatch: (action: unknown) => unknown): HostSettings {
+    return dispatch(
+        (_d: unknown, _g: unknown, extra: StoreExtra) => extra.host.settings,
+    ) as HostSettings;
+}
+
 /** Mark the core as failed, and tell the host. */
 export function enterErrorState(dispatch: (action: unknown) => unknown) {
     dispatch(_coreReducerActions._setInErrorState(true));
-    getHost().setIsInErrorState?.(true);
+    hostSettings(dispatch).setIsInErrorState?.(true);
 }
 
 /** Clear a failure as a reload starts, and tell the host, as `DoenetViewer`
@@ -41,7 +43,7 @@ export function leaveErrorState(
 ) {
     if (!selfSelector(state).inErrorState) return;
     dispatch(_coreReducerActions._setInErrorState(false));
-    getHost().setIsInErrorState?.(false);
+    hostSettings(dispatch).setIsInErrorState?.(false);
 }
 
 /**
@@ -90,7 +92,7 @@ export const coreThunks = {
     /**
      * Initialize the worker with the flags and the attempt, and give it the
      * host's callbacks: its reports of score and state, its events, and its
-     * requests to view a solution go to the host (`../../../host`).
+     * requests to view a solution go to the store's host (`makeStore`).
      */
     setFlags: createLoggingAsyncThunk(
         "core/setFlags",
@@ -99,7 +101,7 @@ export const coreThunks = {
                 flags,
                 attempt = {},
             }: { flags: DoenetMLFlags; attempt?: Attempt },
-            { dispatch, getState },
+            { dispatch, getState, extra },
         ) => {
             dispatch(_coreReducerActions._setFlags(flags));
 
@@ -113,11 +115,13 @@ export const coreThunks = {
             try {
                 await worker.initialize({ flags, ...attempt });
                 await worker.setStateReporter(
-                    Comlink.proxy(reportScoreAndState),
+                    Comlink.proxy(extra.host.reportScoreAndState),
                 );
-                await worker.setEventSender(Comlink.proxy(sendEvent));
+                await worker.setEventSender(
+                    Comlink.proxy(extra.host.sendEvent),
+                );
                 await worker.setSolutionViewRequester(
-                    Comlink.proxy(requestSolutionView),
+                    Comlink.proxy(extra.host.requestSolutionView),
                 );
             } catch (e) {
                 enterErrorState(dispatch);
@@ -161,12 +165,12 @@ export const coreThunks = {
      */
     _reportLoad: createLoggingAsyncThunk(
         "core/reportLoad",
-        async (_: void, { getState }) => {
+        async (_: void, { getState, extra }) => {
             const worker = getWorker(getState());
             if (worker == null) {
                 return;
             }
-            const host = getHost();
+            const host = extra.host.settings;
             try {
                 if (host.documentStructureCallback) {
                     const structure = await worker.documentStructure();

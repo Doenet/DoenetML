@@ -5,7 +5,7 @@ import { dastActions, flatDastSelector } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
 import { globalActions } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
-import { setHost } from "../host";
+import type { StoreExtra } from "../state/store";
 import type { HostSettings } from "../host";
 
 export function PageViewer({
@@ -24,10 +24,12 @@ export function PageViewer({
     /** The host's attempt and callbacks; the latest are used. */
     host?: HostSettings;
 }) {
-    if (host) {
-        setHost(host);
-    }
     const dispatch = useAppDispatch();
+    if (host) {
+        // Its store's host (`makeStore`): the latest callbacks are used.
+        dispatch(((_d: unknown, _g: unknown, extra: StoreExtra) =>
+            extra.host.set(host)) as any);
+    }
 
     React.useEffect(() => {
         dispatch(globalActions.watchForDarkModePreferenceChange(darkMode));

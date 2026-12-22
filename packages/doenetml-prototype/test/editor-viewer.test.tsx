@@ -20,12 +20,14 @@ import { resolve } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { workerCache } from "../src/state/redux-slices/core/thunks";
 import { _coreReducerActions } from "../src/state/redux-slices/core";
-import { store } from "../src/state/store";
+import { makeStore } from "../src/state/store";
 import { EditorViewer } from "../src/editor/editor-viewer";
 import { doenetGlobalConfig } from "../src/global-config";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
+
+const store = makeStore();
 
 // jsdom has no IntersectionObserver, which the visibility sensor uses.
 (globalThis as any).IntersectionObserver ??= class {
@@ -78,7 +80,11 @@ describe("the editor on the cells core", () => {
         try {
             await act(async () => {
                 root.render(
-                    <EditorViewer doenetML={SOURCE} onChange={onChange} />,
+                    <EditorViewer
+                        doenetML={SOURCE}
+                        onChange={onChange}
+                        store={store}
+                    />,
                 );
             });
             await vi.waitFor(

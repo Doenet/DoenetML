@@ -24,11 +24,13 @@ import {
     lezerToDast,
     normalizeDocumentDast,
 } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { makeStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { PageViewer } from "../src/viewer/page-viewer";
 import { defaultFlags } from "../src/DoenetML";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+
+const store = makeStore();
 
 const packages = resolve(__dirname, "../..");
 

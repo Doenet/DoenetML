@@ -2,9 +2,6 @@ import { globalActions } from ".";
 import { createLoggingAsyncThunk } from "../../hooks";
 import { _globalReducerActions } from "./slice";
 
-/** Stops following the OS's theme, when the document follows it. */
-let stopWatchingSystemTheme: (() => void) | undefined;
-
 export const globalThunks = {
     /**
      * Follow the host's `darkMode` setting, as `DoenetViewer` does: "dark"
@@ -13,9 +10,9 @@ export const globalThunks = {
      */
     watchForDarkModePreferenceChange: createLoggingAsyncThunk(
         "global/watchForDarkModePreferenceChange",
-        async (setting: string | undefined, { dispatch }) => {
-            stopWatchingSystemTheme?.();
-            stopWatchingSystemTheme = undefined;
+        async (setting: string | undefined, { dispatch, extra }) => {
+            extra.stopWatchingSystemTheme?.();
+            extra.stopWatchingSystemTheme = undefined;
             if (setting === "dark" || setting === "light") {
                 dispatch(globalThunks.setDarkMode(setting === "dark"));
                 return;
@@ -28,7 +25,7 @@ export const globalThunks = {
                     dispatch(globalThunks.setDarkMode(mediaQuery.matches));
                 };
                 mediaQuery.addEventListener("change", listener);
-                stopWatchingSystemTheme = () =>
+                extra.stopWatchingSystemTheme = () =>
                     mediaQuery.removeEventListener("change", listener);
                 dispatch(globalThunks.setDarkMode(mediaQuery.matches));
             }

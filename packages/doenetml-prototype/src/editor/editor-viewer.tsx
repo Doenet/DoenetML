@@ -8,7 +8,7 @@ import "./editor-viewer.css";
 import { prettyPrint } from "@doenet/parser/pretty-printer";
 import { DownloadMarkdownDropdownItem } from "./components/download-markdown";
 import { Provider } from "react-redux";
-import { store } from "../state/store";
+import { makeStore, type AppStore } from "../state/store";
 import { DownloadPretextDropdownItem } from "./components/download-pretext";
 import { DownloadInspector } from "./components/download-inspector";
 import { DiagnosticsList } from "./components/diagnostics-list";
@@ -48,6 +48,9 @@ export type EditorViewerProps = {
      * `createDiagnosticFormatter`, from the copy of `@doenet/i18n` the rest
      * of its page uses. Without one, the worker's English is shown. */
     diagnosticFormatter?: DiagnosticFormatter;
+    /** The store for the document and its panels: by default one of its
+     * own (`makeStore`). */
+    store?: AppStore;
 };
 
 /**
@@ -57,7 +60,12 @@ export function EditorViewer({
     doenetML = "",
     onChange,
     diagnosticFormatter,
+    store: givenStore,
 }: EditorViewerProps) {
+    // One store for the document and the panels that read it (its
+    // diagnostics, its downloads).
+    const [ownStore] = React.useState(() => (givenStore ? null : makeStore()));
+    const store = givenStore ?? ownStore!;
     const [sourceForRender, setSourceForRender] = React.useState(doenetML);
     const [sourceInEditor, setSourceInEditor] = React.useState(doenetML);
     const [formatMode, setFormatMode] = React.useState<"doenetml" | "xml">(
@@ -248,7 +256,12 @@ export function EditorViewer({
                                 </div>
                             </div>
                         }
-                        panelB={<DoenetML doenetML={sourceForRender} />}
+                        panelB={
+                            <DoenetML
+                                doenetML={sourceForRender}
+                                store={store}
+                            />
+                        }
                     />
                 </div>
             </div>

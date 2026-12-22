@@ -14,11 +14,13 @@ import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
-import { store } from "../src/state/store";
+import { makeStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { listStyleType } from "../src/renderers/doenet/_list-marker";
 import { labeledTicks, sliderTicks } from "../src/renderers/doenet/slider";
+
+const store = makeStore();
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has no IntersectionObserver, which the visibility sensor uses.

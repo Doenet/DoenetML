@@ -11,11 +11,13 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { store } from "../src/state/store";
+import { makeStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { coreActions } from "../src/state/redux-slices/core";
 import { Element } from "../src/renderers";
 import { jsWasmPath, loadJsDocument } from "./jsDocument";
+
+const store = makeStore();
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 // The JS core posts its diagnostics.

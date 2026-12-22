@@ -19,12 +19,14 @@ import { renderToString } from "react-dom/server";
 import { Provider } from "react-redux";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { makeStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
 // source, as the worker's own tests do.
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+
+const store = makeStore();
 
 const packages = resolve(__dirname, "../..");
 

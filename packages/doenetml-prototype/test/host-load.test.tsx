@@ -15,9 +15,8 @@ import { Provider } from "react-redux";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { setHost } from "../src/host";
 import type { HostSettings } from "../src/host";
-import { store } from "../src/state/store";
+import { hostOf, makeStore } from "../src/state/store";
 import { workerCache } from "../src/state/redux-slices/core/thunks";
 import { _coreReducerActions } from "../src/state/redux-slices/core";
 import { defaultFlags } from "../src/DoenetML";
@@ -26,6 +25,10 @@ import { PageViewer } from "../src/viewer/page-viewer";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
+
+const store = makeStore();
+/** The store's host, as `PageViewer` sets it. */
+const setHost = (settings: HostSettings) => hostOf(store).set(settings);
 
 beforeAll(async () => {
     await initCellsCore(

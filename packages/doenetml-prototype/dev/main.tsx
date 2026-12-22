@@ -1,12 +1,15 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { EditorViewer } from "../src/index";
-import { store } from "../src/state/store";
+import { makeStore } from "../src/state/store";
 import { getWorker } from "../src/state/redux-slices/core/thunks";
 import "./main.css";
 
 // @ts-ignore
 import doenetMLstring from "./testCode.doenet?raw";
+
+/** The editor's store, which the state-variable panel reads too. */
+const store = makeStore();
 
 const SOURCE_STORAGE_KEY = "doenetml-prototype-source";
 
@@ -112,6 +115,7 @@ function App() {
             </div>
             <div className="dev-viewer">
                 <EditorViewer
+                    store={store}
                     key={resetKey}
                     doenetML={resetKey === 0 ? initialSource : doenetMLstring}
                     onChange={saveSource}

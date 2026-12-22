@@ -14,7 +14,7 @@ import * as JSG from "jsxgraph";
 import { Provider } from "react-redux";
 import { MathJaxContext } from "better-react-mathjax";
 import { PageViewer } from "../../../doenetml-prototype/src/viewer/page-viewer";
-import { store } from "../../../doenetml-prototype/src/state/store";
+import { makeStore } from "../../../doenetml-prototype/src/state/store";
 import { defaultFlags } from "../../../doenetml-prototype/src/DoenetML";
 import {
     coreThunks,
@@ -25,6 +25,9 @@ import { useAppSelector } from "../../../doenetml-prototype/src/state/hooks";
 import { numberFromSerializedAst } from "../../../doenetml-prototype/src/utils/math/math-expression-utils";
 import type { Remote } from "comlink";
 import type { CellsSession } from "../../../doenetml-worker/src/cells/session";
+
+/** The viewer's store, made here as `DoenetML` makes its own. */
+const store = makeStore();
 
 type CellsTimings = NonNullable<ReturnType<CellsSession["timings"]>>;
 

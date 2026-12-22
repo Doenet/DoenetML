@@ -1,6 +1,6 @@
 import { useDispatch, useSelector } from "react-redux";
 import type { TypedUseSelectorHook } from "react-redux";
-import type { RootState, AppDispatch } from "./store";
+import type { RootState, AppDispatch, StoreExtra } from "./store";
 import { AsyncThunkPayloadCreator, createAsyncThunk } from "@reduxjs/toolkit";
 
 // Use throughout your app instead of plain `useDispatch` and `useSelector`
@@ -17,7 +17,7 @@ export const createLoggingAsyncThunk = <Returned, ThunkArg = void>(
     payloadCreator: AsyncThunkPayloadCreator<
         Returned,
         ThunkArg,
-        { state: RootState }
+        { state: RootState; extra: StoreExtra }
     >,
 ) => {
     const wrappedPayloadCreator: typeof payloadCreator = (async (...args) => {
