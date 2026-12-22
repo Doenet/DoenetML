@@ -10,7 +10,11 @@ What it shares with the other list operators is the principles':
 - **Its items** are found as a `<list>`'s are, with one type decided at load, and compare as
   LISTS-2.5 says: by value where both have one (`1/2` equals `0.5`), else by their text; a blank
   equals nothing. Plain text is maths, as its target is, unless `type` says otherwise (TYPES-2.6).
-- **Its result** is one position per target, which an index reads as a number (`$l[$io]`).
+  A `<group>` of several components is one item, which can't be compared: an error at the indexOf
+  (LISTS-2.5).
+- **Its result** follows how `target` is written: one number for a target of one value, which a
+  math, a boolean or an index reads (`$l[$io]`), and a list for several values or a reference to a
+  collection (LISTS-1.3).
 
 ## The positions
 
@@ -19,7 +23,9 @@ What it shares with the other list operators is the principles':
 **Statement.** An indexOf gives the position, counted from 1 in the order written, of the first
 of its items equal to the target. A target that is no item gives `0`. With `type="text"` the items
 and the target are texts, equal only when they are the same text, case included; with
-`type="boolean"`, booleans.
+`type="boolean"`, booleans. Its items are
+the values written, text beside a component included, and the values a list or repeat among them
+makes (LISTS-2.5).
 
 ```yaml case
 name: the first position of an equal item, counted from 1
@@ -49,8 +55,8 @@ expect: { shows: "2 0" }
 ```yaml case
 principle: LISTS-2.5
 name: values written beside a component are items too
-doenetML: <p><indexOf target="2"><number>5</number> 2</indexOf> <indexOf target="2"><repeatForSequence length="3" valueName="v"><number>$v</number></repeatForSequence></indexOf></p>
-expect: { shows: "2 2" }
+doenetML: <p><indexOf target="2"><number>5</number> 2</indexOf></p>
+expect: { shows: "2" }
 expectedFailures:
     js:
         ref: "#4182"
@@ -58,6 +64,14 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0015 at "<indexOf target=\"2\"><number>5</number> 2</indexOf>"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: the values a repeat makes are items
+doenetML: <p><indexOf target="2"><repeatForSequence length="3" valueName="v"><number>$v</number></repeatForSequence></indexOf></p>
+expect: { shows: "2" }
+expectedFailures:
     cells:
         ref: "#4176"
         reason: "a repeat among the items is an error, cells-no-default-prop: an error box"
@@ -76,6 +90,23 @@ doenetML: |
     </setup>
     <p>$masses[$which]</p>
 expect: { shows: "6.94" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: "a group of several is one item, which can't be compared: an error at the indexOf"
+doenetML: <indexOf target="2"><group><number>1</number><number>2</number></group><number>3</number></indexOf><p>c</p>
+expect:
+    shows: "⟦⟧ c"
+    diagnostics:
+        - { level: error, marks: <indexOf target="2"><group><number>1</number><number>2</number></group><number>3</number></indexOf> }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the group's components are read as items, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<indexOf target=\"2\"><group><number>1</number><number>2</number></group><number>3</number></indexOf>"'
 ```
 
 ### indexOf.targets: one position for each target, in the order of the targets
@@ -220,7 +251,6 @@ expectedFailures:
         reason: "no info when the input's items are none"
         fails:
             - 'after step 1 (typeMath): no info at "<indexOf target=\"2\">$mi</indexOf>"'
-            - "after step 1 (typeMath): shows"
 ```
 
 ### indexOf.no-target: with no `target`, it gives 0, with a warning

@@ -48,6 +48,22 @@ expect:
 ```
 
 ```yaml case
+name: another variant draws another order
+doenetML: <p><shuffle>1 2 3 4 5 6 7 8 9</shuffle></p>
+expect: { shows: "«a»" }
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "«≠a»" }
+expectedFailures:
+    cells:
+        ref: "#4183"
+        reason: "the same order in every variant"
+        fails:
+            - "after step 1 (load): shows"
+```
+
+```yaml case
 name: no items is an empty shuffle, and one item is itself
 doenetML: <p>a<shuffle/>b</p><p>c<shuffle>7</shuffle>d</p>
 expect: { shows: "ab c7d" }

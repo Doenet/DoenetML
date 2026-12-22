@@ -23,12 +23,13 @@ What every list does is the principles', and a sort is a list:
 
 ### sort.ascending: a sort puts its items in ascending order, ties in the order written
 
-**Statement.** The items are put in ascending order, compared as LISTS-2.5 compares values. Items
-that compare equal keep the order they were written in. Numbers come before the infinities and
-maths with no numerical value (`-3, 2, ∞, x`), `-∞` before every number; texts compare character
-by character, by their code points, so an uppercase letter comes before every lowercase one
-(`C, a, b`); `false` comes before `true`. No items is an empty sort, which shows nothing, and one
-item is itself.
+**Statement.** The items are put in ascending order, compared as LISTS-2.5 compares values (by
+value, then by text, ties in the order written, a blank last). What is the sort's own: the
+infinities go with the numbers, `-∞` before every number and `∞` after, so `-3, 2, ∞, x`; texts
+compare character by character, by their code points, so an uppercase letter comes before every
+lowercase one (`C, a, b`); `false` comes before `true`. No items is an empty sort, which shows
+nothing, and one item is itself. Each item keeps its own value and display, and a hidden item is
+sorted but not drawn (LISTS-1.4, LISTS-1.5).
 
 ```yaml case
 name: numbers sort in ascending order, and ties keep the order written

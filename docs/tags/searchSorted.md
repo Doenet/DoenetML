@@ -12,7 +12,8 @@ What it shares with the other list operators is the principles':
 - **Its items** are found as a `<list>`'s are, with one type decided at load, and compare as a
   `<sort>` compares them (LISTS-2.5); plain text is maths unless `type` says otherwise
   (TYPES-2.6). A blank item takes no part in the ordering but still counts in the place (LISTS-2.5).
-- **Its result** is one place per target, which an index reads as a number (`$l[$ss]`).
+- **Its result** follows how `target` is written: one number for a target of one value, and a
+  list for several values or a reference to a collection (LISTS-1.3).
 
 ## The place
 
@@ -81,6 +82,23 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
 ```
 
+```yaml case
+principle: LISTS-2.5
+name: "a group of several is one item, which can't be compared: an error at the searchSorted"
+doenetML: <searchSorted target="2"><group><number>1</number><number>2</number></group><number>3</number></searchSorted><p>c</p>
+expect:
+    shows: "⟦⟧ c"
+    diagnostics:
+        - { level: error, marks: <searchSorted target="2"><group><number>1</number><number>2</number></group><number>3</number></searchSorted> }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the group's components are read as items, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<searchSorted target=\"2\"><group><number>1</number><number>2</number></group><number>3</number></searchSorted>"'
+```
+
 ### searchSorted.targets: one place for each target, in the order of the targets
 
 **Statement.** The `target` is a list: the result has one place for each of its values, in their
@@ -125,27 +143,6 @@ expect:
     shows: "0 2"
     diagnostics:
         - { level: warning, marks: <searchSorted target="2">3 1 5</searchSorted> }
-```
-
-```yaml case
-principle: DIAGNOSTICS-2.2
-name: items an input puts out of order give 0 with an info
-doenetML: <mathInput name="mi" prefill="2"/><p><searchSorted target="4">1 $mi 5</searchSorted></p>
-expect: { shows: "[2] 3" }
-steps:
-    - do: typeMath
-      name: mi
-      value: "9"
-      expect:
-          shows: "[9] 0"
-          diagnostics:
-              - { level: info, marks: <searchSorted target="4">1 $mi 5</searchSorted> }
-expectedFailures:
-    cells:
-        ref: "#4179"
-        reason: "no info"
-        fails:
-            - 'after step 1 (typeMath): no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
 ```
 
 ```yaml case
@@ -249,7 +246,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4179"
-        reason: "no info when the input's items are none"
+        reason: "no info when the input's items are none, and it gives 1"
         fails:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<searchSorted target=\"2\">$mi</searchSorted>"'

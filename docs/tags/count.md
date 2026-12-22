@@ -14,7 +14,8 @@ value, a number, which a `<math>`, a `<number>` or an attribute reads.
 
 **Statement.** A count is the number of its items: each value written, and each entry of a list,
 sequence, repeat or selection among them. Every item counts, a blank or a hidden one included,
-whatever its type: texts and points count as numbers do.
+whatever its type: texts and points count as numbers do. No items counts `0`. A `<group>` of several
+components, and an iteration of a repeat that makes several, is one item, counted once (LISTS-2.5).
 
 ```yaml case
 name: the number of items written and of the entries of a list
@@ -46,6 +47,38 @@ expect: { shows: "4 3 2" }
 name: a count is a number, read by a math, a number and an attribute
 doenetML: <setup><count name="c">4 5 6</count></setup><p><math simplify>$c^2</math> <number>$c + 1</number> <sequence length="$c"/></p>
 expect: { shows: "9 4 1, 2, 3" }
+```
+
+```yaml case
+name: no items counts 0
+doenetML: <p>a<count/>b</p><list name="e"/><p>c<count>$e</count>d</p>
+expect: { shows: "a0b c0d" }
+expectedFailures:
+    js:
+        ref: "#4192"
+        reason: "a count of no items is a blank"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4192"
+        reason: "a count of no items is NaN"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a group of several, and an iteration of several, counts once
+doenetML: |
+    <p><count><group><number>1</number><number>2</number></group><number>3</number></count></p>
+    <p><count><repeatForSequence length="2" valueName="v"><number>$v</number><number>10</number></repeatForSequence></count></p>
+expect: { shows: "2 2" }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the components are counted: 3 and 4"
+        fails:
+            - "after the load: shows"
 ```
 
 ## As the document runs

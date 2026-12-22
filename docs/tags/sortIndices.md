@@ -129,6 +129,16 @@ expectedFailures:
             - 'after the load: no error at "<sortIndices><number>3</number><text>a</text></sortIndices>"'
 ```
 
+```yaml case
+principle: LISTS-2.5
+name: "a group of several is one item, which can't be ordered: an error at the sortIndices"
+doenetML: <sortIndices><group><number>1</number><number>2</number></group><number>3</number></sortIndices><p>c</p>
+expect:
+    shows: "⟦⟧ c"
+    diagnostics:
+        - { level: error, marks: <sortIndices><group><number>1</number><number>2</number></group><number>3</number></sortIndices> }
+```
+
 ## As the document runs
 
 ### sortIndices.follows: the positions follow a change to an item, and to how many items there are

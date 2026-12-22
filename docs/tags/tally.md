@@ -94,6 +94,23 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+principle: LISTS-2.5
+name: "a group of several is one item, which can't be compared: an error at the tally"
+doenetML: <tally><group><number>1</number><number>2</number></group><number>3</number></tally><p>c</p>
+expect:
+    shows: "⟦⟧ c"
+    diagnostics:
+        - { level: error, marks: <tally><group><number>1</number><number>2</number></group><number>3</number></tally> }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the group's components are read as items, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<tally><group><number>1</number><number>2</number></group><number>3</number></tally>"'
+```
+
 ### tally.categories: `categories` names the categories, in its order
 
 **Statement.** With `categories`, the tally gives, for each category in the order written, how many
@@ -197,7 +214,7 @@ steps:
 
 ```yaml case
 name: the counts follow how many items there are
-doenetML: <mathInput name="n" prefill="2"/><p><tally><sequence length="$n"/> 1</tally></p>
+doenetML: <mathInput name="n" prefill="2"/><p><tally><sequence length="$n"/><number>1</number></tally></p>
 expect: { shows: "[2] 2, 1" }
 steps:
     - do: typeMath
@@ -207,18 +224,24 @@ steps:
 expectedFailures:
     cells:
         ref: "#4176"
-        reason: "a <sequence> among the items is an error, cells-no-default-prop: an error box"
+        reason: "a <sequence> beside a component is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<tally><sequence length=\"$n\"/> 1</tally>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<tally><sequence length=\"$n\"/><number>1</number></tally>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<tally><sequence length=\"$n\"/> 1</tally>"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<tally><sequence length=\"$n\"/><number>1</number></tally>"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: values written beside a component, and a sequence, are items too
+doenetML: <p><tally><number>2</number> 1 2</tally> <tally><sequence length="3"/></tally></p>
+expect: { shows: "1, 2 1, 1, 1" }
+expectedFailures:
     js:
         ref: "#4182"
         reason: "text beside a component is ignored, with w0015"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0015 at "<tally><sequence length=\"$n\"/> 1</tally>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning doenet-w0015 at "<tally><sequence length=\"$n\"/> 1</tally>"'
+            - 'after the load: unexpected warning doenet-w0015 at "<tally><number>2</number> 1 2</tally>"'
 ```
