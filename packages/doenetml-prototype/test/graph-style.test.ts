@@ -332,6 +332,9 @@ describe("a style drawn on a board", () => {
         expect(arrow.getAttribute("fixed")).toBe(true);
         expect(head.getAttribute("fixed")).toBe(false);
 
+        // Not movable, it is not lit under the pointer.
+        expect(arrow.getAttribute("highlight")).toBe(false);
+
         applyStyle(targets, { fixLocation: true }, false);
         expect(head.getAttribute("fixed")).toBe(true);
         expect(tail.getAttribute("fixed")).toBe(true);

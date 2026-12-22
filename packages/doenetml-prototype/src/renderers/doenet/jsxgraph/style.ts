@@ -400,7 +400,23 @@ export function applyStyle(
             o.setAttribute({ fixed: true });
         }
     }
+    // What a drag cannot move is not lit under the pointer, as
+    // DoenetViewer's `highlight: !fixLocation`; lit again once it can be.
+    const still = held || props.movable === false;
+    for (const o of targets.drag ?? []) {
+        if (still && o.getAttribute("highlight") === true) {
+            unlit.add(o);
+            o.setAttribute({ highlight: false });
+        } else if (!still && unlit.has(o)) {
+            unlit.delete(o);
+            o.setAttribute({ highlight: true });
+        }
+    }
 }
+
+/** The objects `applyStyle` stopped lighting because they could not be
+ * moved. */
+const unlit = new WeakSet<object>();
 
 /** Draw every object of `targets` on `layer`, each keeping the offset its
  * kind is drawn at (`LAYER_OFFSETS`, under 10). */

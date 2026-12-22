@@ -45,7 +45,8 @@ export const look = {
         fillOpacity: 0,
         highlightFillColor: LINE_COLOR,
         highlightFillOpacity: 0,
-        borders: look.line(),
+        // Its sides are not lit on hover, as DoenetViewer's.
+        borders: { ...look.line(), highlight: false },
         vertices: { visible: false },
         // Dragged by its area only when filled.
         hasInnerPoints: false,
