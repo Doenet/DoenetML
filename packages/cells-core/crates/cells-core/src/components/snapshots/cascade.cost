@@ -7,7 +7,7 @@ sections are numbered through a cascade: cells 28 · essential 4 · constant 24 
 a held-back step is not scored, and an answer after the cascade is: cells 187 · essential 39 · constant 36 · instrs 98 · components 17
 a cascade in a cascade is held back as a step: cells 174 · essential 30 · constant 31 · instrs 99 · components 15
 sections keep their numbers as steps reveal: cells 173 · essential 33 · constant 57 · instrs 71 · components 23
-steps in a repeat follow its count: cells 136 · essential 29 · constant 46 · instrs 55 · components 16
+steps in a repeat follow its count: cells 135 · essential 29 · constant 45 · instrs 55 · components 16
 a step in an inactive case is no step: cells 119 · essential 23 · constant 31 · instrs 57 · components 15
 a title in a cascade is warned of and is no step: cells 24 · essential 2 · constant 22 · instrs 0 · components 7
 a copy of a cascade shares its count: cells 108 · essential 11 · constant 30 · instrs 54 · components 20

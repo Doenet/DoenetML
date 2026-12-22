@@ -15,6 +15,10 @@
         "./analyze": {
             "types": "./src/analyze.ts",
             "import": "./src/analyze.ts"
+        },
+        "./dast-nodes": {
+            "types": "./src/dastNodes.ts",
+            "import": "./src/dastNodes.ts"
         }
     },
     "scripts": {

@@ -173,4 +173,23 @@ spec! {
         request { "ci.selectedIndex" = 1 }
         expect { "c1.selected" = 1, "c1.submitted" = 0, "c2.submitted" = 1 }
     }
+
+    case "a choice of an input selecting several is submitted as chosen at its answer's submission (#3755)" {
+        doenet r#"<answer name="ans">
+                    <choiceInput name="ci" selectMultiple>
+                      <choice name="c1" credit="1">A</choice>
+                      <choice name="c2" feedbackText="B is good">B</choice>
+                      <choice name="c3">C</choice>
+                    </choiceInput>
+                  </answer>"#;
+        expect { "c1.submitted" = 0, "c2.submitted" = 0 }
+        act("ci", "updateSelectedIndices", [2, 3])
+        expect { "c2.submitted" = 0 }
+        act("ans", "submitAnswer")
+        expect { "c1.submitted" = 0, "c2.submitted" = 1, "c3.submitted" = 1, "ci.feedbacks" = "B is good" }
+        act("ci", "updateSelectedIndices", [1])
+        expect { "c2.submitted" = 1 }
+        act("ans", "submitAnswer")
+        expect { "c1.submitted" = 1, "c2.submitted" = 0, "ci.feedbacks" = "" }
+    }
 }
