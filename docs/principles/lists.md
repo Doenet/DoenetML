@@ -379,6 +379,25 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0108 at "<samplePrimeNumbers extend='
 ```
 
+```yaml case
+name: displayWithCommas of false on a list a math reads changes nothing
+doenetML: |
+    <p><math simplify>sum(<sequence to="4" displayWithCommas="false"/>)</math>|<math>(<repeat for="1 2" valueName="v" displayWithCommas="false"><number>$v</number></repeat>)</math></p>
+expect: { shows: "10|(1, 2)" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+    cells:
+        ref: "#3796"
+        reason: "a repeat inside a math is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>'
+```
+
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
 
 **Rule.** Where lists and groups nest, each list puts commas between its own items:

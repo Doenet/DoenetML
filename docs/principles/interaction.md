@@ -1598,7 +1598,7 @@ steps:
     - { do: typeMath, name: labeledTo, value: "8, 9", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1, 2] [5, 6, 7] [5, 6, 7] [8, 9] [8, 9]" } }
 expectedFailures:
     cells:
-        ref: "#3610"
+        ref: "#3610, #4324"
         reason: "a list input holding two references has no value, and one bound to a list input takes no entry"
         fails:
             - "after the load: shows"
@@ -1607,6 +1607,23 @@ expectedFailures:
             - "after step 3 (typeMath): shows"
             - "after step 4 (typeMath): shows"
             - "after step 5 (typeMath): shows"
+```
+
+```yaml case
+name: a list input bound to one math by bindValueTo takes one item, never several
+doenetML: <math name="n">1</math><mathInput list name="mb" bindValueTo="$n"/>
+expect: { shows: "1 [1]" }
+steps:
+    - { do: typeMath, name: mb, value: "1, 2", expect: { shows: "1 [1]" } }
+    - { do: typeMath, name: mb, value: "5", expect: { shows: "5 [5]" } }
+expectedFailures:
+    cells:
+        ref: "#4324"
+        reason: "a list input bound to a math with bindValueTo is empty, and takes no entry"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ### INTERACTION-1.6: a change never changes an object's dimension

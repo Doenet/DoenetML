@@ -5465,6 +5465,22 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$z.value\" displaySmallAsZero=\"true\"/>"'
 ```
 
+```yaml case
+name: a setting written on an extend or a copy of a math's value wins over the source's
+principle: REFERENCES-1.5
+doenetML: |
+    <setup><math name="b" displayDecimals="4">8.5203845251</math><math name="z" displaySmallAsZero="false">0.000000000000000015382487</math></setup>
+    <p><math extend="$b.value" displayDecimals="6"/>|<math extend="$z.value" displaySmallAsZero="true"/></p><p><math copy="$b.value" displayDecimals="6"/></p>
+expect: { shows: "8.520385|0 8.520385" }
+expectedFailures:
+    cells:
+        ref: "#3477"
+        reason: "a copy of a math's value as a math is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\" displayDecimals=\"6\"/>"'
+```
+
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 

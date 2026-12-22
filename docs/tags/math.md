@@ -42,8 +42,9 @@ expression as written: nothing is combined, reordered or evaluated unless `simpl
 asks for it (math.simplify, math.expand), so `<math>1+1</math>` is `1 + 1`, and `<math>2 3 4</math>`
 the product `2 · 3 · 4`. A `<math>` or a reference written in the content is one operand, as if
 in parentheses: `<math>3<math>x+1</math>+5</math>` is `3 (x + 1) + 5` (VALUES-1.1, VALUES-1.5). A
-reference to a group of several is not one value: it is a type mismatch, `＿` in its place, with a
-warning at the reference (REFERENCES-1.3). A math with no content, or only spaces, is a blank, `＿`
+`<group>` is read as its content, as if the group weren't there, whether written there, by a
+reference or by an extend: with `<math>x</math>` and `<math>y</math>` in `g`, `<math>2$g^2</math>`
+is `2 x y^2` (REFERENCES-1.3, PLACEMENT-1.1). `displayWithCommas` on it changes nothing there. A math with no content, or only spaces, is a blank, `＿`
 (VALUES-1.2).
 
 ```yaml case
@@ -64,33 +65,26 @@ expect:
 ```
 
 ```yaml case
-principle: REFERENCES-1.3
-name: a group of several in a math's content is a type mismatch
+name: a group of several in a math is read as its content, by a reference and written there
+principle: [REFERENCES-1.3, PLACEMENT-1.1]
 doenetML: |
-    <group name="grp"><math>a</math> b <math>c</math></group>
-    <p><math>$grp</math>|<math>($grp)</math>|<math>2$grp</math></p>
-expect:
-    shows: "a b c ＿|＿|2 ＿"
-    diagnostics:
-        - { level: warning, marks: $grp, code: doenet-w0203 }
-        - { level: warning, marks: $grp, code: doenet-w0203 }
-        - { level: warning, marks: $grp, code: doenet-w0203 }
+    <setup><group name="g"><math>x</math><math>y</math></group><group name="w"><math>a</math> b <math>c</math></group><group name="s"><math>x+1</math><math>y</math></group></setup>
+    <p><math>$g</math>|<math>2$g</math>|<math>$g^2</math>|<math>($g, 1)</math>|<math>sin($g)</math>|<math>$w</math>|<math>2$s^2</math></p>
+    <p><math><group><math>x</math><math>y</math></group></math>|<math>2<group><math>x</math><math>y</math></group>^2</math></p>
+expect: { shows: 'x y|2 x y|x y^{2}|(x y, 1)|\sin(x y)|a b c|2 (x + 1) y^{2} x y|2 x y^{2}' }
 expectedFailures:
-    js:
-        ref: "#2727"
-        reason: "the group's items are read and multiplied: a b c, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$grp"'
     cells:
         ref: "#3015"
-        reason: "a bare reference to a group is an error at each math: cells-no-default-prop"
+        reason: "a bare reference to a group is an error at each math"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$grp"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$grp</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>($grp)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>2$grp</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$g</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>2$g</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$g^2</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>($g, 1)</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>sin($g)</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$w</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>2$s^2</math>"'
 ```
 
 ```yaml case
@@ -149,6 +143,73 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $f.text is"
             - "after the load: $g.text is"
+```
+
+```yaml case
+name: a group in a math is read as its content by an extend written there, with displayWithCommas too
+principle: [REFERENCES-1.3, PLACEMENT-1.1]
+doenetML: |
+    <setup><group name="g"><math>x</math><math>y</math></group></setup>
+    <p><math><group extend="$g"/></math>|<math>2<group extend="$g"/></math>|<math>(<group extend="$g"/>, 1)</math>|<math>f(<group extend="$g"/>)</math></p>
+    <p><math><group extend="$g" displayWithCommas/></math>|<math>2<group extend="$g" displayWithCommas/></math>|<math>(<group extend="$g" displayWithCommas/>)</math></p>
+expect: { shows: "x y|2 x y|(x y, 1)|f(x y) x y|2 x y|x y" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
+    cells:
+        ref: "#3015"
+        reason: "an extend of a group in a math is a blank or nothing"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: asList on a group in a math, the old name of displayWithCommas, doesn't make it a list
+principle: [PLACEMENT-1.1, LISTS-1.1]
+doenetML: <setup><group name="g"><math>x</math><math>y</math></group></setup><p name="p"><math><group extend="$g" asList/></math>|<math>2<group extend="$g" asList/></math>|<math>(<group extend="$g" asList/>, 1)</math></p>
+expect:
+    shows: "x y|2 x y|(x y, 1)"
+    diagnostics:
+        - { level: warning, marks: asList }
+        - { level: warning, marks: asList }
+        - { level: warning, marks: asList }
+expectedFailures:
+    js:
+        ref: "#2747, #2845"
+        reason: "asList makes the group a list, and is read with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "asList"'
+    cells:
+        ref: "#3015"
+        reason: "an extend of a group in a math is a blank or nothing, and the warning is at the whole tag"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "asList"'
+            - 'after the load: unexpected warning doenet-w0108 at "<group extend=\"$g\" asList/>"'
+```
+
+```yaml case
+name: a group of several with an input in a math follows what is typed
+principle: REFERENCES-1.3
+doenetML: <group name="g"><math>x</math> <mathInput name="i" prefill="y"/></group><p name="p"><math>$g</math>|<math>2$g^2</math></p>
+expect: { showsOf: [{ name: p, shows: "x y|2 x y^{2}" }] }
+steps:
+    - { do: typeMath, name: i, value: "z", expect: { showsOf: [{ name: p, shows: "x z|2 x z^{2}" }] } }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a group is an error at each math"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$g</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>2$g^2</math>"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g</math>"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>2$g^2</math>"'
 ```
 
 ### math.notation: text notation
@@ -316,7 +377,8 @@ expect:
 **Statement.** In text notation, a word of letters is the product of its letters (`xyz` is
 `x y z`), unless it names a function or a constant (`sin`, `pi`); a word with a digit after its
 first letter is one symbol (`x2y`, `x2`), and a number before letters multiplies them (`2x`). A
-subscript takes the letter just before it: `xy_uv` is `x y_u v`. `splitSymbols="false"` keeps every
+subscript belongs to the letter just before it: `xy_uv` is `x y_u v`, and one that starts with a
+number stops before a letter: `x2_2x` is `x2_2 x`. `splitSymbols="false"` keeps every
 word one symbol (`xy_uv` is `xy_{uv}`), in LaTeX too (`<math format="latex"
 splitSymbols="false">xyx</math>` is one symbol). In LaTeX, a word in `\operatorname` is one symbol
 whatever `splitSymbols` says, and a subscript or superscript written with no braces is one
@@ -485,6 +547,21 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation>'
 ```
 
+```yaml case
+name: in LaTeX, a math inside takes the outer math's parseScientificNotation unless it writes its own
+principle: INHERITANCE-1.8
+doenetML: |
+    <p><math format="latex" simplify parseScientificNotation><math format="latex">2E3</math>+3E2</math>|<math format="latex" simplify parseScientificNotation><math format="latex" parseScientificNotation="false">2E3</math>+3E2</math></p>
+expect: { shows: '2300|2 \operatorname{E3} + 300' }
+expectedFailures:
+    cells:
+        ref: "#3473"
+        reason: "a math read as LaTeX, or with parseScientificNotation, can't hold a math"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify parseScientificNotation>'
+```
+
 ## Simplifying
 
 ### math.simplify: `simplify` and its levels
@@ -502,15 +579,16 @@ numbers written next to each other (`1x^2-3+0x^2+4-2x^2-3+5x^2` is `x^2 + 1 - 2x
 reorders. The keyword is read in any
 case. Tuples, vectors and matrices are added, subtracted and multiplied by a number entry by entry
 (math.expand for products of matrices); a matrix and a tuple, or matrices of different sizes, are
-left as a sum. `createVectors` and `createIntervals` change nothing about how a tuple is shown or
-how it adds, but they change what it means. A tuple written plainly, `(1,2)`, says neither, so in a
+left as a sum. `createVectors` changes nothing about how a tuple is shown or how it adds, and
+`createIntervals` nothing about how it is shown, but they change what it means. A tuple written plainly, `(1,2)`, says neither, so in a
 comparison it equals a vector or an interval. With `createVectors`, `(1,2)` is a vector; with
 `createIntervals`, `(1,2)` is an open interval and `[1,2]` a closed one; and a vector doesn't equal
 an interval. An interval is left as it is in arithmetic: an interval plus a tuple stays a sum, a
 number times an interval stays a product, and an interval plus itself is `2` times it. With both
 attributes, `(1,2)` is a vector and `[1,2]` a closed interval. An interval has two ends, so a tuple
 of three or more entries is still a tuple with `createIntervals`. `(1,2]` and `[1,2)` are intervals
-with neither attribute. Both attributes reach a tuple written inside another.
+with neither attribute, and `[1,2]`, with or without `createVectors`, equals a closed interval and
+not a tuple or a vector. Both attributes reach a tuple written inside another.
 
 ```yaml case
 name: the levels of simplify
@@ -563,7 +641,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: createVectors and createIntervals change no display or arithmetic, and an interval is left as it is
+name: createVectors and createIntervals change no display, createVectors no arithmetic, and an interval is left as it is
 doenetML: |
     <math name="t">(a,b)</math><math name="v" createVectors>(c,d)</math><math name="i" createIntervals>(e,f)</math>
     <p><math simplify>$t+$v</math>|<math simplify>$t+$i</math>|<math simplify>3$i</math>|<math simplify>$i+$i</math></p>
@@ -652,19 +730,22 @@ expect: { shows: '-\frac{q t}{3 s} true' }
 ```
 
 ```yaml case
-name: createVectors and createIntervals together, a tuple of three, and tuples inside a tuple
+name: createVectors and createIntervals together, square and half-open brackets, a tuple of three, and tuples inside a tuple
 doenetML: |
     <setup>
-        <math name="v" createVectors>(1,2)</math><math name="o" createIntervals>(1,2)</math><math name="c" createIntervals>[1,2]</math>
+        <math name="v" createVectors>(1,2)</math><math name="o" createIntervals>(1,2)</math><math name="c" createIntervals>[1,2]</math><math name="t">(1,2)</math>
         <math name="bv" createVectors createIntervals>(1,2)</math><math name="bc" createVectors createIntervals>[1,2]</math>
         <math name="v3" createVectors>(1,2,3)</math><math name="i3" createIntervals>(1,2,3)</math>
-        <math name="h">(1,2]</math><math name="ih" createIntervals>(1,2]</math>
+        <math name="b">[1,2]</math><math name="bw" createVectors>[1,2]</math>
+        <math name="h">(1,2]</math><math name="k">[1,2)</math><math name="ih" createIntervals>(1,2]</math>
         <math name="nv" createVectors>((1,2),3,4)</math><math name="ni" createIntervals>((1,2),3,4)</math><math name="nt">((1,2),3,4)</math>
     </setup>
     <p><boolean>$bv = $v</boolean>|<boolean>$bv = $o</boolean>|<boolean>$bc = $c</boolean>|<boolean>$bc = $v</boolean></p>
-    <p><boolean>$i3 = $v3</boolean>|<boolean>$h = $ih</boolean>|<boolean>$h = $v</boolean>|<boolean>$nv = $ni</boolean>|<boolean>$nt = $ni</boolean>|<boolean>$nt = $nv</boolean></p>
+    <p>$h|$k|<boolean>$h = $ih</boolean>|<boolean>$h = $v</boolean>|<boolean>$k = $h</boolean>|<boolean>$k = $t</boolean>|<boolean>$h = $t</boolean></p>
+    <p><boolean>$b = $c</boolean>|<boolean>$bw = $c</boolean>|<boolean>$b = $t</boolean>|<boolean>$b = $v</boolean>|<boolean>$bw = $v</boolean>|<boolean>$b = $o</boolean></p>
+    <p><boolean>$i3 = $v3</boolean>|<boolean>$nv = $ni</boolean>|<boolean>$nt = $ni</boolean>|<boolean>$nt = $nv</boolean></p>
     <p><math simplify createVectors createIntervals>2(1,2)</math>|<math simplify createVectors createIntervals>2[1,2]</math>|<math simplify createIntervals>2(1,2,3)</math></p>
-expect: { shows: "true|false|true|false true|true|false|false|true|true (2, 4)|2 [1, 2]|(2, 4, 6)" }
+expect: { shows: "true|false|true|false (1, 2]|[1, 2)|true|false|false|false|false true|true|false|false|false|false true|false|true|true (2, 4)|2 [1, 2]|(2, 4, 6)" }
 expectedFailures:
     cells:
         ref: "#3483"
@@ -679,7 +760,8 @@ expectedFailures:
 a full `simplify` does: `(x-3)(2x+4)` is `2x^2 - 2x - 12`. A matrix times a matrix, a tuple or a
 vector is multiplied out by the rules of matrix products, and a tuple or a vector times a matrix
 as a row: `(e, f)` times `[[a, b], [c, d]]` is `(a e + c f, b e + d f)`. A row matrix times a column matrix
-is a matrix of one entry, and two whose sizes don't fit (a column times a column) stay a product. Without `expand`, a product stays as
+is a matrix of one entry, and two matrices whose sizes don't fit (a column times a column) stay a
+product. Without `expand`, a product stays as
 written.
 
 ```yaml case
@@ -768,6 +850,13 @@ doenetML: |
     <p><math simplify assumptions="x > 0 and y > 0">sqrt(32 x^2 y^5)</math>|<math simplify assumptions="x > 0">nthroot(128x^6, 6)</math>|<math simplify assumptions="x > 0 and y > 0">nthroot(32 x^2 y^5, 4)</math>|<math simplify assumptions="a > 0 and b > 0 and c > 0">nthroot(a^7 b^6 c^28, 5)</math></p>
 expect:
     shows: '\sqrt{x^{4}}|4 \sqrt{2 x^{2} y^{5}}|-2 \sqrt[3]{3 x^{6}}|2 \sqrt[6]{2 x^{6}}|\sqrt[5]{a^{7} b^{6} c^{28}} x^{2}|4 y^{2} |x| \sqrt{2 y}|-2 x^{2} \sqrt[3]{3}|2 y \sqrt[3]{4 x^{2} y^{2}}|2 |x| \sqrt[6]{2} 4 x y^{2} \sqrt{2 y}|2 x \sqrt[6]{2}|2 y \sqrt[4]{2 x^{2} y}|a b c^{5} \sqrt[5]{a^{2} b c^{3}}'
+```
+
+```yaml case
+name: roots written in LaTeX, a number and a sign taken out
+doenetML: |
+    <p><math format="latex">\sqrt[3]{-24x^6}</math>|<math format="latex" simplify>\sqrt[3]{-24x^6}</math>|<math format="latex" simplify assumptions="x ∈ R">\sqrt[6]{128x^6}</math></p>
+expect: { shows: '\sqrt[3]{-24 x^{6}}|-2 \sqrt[3]{3 x^{6}}|2 |x| \sqrt[6]{2}' }
 ```
 
 ## How it is shown

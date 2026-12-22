@@ -494,8 +494,9 @@ expectedFailures:
 3. **Where a value is read, a wrapper of one stands for its component and an input for its
    value:** in a value tag's content, a list, a sort, an operator or an attribute, `$g` of a group
    holding one `<mathInput>` is the input's value. A wrapper of several, or a container (`$p`), is
-   content there: a type mismatch (VALUES-1.4), except that a wrapper of several as an item of a
-   list, a sort or a shuffle is decided by the exception below. So no linked input lands where a
+   content there: a type mismatch (VALUES-1.4), except that a `<group>` of several in a `<math>` is
+   read as its content, and that a wrapper of several as an item of a list, a sort or a shuffle is
+   decided by the exception below. So no linked input lands where a
    value is read.
 
 **Examples.**
@@ -509,8 +510,12 @@ expectedFailures:
 | `<group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>` | shows `[7] 7` |
 | `<answer name="a"><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><p>$aw</p>` | shows `[answer] false`. Type `x` in `mi`, submit `a`: `[answer] true` |
 | `<list name="l"><group><math>1</math><math>x</math></group></list><p><sum>$l</sum></p>` | shows `1 x` and an error box; an error at the `<sum>`, which can't add a group of several (LISTS-2.5) |
+| `<group name="g"><math>x</math><math>y</math></group><p><math>2$g^2</math></p>` | shows `x y 2 x y^2` |
 
 **Exceptions.**
+- A `<group>` in a `<math>` is read as its content, as if the group weren't there, by a reference,
+  by an extend or written there (PLACEMENT-1.1). It is still a mismatch given to a function
+  (`$$f($g)`, LISTS-1.7), or as an item of a list read in a math (`<math>($l)</math>`).
 - What a bare `$a` gives for an answer with several responses: ANSWERS-1.2, open (#3192).
 - Where an input may be written at all: REFERENCES-1.11.
 - A hidden input's value is shown: INHERITANCE-2.4.
@@ -528,10 +533,11 @@ LISTS-1.7, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2, INHERITANCE-2.4.
 **Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error). Known
 violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the
 linked input for `$g` where it should read its value; a wrapper of one isn't typed at load as its
-input's value; a wrapper of several is read, not a mismatch, also when it is an item of a list read
-where a value is read (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what a wrapper
+input's value; a wrapper of several where a value other than a math's content is read is read, not a
+mismatch, also when it is an item of a list read where a value is read (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what a wrapper
 holds is counted as the document runs; a wrapper of one input in a `<sort>` is sorted as a linked
-input), #3163 (the cells core: a list holding a group of several, read where a value is read, and a
+input), #3015 (the cells core: a bare reference to a group in a math is an error, and an extend of
+one a blank), #3163 (the cells core: a list holding a group of several, read where a value is read, and a
 wrapper of one input in a list or a sort, are an error for another reason, at the tag that reads
 it).
 

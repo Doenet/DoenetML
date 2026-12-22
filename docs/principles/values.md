@@ -426,7 +426,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a math or number written as a math's whole content gives it every display setting; beside others, none
+name: a math or number written as a math's whole content gives it its rounding, padding and small-as-zero settings; a math beside others, none
 doenetML: |
     <p><math name="a"><math displayDigits="5">8.5203845251</math></math>|<math extend="$a.value"/>|<math><number displayDigits="5" padZeros>8</number></math>|<math><math displaySmallAsZero="false">0.000000000000000015382487</math></math>|<math><math displayDecimals="4">8.5203845251</math></math></p>
     <p><math><math displayDigits="5">8.5203845251</math>x+1</math>|<math padZeros="false"><math displayDigits="5" padZeros>8</math></math>|<math displayDecimals="4"><math displayDigits="8">8.5203845251+582342.423835237238</math></math></p>
@@ -435,6 +435,19 @@ expectedFailures:
     cells:
         ref: "#3478"
         reason: "a math doesn't take the display settings of the one math or number written in it"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a number beside others in a math gives it no display setting, and the outer math's setting wins over that of the one math written in it
+doenetML: |
+    <p><math><number displayDigits="5">8.5203845251</number>x+1</math>|<math displaySmallAsZero="true"><math displaySmallAsZero="false">0.000000000000000015382487</math></math>|<math displayDigits="8"><math displayDecimals="4">8.5203845251+582342.423835237238</math></math>|<math><math avoidScientificNotation>0.000000000007</math></math></p>
+expect: { shows: "8.52 x + 1|0|8.5203845 + 582342.42|0.000000000007" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "a math doesn't take the display settings of the one math written in it"
         fails:
             - "after the load: shows"
 ```
@@ -2072,7 +2085,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4317"
-        reason: "an isNumber is true, a max and a mean are NaN, and a function has no formula and no warning"
+        reason: "an isNumber is true and a max and a mean are NaN, with no warning, as in a count; a function has no formula"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$b"'
@@ -2082,9 +2095,9 @@ expectedFailures:
 ```yaml case
 name: an entry of a list of booleans in a math is a type mix, and a math input bound to one changes nothing
 principle: INTERACTION-1.1
-doenetML: <list name="bl" type="boolean">true false true</list><p name="p"><math>$bl[1]</math></p><mathInput name="i" bindValueTo="$bl[1]"/>
+doenetML: <p name="q"><list name="bl" type="boolean">true false true</list></p><p name="p"><math>$bl[1]</math></p><mathInput name="i" bindValueTo="$bl[1]"/><mathInput name="free"/>
 expect:
-    showsOf: [{ name: bl, shows: "true, false, true" }, { name: p, shows: ＿ }]
+    showsOf: [{ name: q, shows: "true, false, true" }, { name: p, shows: ＿ }]
     diagnostics:
         - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
         - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
@@ -2093,21 +2106,31 @@ steps:
       name: i
       value: "0"
       expect:
-          showsOf: [{ name: bl, shows: "true, false, true" }]
+          showsOf: [{ name: q, shows: "true, false, true" }]
+          diagnostics:
+              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+              - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
+    - do: typeMath
+      name: free
+      value: "5"
+      expect:
+          references: [{ ref: $free, value: 5 }]
+          showsOf: [{ name: q, shows: "true, false, true" }]
           diagnostics:
               - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
               - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
 expectedFailures:
     cells:
         ref: "#4317"
-        reason: "the input shows 1, with no warning, and writes the entry"
+        reason: "no warning at the input, which writes the entry"
         fails:
-            - "after the load: showsOf bl:"
             - 'after the load: no warning at "$bl[1]"'
-            - "after step 1 (typeMath): showsOf bl:"
+            - "after step 1 (typeMath): q shows"
             - 'after step 1 (typeMath): no warning at "$bl[1]"'
-            - 'after a save and reload: <document> (the document''s child 1)''s child 1 is {"element":"boolean","props":{"value":true},"children":[]}, was {"element":"boolean","props":{"value":false},"children":[]}'
-            - 'after a save and reload: it saves {"data_format_version":"cells-0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004","cid":"bafkreia2sxskj4jxydmtcm4b4mlxjnsl7y2wo6m2vtlfyvxtxj46tmwahe","coreInfo":"{\"variantIndex\":1}","coreState":"{\"data_format_version\":\"cells-3\",\"coreKind\":\"cells\",\"release\":\"0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004\",\"variantIndex\":1,\"state\":\"{\\\"core\\\":\\\"0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004\\\",\\\"doc\\\":\\\"ef17a29fe7ff72f6\\\",\\\"state\\\":[],\\\"v\\\":3}\"}","attemptNumber":1}, was saved as {"data_format_version":"cells-0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004","cid":"bafkreia2sxskj4jxydmtcm4b4mlxjnsl7y2wo6m2vtlfyvxtxj46tmwahe","coreInfo":"{\"variantIndex\":1}","coreState":"{\"data_format_version\":\"cells-3\",\"coreKind\":\"cells\",\"release\":\"0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004\",\"variantIndex\":1,\"state\":\"{\\\"core\\\":\\\"0.1.0+c9a7b0ad0f0abfd090bffbb0b77251502a892004\\\",\\\"doc\\\":\\\"ef17a29fe7ff72f6\\\",\\\"state\\\":[[[],\\\"bl\\\",\\\"boolean1\\\",\\\"n\\\",0.0]],\\\"v\\\":3}\"}","attemptNumber":1}'
+            - "after step 2 (typeMath): q shows"
+            - 'after step 2 (typeMath): no warning at "$bl[1]"'
+            - "after a save and reload: <p>"
+            - "after a save and reload: it saves"
 ```
 
 ---
