@@ -33,6 +33,18 @@ impl SourceReader<'_> {
         })
     }
 
+    /// [`Self::math_text`], a number in scientific notation one literal
+    /// (`<number parseScientificNotation>`, VALUES-2.8).
+    pub(in crate::compile) fn scientific_math_text(&self, nodes: &[NodeId]) -> Result<MathText> {
+        let (toks, macros) = self.tokenize_math_with(nodes, false, true)?;
+        Ok(MathText {
+            toks,
+            macros,
+            nodes: nodes.into(),
+            read: None,
+        })
+    }
+
     /// A `<math>`'s own text, as [`Self::math_text`], read as `read` says
     /// (ADR 0083): a run of text the tokenizer does not read is one
     /// [`Token::Opaque`], for the engine to read when the math is parsed.
@@ -63,6 +75,17 @@ impl SourceReader<'_> {
         nodes: &[NodeId],
         lenient: bool,
     ) -> Result<(Vec<Token>, Vec<NodeId>)> {
+        self.tokenize_math_with(nodes, lenient, false)
+    }
+
+    /// [`Self::tokenize_math_as`], with `scientific` as
+    /// [`expr::tokenize_with`] reads it.
+    fn tokenize_math_with(
+        &self,
+        nodes: &[NodeId],
+        lenient: bool,
+        scientific: bool,
+    ) -> Result<(Vec<Token>, Vec<NodeId>)> {
         let _s = crate::trace::tally("math text");
         let mut toks = Vec::new();
         let mut macros = Vec::new();
@@ -82,7 +105,7 @@ impl SourceReader<'_> {
                         });
                     }
                     let mut run = Vec::new();
-                    match expr::tokenize(d.str(n), &mut run) {
+                    match expr::tokenize_with(d.str(n), &mut run, scientific) {
                         Ok(()) => toks.append(&mut run),
                         Err(reason) if lenient => toks.push(Token::Opaque(reason)),
                         Err(reason) => {
@@ -545,6 +568,18 @@ impl SourceReader<'_> {
             return Ok(id);
         }
         let latex = opts.as_ref().is_some_and(|o| o.latex);
+        for &p in &plans {
+            if self.reads_latex(ar, t, p, latex) {
+                ar.latex_texts.insert(p);
+            }
+        }
+        // A LaTeX math that is one reference is the value it names, a
+        // text read as LaTeX unless it says otherwise (VALUES-2.7).
+        if latex && let [Token::Cell(_)] = toks.as_slice() {
+            let id = self.parse_tokens(ar, &toks, mt.src())?;
+            ar.sym_text.insert(id, SymText::Spelled(spelled(&toks)));
+            return Ok(id);
+        }
         let constant = plans.is_empty();
         let text = SymText::Nodes {
             nodes: mt.nodes.clone(),
@@ -610,6 +645,39 @@ impl SourceReader<'_> {
         };
         ar.sym_text.insert(id, text);
         Ok(id)
+    }
+
+    /// Whether the text reference `p` names, read inside math read as
+    /// LaTeX when `reader_latex`, is read as LaTeX (VALUES-2.7): a `.latex`
+    /// property is; a type that reads `isLatex` (a `<text>`) with it
+    /// written is as it says; any other text takes the reader's notation.
+    fn reads_latex(&self, ar: &Arenas, t: TemplateId, p: RefId, reader_latex: bool) -> bool {
+        let plan = &ar.refs[p.index()];
+        if let Some(rp) = plan.prop
+            && let PropSel::At(PropAt::Position(i)) = rp.sel
+            && rp
+                .of
+                .prop_defs()
+                .get(i)
+                .is_some_and(|def| def.name == "latex")
+        {
+            return true;
+        }
+        if let Some((ct, e)) = self.static_target(ar, t, p)
+            && self.outlined(ct).elems[e.index()]
+                .component_type
+                .def()
+                .attributes
+                .iter()
+                .any(|k| k.name == "isLatex")
+            && let Some(a) = self
+                .dast
+                .attr_peek(self.outlined(ct).elems[e.index()].node, "isLatex")
+        {
+            let written = self.attr_text(a).unwrap_or_default();
+            return !written.trim().eq_ignore_ascii_case("false");
+        }
+        reader_latex
     }
 
     /// A `<math>`'s text parsed as the type outlining settled for it: one

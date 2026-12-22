@@ -29,7 +29,6 @@ expectedFailures:
         reason: "for is refused: an error in the label's place, and the label isn't drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Speed</label>"'
 ```
 
 ```yaml case
@@ -42,7 +41,6 @@ expectedFailures:
         reason: "for is refused: an error in the label's place, and the label isn't drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Speed</label>"'
 ```
 
 ```yaml case
@@ -55,7 +53,6 @@ expectedFailures:
         reason: "for is refused: an error in the label's place, and the label isn't drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$mi\">Speed</label>"'
 ```
 
 ```yaml case
@@ -72,7 +69,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<label for=\"$a\">Speed <m>v</m></label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Speed <m>v</m></label>"'
 ```
 
 ### label.alone: a label with no `for` that labels nothing is drawn, with a warning
