@@ -83,12 +83,15 @@ export function useMathInputPreview({
     // The content follows what is typed after a delay while the field is
     // focused, and at once when it is left, so a preview focus moved into
     // shows no stale content. Equal content is not written again, so a
-    // dismissed preview reopens only for a real change.
+    // dismissed preview reopens only for a real change. Without a preview
+    // nothing follows: the delayed update rendered the input again half a
+    // second after each entry, for a preview it does not draw.
     React.useEffect(() => {
         if (previewUpdateTimeout.current !== null) {
             window.clearTimeout(previewUpdateTimeout.current);
             previewUpdateTimeout.current = null;
         }
+        if (!showPreview) return;
         const pending =
             debounced.rawRendererValue !== rawRendererValue ||
             debounced.immediateValueLatex !== immediateValueLatex ||
@@ -109,6 +112,7 @@ export function useMathInputPreview({
             }, previewUpdateDelayMs);
         }
     }, [
+        showPreview,
         rawRendererValue,
         immediateValueLatex,
         errorMessageRawRenderer,
