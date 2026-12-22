@@ -326,8 +326,8 @@ component written there is a default, and its name is an attribute of the module
   replaces its source's: the default's other attributes (`displayDigits`) stay. A reference in a
   supplied value means what it means where the copy is written (NAMES-1.5).
 - **A declared attribute reads as a built-in attribute of its type:** a boolean written with no
-  value is `true`, and one that takes a single value, written empty (`n=""`), is read as not
-  written, with a warning at the attribute, so the default is used (#3250).
+  value, or written empty (`b=""`), is `true`; a number written empty (`n=""`) is read as not
+  written, with a warning at the attribute, so the default is used.
 - **An extend can't set them.** It is the same module again, linked to its source, so a declared
   attribute written on it is an error, located on the extend, which shows the error box in place of its
   content. Like a group's extend, it can add children, a name or `hide`.
@@ -392,7 +392,6 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: DIAGNOSTICS-2.8
 name: a declared number left empty is read as not written, with a warning
 doenetML: <module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>
 expect:

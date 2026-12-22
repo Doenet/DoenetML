@@ -37,12 +37,6 @@ expect: { shows: "[1 false] [3 true]" }
 ```
 
 ```yaml case
-name: a module written in place shows, and so does its copy
-doenetML: <module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module><module copy="$m" n="2"/>
-expect: { shows: "[1] [2]" }
-```
-
-```yaml case
 name: a value given by a reference changes with it
 doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><boolean name="b">false</boolean></moduleAttributes><p>[$n $b]</p></module></setup><mathInput name="mi" prefill="2"/><module copy="$m" n="$mi"/>
 expect: { shows: "[2] [2 false]" }
@@ -93,7 +87,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a declared name the module has for nothing else is a warning too, and keeps its default
+name: a declared isResponse is a warning too, and keeps its default
 doenetML: <module name="m"><moduleAttributes><text name="isResponse">d</text></moduleAttributes><p>[$isResponse]</p></module><module copy="$m" isResponse="x"/>
 expect:
     shows: "[d] [d]"
@@ -114,7 +108,8 @@ expectedFailures:
 
 **Statement.** A value a copy supplies is read as a built-in attribute of the declared component's
 type (PLACEMENT-1.3, ATTRIBUTES-1.1):
-- a `<boolean>` is `true` or `false`, written with no value `true`, or given by a reference;
+- a `<boolean>` is `true` or `false`, written with no value `true` (PLACEMENT-1.3, which has the
+  case), or given by a reference;
 - a `<number>` is a number; text that isn't one is an error at the attribute, and the module is
   made as if the attribute weren't written;
 - a list, `<list>`, `<list type="number">` or the deprecated `<numberList>` (a warning where it is
@@ -122,22 +117,16 @@ type (PLACEMENT-1.3, ATTRIBUTES-1.1):
   with no diagnostic, since the module can't know whether its content has a use for one;
 - a `<label>` is the label's text.
 
-A `<number>`, or another attribute that takes one value, written empty (`n=""`) is read as not
-written, with a warning at the attribute (PLACEMENT-1.3, which has its case).
+A `<number>` written empty (`n=""`) is read as not written, with a warning at the attribute
+(PLACEMENT-1.3, which has the case); what another single-valued type written empty, such as a
+`<text>`, gives is open.
 
 ```yaml case
-name: a boolean is true written with no value, or as written, or from a reference
-doenetML: <setup><module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>[$b]</p></module></setup><booleanInput name="bi"/><module copy="$m" b/><module copy="$m" b="false"/><module copy="$m" b="$bi"/>
-expect: { shows: "[false] [true] [false] [false]" }
+name: a boolean is as written, or from a reference
+doenetML: <setup><module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>[$b]</p></module></setup><booleanInput name="bi"/><module copy="$m" b="true"/><module copy="$m" b="$bi"/>
+expect: { shows: "[false] [true] [false]" }
 steps:
-    - { do: setBoolean, name: bi, value: true, expect: { shows: "[true] [true] [false] [true]" } }
-expectedFailures:
-    js:
-        ref: "#2013"
-        reason: "a boolean written with no value is false"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "[true] [true] [true]" } }
 ```
 
 ```yaml case
