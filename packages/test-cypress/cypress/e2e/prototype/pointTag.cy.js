@@ -249,7 +249,7 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
 
     knownFailure(
         "#2934",
-        "a point whose y is a function's value moves its y on a drag",
+        "a point whose y is a function's value moves its y on a drag (CORE-REQUESTS row 50)",
         "restore state with point coords depending on function",
         () => {
             // The essential state and string children are restored where the

@@ -511,3 +511,36 @@ fn a_math_cell_refuses_a_handle_of_a_template() {
             .unwrap_or_else(|e| panic!("handle {h}: the state doesn't restore: {e}"));
     }
 }
+
+/// A math that text can't tell apart from another (a matrix from a list
+/// of lists) is saved as its tree, so a reload gives it back, and a
+/// response that holds it keeps its credit (CORE-REQUESTS row 1).
+#[test]
+fn a_matrix_comes_back_a_matrix() {
+    let src = r#"<matrixInput name="m" numRows="1" numColumns="2"/>
+        <answer name="a"><mathInput name="mi"/><award><when>$mi = <matrix><row><cell>1</cell><cell>2</cell></row></matrix></when></award></answer>"#;
+    let mut doc = load(src).unwrap();
+    type_into(&mut doc, "m[1][1][1]", "1");
+    type_into(&mut doc, "m[1][1][2]", "2");
+    let matrix = doc.cells[doc.cell("m", "expr").unwrap().index()];
+    let mi = doc.cell("mi", "expr").unwrap();
+    doc.request(&[Request {
+        cell: mi,
+        value: matrix,
+    }]);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 1.0);
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(
+        fresh.math_text(fresh.cell("mi", "expr").unwrap()),
+        "[[1, 2]]"
+    );
+    let a = fresh.resolve_path("a").unwrap();
+    fresh.submit(a);
+    assert_eq!(v(&fresh, "a", "creditAchieved"), 1.0);
+    // Text that reads back as itself is kept as text.
+    assert!(saved.contains(r#""m","1""#), "{saved}");
+}

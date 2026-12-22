@@ -1570,6 +1570,30 @@ impl Engine {
         me::to_text(&self.exprs[h.index()], &TextOpts::default())
     }
 
+    /// `h` as a saved state keeps it: its text, where reading the text
+    /// gives `h` again; else `{"tree": …}`, its JavaScript math tree, where
+    /// text can't tell it apart (a matrix from a list of lists, CORE-REQUESTS
+    /// row 1; an open interval from a tuple).
+    /// `scratch` reads the text back.
+    pub fn saved_form(&self, h: Handle, scratch: &mut Engine) -> serde_json::Value {
+        let e = self.exprs[h.index()].clone();
+        let text = self.text(h);
+        let same = scratch
+            .convert_text(&text)
+            .is_ok_and(|p| me::expr::flatten(p) == me::expr::flatten(e.clone()));
+        if same {
+            serde_json::Value::String(text)
+        } else {
+            serde_json::json!({ "tree": me::expr::serde::to_js(&e) })
+        }
+    }
+
+    /// The expression a saved `{"tree": …}` ([`Self::saved_form`]) holds.
+    pub fn from_saved_tree(&mut self, tree: &serde_json::Value) -> Result<Handle, String> {
+        let e = me::expr::serde::try_from_js(tree)?;
+        Ok(self.push(e))
+    }
+
     /// `h` as the JavaScript math tree, in JSON.
     pub fn ast_json(&self, h: Handle) -> String {
         me::expr::serde::to_js(&self.exprs[h.index()]).to_string()
