@@ -356,6 +356,34 @@ impl<'a> Planning<'a> {
             self.plan_bare_copy(t, e);
             return Ok(());
         }
+        // An extend of what names no one element (a name in a pick, read
+        // through the choice's interface) that writes display settings
+        // alone (`hide`): a bare copy, those settings its own, which
+        // display planning reads from its attributes (INHERITANCE-2.4,
+        // #3894).
+        if let Some(p) = extend
+            && !has_children
+            && bare
+            && self.extend_referent(t, p).is_none()
+            && !self.ar.refs[p.index()].names_nothing()
+        {
+            let ty = self.rd.own_row(t, e).component_type;
+            let display: Vec<usize> = own_attrs
+                .iter()
+                .filter_map(|o| {
+                    ty.prop_defs().iter().position(|d| {
+                        d.from == PropFrom::Display && d.name.eq_ignore_ascii_case(o)
+                    })
+                })
+                .collect();
+            if display.len() == own_attrs.len() {
+                self.plan_bare_copy(t, e);
+                for pi in display {
+                    self.tables[t.index()].plans[e.index()].props[pi] = Source::absent();
+                }
+                return Ok(());
+            }
+        }
         let record = self.parsed.record(t, e)?;
         let (record, referent, inherited) = match extend {
             Some(p) => {

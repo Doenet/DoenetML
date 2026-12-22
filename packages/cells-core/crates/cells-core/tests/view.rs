@@ -521,6 +521,25 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// A graph leading a list item says so, through a `<sideBySide>` too, as
+/// DoenetViewer's graph drops its top margin there (#3345).
+#[test]
+fn a_graph_leading_a_list_item_says_so() {
+    let doc = load(
+        r#"<ol><li><sideBySide><graph name="g1"/><graph name="g2"/></sideBySide></li></ol>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("renderInlineForListItem")
+            .cloned()
+    };
+    assert_eq!(prop("g1"), Some(true.into()));
+    assert_eq!(prop("h"), Some(false.into()));
+}
+
 /// A graph sends its short description, its accessible name (#3345).
 #[test]
 fn a_graph_sends_its_short_description() {
@@ -1691,4 +1710,43 @@ fn an_empty_input_written_in_math_notation_is_a_blank_to_write_on() {
     assert_eq!(latex("v"), Value::from("x = y^2 + 3"));
     // A reference to an input shows its value.
     assert_ne!(latex("r"), Value::from(format!("x = {blank}")));
+}
+
+#[test]
+fn the_input_an_answer_makes_puts_its_label_where_its_tag_does() {
+    let doc = load(
+        r#"<p><answer name="a1"><label>1+1=</label>2</answer></p>
+<p><answer name="a2" type="text"><label>Say hi:</label>hi</answer></p>
+<p><answer name="a3"><label>Pick:</label><choice credit="1">yes</choice><choice>no</choice></answer></p>
+<p><answer name="a4" type="boolean"><label>True?</label>true</answer></p>
+<p><mathInput name="w"><label>W</label></mathInput></p>
+<p><textInput name="e" labelPosition="end"><label>E</label></textInput></p>"#,
+    )
+    .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let mut sent: Vec<(String, String, String)> = root
+        .elements
+        .values()
+        .filter_map(|e| match e {
+            FlatDastElement::Element { name, data, .. } => {
+                let position = data.props.get("labelPosition")?.as_str()?.to_string();
+                let label = data.props.get("label")?.as_str()?.to_string();
+                Some((label, name.clone(), position))
+            }
+            FlatDastElement::Error { .. } => None,
+        })
+        .collect();
+    sent.sort();
+    let want = |l: &str, n: &str, p: &str| (l.to_string(), n.to_string(), p.to_string());
+    assert_eq!(
+        sent,
+        vec![
+            want("1+1=", "mathInput", "start"),
+            want("E", "textInput", "end"),
+            want("Pick:", "choiceInput", "start"),
+            want("Say hi:", "textInput", "start"),
+            want("True?", "booleanInput", "end"),
+            want("W", "mathInput", "start"),
+        ]
+    );
 }

@@ -829,6 +829,24 @@ export type MessageKey =
     | "editor-options"
     | "editor-format-as-doenetml"
     | "editor-format-as-xml"
+    | "editor-pretty-print"
+    | "editor-as-doenetml"
+    | "editor-as-xml"
+    | "editor-refresh"
+    | "editor-refresh-title"
+    | "editor-refresh-unchanged"
+    | "editor-version"
+    | "editor-errors-heading"
+    | "editor-diagnostics"
+    | "editor-export"
+    | "editor-export-title"
+    | "editor-export-out-of-sync"
+    | "editor-convert-failed"
+    | "editor-exported"
+    | "editor-copy-to-clipboard"
+    | "editor-close"
+    | "editor-download"
+    | "editor-download-all"
     | "editor-diagnostic-line"
     | "editor-no-errors"
     | "editor-no-warnings"
@@ -1703,6 +1721,24 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "editor-options",
     "editor-format-as-doenetml",
     "editor-format-as-xml",
+    "editor-pretty-print",
+    "editor-as-doenetml",
+    "editor-as-xml",
+    "editor-refresh",
+    "editor-refresh-title",
+    "editor-refresh-unchanged",
+    "editor-version",
+    "editor-errors-heading",
+    "editor-diagnostics",
+    "editor-export",
+    "editor-export-title",
+    "editor-export-out-of-sync",
+    "editor-convert-failed",
+    "editor-exported",
+    "editor-copy-to-clipboard",
+    "editor-close",
+    "editor-download",
+    "editor-download-all",
     "editor-diagnostic-line",
     "editor-no-errors",
     "editor-no-warnings",
