@@ -1456,6 +1456,11 @@ pub struct Flags {
     /// Its press presses its children in turn, each a tick of its own that
     /// sees what the one before it did (ACTIONS-2.1): a `<triggerSet>`.
     pub presses_in_turn: bool,
+    /// A reader's navigation, which a read-only document still takes
+    /// (CORE-REQUESTS row 78): a request on its `currentPage`, `open` or
+    /// `openState`, and its `setPage`. A `<paginator>`, its controls and a
+    /// `<hint>`, a `<section>`; a collapsible division is one too.
+    pub navigation: bool,
     /// Its text, written in the DoenetML, warns at an operator with
     /// nothing on one side (`8/`), which is likely a typo, and holds the
     /// blank there (#3509, DIAGNOSTICS-2.2): a `<math>`.

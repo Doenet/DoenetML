@@ -148,6 +148,34 @@ impl<'a> Planning<'a> {
                 Splice::Value
             };
         }
+        // A slider's `items`, one per number written in it (slider.items).
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && let Some(tag) = ty.items_by_children()
+            && plan.entries.is_empty()
+            && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+        {
+            // An extend has its referent's, along the chain of them.
+            let (mut rt, mut x) = (rt, x);
+            for _ in 0..64 {
+                let numbers = self
+                    .rd
+                    .elem_children(rt, x)
+                    .iter()
+                    .filter(|&&k| self.rd.own_row(rt, k).component_type.tag() == tag)
+                    .count();
+                let next = self
+                    .rd
+                    .own_row(rt, x)
+                    .extend
+                    .and_then(|q| self.rd.static_target(&self.ar, rt, q));
+                match next {
+                    Some(at) if numbers == 0 => (rt, x) = at,
+                    _ => return Splice::Entries(numbers),
+                }
+            }
+            return Splice::Value;
+        }
         if !is_value_list(ty, points) {
             return Splice::Value;
         }

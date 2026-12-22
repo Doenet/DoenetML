@@ -230,7 +230,7 @@ pub(crate) mod error {
 containers! {
     /// `<hint>`: a container the reader opens; `open` is its own state (0
     /// or 1).
-    hint: ["hint"] {
+    hint: ["hint"] with [navigation] {
         props {
             open: attr(0.0) { interactive, rendered },
             // Shown or not, a display setting (ADR 0071, #2982).

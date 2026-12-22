@@ -1,5 +1,5 @@
 its layout attributes are presentation: cells 9 · essential 0 · constant 9 · instrs 0 · components 10
-an input in a cell: cells 22 · essential 5 · constant 11 · instrs 6 · components 8
+an input in a cell: cells 23 · essential 5 · constant 12 · instrs 6 · components 8
 a reference in a layout attribute is refused: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
 an attribute nothing reads is an error, and the tag is made without it: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
 its content as text, and whether its row is a header: cells 9 · essential 0 · constant 9 · instrs 0 · components 9

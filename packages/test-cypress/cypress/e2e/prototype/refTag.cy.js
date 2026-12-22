@@ -4,7 +4,6 @@
  * aside-navigation cases are skipped there, so they aren't ported.
  */
 import { cesc } from "@doenet/utils";
-import { knownFailure } from "./prototype";
 
 describe("Prototype ref Tag Tests", { tags: ["@group3"] }, function () {
     beforeEach(() => {
@@ -12,16 +11,12 @@ describe("Prototype ref Tag Tests", { tags: ["@group3"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#2934",
-        "clicking a ref scrolls to its target but doesn't set the URL's hash",
-        "ref to sections",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("ref to sections", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <section name="section1">
       <title>Section 1</title>
       <p>Paragraph one</p>
@@ -113,27 +108,26 @@ describe("Prototype ref Tag Tests", { tags: ["@group3"] }, function () {
   </section>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            // to wait for page to load
-            cy.get("#section1_title").should("include.text", "Section 1");
+        // to wait for page to load
+        cy.get("#section1_title").should("include.text", "Section 1");
 
-            cy.get(cesc("#section1.toFour")).click();
-            cy.url().should("include", "#section4");
+        cy.get(cesc("#section1.toFour")).click();
+        cy.url().should("include", "#section4");
 
-            cy.get(cesc("#section4.toOne")).click();
-            cy.url().should("include", "#section1");
+        cy.get(cesc("#section4.toOne")).click();
+        cy.url().should("include", "#section1");
 
-            cy.get("#toThreeii").click();
-            cy.url().should("include", "#section3.p2");
+        cy.get("#toThreeii").click();
+        cy.url().should("include", "#section3.p2");
 
-            cy.get(cesc("#section4.toTwoe")).click();
-            cy.url().should("include", "#section2.p5");
-        },
-    );
+        cy.get(cesc("#section4.toTwoe")).click();
+        cy.url().should("include", "#section2.p5");
+    });
 
     it("simple url", () => {
         cy.window().then(async (win) => {

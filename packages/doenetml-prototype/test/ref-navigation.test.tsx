@@ -14,7 +14,7 @@ import { resolve } from "node:path";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Provider } from "react-redux";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
@@ -43,7 +43,7 @@ beforeAll(async () => {
 });
 
 describe("a ref to a section in a repeat", () => {
-    it("scrolls to its own iteration's section", async () => {
+    it("goes to its own iteration's section", async () => {
         const bridge = await loadCellsDocument(
             normalizeDocumentDast(
                 lezerToDast(`<repeatForSequence name="r" length="3">
@@ -74,20 +74,21 @@ describe("a ref to a section in a repeat", () => {
 
         const links = [...container.querySelectorAll("a[href]")];
         expect(links).toHaveLength(3);
-        const scrolled: string[] = [];
-        HTMLElement.prototype.scrollIntoView = vi.fn(function (
-            this: HTMLElement,
-        ) {
-            scrolled.push(this.id);
-        });
-        for (const link of links) {
-            (link as HTMLAnchorElement).click();
-        }
+        // As DoenetViewer's, a click is left to go to its target, which
+        // sets the page's hash, when no host scrolls for the document:
+        // each link goes to its own iteration's section.
+        const prevented = links.map(
+            (link) =>
+                !link.dispatchEvent(
+                    new MouseEvent("click", {
+                        bubbles: true,
+                        cancelable: true,
+                    }),
+                ),
+        );
+        expect(prevented).toEqual([false, false, false]);
         expect(links.map((a) => a.getAttribute("href"))).toEqual(
             sections.map((id) => `#${id}`),
         );
-        expect(scrolled).toEqual(sections);
-        // The page's address is the host's: a click does not change it.
-        expect(window.location.hash).toBe("");
     });
 });

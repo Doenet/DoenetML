@@ -1105,7 +1105,33 @@ impl<'c> Builder<'c> {
                 Body::Repeat { template } => {
                     let node = self.repeat_node(t, ElemId::from_index(e));
                     let n = self.counts.get(scope, node);
+                    // Its own presentational children first (a matrix
+                    // input's `<label>`, CORE-REQUESTS row 20), then its
+                    // iterations.
+                    let row = self.compiled.plans.templates[t.index()].row(ElemId::from_index(e));
+                    let own = row.component_type.def().item.is_some()
+                        && !row.component_type.def().children.built();
                     let mut kids = Vec::new();
+                    if own {
+                        // Only those: a list's literal text is a child
+                        // of its row too, read as its items.
+                        let tpl = &self.compiled.plans.templates[t.index()];
+                        let shown: Vec<Child> = tpl
+                            .row(ElemId::from_index(e))
+                            .children
+                            .iter()
+                            .filter(|ch| {
+                                matches!(ch, Child::Elem(x) if matches!(
+                                    tpl.row(*x).component_type.tag(),
+                                    "label" | "shortDescription" | "description"
+                                ))
+                            })
+                            .cloned()
+                            .collect();
+                        for ch in &shown {
+                            kids.push(self.child_entry(t, ch, scope, comp));
+                        }
+                    }
                     // Not `with_capacity(n)`: a count may be any `u32`,
                     // and the budget stops it long before.
                     let mut iter_scopes = Vec::new();
