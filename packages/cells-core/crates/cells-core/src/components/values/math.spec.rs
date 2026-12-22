@@ -17,6 +17,12 @@ spec! {
         expect { "a.value" = 4, "m.value" = 14 }
     }
 
+    // The minus sign `−` (U+2212) is `-`, as the current core reads it.
+    case "the minus sign is a minus" {
+        doenet r#"<number name="n">−2+5</number><math name="m">x−1</math><number name="v">$m</number>"#;
+        expect { "n.value" = 3 }
+    }
+
     // #3479: a lone `-0` is kept as written, and is still the number 0.
     case "a lone -0 is kept as written, and is 0" {
         doenet r#"<math name="m">-0</math><number name="n">$m + 1</number>"#;

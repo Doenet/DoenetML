@@ -685,9 +685,33 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             pairs: [[cellOf(t, c, "numColumns"), Number(numColumns)]],
         }),
     },
+    // A matrix input's box: text written into it, as a math input's
+    // (`updateValue` with `text`); or LaTeX typed into it, parsed by the
+    // core with the box's options and kept until Enter (`updateValue`
+    // with none), which writes it: a box has no edit apart from its value.
     _matrixComponentInput: {
-        updateValue: (t, c, args) =>
-            RENDERER_ACTIONS.mathInput.updateValue(t, c, args),
+        updateRawValue: (t, c, { rawRendererValue }) => {
+            const latex = String(rawRendererValue ?? "");
+            t._typedLatex.set(c, {
+                latex,
+                handle: parseTypedLatex(t.core, c, latex),
+                base: t.value(cellOf(t, c, "expr")),
+            });
+            return { kind: "none" };
+        },
+        updateValue: (t, c, args) => {
+            if (args.text !== undefined) {
+                return RENDERER_ACTIONS.mathInput.updateValue(t, c, args);
+            }
+            const typed = t._typedLatex.get(c);
+            t._typedLatex.delete(c);
+            return typed === undefined
+                ? { kind: "none" }
+                : {
+                      kind: "request",
+                      pairs: [[cellOf(t, c, "expr"), typed.handle]],
+                  };
+        },
     },
     // A click on or a focus of a text, a number, a label or an image: the
     // core's action of that name, which a button may wait on (ADR 0092).
@@ -938,6 +962,134 @@ for (const [type, name] of [
         ...RENDERER_ACTIONS[type],
         [`${name}Clicked`]: () => ({ kind: "none" }),
         [`${name}Focused`]: () => ({ kind: "none" }),
+    };
+}
+
+// The graph's controls (the panel that moves each object by its numbers)
+// name their moves their own way: each is the drag of the same object, so
+// it is drawn and refused as a drag is. A size (a regular polygon's radius,
+// a rectangle's width or height) moves its vertices about its center,
+// which every polygon keeps live where it renders.
+{
+    const resolve =
+        (type: string, action: string): Resolver =>
+        (t, c, args) =>
+            RENDERER_ACTIONS[type][action](t, c, args);
+    const vertices = (t: CellsTable, c: number): Point[] =>
+        listPoints(t, c).map(([x, y]) => [t.value(x), t.value(y)]);
+    const centerOf = (vs: Point[]): Point => [
+        vs.reduce((a, v) => a + v[0], 0) / vs.length,
+        vs.reduce((a, v) => a + v[1], 0) / vs.length,
+    ];
+    /** Every vertex of polygon `c` placed by `place`, as one drag. */
+    const placeVertices =
+        (
+            type: string,
+            place: (
+                v: Point,
+                center: Point,
+                args: Record<string, any>,
+            ) => Point,
+        ): Resolver =>
+        (t, c, args) => {
+            const vs = vertices(t, c);
+            if (vs.length === 0) return { kind: "none" };
+            const center = centerOf(vs);
+            const pointCoords = Object.fromEntries(
+                vs.map((v, i) => [i, place(v, center, args)]),
+            );
+            return RENDERER_ACTIONS[type].movePolygon(t, c, { pointCoords });
+        };
+    const finite = (x: unknown) => typeof x === "number" && Number.isFinite(x);
+    const recentered = (
+        [x, y]: Point,
+        [cx, cy]: Point,
+        { center }: Record<string, any>,
+    ): Point =>
+        Array.isArray(center) && finite(center[0]) && finite(center[1])
+            ? [x + center[0] - cx, y + center[1] - cy]
+            : [x, y];
+    for (const type of ["polygon", "triangle", "rectangle", "regularPolygon"]) {
+        RENDERER_ACTIONS[type] = {
+            ...RENDERER_ACTIONS[type],
+            movePolygonCenter: placeVertices(type, recentered),
+        };
+    }
+    RENDERER_ACTIONS.triangle.moveTriangleCenter = placeVertices(
+        "triangle",
+        recentered,
+    );
+    RENDERER_ACTIONS.rectangle.moveRectangleCenter = placeVertices(
+        "rectangle",
+        recentered,
+    );
+    // A rectangle's width or height: each vertex as far from the center
+    // as half of it, on its own side.
+    const sized =
+        (axis: 0 | 1, key: "width" | "height") =>
+        (v: Point, center: Point, args: Record<string, any>): Point => {
+            const size = args[key];
+            if (!finite(size) || size < 0) return v;
+            const out: Point = [v[0], v[1]];
+            const side = v[axis] >= center[axis] ? 1 : -1;
+            out[axis] = center[axis] + (side * size) / 2;
+            return out;
+        };
+    RENDERER_ACTIONS.rectangle.changeWidth = placeVertices(
+        "rectangle",
+        sized(0, "width"),
+    );
+    RENDERER_ACTIONS.rectangle.changeHeight = placeVertices(
+        "rectangle",
+        sized(1, "height"),
+    );
+    // A regular polygon's radius: its vertices scaled about its center.
+    RENDERER_ACTIONS.regularPolygon.changeRadius = placeVertices(
+        "regularPolygon",
+        ([x, y], [cx, cy], { radius }) => {
+            const r0 = Math.hypot(x - cx, y - cy);
+            if (!finite(radius) || radius < 0 || r0 === 0) return [x, y];
+            const k = radius / r0;
+            return [cx + (x - cx) * k, cy + (y - cy) * k];
+        },
+    );
+    // A circle's radius is not one a request may write (no component
+    // definition marks it interactive, ADR 0018): its control has no
+    // action here yet (#4042).
+    RENDERER_ACTIONS.point.movePoint = resolve("point", "move");
+    RENDERER_ACTIONS.lineSegment.moveLineSegmentSinglePoint = (
+        t,
+        c,
+        { x, y, pointRole },
+    ) =>
+        RENDERER_ACTIONS.lineSegment.moveLineSegment(t, c, {
+            [pointRole === "endpoint2" ? "point2coords" : "point1coords"]: [
+                x,
+                y,
+            ],
+        });
+    // A vector's head, its tail, or its displacement (the head where the
+    // tail plus it is).
+    RENDERER_ACTIONS.vector.moveVectorSinglePoint = (
+        t,
+        c,
+        { x, y, pointRole },
+    ) => {
+        if (pointRole === "tail") {
+            return RENDERER_ACTIONS.vector.moveVector(t, c, {
+                tailcoords: [x, y],
+            });
+        }
+        const [tx, ty] =
+            pointRole === "displacement"
+                ? [
+                      t.value(cellOf(t, c, "tailX")),
+                      t.value(cellOf(t, c, "tailY")),
+                  ]
+                : [0, 0];
+        return RENDERER_ACTIONS.vector.moveVector(t, c, {
+            headcoords: [tx + x, ty + y],
+        });
     };
 }
 

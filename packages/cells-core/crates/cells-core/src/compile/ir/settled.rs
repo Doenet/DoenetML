@@ -37,6 +37,10 @@ pub(in crate::compile) struct Clones {
     /// container copy it belongs to.
     pub(in crate::compile) ref_children:
         HashMap<(TemplateId, RefChildId), ((TemplateId, RefChildId), ElemId)>,
+    /// Each repeat rebuilt in a copied container in place of a clone of
+    /// it (COPIES-1.10), by (template, element): the container copy it
+    /// belongs to.
+    pub(in crate::compile) rebuilt: HashMap<(TemplateId, ElemId), ElemId>,
 }
 
 /// One container copy's clones.
