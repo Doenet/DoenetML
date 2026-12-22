@@ -12,6 +12,13 @@ spec! {
         expect { "r.count" = 5, "r[1].m.value" = 0, "r[2].m.value" = 0.25, "r[5].m.value" = 1 }
     }
 
+    // LISTS-2.3: a property after a collection is its own; one of its
+    // items' names nothing, with an error suggesting an item or the count.
+    case "a property of its items after it names nothing" {
+        doenet r#"<repeatForSequence name="Ps" to="2" valueName="v"><point name="P">($v, 1)</point></repeatForSequence><p>$Ps.x</p>"#;
+        diagnostics["cells-unknown-prop"]
+    }
+
     case "from 1 by 1 by default" {
         doenet r#"<repeatForSequence name="r" to="3" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
         expect { "r.count" = 3, "r[1].m.value" = 1, "r[3].m.value" = 3 }

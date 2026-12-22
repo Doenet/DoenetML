@@ -1792,7 +1792,6 @@ sign.unordered                     #2866
 sign.x                             #2866
 sign.y                             #2866
 slider@type                        #2866
-slider.numItems                    #2866
 slider.styleNumber                 #2866
 slopeField.styleNumber             #2866
 slopeField.xOffset                 #2866

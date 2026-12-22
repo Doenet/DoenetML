@@ -290,15 +290,10 @@ expectedFailures:
         reason: "a repeat over a collect is refused, so the second graph and what is collected from it are empty"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
 ```
 
 ```yaml case
@@ -341,15 +336,10 @@ expectedFailures:
         reason: "a repeat over a collect is refused, so the second group and what is collected from it are empty"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$c1\"'
 ```
 
 ```yaml case
@@ -794,13 +784,7 @@ expectedFailures:
         reason: "a collect's own fixed doesn't fill in its entries' (the extend's collect now gathers as the original's does)"
         fails:
             - "after step 1 (setBoolean): $g3.c[1].fixed is"
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<graph extend=\"$g2\"'
-            - "after step 2 (drag): $g3.c[1] is"
             - "after step 2 (drag): $g3.c[2].fixed is"
-            - 'after step 2 (drag): unexpected error cells-uncopyable-type at "<graph extend=\"$g2\"'
-            - "after step 3 (setBoolean): $g3.c[1].fixed is"
-            - "after step 3 (setBoolean): $g3.c[2].fixed is"
-            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at "<graph extend=\"$g2\"'
 ```
 
 ## Diagnostics
