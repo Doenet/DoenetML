@@ -1,7 +1,12 @@
 import React from "react";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { AnswerSubmitContext, useInputValidationState } from "./_input-credit";
+import {
+    AnswerSubmitContext,
+    useInputValidationState,
+    withValidationState,
+} from "./_input-credit";
+import { useT } from "../../i18n";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { useDescription } from "./_description";
@@ -75,6 +80,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     // needs the row stretched to the column to measure itself against.
     const stretch = expanded && widthProp?.isAbsolute !== true;
     const state = useInputValidationState(labelProps.creditAchieved);
+    const t = useT();
     const { descriptionId, description } = useDescription(
         node.data.props,
         htmlId,
@@ -128,7 +134,21 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         value: text,
         disabled,
         className,
-        ...controlAriaProps(htmlId, labelProps),
+        // Its short description with the credit it shows appended, where
+        // it colors correctness, as `DoenetViewer`'s ("(Correct)").
+        ...controlAriaProps(
+            htmlId,
+            colorCorrectness
+                ? {
+                      ...labelProps,
+                      shortDescription: withValidationState(
+                          labelProps.shortDescription,
+                          state,
+                          t,
+                      ),
+                  }
+                : labelProps,
+        ),
         "aria-details": descriptionId,
         onChange: (
             e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
