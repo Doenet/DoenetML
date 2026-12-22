@@ -89,7 +89,7 @@ fn resample(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate:
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let n = draw_count("numSamples", attrs.numSamples)?;
-    plan_random_sampler!(ctx, attrs, n, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
+    plan_random_sampler!(ctx, attrs, n, None, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
 }
 
 #[cfg(test)]
