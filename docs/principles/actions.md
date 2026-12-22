@@ -1277,10 +1277,10 @@ DIAGNOSTICS-1.2.
 **Status.** Known violations: #2706 (a `<choiceInput>` target is ignored, and the targets the load
 doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `copy`), #2825 (the
 errors show no error box), #4120 (a literal `newValue` the target can't hold is a warning at load,
-`w0203`, not an error: the `<updateValue>` is a button; so is a reference to a boolean for a
-`<number>` or `<math>`, or to a number or a text for a `<boolean>`, with no diagnostic at load on the
-cells core, whose click sets the boolean; nor is a literal `newValue`
-naming no choice of written choices an error), #3190 (the JavaScript core: a `newValue` from a value that can change
+`w0203`, not an error, and the `<updateValue>` a button; one reference of a type the target can't
+hold is the same on the JavaScript core, and on the cells core has no diagnostic, and sets a
+`<boolean>` from a number or a text; a literal `newValue` naming no choice of written choices is no
+error), #3190 (the JavaScript core: a `newValue` from a value that can change
 that the target can't hold isn't refused: a `<number>` shows `NaN`), #4147 (the cells core writes
 a wrong number for such a text), #3770 (the cells core: a `<choiceInput>` target chooses nothing,
 and gives no info for a text naming no choice).
@@ -1430,13 +1430,14 @@ expectedFailures:
 
 ```yaml case
 principle: REFERENCES-2.2
-name: a newValue that is one reference to a number or a text is an error at load for a boolean target, an error box in place of the action
+name: a newValue that is one reference to a number, a math or a text is an error at load for a boolean target, an error box in place of the action
 doenetML: |
-    <number name="n">1</number><text name="t">true</text><textInput name="ti" prefill="true"/>
+    <number name="n">1</number><text name="t">true</text><textInput name="ti" prefill="true"/><math name="m">x</math>
     <p name="pv"><boolean name="b">false</boolean></p>
     <p name="p1"><updateValue name="un" target="$b" newValue="$n"/></p>
     <p name="p2"><updateValue name="ut" target="$b" newValue="$t"/></p>
     <p name="p3"><updateValue name="ui" target="$b" newValue="$ti"/></p>
+    <p name="p4"><updateValue name="um" target="$b" newValue="$m"/></p>
     <updateValue name="ok" target="$b" newValue="$t = true"/>
 expect:
     showsOf:
@@ -1444,10 +1445,12 @@ expect:
         - { name: p1, shows: "⟦⟧" }
         - { name: p2, shows: "⟦⟧" }
         - { name: p3, shows: "⟦⟧" }
+        - { name: p4, shows: "⟦⟧" }
     diagnostics:
         - { level: error, marks: '<updateValue name="un" target="$b" newValue="$n"/>' }
         - { level: error, marks: '<updateValue name="ut" target="$b" newValue="$t"/>' }
         - { level: error, marks: '<updateValue name="ui" target="$b" newValue="$ti"/>' }
+        - { level: error, marks: '<updateValue name="um" target="$b" newValue="$m"/>' }
 steps:
     - do: click
       name: ok
@@ -1458,6 +1461,7 @@ steps:
               - { level: error, marks: '<updateValue name="un" target="$b" newValue="$n"/>' }
               - { level: error, marks: '<updateValue name="ut" target="$b" newValue="$t"/>' }
               - { level: error, marks: '<updateValue name="ui" target="$b" newValue="$ti"/>' }
+              - { level: error, marks: '<updateValue name="um" target="$b" newValue="$m"/>' }
 expectedFailures:
     js:
         ref: "#4120"
@@ -1466,18 +1470,23 @@ expectedFailures:
             - 'after the load: p1 shows'
             - 'after the load: p2 shows'
             - 'after the load: p3 shows'
+            - 'after the load: p4 shows'
             - 'after the load: no error at "<updateValue name=\"un\"'
             - 'after the load: no error at "<updateValue name=\"ut\"'
             - 'after the load: no error at "<updateValue name=\"ui\"'
+            - 'after the load: no error at "<updateValue name=\"um\"'
             - 'after the load: unexpected warning doenet-w0203 at "newValue=\"$n\""'
             - 'after the load: unexpected warning doenet-w0203 at "newValue=\"$t\""'
             - 'after the load: unexpected warning doenet-w0203 at "newValue=\"$ti\""'
+            - 'after the load: unexpected warning doenet-w0203 at "newValue=\"$m\""'
             - 'after step 1 (click): no error at "<updateValue name=\"un\"'
             - 'after step 1 (click): no error at "<updateValue name=\"ut\"'
             - 'after step 1 (click): no error at "<updateValue name=\"ui\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"um\"'
             - 'after step 1 (click): unexpected warning doenet-w0203 at "newValue=\"$n\""'
             - 'after step 1 (click): unexpected warning doenet-w0203 at "newValue=\"$t\""'
             - 'after step 1 (click): unexpected warning doenet-w0203 at "newValue=\"$ti\""'
+            - 'after step 1 (click): unexpected warning doenet-w0203 at "newValue=\"$m\""'
     cells:
         ref: "#4120"
         reason: "no diagnostic at load: each updateValue is a button, whose click sets the boolean"
@@ -1485,12 +1494,15 @@ expectedFailures:
             - 'after the load: p1 shows'
             - 'after the load: p2 shows'
             - 'after the load: p3 shows'
+            - 'after the load: p4 shows'
             - 'after the load: no error at "<updateValue name=\"un\"'
             - 'after the load: no error at "<updateValue name=\"ut\"'
             - 'after the load: no error at "<updateValue name=\"ui\"'
+            - 'after the load: no error at "<updateValue name=\"um\"'
             - 'after step 1 (click): no error at "<updateValue name=\"un\"'
             - 'after step 1 (click): no error at "<updateValue name=\"ut\"'
             - 'after step 1 (click): no error at "<updateValue name=\"ui\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"um\"'
 ```
 
 ```yaml case
@@ -2987,18 +2999,15 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.5
-name: an action the target's tag doesn't have is an error at actionName, an error box in place of the action, and nothing chained to it runs
+name: an action the target's tag doesn't have is an error at actionName, and an error box in place of the action
 doenetML: |
     <p name="pn"><number name="n">1</number></p>
     <p name="pb"><callAction name="ca" target="$n" actionName="spin"/></p>
-    <p name="pm"><number name="m">1</number></p>
-    <updateValue name="after" target="$m" newValue="$m+1" triggerWith="$ca"/>
     <updateValue name="free" target="$n" newValue="$n+1"/>
 expect:
     showsOf:
         - { name: pn, shows: "1" }
         - { name: pb, shows: "⟦⟧" }
-        - { name: pm, shows: "1" }
     diagnostics:
         - { level: error, marks: actionName="spin" }
 steps:
@@ -3008,7 +3017,6 @@ steps:
           showsOf:
               - { name: pn, shows: "2" }
               - { name: pb, shows: "⟦⟧" }
-              - { name: pm, shows: "1" }
           diagnostics:
               - { level: error, marks: actionName="spin" }
 expectedFailures:
@@ -3134,7 +3142,7 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: an action a target picked by a value that can change lacks is an info while that target is picked
+name: an action a target picked by a value that can change lacks is an info while that target is picked, and what is chained to it runs
 doenetML: |
     <booleanInput name="b"/>
     <p name="pt"><conditionalContent>
@@ -3142,6 +3150,8 @@ doenetML: |
       <else><selectRandomNumbers name="t" numToSelect="5"/></else>
     </conditionalContent></p>
     <callAction name="ca" target="$t" actionName="resample"/>
+    <p name="pm"><number name="m">1</number></p>
+    <updateValue name="after" target="$m" newValue="$m+1" triggerWith="$ca"/>
 expect:
     showsOf:
         - { name: pt, shows: "«a»" }
@@ -3153,6 +3163,7 @@ steps:
       expect:
           showsOf:
               - { name: pt, shows: "«a»" }
+              - { name: pm, shows: "2" }
           diagnostics:
               - { level: info, marks: actionName="resample" }
     - do: setBoolean
@@ -3166,6 +3177,7 @@ steps:
       expect:
           showsOf:
               - { name: pt, shows: "«≠c»" }
+              - { name: pm, shows: "3" }
 expectedFailures:
     js:
         ref: "#3934"
