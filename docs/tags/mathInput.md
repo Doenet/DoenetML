@@ -224,17 +224,6 @@ expect: { showsOf: [{ name: p, shows: "＿|h e l l o t h e r e a b" }] }
 steps:
     - { do: typeMath, name: mi, value: '\alpha\beta', expect: { showsOf: [{ name: p, shows: '\alpha \beta|h e l l o t h e r e a b' }] } }
     - { do: typeMath, name: mi, value: '\frac{a}{b} \int_a^b f(x) dx', expect: { showsOf: [{ name: p, shows: '\frac{a}{b} (\int_{a}^{b} f(x) dx)|h e l l o t h e r e a b' }] } }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "prefillLatex is an unsupported attribute"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mj\"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mj\"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mj\"'
 ```
 
 ```yaml case
@@ -486,13 +475,6 @@ steps:
     - { do: typeMath, name: a, value: "g(x)", expect: { showsOf: [{ name: p, shows: "g(x)|＿" }] } }
     - { do: typeMath, name: a, value: "xy_{uv}", expect: { showsOf: [{ name: p, shows: "x y_{u v}|＿" }] } }
     - { do: typeMath, name: b, value: "xy_{uv}", expect: { showsOf: [{ name: p, shows: 'x y_{u v}|\operatorname{xy}_{\operatorname{uv}}' }] } }
-expectedFailures:
-    cells:
-        ref: "#3598"
-        reason: "an entry in an input with splitSymbols off is read split after a reload"
-        fails:
-            - "after a save and reload: <document>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -507,9 +489,7 @@ expectedFailures:
         ref: "#2996"
         reason: "parseScientificNotation is an unsupported attribute"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - "after step 1 (typeMath): mi shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
 ```
 
 ### mathInput.union-from-u: `unionFromU` reads a `U` standing apart as a union
@@ -719,13 +699,6 @@ name: an unescaped dollar sign in a prefillLatex is removed too
 principle: mathInput.prefill
 doenetML: <mathInput name="mi" prefillLatex="$10,000" removeStrings="$ ,"/>
 expect: { references: [{ ref: $mi, value: 10000 }] }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "prefillLatex and removeStrings are unsupported attributes"
-        fails:
-            - "after the load: $mi is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
 ```
 
 ## What it holds
@@ -932,8 +905,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'unexpected error cells-unknown-prop at "$mi.matrix"'
             - 'unexpected error cells-unknown-prop at "$mi.matrixSize"'
-            - 'unexpected error cells-unknown-prop at "$mi.numRows"'
-            - 'unexpected error cells-unknown-prop at "$mi.numColumns"'
             - 'unexpected error cells-unknown-prop at "$mi.matrix[$i]"'
             - "after step 1 (typeMath): p shows"
             - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
@@ -1168,13 +1139,6 @@ expect: { showsOf: [{ name: p, shows: '\operatorname{x2}|\operatorname{x2}|\oper
 steps:
     - { do: typeMath, name: a, value: "xu9j", expect: { showsOf: [{ name: p, shows: '\operatorname{xu9j}|\operatorname{xu9j}|\operatorname{xyz}|\operatorname{xyz}' }] } }
     - { do: typeMath, name: b, value: "xyuv", expect: { showsOf: [{ name: p, shows: '\operatorname{xu9j}|\operatorname{xu9j}|\operatorname{xyuv}|\operatorname{xyuv}' }] } }
-expectedFailures:
-    cells:
-        ref: "#3598"
-        reason: "the entry is read split after a reload"
-        fails:
-            - "after a save and reload: <document>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -1191,7 +1155,6 @@ expectedFailures:
         ref: "#4325"
         reason: "the action runs at each edit, and three times at an entry"
         fails:
-            - "after step 1 (editMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
 ```
@@ -1315,7 +1278,6 @@ expectedFailures:
             - "after step 2 (drag): b2 shows"
             - "after step 2 (drag): b3 shows"
             - "after step 3 (typeMath): s2 shows"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -1331,9 +1293,7 @@ expectedFailures:
         reason: "the box and the immediate value aren't rounded"
         fails:
             - "after step 1 (typeMath): a shows"
-            - "after step 1 (typeMath): p shows"
             - "after step 2 (drag): a shows"
-            - "after step 2 (drag): p shows"
 ```
 
 ```yaml case
@@ -1502,9 +1462,7 @@ expectedFailures:
         reason: "the immediate value isn't rounded, the box doesn't hold an edit, and it isn't rounded after an entry"
         fails:
             - "after step 1 (editMath): a shows"
-            - "after step 1 (editMath): p shows"
             - "after step 2 (typeMath): a shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1520,15 +1478,9 @@ expectedFailures:
         ref: "#3603, #3630, #2996"
         reason: "value and immediateValue drop the settings, the box shows scientific notation, and the input has no text property"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.text"'
             - "after step 1 (typeMath): mj shows"
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.text"'
             - "after step 2 (typeMath): mi shows"
             - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$mi.text"'
-            - "after a save and reload: <p>"
 ```
 
 ### mathInput.hide-nan: a value that is `NaN` shows an empty box, unless `hideNaN="false"`
@@ -1695,12 +1647,7 @@ expectedFailures:
         ref: "#2996, #3602"
         reason: "prefillLatex and functionSymbols are unsupported attributes, and a prefill can't name a computed math"
         fails:
-            - "after the load: c shows"
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"a\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"c\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"d\"'
             - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"e\" prefill=\"$n\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"f\"'
 ```
@@ -1714,9 +1661,7 @@ expectedFailures:
         ref: "#2996"
         reason: "prefillLatex is an unsupported attribute"
         fails:
-            - "after the load: mj shows"
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mj\"'
 ```
 
 ```yaml case
@@ -1726,10 +1671,10 @@ expect: { showsOf: [{ name: mi, shows: '[\frac{a}{b} \hat{f}(x)]' }, { name: p, 
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "prefillLatex is an unsupported attribute"
+        reason: "prefillLatex written with a reference is refused (doenet-e0090), so the box shows a blank, not the <m>'s LaTeX"
         fails:
             - "after the load: mi shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - "after the load: unexpected error doenet-e0090 at \"prefillLatex=\\\"$h\\\"\""
 ```
 
 ## Bound to a value
@@ -1848,30 +1793,14 @@ expectedFailures:
         ref: "#3600, #2996, #2987"
         reason: "an entry that is a formula is refused, and hideNaN and valueOnNaN are unsupported attributes"
         fails:
-            - "after the load: b shows"
-            - "after the load: c shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
             - "after step 1 (typeMath): a shows"
             - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
             - "after step 2 (typeMath): b shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
             - "after step 3 (typeMath): c shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
             - "after step 4 (typeMath): a shows"
             - "after step 4 (typeMath): p shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
             - "after step 5 (typeMath): b shows"
-            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
             - "after step 6 (typeMath): c shows"
-            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"0\"/>"'
 ```
 
 ### mathInput.child-formula: content mixing text and references is a formula the input is bound to
@@ -2180,17 +2109,6 @@ expect: { showsOf: [{ name: p, shows: "false 10" }] }
 steps:
     - { do: typeMath, name: mi, value: '\ \$10', expect: { showsOf: [{ name: p, shows: "false 10" }] } }
     - { do: typeMath, name: mi, value: '\$11', expect: { showsOf: [{ name: p, shows: "true 11" }] } }
-expectedFailures:
-    cells:
-        ref: "#2996, #3599"
-        reason: "prefillLatex and removeStrings are unsupported attributes, and valueChanged is 0 or 1"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -2207,13 +2125,6 @@ expectedFailures:
         reason: "the input an entry is written back to becomes changed"
         fails:
             - "after step 2 (typeMath): p shows"
-    cells:
-        ref: "#3599"
-        reason: "valueChanged and immediateValueChanged are 0 or 1"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (editMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -2224,14 +2135,6 @@ expect: { showsOf: [{ name: p, shows: "false false|false false" }] }
 steps:
     - { do: editMath, name: a, value: "z", expect: { showsOf: [{ name: p, shows: "false false|false true" }] } }
     - { do: typeMath, name: a, value: "z", expect: { showsOf: [{ name: p, shows: "false false|true true" }] } }
-expectedFailures:
-    cells:
-        ref: "#3599"
-        reason: "valueChanged and immediateValueChanged are 0 or 1"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (editMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ### mathInput.function-names: the editor's function names, with a warning at an entry that isn't one

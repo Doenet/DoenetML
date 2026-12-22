@@ -44,7 +44,8 @@ Main findings:
 - **The largest single cut needs no logic change.** `style/palettes.rs` is 1,759
   lines of generated data, one `(Key, Value)` pair per line.
 
-Realistic total: about **2,000 lines NOW**, and **3,500–5,000 more** once the
+Realistic total (as estimated at the audit; 1,317 have since landed, see the
+Phase 2 log): about **2,000 lines NOW**, and **3,500–5,000 more** once the
 freeze lifts. That is roughly 3–4% of the crate. It is not a halving. A much
 smaller core would need the design changes listed at the end, which this plan does
 not propose.
@@ -60,7 +61,7 @@ items done in Phase 2.
 | 2 | Unify `compile/graph` `Stamp` with `build/` `Builder` steps behind a shared trait (node, arena and constant making): `lower` (`graph/math.rs:115` ↔ `build/expand/math.rs:544`), `orient` (`graph/define.rs:375-470` ↔ `build/orient.rs:36-112`), `prefill_rule`, `value_lists`/`grids`/`aggregates`, `made_point`, `stand_in`, `rows_of`, … | 300–450 | `compile/graph/*`, `build/expand/*`, `build/orient.rs`, `build/define.rs` | med-high | WAIT (`build/expand`, `graph/mod.rs` are hot). Possible first step: `orient` alone, both files quiet (NOW-able, ~70) |
 | 3 | Table macros for operator properties: a `vec_ops!` in the style of `scalar_ops!` for `VecOp::{n_in, writes, n_out, strict_in_missing}` (`program/vector.rs:2236-2530`), and the nine `SymKind` matches in `program/instr.rs:1013-1404` | 180–270 | `program/vector.rs`, `program/instr.rs`, `program/ops.rs` | low-med | WAIT (`vector.rs`, `instr.rs` hot) |
 | 4 | Group the repeated `echo` props into named bundles in `component!` (label trio + `positionFromAnchor`, ~117 lines; math-parse trio, ~56; compare trio, ~33) | 150–250 | `components/define.rs`, ~60 component files | med: prop order sets port numbers, so bundles must expand in place (cost snapshots catch a change) | WAIT |
-| 5 | Test helpers: one `text`/`shown` (34 copies), `documents()`/`stem()` (7+4), `cells`, `type_text`, `codes`/`errors` into `tests/common` / `testing::test_utils` | 350–400 | `tests/*.rs` | low | WAIT (tests are where streams add cases; conflicts are trivial but frequent). Could go NOW file-by-file for quiet test files |
+| 5 | Test helpers into `tests/common` / `testing::test_utils` | done −132; ~200 left | `tests/*.rs` | low | Done for the quiet files: `text`/`shown` (29 files), `golden_paths`/`stem`/`doenet_files` (6), `cells` (2). Left (WAIT or judgment): the copies in `principles.rs`, `immediate_value.rs`, `anchor.rs`, `live.rs` and `writable.rs` (busy at the time); `codes`/`errors` (11+7, three signatures); `type_text` (4 copies that differ: some assert, some act, so merging changes what a test checks); the local `close`/`v` in `constraint_union`, `iterates`, `inverse_context` and `orient`, which differ from `common`'s (tolerance, prop) and stay |
 | 6 | Table-drive the 128 load-and-assert-only tests (`principles.rs` 22, `diagnostics.rs` 9, `view.rs`, `extend.rs`, …), with a `rendered` op in `testing/spec.rs` | 400–600 | `tests/*.rs`, `testing/spec.rs` | med (test names → case labels) | WAIT |
 | 7 | Comment blocks that restate ADRs or `ARCHITECTURE.md`: the 119-line plan-ctx changelog in a test (`components/mod.rs:2005`), the pipeline diagram in `lib.rs:1` (~40, duplicates `ARCHITECTURE.md:66+`), the stage table in `compile/mod.rs:1` (duplicates `compile/stages/mod.rs:1`), `graph/cycles.rs:1` (ADR 0012), `graph/mod.rs:1` (ADR 0032), `build/mod.rs:1` | 220 (conservative) – 700 | as listed | none | `lib.rs`, `graph/cycles.rs`, `build/mod.rs`, `compile/mod.rs` NOW (~80); the rest WAIT |
 | 8 | Fold author prop types (`components/types.props.rs`, 1,474 lines; one match restating every prop of every type) into the `component!` props, so a prop is declared once. Its own header says it sits "beside today's flags … until planners read them" | 800–1,000 | `components/types.props.rs`, `define.rs`, every component | med-high | WAIT (after exit) |
@@ -147,6 +148,24 @@ Each Phase 2 commit runs:
 - `perf_gate --check-counts`;
 - the full spec cases (`principles`) and docs examples on cells.
 
+## Post-exit order (what is left, as of this log)
+
+Work in this order once the freeze lifts. Each step is one theme and one commit,
+verified as above.
+
+| Order | Item | Lines left | Why this order |
+|---|---|---|---|
+| 1 | D4 + D5 dead variants and methods | ~160 | no design; shrinks the wasm (tell the wasm-size stream) |
+| 2 | Item 3, `vec_ops!` and `SymKind` tables | 180–270 | mechanical; the existing operator tests check it |
+| 3 | Item 9 rest, item 12, items 13–15 | ~250 | small and local |
+| 4 | Item 5 rest, items 4 and 6 | 550–850 | the test reshaping and the echo bundles; cost snapshots catch port order |
+| 5 | Item 2, the `compile/graph` ↔ `build/` shared trait | 300–450 | needs a design pass; start with `lower` |
+| 6 | Item 8, one declaration per prop | 800–1,000 | the largest; touches every component |
+| — | Item 7 (the `components/mod.rs:2005` changelog only) | ~117 | any time |
+| — | Item 11 | ~60 | needs a maintainer decision first |
+
+Total left: about 2,400–3,200 lines.
+
 ## Phase 2 log
 
 | Commit | Item | Lines (net) | Wasm, raw / brotli |
@@ -154,9 +173,16 @@ Each Phase 2 commit runs:
 | dead code | D1 (orphan `expr_measure.spec.rs`), D3 (`Chem::DiagramNumRows`) | −174 | see total |
 | `OpSpec::swapped` | item 9, `swapped` | −10 | see total |
 | palettes | item 1 | −1,001 | byte-identical (checked with `CELLS_CORE_RELEASE` pinned) |
-| **total** | | **−1,185** | **−412 B / −742 B** |
+| shared `text` test helper | item 5 | −73 | none (tests only) |
+| shared `golden_paths`/`stem`/`doenet_files`/`cells` | item 5 | −59 | none (tests only) |
+| **total** | | **−1,317** | **−412 B / −742 B** |
 
-All three commits were verified together on the final tree. The wasm was built
+The two test-helper commits were checked with `cargo test --workspace` and
+clippy. They touch only `tests/` and the test-only `testing::test_utils`. The one
+failure at the time was another stream's: `schema-gaps.txt`'s
+`textInput@forAnswer`.
+
+The three code commits were verified together on the final tree. The wasm was built
 with wasm-opt 117 and `CELLS_CORE_RELEASE` pinned on both sides.
 
 - `cargo test --workspace --no-fail-fast` and clippy: no new failure or warning.
