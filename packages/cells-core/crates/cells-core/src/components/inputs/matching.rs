@@ -497,9 +497,8 @@ fn item_feedback(
     wiring: &mut ElemWiring,
     of: ItemFeedbackOf<'_>,
 ) -> (Wire, Wire) {
-    let empty_list = || -> Wire {
-        Source::computed(OpSpec::Sym(SymKind::MaskList), vec![of.empty]).into()
-    };
+    let empty_list =
+        || -> Wire { Source::computed(OpSpec::Sym(SymKind::MaskList), vec![of.empty]).into() };
     let n = of.masks.len();
     if !of.show || n == 0 {
         return (empty_list(), Wire::constant(0.0));
@@ -558,7 +557,10 @@ fn item_feedback(
         OpSpec::Lt,
         vec![Arg::Const(0.0), Arg::Own(at.numSubmissions)],
     ));
-    let just = wiring.hidden(Source::computed(OpSpec::Mul, vec![submitted, at.justSubmitted]));
+    let just = wiring.hidden(Source::computed(
+        OpSpec::Mul,
+        vec![submitted, at.justSubmitted],
+    ));
     let gate = wiring.hidden(Source::computed(OpSpec::Mul, vec![shows, just]));
     let gated = wiring.hidden(Source::computed(OpSpec::Mul, vec![mask, gate]));
     (

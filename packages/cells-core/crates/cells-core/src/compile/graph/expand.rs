@@ -667,13 +667,16 @@ impl Stamp<'_> {
         let shape = self.shape(c);
         // A capped list's live length is a cell: what is past it is no
         // entry, which a made list of its cells would show. So is a choice
-        // input's places chosen (`numSelectedIndices`), and an answer's
-        // responses.
-        if matches!(
+        // input's places chosen (`numSelectedIndices`), its list among them,
+        // and an answer's responses; a choice input's `choiceTexts` is one
+        // per choice.
+        let index_type = matches!(
             shape.ty.response(),
             Some(crate::components::ResponseKind::Index(_))
-        ) || shape.ty.scored().is_some()
-        {
+        );
+        let full_sequence =
+            matches!(sel, PropSel::At(PropAt::Sequence(i)) if shape.sequence_is_full(i));
+        if (index_type && !full_sequence) || shape.ty.scored().is_some() {
             return None;
         }
         if !shape.hide_slots(self.n_public(c)).is_empty() {

@@ -504,9 +504,23 @@ export function MathSlot({
     const reserved = React.useRef<SlotBox | null>(null);
     const revision = React.useRef(0);
     const [heightAboveBaseline, setHeightAboveBaseline] = React.useState(0);
+    // The height above its baseline each revision of its box had. The
+    // expression is placed around the box it was typeset with, which lags
+    // behind the field while the typeset is asynchronous: the field is set
+    // on the baseline with that box's height, so it doesn't jump up a frame
+    // while the expression catches up, as in `DoenetViewer`.
+    const heightOfRevision = React.useRef(new Map<number, number>());
 
     const reportSize = context?.reportSize;
     const position = context?.positions.get(id);
+    // Once the expression is typeset around a revision, the older ones are
+    // done with.
+    React.useEffect(() => {
+        if (position === undefined) return;
+        for (const kept of heightOfRevision.current.keys()) {
+            if (kept < position.revision) heightOfRevision.current.delete(kept);
+        }
+    }, [position]);
 
     const measure = React.useCallback(() => {
         const wrapper = wrapperRef.current;
@@ -525,6 +539,7 @@ export function MathSlot({
             reserved.current = box;
             revision.current += 1;
         }
+        heightOfRevision.current.set(revision.current, box.height);
         setHeightAboveBaseline(box.height);
         reportSize(id, box, revision.current);
     }, [id, reportSize]);
@@ -579,7 +594,11 @@ export function MathSlot({
                 position
                     ? {
                           left: position.left,
-                          top: position.baseline - heightAboveBaseline,
+                          top:
+                              position.baseline -
+                              (heightOfRevision.current.get(
+                                  position.revision,
+                              ) ?? heightAboveBaseline),
                       }
                     : { left: 0, top: 0, visibility: "hidden" }
             }

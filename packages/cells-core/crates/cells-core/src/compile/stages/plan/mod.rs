@@ -253,10 +253,20 @@ impl<'a> Planning<'a> {
     /// a rebuild would make anew. One whose iterations hold either is
     /// refused, not shown with state of its own.
     fn refuse_stateful_extends(&mut self, planned: &[(TemplateId, ElemId)]) {
-        let extends: Vec<(TemplateId, ElemId, TemplateId, bool)> = planned
+        let extends: Vec<(TemplateId, ElemId, Vec<TemplateId>, bool)> = planned
             .iter()
             .filter_map(|&(t, e)| {
                 let row = self.rd.own_row(t, e);
+                // A conditional rebuilt in a linked copy of what holds it
+                // (#3839): its cases made anew.
+                if let Body::Choice(cid) = row.body
+                    && row.node == NodeId::NONE
+                    && row.source != NodeId::NONE
+                    && row.copy != CopyKind::Copy
+                    && !self.tables[t.index()].is_box(e)
+                {
+                    return Some((t, e, self.rd.choice(cid).branches.clone(), false));
+                }
                 let Body::Repeat { template } = row.body else {
                     return None;
                 };
@@ -269,12 +279,13 @@ impl<'a> Planning<'a> {
                     && row.source != NodeId::NONE
                     && row.component_type.def().flags.rebuilt_on_copy
                     && !self.tables[t.index()].is_box(e))
-                .then_some((t, e, template, bare))
+                .then_some((t, e, vec![template], bare))
             })
             .collect();
-        for (t, e, body, bare) in extends {
+        for (t, e, bodies, bare) in extends {
+            let choice = matches!(self.rd.own_row(t, e).body, Body::Choice(_));
             let under = |mut b: TemplateId| loop {
-                if b == body {
+                if bodies.contains(&b) {
                     return true;
                 }
                 match self.rd.template_parent(b) {
@@ -311,10 +322,13 @@ impl<'a> Planning<'a> {
                 self.box_in_place(
                     t,
                     e,
-                    Error::Unsupported(
+                    Error::Unsupported(if choice {
+                        "an extend of what holds a conditional, or a bare reference to it, whose cases hold what a reader changes or what is drawn: it would make them anew; reference the conditional's names, or use copy for new ones"
+                            .into()
+                    } else {
                         "an extend of a repeat, or a bare reference to one, whose iterations hold what a reader changes or what is drawn: it would make them anew; reference the repeat's iterations, or use copy for new ones"
-                            .into(),
-                    ),
+                            .into()
+                    }),
                 );
             }
         }
@@ -985,6 +999,11 @@ impl<'a> Planning<'a> {
             // A repeat rebuilt in a copied container (COPIES-1.10) is
             // planned as the copy of the repeat it is rebuilt from.
             let row = self.rd.own_row(t, e);
+            // A conditional rebuilt in a copied container (#3839) is its
+            // own, planned from its DoenetML where it stands.
+            if row.source != NodeId::NONE && matches!(row.body, Body::Choice(_)) {
+                return Ok(ElemShape::ByType(None));
+            }
             if row.source != NodeId::NONE && row.extend.is_some() {
                 // A `<repeat for>` plans its item by its machinery, as a
                 // written extend of one does; any other aliases the

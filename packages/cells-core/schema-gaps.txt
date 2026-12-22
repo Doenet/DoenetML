@@ -716,7 +716,6 @@ codeEditor.height                  #2866
 codeEditor.styleNumber             #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866
-collect.numItems                   #2866
 column.styleNumber                 #2866
 column.width                       #2866
 conclusion@aggregateScores         #2866
@@ -1651,7 +1650,6 @@ repeat@indexName                   #2866
 repeat@type                        #2866
 repeat@valueName                   #2866
 repeat.styleNumber                 #2866
-repeatForSequence@exclude          #2866
 repeatForSequence.styleNumber      #2866
 rightHandSide.draggable            #2866
 rightHandSide.matrixSize           #2866
@@ -1756,7 +1754,6 @@ sequence.avoidScientificNotation   #2866
 sequence.displayDecimals           #2866
 sequence.displayDigits             #2866
 sequence.displaySmallAsZero        #2866
-sequence.numItems                  #2866
 sequence.padZeros                  #2866
 sequence.styleNumber               #2866
 series@x                           #2866

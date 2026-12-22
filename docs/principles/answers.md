@@ -3154,12 +3154,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
+        reason: "the submittedResponse of an extend of an answer written in a setup is ＿"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"><award copy=\"$aw\" '
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"a2\"><award copy=\"$aw\" '
-            - 'after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API''s adapter translates'
+            - "after step 3 (submit): shows"
 ```
 
 ```yaml case
@@ -3211,14 +3208,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "an award outside an answer, and a copy of one with a <when>, are refused"
+        reason: "an input referencesAreResponses names that no when reads is a response all the same, so the answer records it and gives no credit while it is empty"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award copy=\"$when\"/></'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><award copy=\"$src\"/></'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<award name=\"src\" referencesAreResponses=\"$mi2\"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<award name=\"src\" referencesAreResponses=\"$mi2\"'
+            - "after step 3 (submit): shows"
 ```
 
 ```yaml case
@@ -3374,13 +3366,6 @@ doenetML: |
     <choiceInput><choice name="c">a</choice><choice copy="$c"/></choiceInput>
     <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"/>
 expect: { shows: "[] [answer] false [answer] [answer] [] [] []" }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "an award outside an answer, and a copy of one with a <when>, are refused; the bare reference is ＿"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award copy=\"$aw\"'
 ```
 
 ```yaml case
@@ -3395,15 +3380,6 @@ steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: a1, expect: { shows: "[2] [answer] [answer] 1 0" } }
     - { do: submit, name: a2, expect: { shows: "[2] [answer] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "a copy of an award with a <when> is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a2\"><award copy=\"$aw1\"/></'
-            - "after step 2 (submit): shows"
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -3453,14 +3429,6 @@ steps:
     - { do: typeMath, name: sg, value: "1.1", expect: {} }
     - { do: submit, name: an, expect: {} }
     - { do: submit, name: sg, expect: { shows: "[answer] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "a copy of an award with a <when> is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"an\"><mathInput name=\"mi\" />'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case

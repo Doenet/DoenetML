@@ -71,13 +71,6 @@ expectedFailures:
 name: a step and an exclude
 doenetML: <p><repeatForSequence type="number" from="2" to="8" step="2" exclude="4" valueName="n" indexName="i"><text>$i:$n</text></repeatForSequence></p>
 expect: { shows: "1:2, 2:6, 3:8" }
-expectedFailures:
-    cells:
-        ref: "#3003"
-        reason: "exclude on a <repeatForSequence> is refused (cells-unsupported-attribute), and every value is iterated"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeatForSequence type=\"number\"'
 ```
 
 ```yaml case
