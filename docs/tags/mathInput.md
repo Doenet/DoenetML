@@ -678,15 +678,6 @@ steps:
       value: ""
       expect:
           shows: "[] ＿"
-expectedFailures:
-    cells:
-        ref: "#3474"
-        reason: "a reference check of $mi.value or $mi.immediateValue reads no value"
-        fails:
-            - "after the load: $mi.value is"
-            - "after the load: $mi.immediateValue is"
-            - "after step 1 (typeMath): $mi.value is"
-            - "after step 1 (typeMath): $mi.immediateValue is"
 ```
 
 ```yaml case
@@ -1459,17 +1450,6 @@ steps:
       expect:
           references:
               - { ref: "$mi[3]", value: "..." }
-expectedFailures:
-    cells:
-        ref: "#3474"
-        reason: "a reference check of an item of a list input reads no value"
-        fails:
-            - "after step 1 (typeMath): $mi[1] is"
-            - "after step 1 (typeMath): $mi[2] is"
-            - "after step 1 (typeMath): $mi[5] is"
-            - "after step 2 (typeMath): $mi[1] is"
-            - "after step 2 (typeMath): $mi[2] is"
-            - "after step 3 (typeMath): $mi[3] is"
 ```
 
 ```yaml case
@@ -1717,19 +1697,6 @@ expectedFailures:
         reason: "minWidth is an integer, which shows as a number, not as a size"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2996"
-        reason: "minWidth is cells-unsupported-attribute, and not a property: no width is sent"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders mi: minWidth is not sent"
-            - "after the load: renders w: minWidth is not sent"
-            - "after the load: renders x: minWidth is not sent"
-            - "after the load: renders y: minWidth is not sent"
-            - "after the load: renders z: minWidth is not sent"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" minWidth=\"120\"/>"'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"w\" minWidth=\"300\"/>"'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"z\" extend=\"$mi\" minWidth=\"30\"/>"'
 ```
 
 ```yaml case
@@ -1745,12 +1712,6 @@ expectedFailures:
         reason: "minWidth is an integer, which shows as 50, not as a size"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2996"
-        reason: "minWidth is not a property, and no width is sent"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders m: minWidth is not sent"
 ```
 
 ```yaml case
@@ -1770,17 +1731,6 @@ expectedFailures:
             - "after the load: renders a: minWidth"
             - "after the load: renders b: minWidth"
             - "after the load: renders c: minWidth"
-    cells:
-        ref: "#2996"
-        reason: "minWidth is cells-unsupported-attribute: no width is sent"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders a: minWidth is not sent"
-            - "after the load: renders b: minWidth is not sent"
-            - "after the load: renders c: minWidth is not sent"
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"a\"'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"c\"'
 ```
 
 ```yaml case
@@ -1803,16 +1753,10 @@ expectedFailures:
             - 'after the load: no error at "minWidth=\"abc\""'
             - 'after the load: no error at "minWidth=\"-5\""'
     cells:
-        ref: "#2996"
-        reason: "minWidth is cells-unsupported-attribute: no width is sent, and an error at the tag, not the attribute"
+        ref: "#2995"
+        reason: "an error at a size is shown as an error box beside the input"
         fails:
             - "after the load: shows"
-            - "after the load: renders a: minWidth is not sent"
-            - "after the load: renders b: minWidth is not sent"
-            - 'after the load: no error at "minWidth=\"abc\""'
-            - 'after the load: no error at "minWidth=\"-5\""'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"a\"'
-            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
 ```
 
 ### mathInput.label-position: `labelPosition` places the label before or after the box, before it by default

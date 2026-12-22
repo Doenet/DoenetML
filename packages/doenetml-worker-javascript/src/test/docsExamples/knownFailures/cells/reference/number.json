@@ -1,15 +1,7 @@
 {
-    "reference/number.mdx#3aef004efc": {
-        "ref": "#2987",
-        "reason": "cells-unknown-prop: component 'n1' has no prop 'latex'"
-    },
     "reference/number.mdx#82a9828862": {
         "ref": "#3508",
         "reason": "cells-unknown-prop: component 'n1' has no prop 'anchor'"
-    },
-    "reference/number.mdx#887ea8d033": {
-        "ref": "#2987",
-        "reason": "cells-unknown-prop: component 'n1' has no prop 'text'"
     },
     "reference/number.mdx#ab345b96c0": {
         "ref": "#2987",

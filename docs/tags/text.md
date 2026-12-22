@@ -205,14 +205,6 @@ expect:
         - { ref: $l.number, value: 2 }
         - { ref: $l.isLatex, value: true }
         - { ref: $x.math, value: sin(2x) }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a reference to a text's math reads as a <mathValue> with no value, though its number reads the math"
-        fails:
-            - "after the load: $n.math is"
-            - "after the load: $l.math is"
-            - "after the load: $x.math is"
 ```
 
 ### text.characters: `numCharacters` and `characters` count what a reader sees as characters

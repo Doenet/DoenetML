@@ -201,6 +201,9 @@ impl<'a> Planning<'a> {
                         None => Source::own(Port::table(alias as usize)),
                     }
                 }
+                (None, PropFrom::Computed { .. }) if crate::compile::unread_derived(def) => {
+                    Source::absent()
+                }
                 (None, PropFrom::Computed { op, args }) => Source::from_def(op, &args),
                 (None, PropFrom::Children) => match &children.value {
                     // A mathInput's `prefill` stands in for blank children.

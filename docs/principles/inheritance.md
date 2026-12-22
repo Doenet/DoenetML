@@ -1330,8 +1330,7 @@ SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 **Status.** Known violations: #4126 (on the cells core, a hidden `<li>` keeps a number), #2982 (on the cells core, many tags refuse `hide`, `false` included,
 with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
 objects such as a circle, a line segment, a vector and a polygon among them), #3944 (on the cells
-core, `$P.coords` of a hidden point is hidden with it), #3946 (on the cells core, a `<text>`,
-`<math>` or `<number>` has no `text` property), #3837 (on the cells core, a `<p>` has no `text`
+core, `$P.coords` of a hidden point is hidden with it), #3837 (on the cells core, a `<p>` has no `text`
 property), #3947 (on the JavaScript core, a hidden container's `text` leaves out what is hidden only
 through it).
 
@@ -1422,13 +1421,6 @@ doenetML: |
     <text hide="false">c</text><math hide="false">y</math><number hide="false">4</number>
     <p>$t.text, $m.text, $n.text</p>
 expect: { shows: "c y 4 a, x + 1, 3" }
-expectedFailures:
-    cells:
-        ref: "#3946"
-        reason: "a <number> has no text property: an error at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$n.text"'
 ```
 
 ```yaml case
@@ -1520,14 +1512,6 @@ name: hide on a row hides its cells, and on a cell hides the cell
 doenetML: |
     <tabular><row hide><cell>a</cell></row><row><cell hide>b</cell><cell>c</cell></row></tabular>
 expect: { shows: "c" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide on a row or a cell is cells-unsupported-attribute, and both are drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<row hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<cell hide>'
 ```
 
 ---

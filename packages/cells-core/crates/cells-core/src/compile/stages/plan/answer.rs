@@ -2718,8 +2718,10 @@ impl<'a> Planning<'a> {
             vec![math_input::Props::PORTS.expr],
         );
         let expr = Source::Leaf(Leaf::given_math(None));
+        // At the default least width (mathInput.min-width).
+        let min_width = self.ar.intern_literal(self.rd.dast, "50px");
         self.tables[t.index()].plans[mi.index()].props =
-            crate::components::inputs::math_input::wiring_of(value.into(), expr.into())
+            crate::components::inputs::math_input::wiring_of(min_width, value.into(), expr.into())
                 .finish()
                 .0;
         Ok(mi)
@@ -2802,6 +2804,12 @@ impl<'a> Planning<'a> {
                     Some(ValueKind::Math) if !lone => self
                         .rd
                         .plan_with_prop(&mut self.ar, t, p, "expr")
+                        .unwrap_or(p),
+                    // A list is the text of its entries, as a text shows
+                    // it (a `<textList>`'s words, joined).
+                    _ if self.rd.names_a_list(&self.ar, t, p) => self
+                        .rd
+                        .plan_with_prop(&mut self.ar, t, p, "text")
                         .unwrap_or(p),
                     _ => p,
                 };

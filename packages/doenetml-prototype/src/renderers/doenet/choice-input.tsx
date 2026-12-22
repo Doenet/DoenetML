@@ -253,7 +253,13 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     // and the check-work button its answer delegates to it.
     const kind = inputType === "radio" ? "radio" : "checkbox";
     const labelId = suffixedId(htmlId, "-label");
-    const named = accessibleName({ ...props, label: "" });
+    // A group of choices: a `<label for>` is drawn as a span, which names
+    // nothing natively, so its text names the fieldset.
+    const named = accessibleName({
+        ...props,
+        label: "",
+        externalLabelElementId: undefined,
+    });
     return (
         <fieldset
             id={htmlId}

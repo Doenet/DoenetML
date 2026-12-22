@@ -117,7 +117,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("maxIndexAsList", Is(C::Integer)),
     ("mimeType", Is(C::Text)),
     ("minIndexAsList", Is(C::Integer)),
-    ("minWidth", Is(C::Integer)),
+    ("minWidth", Is(C::Text)),
     ("noAutoTitle", Is(C::Boolean)),
     ("numAwardsCredited", Is(C::Integer)),
     ("numDiscretizationPoints", Is(C::Number)),
@@ -610,12 +610,19 @@ impl ComponentType {
             Math | Coords => &[
                 ("value", Is(Math)),
                 ("entries", ListOf(Math)),
+                // Its value as a number, and whether it is one (#3646).
+                ("number", Is(Math)),
+                ("isNumber", Is(Boolean)),
+                ("isNumeric", Is(Boolean)),
             ],
             Interval => &[("value", Is(Math))],
             // inputs-ode group
             RightHandSide => &[
                 ("value", Is(Math)),
                 ("entries", ListOf(Math)),
+                ("number", Is(Math)),
+                ("isNumber", Is(Boolean)),
+                ("isNumeric", Is(Boolean)),
             ],
             CodeEditor => &[
                 ("value", Is(Text)),
