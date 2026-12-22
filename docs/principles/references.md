@@ -712,7 +712,7 @@ expectedFailures:
 name: a group of several in a number or an integer is read as its content, by a reference, by an extend and written there
 principle: PLACEMENT-1.1
 doenetML: |
-    <setup><group name="n"><number>3</number><number>4</number></group><group name="s"><number>3</number> + <number>4</number></group><group name="t"><text>ab</text> <text>cd</text></group><group name="g"><math>x</math><math>y</math></group><group name="b"><boolean>true</boolean> and <boolean>false</boolean></group></setup>
+    <setup><group name="n"><number>3</number><number>4</number></group><group name="s"><number>3</number> + <number>4</number></group></setup>
     <p><number>$n</number>|<number>2$s</number>|<number>$n+1</number>|<integer>$n+0.6</integer></p><p><number><group extend="$n"/></number>|<number>2<group extend="$n"/></number>|<integer><group extend="$n"/></integer></p>
     <p><number>2<group><number>3</number><number>4</number></group></number>|<integer><group><number>3</number><number>4</number></group></integer></p>
 expect: { shows: "12|10|13|13 12|24|12 24|12" }
@@ -732,7 +732,7 @@ expectedFailures:
 name: a group of several in a text or a boolean is read as its content, by a reference, by an extend and written there
 principle: PLACEMENT-1.1
 doenetML: |
-    <setup><group name="n"><number>3</number><number>4</number></group><group name="s"><number>3</number> + <number>4</number></group><group name="t"><text>ab</text> <text>cd</text></group><group name="g"><math>x</math><math>y</math></group><group name="b"><boolean>true</boolean> and <boolean>false</boolean></group></setup>
+    <setup><group name="n"><number>3</number><number>4</number></group><group name="t"><text>ab</text> <text>cd</text></group><group name="g"><math>x</math><math>y</math></group><group name="b"><boolean>true</boolean> and <boolean>false</boolean></group></setup>
     <p><text>a $t b</text>|<text>$g</text>|<text>a <group extend="$t"/> b</text>|<text>a <group><text>ab</text> <text>cd</text></group> b</text></p>
     <p><boolean>$n = 12</boolean>|<boolean>$g = xy</boolean>|<boolean>$b</boolean>|<boolean>not ($b)</boolean>|<boolean><group extend="$n"/> = 12</boolean>|<boolean><group><number>3</number><number>4</number></group> = 12</boolean></p>
 expect: { shows: "a ab cd b|xy|a ab cd b|a ab cd b true|true|false|true|true|true" }

@@ -765,9 +765,9 @@ expectedFailures:
 name: a full simplify adds, scales and multiplies matrices as it adds and scales vectors, and leaves a product whose sizes don't fit
 doenetML: |
     <setup><math name="B" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="c" format="latex">\begin{bmatrix}5\\6\end{bmatrix}</math></setup>
-    <p><math simplify>2$B</math>|<math simplify>2(5,6)</math>|<math simplify>2⟨5,6⟩</math>|<math simplify>$B+$B</math>|<math simplify>(5,6)+(5,6)</math>|<math simplify>⟨5,6⟩+⟨5,6⟩</math>|<math simplify>$B$B</math>|<math simplify>$B^2</math>|<math simplify>$B$c</math>|<math simplify>$B(5,6,7)</math>|<math simplify>$c$c</math></p>
+    <p><math simplify>$B/2</math>|<math simplify>(5,6)/2</math>|<math simplify>⟨5,6⟩/2</math>|<math simplify>2$B</math>|<math simplify>2(5,6)</math>|<math simplify>2⟨5,6⟩</math>|<math simplify>$B+$B</math>|<math simplify>(5,6)+(5,6)</math>|<math simplify>⟨5,6⟩+⟨5,6⟩</math>|<math simplify>$B$B</math>|<math simplify>$B^2</math>|<math simplify>$B$c</math>|<math simplify>$B(5,6,7)</math>|<math simplify>$c$c</math></p>
 expect:
-    shows: '\begin{bmatrix} 2 & 4 \ 6 & 8 \end{bmatrix}|(10, 12)|\langle 10, 12 \rangle|\begin{bmatrix} 2 & 4 \ 6 & 8 \end{bmatrix}|(10, 12)|\langle 10, 12 \rangle|\begin{bmatrix} 7 & 10 \ 15 & 22 \end{bmatrix}|\begin{bmatrix} 7 & 10 \ 15 & 22 \end{bmatrix}|\begin{bmatrix} 17 \ 39 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6, 7)|\begin{bmatrix} 5 \ 6 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}'
+    shows: '\begin{bmatrix} \frac{1}{2} & 1 \ \frac{3}{2} & 2 \end{bmatrix}|(\frac{5}{2}, 3)|\langle \frac{5}{2}, 3 \rangle|\begin{bmatrix} 2 & 4 \ 6 & 8 \end{bmatrix}|(10, 12)|\langle 10, 12 \rangle|\begin{bmatrix} 2 & 4 \ 6 & 8 \end{bmatrix}|(10, 12)|\langle 10, 12 \rangle|\begin{bmatrix} 7 & 10 \ 15 & 22 \end{bmatrix}|\begin{bmatrix} 7 & 10 \ 15 & 22 \end{bmatrix}|\begin{bmatrix} 17 \ 39 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6, 7)|\begin{bmatrix} 5 \ 6 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}'
 ```
 
 ```yaml case
@@ -794,27 +794,27 @@ expectedFailures:
 name: simplify written as numbers does no arithmetic on vectors, nor on a matrix and a vector
 doenetML: |
     <setup><math name="B" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="c" format="latex">\begin{bmatrix}5\\6\end{bmatrix}</math></setup>
-    <p><math simplify="numbers">2(5,6)</math>|<math simplify="numbers">2⟨5,6⟩</math>|<math simplify="numbers">(5,6)+(5,6)</math>|<math simplify="numbers">⟨5,6⟩+⟨5,6⟩</math>|<math simplify="numbers">$B(5,6)</math>|<math simplify="numbers">$B⟨5,6⟩</math>|<math simplify="numbers">(5,6)$B</math>|<math simplify="numbers">⟨5,6⟩$B</math>|<math simplify="numbers">$B(5,6,7)</math>|<math simplify="numbers">$c$c</math></p>
+    <p><math simplify="numbers">(5,6)/2</math>|<math simplify="numbers">⟨5,6⟩/2</math>|<math simplify="numbers">2(5,6)</math>|<math simplify="numbers">2⟨5,6⟩</math>|<math simplify="numbers">(5,6)+(5,6)</math>|<math simplify="numbers">⟨5,6⟩+⟨5,6⟩</math>|<math simplify="numbers">$B(5,6)</math>|<math simplify="numbers">$B⟨5,6⟩</math>|<math simplify="numbers">(5,6)$B</math>|<math simplify="numbers">⟨5,6⟩$B</math>|<math simplify="numbers">$B(5,6,7)</math>|<math simplify="numbers">$c$c</math></p>
 expect:
-    shows: '2 (5, 6)|2 \langle 5, 6 \rangle|(5, 6) + (5, 6)|\langle 5, 6 \rangle + \langle 5, 6 \rangle|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6)|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \langle 5, 6 \rangle|(5, 6) \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\langle 5, 6 \rangle \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6, 7)|\begin{bmatrix} 5 \ 6 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}'
+    shows: '\frac{(5, 6)}{2}|\frac{\langle 5, 6 \rangle}{2}|2 (5, 6)|2 \langle 5, 6 \rangle|(5, 6) + (5, 6)|\langle 5, 6 \rangle + \langle 5, 6 \rangle|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6)|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \langle 5, 6 \rangle|(5, 6) \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\langle 5, 6 \rangle \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6, 7)|\begin{bmatrix} 5 \ 6 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}'
 ```
 
 ```yaml case
 name: simplify written as numbers does no arithmetic on matrices
 doenetML: |
     <setup><math name="B" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="c" format="latex">\begin{bmatrix}5\\6\end{bmatrix}</math></setup>
-    <p><math simplify="numbers">2$B</math>|<math simplify="numbers">$B+$B</math>|<math simplify="numbers">$B$B</math>|<math simplify="numbers">$B^2</math>|<math simplify="numbers">$B$c</math></p>
+    <p><math simplify="numbers">$B/2</math>|<math simplify="numbers">2$B</math>|<math simplify="numbers">$B+$B</math>|<math simplify="numbers">$B$B</math>|<math simplify="numbers">$B^2</math>|<math simplify="numbers">$B$c</math></p>
 expect:
-    shows: '2 \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} + \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}^{2}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}'
+    shows: '\frac{\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}}{2}|2 \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} + \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}^{2}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}'
 expectedFailures:
     js:
         ref: "#4328"
-        reason: "sums, multiples and products of matrices are worked out"
+        reason: "sums, multiples, quotients and products of matrices are worked out"
         fails:
             - "after the load: shows"
     cells:
         ref: "#4327"
-        reason: "sums, multiples and products of matrices are worked out"
+        reason: "sums, multiples, quotients and products of matrices are worked out"
         fails:
             - "after the load: shows"
 ```
@@ -823,9 +823,9 @@ expectedFailures:
 name: numbersPreserveOrder does no arithmetic on matrices or vectors
 doenetML: |
     <setup><math name="B" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="c" format="latex">\begin{bmatrix}5\\6\end{bmatrix}</math></setup>
-    <p><math simplify="numbersPreserveOrder">2$B</math>|<math simplify="numbersPreserveOrder">2(5,6)</math>|<math simplify="numbersPreserveOrder">2⟨5,6⟩</math>|<math simplify="numbersPreserveOrder">$B+$B</math>|<math simplify="numbersPreserveOrder">(5,6)+(5,6)</math>|<math simplify="numbersPreserveOrder">⟨5,6⟩+⟨5,6⟩</math>|<math simplify="numbersPreserveOrder">$B$B</math>|<math simplify="numbersPreserveOrder">$B^2</math>|<math simplify="numbersPreserveOrder">$B$c</math>|<math simplify="numbersPreserveOrder">$B(5,6)</math>|<math simplify="numbersPreserveOrder">$B⟨5,6⟩</math>|<math simplify="numbersPreserveOrder">(5,6)$B</math>|<math simplify="numbersPreserveOrder">⟨5,6⟩$B</math>|<math simplify="numbersPreserveOrder">$B(5,6,7)</math>|<math simplify="numbersPreserveOrder">$c$c</math></p>
+    <p><math simplify="numbersPreserveOrder">$B/2</math>|<math simplify="numbersPreserveOrder">(5,6)/2</math>|<math simplify="numbersPreserveOrder">⟨5,6⟩/2</math>|<math simplify="numbersPreserveOrder">2$B</math>|<math simplify="numbersPreserveOrder">2(5,6)</math>|<math simplify="numbersPreserveOrder">2⟨5,6⟩</math>|<math simplify="numbersPreserveOrder">$B+$B</math>|<math simplify="numbersPreserveOrder">(5,6)+(5,6)</math>|<math simplify="numbersPreserveOrder">⟨5,6⟩+⟨5,6⟩</math>|<math simplify="numbersPreserveOrder">$B$B</math>|<math simplify="numbersPreserveOrder">$B^2</math>|<math simplify="numbersPreserveOrder">$B$c</math>|<math simplify="numbersPreserveOrder">$B(5,6)</math>|<math simplify="numbersPreserveOrder">$B⟨5,6⟩</math>|<math simplify="numbersPreserveOrder">(5,6)$B</math>|<math simplify="numbersPreserveOrder">⟨5,6⟩$B</math>|<math simplify="numbersPreserveOrder">$B(5,6,7)</math>|<math simplify="numbersPreserveOrder">$c$c</math></p>
 expect:
-    shows: '2 \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|2 (5, 6)|2 \langle 5, 6 \rangle|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} + \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|(5, 6) + (5, 6)|\langle 5, 6 \rangle + \langle 5, 6 \rangle|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}^{2}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6)|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \langle 5, 6 \rangle|(5, 6) \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\langle 5, 6 \rangle \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6, 7)|\begin{bmatrix} 5 \ 6 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}'
+    shows: '\frac{\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}}{2}|\frac{(5, 6)}{2}|\frac{\langle 5, 6 \rangle}{2}|2 \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|2 (5, 6)|2 \langle 5, 6 \rangle|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} + \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|(5, 6) + (5, 6)|\langle 5, 6 \rangle + \langle 5, 6 \rangle|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}^{2}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6)|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \langle 5, 6 \rangle|(5, 6) \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\langle 5, 6 \rangle \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6, 7)|\begin{bmatrix} 5 \ 6 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}'
 ```
 
 ```yaml case
@@ -859,7 +859,8 @@ a full `simplify` does: `(x-3)(2x+4)` is `2x^2 - 2x - 12`. A matrix times a matr
 vector is multiplied out by the rules of matrix products, and a tuple or a vector times a matrix
 as a row: `(e, f)` times `[[a, b], [c, d]]` is `(a e + c f, b e + d f)`. A row matrix times a column matrix
 is a matrix of one entry, and two matrices whose sizes don't fit (a column times a column) stay a
-product. Without `expand`, a
+product. A matrix, a vector or a tuple multiplied or divided by a number is worked out entry by
+entry, and a power of a square matrix as a product of it with itself. Without `expand`, a
 product of sums stays as written; a full `simplify` works out the products of matrices too
 (math.simplify).
 

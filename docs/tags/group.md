@@ -8,7 +8,8 @@ below, with the cases under that principle.
 
 - **Its content, in its place.** A group shows its children where it is written, in the order
   written, and the tag around it reads them as if they had been written there: a `<p>` shows them,
-  a `<math>` reads them as part of its expression (PLACEMENT-1.1). A group has no box, no line and
+  a `<math>`, a `<number>`, an `<integer>`, a `<text>` or a `<boolean>` reads them as part of its
+  content (PLACEMENT-1.1, REFERENCES-1.3). A group has no box, no line and
   no value but its content (PLACEMENT-1.2).
 - **`rendered`.** `rendered="false"` withholds a group's children while it holds; they come back
   as they were, with what the reader entered in them, and an extend of the group, which takes the
