@@ -98,8 +98,6 @@ dynamicalsystem/equilibriumcurve.test.ts
 dynamicalsystem/equilibriumline.test.ts
 dynamicalsystem/equilibriumpoint.test.ts
 dynamicalsystem/odesystem.test.ts
-graphical/graphreferences.test.ts
-graphical/labels.test.ts
 linearAlgebra/eigenDecomposition.test.ts
 math/appliedFunctionSymbols.test.ts
 math/mathExpressionsEquality.test.ts
@@ -159,14 +157,10 @@ tagSpecific/functionAndListLeftovers.test.ts
 tagSpecific/functionTag.test.ts
 tagSpecific/functioniterates.test.ts
 tagSpecific/functionoperators.test.ts
-tagSpecific/graph.test.ts
 tagSpecific/indexAfterProperty.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
-tagSpecific/label.test.ts
-tagSpecific/labelOfHidden.test.ts
 tagSpecific/latex.test.ts
-tagSpecific/legend.test.ts
 tagSpecific/line.test.ts
 tagSpecific/list.test.ts
 tagSpecific/listEntryHide.test.ts
