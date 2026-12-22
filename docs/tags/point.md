@@ -690,12 +690,12 @@ point.drag-constrained; a value an action or an input writes to the point is con
 
 A constraint's object is a reference to one, or one written inside the constraint, which is its
 object and isn't drawn. The nearest point is measured in the graph's coordinates, or, with
-`relativeToGraphScales`, in the graph's scales: each coordinate's distance as a fraction of the range
-its axis shows. `<constraintUnion>` holds
-several constraints, and puts the point at the nearest of the places they would put it.
-`<constrainToAngles>` turns the point about its `center` (the origin unless written) to the nearest
-of its angles, keeping its distance from it. The angles are a list, in radians (LISTS-1.6); with no angle that is a number, or a center with a coordinate that isn't one, it leaves the point where it is, as it does a point
-of three dimensions.
+`relativeToGraphScales`, in the graph's scales: each coordinate's distance as a fraction of the
+range its axis shows. `<constraintUnion>` holds several constraints, and puts the point at the
+nearest of the places they would put it. `<constrainToAngles>` turns the point about its `center`
+(the origin unless written) to the nearest of its angles, keeping its distance from it. The angles
+are a list, in radians (LISTS-1.6); with no angle that is a number, or a center with a coordinate
+that isn't one, it leaves the point where it is, as it does a point of three dimensions.
 
 A constraint in a `<group>` in the point constrains it, and one in a `<conditionalContent>` does
 while its case is shown (PLACEMENT-1.1, PLACEMENT-1.2); so do objects in a group or a case in the

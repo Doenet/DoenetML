@@ -104,8 +104,7 @@ renderer state (`rendererInstructionBuilder.rendererState`), the class that hold
 entries, or whether a collect stays a composite (LISTS-2.2); what they read there is public (the
 values shown, the coordinates, labels and draggability drawn), so they are sorted by it. What a
 case can't read yet is: the text color and display mode of a value drawn outside a graph
-(`the style of a value outside a graph`), what a text or
-math drawn in a graph renders (`a renders field`), and an unnamed entry drawn in a graph
+(`the style of a value outside a graph`), and an unnamed entry drawn in a graph
 (`a path to an unnamed list entry`).
 
 | Line | Test                                                                                                                      | Sorted as                    | Where                                                                                                                                                                                                      | Why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Tagged with |
