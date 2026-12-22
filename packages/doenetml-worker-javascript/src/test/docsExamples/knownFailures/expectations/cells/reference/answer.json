@@ -30,6 +30,11 @@
             "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" "
         ]
     },
+    "reference/answer.mdx#809bd81c43": {
+        "ref": "#3760",
+        "reason": "displayDigitsForCreditAchieved is not honored: the credit shows 3 digits",
+        "fails": ["after step 2 (submit): shows"]
+    },
     "reference/answer.mdx#bdd73946bb": {
         "ref": "#3473",
         "reason": "an answer whose content is a <math splitSymbols=\"false\"> is refused",

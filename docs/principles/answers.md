@@ -2317,7 +2317,6 @@ expectedFailures:
         ref: "#4249"
         reason: "no warning; and the input's own short description is sent empty (#2927)"
         fails:
-            - "after the load: renders mi: shortDescription"
             - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
 ```
 

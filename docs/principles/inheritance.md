@@ -2885,15 +2885,6 @@ expectedFailures:
         ref: "#4227"
         reason: "no text color is sent for a text, a math, a number or a boolean: drawn in the page's color"
         fails:
-            - "after the load: renders t: textColor"
-            - "after the load: renders t: textColorDarkMode"
-            - "after the load: renders m: textColor"
-            - "after the load: renders m: textColorDarkMode"
-            - "after the load: renders n: textColor"
-            - "after the load: renders n: textColorDarkMode"
-            - "after the load: renders i: textColor"
-            - "after the load: renders u: textColor"
-            - "after the load: renders u: textColorDarkMode"
             - "after the load: renders b: textColor"
             - "after the load: renders b: textColorDarkMode"
 ```
@@ -2925,9 +2916,6 @@ expectedFailures:
         fails:
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"
-            - "after the load: renders t: textColor"
-            - "after the load: renders t: textColorDarkMode"
-            - "after the load: renders m: textColor"
             - "after the load: renders e: textColor"
             - "after the load: renders f: textColor"
 ```
@@ -2997,7 +2985,6 @@ expectedFailures:
             - "after the load: renders e: textColor"
             - "after the load: renders sp: textColor"
             - "after the load: renders e2: textColor"
-            - "after the load: renders t2: textColor"
             - "after the load: renders a2: textColor"
 ```
 
@@ -3008,13 +2995,6 @@ expect:
     renders:
         t: { textColor: black, textColorDarkMode: white }
         u: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A" }
-expectedFailures:
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a <text>: every text is in the page's color"
-        fails:
-            - "after the load: renders u: textColor"
-            - "after the load: renders u: textColorDarkMode"
 ```
 
 ```yaml case
@@ -3050,15 +3030,10 @@ expectedFailures:
         ref: "#4227"
         reason: "no text color or background is sent"
         fails:
-            - "after the load: renders x: textColor"
-            - "after the load: renders x: textColorDarkMode"
-            - "after the load: renders x: backgroundColor"
-            - "after the load: renders x: backgroundColorDarkMode"
             - "after the load: renders p: textColor"
             - "after the load: renders p: textColorDarkMode"
             - "after the load: renders p: backgroundColor"
             - "after the load: renders p: backgroundColorDarkMode"
-            - "after the load: renders t: textColor"
             - "after the load: renders sp: textColor"
             - "after the load: renders sp: backgroundColor"
             - "after the load: renders d: textColor"
@@ -3076,13 +3051,6 @@ expect:
         l: { style: { lineColor: red } }
         t: { textColor: black, textColorDarkMode: white }
         u: { textColor: "#2963FF", textColorDarkMode: "#92B4FF" }
-expectedFailures:
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a <text>: style 1's text is in the page's color too"
-        fails:
-            - "after the load: renders u: textColor"
-            - "after the load: renders u: textColorDarkMode"
 ```
 
 ```yaml case
@@ -3097,15 +3065,6 @@ expect:
         m: { textColor: "#BE5A0E" }
         v: { textColor: black }
         n: { textColor: "#2963FF" }
-expectedFailures:
-    cells:
-        ref: "#4227"
-        reason: "no style is sent for a text, a math or a number in a graph"
-        fails:
-            - "after the load: renders t: textColor"
-            - "after the load: renders t: textColorDarkMode"
-            - "after the load: renders m: textColor"
-            - "after the load: renders n: textColor"
 ```
 
 ```yaml case
@@ -3153,16 +3112,6 @@ expect:
         x: { textColor: "#D4042D" }
         y: { textColor: "#BE5A0E" }
         z: { textColor: "#BE5A0E" }
-expectedFailures:
-    cells:
-        ref: "#4227"
-        reason: "no text color is sent for a <text>"
-        fails:
-            - "after the load: renders u: textColor"
-            - "after the load: renders w: textColor"
-            - "after the load: renders x: textColor"
-            - "after the load: renders y: textColor"
-            - "after the load: renders z: textColor"
 ```
 
 ```yaml case

@@ -289,14 +289,14 @@ expectedFailures:
         ref: "#3868"
         reason: "an extend of the extend of a group holding a repeat is cells-uncopyable-type (ADR 0128)"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>"'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>'
 ```
 
 ```yaml case
