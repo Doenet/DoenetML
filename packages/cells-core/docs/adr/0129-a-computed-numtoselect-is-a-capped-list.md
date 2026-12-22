@@ -59,11 +59,19 @@ a capped list must have a hide sequence (`ElemWiring::finish`).
 - `<selectFromSequence>` of letters or math, or with
   `excludeCombinations`, refuses a computed count (`cells-unsupported`),
   as does `<selectPrimeNumbers excludeCombinations>`.
-- Not done: a reference reading the whole selection as one value (`$c`
-  in `<boolean>$c = 8</boolean>`) reads every entry of the capped list,
-  the missing ones among them, not the live ones; `$c[1]` reads the
-  entry. Other capped lists likely read the same (not checked). Coprime with a computed
-  count that is always one gives no warning.
+- A capped list read whole inside math (any capped list: a selection,
+  a tally, an intersection) is one value of its live entries: a leaf
+  shape of its own (`LeafShape::Live`) bound to `SymKind::LiveList`
+  over its live length and its entries, none the missing value, one
+  that entry, more a list, or a tuple alone in parentheses (`($ta)`).
+  `<boolean>$c = 8</boolean>` compares the one value drawn. A capped
+  list of texts is read as any list is.
+- Not done: a capped list among a list's children (`<list>$c 7</list>`)
+  still counts as one entry holding its live entries' list, or, for a
+  count fixed at load (a tally's), as its cap; that needs the list
+  around it to be capped too, its live entries compacted. In brackets
+  among other entries (`($c, 7)`) it is spliced at its cap. Coprime
+  with a computed count that is always one gives no warning.
 - Not done: an index past every count the selection can take is still
   the missing value rather than an error at load, and an index past
   this variant's count gives no info. Both need the check to compare a

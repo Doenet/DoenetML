@@ -183,4 +183,21 @@ spec! {
         doenet r#"<selectFromSequence name="s" from="4" to="8" step="4" coprime/>"#;
         diagnostics["cells-coprime-one"]
     }
+
+    // A capped list read whole is its live entries (ADR 0041 decision 2):
+    // one entry is that entry.
+    case "a computed numToSelect of one read whole in math is its one value" {
+        doenet r#"<selectFromSequence name="one" from="1" to="1"/><selectFromSequence name="d" from="5" to="5" numToSelect="$one"/><math name="m">$d+1</math><boolean name="b">$d = $d[1]</boolean>"#;
+        expect { "m.expr" = "5 + 1", "b.value" = 1 }
+    }
+
+    case "a computed numToSelect of two read whole in math is a list of two" {
+        doenet r#"<selectFromSequence name="two" from="2" to="2"/><selectFromSequence name="c" from="5" to="6" sort numToSelect="$two"/><math name="m">$c</math>"#;
+        expect { "m.expr" = "5, 6" }
+    }
+
+    case "a selection of letters read whole in a comparison is its letter" {
+        doenet r#"<selectFromSequence type="letters" name="l" from="a" to="a"/><boolean name="b">$l = a</boolean>"#;
+        expect { "b.value" = 1 }
+    }
 }
