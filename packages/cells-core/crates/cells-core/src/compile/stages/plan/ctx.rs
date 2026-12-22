@@ -393,6 +393,15 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// An error about member `member` of the element (a point's
+    /// constraint) alone, at it, boxing nothing: the element is made
+    /// without it (DIAGNOSTICS-2.5).
+    pub(crate) fn error_at_member(&mut self, member: &record::Member, error: &Error) {
+        if member.node != NodeId::NONE {
+            self.p.ar.error_at(member.node, error);
+        }
+    }
+
     /// Parameters written as literals that describe no distribution: an
     /// error with the current core's `code` at attribute `attr` when the
     /// element writes it, at the tag otherwise, boxing nothing: what it
