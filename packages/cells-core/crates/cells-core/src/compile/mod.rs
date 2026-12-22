@@ -129,6 +129,9 @@ pub(crate) struct HostSettings {
     /// or container shows correctness, whatever its author writes, and
     /// `$a.showCorrectness` reads false (answer.show-correctness).
     pub(crate) show_correctness: bool,
+    /// The host's `showFeedback` flag (`LoadOptions`): false, no award,
+    /// choice, choice input or answer gives feedback (#2993).
+    pub(crate) show_feedback: bool,
 }
 
 impl Default for HostSettings {
@@ -138,6 +141,7 @@ impl Default for HostSettings {
             max_num_attempts: None,
             words: Default::default(),
             show_correctness: true,
+            show_feedback: true,
         }
     }
 }
