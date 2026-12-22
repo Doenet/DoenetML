@@ -2989,8 +2989,8 @@ gives it, in the light and the dark theme: a `<text>`, a `<math>`, a `<number>`,
 a container's own words, a `<p>`'s, a division's and its heading's, a list item's, an `<alert>`'s,
 an `<em>`'s, a `<span>`'s. So words inside a styled container are in its text color unless a nearer
 `styleNumber` is written, on them or around them, and `styleNumber="0"` draws them in the page's.
-Style 0 is the page's text color; every other style has its own, style 1's included, and the text
-color of a style a `<styleDefinition>` adds is styleDefinition.new-style's. A `<styleDefinition>`
+Style 0 is the page's text color; every other style has its own, style 1's included, and a style a
+`<styleDefinition>` adds has the text color `styleDefinition.new-style` gives it. A `<styleDefinition>`
 that writes a text color or a background color changes it for everything drawn in that style. A
 style's background color is drawn behind the words: a block container (a `<p>`, a `<div>`, a
 division) fills its box with it, an inline one (a `<span>`, a `<text>`) only the space of its words.
