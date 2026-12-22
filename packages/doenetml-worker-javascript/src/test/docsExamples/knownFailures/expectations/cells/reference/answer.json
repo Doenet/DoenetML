@@ -16,11 +16,6 @@
         "reason": "caseInsensitiveMatch on a math answer doesn't match maths without regard to case",
         "fails": ["after step 8 (submit): $c.creditAchieved is"]
     },
-    "reference/answer.mdx#44b9083d12": {
-        "ref": "#3706",
-        "reason": "the submitted point response shows a blank",
-        "fails": ["after step 2 (submit): shows"]
-    },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",
         "reason": "displayDigitsForResponses is refused, and a bare $ans is a copy of the answer",
@@ -29,6 +24,11 @@
             "after step 2 (submit): shows",
             "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" "
         ]
+    },
+    "reference/answer.mdx#809bd81c43": {
+        "ref": "#3760",
+        "reason": "displayDigitsForCreditAchieved is not honored: the credit shows 3 digits",
+        "fails": ["after step 2 (submit): shows"]
     },
     "reference/answer.mdx#bdd73946bb": {
         "ref": "#3473",

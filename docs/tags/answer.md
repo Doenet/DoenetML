@@ -4661,13 +4661,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[1] [graph] [answer] 3 1" } }
     - { do: typeMath, name: mi, value: "4", expect: {} }
     - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 3 0" } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a coordinate marked isResponse grades, but the response it submits reads as a blank"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -4864,13 +4857,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[x^2] [answer] 1", references: [{ ref: $a.submittedResponse, value: x^2 }] } }
     - { do: typeMath, name: userFormula, value: 3x^2, expect: {} }
     - { do: submit, name: a, expect: { shows: "[3x^2] [answer] 0", references: [{ ref: $a.submittedResponse, value: 3x^2 }] } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a function marked isResponse grades, but the response it submits is a blank, not its formula"
-        fails:
-            - "after step 2 (submit): $a.submittedResponse is"
-            - "after step 4 (submit): $a.submittedResponse is"
 ```
 
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
@@ -4939,14 +4925,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[y] [answer] y 0.9" } }
     - { do: typeMath, name: mi, value: z, expect: {} }
     - { do: submit, name: a, expect: { shows: "[z] [answer] z 0.8" } }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "a referencesAreResponses naming an input the <when> reads through a <math extend> is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <award referencesAreResponses=\"$mi\"><when><math extend'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### answer.references-are-responses: a reference is a response when it reaches what `referencesAreResponses` names
@@ -4982,13 +4960,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3679"
-        reason: "a referencesAreResponses naming an indexed reference is refused, and numSubmittedResponses is unknown (#2991)"
+        reason: "an index written as a reference plus a literal (`$j - 1`) into a collect is refused (cells-dynamic-index)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award'
             - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -5012,13 +4988,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3679"
-        reason: "a referencesAreResponses naming an indexed reference is refused, and numSubmittedResponses is unknown (#2991)"
+        reason: "an index written as a reference plus a literal (`$j - 1`) into a collect is refused (cells-dynamic-index)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award'
             - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
             - 'unexpected error cells-dynamic-index at "<answer name=\"a3\"><award'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -5035,14 +5010,6 @@ steps:
     - { do: typeMath, name: i2, value: "1", expect: {} }
     - { do: submit, name: "r[1].ans", expect: {} }
     - { do: submit, name: "r[2].ans", expect: { shows: "[answer], [answer] 1 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "a referencesAreResponses naming an indexed reference is refused, and numSubmittedResponses is unknown (#2991)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### answer.consider-as-responses: each component a `<considerAsResponses>` holds is a response, kept as its kind of value
@@ -5149,17 +5116,6 @@ steps:
           references:
               - { ref: $m, value: pi/3 }
               - { ref: $A2.radians, value: pi/3 }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "an angle alone in a considerAsResponses is taken with no diagnostic, but records nothing: the submitted response stays a blank"
-        fails:
-            - "after step 1 (submit): shows"
-            - "after step 1 (submit): $m is"
-            - "after step 1 (submit): $A2.radians is"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): $m is"
-            - "after step 2 (reload): $A2.radians is"
 ```
 
 ```yaml case
@@ -5200,13 +5156,6 @@ steps:
     - { do: drag, name: P, to: [3, -2], expect: {} }
     - { do: submit, name: ans, expect: { shows: "[graph] [answer] (3,-2)" } }
     - { do: reload, expect: { shows: "[graph] [answer] (3,-2)" } }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "a submitted point response shows a blank (item 6)"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 3 (reload): shows"
 ```
 
 ```yaml case
@@ -5514,15 +5463,6 @@ steps:
     - { do: drag, name: P, to: [3, -3], expect: { shows: "[graph] [answer] 3 | ＿" } }
     - { do: submit, name: a, expect: { shows: "[graph] [answer] 3 | 3" } }
     - { do: drag, name: P, to: [2, -3], expect: { shows: "[graph] [answer] 2 | 3" } }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "a response from a point's coordinate is NaN now and a blank once submitted"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (drag): shows"
 ```
 
 ### answer.submitted-response: a submission records the responses as they are, kept until the next

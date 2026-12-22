@@ -169,7 +169,7 @@ impl<'a> Planning<'a> {
     }
 
     /// What each reference among `toks` reads, where the templates tell.
-    fn ref_kinds(&self, t: TemplateId, toks: &[Token]) -> Vec<RefKind> {
+    pub(super) fn ref_kinds(&self, t: TemplateId, toks: &[Token]) -> Vec<RefKind> {
         toks.iter()
             .filter_map(|tok| match tok {
                 Token::Cell(p) => Some(*p),
@@ -1180,8 +1180,11 @@ impl<'t> CondParser<'t> {
         );
         let equality = matches!(rel, "=" | "!=");
         // `=` between expressions compares them in the engine; every other
-        // comparison is numeric, with an expression evaluated first.
-        let in_engine = equality && (a.numeric.is_none() || b.numeric.is_none());
+        // comparison is numeric, with an expression evaluated first. Two
+        // numbers with an allowed error are compared in the engine too,
+        // which allows it (`boolean.allowed-error`, #3535).
+        let in_engine = equality
+            && (a.numeric.is_none() || b.numeric.is_none() || self.compare.allowed_error > 0.0);
         let (a, b) = if in_engine {
             let post = self.compare.post;
             (
@@ -1284,9 +1287,11 @@ impl<'t> CondParser<'t> {
         let toks = &self.toks[span];
         // A list is compared in the engine, as a tuple of its entries is
         // (#3668).
-        let names_list = toks
-            .iter()
-            .any(|tok| matches!(tok, Token::Cell(p) if self.kind_of(*p).is_some_and(|k| k.list)));
+        // So is a point, its coordinates a tuple (`$P = $Q`).
+        let names_list = toks.iter().any(|tok| {
+            matches!(tok, Token::Cell(p) if self.kind_of(*p)
+                .is_some_and(|k| k.list || k.kind == ValueKind::Point))
+        });
         Ok(match toks {
             [] => return Err(self.err("expected a value".into())),
             _ if names_list => None,

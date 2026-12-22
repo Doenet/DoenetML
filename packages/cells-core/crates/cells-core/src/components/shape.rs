@@ -108,7 +108,7 @@ impl ListShape {
 
     /// Whether the list is capped, and so has a hide sequence
     /// ([`super::ListProp::live`]).
-    fn capped(self) -> bool {
+    pub(crate) fn capped(self) -> bool {
         self.ty.list().is_some_and(|l| l.live.is_some())
     }
 

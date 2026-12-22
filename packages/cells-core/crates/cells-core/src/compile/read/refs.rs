@@ -1820,10 +1820,14 @@ impl<'a> SourceReader<'a> {
         // submitted copy of it (`Settled::submitted`), a fact outlining
         // settled: the path planned to the input is planned to the copy,
         // whose props the input's prop names.
+        // A value's response is the answer's own, whatever path, through
+        // an iteration or an index, the reference takes to the value
+        // (#3679).
+        let value_read = self.settled.value_reads.contains(&m);
         let (hops, steps) = match self.submitted(m) {
             // In an iteration: that iteration's copy, the path's last
             // element the response (ANSWERS-1.2).
-            Some(r) if steps.iter().any(|s| matches!(s, Step::Iter(_))) => {
+            Some(r) if !value_read && steps.iter().any(|s| matches!(s, Step::Iter(_))) => {
                 let mut steps = steps;
                 *steps.last_mut().expect("a path to the input") = Step::Elem(r);
                 (hops, steps)
@@ -1833,10 +1837,10 @@ impl<'a> SourceReader<'a> {
         };
         // One that stands for a value's response reads the response's own
         // value, the prop it named recorded there (ADR 0098).
-        let prop = if self.settled.value_reads.contains(&m) {
-            None
+        let (prop, entries) = if value_read {
+            (None, Vec::new())
         } else {
-            prop
+            (prop, entries)
         };
         // A `$ti` in a text answer's `<when>`: the answer's submitted text.
         let (hops, steps, prop) = match self.settled.text_reads.get(&m) {
@@ -2602,9 +2606,16 @@ impl SourceReader<'_> {
                 .ok_or_else(|| Error::Internal(format!("<{}> has no `{name}`", ty.tag())))
         };
         let Some((&first, rest)) = field.split_first() else {
-            return match made {
-                [] => prop_of(e),
-                [(_, r)] => prop_of(*r),
+            // Its one response: an input's, else a value's it records
+            // (ADR 0098), else its own.
+            let values: &[(RefId, ElemId)] = self
+                .settled
+                .value_responses
+                .get(&(t, e))
+                .map_or(&[], Vec::as_slice);
+            return match (made, values) {
+                ([], []) => prop_of(e),
+                ([(_, r)], []) | ([], [(_, r)]) => prop_of(*r),
                 _ => Err(Error::SeveralResponses(display.to_string())),
             };
         };

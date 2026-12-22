@@ -156,14 +156,14 @@ expectedFailures:
         ref: "#3868"
         reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128)"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
 ```
 
 ```yaml case
@@ -654,7 +654,7 @@ expectedFailures:
         reason: "the error marks the whole <selectRandomNumbers>, not numToSelect=\"$n\""
         fails:
             - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers numToSelect=\"$n\"/>"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers numToSelect=\"$n\"/>'
 ```
 
 ```yaml case
@@ -696,7 +696,7 @@ expectedFailures:
             - 'after the load: no error at "numToSelect=\"$n\""'
             - 'after the load: no error at "to=\"$m\""'
             - 'after the load: unexpected error cells-unsupported at "<selectFromSequence withReplacement length=\"$m\" numToSelect=\"$n\"/>"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectPrimeNumbers to=\"$m\" numToSelect=\"$n\"/>"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectPrimeNumbers to=\"$m\" numToSelect=\"$n\"/>'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader

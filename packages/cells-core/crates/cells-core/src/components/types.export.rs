@@ -320,6 +320,11 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
             }
         }
     }
+    // A type whose own text is read as math reads the references named
+    // function symbols in it (`math_read`, #2986).
+    if matches!(def.settle, Some(crate::components::Settle::FromMathText(_))) {
+        add("referencesAreFunctionSymbols", None);
+    }
     // Whether it is hidden: a type with a `hide` prop reads it from its
     // attribute, whatever its planner (`plan_display`).
     if t.prop_index("hide").is_some() {
@@ -358,6 +363,13 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
         names.extend(list.point_sequences.iter().copied());
     }
     names.extend(t.alternate_names().map(|(n, _)| n));
+    // What a reference reads with no port of the type's (ADR 0127).
+    names.extend(
+        crate::components::derived::DERIVED
+            .iter()
+            .filter(|d| d.of == t)
+            .map(|d| d.name),
+    );
     let mut seen: Vec<&'static str> = Vec::new();
     names.retain(|n| {
         let keep = !n.starts_with('_') && t.resolve_prop(n).is_some() && !seen.contains(n);
