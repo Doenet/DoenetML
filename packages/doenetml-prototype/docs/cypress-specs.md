@@ -510,15 +510,15 @@ reload/host cases, which move to family 7.
        are known failures;
      - `docViewerSaveLoadState.cy.js` (`DocViewer/saveLoadState.cy.js` and
        `flushStateOnPageHide.cy.js`): the point is moved through a bound `<mathInput>`,
-       not `callAction1`. The prototype doesn't post `SPLICE.getState` or report state as
-       a document loads (#3996), so those cases are known failures, and one more reloads
-       through `initialState`;
+       not `callAction1`. The prototype restores state saved for other DoenetML and reports
+       no state as a document loads (#3996), so those cases are known failures; one more
+       reloads through `initialState`;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
-       `documentBuildFailure.cy.js`): no `lang` on `div.doenet-viewer` (#2930), no
+       `documentBuildFailure.cy.js`): no
        `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
      - `docViewerClickToNavigate.cy.js` (`DocViewer/clickToNavigate.cy.js`): Cmd+click on
        a point of a copied graph doesn't report the copy's `$g` range;
-     - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): no `lang` or `dir` on the frame
+     - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): right-to-left chrome and notation
        (#2930), nested `<document>` (row 54), `styleDescriptionWithNoun` (row 10),
        untranslated `returnDiagnostics1` (#3997), no math input preview (#2928);
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points

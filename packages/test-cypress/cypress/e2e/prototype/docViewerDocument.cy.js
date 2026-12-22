@@ -32,60 +32,40 @@ describe("Prototype document frame Tests", { tags: ["@group3"] }, function () {
             cy.visit("/");
         });
 
-        knownFailure(
-            "#2930",
-            "the prototype writes no lang on div.doenet-viewer",
-            "labels the rendered container with an authored lang",
-            () => {
-                renderDoenetML(
-                    `<document lang="es-MX"><p name="p">hola</p></document>`,
-                );
+        it("labels the rendered container with an authored lang", () => {
+            renderDoenetML(
+                `<document lang="es-MX"><p name="p">hola</p></document>`,
+            );
 
-                cy.get("#p").should("have.text", "hola");
-                cy.get(".doenet-viewer").should("have.attr", "lang", "es-MX");
-            },
-        );
+            cy.get("#p").should("have.text", "hola");
+            cy.get(".doenet-viewer").should("have.attr", "lang", "es-MX");
+        });
 
-        knownFailure(
-            "#2930",
-            "the prototype writes no lang on div.doenet-viewer",
-            "canonicalizes a hand-typed tag",
-            () => {
-                renderDoenetML(
-                    `<document lang="ES-mx"><p name="p">hola</p></document>`,
-                );
+        it("canonicalizes a hand-typed tag", () => {
+            renderDoenetML(
+                `<document lang="ES-mx"><p name="p">hola</p></document>`,
+            );
 
-                cy.get("#p").should("have.text", "hola");
-                cy.get(".doenet-viewer").should("have.attr", "lang", "es-MX");
-            },
-        );
+            cy.get("#p").should("have.text", "hola");
+            cy.get(".doenet-viewer").should("have.attr", "lang", "es-MX");
+        });
 
-        knownFailure(
-            "#2930",
-            "the prototype writes no lang on div.doenet-viewer",
-            "labels an undeclared document English",
-            () => {
-                renderDoenetML(`<p name="p">hello</p>`);
+        it("labels an undeclared document English", () => {
+            renderDoenetML(`<p name="p">hello</p>`);
 
-                cy.get("#p").should("have.text", "hello");
-                cy.get(".doenet-viewer").should("have.attr", "lang", "en");
-            },
-        );
+            cy.get("#p").should("have.text", "hello");
+            cy.get(".doenet-viewer").should("have.attr", "lang", "en");
+        });
 
-        knownFailure(
-            "#2930",
-            "the prototype writes no lang on div.doenet-viewer",
-            "falls through a blank lang to the host's locale",
-            () => {
-                renderDoenetML(
-                    `<document lang="  "><p name="p">hallo</p></document>`,
-                    "de",
-                );
+        it("falls through a blank lang to the host's locale", () => {
+            renderDoenetML(
+                `<document lang="  "><p name="p">hallo</p></document>`,
+                "de",
+            );
 
-                cy.get("#p").should("have.text", "hallo");
-                cy.get(".doenet-viewer").should("have.attr", "lang", "de");
-            },
-        );
+            cy.get("#p").should("have.text", "hallo");
+            cy.get(".doenet-viewer").should("have.attr", "lang", "de");
+        });
 
         knownFailure(
             "#2930",

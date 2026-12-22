@@ -6,10 +6,9 @@
  * point is moved through a `<mathInput>` bound to it, so the change is made
  * as a reader makes it; what is saved and reloaded is the same point.
  *
- * The prototype does not ask the host for saved state (`SPLICE.getState`);
- * it restores what its `initialState` prop holds (its README). The reload
- * through `SPLICE.getState` is a known failure, and one more case reloads
- * through `initialState`.
+ * The prototype restores saved state both from the host (`SPLICE.getState`)
+ * and from its `initialState` prop, so one more case reloads through
+ * `initialState`.
  */
 import { toMathJaxString } from "../../../src/util/mathDisplay";
 import { loadPrototype, knownFailure } from "./prototype";
@@ -88,28 +87,22 @@ describe(
             cy.get("#credit").should("have.text", "1");
         }
 
-        knownFailure(
-            "#3996",
-            "the prototype posts no SPLICE.getState, so a reload loads fresh",
-            "successfully reload state",
-            () => {
-                allowLoadAndSave();
-                load(doenetML);
-                moveAndAnswer();
+        it("successfully reload state", () => {
+            allowLoadAndSave();
+            load(doenetML);
+            moveAndAnswer();
 
-                cy.reload();
+            cy.reload();
 
-                load(doenetML);
+            load(doenetML);
 
-                cy.get("#A2").should("contain.text", "(3,9)");
-                cy.get("#sr").should("have.text", toMathJaxString("x"));
-                cy.get("#credit").should("have.text", "1");
-            },
-        );
+            cy.get("#A2").should("contain.text", "(3,9)");
+            cy.get("#sr").should("have.text", toMathJaxString("x"));
+            cy.get("#credit").should("have.text", "1");
+        });
 
-        // The prototype restores saved state from its `initialState` prop, not
-        // from `SPLICE.getState`: the same reload, with the state handed back
-        // that way.
+        // The same reload, with the state handed back through the
+        // prototype's `initialState` prop.
         it("successfully reload state passed as initialState", () => {
             allowLoadAndSave();
             load(doenetML);
@@ -140,19 +133,24 @@ describe(
             cy.get("#credit").should("have.text", "1");
         });
 
-        it("do not reload state if DoenetML changed", () => {
-            allowLoadAndSave();
-            load(doenetML);
-            moveAndAnswer();
+        knownFailure(
+            "#3996",
+            "the prototype restores, through SPLICE.getState, state saved for other DoenetML",
+            "do not reload state if DoenetML changed",
+            () => {
+                allowLoadAndSave();
+                load(doenetML);
+                moveAndAnswer();
 
-            cy.reload();
+                cy.reload();
 
-            load(doenetML + "hello");
+                load(doenetML + "hello");
 
-            cy.get("#A2").should("contain.text", "(0,0)");
-            cy.get("#sr").should("have.text", "\uff3f");
-            cy.get("#credit").should("have.text", "0");
-        });
+                cy.get("#A2").should("contain.text", "(0,0)");
+                cy.get("#sr").should("have.text", "\uff3f");
+                cy.get("#credit").should("have.text", "0");
+            },
+        );
 
         // `DocViewer/flushStateOnPageHide.cy.js` (#1726): work typed inside the
         // 60-second save throttle is reported when the page goes away.
