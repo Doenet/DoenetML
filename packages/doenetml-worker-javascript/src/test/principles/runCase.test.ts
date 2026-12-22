@@ -489,6 +489,94 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a shape clicked: a polygon, a rectangle, a triangle, a regular polygon, a segment, a polyline", async () => {
+                const shapes: [string, string][] = [
+                    [
+                        '<polygon name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                        "polygon.polygonClicked",
+                    ],
+                    ['<rectangle name="s"/>', "rectangle.polygonClicked"],
+                    ['<triangle name="s"/>', "triangle.polygonClicked"],
+                    [
+                        '<regularPolygon name="s" numVertices="4"/>',
+                        "regularPolygon.polygonClicked",
+                    ],
+                    [
+                        '<lineSegment name="s"/>',
+                        "lineSegment.lineSegmentClicked",
+                    ],
+                    [
+                        '<polyline name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                        "polyline.polylineClicked",
+                    ],
+                ];
+                // `s` clicked, which counts in `n`, and its count claimed;
+                // the point `P`, which nothing waits on, beside it.
+                const run = (shape: string, claim: string) =>
+                    failures(
+                        {
+                            doenetML: `<graph>${shape}<point name="P">(3,3)</point></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$s" target="$n" newValue="$n+1"/>`,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "click",
+                                    name: "s",
+                                    expect: { shows: `[graph] ${claim}` },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                for (const [shape, action] of shapes) {
+                    if (core === "cells") {
+                        // The step sends the JavaScript renderer's click,
+                        // which the core API's adapter has no translation
+                        // for: a shape's click isn't an action of the cells
+                        // core (#3346). The message names the action sent.
+                        expect(await run(shape, "1")).eq(
+                            `after step 1 (click): Error: the cells bridge has no renderer action ${action} that the core API's adapter translates`,
+                        );
+                        continue;
+                    }
+                    expect(await run(shape, "1")).eq("");
+                    // A false claim fails: the click counted once.
+                    expect(await run(shape, "0")).toMatch(
+                        /^after step 1 \(click\): shows "\[graph: [^\]]*\]1", expected "\[graph\] 0"$/,
+                    );
+                }
+            });
+
+            it("a click on one shape doesn't count as a click on another", async () => {
+                // Each shape's click names the shape clicked, so a click on
+                // `t` doesn't set off what waits on `s`.
+                const run = (claim: string) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><lineSegment name="s"/><lineSegment name="t" endpoints="(0,1) (1,1)"/></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$s" target="$n" newValue="$n+1"/>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "click",
+                                    name: "t",
+                                    expect: { shows: `[graph] ${claim}` },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                if (core === "cells") {
+                    expect(await run("0")).toMatch(
+                        /^after step 1 \(click\): Error: the cells bridge has no renderer action lineSegment\.lineSegmentClicked/,
+                    );
+                    return;
+                }
+                expect(await run("0")).eq("");
+                expect(await run("1")).toMatch(
+                    /^after step 1 \(click\): shows "\[graph: [^\]]*\]0", expected "\[graph\] 1"$/,
+                );
+            });
+
             it("one vertex of a polygon or a polyline, or one end of a segment, dragged", async () => {
                 const run = (
                     doenetML: string,
@@ -1456,6 +1544,46 @@ for (const core of ["js", "cells"] as CoreName[]) {
         },
     );
 }
+
+describe("a click step's action", () => {
+    // What a renderer sends: a button's action with nothing, an object's
+    // click naming the object (`componentIdx`), which the JavaScript core
+    // needs to set off what waits on it.
+    it.each([
+        ["updateValue", "updateValue", {}],
+        ["callAction", "callAction", {}],
+        ["triggerSet", "triggerActions", {}],
+        ["point", "pointClicked", { componentIdx: 7 }],
+        ["polygon", "polygonClicked", { componentIdx: 7 }],
+        ["triangle", "polygonClicked", { componentIdx: 7 }],
+        ["rectangle", "polygonClicked", { componentIdx: 7 }],
+        ["regularPolygon", "polygonClicked", { componentIdx: 7 }],
+        ["lineSegment", "lineSegmentClicked", { componentIdx: 7 }],
+        ["polyline", "polylineClicked", { componentIdx: 7 }],
+    ])("a <%s> clicked sends %s", (componentType, actionName, args) => {
+        for (const core of ["js", "cells"] as CoreName[]) {
+            expect(
+                stepActions(
+                    core,
+                    { do: "click", name: "x", expect: {} },
+                    7,
+                    componentType,
+                ),
+            ).toEqual([{ componentIdx: 7, actionName, args }]);
+        }
+    });
+
+    it("refuses an object it has no click for", () => {
+        expect(() =>
+            stepActions(
+                "js",
+                { do: "click", name: "x", expect: {} },
+                7,
+                "circle",
+            ),
+        ).toThrow("no click for a <circle>");
+    });
+});
 
 describe("a choose step driven outside runCase", () => {
     const step = { do: "choose", name: "ci", text: "dog" } as Extract<

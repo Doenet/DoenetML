@@ -70,7 +70,12 @@ export type RunnableCase = Pick<
 
 /** The action a button sends when clicked, the same on both cores: an
  * `<updateValue>`'s `updateValue`, a `<callAction>`'s `callAction`, a
- * `<triggerSet>`'s `triggerActions`; a point's `pointClicked`. */
+ * `<triggerSet>`'s `triggerActions`; a point's `pointClicked`; a shape's,
+ * as the JavaScript renderers send it (`polygon.tsx`, `lineSegment.tsx`,
+ * `polyline.tsx`): `polygonClicked` for a polygon and each kind drawn by
+ * its renderer, `lineSegmentClicked`, `polylineClicked`. The cells
+ * prototype's renderers send no click for a shape yet (#3346): the step
+ * sends the JavaScript renderer's action there too, as it does a point's. */
 function clickAction(componentType: string): string {
     switch (componentType) {
         case "updateValue":
@@ -81,10 +86,32 @@ function clickAction(componentType: string): string {
             return "triggerActions";
         case "point":
             return "pointClicked";
+        case "polygon":
+        case "triangle":
+        case "rectangle":
+        case "regularPolygon":
+            return "polygonClicked";
+        case "lineSegment":
+            return "lineSegmentClicked";
+        case "polyline":
+            return "polylineClicked";
         default:
             throw Error(`no click for a <${componentType}>`);
     }
 }
+
+/** The graphical objects a click step clicks, whose click names the object
+ * clicked (`{ componentIdx }`), as their renderers' clicks do: a core acts
+ * on a click only with it. A button's click carries nothing. */
+const CLICKED_OBJECTS = new Set([
+    "point",
+    "polygon",
+    "triangle",
+    "rectangle",
+    "regularPolygon",
+    "lineSegment",
+    "polyline",
+]);
 
 /** What a text input's renderer sends on both cores: the text typed, then
  * its commit. */
@@ -466,8 +493,10 @@ const DRIVERS: Record<
             {
                 componentIdx,
                 actionName: clickAction(componentType),
-                // A point's click names the point clicked.
-                args: componentType === "point" ? { componentIdx } : {},
+                // An object's click names the object clicked.
+                args: CLICKED_OBJECTS.has(componentType)
+                    ? { componentIdx }
+                    : {},
             },
         ],
         submit: submitAnswer,
@@ -489,8 +518,10 @@ const DRIVERS: Record<
             {
                 componentIdx,
                 actionName: clickAction(componentType),
-                // A point's click names the point clicked.
-                args: componentType === "point" ? { componentIdx } : {},
+                // An object's click names the object clicked.
+                args: CLICKED_OBJECTS.has(componentType)
+                    ? { componentIdx }
+                    : {},
             },
         ],
         submit: submitAnswer,

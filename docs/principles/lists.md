@@ -785,6 +785,22 @@ expectedFailures:
             - "after the load: $c.numVertices is"
 ```
 
+```yaml case
+name: a line segment's endpoints read a list of two points as its entries
+doenetML: |
+    <list type="point" name="l">(1,2) (3,4)</list>
+    <graph><lineSegment name="s" endpoints="$l"/></graph>
+expect:
+    renders:
+        s: { endpoints: [[1, 2], [3, 4]] }
+expectedFailures:
+    cells:
+        ref: "#4058"
+        reason: "a list of points gives only its first point as an endpoint"
+        fails:
+            - "after the load: renders s: endpoints"
+```
+
 ### LISTS-1.3: one thing or many things
 
 **Rule.** What an index, a name or a property after a tag reaches depends on what the tag is to

@@ -338,6 +338,44 @@ steps:
               - { ref: $r.width, value: 4 }
 ```
 
+```yaml case
+name: a reload restores a line segment dragged whole and by each endpoint, and the point it moved
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point>
+      <lineSegment name="s" endpoints="$A (3,4)"/>
+    </graph>
+expect:
+    renders:
+        s: { endpoints: [[1, 2], [3, 4]] }
+steps:
+    - do: drag
+      name: s
+      to: [[2, 2], [4, 4]]
+      expect:
+          renders:
+              s: { endpoints: [[2, 2], [4, 4]] }
+    - do: drag
+      name: s
+      part: 1
+      to: [0, 0]
+      expect:
+          renders:
+              A: { coords: [0, 0] }
+    - do: drag
+      name: s
+      part: 2
+      to: [5, 1]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [5, 1]] }
+    - do: reload
+      expect:
+          renders:
+              A: { coords: [0, 0] }
+              s: { endpoints: [[0, 0], [5, 1]] }
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares

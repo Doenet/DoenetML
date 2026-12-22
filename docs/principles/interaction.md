@@ -2180,6 +2180,42 @@ steps:
               s: { vertices: [[0, 0], [6, 0], [6, 6], [0, 6]] }
 ```
 
+```yaml case
+name: a line segment's endpoint written from a point moves the point, dragged alone or whole
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point>
+      <point name="B">(3,4)</point>
+      <lineSegment name="s" endpoints="$A $B"/>
+    </graph>
+expect:
+    renders:
+        s: { endpoints: [[1, 2], [3, 4]] }
+steps:
+    - do: drag
+      name: s
+      part: 1
+      to: [0, 0]
+      expect:
+          renders:
+              A: { coords: [0, 0] }
+              B: { coords: [3, 4] }
+              s: { endpoints: [[0, 0], [3, 4]] }
+    - do: drag
+      name: s
+      to: [[1, 1], [4, 5]]
+      expect:
+          renders:
+              A: { coords: [1, 1] }
+              B: { coords: [4, 5] }
+    - do: drag
+      name: A
+      to: [2, -1]
+      expect:
+          renders:
+              s: { endpoints: [[2, -1], [4, 5]] }
+```
+
 ### INTERACTION-2.1: derived values are never stored
 
 **Rule.** Only the values the author wrote or the reader entered are stored and saved. A value
@@ -3196,6 +3232,36 @@ expectedFailures:
             - "after step 1 (drag): $pg.vertices[3][2] is"
             - "after step 2 (drag): $c.vertices[2][1] is"
             - "after step 3 (drag): $pg.vertices[3][2] is"
+```
+
+```yaml case
+name: a line segment with an endpoint that isn't a number doesn't move whole
+doenetML: <graph><lineSegment name="s" endpoints="(a,0) (2,0)"/></graph>
+expect:
+    references:
+        - { ref: "$s.endpoints[2]", value: "(2,0)" }
+steps:
+    - do: drag
+      name: s
+      to: [[1, 1], [3, 1]]
+      expect:
+          references:
+              - { ref: "$s.endpoints[1][2]", value: 0 }
+              - { ref: "$s.endpoints[2]", value: "(2,0)" }
+    - do: drag
+      name: s
+      part: 2
+      to: [4, 4]
+      expect:
+          references:
+              - { ref: "$s.endpoints[2]", value: "(4,4)" }
+expectedFailures:
+    cells:
+        ref: "#4062"
+        reason: "a whole drag moves the segment, the coordinates that are numbers"
+        fails:
+            - "after step 1 (drag): $s.endpoints[1][2] is"
+            - "after step 1 (drag): $s.endpoints[2] is"
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

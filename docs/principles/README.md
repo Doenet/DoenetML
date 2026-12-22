@@ -443,7 +443,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
 | `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
-| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
+| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment or polyline `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
 | `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one; with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it) |
 | `reload` | | the document is saved, and loaded again from what was saved |
@@ -476,7 +476,11 @@ sent, and so is the selection the input already has: a reader's renderer sends n
 core API can, and the core, not the step, refuses the one and finds no change in the other, as a
 disabled input refuses what is typed into it and an entry the same as the value isn't a change; for
 `click`, the button's own action on both (`updateValue`,
-`callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on
+`callAction`, `triggerActions`), or an object's click naming the object clicked (`componentIdx`), as
+the JavaScript renderers send it, on both: a point's `pointClicked`, a polygon's (and a triangle's, a
+rectangle's and a regular polygon's) `polygonClicked`, a segment's `lineSegmentClicked` and a
+polyline's `polylineClicked` (the cells prototype's renderers send no click for a shape yet, and the
+core API's adapter has none to translate: a shape's click step throws on the cells core, #3346); for `submit`, `submitAnswer` on
 both for an answer, a pretzel, a matching or a card sort (and for a component a core refused, an error box), and
 `submitAllAnswers` for any other component, a container's check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with

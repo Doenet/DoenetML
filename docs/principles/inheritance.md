@@ -300,6 +300,81 @@ steps:
               free: { vertices: [[1, 1], [5, 5], [2, 3]] }
 ```
 
+```yaml case
+name: a fixed line segment can't be dragged, whole or by an endpoint, and is drawn with no part movable
+doenetML: |
+    <graph>
+      <lineSegment name="s" fixed endpoints="(0,0) (3,1)"/>
+      <lineSegment name="free" endpoints="(0,0) (3,1)"/>
+    </graph>
+expect:
+    renders:
+        s: { movable: false, endpointsMovable: false }
+        free: { movable: true, endpointsMovable: true }
+steps:
+    - do: drag
+      name: s
+      to: [[1, 1], [4, 2]]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: s
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: free
+      to: [[1, 1], [4, 2]]
+      expect:
+          renders:
+              free: { endpoints: [[1, 1], [4, 2]] }
+    - do: drag
+      name: free
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              free: { endpoints: [[1, 1], [5, 5]] }
+```
+
+```yaml case
+principle: ACTIONS-1.1
+name: a click on a fixed shape triggers nothing
+doenetML: |
+    <graph>
+      <polygon name="pg" fixed vertices="(0,0) (3,0) (1,2)"/>
+      <lineSegment name="s" fixed/>
+      <polyline name="c" fixed vertices="(0,0) (3,0) (1,2)"/>
+      <lineSegment name="free" endpoints="(0,1) (1,1)"/>
+    </graph>
+    <number name="n">0</number><number name="m">0</number>
+    <updateValue triggerWhenObjectsClicked="$pg $s $c" target="$n" newValue="$n+1"/>
+    <updateValue triggerWhenObjectsClicked="$free" target="$m" newValue="$m+1"/>
+expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 0" }
+steps:
+    - do: click
+      name: pg
+      expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 0" }
+    - do: click
+      name: s
+      expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 0" }
+    - do: click
+      name: c
+      expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 0" }
+    - do: click
+      name: free
+      expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 1" }
+expectedFailures:
+    cells:
+        ref: "#3346"
+        reason: "a click on a shape isn't an action of the cells core: the click step throws"
+        fails:
+            - "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked"
+```
+
 ### INHERITANCE-1.2: `fixLocation`: it can't move, by a drag or by any other change
 
 **Rule.** `fixLocation` is `fixed` for an object's location only (INHERITANCE-2.1): no drag and no
@@ -532,6 +607,39 @@ steps:
       expect:
           renders:
               free: { vertices: [[0, 0], [4, 0], [4, 5], [0, 5]] }
+```
+
+```yaml case
+name: a line segment with fixLocation can't be dragged, whole or by an endpoint
+doenetML: |
+    <graph>
+      <lineSegment name="s" fixLocation endpoints="(0,0) (3,1)"/>
+      <lineSegment name="free" endpoints="(0,0) (3,1)"/>
+    </graph>
+expect:
+    renders:
+        s: { movable: false, endpointsMovable: false }
+steps:
+    - do: drag
+      name: s
+      to: [[1, 1], [4, 2]]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: s
+      part: 1
+      to: [5, 5]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: free
+      part: 1
+      to: [5, 5]
+      expect:
+          renders:
+              free: { endpoints: [[5, 5], [3, 1]] }
 ```
 
 ### INHERITANCE-2.1: what counts as a component's location
@@ -869,6 +977,46 @@ steps:
       expect:
           renders:
               pg: { vertices: [[1, 1], [4, 1], [2, 3]] }
+```
+
+```yaml case
+name: endpointsDraggable holds a line segment's endpoints alone, and draggable the whole segment
+doenetML: |
+    <graph>
+      <lineSegment name="a" endpointsDraggable="false" endpoints="(0,0) (3,1)"/>
+      <lineSegment name="b" draggable="false" endpointsDraggable endpoints="(0,0) (3,1)"/>
+    </graph>
+expect:
+    renders:
+        a: { movable: true, endpointsMovable: false }
+        b: { movable: false, endpointsMovable: true }
+steps:
+    - do: drag
+      name: a
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              a: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: a
+      to: [[1, 1], [4, 2]]
+      expect:
+          renders:
+              a: { endpoints: [[1, 1], [4, 2]] }
+    - do: drag
+      name: b
+      to: [[1, 1], [4, 2]]
+      expect:
+          renders:
+              b: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: b
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              b: { endpoints: [[0, 0], [5, 5]] }
 ```
 
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable
@@ -2517,6 +2665,45 @@ expect:
         pg: { style: { labelColor: "#D4042D", labelColorDarkMode: "#F1466A" } }
         c: { style: { labelColor: "#D4042D", labelColorDarkMode: "#FF7A7A" } }
         r: { style: { labelColor: "#2963FF", labelColorDarkMode: "#92B4FF" } }
+```
+
+```yaml case
+principle: INHERITANCE-1.9
+name: a line segment is drawn as a line in its style, labeled in the style's text color
+doenetML: |
+    <graph>
+      <lineSegment name="a" endpoints="(0,0) (1,1)"><label>a</label></lineSegment>
+      <lineSegment name="b" styleNumber="2" endpoints="(0,1) (1,2)"><label><m>b^2</m></label></lineSegment>
+      <lineSegment name="c" styleNumber="2" applyStyleToLabel endpoints="(0,2) (1,3)" labelIsName/>
+      <lineSegment name="d" lineWidth="1" lineStyle="dotted" endpoints="(0,3) (1,4)"/>
+    </graph>
+expect:
+    renders:
+        a:
+            label: a
+            labelHasLatex: false
+            style:
+                lineColor: "#1f5dff"
+                lineColorDarkMode: "#648FFF"
+                lineWidth: 4
+                lineStyle: solid
+                lineOpacity: 0.7
+                labelColor: "#2963FF"
+                labelColorDarkMode: "#92B4FF"
+        b:
+            label: '\(b^2\)'
+            labelHasLatex: true
+            style:
+                lineColor: "#D4042D"
+                lineColorDarkMode: "#F1466A"
+                lineWidth: 2
+                labelColor: "#D4042D"
+                labelColorDarkMode: "#FF7A7A"
+        c:
+            label: c
+            style: { labelColor: "#D4042D", labelColorDarkMode: "#F1466A" }
+        d:
+            style: { lineColor: "#1f5dff", lineWidth: 1, lineStyle: dotted }
 ```
 
 ### INHERITANCE-2.3: generated values are fixed by default

@@ -1267,19 +1267,19 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'line1' has no prop 'xIntercept'",
     },
     "reference/lineSegment.mdx#1c0d149906": {
-        ref: "#3163",
+        ref: "#2989",
         reason: "cells-unknown-prop: component 'segment1' has no prop 'numDimensions'",
     },
     "reference/lineSegment.mdx#6769a279b4": {
-        ref: "#3163",
+        ref: "#3447",
         reason: "cells-unknown-prop: component 'segment1' has no prop 'points'",
     },
     "reference/lineSegment.mdx#8c4a9d8c4f": {
-        ref: "#3163",
+        ref: "#3447",
         reason: "cells-unknown-prop: component 'segment1' has no prop 'points'",
     },
     "reference/lineSegment.mdx#c43746baef": {
-        ref: "#3163",
+        ref: "#3447",
         reason: "cells-unknown-prop: component 'segment1' has no prop 'points'",
     },
     "reference/matchesPattern.mdx#fe84b17d5d": {

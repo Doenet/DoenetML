@@ -1996,6 +1996,90 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
             ],
         },
+        "reference/lineSegment.mdx#6769a279b4": {
+            ref: "#3447",
+            reason: "endpoints as a whole is an unknown property: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$segment1.endpoints"',
+            ],
+        },
+        "reference/lineSegment.mdx#20c3ce18cc": {
+            ref: "#3320",
+            reason: "draggable reads as a number, 1 or 0",
+            fails: ["after the load: shows"],
+        },
+        "reference/lineSegment.mdx#a384bac198": {
+            ref: "#3320",
+            reason: "endpointsDraggable reads as a number, 1 or 0",
+            fails: ["after the load: shows"],
+        },
+        "reference/lineSegment.mdx#8f90cf92e5": {
+            ref: "#2985",
+            reason: "showCoordsWhenDragging is an unsupported attribute and no property: an error box for each",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\\"segment2\\"',
+                'after the load: unexpected error cells-unknown-prop at "$segment1.showCoordsWhenDragging"',
+                'after the load: unexpected error cells-unknown-prop at "$segment2.showCoordsWhenDragging"',
+            ],
+        },
+        "reference/lineSegment.mdx#3cbab03d40": {
+            ref: "#2982",
+            reason: "hide is unsupported on a segment: an error box, and it is still drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<lineSegment ',
+                'after step 1 (drag): unexpected error cells-unsupported-attribute at "<lineSegment ',
+                'after step 2 (drag): unexpected error cells-unsupported-attribute at "<lineSegment ',
+                "after step 3 (setBoolean): shows",
+                'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<lineSegment ',
+            ],
+        },
+        "reference/lineSegment.mdx#c43746baef": {
+            ref: "#3447",
+            reason: "endpoints as a whole is an unknown property: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$segment1.endpoints"',
+            ],
+        },
+        "reference/lineSegment.mdx#8c4a9d8c4f": {
+            ref: "#3447",
+            reason: "endpoints as a whole is an unknown property: an error box",
+            fails: [
+                'after the load: unexpected error cells-unknown-prop at "$segment1.endpoints"',
+                'after step 1 (typeMath): unexpected error cells-unknown-prop at "$segment1.endpoints"',
+                'after step 2 (typeMath): unexpected error cells-unknown-prop at "$segment1.endpoints"',
+                'after step 3 (typeMath): unexpected error cells-unknown-prop at "$segment1.endpoints"',
+            ],
+        },
+        "reference/lineSegment.mdx#1c0d149906": {
+            ref: "#2989",
+            reason: "numDimensions is an unknown property: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$segment1.numDimensions"',
+            ],
+        },
+        "reference/polygon.mdx#72767038ae": {
+            ref: "#4065, #3346",
+            reason: "reflectPolygon isn't an action of a polygon (a warning at each callAction), and a click on a shape isn't an action of the cells core: the click step throws",
+            fails: [
+                'after the load: unexpected warning doenet-w0102 at "<callAction target=\\"$poly1\\"',
+                'after the load: unexpected warning doenet-w0102 at "<callAction target=\\"$poly2\\"',
+                "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked",
+            ],
+        },
+        "reference/polyline.mdx#36459f8186": {
+            ref: "#4065, #3346",
+            reason: "reflectPolyline isn't an action of a polyline (a warning at each callAction), and a click on a shape isn't an action of the cells core: the click step throws",
+            fails: [
+                'after the load: unexpected warning doenet-w0102 at "<callAction target=\\"$poly1\\"',
+                'after the load: unexpected warning doenet-w0102 at "<callAction target=\\"$poly2\\"',
+                "after step 1 (click): Error: the cells bridge has no renderer action polyline.polylineClicked",
+            ],
+        },
         "reference/polygon.mdx#1668e9ee10": {
             ref: "#3075",
             reason: "no info for the blank to",

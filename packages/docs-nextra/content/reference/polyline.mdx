@@ -421,6 +421,29 @@ When the `<polyline>{:dn}` preserves similarity, the `allowDilation` attribute c
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        poly1: { vertices: [[-8, 2], [-6, -3], [-1, 4]] }
+        poly2: { vertices: [[2, 2], [4, -3], [9, 4]] }
+steps:
+    - do: click
+      name: poly2
+      expect:
+          renders:
+              poly2: { vertices: [[2, 2], [4, -3], [9, 4]] }
+    - do: click
+      name: poly1
+      expect:
+          renders:
+              poly1: { vertices: [[-2, 2], [-4, -3], [-9, 4]] }
+    - do: click
+      name: poly1
+      expect:
+          renders:
+              poly1: { vertices: [[-8, 2], [-6, -3], [-1, 4]] }
+```
+
 
 
 The `allowReflection` attribute controls whether the `<polyline>{:dn}` may be flipped (reflected) across a vertical line through its centroid. The default value is `true`.
