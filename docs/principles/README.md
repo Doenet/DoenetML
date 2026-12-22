@@ -512,9 +512,10 @@ an animation's interval, the JavaScript core waits a whole interval, as in a bro
 core what was left of it, so a case that waits again reloads just after a step.
 `setStyleOverrides` is no action of a component either: it is the `HeadlessCore`'s
 `setStyleOverrides`, which the JavaScript core's runs as the document-level action the viewer sends
-when its host's overrides change; the cells core has none (#2929), and the step fails there. `reload` is `serializeState`, then a new core created with that as its
-`savedState`; `load` is a new core created with no `savedState`. Each core is created with the
-case's `flags`, and with the reader's style overrides the host gives then.
+when its host's overrides change; the cells core has none (#2929), and the step fails there.
+`reload` is `serializeState`, then a new core created with that as its `savedState`; `load` is a
+new core created with no `savedState`. Each core is created with the case's `flags`, and with the
+reader's style overrides the host gives then.
 
 ### Checks
 

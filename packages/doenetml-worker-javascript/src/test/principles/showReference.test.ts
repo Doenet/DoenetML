@@ -38,6 +38,7 @@ import {
     type ReferenceSite,
 } from "./referenceChecks";
 import {
+    createCore,
     referenceSites,
     setStyleOverrides,
     takeStep,
@@ -157,16 +158,18 @@ async function compareRoutes(
         // The reader's style overrides the host gives now.
         let overrides = c.styleOverrides ?? null;
         const make = async (source: string, savedState?: any) =>
-            factory.create({
-                doenetML: source,
-                variantIndex: current,
-                flags: c.flags,
-                savedState,
-                references: segments[segment],
-                // Only when there are some, so a case with none is made
-                // as before.
-                ...(overrides ? { styleOverrides: overrides } : {}),
-            });
+            createCore(
+                factory,
+                "js",
+                {
+                    doenetML: source,
+                    variantIndex: current,
+                    flags: c.flags,
+                    savedState,
+                    references: segments[segment],
+                },
+                overrides,
+            );
         let cores = {
             plain: await make(doenetML),
             untouched: await make(doenetML),

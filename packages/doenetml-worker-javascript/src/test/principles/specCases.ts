@@ -195,9 +195,9 @@ export type CaseFlag = number | string | boolean | null;
 
 /** A reader's style overrides, as YAML writes them: a palette's name, and
  * by style number (`1`, from 0) the values a style takes, each a number, a
- * text or a boolean (`{ markerColor: purple }`, `{ markerFilled: false }`). The shape `ReaderStyleOverrides`
- * (`@doenet/utils`) has, with what the core ignores (an unknown palette or
- * key) left to the core. */
+ * text or a boolean (`{ markerColor: purple }`, `{ markerFilled: false }`).
+ * The shape `ReaderStyleOverrides` (`@doenet/utils`) has, with what the core
+ * ignores (an unknown palette or key) left to the core. */
 export type CaseStyleOverrides = {
     palette?: string;
     styles?: Record<string, Record<string, number | string | boolean>>;
