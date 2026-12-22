@@ -537,8 +537,8 @@ steps:
               s: { vertices: [[-2, -2], [2, -2], [2, 2], [-2, 2]] }
 expectedFailures:
     cells:
-        ref: "#4063"
-        reason: "rigid and preserveSimilarity are unsupported on a rectangle: a corner drag resizes it"
+        ref: "#4063, #3369"
+        reason: "rigid and preserveSimilarity are unsupported on a rectangle: a corner drag resizes it (step 1 passes only since a first-corner drag translates any rectangle, #3369)"
         fails:
             - 'after the load: unexpected error cells-unsupported-attribute at "<rectangle name=\"r\" rigid/>"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<rectangle name=\"s\" preserveSimilarity'

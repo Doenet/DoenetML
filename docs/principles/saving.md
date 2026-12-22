@@ -376,6 +376,41 @@ steps:
               s: { endpoints: [[0, 0], [5, 1]] }
 ```
 
+```yaml case
+name: a reload restores a slope a drag made vertical, Infinity
+doenetML: |
+    <number name="m">1</number>
+    <graph>
+      <lineSegment name="s" endpoints="(0,0)" slope="$m"/>
+    </graph>
+expect:
+    references:
+        - { ref: $m, value: 1 }
+steps:
+    - do: drag
+      name: s
+      part: 2
+      to: [0, 3]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [0, 3]] }
+          references:
+              - { ref: $m, value: .inf }
+    - do: reload
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [0, 3]] }
+          references:
+              - { ref: $m, value: .inf }
+expectedFailures:
+    cells:
+        ref: "#4125"
+        reason: "Infinity is saved as null: m reloads as NaN, and the endpoints blank"
+        fails:
+            - "after step 2 (reload): renders s: endpoints"
+            - "after step 2 (reload): $m is"
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares

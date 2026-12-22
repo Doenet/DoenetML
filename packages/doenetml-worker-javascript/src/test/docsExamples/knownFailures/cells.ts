@@ -701,7 +701,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <polygon> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/polygon.mdx#e5a5b1220d": {
+    "reference/polygon.mdx#819587e7bd": {
         ref: "#3013",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it",
     },

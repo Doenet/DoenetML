@@ -457,9 +457,9 @@ expectedFailures:
 **Statement.** A segment's properties (PROPERTIES-1.1) are `endpoints`, its endpoints as points, an
 index reaching one endpoint and a second index one coordinate (`$s.endpoints[2]`,
 `$s.endpoints[2][1]`, PROPERTIES-1.5); `numDimensions`; `length`, the distance between its
-endpoints; `slope`, the rise over the run from the first endpoint to the second (`Infinity` for a
-vertical segment, whichever way it goes, and `NaN` for a segment of length 0, which has no
-direction, VALUES-2.3); and `midpoint`, the point halfway between its endpoints. Whether a midpoint
+endpoints; `slope`, the rise over the run from the first endpoint to the second (for a vertical
+segment, `Infinity` going up and `-Infinity` going down, and `NaN` for a segment of length 0, which
+has no direction, VALUES-2.3); and `midpoint`, the point halfway between its endpoints. Whether a midpoint
 worked out from numbers is written exactly or as a decimal is open (#4066), so the cases check only
 midpoints both cores read the same. A segment has no `text`, `latex` or `value` of its own.
 
@@ -494,7 +494,9 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a vertical segment's slope is Infinity, either way, and a segment of length 0 has none
+# Pinning: no principle decides the slope of a vertical segment. Both cores give the rise over a run
+# of 0 the rise's sign.
+name: a vertical segment's slope is Infinity going up and -Infinity going down, and a segment of length 0 has none
 doenetML: |
     <graph>
       <lineSegment name="s" endpoints="(1,0) (1,3)"/>
@@ -507,7 +509,7 @@ expect:
         - { name: p, shows: "NaN" }
     references:
         - { ref: $s.slope, value: .inf }
-        - { ref: $t.slope, value: .inf }
+        - { ref: $t.slope, value: -.inf }
         - { ref: $u.length, value: 0 }
 ```
 

@@ -817,7 +817,8 @@ steps:
               P: { coords: [4, 0] }
     - do: drag
       name: s
-      to: [[0, 0], [0, 4]]
+      part: 2
+      to: [0, 4]
       expect:
           renders:
               P: { coords: [0, 0] }

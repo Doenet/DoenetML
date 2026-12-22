@@ -287,9 +287,13 @@ function drag(
     };
 }
 
-/** Whether `to` is one point, `[x, y]`, of numbers. */
+/** Whether `to` is one point, `[x, y]` (or `[x, y, z]`), of numbers. */
 function isPoint(to: unknown): to is number[] {
-    return Array.isArray(to) && to.every((c) => typeof c === "number");
+    return (
+        Array.isArray(to) &&
+        to.length >= 2 &&
+        to.every((c) => typeof c === "number")
+    );
 }
 
 /** A whole shape's vertices, every one, as its renderer sends them: a
@@ -831,6 +835,58 @@ async function checkRigid(
     }
 }
 
+/** Throws unless a drag of the whole shape `componentIdx` (a polygon or
+ * one of its kinds, a polyline, a segment) to `to` is one its renderer can
+ * send: as a vector's (`checkRigid`), the renderer moves every vertex or
+ * endpoint drawn by the same amount and sends each, so `to` has one point
+ * per vertex, each moved as the first is. A shape not drawn, or drawn with
+ * a coordinate that isn't a number, isn't checked. */
+async function checkTranslation(
+    core: HeadlessCore,
+    componentIdx: number,
+    to: number[] | number[][],
+): Promise<void> {
+    const element = elementInGraph(await core.getFlatDast(), componentIdx);
+    if (!element) return;
+    const drawn = describeDrawn(element);
+    const from =
+        "vertices" in drawn
+            ? drawn.vertices
+            : "endpoints" in drawn
+              ? drawn.endpoints
+              : undefined;
+    if (!from || !Array.isArray(to) || !to.every((v) => isPoint(v))) return;
+    const points = to as number[][];
+    const what = "endpoints" in drawn ? "endpoints" : "vertices";
+    if (points.length !== from.length) {
+        throw Error(
+            `a whole <${drawn.kind}> drawn with ${from.length} ${what} is dragged to ${from.length} points, not ${points.length}`,
+        );
+    }
+    if (
+        from.some(
+            (v, i) =>
+                v.some((c) => c === null) || v.length !== points[i].length,
+        )
+    ) {
+        return;
+    }
+    const by = (i: number, j: number) => points[i][j] - from[i][j]!;
+    if (
+        points.some((v, i) =>
+            v.some(
+                (_, j) =>
+                    Math.abs(by(i, j) - by(0, j)) >
+                    1e-9 * Math.max(1, Math.abs(by(i, j)), Math.abs(by(0, j))),
+            ),
+        )
+    ) {
+        throw Error(
+            `a whole <${drawn.kind}> is dragged rigidly: from ${JSON.stringify(from)}, its ${what} can't end at ${JSON.stringify(to)}`,
+        );
+    }
+}
+
 /** Throws unless the shape `componentIdx` is drawn with a vertex
  * `vertex` (from 1) for a reader to drag: its renderer draws a handle on
  * each vertex it draws, and none beyond. A shape not drawn isn't checked. */
@@ -896,11 +952,11 @@ export async function answersOwnInput(
 
 /** Take `step`, one that acts on a component (not a `reload` or a
  * `load`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
- * a drag of a whole vector must be one its renderer can send
- * (`checkRigid`), and a drag of one vertex must name a vertex drawn
- * (`checkVertex`); a run leaves them out once the core has drawn something
- * the case didn't claim, from which the case's drag isn't one a reader
- * can make. */
+ * a drag of a whole vector or shape must be one its renderer can send
+ * (`checkRigid`, `checkTranslation`), and a drag of one vertex must name
+ * a vertex drawn (`checkVertex`); a run leaves them out once the core has
+ * drawn something the case didn't claim, from which the case's drag isn't
+ * one a reader can make. */
 export async function takeStep(
     core: HeadlessCore,
     coreName: CoreName,
@@ -922,6 +978,14 @@ export async function takeStep(
         step.part === "whole"
     ) {
         await checkRigid(core, idx, step.to);
+    }
+    if (
+        checkDrag &&
+        step.do === "drag" &&
+        step.part === undefined &&
+        (componentType in VERTEX_DRAGS || componentType === "lineSegment")
+    ) {
+        await checkTranslation(core, idx, step.to);
     }
     if (checkDrag && step.do === "drag" && typeof step.part === "number") {
         await checkVertex(core, idx, step.part);

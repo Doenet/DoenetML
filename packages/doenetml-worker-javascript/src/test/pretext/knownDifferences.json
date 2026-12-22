@@ -1859,7 +1859,7 @@
     "reference/polygon.mdx#590fa9e175": {
         "first": "<text>"
     },
-    "reference/polygon.mdx#91d13cb068": {
+    "reference/polygon.mdx#819587e7bd": {
         "first": "<callAction>"
     },
     "reference/polygon.mdx#abb15b1dbb": {
@@ -1952,10 +1952,13 @@
     "reference/rectangle.mdx#0e61f66664": {
         "first": "<p>"
     },
-    "reference/rectangle.mdx#17f6e4125d": {
+    "reference/rectangle.mdx#2c7544d221": {
         "first": "<text>"
     },
-    "reference/rectangle.mdx#446f7c8216": {
+    "reference/rectangle.mdx#338f2d3f5d": {
+        "first": "<text>"
+    },
+    "reference/rectangle.mdx#9e0ef8ae72": {
         "first": "<text>"
     },
     "reference/rectangle.mdx#ba75c28178": {
@@ -1968,9 +1971,6 @@
         "first": "<p>"
     },
     "reference/rectangle.mdx#de7993d3c0": {
-        "first": "<text>"
-    },
-    "reference/rectangle.mdx#ec48778da0": {
         "first": "<text>"
     },
     "reference/ref.mdx#989fb296a7": {

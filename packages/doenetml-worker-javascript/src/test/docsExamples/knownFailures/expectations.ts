@@ -2085,9 +2085,9 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "no info for the blank to",
             fails: ['after the load: no info at "<repeatForSequence '],
         },
-        "reference/polygon.mdx#e5a5b1220d": {
+        "reference/polygon.mdx#819587e7bd": {
             ref: "#3013, #3847",
-            reason: "addChildren does nothing, and a collect can't be read as the polygon's vertices",
+            reason: "addChildren and deleteChildren do nothing, and a collect can't be read as the polygon's vertices",
             fails: [
                 "after the load: $poly.numVertices is",
                 'after the load: unexpected error cells-unsupported-attribute at "<callAction name=\\"add\\"',
@@ -2107,6 +2107,12 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 2 (click): unexpected error cells-unsupported-attribute at "<callAction name=\\"delete\\"',
                 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\\"delete\\"',
                 'after step 2 (click): unexpected error cells-no-default-prop at "<polygon name=\\"poly\\"',
+                "after step 3 (click): $poly.numVertices is",
+                'after step 3 (click): unexpected error cells-unsupported-attribute at "<callAction name=\\"add\\"',
+                'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\\"add\\"',
+                'after step 3 (click): unexpected error cells-unsupported-attribute at "<callAction name=\\"delete\\"',
+                'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\\"delete\\"',
+                'after step 3 (click): unexpected error cells-no-default-prop at "<polygon name=\\"poly\\"',
             ],
         },
         "reference/polygon.mdx#4930435dee": {

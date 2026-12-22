@@ -366,7 +366,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
-            it("a whole shape dragged: a rectangle, a triangle, a regular polygon, a polyline", async () => {
+            it("a whole shape dragged: a rectangle, a triangle, a regular polygon, a polyline, a segment", async () => {
                 const square = [
                     [1, 1],
                     [2, 1],
@@ -442,6 +442,56 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 // A whole shape is dragged to its vertices, every one.
                 expect(await run(rectangle, [1, 1] as any, square)).toMatch(
                     /^after step 1 \(drag\): Error: a whole shape is dragged to its vertices, every one/,
+                );
+                // ... each moved as the first is, as the renderer's drag
+                // does: one to vertices it can't reach fails, though they
+                // are claimed
+                expect(
+                    await run(rectangle, square.slice(0, 3), square),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <rectangle> drawn with 4 vertices is dragged to 4 points, not 3$/,
+                );
+                const tall = [
+                    [1, 1],
+                    [2, 1],
+                    [2, 3],
+                    [1, 3],
+                ];
+                expect(await run(rectangle, tall, tall)).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <rectangle> is dragged rigidly: from \[\[0,0\],\[1,0\],\[1,1\],\[0,1\]\], its vertices can't end at /,
+                );
+                const segment = (to: number[][]) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><lineSegment name="s" endpoints="(0,0) (4,0)"/></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    to,
+                                    expect: {
+                                        renders: { s: { endpoints: to } },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(
+                    await segment([
+                        [1, 1],
+                        [5, 1],
+                    ]),
+                ).eq("");
+                expect(
+                    await segment([
+                        [0, 0],
+                        [0, 4],
+                    ]),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <lineSegment> is dragged rigidly: from \[\[0,0\],\[4,0\]\], its endpoints can't end at \[\[0,0\],\[0,4\]\]$/,
                 );
             });
 
@@ -697,6 +747,9 @@ for (const core of ["js", "cells"] as CoreName[]) {
                     /^after step 1 \(drag\): Error: a <circle> has no part 1 to drag$/,
                 );
                 expect(await run(polygon, 1, [[1, 1]] as any, {})).toMatch(
+                    /^after step 1 \(drag\): Error: one vertex or endpoint is dragged to a point, \[x, y\]$/,
+                );
+                expect(await run(polygon, 1, [] as any, {})).toMatch(
                     /^after step 1 \(drag\): Error: one vertex or endpoint is dragged to a point, \[x, y\]$/,
                 );
             });
