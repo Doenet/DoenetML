@@ -1336,8 +1336,9 @@ fn run_text(
                 // and line breaks one space (VALUES-2.10).
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 let words = text.split_whitespace();
-                let (n, chars) =
-                    words.fold((0usize, 0usize), |(n, c), w| (n + 1, c + w.chars().count()));
+                let (n, chars) = words.fold((0usize, 0usize), |(n, c), w| {
+                    (n + 1, c + text_ops::graphemes(w).len())
+                });
                 (chars + n.saturating_sub(1)) as f64
             };
         }
@@ -1366,7 +1367,11 @@ fn run_text(
                 Some(h) if latex => engine.display_latex(h, &d),
                 Some(h) => engine.display_text(h, &d),
                 None if is_missing(v(1)) || (v(1).is_nan() && is_missing(v(0))) => {
-                    if d.show_blanks { BLANK.to_string() } else { String::new() }
+                    if d.show_blanks {
+                        BLANK.to_string()
+                    } else {
+                        String::new()
+                    }
                 }
                 None if latex => d.number_latex(v(1)),
                 None => d.number_text(v(1)),

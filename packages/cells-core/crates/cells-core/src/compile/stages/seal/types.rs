@@ -216,7 +216,10 @@ impl Seal<'_> {
                 }
             }
             matches!(
-                self.templates[rt.index()].elems.get(x.index()).map(|el| &el.body),
+                self.templates[rt.index()]
+                    .elems
+                    .get(x.index())
+                    .map(|el| &el.body),
                 Some(Body::Choice(_))
             )
         };

@@ -533,12 +533,6 @@ expectedFailures:
 name: a .latex property is read as LaTeX
 doenetML: <math name="mm">y/3</math><math>$mm.latex</math>
 expect: { shows: "\\frac{y}{3} \\frac{y}{3}" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a math that reads a latex property does not read it as LaTeX: the math is ＿"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2097,11 +2091,6 @@ expectedFailures:
     js:
         ref: "#21"
         reason: "numCharacters is 9: the spaces are kept"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#21"
-        reason: "the spaces are kept: it shows the text as written, and numCharacters is 9"
         fails:
             - "after the load: shows"
 ```
