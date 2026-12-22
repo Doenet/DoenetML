@@ -39,7 +39,27 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("label".into(), text.into());
     label_element(r, c, &mut out);
     description_element(r, c, &mut out);
+    // Written `inline`, it flows with the sentence whatever input it holds,
+    // as the current core's answer does (answerChecksTag: an inline answer
+    // holding a block choice input).
+    out.insert("inline".into(), flag(r.doc, c, "inline").into());
     out
+}
+
+/// The label an answer's button shows where correctness is hidden: its
+/// own label, as the core resolves it, else `Submit Response`
+/// (answer.submit-label). The core's `submitLabel` is `Check Work` for one
+/// with no label written and correctness shown by the document; a host
+/// hiding correctness (a display flag) wants the other default.
+fn no_correctness_label(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let label = r.text(c, "submitLabel");
+    let written = r.doc.attr_text(c, "submitLabel").is_some()
+        || r.doc.attr_text(c, "submitLabelNoCorrectness").is_some();
+    if !written && label == "Check Work" {
+        "Submit Response".into()
+    } else {
+        label
+    }
 }
 
 fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -61,11 +81,15 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             "delegateCheckWorkToInput",
             r.bool(c, "delegateCheckWorkToInput").into(),
         ),
-        // Its button's labels and size, as written.
-        // Its button's label (answer.submit-label), whether correctness
-        // is shown or not.
+        // Its button's label (answer.submit-label): one written (or
+        // inherited) is used whether correctness is shown or not; the
+        // default where the host hides correctness, which the core does
+        // not see, is `Submit Response`.
         ("submitLabel", r.text(c, "submitLabel").into()),
-        ("submitLabelNoCorrectness", r.text(c, "submitLabel").into()),
+        (
+            "submitLabelNoCorrectness",
+            no_correctness_label(r, c).into(),
+        ),
         (
             "forceFullCheckWorkButton",
             flag(r.doc, c, "forceFullCheckWorkButton").into(),
@@ -505,6 +529,18 @@ pub(crate) fn record_all(r: &mut Reader<'_>, c: CompIdx) {
     }
 }
 
+/// The last `<label>` whose `forObject` names `c`.
+pub(crate) fn label_for_object(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    let at = crate::components::containers::label::FOR_OBJECT;
+    // The links are few: read them, not every component.
+    doc.components
+        .links
+        .iter()
+        .filter(|&&(k, a, t)| t == c && a == at && is_tag(doc, k, "label"))
+        .map(|&(k, _, _)| k)
+        .last()
+}
+
 fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     if let Some(last) = kept_child(doc, c, "label") {
@@ -516,6 +552,14 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
     if let Some(text) = doc.attr_text(c, "label") {
         return text;
+    }
+    // A `<label forObject>` written elsewhere naming it.
+    if let Some(k) = label_for_object(doc, c) {
+        return if hidden_by_hide(r, k) {
+            String::new()
+        } else {
+            label_value(r, k)
+        };
     }
     if let Some(is_name) = doc.attr_text(c, "labelIsName")
         && !is_name.trim().eq_ignore_ascii_case("false")
@@ -687,6 +731,11 @@ fn input_short_description(doc: &Document, c: CompIdx) -> String {
     }
     if let Some(own) = doc.attr_text(c, "shortDescription") {
         return own;
+    }
+    // A fraction input's box is described by the part it is, "numerator"
+    // or "denominator", as the current core's `_fractionInputComponent`.
+    if is_tag(doc, c, "_fractionInputComponent") {
+        return doc.attr_text(c, "part").unwrap_or_default();
     }
     if doc.components.dast_node[c.index()] == NodeId::NONE
         && let Some(parent) = doc.parent(c)

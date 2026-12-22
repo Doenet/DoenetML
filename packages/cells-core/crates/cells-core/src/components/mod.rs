@@ -12,6 +12,7 @@
 //! and children, is [`decl`]'s.
 
 pub(crate) mod containers;
+pub(crate) mod current_actions;
 mod decl;
 pub(crate) mod define;
 pub(crate) mod derived;
@@ -213,7 +214,7 @@ component_types! {
     Aside => containers::aside::DEFINITION,
     SideBySide => containers::side_by_side::DEFINITION,
     Stack => containers::stack::DEFINITION,
-    Tabular => containers::tabular::DEFINITION,
+    Tabular => containers::tabular::TABULAR,
     Spreadsheet => containers::spreadsheet::DEFINITION,
     Row => containers::row::DEFINITION,
     Cell => containers::cell::DEFINITION,
@@ -864,6 +865,17 @@ impl ComponentType {
             }
             PropSel::At(PropAt::List | PropAt::Item(_) | PropAt::Coord(..))
                 if self.list_entry() == Some(EntryKind::Boolean) =>
+            {
+                Some(Role::BooleanValue)
+            }
+            // A flag echoed where a reference reads it (ADR 0124, 0127).
+            PropSel::Derived { op, .. }
+                if derived::echo_of(op).is_some_and(|e| {
+                    e.boolean()
+                        || self
+                            .prop_type(derived::DERIVED[op as usize].name)
+                            .is_some_and(PropType::is_boolean)
+                }) =>
             {
                 Some(Role::BooleanValue)
             }
@@ -1653,6 +1665,18 @@ impl ComponentType {
         matches!(self.encloses(), Some(Encloses::Notation))
     }
 
+    /// The part of a tabular the type is (`docs/tags/tabular.md`): where a
+    /// table's layout reads it (#4023).
+    pub fn table_part(self) -> Option<TablePart> {
+        match self {
+            ComponentType::Tabular => Some(TablePart::Tabular),
+            ComponentType::Row => Some(TablePart::Row),
+            ComponentType::Cell => Some(TablePart::Cell),
+            ComponentType::Col => Some(TablePart::Column),
+            _ => None,
+        }
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))
@@ -2118,9 +2142,16 @@ mod tests {
         // (#3497) added two more.
         // `holds_input` says a cell's content holds an input it draws
         // (REFERENCES-1.11), which it does not read as math.
+        // `condition_of_tokens` reads a boolean list's entry written as a
+        // condition (`!$p.open`), whose references are planned already.
+        // `list_read_opts` reads how a math list reads its items' text, its
+        // `splitSymbols` and `functionSymbols` (#2986).
+        // A label's text with its elements shown (`children_shown`,
+        // #2984) one more.
         // `ref_list_parts` says a reference names a point's `xs`, which an
-        // `<updateValue>` writes as the point (#2989).
-        const PLAN_CTX_METHODS: usize = 99;
+        // `<updateValue>` writes as the point (#2989). (The branch had one
+        // method more than its count after a merge.)
+        const PLAN_CTX_METHODS: usize = 103;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -1,5 +1,5 @@
-selection sort: an arrangement, its correctness and its answer's credit: cells 172 · essential 22 · constant 36 · instrs 106 · components 15
-partial credit gives its answer partial credit: cells 71 · essential 11 · constant 24 · instrs 33 · components 8
+selection sort: an arrangement, its correctness and its answer's credit: cells 174 · essential 23 · constant 37 · instrs 106 · components 15
+partial credit gives its answer partial credit: cells 73 · essential 12 · constant 25 · instrs 33 · components 8
 an arrangement that is not one is ignored: cells 54 · essential 7 · constant 22 · instrs 23 · components 5
 indents are rounded and held from 0 to maxIndent: cells 43 · essential 5 · constant 21 · instrs 16 · components 4
 maxIndent given, and one that is no integer of at least 1: cells 94 · essential 15 · constant 28 · instrs 48 · components 10

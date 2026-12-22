@@ -10,10 +10,5 @@
         "ref": "#374",
         "reason": "the allowed error is a part of the smaller number, so 99.005 doesn't match 100",
         "fails": ["after step 3 (typeMath): shows"]
-    },
-    "reference/boolean.mdx#e4a65d2128": {
-        "ref": "#3535",
-        "reason": "allowedErrorInNumbers isn't read between two numbers: false",
-        "fails": ["after the load: shows"]
     }
 }

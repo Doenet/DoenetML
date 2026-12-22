@@ -2222,7 +2222,7 @@ answer that makes its own input, it describes that input: `description.written`.
 **Status.** Known violations: #2580 (an input written inside a `<group>` in the answer, or with
 `copy`, doesn't take the label, with no warning), #2754 (a copy's own hidden `<label>` falls
 through to the source's), #4249 (an answer's `<shortDescription>` and `<description>` go to no
-input written in it, with no warning), #4134 (the cells core sends no description).
+input written in it, with no warning), #4134 (on the cells core, a reference to a `<description>` written in an input is refused).
 
 **Cases.**
 
@@ -2317,7 +2317,6 @@ expectedFailures:
         ref: "#4249"
         reason: "no warning; and the input's own short description is sent empty (#2927)"
         fails:
-            - "after the load: renders mi: shortDescription"
             - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
 ```
 
@@ -2378,9 +2377,8 @@ expectedFailures:
             - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
     cells:
         ref: "#4249"
-        reason: "no warning; and no description is sent (#4134)"
+        reason: "no warning"
         fails:
-            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
             - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
 ```
 
@@ -3193,7 +3191,7 @@ expectedFailures:
         ref: "#3949"
         reason: "the info at an index from an input, decided at compile and kept"
         fails:
-            - "unexpected info doenet-i0054 at \"$r[$i].q.x"
+            - 'unexpected info doenet-i0054 at "$r[$i].q.x'
 ```
 
 ```yaml case

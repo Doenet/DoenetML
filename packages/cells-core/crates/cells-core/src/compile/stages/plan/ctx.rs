@@ -5,6 +5,9 @@ use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
 
+mod table;
+pub(crate) use table::ColumnSetting;
+
 /// What a planner is given: the element's record (its own attributes and
 /// children merged over its `extend` referent's), the planning of what the
 /// record holds, the port makers' facts, and `warn`; never the DAST, a
@@ -122,6 +125,48 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `wiring`. None when an element child has no value to join (no
     /// default prop, an `<m>`).
     pub(crate) fn children_joined(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        self.children_joined_as(wiring, false)
+    }
+
+    /// [`children_joined`](Self::children_joined), an element child as it
+    /// shows in a label's text (INHERITANCE-1.9): `<em>` its children's
+    /// text, an `<m>` of written text that LaTeX in `\(` and `\)`.
+    pub(crate) fn children_shown(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        self.children_joined_as(wiring, true)
+    }
+
+    /// Element `k` as it shows in a label's text: an `<m>` written as text
+    /// alone its LaTeX in `\(` and `\)`, else as
+    /// [`elem_shown`](Self::elem_shown) shows it, a value as a `<text>` of
+    /// it.
+    fn label_shown(&mut self, k: ElemId, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        let d = self.p.rd.dast;
+        let row = self.p.rd.own_row(self.t, k);
+        if row.node != NodeId::NONE && d.str(row.node) == "m" {
+            let mut latex = String::new();
+            for ch in &row.children {
+                match *ch {
+                    Child::Text(s) => latex.push_str(d.strings.get(s)),
+                    _ => return Ok(None),
+                }
+            }
+            let id = self
+                .p
+                .ar
+                .intern_literal(d, &format!("\\({}\\)", latex.trim()));
+            return Ok(Some(Source::Leaf(Leaf::GivenText(Some(id)))));
+        }
+        let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| {
+            crate::components::values::text::text_of(ctx, w, p)
+        };
+        self.elem_shown(k, wiring, &show)
+    }
+
+    fn children_joined_as(
+        &mut self,
+        wiring: &mut ElemWiring,
+        shown: bool,
+    ) -> Result<Option<Source>> {
         let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
         let scope = self.p.rd.child_scope(t, e);
@@ -138,6 +183,10 @@ impl<'a> PlanCtx<'_, 'a> {
                     let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
                     self.joined_ref(wiring, p)
                 }
+                Child::Elem(k) if shown => match self.label_shown(k, wiring)? {
+                    Some(source) => source,
+                    None => return Ok(None),
+                },
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
                     if ty.def().default_prop.is_none() {
@@ -649,8 +698,15 @@ impl<'a> PlanCtx<'_, 'a> {
             Child::Elem(k) => Some(*k),
             _ => None,
         });
+        // White space around the one element is no content (a cell's
+        // `<mathInput/>` on a line of its own).
+        let d = self.p.rd.dast;
+        let content = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()))
+            .count();
         if let (Some(k), None) = (elems.next(), elems.next())
-            && children.len() == 1
+            && content == 1
         {
             let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
             ty.def().default_prop?;
@@ -776,9 +832,27 @@ impl<'a> PlanCtx<'_, 'a> {
     /// A condition over the element's content (comparisons and
     /// connectives, `=` compared under the element's compare attributes),
     /// in a hidden port of `wiring` holding 1 while it holds.
+    /// A condition written as math text with references already planned
+    /// (`!$p.open`, a boolean list's entry): its tokens, a
+    /// [`Token::Cell`] per reference, as hidden ports of `wiring`.
+    pub(crate) fn condition_of_tokens(
+        &mut self,
+        toks: &[Token],
+        wiring: &mut ElemWiring,
+    ) -> Result<Port> {
+        let kinds = self.p.ref_kinds(self.t, toks);
+        self.p.plan_condition_tokens(
+            wiring,
+            toks,
+            MathSrc(&[]),
+            super::condition::Compare::default(),
+            kinds,
+        )
+    }
+
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         let scope = self.scope_for(nodes);
-        let compare = self.p.compare_attrs(&[self.node()])?;
+        let compare = self.p.compare_attrs(&self.extend_chain_nodes())?;
         // An operator written with nothing on one side (`2+ = 3`) is likely
         // a typo: a warning at the element (#3509, DIAGNOSTICS-2.2).
         if let Some(text) = self.dangling_text(nodes) {
@@ -789,6 +863,28 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         self.p
             .plan_condition_content(self.t, scope, nodes, compare, wiring)
+    }
+
+    /// The element's node, then, along its chain of extends, each
+    /// referent's, nearest first: a setting one link doesn't write is the
+    /// next one's (REFERENCES-1.9, #3535).
+    fn extend_chain_nodes(&self) -> Vec<NodeId> {
+        let rd = &self.p.rd;
+        let mut nodes = vec![self.node()];
+        let (mut t, mut row) = (self.t, self.elem());
+        while nodes.len() < 32
+            && row.copy == crate::dast::CopyKind::Extend
+            && let Some(p) = row.extend
+            && let Some((rt, re)) = rd.static_target(&self.p.ar, t, p)
+        {
+            row = rd.referent_row(rt, re);
+            t = rt;
+            if row.node != NodeId::NONE && !nodes.contains(&row.node) {
+                nodes.push(row.node);
+            }
+        }
+        nodes.retain(|&n| n != NodeId::NONE);
+        nodes
     }
 
     /// The text of content `nodes`, when it has an operator written with
@@ -876,12 +972,21 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.item_refs(self.t, p)
     }
 
+    /// How this list reads the text of its items: its literal
+    /// `splitSymbols` and `functionSymbols` (#2986), read.
+    pub(crate) fn list_read_opts(&self) -> Option<crate::sym::ParseOpts> {
+        self.p.rd.list_read_opts(self.node())
+    }
+
     /// An entry of a list read as math: a piece of text as written
     /// (`1+1`, `pi`, `x`), none when it is no math; a reference alone, its
     /// one cell or the expression that cell stands for.
     pub(crate) fn entry_math(&mut self, entry: &ListEntry) -> Option<ExprId> {
         match entry {
-            ListEntry::Text(_, text) => self.p.text_math(text),
+            ListEntry::Text(_, text) => {
+                let opts = self.list_read_opts();
+                self.p.text_math(text, opts)
+            }
             ListEntry::Math(id) => Some(*id),
             ListEntry::Ref(p) => {
                 let id = self.p.ar.arena.push(Expr::Cell(*p));
@@ -1646,6 +1751,18 @@ impl PlanCtx<'_, '_> {
         ports: (Port, Port),
     ) -> Correctness {
         self.p.correctness(self.t, self.e, own, false, ports)
+    }
+
+    /// Whether the element, which writes no `showCorrectness` of its own,
+    /// shows correctness: not where the host hides it, else as the
+    /// nearest container that may hold check work says, else true
+    /// (answer.show-correctness).
+    pub(crate) fn shows_correctness(&mut self) -> Source {
+        if !self.p.host.show_correctness {
+            return Source::constant(0.0);
+        }
+        self.check_work_ancestor("showCorrectness")
+            .unwrap_or(Source::constant(1.0))
     }
 
     /// What the element's check-work button says

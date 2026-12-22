@@ -35,6 +35,18 @@ With the default attributes the region is the right half-plane $x \ge 0$.
 <p>P is at $P.coords.</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: point] P is at (2,1)."
+steps:
+    - do: drag
+      name: P
+      to: [-3, 2]
+      expect:
+          shows: "[graph: point] P is at (0,2)."
+```
+
+
 The point can be moved freely in the right half-plane and is held against the $y$-axis when dragged to
 the left. The defaults — `horizontal="true"`, `boundaryValue="0"`, `greaterThan="true"` — describe the
 half-plane $x \ge 0$.
@@ -55,6 +67,20 @@ half-plane $x \ge 0$.
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        P: { coords: [1, 2] }
+steps:
+    - do: drag
+      name: P
+      to: [1, -3]
+      expect:
+          renders:
+              P: { coords: [1, 0] }
+```
+
+
 When `horizontal` is `false`, the half-plane extends vertically instead of horizontally. Combined
 with the default `boundaryValue="0"` and `greaterThan="true"`, this is the upper half-plane $y \ge 0$.
 
@@ -74,6 +100,20 @@ with the default `boundaryValue="0"` and `greaterThan="true"`, this is the upper
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        P: { coords: [4, 0] }
+steps:
+    - do: drag
+      name: P
+      to: [0, 1]
+      expect:
+          renders:
+              P: { coords: [2, 1] }
+```
+
+
 `boundaryValue` shifts the bounding line. With `horizontal="true"` (the default), it sets the vertical
 boundary $x = 2$.
 
@@ -84,7 +124,7 @@ boundary $x = 2$.
 
 ```doenet-editor-horiz
 <graph size="small" xMin="-6" xMax="6" yMin="-6" yMax="6">
-  <shortDescription>A point constrained to the upper half-plane y less than or equal to 0</shortDescription>
+  <shortDescription>A point constrained to the lower half-plane y less than or equal to 0</shortDescription>
   <point name="P" styleNumber="2" coords="(1, -2)">
     <constrainTo>
       <regionHalfPlane horizontal="false" greaterThan="false" />
@@ -92,6 +132,20 @@ boundary $x = 2$.
   </point>
 </graph>
 ```
+
+```yaml expect
+expect:
+    renders:
+        P: { coords: [1, -2] }
+steps:
+    - do: drag
+      name: P
+      to: [0, 3]
+      expect:
+          renders:
+              P: { coords: [0, 0] }
+```
+
 
 Setting `greaterThan` to `false` selects the opposite side of the boundary. The combination of
 `horizontal="false"` and `greaterThan="false"` here gives the lower half-plane $y \le 0$.

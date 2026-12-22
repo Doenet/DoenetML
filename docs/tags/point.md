@@ -785,6 +785,40 @@ steps:
 ```
 
 ```yaml case
+name: constrained to the interior of a circle, and following the circle when it moves
+doenetML: |
+    <graph>
+      <circle name="c" center="(0,0)" radius="2" filled/>
+      <point name="P" xs="4 0"><constrainToInterior>$c</constrainToInterior></point>
+      <point name="Q" xs="0 5"><constrainTo>$c</constrainTo></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [2, 0] }
+        Q: { coords: [0, 2] }
+steps:
+    - do: drag
+      name: P
+      to: [1, 1]
+      expect:
+          renders:
+              P: { coords: [1, 1] }
+    - do: drag
+      name: P
+      to: [0, -5]
+      expect:
+          renders:
+              P: { coords: [0, -2] }
+    - do: drag
+      name: c
+      to: [0, 4]
+      expect:
+          renders:
+              P: { coords: [0, 2] }
+              Q: { coords: [0, 6] }
+```
+
+```yaml case
 name: constrained to the interior of a polygon
 doenetML: |
     <graph>
@@ -1063,14 +1097,6 @@ steps:
       expect:
           renders:
               P: { coords: [-4, 3] }
-expectedFailures:
-    cells:
-        ref: "#3380"
-        reason: "a <repeat> in <constrainTo> is refused, so the point is an error"
-        fails:
-            - "after the load: renders P: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" xs=\"3 2\">'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -1530,7 +1556,7 @@ expectedFailures:
         reason: "the constraint is left out of the list, with a warning: the points aren't constrained"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0107 at "<list type=\"point\" name=\"pl\"><constrainToGrid/>(1.2,2.1) (3.4,4.4)</list>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<list type=\"point\" name=\"pl\"><constrainToGrid/>(1.2,2.1)'
 ```
 
 ```yaml case
@@ -1666,7 +1692,7 @@ expectedFailures:
         reason: "constrainToAngles isn't supported, and its point has no coordinates"
         fails:
             - 'after the load: no warning at "<constrainToAngles>0 / pi</constrainToAngles>"'
-            - 'after the load: unexpected warning doenet-w0222 at "<point name=\"P\">(-3,4)<constrainToAngles>0 / pi</'
+            - 'after the load: unexpected warning doenet-w0222 at "<point name=\"P\">(-3,4)<constrainToAngles>0 / pi</constrainToAngles></point>"'
 ```
 
 ```yaml case
@@ -2106,14 +2132,6 @@ steps:
       expect:
           renders:
               P: { coords: [-9.05, -2.05] }
-expectedFailures:
-    cells:
-        ref: "#3380"
-        reason: "a <repeat> in <attractTo> is refused, so the point is an error"
-        fails:
-            - "after the load: renders P: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" xs=\"3 2\">'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case

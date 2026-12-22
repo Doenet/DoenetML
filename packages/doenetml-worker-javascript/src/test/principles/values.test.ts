@@ -69,6 +69,33 @@ describe("A reference check's value", () => {
         ).eq(true);
     });
 
+    it("a coordinate a rounding error off 0, within a number's tolerance", () => {
+        // A circle through a fixed point, dragged and refused, leaves the
+        // JavaScript core's other point at (-1, 1.2e-16); a point turned
+        // about a center with a radius of 100 is off 0 by about 6e-15,
+        // which math-expressions' `equals` alone has unequal to 0.
+        for (const off of [1.2246467991473532e-16, 6e-15, 1e-12]) {
+            expect(
+                valueMatches("(-1,0)", [made("point", ["vector", -1, off])]),
+            ).eq(true);
+            expect(valueMatches("(-1,0)", [made("point", [-1, off])])).eq(true);
+            expect(valueMatches("0", [made("math", off)])).eq(true);
+        }
+        expect(valueMatches("(100,0)", [made("point", [100 + 5e-11, 0])])).eq(
+            true,
+        );
+        // Beyond the tolerance, unequal, as a number is.
+        expect(valueMatches("(-1,0)", [made("point", [-1, 1e-9])])).eq(false);
+        expect(valueMatches("0", [made("math", 1e-9)])).eq(false);
+        expect(valueMatches(0, [made("math", 1e-9)])).eq(false);
+        expect(valueMatches("(100,0)", [made("point", [100 + 1e-9, 0])])).eq(
+            false,
+        );
+        // A symbol or a unit isn't a number: compared as math.
+        expect(valueMatches("(x,0)", [made("point", ["x", 6e-15])])).eq(true);
+        expect(valueMatches("0.1", [made("math", "10 %")])).eq(false);
+    });
+
     it("a math with a unit, from a tree or text, only as the same units", () => {
         // The JavaScript core gives a tree, the cells core text.
         expect(valueMatches("$10", [made("math", ["unit", "$", 10])])).eq(true);

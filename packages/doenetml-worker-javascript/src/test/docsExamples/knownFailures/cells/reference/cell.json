@@ -1,6 +1,0 @@
-{
-    "reference/cell.mdx#bd0fbda5f0": {
-        "ref": "#4023",
-        "reason": "cells-unknown-prop: component 'c1' has no prop 'colSpan': presentation read as a prop waits on the attribute echo"
-    }
-}

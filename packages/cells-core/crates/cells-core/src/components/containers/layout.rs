@@ -58,6 +58,7 @@ mod sbs_group {
 
 /// The definition of `<column>`, a table's.
 mod col {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -71,7 +72,26 @@ mod col {
         flags: [container],
         renders: Never,
         presentation { colNum, width, halign, topBorder, endBorder }
-        planner: Props,
+        planner: Plan(plan),
+    }
+
+    /// Nothing of its own: a `colNum` that names no column (below 1, or no
+    /// number or letters) is an error at it, and the column lands one past
+    /// the one before it (`tabular.column-placement`, DIAGNOSTICS-2.8).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        use crate::components::containers::table_layout::{ColNum, col_num};
+        let written = ctx.written_attr_text("colNum");
+        if col_num(written.as_deref()) == ColNum::Bad {
+            let text = written.unwrap_or_default();
+            ctx.error_not_boxing(&crate::error::Error::AttributeIgnored {
+                attr: "colNum".into(),
+                message: format!(
+                    "colNum=\"{}\" names no column: write a whole number from 1, or letters (A is column 1); this column is placed one past the column before it",
+                    text.trim()
+                ),
+            });
+        }
+        Ok(ElemWiring::of(ctx.component_type()))
     }
 }
 

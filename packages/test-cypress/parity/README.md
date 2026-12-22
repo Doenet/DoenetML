@@ -60,6 +60,15 @@ walks the element's React fiber up to the nearest renderer
 holds them. `(page)` is chrome outside any component; it and `document` are reported
 as page-level.
 
+**Errors masked.** The report leads with the documents that are the same with errors
+masked: no visible difference, or no markup or style difference left once the
+prototype's error boxes are set aside (the box it draws where the cells core refuses
+an attribute or a reference, its "Error" and "Found on line" lines, the banner, and
+`_error`). Every attribute is to be supported before students see the viewer, so this
+is the number that tracks the renderers; the unmasked count follows it. Renderers are
+ranked on the same masked differences, and a document's pixels count toward a renderer
+only when it holds no error box (`maskedSame` in `report.mjs`).
+
 ## Corpus
 
 `corpus.mjs` gathers, deduplicated by DoenetML:
@@ -131,3 +140,30 @@ rarely reaches: the inline `<choiceInput>` dropdown. The result is
 `out-crash/crash.json` (`--out`), apart from `run.mjs`'s `out/`. The exit code is 1 when anything is flagged.
 `--sources`, `--sample`, `--seed`, `--only`, `--jobs`, `--url` and `--dist`
 are as above.
+
+### Round trip
+
+`--roundtrip` checks that saved state reloads to the same document state,
+for every document of the sources (not only interactive ones: a random
+choice must come back too). After the `--interact` actions, it does what
+a host does. It keeps the last `state` the page reports
+(`SPLICE.reportScoreAndState`, sent because no `reportScoreAndStateCallback`
+is given), asks for any state held back (`SPLICE.flushState`), and loads the
+document in a fresh page with that state as `initialState`. The Cypress page
+passes a message's `initialState` to the viewer. A document is flagged
+(`roundtrip`) when the reloaded one differs from the one before. The
+comparison covers what is drawn (`extract.js`'s elements and their own
+text) and each control's value: a field's text, a box's checked state, a
+MathQuill field's content. It is also flagged when the page reports no
+state (`nostate`) or the worker says it did not restore it (`notrestored`).
+The page before is compared after a blur, once its state is taken: a reload
+enters an edit not entered (SAVING-2.4), and nothing on it has focus. A board's labels are compared as a set: after a pan one comes last, or twice,
+where a fresh board draws each once, in order. `--fixtures` adds a typed math answer and a typed text answer.
+
+```bash
+npm run parity:crash -w @doenet/test-cypress -- --roundtrip --sources docs --fixtures
+# also type into each field last and leave it, with no Enter or blur
+npm run parity:crash -w @doenet/test-cypress -- --unentered --sources docs
+# keep the state in IndexedDB (`allowLocalState`) rather than through the host
+npm run parity:crash -w @doenet/test-cypress -- --roundtrip --local --only answer
+```

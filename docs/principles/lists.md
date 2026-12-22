@@ -68,8 +68,7 @@ means its content.
 **Related.** LISTS-2.1, LISTS-2.9, LISTS-1.7, PLACEMENT-1.1, VALUES-2.7.
 
 **Status.** Known violations: #2845 (`displayWithCommas` is not a name yet: it is an error, and
-`asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list), #4126
-(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets).
+`asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list).
 
 **Cases.**
 
@@ -1478,12 +1477,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2986"
-        reason: "splitSymbols and functionSymbols are unsupported on a list: errors at the list, and the maths are read without them"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"ml\"'
 ```
 
 ```yaml case
@@ -3103,7 +3096,7 @@ doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="math"
 expect: { shows: "0 = -x + y, 2" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4166"
         reason: "a bare reference to a `<line>`, in a `<math>` too: cells-no-default-prop"
         fails:
             - "after the load: shows"
@@ -3578,7 +3571,10 @@ the item. The item shows `＿`, and the error box follows the list (DIAGNOSTICS-
 - a `<group>` of several components as an item of a list whose `type` converts its entries (a
   value type, `point`, `vector` or `interval`: LISTS-2.8). Read as one entry or as several, its
   meaning would change once a group is kept whole. In a list with no `type`, or with
-  `type="content"`, a group of several stays one content item.
+  `type="content"`, a group of several stays one content item. A `<conditionalContent>` whose
+  case shows several components, as an item of a list whose `type` converts its entries, is an
+  error too: it is one item (LISTS-2.5), and the way to write it is a `<conditionalContent>`
+  around whole lists.
 
 The message says lists of lists aren't supported yet, and to write the list, or the values,
 without the `<group>`.
@@ -3601,16 +3597,17 @@ as one item would decide a question not decided yet. As errors, nothing relies o
 
 **Related.** LISTS-2.3, LISTS-2.4, LISTS-2.5, LISTS-2.8, LISTS-1.8, DIAGNOSTICS-2.5.
 
-**Status.** Known violations: #2847 (these forms are joined, with no error, in a `<list>`, a
-`<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as separate entries,
-also through a list that holds it), #3163 (the cells core: a group holding a collection, a group of
-several in a list with a value type, a list holding a group of several in a list with a value
-type, and a reference to a group, a repeat or a selection of several in a list, are an error for
-another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the reference, not at each item; a
-group of text that would split is joined, and a repeat of repeats written in a list is one item,
-with no error; an index into, a repeat over, or a shuffle of a list holding a group of several is
-an error), #3309 (the cells core: the items after a group that expands to several values are
-dropped, with no diagnostic). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one
+**Status.** Known violations: #4305 (the JavaScript core spreads a `<conditionalContent>` with a
+case of several into entries of a typed list), #2847 (these forms are joined, with no error, in a
+`<list>`, a `<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as
+separate entries, also through a list that holds it), #3163 (the cells core: a group holding a
+collection, a group of several in a list with a value type, a list holding a group of several in a
+list with a value type, and a reference to a group, a repeat or a selection of several in a list,
+are an error for another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the reference, not
+at each item; a group of text that would split is joined, and a repeat of repeats written in a list
+is one item, with no error; an index into, a repeat over, or a shuffle of a list holding a group of
+several is an error), #3309 (the cells core: the items after a group that expands to several values
+are dropped, with no diagnostic). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one
 item).
 
 **Cases.**
@@ -4408,7 +4405,11 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 
 **Related.** LISTS-2.7, LISTS-1.4, INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2.
 
-**Status.** Holds.
+**Status.** Known violations: #3831 (the JavaScript core: a collect's display settings override an
+entry's own), #3851 (the cells core: a collect's own settings don't fill in its entries'), #4283
+(both cores: an extend's display settings override an entry's own), #4277 (the cells core: a list of
+maths doesn't give its display settings to its entries), #4278 (the cells core: a hidden list shows
+through a reference in another list, and an extend of a list shows its hidden entry).
 
 **Cases.**
 
