@@ -24,7 +24,6 @@
         "ref": "#4102",
         "reason": "a line's equation has no value, and the updateValue warns that it can never take a change",
         "fails": [
-            "after the load: $line1.equation is",
             "after the load: unexpected warning doenet-w0223",
             "after step 1 (click): $line1.equation is",
             "after step 1 (click): unexpected warning doenet-w0223"
