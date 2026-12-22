@@ -51,6 +51,7 @@ import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
+import { splitTextStyle, textStyleProblems } from "./textStyles";
 
 type Level = "error" | "warning" | "info";
 
@@ -531,11 +532,18 @@ function rendersProblems(renders: unknown, where: string): string[] {
         return [`${where}: renders is not a mapping from names to fields`];
     }
     const problems: string[] = [];
-    for (const [name, fields] of Object.entries(renders)) {
-        if (!isMapping(fields)) {
+    for (const [name, checked] of Object.entries(renders)) {
+        if (!isMapping(checked)) {
             problems.push(`${where}: renders ${name} is not a mapping`);
             continue;
         }
+        // A text's colors (`./textStyles.ts`), apart from the rest.
+        const { textStyle, rest: fields } = splitTextStyle(checked);
+        problems.push(
+            ...textStyleProblems(textStyle ?? {}).map(
+                (p) => `${where}: renders ${name}: ${p}`,
+            ),
+        );
         // A spreadsheet's fields (`./spreadsheets.ts`).
         if (isSpreadsheetCheck(fields)) {
             problems.push(

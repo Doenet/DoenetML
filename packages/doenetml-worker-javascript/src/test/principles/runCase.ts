@@ -60,6 +60,7 @@ import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
 import { SECTIONING } from "./divisions";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
+import { splitTextStyle, textStyleFailures } from "./textStyles";
 import type {
     Case,
     DragPart,
@@ -696,7 +697,7 @@ async function check(
     // submission's correctness (`./correctness.ts`).
     if (expectation.renders !== undefined) {
         const flatDast = await core.getFlatDast();
-        for (const [name, want] of Object.entries(expectation.renders)) {
+        for (const [name, checked] of Object.entries(expectation.renders)) {
             const path = name.startsWith("$") ? name.slice(1) : name;
             const resolved = await core.resolvePath(path);
             if (resolved.status !== "resolved") {
@@ -706,6 +707,14 @@ async function check(
                 continue;
             }
             const idx = resolved.component.componentIdx;
+            // A text's colors (`./textStyles.ts`), apart from the rest.
+            const { textStyle, rest: want } = splitTextStyle(checked);
+            if (textStyle) {
+                for (const f of textStyleFailures(flatDast, idx, textStyle)) {
+                    failures.push(`${when}: renders ${name}: ${f}`);
+                }
+                if (Object.keys(want).length === 0) continue;
+            }
             // A check of a spreadsheet (`kind: spreadsheet`): what it
             // draws (`./spreadsheets.ts`).
             if (isSpreadsheetCheck(want)) {
