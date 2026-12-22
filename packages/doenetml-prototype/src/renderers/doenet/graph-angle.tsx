@@ -40,6 +40,7 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalFirstPoint, numericalVertex, radians }) =>
             isPoints([numericalFirstPoint, numericalVertex]) &&
             typeof radians === "number",

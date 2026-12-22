@@ -1020,7 +1020,6 @@ footnote.styleNumber               #2866
 footnote.text                      #2866
 fractionInput@format               #2866
 fractionInput@functionSymbols      #2866
-fractionInput@minComponentWidth    #2866
 fractionInput@parseScientificNotation #2866
 fractionInput@splitSymbols         #2866
 fractionInput.avoidScientificNotation #2866

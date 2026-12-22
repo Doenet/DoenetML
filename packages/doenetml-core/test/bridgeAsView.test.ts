@@ -1065,10 +1065,10 @@ describe("renderer actions", () => {
 
     it("shows a case's children when it becomes active", async () => {
         const bridge = await load(`<booleanInput name="b"/>
-<conditionalContent><case condition="$b"><text>shown</text></case></conditionalContent>`);
+<conditionalContent name="cc"><case condition="$b"><text>shown</text></case></conditionalContent>`);
         const root = bridge.flatDast();
-        // The conditional content is a span of its own (#4042), which
-        // takes the case's children.
+        // The named conditional content is a span of its own (#4042),
+        // which takes the case's children.
         const [content] = byName(root, "span");
         const [input] = byName(root, "booleanInput");
         const { payload } = bridge.dispatch({
@@ -1091,9 +1091,10 @@ describe("renderer actions", () => {
 describe("rebuilds", () => {
     it("keeps element ids and sends the new iterations as new elements", async () => {
         const bridge = await load(`<numberInput name="n" value="2"/>
-<repeatForSequence length="$n" valueName="v"><number>$v</number></repeatForSequence>`);
+<repeatForSequence name="rp" length="$n" valueName="v"><number>$v</number></repeatForSequence>`);
         const root = bridge.flatDast();
-        // The repeat is a span of its own (#4042), holding the iterations.
+        // The named repeat is a span of its own (#4042), holding the
+        // iterations.
         const [doc] = byName(root, "span");
         const before = byName(root, "number").map((e) => e.data.id);
         expect(before).toHaveLength(2);

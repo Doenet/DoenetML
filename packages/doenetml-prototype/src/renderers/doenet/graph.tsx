@@ -1,7 +1,8 @@
 import { useElementId } from "../utils";
 import React from "react";
 import { useDescription } from "./_description";
-import { useMathJaxOutOfTabOrder } from "./_mathjax-tab-order";
+import { GraphErrorsContext } from "./_graph-errors";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
 import { createPortal } from "react-dom";
 import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
 import {
@@ -17,9 +18,7 @@ import { JSXGraph } from "jsxgraph";
 import { BasicComponent } from "../types";
 import "./graph.css";
 import { Element } from "../element";
-import { Action, GraphPropsInText } from "@doenet/doenetml-worker";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { GraphPropsInText } from "@doenet/doenetml-worker";
 import { arrayEq } from "../../utils/array";
 import {
     GraphWithControls,
@@ -27,6 +26,7 @@ import {
     hasGraphControls,
     useAvailableWidth,
 } from "./graph-controls/layout";
+import { useCoreAction } from "./_core-action";
 
 (window as any).JSG = JSG;
 
@@ -183,7 +183,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // when it starts.
     const [overBoard, setOverBoard] = React.useState<HTMLElement | null>(null);
 
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("graph", node.data.id);
     const fixAxes = Boolean(node.data.props.fixAxes);
 
     React.useLayoutEffect(() => {
@@ -235,13 +235,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
             ) {
                 previousBoundingBox.current = newBoundingBox;
 
-                const action: Action = {
-                    component: "graph",
-                    actionName: "changeBoundingBox",
-                    componentIdx: node.data.id,
-                    args: { xMin, xMax, yMin, yMax },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("changeBoundingBox", { xMin, xMax, yMin, yMax });
             }
         });
 
@@ -376,6 +370,20 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     const controlsBox = (
         <div className="graph-controls" ref={setControls}></div>
     );
+    // The errors written in it, drawn after it (`GraphErrorsContext`), in
+    // a box made only while it has some.
+    const [errorsBox, setErrorsBox] = React.useState<HTMLDivElement | null>(
+        null,
+    );
+    const [errorCount, setErrorCount] = React.useState(0);
+    const registerError = React.useCallback(() => {
+        setErrorCount((n) => n + 1);
+        return () => setErrorCount((n) => n - 1);
+    }, []);
+    const errors = React.useMemo(
+        () => ({ box: errorsBox, register: registerError }),
+        [errorsBox, registerError],
+    );
 
     // As `DoenetViewer`'s `GraphFrame` and `JSXGraphRenderer` draw it: the
     // placement, `<id>-container`; the description, `<id>-description`;
@@ -395,13 +403,15 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                 dir="ltr"
             ></div>
             {overBoard ? createPortal(controlsBox, overBoard) : controlsBox}
-            <GraphContext.Provider value={board}>
-                <GraphControlsContext.Provider value={controls}>
-                    {elementChildrenIds.map((id) => (
-                        <Element key={id} id={id} constraint="graph" />
-                    ))}
-                </GraphControlsContext.Provider>
-            </GraphContext.Provider>
+            <GraphErrorsContext.Provider value={errors}>
+                <GraphContext.Provider value={board}>
+                    <GraphControlsContext.Provider value={controls}>
+                        {elementChildrenIds.map((id) => (
+                            <Element key={id} id={id} constraint="graph" />
+                        ))}
+                    </GraphControlsContext.Provider>
+                </GraphContext.Provider>
+            </GraphErrorsContext.Provider>
         </>
     );
     // A graph with a controls panel is a group, as `DoenetViewer`'s is.
@@ -425,43 +435,51 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
           : props.shortDescription || undefined;
 
     return (
-        <div
-            style={graphPlacementStyle(props)}
-            id={htmlId ? `${htmlId}-container` : undefined}
-            ref={containerRef}
-        >
+        <>
             <div
-                style={
-                    inline
-                        ? {
-                              display: "inline-flex",
-                              alignItems: "start",
-                              width: "100%",
-                          }
-                        : { maxWidth: "100%" }
-                }
+                style={graphPlacementStyle(props)}
+                id={htmlId ? `${htmlId}-container` : undefined}
+                ref={containerRef}
             >
                 <div
-                    id={htmlId ? `${htmlId}-description` : undefined}
-                    // Named for a screen reader only when a core sends what
-                    // it shows; an image with no name is an axe violation.
-                    role={role}
-                    aria-label={ariaLabel}
-                    // Written out, as DoenetViewer's is (until `decorative`).
-                    aria-hidden={props.decorative === true}
-                    style={{ maxWidth: "100%" }}
-                    aria-details={descriptionId}
+                    style={
+                        inline
+                            ? {
+                                  display: "inline-flex",
+                                  alignItems: "start",
+                                  width: "100%",
+                              }
+                            : { maxWidth: "100%" }
+                    }
                 >
-                    <GraphWithControls
-                        htmlId={boardId}
-                        props={props}
-                        availableWidth={availableWidth}
+                    <div
+                        id={htmlId ? `${htmlId}-description` : undefined}
+                        // Named for a screen reader only when a core sends what
+                        // it shows; an image with no name is an axe violation.
+                        role={role}
+                        aria-label={ariaLabel}
+                        // Written out, as DoenetViewer's is (until `decorative`).
+                        aria-hidden={props.decorative === true}
+                        style={{ maxWidth: "100%" }}
+                        aria-details={descriptionId}
                     >
-                        {content}
-                    </GraphWithControls>
+                        <GraphWithControls
+                            htmlId={boardId}
+                            props={props}
+                            availableWidth={availableWidth}
+                        >
+                            {content}
+                        </GraphWithControls>
+                    </div>
+                    {description}
                 </div>
-                {description}
             </div>
-        </div>
+            {errorCount > 0 ? (
+                <div
+                    id={htmlId ? `${htmlId}-errors` : undefined}
+                    ref={setErrorsBox}
+                />
+            ) : null}
+        </>
     );
 };
