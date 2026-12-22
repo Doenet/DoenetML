@@ -573,6 +573,20 @@ impl Document {
         }
     }
 
+    /// The expression math cell `cell` holds as a saved state keeps it
+    /// ([`crate::sym::Engine::saved_form`]): its text, or its tree where
+    /// text can't say it; `scratch` reads the text back.
+    pub(crate) fn saved_math(
+        &self,
+        cell: CellIdx,
+        scratch: &mut crate::sym::Engine,
+    ) -> serde_json::Value {
+        match self.math_at(cell) {
+            MathAt::Expr(h) => self.math.engine.saved_form(h, scratch),
+            _ => serde_json::Value::String(self.math_text(cell)),
+        }
+    }
+
     /// The expression a math cell holds, as text; empty when blank, `＿` when
     /// missing.
     pub fn math_text(&self, cell: CellIdx) -> String {
