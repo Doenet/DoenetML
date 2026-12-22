@@ -1537,6 +1537,7 @@ describe("step 3 components", () => {
             label: "Check it",
             labelHasLatex: false,
             disabled: false,
+            selectedStyle: expect.any(Object),
         });
         send("mathInput", "updateValue", { text: "x" });
         const payload = send("callAction", "callAction", {});
@@ -1595,6 +1596,7 @@ describe("step 3 components", () => {
             label: "Add",
             labelHasLatex: false,
             disabled: false,
+            selectedStyle: expect.any(Object),
         });
         let payload = send("updateValue", "updateValue", {});
         expect(changed(payload, "number")).toEqual({ text: "1" });
@@ -2014,6 +2016,8 @@ describe("sectioning and document-structure blocks", () => {
             figureName: "Figure 1",
             figureNamePrefix: "Figure 1: ",
             suppressFigureNameInCaption: false,
+            listItemInlineAlignment: "none",
+            renderInlineForListItem: false,
         });
         expect(childIds("figure")).not.toContain(caption);
         expect(props("figure", 1)).toMatchObject({
@@ -2168,9 +2172,26 @@ describe("the layout containers and the formatted values", () => {
         expect(all("sbsGroup")).toEqual([]);
         expect(all("stack")).toHaveLength(1);
         const top = ["top", "top"];
+        // Neither leads a list item.
+        const block = {
+            listItemInlineAlignment: "none",
+            renderInlineForListItem: false,
+        };
         expect(props("sideBySide")).toEqual([
-            { widths: [30, 70], margins: [0, 0], gapWidth: 0, valigns: top },
-            { widths: [50, 50], margins: [0, 0], gapWidth: 0, valigns: top },
+            {
+                widths: [30, 70],
+                margins: [0, 0],
+                gapWidth: 0,
+                valigns: top,
+                ...block,
+            },
+            {
+                widths: [50, 50],
+                margins: [0, 0],
+                gapWidth: 0,
+                valigns: top,
+                ...block,
+            },
         ]);
     });
 
@@ -2210,6 +2231,8 @@ describe("the layout containers and the formatted values", () => {
                 height: null,
                 topBorder: "minor",
                 numColumns: 3,
+                listItemInlineAlignment: "none",
+                renderInlineForListItem: false,
                 columnSpecs: [
                     {
                         width: { size: 25, isAbsolute: false },
