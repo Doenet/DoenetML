@@ -540,15 +540,6 @@ steps:
       name: mi
       value: "2"
       expect: { shows: "[2] [2] 2 + 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $g is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
 ```
 
 ```yaml case
