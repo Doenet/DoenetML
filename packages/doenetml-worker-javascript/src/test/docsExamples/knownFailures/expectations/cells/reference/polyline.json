@@ -1,0 +1,46 @@
+{
+    "reference/polyline.mdx#19b4a864c2": {
+        "ref": "#3320",
+        "reason": "verticesDraggable reads as a number, 1 or 0",
+        "fails": ["after the load: shows"]
+    },
+    "reference/polyline.mdx#1e65e574bc": {
+        "ref": "#3447",
+        "reason": "vertices gives one coordinate, not points",
+        "fails": ["after the load: shows"]
+    },
+    "reference/polyline.mdx#2fc4cff209": {
+        "ref": "#2983",
+        "reason": "the style descriptions are unknown properties",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unknown-prop at \"$poly1.styleDescription\"",
+            "after the load: unexpected error cells-unknown-prop at \"$poly1.styleDescriptionWithNoun\""
+        ]
+    },
+    "reference/polyline.mdx#36459f8186": {
+        "ref": "#4065, #3346",
+        "reason": "reflectPolyline isn't an action of a polyline (a warning at each callAction), and a click on a shape isn't an action of the cells core: the click step throws",
+        "fails": [
+            "after the load: unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
+            "after the load: unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
+            "after step 1 (click): Error: the cells bridge has no renderer action polyline.polylineClicked"
+        ]
+    },
+    "reference/polyline.mdx#70429bfa70": {
+        "ref": "#3320",
+        "reason": "draggable reads as a number, 1 or 0",
+        "fails": ["after the load: shows"]
+    },
+    "reference/polyline.mdx#db224aa31c": {
+        "ref": "#2982",
+        "reason": "hide is unsupported on a polyline: an error box, and it is still drawn",
+        "fails": [
+            "after the load: unexpected error cells-unsupported-attribute at \"<polyline ",
+            "after step 1 (drag): unexpected error cells-unsupported-attribute at \"<polyline ",
+            "after step 2 (drag): unexpected error cells-unsupported-attribute at \"<polyline ",
+            "after step 3 (setBoolean): shows",
+            "after step 3 (setBoolean): unexpected error cells-unsupported-attribute at \"<polyline "
+        ]
+    }
+}

@@ -287,6 +287,130 @@ steps:
       expect: { shows: "x + 1 [x + 1] x + 1" }
 ```
 
+```yaml case
+name: a reload restores a dragged polygon, polyline and rectangle, and the points they moved
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point>
+      <polygon name="pg" vertices="$A (3,4) (-5,6)"/>
+      <polyline name="c" vertices="(0,0) (1,0) (0,1)"/>
+      <rectangle name="r"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [-5, 6]] }
+steps:
+    - do: drag
+      name: pg
+      to: [[2, 2], [4, 4], [-4, 6]]
+      expect:
+          renders:
+              pg: { vertices: [[2, 2], [4, 4], [-4, 6]] }
+    - do: drag
+      name: pg
+      part: 2
+      to: [7, 8]
+      expect:
+          renders:
+              pg: { vertices: [[2, 2], [7, 8], [-4, 6]] }
+    - do: drag
+      name: c
+      part: 3
+      to: [5, 5]
+      expect:
+          renders:
+              c: { vertices: [[0, 0], [1, 0], [5, 5]] }
+    - do: drag
+      name: r
+      part: 3
+      to: [4, 5]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [4, 0], [4, 5], [0, 5]] }
+    - do: reload
+      expect:
+          renders:
+              A: { coords: [2, 2] }
+              pg: { vertices: [[2, 2], [7, 8], [-4, 6]] }
+              c: { vertices: [[0, 0], [1, 0], [5, 5]] }
+              r: { vertices: [[0, 0], [4, 0], [4, 5], [0, 5]] }
+          references:
+              - { ref: $r.width, value: 4 }
+```
+
+```yaml case
+name: a reload restores a line segment dragged whole and by each endpoint, and the point it moved
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point>
+      <lineSegment name="s" endpoints="$A (3,4)"/>
+    </graph>
+expect:
+    renders:
+        s: { endpoints: [[1, 2], [3, 4]] }
+steps:
+    - do: drag
+      name: s
+      to: [[2, 2], [4, 4]]
+      expect:
+          renders:
+              s: { endpoints: [[2, 2], [4, 4]] }
+    - do: drag
+      name: s
+      part: 1
+      to: [0, 0]
+      expect:
+          renders:
+              A: { coords: [0, 0] }
+    - do: drag
+      name: s
+      part: 2
+      to: [5, 1]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [5, 1]] }
+    - do: reload
+      expect:
+          renders:
+              A: { coords: [0, 0] }
+              s: { endpoints: [[0, 0], [5, 1]] }
+```
+
+```yaml case
+name: a reload restores a slope a drag made vertical, Infinity
+doenetML: |
+    <number name="m">1</number>
+    <graph>
+      <lineSegment name="s" endpoints="(0,0)" slope="$m"/>
+    </graph>
+expect:
+    references:
+        - { ref: $m, value: 1 }
+steps:
+    - do: drag
+      name: s
+      part: 2
+      to: [0, 3]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [0, 3]] }
+          references:
+              - { ref: $m, value: .inf }
+    - do: reload
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [0, 3]] }
+          references:
+              - { ref: $m, value: .inf }
+expectedFailures:
+    cells:
+        ref: "#4125"
+        reason: "Infinity is saved as null: m reloads as NaN, and the endpoints blank"
+        fails:
+            - "after step 2 (reload): renders s: endpoints"
+            - "after step 2 (reload): $m is"
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares

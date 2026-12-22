@@ -18,8 +18,8 @@ describe(
         });
 
         knownFailure(
-            "#3345",
-            "a graph's long control list isn't a disclosure with headings",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "supports accessible disclosure semantics for long graph control lists",
             () => {
                 function getToggleC() {

@@ -391,7 +391,7 @@ pub(crate) fn label(r: &mut Reader<'_>, c: CompIdx) -> String {
 /// Record every cell of `c` and of what it holds: the text of a
 /// component in a label is read whole (`Document::rendered_text`), not
 /// through the reader.
-fn record_all(r: &mut Reader<'_>, c: CompIdx) {
+pub(crate) fn record_all(r: &mut Reader<'_>, c: CompIdx) {
     let doc = r.doc;
     let mut todo = vec![c];
     while let Some(k) = todo.pop() {

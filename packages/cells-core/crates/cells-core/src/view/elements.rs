@@ -136,10 +136,6 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                         None => props([
                             ("value", r.text(c, "value").into()),
                             ("clickTarget", r.doc.click_target(c).into()),
-                            (
-                                "selectedStyle",
-                                Value::Object(super::graph::text_style_of(r, c)),
-                            ),
                         ]),
                     }),
                     name_of: Some(|doc, c, _| atom_prop_name(doc, c)),
@@ -394,8 +390,21 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
-            // A spreadsheet shows as a table.
-            named("spreadsheet", "tabular"),
+            // A spreadsheet shows as a table, and sends its grid of cells
+            // and settings, as the current core's spreadsheet does, for an
+            // exporter to print.
+            (
+                "spreadsheet",
+                Contract {
+                    name: Some("tabular"),
+                    props: Some(|r, c| {
+                        let mut out = props_of(layout::tabular_props(r.doc, c));
+                        out.extend(props_of(layout::spreadsheet_props(r, c)));
+                        out
+                    }),
+                    ..Contract::default()
+                },
+            ),
             (
                 "row",
                 Contract {

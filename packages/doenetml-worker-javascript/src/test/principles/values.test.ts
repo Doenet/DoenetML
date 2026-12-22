@@ -25,6 +25,50 @@ describe("A reference check's value", () => {
         expect(valueMatches("(2,3)", [made("point", [2, 4])])).eq(false);
     });
 
+    it("an infinity, only as itself", () => {
+        expect(valueMatches(Infinity, [made("number", Infinity)])).eq(true);
+        expect(valueMatches(Infinity, [made("number", -Infinity)])).eq(false);
+        expect(valueMatches(Infinity, [made("number", 5)])).eq(false);
+        expect(valueMatches(Infinity, [made("number", 1e300)])).eq(false);
+        expect(valueMatches(-Infinity, [made("number", Infinity)])).eq(false);
+        expect(valueMatches(Infinity, [made("math", "∞")])).eq(true);
+    });
+
+    it("a point with a decimal coordinate, entry by entry", () => {
+        // math-expressions' `equals` has the tuple `(2,1.5)` read from
+        // text unequal to the same tuple as a tree; entry by entry, equal.
+        for (const value of [
+            ["vector", 2, 1.5],
+            ["tuple", 2, 1.5],
+            [2, 1.5],
+            ["2", "1.5"],
+            "(2,1.5)",
+        ]) {
+            expect(valueMatches("(2,1.5)", [made("point", value)])).eq(true);
+            expect(valueMatches("(2,3/2)", [made("point", value)])).eq(true);
+            expect(valueMatches("(2,1.25)", [made("point", value)])).eq(false);
+            expect(valueMatches("(2,1.5,0)", [made("point", value)])).eq(false);
+        }
+        // a tuple is not a list, nor coordinates of another length
+        expect(valueMatches("(2,1.5)", [made("math", ["list", 2, 1.5])])).eq(
+            false,
+        );
+        expect(valueMatches("2,1.5", [made("point", ["vector", 2, 1.5])])).eq(
+            false,
+        );
+        expect(valueMatches("(2,1.5)", [made("point", ["vector", 2])])).eq(
+            false,
+        );
+        expect(valueMatches("(x,1.5)", [made("point", ["x", 1.5])])).eq(true);
+        expect(valueMatches("(y,1.5)", [made("point", ["x", 1.5])])).eq(false);
+        expect(
+            valueMatches(
+                ["(2,1.5)", "(0.5,1)"],
+                [made("point", ["vector", 2, 1.5]), made("point", [0.5, 1])],
+            ),
+        ).eq(true);
+    });
+
     it("a math with a unit, from a tree or text, only as the same units", () => {
         // The JavaScript core gives a tree, the cells core text.
         expect(valueMatches("$10", [made("math", ["unit", "$", 10])])).eq(true);
