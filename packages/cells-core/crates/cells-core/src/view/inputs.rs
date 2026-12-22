@@ -103,9 +103,25 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .clone()
         .filter(|t| t.base.to_bits() == handle.to_bits());
     // As text, and as LaTeX for an editor that draws math (#3391).
+    // `prefillLatex` is shown as written until a student enters a value
+    // or types (#2996).
+    let untouched = prop_cell(r.doc, c, "valueChanged").is_none_or(|k| r.cell(k) != 1.0)
+        && prop_cell(r.doc, c, "immediateValueChanged").is_none_or(|k| r.cell(k) != 1.0);
+    let prefill_latex = r
+        .doc
+        .attr_text(c, "prefillLatex")
+        .filter(|_| untouched && typing.is_none());
     let (text, latex) = match (&typing, expr) {
+        _ if prefill_latex.is_some() => {
+            let l = prefill_latex.clone().unwrap_or_default();
+            (l.clone(), l)
+        }
         (Some(t), _) if !t.handle.is_nan() => r.doc.handle_text_latex(t.handle),
         (_, Some(cell)) if !handle.is_nan() => (r.doc.math_text(cell), r.doc.math_latex(cell)),
+        // NaN shows an empty box, unless `hideNaN` is false (#2996).
+        _ if value.is_nan() && !super::graph::flag_or(r.doc, c, "hideNaN", true) => {
+            ("NaN".to_string(), "NaN".to_string())
+        }
         _ if value.is_nan() => (String::new(), String::new()),
         _ => (js_number(value), js_number(value)),
     };
@@ -183,7 +199,7 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
     if r.num(c, "selectMultiple") == 1.0 {
         let cells = list_cells(r.doc, c).to_vec();
-        if cells.len() != 3 * n {
+        if cells.len() < 3 * n {
             return Vec::new();
         }
         let count = r.num(c, "numSelectedIndices");
@@ -487,7 +503,7 @@ pub(crate) fn shown_items(
     };
     let n = items.len();
     let cells = list_cells(doc, c);
-    if n == 0 || cells.len() != 3 * n {
+    if n == 0 || cells.len() < 3 * n {
         return Some(items);
     }
     let shown: Vec<Option<CompIdx>> = cells

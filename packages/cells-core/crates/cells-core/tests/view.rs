@@ -900,3 +900,17 @@ fn a_math_and_a_text_substitute_load_together() {
     let t = props(element(&root, &v, &doc, "t"));
     assert_eq!(t["value"], "a dog", "{t:?}");
 }
+
+#[test]
+fn a_cell_sends_the_column_it_starts_in() {
+    let doc = load(
+        r#"<tabular><row><cell name="a" colSpan="2">a</cell><cell name="b">b</cell></row></tabular>
+<cell name="c">c</cell>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let column = |name: &str| props(element(&root, &view, &doc, name))["columnIndex"].clone();
+    assert_eq!(column("a"), Value::from(0));
+    assert_eq!(column("b"), Value::from(2));
+    assert_eq!(column("c"), Value::Null);
+}

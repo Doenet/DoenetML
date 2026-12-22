@@ -123,7 +123,10 @@ const INVALID_POINT: (&str, &str) = (
 /// no point; None when not given.
 fn point_attr(ctx: &mut PlanCtx<'_, '_>, p: Option<PointAttr>) -> Result<Option<GivenPoint>> {
     Ok(match p {
-        Some(PointAttr::NotAPoint(crate::error::Error::BadMath { .. })) => {
+        Some(
+            PointAttr::NotAPoint(crate::error::Error::BadMath { .. })
+            | PointAttr::OtherDims(_, crate::error::Error::BadMath { .. }),
+        ) => {
             let w = ctx.warn(INVALID_POINT.0, INVALID_POINT.1);
             Some(GivenPoint::Tuple([
                 Source::undefined(w),

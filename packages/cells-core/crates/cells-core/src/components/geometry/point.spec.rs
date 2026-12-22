@@ -222,8 +222,8 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: three coordinates" {
-        doenet r#"<graph><point name="P" xs="1 2 3"/></graph>"#;
+    case "refused: four coordinates" {
+        doenet r#"<graph><point name="P" xs="1 2 3 4"/></graph>"#;
         diagnostics["cells-unsupported"]
     }
 
@@ -253,5 +253,28 @@ spec! {
         expect { "a.coords" = (-4.1, 7.4) }
         request { "a.x" = -3.7, "a.y" = 7 }
         expect { "a.coords" = (-3.7, 7) }
+    }
+
+    // #2989: a point of one or three coordinates, from its content, `xs`,
+    // `coords`, or `z`; `numDimensions` counts them; a drag keeps the
+    // third.
+    case "one and three coordinates" {
+        doenet r#"<graph>
+                    <point name="A">(1, 2, 3)</point>
+                    <point name="B" xs="1"/>
+                    <point name="C" z="7" xs="1"/>
+                    <point name="D">4</point>
+                    <point name="E" coords="(5, 6, 7)"/>
+                    <point name="F" x="1"/>
+                  </graph>"#;
+        expect { "A.coords" = (1, 2, 3), "A.z" = 3, "A.numDimensions" = 3,
+                 "B.x" = 1, "B.numDimensions" = 1,
+                 "C.coords" = (1, 0, 7), "C.numDimensions" = 3,
+                 "D.x" = 4, "D.numDimensions" = 1,
+                 "E.coords" = (5, 6, 7), "F.numDimensions" = 2 }
+        request { "A.x" = -1, "A.y" = -2 }
+        expect { "A.coords" = (-1, -2, 3) }
+        request { "C.x" = 3, "C.y" = 4 }
+        expect { "C.coords" = (3, 4, 7) }
     }
 }

@@ -48,10 +48,19 @@ component! {
         immediateBase: by_planner { private, written_by_action },
         // Whether a student entered a value, and whether they typed
         // (ADR 0094).
-        valueChanged: by_planner { interactive },
-        immediateValueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
+        immediateValueChanged: by_planner { interactive, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+        // Its value's entries, as a math's (#2996): a tuple's first,
+        // second and third, a value that is no tuple its first, the
+        // blank past them (ADR 0041); its value as a vector; and how many
+        // items a list input holds, none when empty.
+        x: by_planner { expr_of: x },
+        y: by_planner { expr_of: y },
+        z: by_planner { expr_of: z },
+        vector: by_planner { expr_of: vector },
+        numItems: by_planner,
     }
     attributes {
         prefill: Content,
@@ -59,8 +68,30 @@ component! {
         // Its value a list of maths, decided at load (LISTS-1.7).
         list: LiteralFlag,
         // `false` keeps the multi-letter symbols a student types whole: a
-        // literal, read when what is typed is parsed (ADR 0098).
-        splitSymbols: LiteralFlag,
+        // literal, read when what is typed is parsed (ADR 0098); one
+        // written with a reference is an error at it (doenet-e0090).
+        splitSymbols: Bool(true),
+        // How what is typed, the prefill and `prefillLatex` are read
+        // (#2996), each a literal, read where the LaTeX typed is parsed
+        // (`Document::parse_math_latex_for`): the function symbols,
+        // numbers in scientific notation, a `U` standing apart as a union,
+        // and the strings taken out first.
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
+        unionFromU: Bool(false),
+        removeStrings: Text,
+        // LaTeX it starts as, shown as written until a student enters a
+        // value, and read as an entry.
+        prefillLatex: Text,
+        // Whether a NaN value shows as an empty box (the default) or as
+        // `NaN`; read by the view.
+        hideNaN: Bool(true),
+        // The names the editor shows as functions: they change only how
+        // the box draws them, not how an entry is read; one that is no
+        // name is a warning at its attribute (doenet-w0082).
+        additionalFunctionNames: Text,
+        removedFunctionNames: Text,
+        resetFunctionNames: Text,
     }
     actions {
         updateImmediateValue: update_immediate_value [Edit],
@@ -83,12 +114,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let blank = matches!(attrs.children.value, ChildValue::Blank);
-    // Parsing what is typed reads a literal only (ADR 0098).
-    if matches!(attrs.splitSymbols, Some(None)) {
-        return Err(Error::Unsupported(
-            "<mathInput splitSymbols> written with a reference: only a literal is modelled".into(),
-        ));
-    }
+    function_names(ctx, &attrs);
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     // `value` as a table prop of `children { attribute: prefill, bind:
     // bindValueTo }` is planned.
@@ -165,6 +191,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
+    let opts = reading(&attrs);
+    // LaTeX it starts as, read as an entry is: the blank when it reads as
+    // none (#2996).
+    if blank
+        && attrs.prefill.is_none()
+        && let Some(latex) = &attrs.prefillLatex
+    {
+        let removed = crate::sym::latex_input::remove_strings(latex, &words(&attrs.removeStrings));
+        let normalized = crate::sym::latex_input::normalize(&removed, attrs.unionFromU);
+        let wrapped =
+            crate::sym::latex_input::wrap_words(&normalized, attrs.splitSymbols, opts.scientific);
+        let latex_opts = crate::sym::ParseOpts {
+            latex: true,
+            ..opts.clone()
+        };
+        let tree = crate::sym::Engine::new()
+            .parse_tree_as(&wrapped, Some(&latex_opts))
+            .ok();
+        planned(
+            &mut wiring,
+            evaluated().into(),
+            Wire::given_math(GivenId::Attr(attr::prefillLatex, 0), tree),
+        );
+        return Ok(wiring);
+    }
     // What gives the expression, which a copy then shares, and a copy
     // with state seeds (ADR 0056).
     let given = if attrs.prefill.is_some() {
@@ -198,15 +249,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let tree = if text.is_empty() {
         None
     } else {
-        Some(
-            // Build-time only, so a throwaway engine parses it.
-            crate::sym::Engine::new()
-                .parse_given(text)
-                .map_err(|reason| Error::BadMath {
-                    text: text.into(),
-                    reason,
-                })?,
-        )
+        // Build-time only, so a throwaway engine parses it, as the input
+        // reads an entry (#2996).
+        let mut engine = crate::sym::Engine::new();
+        let parsed = if opts.is_default() {
+            engine.parse_given(text)
+        } else {
+            engine.parse_tree_as(text, Some(&opts))
+        };
+        Some(parsed.map_err(|reason| Error::BadMath {
+            text: text.into(),
+            reason,
+        })?)
     };
     planned(
         &mut wiring,
@@ -214,6 +268,68 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Wire::given_math(given, tree),
     );
     Ok(wiring)
+}
+
+/// How the input reads text (#2996): its literal `functionSymbols` and
+/// `parseScientificNotation`.
+fn reading(attrs: &Attrs) -> crate::sym::ParseOpts {
+    crate::sym::ParseOpts {
+        scientific: attrs.parseScientificNotation,
+        function_symbols: attrs.functionSymbols.as_deref().map(words_of),
+        ..Default::default()
+    }
+}
+
+/// The words of a literal list attribute, separated by spaces or commas.
+fn words_of(text: &str) -> Vec<String> {
+    text.split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// The words of a literal attribute separated by spaces: `removeStrings`.
+fn words(text: &Option<String>) -> Vec<String> {
+    text.as_deref()
+        .map(|t| t.split_whitespace().map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+/// The names of `additionalFunctionNames` and `resetFunctionNames` that
+/// are no function name, each attribute's in one warning at it
+/// (doenet-w0082), as the current core's `isValidMathQuillFunctionName`
+/// reads a name: letters and dashes, at least two before an optional
+/// `|` and what a screen reader says. `resetFunctionNames` replaces the
+/// others, so `additionalFunctionNames` beside it is not read.
+fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
+    let valid = |name: &str| {
+        let parts: Vec<&str> = name.split('|').collect();
+        name.chars()
+            .all(|c| c.is_ascii_alphabetic() || c == '|' || c == '-')
+            && parts.len() <= 2
+            && parts[0].chars().count() >= 2
+    };
+    let read = if attrs.resetFunctionNames.is_some() {
+        [("resetFunctionNames", &attrs.resetFunctionNames)]
+    } else {
+        [("additionalFunctionNames", &attrs.additionalFunctionNames)]
+    };
+    for (attribute, text) in read {
+        let invalid: Vec<String> = words(text).into_iter().filter(|n| !valid(n)).collect();
+        if invalid.is_empty() {
+            continue;
+        }
+        let quoted: Vec<String> = invalid.iter().map(|n| format!("'{n}'")).collect();
+        let names = quoted.join(", ");
+        ctx.warn_at_attribute(
+            attribute,
+            "doenet-w0082",
+            &format!(
+                "<mathInput>: ignored invalid function name(s) in {attribute}: {names}. Each name's display segment must be at least 2 characters (letters or dashes); an optional `|<mathspeak alternative>` suffix may follow."
+            ),
+            &[("attribute", attribute.to_string()), ("names", names)],
+        );
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]
@@ -240,7 +356,24 @@ fn planned(wiring: &mut ElemWiring, value: Wire, expr: Wire) {
         vec![at.immediateBase, at.expr],
     ));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, current, 1.0));
+    let entry = |k: f64| Wire::from(Source::computed_k(OpSpec::Sym(SymKind::Entry), at.expr, k));
+    let (x, y, z) = (entry(1.0), entry(2.0), entry(3.0));
+    // A list's items, none when it is blank.
+    let count = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::ListCount),
+        vec![at.expr],
+    ));
+    let blank = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::IsBlank),
+        vec![at.expr],
+    ));
+    let blank_count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, blank]));
     wiring.set_planned(Planned {
+        x,
+        y,
+        z,
+        vector: Wire::own(at.expr),
+        numItems: Wire::computed(OpSpec::Sub, vec![count, blank_count]),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         value,
         expr,
