@@ -94,15 +94,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `xmin`: the left edge of the visible x-range.
-pub const XMIN: usize = Props::AT.xmin;
-/// The position of `xmax`: the right edge of the visible x-range.
-pub const XMAX: usize = Props::AT.xmax;
-/// The position of `ymin`: the bottom of the visible y-range.
-pub const YMIN: usize = Props::AT.ymin;
-/// The position of `ymax`: the top of the visible y-range.
-pub const YMAX: usize = Props::AT.ymax;
-
 /// The ranges as given, each its default (±10) when not, and the aspect
 /// ratio: given, else 1; from the scales with `identicalAxisScales` and
 /// no `aspectRatio`. With both, a range not given follows from the

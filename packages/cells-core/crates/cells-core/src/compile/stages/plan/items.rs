@@ -62,14 +62,12 @@ impl ItemCtx<'_> {
         let (_, e) = self.owner;
         let name = self.owner_ty.prop_defs()[port.index()].name;
         let prop = RefProp::named(self.owner_ty, name).expect("a table prop of the repeat");
-        let plan = RefPlan {
-            hops: 1,
-            steps: vec![Step::Elem(e)],
-            prop: Some(prop),
-            entries: Vec::new(),
-            display: RefDisplay::Spelled(format!("(repeat).{name}").into()),
-            node: NodeId::NONE,
-        };
+        let plan = RefPlan::made(
+            1,
+            vec![Step::Elem(e)],
+            Some(prop),
+            RefDisplay::Spelled(format!("(repeat).{name}").into()),
+        );
         self.ar.push_ref(plan)
     }
 

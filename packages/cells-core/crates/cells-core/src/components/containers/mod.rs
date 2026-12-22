@@ -192,8 +192,6 @@ pub mod document {
 
     /// The position of `creditAchieved`: the weighted credit of the document's scored items.
     pub const CREDIT: usize = Props::AT.creditAchieved;
-    /// The position of `percentCreditAchieved`: that credit as a percentage.
-    pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
 }
 
 pub(crate) mod short_description {
@@ -299,13 +297,6 @@ pub mod sticky_group {
         }
         planner: Props,
     }
-
-    /// The position of `threshold`: how near a dragged member must come to snap; NaN for
-    /// the default.
-    pub const THRESHOLD: usize = Props::AT.threshold;
-    /// The position of `relativeToGraphScales`: 1 when `threshold` is measured in the
-    /// enclosing graph's scales.
-    pub const RELATIVE: usize = Props::AT.relativeToGraphScales;
 }
 
 // Text and layout containers: rendered, with no props of their own. What

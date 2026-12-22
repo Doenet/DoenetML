@@ -171,7 +171,10 @@
             "after the load: $mi2.minWidth is",
             "after the load: $mi3.minWidth is",
             "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"mi2\\\" minWidth",
-            "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"mi3\\\" minWidth"
+            "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"mi3\\\" minWidth",
+            "after the load: renders mi1: minWidth is not sent",
+            "after the load: renders mi2: minWidth is not sent",
+            "after the load: renders mi3: minWidth is not sent"
         ]
     }
 }
