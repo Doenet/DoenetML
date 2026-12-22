@@ -201,15 +201,16 @@ describe("inputs written in math", () => {
             ).get(4),
         ).toBe("1/2 y₁ = blank");
         expect(describeSlotsAsBlanks("x", [], describe).size).toBe(0);
-        // A display's rows are read one by one, without `\notag`, a tag
-        // after its row, as the current core's `<md>` text.
-        expect(
-            describeSlotsAsBlanks(
-                "\\notag x = \\doenetInputSlot{5}\\\\\\tag{2}y = 1",
-                [5],
-                describe,
-            ).get(5),
-        ).toBe("x = blank\\\\\ny = 1 (2)");
+        // An input in a display's row is a gap in that row alone, its
+        // blanks counted there, as `DoenetViewer`'s input reads its
+        // `<mrow>`; no row break is left in the text.
+        const rows = describeSlotsAsBlanks(
+            "\\notag x = \\doenetInputSlot{5}\\\\\\tag{2}y = \\doenetInputSlot{6} + \\doenetInputSlot{7}",
+            [5, 6, 7],
+            describe,
+        );
+        expect(rows.get(5)).toBe("x = blank");
+        expect(rows.get(6)).toBe("y = blank 1 of 2 + blank");
     });
 
     it("draws the inputs of an me, and of an md's rows, in slots over the display", async () => {

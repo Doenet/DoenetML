@@ -1132,27 +1132,18 @@ expectedFailures:
             - "after the load: $l.anchor is"
             - "after the load: $im.anchor is"
             - 'after the load: no info at "anchor=\"$ai\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math name=\"m\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 1 (typeMath): $m.anchor is"
             - "after step 1 (typeMath): $t.anchor is"
             - "after step 1 (typeMath): $l.anchor is"
             - "after step 1 (typeMath): $im.anchor is"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
             - "after step 2 (typeMath): $l.anchor is"
             - "after step 2 (typeMath): $im.anchor is"
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
 ```
 
 ```yaml case

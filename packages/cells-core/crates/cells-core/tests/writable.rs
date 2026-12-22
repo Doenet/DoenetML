@@ -118,13 +118,14 @@ fn census() {
     // one each here.
     // An answer's `numIncorrectSubmissions` (#3760), essential and
     // written by its submit: the golden set's six answers count one each
-    // here. An attribute echoed as a prop (ADR 0124) is planned only where
+    // here. An answer's `credit`, recorded at each submission (#3009): the
+    // golden set's six answers count one each here. An attribute echoed as a prop (ADR 0124) is planned only where
     // the document reads a prop of its name (ADR 0127): the golden set
     // and sir.doenet read none. A math input's `minWidth`
     // (mathInput.min-width) is its size in its normal form, a given text no
     // student's action writes: the golden set's nine math inputs and
     // `sir.doenet`'s ten count one each here.
-    assert_eq!(golden.0, 531, "the golden set as Context counted it");
+    assert_eq!(golden.0, 537, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here.
@@ -134,8 +135,9 @@ fn census() {
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed
     // input's edit, its base and `immediateValueChanged` (#3277): three
     // each, the golden set's nine and `sir.doenet`'s ten. An answer's
-    // `numIncorrectSubmissions` (#3760): one each.
-    assert!(golden.1 > 0 && golden.1 <= 218, "golden set: {golden:?}");
+    // `numIncorrectSubmissions` (#3760): one each. An answer's `credit`,
+    // recorded at each submission (#3009): one each.
+    assert!(golden.1 > 0 && golden.1 <= 224, "golden set: {golden:?}");
     // A label's anchor, which a drag of a label drawn in a graph writes:
     // `sir.doenet`'s three legend labels count two each.
     assert!(sir.1 > 0 && sir.1 <= 64, "sir.doenet: {sir:?}");

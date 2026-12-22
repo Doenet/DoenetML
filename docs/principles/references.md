@@ -1818,6 +1818,21 @@ steps:
 ```
 
 ```yaml case
+name: an extend of what holds a conditional, and a reference to it, show the case it shows
+doenetML: |
+    <booleanInput name="b"/>
+    <group name="g">Greeting: <conditionalContent><case condition="$b">Hello!</case><else>Bye.</else></conditionalContent></group>
+    <p><group extend="$g"/></p>
+    <p>$g</p>
+expect: { shows: "[false] Greeting: Bye. Greeting: Bye. Greeting: Bye." }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] Greeting: Hello! Greeting: Hello! Greeting: Hello!" }
+```
+
+```yaml case
 name: children written inside an extend of a repeat are an error
 doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat extend="$r"><math>9</math></repeat></p>
 expect:

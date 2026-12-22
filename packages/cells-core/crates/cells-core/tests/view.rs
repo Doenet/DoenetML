@@ -870,7 +870,7 @@ fn a_button_sends_its_style() {
     let doc = load(
         r#"<number name="n">1</number>
 <updateValue name="u" target="$n" newValue="2" styleNumber="2" />
-<callAction name="a" target="$n" actionName="updateValue" />
+<callAction name="a" target="$u" actionName="updateValue" />
 <triggerSet name="t"><updateValue target="$n" newValue="3" /></triggerSet>"#,
     )
     .unwrap();
@@ -2059,7 +2059,7 @@ fn a_button_names_its_label_element() {
     let doc = load(
         r#"<number name="n">1</number>
 <updateValue name="u" target="$n" newValue="2"><label name="ul">Add <m>x</m></label></updateValue>
-<callAction name="a" target="$n" actionName="updateValue"><label name="al">Go</label></callAction>
+<callAction name="a" target="$u" actionName="updateValue"><label name="al">Go</label></callAction>
 <updateValue name="plain" target="$n" newValue="3" />"#,
     )
     .unwrap();
@@ -2690,7 +2690,10 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
 #[test]
 fn an_input_in_a_cell_beside_math_is_drawn() {
     let doc = load(
-        r#"<tabular><row><cell name="c"><mathInput name="q"/><m>\div 2</m></cell></row></tabular>"#,
+        r#"<tabular><row><cell name="c"><mathInput name="q"/><m>\div 2</m></cell></row>
+           <row><cell>
+             <mathInput name="w"/>
+           </cell></row></tabular>"#,
     )
     .unwrap();
     assert!(
