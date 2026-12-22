@@ -5,6 +5,9 @@ use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
 
+mod table;
+pub(crate) use table::ColumnSetting;
+
 /// What a planner is given: the element's record (its own attributes and
 /// children merged over its `extend` referent's), the planning of what the
 /// record holds, the port makers' facts, and `warn`; never the DAST, a
