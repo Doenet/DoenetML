@@ -765,7 +765,17 @@ pub struct DocumentAnswer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub name: Option<String>,
-    /// Where it is in the source.
+    /// Its id in the viewer's page, as its element's `htmlId` (`s.P`,
+    /// `r:2:1`, `_id_<n>`), as [`AnswerChange::root_name`] gives it.
+    pub root_name: String,
+    /// The shortest path from the document that resolves to it, as
+    /// `resolvePath` takes it (`r[2].a`); none for an answer no path of
+    /// names reaches alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub path: Option<String>,
+    /// Where it is in the source: where its `<answer>` is written, for
+    /// each the source makes of it (a repeat's).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub position: Option<Position>,

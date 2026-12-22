@@ -253,21 +253,20 @@ async function createCore(
         }
     }
 
-    /** An answer's stable key: its name, when that path from the root
-     * reaches it and nothing else; else null. A path through a repeat's
-     * iteration or a named container (`r[3].g.ans`) is not formed yet. */
+    /** An answer's stable key: its path from the root (`a`, `r[2].a`),
+     * when that path reaches it and nothing else; else null. */
     function stableKey({
         component,
-        name,
+        path,
     }: {
         component: number;
-        name?: string;
+        path?: string;
     }): string | null {
-        if (name === undefined) return null;
-        const resolved = doc.resolvePath(name);
+        if (path === undefined) return null;
+        const resolved = doc.resolvePath(path);
         return resolved.status === "resolved" &&
             resolved.component.component === component
-            ? name
+            ? path
             : null;
     }
 
@@ -315,7 +314,9 @@ async function createCore(
                 );
             }
             const resolved = doc.resolvePath(written);
-            if (resolved.status !== "resolved") return { status: "notFound" };
+            if (resolved.status !== "resolved") {
+                return { status: resolved.status };
+            }
             return {
                 status: "resolved",
                 component: toComponent(resolved.component),

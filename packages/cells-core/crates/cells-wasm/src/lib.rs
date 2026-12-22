@@ -764,6 +764,17 @@ impl Core {
         self.doc.resolve_path(path).map_or(u32::MAX, CompIdx::get)
     }
 
+    /// Component index of a path from the document as `$path` resolves
+    /// it (no bare name reaches into a repeat): -1 when it names nothing,
+    /// -2 when more than one component bears its name.
+    pub fn resolve_root_path(&self, path: &str) -> f64 {
+        match self.doc.resolve_root_path(path) {
+            cells_core::RootPath::Resolved(c) => c.get() as f64,
+            cells_core::RootPath::NotFound => -1.0,
+            cells_core::RootPath::NotUnique => -2.0,
+        }
+    }
+
     /// Component index of a dotted path as the component `origin` sees
     /// it, as a reference written there resolves (a `<ref>` in a repeat
     /// names its own iteration's section, #2947), or `u32::MAX`. An
