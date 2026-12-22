@@ -1,0 +1,14 @@
+<!-- from docs/reference/textInput.mdx:195 -->
+<p>
+  <mathInput name="userAnchor" prefill="(0,0)">
+    <label>Where should we put the <tage>textInput</tage>?</label>
+  </mathInput>
+</p>
+
+<graph size="small"> 
+  <shortDescription>A regular pentagon with a draggable text input.</shortDescription>
+  <textInput name="shape" anchor="$userAnchor">
+    <shortDescription>text input anchored at $userAnchor</shortDescription>
+  </textInput>
+  <regularPolygon numSides="5" sideLength="6" filled center="(-2,0)"/>
+</graph>
