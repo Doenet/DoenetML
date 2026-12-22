@@ -1,5 +1,4 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { DEFAULT_MATH_INPUT_FUNCTION_NAMES } from "@doenet/utils";
 import {
     EditableMathField,
@@ -14,8 +13,6 @@ import {
     withValidationState,
 } from "./_input-credit";
 import { useT } from "../../i18n";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     InputLabelProps,
     LabeledInput,
@@ -44,6 +41,7 @@ import {
     useMathInputPreview,
     type MathInputPreviewState,
 } from "./_math-input-preview";
+import { useCoreAction } from "./_core-action";
 
 /** The field's wrapper: the preview's anchor when it has one, else the
  * plain div `DoenetViewer` draws. */
@@ -137,7 +135,7 @@ export function latexToText(latex: string): string {
  * stays down unless the reader closed the tray.
  */
 export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("mathInput", node.data.id);
     const {
         text,
         latex,
@@ -217,16 +215,9 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
             if (typed === typedKnown.current) return;
             typedKnown.current = typed;
             sentTyped.current.add(typed);
-            dispatch(
-                coreActions.dispatchAction({
-                    component: "mathInput",
-                    componentIdx: node.data.id,
-                    actionName: "updateRawValue",
-                    args: { rawRendererValue: typed },
-                }),
-            );
+            send("updateRawValue", { rawRendererValue: typed });
         },
-        [dispatch, node.data.id],
+        [send],
     );
 
     const commit = React.useCallback(() => {
@@ -239,17 +230,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         typedKnown.current = entered;
         setFieldLatex(entered);
         awaiting.current = { entered };
-        const action: Action = {
-            component: "mathInput",
-            componentIdx: node.data.id,
-            actionName: "updateValue",
-            args: { text: latexToText(entered) },
-        };
         // An entry the core refuses (a math input bound to a slider, given
         // what the slider can't take, #3972) leaves the core's value as it
         // was: once the core has answered, the field still holding the
         // entry shows the core's value again.
-        Promise.resolve(dispatch(coreActions.dispatchAction(action))).then(() =>
+        send("updateValue", { text: latexToText(entered) }).then(() =>
             setTimeout(() => {
                 const pending = awaiting.current;
                 if (!pending || pending.entered !== entered) return;
@@ -266,7 +251,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                 }
             }, 0),
         );
-    }, [dispatch, node.data.id]);
+    }, [send]);
 
     const pressEnter = React.useCallback(() => {
         commit();

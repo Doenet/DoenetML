@@ -1,13 +1,11 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import {
     BasicComponent,
     BasicComponentWithPassthroughChildren,
 } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { Button as UiButton } from "@doenet/ui-components";
 import { useContentT } from "../../i18n";
+import { useCoreAction } from "./_core-action";
 
 type PaginatorData = {
     props: {
@@ -57,7 +55,7 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
     // the author's, in the document's language (`paginator-*` in the
     // `content` catalogs), so the words around them are too.
     const t = useContentT();
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(node.name, node.data.id);
     const {
         currentPage,
         numPages,
@@ -69,15 +67,9 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
 
     const setPage = React.useCallback(
         (number: number) => {
-            const action: Action = {
-                component: node.name,
-                componentIdx: node.data.id,
-                actionName: "setPage",
-                args: { number },
-            };
-            dispatch(coreActions.dispatchAction(action));
+            send("setPage", { number });
         },
-        [dispatch, node.name, node.data.id],
+        [send],
     );
 
     // The current viewer's markup: each button the shared `Button` of

@@ -1,10 +1,8 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { Element } from "../element";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { extendAncestorChain, suffixedId } from "../utils";
 import {
     CheckWorkButton,
@@ -15,6 +13,7 @@ import {
 import "./pretzel.css";
 import { useContentT, useT } from "../../i18n";
 import { AnswerResponseButton } from "./_answer-responses";
+import { useCoreAction } from "./_core-action";
 
 /** How many problems a grid holds, as the current viewer's. */
 const PROBLEMS_PER_GRID = 12;
@@ -66,8 +65,8 @@ export const Pretzel: BasicComponent<PretzelData> = ({
     const t = useT();
     const tContent = useContentT();
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
     const id = node.data.id;
+    const send = useCoreAction("pretzel", id);
     const {
         places,
         maxNumColumns,
@@ -85,15 +84,7 @@ export const Pretzel: BasicComponent<PretzelData> = ({
             <Element id={elementId} ancestors={inner} />
         );
 
-    const submit = React.useCallback(() => {
-        const action: Action = {
-            component: "pretzel",
-            componentIdx: id,
-            actionName: "submitAnswer",
-            args: {},
-        };
-        return dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, id]);
+    const submit = React.useCallback(() => send("submitAnswer"), [send]);
     const { pending, submitWithPending } = useSubmitWithPending(submit);
     const columns =
         Number.isFinite(maxNumColumns) && maxNumColumns >= 1
@@ -205,8 +196,8 @@ export const PretzelResponse: BasicComponent<PretzelResponseData> = ({
 }) => {
     const t = useT();
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
     const id = node.data.id;
+    const send = useCoreAction("_pretzelResponse", id);
     const { value, disabled } = node.data.props;
     // As the current viewer's text input, which a pretzel's box is there.
     const field = onServer ? (
@@ -230,13 +221,7 @@ export const PretzelResponse: BasicComponent<PretzelResponseData> = ({
                 height: "20px",
             }}
             onChange={(e) => {
-                const action: Action = {
-                    component: "_pretzelResponse",
-                    componentIdx: id,
-                    actionName: "updateImmediateValue",
-                    args: { text: e.target.value },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("updateImmediateValue", { text: e.target.value });
             }}
         />
     );
