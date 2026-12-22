@@ -196,6 +196,7 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("matrixInput", &["forAnswer", "bindValueTo"]),
     ("fractionInput", &["forAnswer"]),
     ("booleanInput", &["forAnswer"]),
+    ("choiceInput", &["forAnswer"]),
     ("list", &["hide"]),
     ("collect", &["from"]),
     (

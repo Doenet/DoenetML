@@ -368,6 +368,10 @@ impl<'c> Builder<'c> {
         if let BuiltSource::Alias(t) = self.sources[slot.index()] {
             return self.value_type_within(t, depth - 1);
         }
+        // A derived prop's operator holds what it makes (ADR 0127).
+        if let Some(&held) = self.derived.get(&slot) {
+            return held;
+        }
         // An entry inside a math handle is math (ADR 0041).
         if let BuiltSource::Op(op, ..) = &self.sources[slot.index()]
             && matches!(**op, PlannedOp::Spec(OpSpec::Sym(SymKind::Entry)))

@@ -1302,12 +1302,31 @@ pub enum PropSel {
     },
     /// A list whose points are table props, as a whole (`points`).
     TableList,
+    /// A value derived from table props where a reference reads it, no
+    /// port of its own (ADR 0127): the operator [`super::derived`] number
+    /// `op` names over these table positions (a number's `text`).
+    Derived {
+        /// The operator's inputs' table positions; the first `len` used.
+        idx: [u8; MAX_PARTS],
+        /// How many inputs.
+        len: u8,
+        /// Its place among the derived props.
+        op: u8,
+    },
 }
 
 /// The most parts a combined prop has: a tuple's entries.
 pub const MAX_PARTS: usize = crate::limits::MAX_TUPLE;
 
 impl PropSel {
+    /// A `Derived`'s operator and its inputs' table positions.
+    pub fn derived(&self) -> Option<(u8, &[u8])> {
+        match self {
+            PropSel::Derived { idx, len, op } => Some((*op, &idx[..*len as usize])),
+            _ => None,
+        }
+    }
+
     /// A `Parts`'s table positions.
     pub fn parts(&self) -> &[u8] {
         match self {
@@ -1706,6 +1725,10 @@ pub struct PropDef {
     /// saved state and the core itself read and write it by position (a
     /// typed input's `immediateEdit` and `immediateBase`, #3277).
     pub private: bool,
+    /// A value derived from the element's other props (a math's `text`),
+    /// planned only in a document that reads a prop of its name: elsewhere
+    /// it is the missing value, so no element pays for it (ADR 0127).
+    pub derived: bool,
     /// Whether the prop stands for an expression, read in math as the
     /// expression rather than its value: where the expression is, and the
     /// prop whose port says, by being math, that there is one.

@@ -1,12 +1,4 @@
 {
-    "reference/math.mdx#120b6bb195": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'math1' has no prop 'number'"
-    },
-    "reference/math.mdx#24bb2e97dc": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'math1' has no prop 'number'"
-    },
     "reference/math.mdx#2bd0f6ae52": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'math1' has no prop 'format'"

@@ -199,7 +199,13 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         "selectMultiple".into(),
         (r.num(c, "selectMultiple") == 1.0).into(),
     );
-    out.insert("inline".into(), flag(r.doc, c, "inline").into());
+    // The choice input an answer made takes the answer's `inline`.
+    let made_by = (r.doc.components.dast_node[c.index()] == NodeId::NONE)
+        .then(|| r.doc.parent(c))
+        .flatten()
+        .filter(|&a| r.doc.component_type(a).tag() == "answer");
+    let inline = flag(r.doc, c, "inline") || made_by.is_some_and(|a| flag(r.doc, a, "inline"));
+    out.insert("inline".into(), inline.into());
     // An inline one is a dropdown: its choices' text names them (a
     // screen reader's announcements, typing to find one), and its
     // placeholder shows while none is chosen. The core's text of each,
@@ -331,9 +337,15 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // it is written, its text is the input's accessible name.
     // Read through the reader, so the input is described again when it
     // changes, as its own label is.
-    let external = external_label(r, c);
+    let (external, element) = external_label(r, c);
     if !external.is_empty() {
         out.insert("externalLabel".into(), external.into());
+    }
+    // The `<label for>` as the element it is drawn as, so a control whose
+    // own markup hides its name (MathQuill's textarea) names it in its
+    // `aria-labelledby`, as `DoenetViewer`'s does.
+    if let Some(id) = element {
+        out.insert("externalLabelElementId".into(), id.into());
     }
 }
 
@@ -348,8 +360,9 @@ fn made_by_answer(doc: &Document, c: CompIdx) -> Option<CompIdx> {
 }
 
 /// The text of a `<label for>` that names `c`, or the answer that made it
-/// (ADR 0077), written apart from it; empty when none does.
-fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
+/// (ADR 0077), written apart from it, and the element it is drawn as;
+/// empty and none when none does.
+fn external_label(r: &mut Reader<'_>, c: CompIdx) -> (String, Option<u32>) {
     let doc = r.doc;
     let mut targets = vec![c];
     targets.extend(made_by_answer(doc, c));
@@ -361,10 +374,10 @@ fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
                 .link_target(k)
                 .is_some_and(|t| targets.contains(&t))
         {
-            return label_value(r, k);
+            return (label_value(r, k), r.id_of(k));
         }
     }
-    String::new()
+    (String::new(), None)
 }
 
 /// The props of a `<label>` written apart from what it labels (#3982):

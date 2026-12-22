@@ -54,6 +54,10 @@ fn element<'a>(
     &root.elements[&view.id_of(c).unwrap()]
 }
 
+fn element_id(_root: &FlatDastRoot, view: &View, doc: &Document, name: &str) -> u32 {
+    view.id_of(doc.resolve_path(name).unwrap()).unwrap()
+}
+
 fn props(e: &FlatDastElement) -> &std::collections::BTreeMap<String, Value> {
     match e {
         FlatDastElement::Element { data, .. } => &data.props,
@@ -897,6 +901,24 @@ fn a_label_written_apart_names_its_input() {
     let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
     assert_eq!(prop("t", "externalLabel"), Some("Your name:".into()));
     assert_eq!(prop("u", "externalLabel"), None);
+    // And the element the label is drawn as, which a control's markup can
+    // name in its `aria-labelledby`.
+    let label_id = |text: &str| {
+        root.elements
+            .iter()
+            .find(|(_, e)| {
+                matches!(e, FlatDastElement::Element { name, children, .. }
+                    if name == "label"
+                        && matches!(children.first(), Some(FlatDastContent::Text(t)) if t == text))
+            })
+            .map(|(id, _)| *id)
+            .expect("the label is drawn")
+    };
+    assert_eq!(
+        prop("t", "externalLabelElementId"),
+        Some(label_id("Your name:").into())
+    );
+    assert_eq!(prop("u", "externalLabelElementId"), None);
     // A `<shortDescription>` child describes it, as the attribute does.
     assert_eq!(prop("d", "shortDescription"), Some("hello".into()));
     let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "a") else {
@@ -913,6 +935,67 @@ fn a_label_written_apart_names_its_input() {
         props(&root.elements[&input]).get("externalLabel"),
         Some(&"1+1=".into())
     );
+    assert_eq!(
+        props(&root.elements[&input]).get("externalLabelElementId"),
+        Some(&label_id("1+1=").into())
+    );
+    // The label is drawn where it is written, an element of its own that
+    // names, for its `htmlFor`, the input, or the one the answer makes.
+    let for_target = |text: &str| {
+        props(&root.elements[&label_id(text)])
+            .get("forTargetElementId")
+            .cloned()
+    };
+    let t = element_id(&root, &view, &doc, "t");
+    assert_eq!(for_target("Your name:"), Some(t.into()));
+    assert_eq!(for_target("1+1="), Some(input.into()));
+    assert_eq!(
+        props(&root.elements[&label_id("Your name:")]).get("forTargetIsGroup"),
+        Some(&false.into())
+    );
+    // A choice input drawn as a list of choices is a group: no one field.
+    let doc2 = load(
+        r#"<p><label for="$c">Pick:</label></p><choiceInput name="c"><choice>x</choice><choice>y</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (view2, root2) = self::view(&doc2, DisplayFlags::default());
+    let label = root2
+        .elements
+        .iter()
+        .find(|(_, e)| matches!(e, FlatDastElement::Element { name, .. } if name == "label"))
+        .map(|(_, e)| e)
+        .expect("the label is drawn");
+    assert_eq!(
+        props(label).get("forTargetElementId"),
+        Some(&element_id(&root2, &view2, &doc2, "c").into())
+    );
+    assert_eq!(props(label).get("forTargetIsGroup"), Some(&true.into()));
+}
+
+/// A `<label>` that labels nothing where it is written is drawn as an
+/// element of its own, with its text and markup (#4019), as DoenetViewer
+/// draws it, not as its text alone.
+#[test]
+fn a_label_that_labels_nothing_is_an_element() {
+    let doc = load(r#"<p name="p1"><label name="l">  Hi <m>x</m> there </label></p>"#).unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "p1") else {
+        panic!("an error box")
+    };
+    let l = element_id(&root, &view, &doc, "l");
+    assert!(
+        matches!(children.as_slice(), [FlatDastContent::Element(e)] if e.id == l),
+        "{children:?}"
+    );
+    let FlatDastElement::Element { name, children, .. } = &root.elements[&l] else {
+        panic!("an error box")
+    };
+    assert_eq!(name, "label");
+    // Its text trimmed at either end, as its value is, around its math.
+    assert!(matches!(children.first(), Some(FlatDastContent::Text(t)) if t == "Hi "));
+    assert!(matches!(children.get(1), Some(FlatDastContent::Element(_))));
+    assert!(matches!(children.last(), Some(FlatDastContent::Text(t)) if t == " there"));
+    assert_eq!(props(&root.elements[&l]).get("forTargetElementId"), None);
 }
 
 /// A graph sends its axis labels, each by the tag it is written with, and
@@ -2132,6 +2215,61 @@ fn a_math_value_is_written_by_its_display_settings() {
     assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
 }
 
+/// `inline` on an answer of choices draws the choice input it makes
+/// inline, as a dropdown, as written on a `<choiceInput>`.
+#[test]
+fn an_inline_choice_answer_draws_its_choice_input_inline() {
+    for (src, inline) in [
+        (
+            r#"<answer inline><choice>x</choice><choice credit="1">y</choice></answer>"#,
+            true,
+        ),
+        (
+            r#"<answer><choice>x</choice><choice credit="1">y</choice></answer>"#,
+            false,
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let json = serde_json::to_value(&root).unwrap();
+        let found = serde_json::to_string(&json).unwrap();
+        assert!(
+            found.contains(&format!("\"inline\":{inline}")),
+            "{src}: {found}"
+        );
+    }
+}
+
+/// A matching draws its own Check Work button (#3349), as the current
+/// core's `Matching` sends it: unless a section's check work submits it,
+/// with its labels and size as written.
+#[test]
+fn a_matching_sends_its_check_work_button() {
+    let doc = load(
+        r#"<matching name="m"><match><premise>A</premise><response>1</response></match></matching>
+<matching name="n" submitLabel="Go" forceFullCheckWorkButton><match><premise>A</premise><response>1</response></match></matching>
+<section sectionWideCheckWork><matching name="s"><match><premise>A</premise><response>1</response></match></matching></section>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name))[p].clone();
+    assert_eq!(prop("m", "showCheckWork"), true);
+    assert_eq!(prop("m", "submitLabel"), "Check Work");
+    assert_eq!(prop("m", "submitLabelNoCorrectness"), "Submit Response");
+    assert_eq!(prop("m", "forceFullCheckWorkButton"), false);
+    assert_eq!(prop("n", "submitLabel"), "Go");
+    assert_eq!(prop("n", "forceFullCheckWorkButton"), true);
+    assert_eq!(prop("n", "forceSmallCheckWorkButton"), false);
+    assert_eq!(prop("s", "showCheckWork"), false);
+}
+
 /// An input written in an `<m>` is drawn over a slot of the expression, as
 /// `DoenetViewer` draws it: the `<m>` sends a `latexTemplate` with
 /// `\doenetInputSlot{id}` where each input is, its `embeddedInputs` (those
@@ -2188,4 +2326,26 @@ fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
         Value::from(format!("y = \\doenetInputSlot{{{ci}}}"))
     );
     assert_eq!(children("c"), [ci]);
+}
+
+/// A `<label for>` in a group, such as a shown `<conditionalContent>`, is
+/// written where the group stands, so it names its input there too (#2927).
+#[test]
+fn a_label_for_in_a_conditional_content_names_its_input() {
+    let doc = load(
+        r#"<booleanInput name="show" prefill="true"/>
+<conditionalContent condition="$show"><label name="l" for="$mi">Dynamic</label></conditionalContent>
+<p><mathInput name="mi"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let label = root
+        .elements
+        .values()
+        .find(|e| matches!(e, FlatDastElement::Element { name, .. } if name == "label"))
+        .expect("the label is drawn");
+    assert_eq!(
+        props(label).get("forTargetElementId"),
+        Some(&element_id(&root, &view, &doc, "mi").into())
+    );
 }

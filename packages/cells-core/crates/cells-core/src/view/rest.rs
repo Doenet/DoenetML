@@ -525,7 +525,7 @@ fn in_pretzel(doc: &Document, c: CompIdx) -> bool {
 
 /// Whether a container above `c` has a section-wide check work whose
 /// button submits it (ADR 0097), so it shows none of its own.
-fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
+pub(crate) fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let mut p = r.doc.parent(c);
     while let Some(at) = p {
         if prop_cell(r.doc, at, "suppressAnswerSubmitButtons").is_some()

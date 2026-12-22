@@ -15,7 +15,13 @@ impl View {
     /// Describe an element and every element under it.
     pub(super) fn describe_tree(&mut self, doc: &Document, c: CompIdx, in_graph: bool) {
         let mut stack = vec![(c, in_graph)];
+        // Each element once: two elements may name each other in their
+        // props (a `<label for>` and the input it names, #2927).
+        let mut seen = std::collections::HashSet::new();
         while let Some((c, in_graph)) = stack.pop() {
+            if !seen.insert(c) {
+                continue;
+            }
             let under = self.describe(doc, c, in_graph);
             let child_in_graph = child_in_graph(doc, c, in_graph);
             for id in under.into_iter().rev() {
@@ -105,7 +111,9 @@ impl View {
             }
             // A label written apart from what it labels: its style, and
             // what its `for` names.
-            if tag == "label" && !in_graph && doc.parent(c).is_some_and(|p| labels_nothing(doc, p))
+            if tag == "label"
+                && !in_graph
+                && super::read::shown_parent(doc, c).is_some_and(|p| labels_nothing(doc, p))
             {
                 super::inputs::standalone_label_props(&mut r, c, &mut props);
             }
