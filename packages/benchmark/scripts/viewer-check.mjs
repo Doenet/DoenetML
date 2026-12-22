@@ -13,9 +13,10 @@
 // With a budgets file (`--budgets`, default `viewer-budgets.json` beside
 // this package's README, when it exists) it fails when a measure is over
 // its budget: for each kind (`first render`, `drag`, `action`, `key`,
-// `Enter`), `max_ratio` is the most the cells viewer may take over the JS
-// viewer's time, ignored where the two differ by less than `min_ms` (a
-// frame or two is noise at these sizes); `bundle_brotli_bytes` is the most
+// `Enter`), a document fails when the cells viewer's time is over the JS
+// viewer's times `max_ratio` plus `tolerance_ms` (default 0), and over
+// `min_ms` (default 0: below it a time is noise at these sizes);
+// `bundle_brotli_bytes` is the most
 // the cells page may fetch before a document renders. A budget is a
 // decision, not an observation: no run writes the file. Without one the
 // check reports and passes.
@@ -77,9 +78,10 @@ if (budgets) {
     for (const r of rows) {
         const b = budgets.kinds?.[r.kind];
         if (!b || r.ratio == null) continue;
-        if (r.ratio > b.max_ratio && r.new - r.old >= (b.min_ms ?? 0))
+        const tolerance = b.tolerance_ms ?? 0;
+        if (r.new > r.old * b.max_ratio + tolerance && r.new > (b.min_ms ?? 0))
             over.push(
-                `${r.fixture} ${r.name}: cells ${r.new.toFixed(1)} ms, JS ${r.old.toFixed(1)} ms, ${r.ratio.toFixed(2)}× (budget ${b.max_ratio}× beyond ${b.min_ms ?? 0} ms)`,
+                `${r.fixture} ${r.name}: cells ${r.new.toFixed(1)} ms, JS ${r.old.toFixed(1)} ms, ${r.ratio.toFixed(2)}× (budget ${b.max_ratio}× + ${tolerance} ms, above ${b.min_ms ?? 0} ms)`,
             );
     }
     const cells = bundle.find((b) => b.set === "cells (prototype viewer page)");

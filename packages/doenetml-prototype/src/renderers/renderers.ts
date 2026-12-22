@@ -1,18 +1,17 @@
-import { FieldInGraph } from "./doenet/graph-field";
 import React from "react";
+import type { GraphRenderers } from "./graph-renderers";
+import { graphRenderers, loadGraphRenderers } from "./load-graph-renderers";
 import { BasicComponent, BasicComponentWithPassthroughChildren } from "./types";
 import {
     Answer,
     Document,
-    Graph,
-    LineInGraph,
     M,
     P,
-    PointInGraph,
     PointInText,
     Problem,
     Division,
     Text,
+    TextValue,
     TextInput,
     Number,
     Boolean,
@@ -23,6 +22,7 @@ import {
     Li,
     Ul,
     ChoiceInput,
+    C,
     Em,
     Feedback,
     Figure,
@@ -46,24 +46,14 @@ import {
     Tabular,
     Cell,
     Row,
-    CircleInGraph,
     Hint,
-    LegendInGraph,
-    LineSegmentInGraph,
     MathInput,
     NumberInput,
-    PolygonInGraph,
-    PolylineInGraph,
-    RayInGraph,
     Ref,
-    VectorInGraph,
     SideBySide,
     Slider,
     Solution,
     Stack,
-    inGraphControl,
-    AngleInGraph,
-    ValueInGraph,
     FractionInput,
     MatrixInput,
     SummaryStatistics,
@@ -87,13 +77,57 @@ import {
     PaginatorControls,
     AnimateFromSequence,
     // graph-regions viewer group
-    CobwebPolylineInGraph,
-    PegboardInGraph,
-    RegionInGraph,
     // values viewer group
     Chart,
     OrbitalDiagramInput,
 } from "./doenet";
+
+/** The graph renderer `name`, once the graph renderers have loaded. */
+function fromGraphRenderers(name: keyof GraphRenderers): BasicComponent<any> {
+    function FromGraphRenderers(
+        props: React.ComponentProps<BasicComponent<any>>,
+    ) {
+        const Component = (graphRenderers() ?? React.use(loadGraphRenderers()))[
+            name
+        ] as BasicComponent<any>;
+        return React.createElement(Component, props);
+    }
+    FromGraphRenderers.displayName = name;
+    return FromGraphRenderers;
+}
+
+const GraphRenderer = fromGraphRenderers("Graph");
+/** A graph, behind the boundary its renderers load at. */
+function LazyGraph(props: React.ComponentProps<BasicComponent<any>>) {
+    return React.createElement(
+        React.Suspense,
+        { fallback: null },
+        React.createElement(GraphRenderer, props),
+    );
+}
+const BooleanInputInGraph = fromGraphRenderers("BooleanInputInGraph");
+const ButtonInGraph = fromGraphRenderers("ButtonInGraph");
+const ChoiceInputInGraph = fromGraphRenderers("ChoiceInputInGraph");
+const MathInputInGraph = fromGraphRenderers("MathInputInGraph");
+const NumberInputInGraph = fromGraphRenderers("NumberInputInGraph");
+const SliderInGraph = fromGraphRenderers("SliderInGraph");
+const TextInputInGraph = fromGraphRenderers("TextInputInGraph");
+const PaginatorControlsInGraph = fromGraphRenderers("PaginatorControlsInGraph");
+const AngleInGraph = fromGraphRenderers("AngleInGraph");
+const CircleInGraph = fromGraphRenderers("CircleInGraph");
+const CobwebPolylineInGraph = fromGraphRenderers("CobwebPolylineInGraph");
+const FieldInGraph = fromGraphRenderers("FieldInGraph");
+const LegendInGraph = fromGraphRenderers("LegendInGraph");
+const LineInGraph = fromGraphRenderers("LineInGraph");
+const LineSegmentInGraph = fromGraphRenderers("LineSegmentInGraph");
+const PegboardInGraph = fromGraphRenderers("PegboardInGraph");
+const PointInGraph = fromGraphRenderers("PointInGraph");
+const PolygonInGraph = fromGraphRenderers("PolygonInGraph");
+const PolylineInGraph = fromGraphRenderers("PolylineInGraph");
+const RayInGraph = fromGraphRenderers("RayInGraph");
+const RegionInGraph = fromGraphRenderers("RegionInGraph");
+const ValueInGraph = fromGraphRenderers("ValueInGraph");
+const VectorInGraph = fromGraphRenderers("VectorInGraph");
 
 export type CommonProps = {
     monitorVisibility?: boolean;
@@ -179,20 +213,6 @@ function renderAs(
 }
 
 /**
- * Component that renders the value of `props[attr]` in a span that carries
- * the element's id. This can be used to render the `value` or `text` prop of
- * a component.
- */
-function showAttrOnly<T extends string>(
-    attr: T,
-): { component: BasicComponent<{ props: { [K in T]: string } }> } {
-    return {
-        component: ({ node, htmlId }) =>
-            React.createElement("span", { id: htmlId }, node.data.props[attr]),
-    };
-}
-
-/**
  * A sectioning component other than `section` itself, which the core sends
  * as `division`: drawn as a division under its own name.
  */
@@ -233,12 +253,12 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     aside: { component: Division, passthroughChildren: true },
     asList: { component: AsList, passthroughChildren: true },
     atom: { component: M },
-    attr: passThroughWithRenamedTag("code"),
+    attr: { component: C, passthroughChildren: true },
     blockQuote: { component: BlockQuote, passthroughChildren: true },
     boolean: { component: Boolean },
     booleanInput: { component: BooleanInput },
     br: { component: _PassThroughWithTag },
-    c: passThroughWithRenamedTag("code"),
+    c: { component: C, passthroughChildren: true },
     callAction: { component: Button },
     ceil: { component: M },
     choice: PassThroughWithoutTagConverter,
@@ -274,7 +294,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     fractionInput: { component: FractionInput, passthroughChildren: true },
     function: { component: M },
     gcd: { component: M },
-    graph: { component: Graph },
+    graph: { component: LazyGraph },
     hasSameFactoring: { component: Boolean },
     hint: { component: Hint, passthroughChildren: true },
     hr: { component: _PassThroughWithTag },
@@ -282,11 +302,11 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     iff: { component: Boolean },
     implies: { component: Boolean },
     image: { component: Image, passthroughChildren: true },
-    intComma: showAttrOnly("text"),
+    intComma: { component: TextValue },
     // The operator of a math, as text (ADR 0104).
-    extractMathOperator: showAttrOnly("text"),
+    extractMathOperator: { component: TextValue },
     introduction: passThroughWithRenamedTag("div"),
-    integer: showAttrOnly("text"),
+    integer: { component: Number },
     interval: { component: M },
     ion: { component: M },
     ionicCompound: { component: M },
@@ -294,7 +314,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     isBlank: { component: Boolean },
     isInteger: { component: Boolean },
     isNumber: { component: Boolean },
-    latex: showAttrOnly("text"),
+    latex: { component: TextValue },
     lcm: { component: M },
     legend: GraphOnly,
     li: { component: Li, passthroughChildren: true },
@@ -346,7 +366,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     parabola: GraphOnly,
     piecewiseFunction: { component: M },
     paragraphs: Section,
-    pluralize: showAttrOnly("text"),
+    pluralize: { component: TextValue },
     point: { component: PointInText },
     polygon: GraphOnly,
     polyline: GraphOnly,
@@ -519,15 +539,15 @@ const VALUES_NOT_IN_A_GRAPH = [
 
 export const GRAPH_MODE_COMPONENTS: RendererObject = {
     // Inputs and buttons, over the board's corner (see `inGraphControl`).
-    booleanInput: { component: inGraphControl(BooleanInput) },
-    callAction: { component: inGraphControl(Button) },
-    choiceInput: { component: inGraphControl(ChoiceInput) },
-    mathInput: { component: inGraphControl(MathInput) },
-    numberInput: { component: inGraphControl(NumberInput) },
-    slider: { component: inGraphControl(Slider) },
-    textInput: { component: inGraphControl(TextInput) },
-    triggerSet: { component: inGraphControl(Button) },
-    updateValue: { component: inGraphControl(Button) },
+    booleanInput: { component: BooleanInputInGraph },
+    callAction: { component: ButtonInGraph },
+    choiceInput: { component: ChoiceInputInGraph },
+    mathInput: { component: MathInputInGraph },
+    numberInput: { component: NumberInputInGraph },
+    slider: { component: SliderInGraph },
+    textInput: { component: TextInputInGraph },
+    triggerSet: { component: ButtonInGraph },
+    updateValue: { component: ButtonInGraph },
     circle: { component: CircleInGraph },
     legend: { component: LegendInGraph },
     line: { component: LineInGraph },
@@ -562,7 +582,7 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     // structure viewer group
     // Drawn as nothing wherever it is: its animation's clock.
     animateFromSequence: { component: AnimateFromSequence },
-    paginatorControls: { component: inGraphControl(PaginatorControls) },
+    paginatorControls: { component: PaginatorControlsInGraph },
     // graph-regions viewer group
     cobwebPolyline: { component: CobwebPolylineInGraph },
     pegboard: { component: PegboardInGraph },
