@@ -19,7 +19,7 @@ pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props
         ("clickAction", click.into()),
         ("label", label.into()),
         ("labelHasLatex", false.into()),
-        ("disabled", false.into()),
+        ("disabled", r.bool(c, "disabled").into()),
     ])
 }
 
@@ -245,6 +245,8 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             Some(r.text(c, "labelPosition"))
         };
     let text = label(r, c);
+    // Whether it takes a reader's input (INHERITANCE-1.4, ADR 0122).
+    out.insert("disabled".into(), r.bool(c, "disabled").into());
     out.insert("labelHasLatex".into(), label_has_latex(&text).into());
     out.insert("label".into(), text.into());
     out.insert(
@@ -337,7 +339,7 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
 }
 
 /// The text of a `<label>`: its text, and math in it as `\(…\)`.
-fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
+pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     let mut out = String::new();
     for child in doc.children(c) {

@@ -54,7 +54,9 @@ impl<'c> Builder<'c> {
                 // The flags that hold it: nothing holds a made case (ADR
                 // 0087).
                 for h in 0..crate::components::HOLD_PROPS.len() {
-                    let at = Role::Case.ty().hold_prop(h).expect("a case has props");
+                    let Some(at) = Role::Case.ty().hold_prop(h) else {
+                        continue;
+                    };
                     let flag = self.slot(case, at);
                     self.set_source(flag, BuiltSource::Const(0.0));
                 }

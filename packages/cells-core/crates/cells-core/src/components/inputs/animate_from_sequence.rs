@@ -46,6 +46,7 @@ component! {
     /// which leave the core only from a rendered component (ADR 0019). The
     /// current core's has no renderer, since that core keeps the clock.
     tags: ["animateFromSequence"],
+    flags: [worked],
     props {
         from: by_planner { read_by_action },
         step: by_planner { read_by_action },

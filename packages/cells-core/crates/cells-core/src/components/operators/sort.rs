@@ -734,6 +734,7 @@ fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port>
         let draw = wiring.draw(DrawOn {
             attrs: &[attr::r#type],
             children: true,
+            resample: None,
         });
         let mut args = vec![draw];
         args.extend((1..=n).map(|k| wiring.hidden(Source::constant(k as f64))));

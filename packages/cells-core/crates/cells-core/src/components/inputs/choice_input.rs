@@ -36,7 +36,7 @@ component! {
     /// `responseIndices`). A bare `$ci` is the text of its
     /// choice, `selectedValue`, as the current core's `selectedValues`.
     tags: ["choiceInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: Text,
     roles: [ImplicitChoiceInput],
     response: Index(selectedIndex),
@@ -196,6 +196,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let draw = wiring.draw(DrawOn {
             attrs: &[attr::shuffleOrder, attr::preserveLastChoice],
             children: true,
+            resample: None,
         });
         let mut args = vec![draw];
         args.extend((1..=shuffled).map(|k| wiring.hidden(Source::constant(k as f64))));

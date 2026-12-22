@@ -92,7 +92,6 @@
         "reason": "numAwardsCredited is no property, nor are the comparison and check-work attributes; disableAfterCorrect is cells-unsupported-attribute",
         "fails": [
             "after the load: $ans.numAwardsCredited is",
-            "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" ",
             "unexpected error cells-unknown-prop at \"$ans.inline\"",
             "unexpected error cells-unknown-prop at \"$ans.matchPartial\"",
             "unexpected error cells-unknown-prop at \"$ans.symbolicEquality\"",
@@ -130,17 +129,6 @@
             "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
         ]
     },
-    "reference/answer.mdx#d40db3d543": {
-        "ref": "#2982",
-        "reason": "disabled is cells-unsupported-attribute on <answer>, so the second answer is never disabled",
-        "fails": [
-            "after the load: $ans2.disabled is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans2\\\"",
-            "after step 1 (typeMath): $ans2.disabled is",
-            "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans2\\\"",
-            "after step 2 (submit): unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans2\\\""
-        ]
-    },
     "reference/answer.mdx#e85e7d8e35": {
         "ref": "#3760, #2995, #2991",
         "reason": "selectMultiple, shuffleOrder, displayDigitsForCreditAchieved and the other attributes listed are no properties; disableAfterCorrect is cells-unsupported-attribute",
@@ -148,7 +136,6 @@
             "after the load: $ans.selectMultiple is",
             "after the load: $ans.shuffleOrder is",
             "after the load: $ans.displayDigitsForCreditAchieved is",
-            "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" ",
             "unexpected error cells-unknown-prop at \"$ans.allowedErrorInNumbers\"",
             "unexpected error cells-unknown-prop at \"$ans.allowedErrorIsAbsolute\"",
             "unexpected error cells-unknown-prop at \"$ans.numSignErrorsMatched\"",

@@ -51,26 +51,17 @@ fn repeats_1_1_value_name_and_index_name_must_differ() {
     assert!(message.contains("valueName"), "{message}");
 }
 
-/// REFERENCES-1.9: an extend is the same component again. An extend of a repeat or
-/// of an answer is not built that way yet, so it is refused, not built
-/// empty or as a second answer.
+/// REFERENCES-1.9: an extend is the same component again. An extend of a
+/// repeat is not built that way yet, so it is refused, not built empty. An
+/// extend of an answer is the same answer
+/// (`references_1_9_an_extend_of_an_answer_is_the_same_answer`).
 #[test]
-fn references_1_9_extends_of_a_repeat_or_an_answer_are_refused() {
+fn references_1_9_an_extend_of_a_repeat_is_refused() {
     let (code, _) = load_error(
         r#"<repeatForSequence name="r" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence>
            <repeatForSequence name="b" extend="$r"/>"#,
     );
     assert_eq!(code, "cells-banned");
-    for extend in [
-        r#"<answer name="b" extend="$a"/>"#,
-        r#"<answer name="b" extend="$a"><award><when>$mi = y</when></award></answer>"#,
-    ] {
-        let (code, message) = load_error(&format!(
-            r#"<mathInput name="mi"/><answer name="a"><award><when>$mi = x</when></award></answer>{extend}"#
-        ));
-        assert_eq!(code, "cells-banned", "{extend}");
-        assert!(message.contains("<answer>"), "{message}");
-    }
 }
 
 /// REFERENCES-2.2: a boolean extends only a boolean value; of a number or a text it
@@ -1190,4 +1181,49 @@ fn names_1_3_an_index_is_rounded() {
     assert_eq!(v(&doc, "a", "value"), 20.0);
     type_into(&mut doc, "i", "0.4");
     assert!(v(&doc, "a", "value").is_nan());
+}
+
+/// REFERENCES-1.9 (#3015): an extend of an answer is the same answer, its
+/// input a clone of the source's, so a submission through either is both
+/// answers'; an attribute that decides how it grades is `doenet-e0083`, an
+/// award written inside it `doenet-e0084`, and an appearance setting is
+/// allowed.
+#[test]
+fn references_1_9_an_extend_of_an_answer_is_the_same_answer() {
+    let mut doc = load(
+        r#"<answer name="a1"><mathInput name="mi"/><award><when>$mi = x+y</when></award></answer>
+           <answer extend="$a1" name="a2" showCorrectness="false"/>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == DiagnosticKind::Error)
+    );
+    type_into(&mut doc, "a2.mi", "x+y");
+    let a2 = doc.resolve_path("a2").unwrap();
+    doc.act(a2, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "a1", "creditAchieved"), 1.0);
+    assert_eq!(v(&doc, "a2", "creditAchieved"), 1.0);
+    let codes = |src: &str| -> Vec<String> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    let a =
+        r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>"#;
+    assert_eq!(
+        codes(&format!(r#"{a}<answer extend="$a" weight="2"/>"#)),
+        ["doenet-e0083"]
+    );
+    assert_eq!(
+        codes(&format!(
+            r#"{a}<answer extend="$a"><award><when>$mi = y</when></award></answer>"#
+        )),
+        ["doenet-e0084"]
+    );
 }

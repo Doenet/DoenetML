@@ -97,16 +97,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and the click acts"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
 ```
 
 ```yaml case
@@ -196,16 +186,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on a <section> is an unsupported attribute: an error box, and the click acts"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
 ```
 
 ```yaml case
@@ -256,16 +236,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and both act"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
 ```
 
 ```yaml case
@@ -1417,20 +1387,20 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\"'
     cells:
         ref: "#3934, #3011"
-        reason: "no resample action at all: a warning at each callAction, not an error at actionName"
+        reason: "a warning (doenet-w0102) at each callAction, as a selectRandomNumbers has no resample, not an error at actionName"
         fails:
             - 'after the load: no error at "actionName=\"resample\""'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
             - 'after step 1 (click): no error at "actionName=\"resample\""'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
             - 'after step 2 (click): no error at "actionName=\"resample\""'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
             - 'after step 3 (click): no error at "actionName=\"resample\""'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
 ```
 
 ```yaml case
