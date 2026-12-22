@@ -69,6 +69,7 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    Embed,
     Insert,
     Delete,
     Matching,
@@ -396,6 +397,8 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     variance: { component: M },
     vector: { component: M },
     video: { component: Video, passthroughChildren: true },
+    // A GeoGebra material; the cells core has no `<embed>` yet (#2920).
+    embed: { component: Embed },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
