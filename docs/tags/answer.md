@@ -3864,9 +3864,12 @@ expectedFailures:
         reason: "a <list> inside a <when> is cells-unsupported; an <attractTo> in a repeat naming a point outside it is refused too (#3720)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<point x=\"$i\" y=\"1\" name=\"P\"><attractTo>'
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'after the load: unexpected error cells-unsupported at "<attractTo>$goal1</attractTo>"'
+            - 'after the load: unexpected error cells-unsupported at "<attractTo>$goal2</attractTo>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<attractTo>$goal1</attractTo>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<attractTo>$goal2</attractTo>"'
 ```
 
 ```yaml case
@@ -4115,15 +4118,6 @@ expectedFailures:
         fails:
             - "after step 4 (submit): shows"
             - "after step 8 (submit): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 3 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
 ```
 
 ```yaml case
@@ -5887,10 +5881,18 @@ expectedFailures:
         fails:
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$aw2.credit\" newValue='
             - "after step 3 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue='
             - "after step 9 (click): shows"
             - "after step 11 (submit): $ans2.creditAchieved is"
             - "after a save and reload"
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
+            - 'after step 5 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
+            - 'after step 6 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
+            - 'after step 7 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
+            - 'after step 8 (submit): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
+            - 'after step 9 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
+            - 'after step 10 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
+            - 'after step 11 (submit): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\"0.3\"/>"'
 ```
 
 ```yaml case
@@ -5923,9 +5925,12 @@ expectedFailures:
             - 'no error at "type=\"text\"'
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv0\" target=\"$aw.credit\" newValue='
             - "after step 1 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue='
             - "after step 3 (click): shows"
             - "after a save and reload"
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue=\"1\" type=\"boolean\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue=\"1\" type=\"boolean\"/>"'
+            - 'after step 4 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue=\"1\" type=\"boolean\"/>"'
+            - 'after step 5 (submit): unexpected info doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue=\"1\" type=\"boolean\"/>"'
 ```
 
 ```yaml case
@@ -7181,10 +7186,10 @@ expectedFailures:
         reason: "a write with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
         fails:
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
             - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
             - "after step 3 (reload): shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
 ```
 
 ### answer.host-attempts: the host's `maxNumAttempts` flag only lowers the limit
@@ -7358,8 +7363,8 @@ expectedFailures:
         reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (#3678); under the host's cap, a write to one written as a number isn't saved, so a reload loses it (#3786)"
         fails:
             - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
             - "after a save and reload: <document> (the document's child 1)'s child 3 is"
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit
@@ -8335,7 +8340,7 @@ expectedFailures:
         reason: "a write to maxNumAttempts with no attribute changes nothing, with w0223"
         fails:
             - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$noAttr.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$noAttr.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
 ```
 
 ```yaml case

@@ -320,8 +320,6 @@ expectedFailures:
             - "after the load: renders lg: entry 1: swatch"
             - 'after the load: renders lg: entry 2: swatch is "marker", expected "line"'
             - "after the load: renders lg: entry 2: its swatch is a marker, whose style has no lineColor"
-            - 'after the load: unexpected error cells-unsupported-attribute at "forObject=\"$P\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "forObject=\"$l\""'
 ```
 
 ```yaml case
@@ -348,8 +346,6 @@ expectedFailures:
         fails:
             - 'after the load: renders lg: entry 1: style.markerColor is "#1f5dff", expected "#D4042D"'
             - 'after the load: renders lg: entry 2: style.markerColor is "#D4042D", expected "#1f5dff"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "forObject=\"$Q\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "forObject=\"$p\""'
 ```
 
 ## Placement
@@ -486,12 +482,6 @@ expect:
                 - { label: a }
     diagnostics:
         - { level: warning, marks: '<legend name="lg">text<point>(1,2)</point><label>a</label></legend>' }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<legend name=\"lg\">text'
 ```
 
 ### legend.outside-graph: a legend outside a graph isn't drawn, with a warning
@@ -508,12 +498,6 @@ expect:
     shows: "a"
     diagnostics:
         - { level: warning, marks: "<legend><label>b</label></legend>" }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<legend><label>b</label></legend>"'
 ```
 
 ## Open items

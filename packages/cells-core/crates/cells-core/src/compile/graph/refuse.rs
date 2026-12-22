@@ -7,7 +7,7 @@
 use super::define::Defined;
 use super::*;
 use crate::compile::FxMap;
-use crate::diagnostics::{ACTION_NEVER_ACTS, Diagnostic};
+use crate::diagnostics::Diagnostic;
 use crate::program::refuse::{self, Finding, Graph, NodeKind as RefuseKind};
 
 /// The graph's cells as the refuse analysis reads them: a cell is named
@@ -235,26 +235,24 @@ pub(crate) fn refuse_warnings(
                         .is_some_and(|v| v != 0.0)
                 })
         });
-        // An action's target that can never take a write: the DoenetML
-        // proves the action never acts, an error at load, its box after the
-        // action (ACTIONS-1.2, DIAGNOSTICS-2.2, #4120).
+        // An action's target: only that it can never take a write, the
+        // warning its press gives, at load (#3178, ACTIONS-1.2). Not yet
+        // the error #4120 asks for: the analysis still finds some targets
+        // that do take a write (an extend of a list, a text list, an
+        // award's credit) unwritable, and an error would box them.
         if by_action {
             if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. }) && !own_hold {
                 let node = comp.elem.and_then(|(t, e)| {
                     Some(c.plans.templates[t.index()].row(e).node).filter(|n| !n.is_none())
                 });
-                let warning = Diagnostic {
-                    kind: crate::diagnostics::Kind::Error,
-                    code: ACTION_NEVER_ACTS,
-                    ..Diagnostic::warning(
-                        ACTION_NEVER_ACTS,
-                        node,
-                        format!(
-                            "this <{}> can never change anything: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)",
-                            ty.tag()
-                        ),
-                    )
-                };
+                let warning = Diagnostic::warning(
+                    "doenet-w0223",
+                    node,
+                    format!(
+                        "this <{}> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)",
+                        ty.tag()
+                    ),
+                );
                 if !warnings.contains(&warning) {
                     warnings.push(warning);
                 }

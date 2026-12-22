@@ -203,12 +203,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "center='
             - 'after the load: no warning at "width='
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "center='
-            - 'after the load: no warning at "width='
 ```
 
 ```yaml case
@@ -225,11 +219,6 @@ expect:
         - { level: warning, marks: 'vertices="(2,3) (6,3) (6,5) (2,5)"' }
 expectedFailures:
     js:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "vertices='
-    cells:
         ref: "#4071"
         reason: "ignored with no diagnostic"
         fails:

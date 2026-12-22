@@ -89,9 +89,8 @@ fn misplaced_graphics(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Ve
         "exercise",
     ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
-    let watched = |t: &str| {
-        SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel")
-    };
+    let watched =
+        |t: &str| SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel");
     if !NodeId::below(d.len()).any(|n| el(n).is_some_and(watched)) {
         return Vec::new();
     }
@@ -145,15 +144,28 @@ fn misplaced_graphics(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Ve
         {
             warn(
                 o,
-                format!("`<{t}>` is drawn only in a graph or as a block of its own, not inside `<p>`"),
+                format!(
+                    "`<{t}>` is drawn only in a graph or as a block of its own, not inside `<p>`"
+                ),
             );
         }
         match t {
             "polygon" | "polyline" => {
                 let mut kids = Vec::new();
                 flat(d, n, &structure, &mut kids);
-                if kids.iter().any(|&c| text(c) || d.kind(c) == NodeKind::Element) {
-                    warn(n, format!("what is written inside `<{t}>` does nothing: its vertices are its `vertices` attribute"));
+                // A label or a description presents it.
+                if kids.iter().any(|&c| {
+                    text(c)
+                        || el(c).is_some_and(|k| {
+                            !matches!(k, "label" | "shortDescription" | "description")
+                        })
+                }) {
+                    warn(
+                        n,
+                        format!(
+                            "what is written inside `<{t}>` does nothing: its vertices are its `vertices` attribute"
+                        ),
+                    );
                 }
             }
             "graph" => {
@@ -163,12 +175,18 @@ fn misplaced_graphics(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Ve
                     .iter()
                     .any(|&c| text(c) || el(c).is_some_and(|k| BLOCKS.contains(&k)))
                 {
-                    warn(n, "text, a paragraph or a division inside `<graph>` is not drawn".to_string());
+                    warn(
+                        n,
+                        "text, a paragraph or a division inside `<graph>` is not drawn".to_string(),
+                    );
                 }
             }
             "legend" => {
                 if o.and_then(el) != Some("graph") {
-                    warn(n, "`<legend>` is drawn only directly in a graph".to_string());
+                    warn(
+                        n,
+                        "`<legend>` is drawn only directly in a graph".to_string(),
+                    );
                 }
                 let mut kids = Vec::new();
                 flat(d, n, &structure, &mut kids);
@@ -179,10 +197,11 @@ fn misplaced_graphics(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Ve
                     warn(n, "a legend draws only its `<label>`s: what else is inside `<legend>` is not drawn".to_string());
                 }
             }
-            "xLabel" | "yLabel" => {
-                if !matches!(o.and_then(el), Some("graph" | "chart")) {
-                    warn(n, format!("`<{t}>` is drawn only directly in a graph or a chart"));
-                }
+            "xLabel" | "yLabel" if !matches!(o.and_then(el), Some("graph" | "chart")) => {
+                warn(
+                    n,
+                    format!("`<{t}>` is drawn only directly in a graph or a chart"),
+                );
             }
             _ => {}
         }
@@ -286,10 +305,10 @@ fn misplaced_messages(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Ve
                     NodeKind::Element if structure(c) => {
                         stack.extend(d.children(c).iter().rev().copied());
                     }
-                    NodeKind::Element => {
-                        if ty(c).is_none_or(|t| t != gate.message && !gate.skip.contains(&t)) {
-                            steps_before = true;
-                        }
+                    NodeKind::Element
+                        if ty(c).is_none_or(|t| t != gate.message && !gate.skip.contains(&t)) =>
+                    {
+                        steps_before = true;
                     }
                     _ => {}
                 }

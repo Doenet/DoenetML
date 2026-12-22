@@ -612,13 +612,6 @@ expect:
     shows: "[2] ⟦e0070⟧"
     diagnostics:
         - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the error marks the whole <selectRandomNumbers>, not numToSelect=\"$n\""
-        fails:
-            - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers numToSelect=\"$n\"/>'
 ```
 
 ```yaml case
@@ -659,7 +652,6 @@ expectedFailures:
             - 'after the load: no error at "length=\"$m\""'
             - 'after the load: no error at "numToSelect=\"$n\""'
             - 'after the load: unexpected error cells-unsupported at "<selectFromSequence withReplacement length=\"$m\" numToSelect=\"$n\"/>"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectPrimeNumbers to=\"$m\" numToSelect=\"$n\"/>'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader

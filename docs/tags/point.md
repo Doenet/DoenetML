@@ -1161,10 +1161,10 @@ expectedFailures:
         ref: "#3981"
         reason: "an object in a case of a conditionalContent in the constraint removes its point"
         fails:
-            - "after the load: renders Q: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\"'
-            - "after step 1 (setBoolean): renders Q: it is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<point name=\"Q\"'
+            - "after the load: renders Q: coords"
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><conditionalContent><case condition=\"$b\">$l</case><else>$k</else></conditionalContent></constrainTo>"'
+            - "after step 1 (setBoolean): renders Q: coords"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<constrainTo><conditionalContent><case condition=\"$b\">$l</case><else>$k</else></conditionalContent></constrainTo>"'
 ```
 
 ```yaml case
@@ -1496,14 +1496,12 @@ expectedFailures:
         ref: "#3380"
         reason: "a repeat in a constraint removes the point"
         fails:
-            - "after the load: renders P: it is"
             - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 1 (typeMath): renders P: it is"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 2 (typeMath): renders P: it is"
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<point name=\"P\"'
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - "after step 1 (typeMath): renders P: coords"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
 ```
 
 ```yaml case

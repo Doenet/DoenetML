@@ -227,7 +227,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: p shows"
-            - 'after the load: no warning at "<xLabel name=\"xl\">time</xLabel>"'
 ```
 
 ```yaml case

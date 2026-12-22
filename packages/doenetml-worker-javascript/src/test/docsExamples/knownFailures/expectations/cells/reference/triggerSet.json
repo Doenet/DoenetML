@@ -15,7 +15,8 @@
             "after step 2 (submit): $line1.equation is",
             "after step 2 (submit): $circ.styleNumber is",
             "after step 2 (submit): unexpected warning doenet-w0223 at \"<updateValue ",
-            "after step 2 (submit): unexpected error cells-unknown-prop at \"$circ.styleNumber\""
+            "after step 2 (submit): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
+            "unexpected info doenet-w0223 at \"<updateValue \\n    target=\\\"$circ.styleNumber\\\" \\n    newValue=\\\"5\\\"\\n  />\""
         ]
     },
     "reference/triggerSet.mdx#c8f77e57e2": {
@@ -27,8 +28,8 @@
             "after the load: unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 1 (click): shows",
             "after step 1 (click): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
-            "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue ",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\""
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\"",
+            "unexpected info doenet-w0223 at \"<updateValue \\n      target=\\\"$circ.styleNumber\\\" \\n      newValue=\\\"$circ.styleNumber + 1\\\"\\n    />\""
         ]
     },
     "reference/triggerSet.mdx#ce15d44aab": {
@@ -51,9 +52,8 @@
             "after step 1 (setBoolean): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 2 (setBoolean): shows",
             "after step 2 (setBoolean): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
-            "after step 1 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue ",
-            "after step 2 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue ",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\""
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\"",
+            "unexpected info doenet-w0223 at \"<updateValue \\n        target=\\\"$circ.styleNumber\\\" \\n        newValue=\\\"$circ.styleNumber + 1\\\"\\n      />\""
         ]
     }
 }

@@ -36,8 +36,7 @@
             "after step 1 (typeText): unexpected error cells-unsupported at \"<answer name=\\\"ans\\\" matchPartial caseInsensitiveMatch>",
             "after step 2 (typeText): shows",
             "after step 2 (typeText): unexpected error cells-unsupported at \"<answer name=\\\"ans\\\" matchPartial caseInsensitiveMatch>",
-            "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer",
-            "unexpected error cells-unsupported-attribute at \"forAnswer=\\\"$ans\\\"\""
+            "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
         ]
     }
 }

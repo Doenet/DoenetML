@@ -517,12 +517,6 @@ doenetML: |
 expect:
     accessibility:
         - { level: 1, marks: "<answer", code: doenet-a0004 }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused on a label (an error), and an answer's own input with no name isn't reported (#4246)"
-        fails:
-            - 'after the load: no accessibility level 1 at "<answer"'
 ```
 
 ```yaml case
@@ -926,13 +920,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>", code: doenet-w0107 }
         - { level: warning, marks: "<polyline name=\"c\">(1,2) (3,4) (5,0)</polyline>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning for a shape's children that do nothing"
-        fails:
-            - 'after the load: no warning at "<polygon name=\"pg\"><point>'
-            - 'after the load: no warning at "<polyline name=\"c\">'
 ```
 
 ```yaml case
@@ -949,14 +936,6 @@ expect:
         - { level: warning, marks: '<p>x <polygon vertices="(1,2) (3,4) (5,0)"/> y</p>', code: doenet-w0107 }
         - { level: warning, marks: '<p>u <polyline vertices="(1,2) (3,4)"/> v</p>', code: doenet-w0107 }
         - { level: warning, marks: "<p>w <rectangle/> z</p>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning for a shape in a paragraph"
-        fails:
-            - 'after the load: no warning at "<p>x <polygon'
-            - 'after the load: no warning at "<p>u <polyline'
-            - 'after the load: no warning at "<p>w <rectangle'
 ```
 
 ```yaml case
@@ -1046,14 +1025,6 @@ expect:
         - { level: warning, marks: "<p>x <circle radius=\"1\"/> y</p>", code: doenet-w0107 }
         - { level: warning, marks: "<p>u <triangle/> v</p>", code: doenet-w0107 }
         - { level: warning, marks: "<p>w <regionHalfPlane/> z</p>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning for a shape in a paragraph"
-        fails:
-            - 'after the load: no warning at "<p>x <circle'
-            - 'after the load: no warning at "<p>u <triangle'
-            - 'after the load: no warning at "<p>w <regionHalfPlane'
 ```
 
 ```yaml case
@@ -1297,33 +1268,6 @@ steps:
           diagnostics:
               - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
               - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
-expectedFailures:
-    cells:
-        ref: "#4101"
-        reason: "a warning (w0223), not the info, at each click past the end"
-        fails:
-            - 'after step 1 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 2 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 2 (click): no info at "<updateValue name=\"third\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
-            - 'after step 3 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 3 (click): no info at "<updateValue name=\"third\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"third\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
-            - 'after step 5 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 5 (click): no info at "<updateValue name=\"third\"'
-            - 'after step 5 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 5 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
-            - 'after step 6 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 6 (click): no info at "<updateValue name=\"third\"'
-            - 'after step 6 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 6 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
 ```
 
 ```yaml case
@@ -1569,45 +1513,31 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 1 (click): no info at "<updateValue name=\"u1\"'
             - 'after step 1 (click): no error at "<updateValue name=\"uw\"'
             - 'after step 1 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 1 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 2 (click): no info at "<updateValue name=\"u1\"'
             - 'after step 2 (click): no info at "<updateValue name=\"u2\"'
             - 'after step 2 (click): no error at "<updateValue name=\"uw\"'
             - 'after step 2 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 2 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 3 (click): no info at "<updateValue name=\"u1\"'
             - 'after step 3 (click): no info at "<updateValue name=\"u2\"'
-            - 'after step 3 (click): no info at "<updateValue name=\"u3\"'
             - 'after step 3 (click): no error at "<updateValue name=\"uw\"'
             - 'after step 3 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 3 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\"'
             - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"u1\"'
             - 'after step 4 (click): no info at "<updateValue name=\"u2\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"u3\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"u4\"'
             - 'after step 4 (click): no error at "<updateValue name=\"uw\"'
             - 'after step 4 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 4 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\"'
             - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
             - "after step 5 (click): Error: no click for a <_error>"
@@ -2309,7 +2239,15 @@ expectedFailures:
         ref: "#3854"
         reason: "a click of an updateValue whose target is an error adds a warning (w0223)"
         fails:
-            - "unexpected warning doenet-w0223"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv3\" target=\"$r[1].k.nope\" newValue=\"5\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv3\" target=\"$r[1].k.nope\" newValue=\"5\"/>"'
 ```
 
 ```yaml case

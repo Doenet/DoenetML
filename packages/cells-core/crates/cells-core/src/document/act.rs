@@ -378,12 +378,7 @@ impl Document {
         let said_at_load = self
             .diagnostics()
             .iter()
-            .any(|d| {
-                matches!(
-                    d.code,
-                    "doenet-w0223" | crate::diagnostics::ACTION_NEVER_ACTS
-                ) && d.node == Some(node)
-            });
+            .any(|d| d.code == "doenet-w0223" && d.node == Some(node));
         if warns && !self.read_only && !out.dropped.is_empty() && !said_at_load {
             out.warnings.push(crate::Diagnostic::info(
                 "doenet-w0223",

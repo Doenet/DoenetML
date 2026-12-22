@@ -119,35 +119,38 @@ fn ignored_attributes(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
     let (n_ends, midpoint) = (attrs.endpoints.len(), attrs.midpoint.is_some());
     let (slope, length) = (attrs.slope.is_some(), attrs.length.is_some());
     let offset = attrs.midpointOffset.is_some();
-    let (ignored, when): (Vec<&'static str>, &str) =
-        if (slope || length || midpoint) && n_ends >= 2 {
-            (
-                [
-                    ("slope", slope),
-                    ("length", length),
-                    ("midpoint", midpoint),
-                    ("midpointOffset", offset),
-                ]
+    let (ignored, when): (Vec<&'static str>, &str) = if (slope || length || midpoint) && n_ends >= 2
+    {
+        (
+            [
+                ("slope", slope),
+                ("length", length),
+                ("midpoint", midpoint),
+                ("midpointOffset", offset),
+            ]
+            .iter()
+            .filter(|(_, on)| *on)
+            .map(|(n, _)| *n)
+            .collect(),
+            "two endpoints place the segment",
+        )
+    } else if !midpoint && offset {
+        (
+            vec!["midpointOffset"],
+            "there is no midpoint for it to place",
+        )
+    } else if n_ends == 1 && midpoint && (slope || length) {
+        (
+            [("slope", slope), ("length", length)]
                 .iter()
                 .filter(|(_, on)| *on)
                 .map(|(n, _)| *n)
                 .collect(),
-                "two endpoints place the segment",
-            )
-        } else if !midpoint && offset {
-            (vec!["midpointOffset"], "there is no midpoint for it to place")
-        } else if n_ends == 1 && midpoint && (slope || length) {
-            (
-                [("slope", slope), ("length", length)]
-                    .iter()
-                    .filter(|(_, on)| *on)
-                    .map(|(n, _)| *n)
-                    .collect(),
-                "an endpoint and a midpoint place the segment",
-            )
-        } else {
-            (Vec::new(), "")
-        };
+            "an endpoint and a midpoint place the segment",
+        )
+    } else {
+        (Vec::new(), "")
+    };
     for name in ignored {
         ctx.warn_at_attribute(
             name,

@@ -873,9 +873,9 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders l: movable"
             - "after step 1 (drag): renders l: points"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l\"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<line name=\"l\"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<line name=\"l\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ```yaml case
@@ -5257,9 +5257,9 @@ expectedFailures:
         ref: "#2984"
         reason: "a button's label with none written is a constant no updateValue can change (w0223), and the button doesn't show its label property"
         fails:
-            - 'after step 1 (click): shows'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
-            - 'after step 2 (reload): shows'
+            - "after step 1 (click): shows"
+            - "after step 2 (reload): shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
 ```
 
 ```yaml case

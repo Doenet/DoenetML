@@ -258,7 +258,7 @@ expectedFailures:
         reason: "the name is English: lang is not read on a document (#3537)"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "lang=\"es\""'
 ```
 
 ```yaml case

@@ -32,10 +32,6 @@ pub enum Kind {
     Accessibility,
 }
 
-/// The code of an action the DoenetML proves can never act: an error at
-/// load (#4120).
-pub(crate) const ACTION_NEVER_ACTS: &str = "cells-action-never-acts";
-
 /// A finding about the source, of a [`Kind`] (an error, a warning, a note or
 /// an accessibility issue), at the node it is about.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]

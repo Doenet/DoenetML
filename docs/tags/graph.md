@@ -1153,7 +1153,9 @@ expectedFailures:
             - "$g.xLabel is"
             - "$g.yLabel is"
             - "unexpected error cells-unknown-prop"
-            - "unexpected warning doenet-w0223"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvx\" target=\"$g.xLabel\" type=\"text\" newValue=\"s\"><label>x-label</label></updateValue>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvx\" target=\"$g.xLabel\" type=\"text\" newValue=\"s\"><label>x-label</label></updateValue>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvy\" target=\"$g.yLabel\" type=\"text\" newValue=\"t\"><label>y-label</label></updateValue>"'
 ```
 
 ```yaml case
@@ -2164,7 +2166,6 @@ expectedFailures:
         reason: "no warning, and the paragraph and the section are drawn in the graph"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<graph><point>(1,2)</point>hello'
 ```
 
 ```yaml case
@@ -3248,10 +3249,4 @@ expect:
     shows: "a [graph: point] b"
     diagnostics:
         - { level: warning, marks: '<p name="p">a <graph><point>(1,2)</point></graph> b</p>' }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
 ```

@@ -36,7 +36,7 @@
         "reason": "boxed is refused, with an error box (#3989), and so is forObject (#3292)",
         "fails": [
             "after the load: renders lg: boxed",
-            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg\\\" boxed styleNumber"
+            "unexpected error cells-unsupported-attribute at \"boxed\""
         ]
     },
     "reference/legend.mdx#cc4bcadc9f": {
@@ -44,7 +44,7 @@
         "reason": "boxed is refused, with an error box (#3989), and so is forObject (#3292)",
         "fails": [
             "after the load: renders lg: boxed",
-            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg\\\" boxed>"
+            "unexpected error cells-unsupported-attribute at \"boxed\""
         ]
     }
 }
