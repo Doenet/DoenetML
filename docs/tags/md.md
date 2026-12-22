@@ -6,8 +6,8 @@ whose rows are numbered. This is a tag spec ([README](README.md)): each statemen
 what it says, `md.rows` or `md.number`, and under it the cases that check it, run on the JavaScript
 core and the cells core.
 
-A result reads as `m.md`'s do: `shows` reads the display as text from its LaTeX, rows joined by `\\`
-and each unnumbered row marked `\notag`.
+A result reads as [`m.md`](m.md)'s do: `shows` reads the display as text from its LaTeX, rows joined
+by `\\` and each unnumbered row marked `\notag`.
 
 ## Rows
 
@@ -35,9 +35,10 @@ steps:
 
 ### md.number: an `<mdn>` numbers each row, and an `<mrow number>` numbers one row of an `<md>`
 
-**Statement.** An `<mdn>` numbers each of its rows but an `<mrow number="false">`, and an
-`<mrow number>` in an `<md>` is numbered alone; they are numbered with the document's other numbered equations (`me.number`).
-`$r.equationTag` is a row's number, and a `<ref>` to a numbered row shows "(2)".
+**Statement.** An `<mdn>` numbers each of its rows but an `<mrow number="false">`, and an `<mrow
+number>` in an `<md>` is numbered alone; they are numbered with the document's other numbered
+equations (`me.number`). `$r.equationTag` is a row's number, and a `<ref>` to a numbered row shows
+"(2)".
 
 ```yaml case
 name: an mdn numbers its rows, and an mrow number one row, with the document's other equations

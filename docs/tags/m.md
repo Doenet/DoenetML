@@ -49,8 +49,10 @@ expectedFailures:
 ### m.values: a reference, a value or a text written in an `<m>` puts its value in the LaTeX
 
 **Statement.** A reference in an `<m>` puts the value it names in the LaTeX, and follows it as it
-changes; two written side by side are typeset side by side. A `<math>` or a `<number>` written in it puts its value, typeset; a `<boolean>` its
-`true` or `false`; a `<text>` its characters, raw, as if written there (#3250, VALUES-2.7).
+changes; two written side by side are typeset side by side. A referenced input that is empty puts a
+blank in. A `<math>` or a `<number>` written in it puts its value, typeset; a `<boolean>` its `true`
+or `false`; a `<point>` or a `<vector>` its coordinates as a tuple; a `<function>` its formula; a
+`<text>` its characters, raw, as if written there (#3250, VALUES-2.7).
 
 ```yaml case
 name: a reference puts its value in, and follows it
@@ -71,6 +73,24 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
+```
+
+```yaml case
+name: a point puts its coordinates in, and a function its formula
+doenetML: <point name="P">(1,2)</point><function name="f">x^2+1</function><m>A = $P, f = $f</m>
+expect: { shows: "(1, 2) x^{2} + 1 A = ( 1, 2 ), f = x^{2} + 1" }
+expectedFailures:
+    cells:
+        ref: "#3320"
+        reason: "a point in an m shows nothing"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a referenced empty input puts a blank in
+doenetML: <mathInput name="mi"/><m>x = $mi</m>
+expect: { shows: "[] x = ＿" }
 ```
 
 ```yaml case
@@ -96,9 +116,11 @@ expectedFailures:
 ### m.inputs: an input written in an `<m>` is a blank until filled, then its value
 
 **Statement.** An input written in an `<m>` is drawn in the math: while it is empty, the LaTeX has a
-blank in its place, and once it is filled, its value; cleared, it is a blank again. `$m.latex`
-holds the value of each input and reference in it. An empty hidden input leaves no blank
-(INHERITANCE-1.12); what a filled hidden input contributes is open. A `<shortDescription>` in the input changes nothing drawn.
+blank in its place, and once it is filled, its value; cleared, it is a blank again. `$m.latex` holds
+the value of each input and reference in it. An `<m>` is a value (VALUES-1.5), so a hidden input or
+math written in it still takes part in it (INHERITANCE-1.12): a filled hidden input's value goes in.
+What an empty hidden input leaves, a blank or nothing, is open. A `<shortDescription>` in the input
+changes nothing drawn.
 
 ```yaml case
 name: an empty input is a blank, a filled one its value, and cleared a blank again
@@ -185,15 +207,9 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an empty hidden input leaves no blank
-doenetML: <m>x = <mathInput name="mi" hide/></m>
-expect: { shows: "x =" }
-expectedFailures:
-    cells:
-        ref: "#4268"
-        reason: "a blank is drawn for the hidden input"
-        fails:
-            - "after the load: shows"
+name: a hidden input's or math's value still goes in
+doenetML: <m>x = <mathInput hide prefill="2"/> + <math hide>y</math></m>
+expect: { shows: "x = 2 + y" }
 ```
 
 ## As a value
@@ -215,6 +231,19 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"b\">$m + 1</math>"'
+```
+
+```yaml case
+name: an m with an empty input read as a math has a blank in it
+doenetML: <m name="a">x = <mathInput/> + 3</m><math>$a</math>
+expect: { shows: "x = ＿ + 3 x = ＿ + 3" }
+expectedFailures:
+    cells:
+        ref: "#4267"
+        reason: "an m has no value a math can read: an error at the math"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$a</math>"'
 ```
 
 ```yaml case
@@ -241,7 +270,8 @@ These are not decided, so no case pins them:
 - **An `<m>` read as a text** (`<text>$m</text>`): the text of its math, or its LaTeX.
 - **`$m.text` for LaTeX that doesn't read as a math** (`\approx`, a chain of `\div`): `text` is
   pinned only for LaTeX that reads as a math.
-- **A filled hidden input in an `<m>`** (`<mathInput hide prefill="2"/>`): both cores put its value
-  in the math; INHERITANCE-1.12 has a hidden child read inside a value take part in it.
+- **An empty hidden input in an `<m>`** (`<mathInput hide/>`): a blank, if it takes part as a value
+  does (VALUES-1.5, INHERITANCE-1.12), or nothing, as nothing is drawn for it to fill. #4268 has the
+  cells side.
 - **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math. That a reader can choose in
   it is #4269.

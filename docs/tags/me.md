@@ -6,7 +6,7 @@ own. What it holds is read as an `<m>`'s is (`m.latex`, `m.values`, `m.inputs`).
 what it says, `me.display` or `me.number`, and under it the cases that check it, run on the
 JavaScript core and the cells core.
 
-A result reads as `m.md`'s do: `shows` reads the equation as text from its LaTeX; a `<men>`'s number
+A result reads as [`m.md`](m.md)'s do: `shows` reads the equation as text from its LaTeX; a `<men>`'s number
 is drawn apart from its LaTeX, so `shows` leaves it out, and the case reads it as `equationTag`.
 
 ## Display
@@ -18,15 +18,16 @@ number. `$e.latex` is its LaTeX.
 
 ```yaml case
 name: an me draws its LaTeX, with no number
-doenetML: <p>a</p><me name="e">x^2 + \frac{1}{2}</me><p>{$e.latex}</p>
-expect: { shows: "a x^2 + \\frac{1}{2} {x^2 + \\frac{1}{2}}" }
+doenetML: <p>a</p><me name="e">x^2 + \frac{1}{2}</me><p>{$e.latex} {$e.text}</p>
+expect: { shows: "a x^2 + \\frac{1}{2} {x^2 + \\frac{1}{2}} {x² + 1/2}" }
 expectedFailures:
     cells:
         ref: "#4266"
-        reason: "an me has no latex property: an error box at the reference"
+        reason: "an me has no latex or text property: an error box at each reference"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$e.latex"'
+            - 'after the load: unexpected error cells-unknown-prop at "$e.text"'
 ```
 
 ```yaml case
@@ -42,9 +43,11 @@ steps:
 ### me.number: a `<men>` is numbered among the document's equations, and a reference shows its number
 
 **Statement.** A `<men>` is numbered (1), (2), … with the other numbered equations of the document
-(a `<men>`, an `<mdn>`'s rows, an `<mrow number>`), in the order shown; an equation not shown takes
-no number, and the ones after it are renumbered when it shows. `$e.equationTag` is its number, and a
-`<ref>` to it with no content shows "(1)" (`ref.text`).
+(a `<men>`, an `<mdn>`'s rows, an `<mrow number>`), across the whole document, not per section, in
+the order written; an equation not in the document (in a `<conditionalContent>` whose condition is
+false) takes no number, and the ones after it are renumbered when it appears; a hidden one keeps its
+number (INHERITANCE-1.12). `$e.equationTag` is its number, and a `<ref>` to it with no content shows
+"(1)" (`ref.text`).
 
 ```yaml case
 name: a men is numbered, and a ref to it shows its number
@@ -64,4 +67,16 @@ doenetML: <booleanInput name="bi"/><men name="a">a</men><conditionalContent cond
 expect: { shows: "[false] a c {1} {2}" }
 steps:
     - { do: setBoolean, name: bi, value: true, expect: { shows: "[true] a b c {1} {3}" } }
+```
+
+```yaml case
+name: a hidden equation keeps its number
+doenetML: <men name="a" hide>a</men><men name="b">b</men><p>{$b.equationTag}</p>
+expect: { shows: "b {2}" }
+```
+
+```yaml case
+name: equations are numbered across the document, not per section
+doenetML: <section><men name="a">a</men></section><section><mdn><mrow name="r">b</mrow></mdn><men name="c">c</men></section><p>{$a.equationTag} {$r.equationTag} {$c.equationTag}</p>
+expect: { shows: "a \\tag{2}b c {1} {2} {3}" }
 ```
