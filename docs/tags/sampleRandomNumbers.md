@@ -27,7 +27,7 @@ here names the principle:
   a value that can change (DIAGNOSTICS-2.2); the diagnostics are the same after a reload
   (DIAGNOSTICS-2.6);
 - a `<callAction>` naming an action its target's tag doesn't have, as `resample` on a
-  `<selectRandomNumbers>`, is an error at its `actionName` (ACTIONS-1.5).
+  `<selectRandomNumbers>`, is an error at its `actionName`, with an error box in its place (ACTIONS-1.5).
 
 A draw is left to chance, so a case writes it `«a»` (the principles' README, "`shows`"): a case
 never says which number is drawn. It says that draws changed, after a resample or in another
@@ -1711,7 +1711,7 @@ expectedFailures:
 
 **Statement.** A `<selectRandomNumbers>` is a selection, made once (CHOICES-1.1), so it has no
 `resample` action. A `<callAction actionName="resample">` whose target the DoenetML makes one names
-an action its target's tag doesn't have: ACTIONS-1.5's error at load, at `actionName`. Clicking it
-changes nothing, the rest of the document stays live, and the other actions the same click
-triggers (the rest of a `<triggerSet>`, an action `triggerWith` it) still run (DIAGNOSTICS-2.5).
-The case is ACTIONS-1.5's.
+an action its target's tag doesn't have: ACTIONS-1.5's error at load, at `actionName`, with an
+error box in place of the `<callAction>`, so nothing chained to it runs. The rest of the document
+stays live, and the other actions of a `<triggerSet>` it is in still run (DIAGNOSTICS-2.5). The
+case is ACTIONS-1.5's.

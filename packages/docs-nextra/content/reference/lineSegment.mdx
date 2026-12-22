@@ -20,8 +20,15 @@ component that renders a line segment when nested within a [`<graph>{:dn}`](grap
 ```doenet-example
 <graph size="small" xMin="-2" xMax="2" yMin="-2" yMax="2">
   <shortDescription>graph with a default line segment</shortDescription>
-  <lineSegment/>
+  <lineSegment name="s"/>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: lineSegment]"
+    renders:
+        s: { endpoints: [[1, 0], [0, 0]] }
 ```
 
 
@@ -45,6 +52,13 @@ Without any attributes, the default `<lineSegment>{:dn}` has endpoints $(0,0)$ a
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: lineSegment, point, point]"
+    renders:
+        segment1: { endpoints: [[0, 0], [6, 6]] }
+```
+
 
 
 The `endpoints` property of a named `<lineSegment>{:dn}` can be 
@@ -66,8 +80,29 @@ rendered on a `<graph>{:dn}` with the reference `$name.property`.
   <point name="B" styleNumber="4">(6,6)
     <constrainToGrid/>
   </point>
-  <lineSegment endpoints="$A $B"/>
+  <lineSegment name="segment" endpoints="$A $B"/>
 </graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        segment: { endpoints: [[0, 0], [6, 6]] }
+steps:
+    - do: drag
+      name: segment
+      to: [[0.3, 1.2], [6.3, 7.2]]
+      expect:
+          renders:
+              segment: { endpoints: [[0, 1], [6, 7]] }
+    - do: drag
+      name: segment
+      part: 2
+      to: [3.8, 2.1]
+      expect:
+          renders:
+              segment: { endpoints: [[0, 1], [4, 2]] }
+              B: { coords: [4, 2] }
 ```
 
 
@@ -93,6 +128,11 @@ thereby constraining the segment to a grid as well.
 <p><c>endpoints[2][2]</c> = $segment1.endpoints[2][2]</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: lineSegment] endpoints = (1,2), (3,4) endpoints[2] = (3,4) endpoints[2][2] = 4"
+```
+
 
 
 The `endpoints` attribute takes as an input a list of two points.
@@ -114,6 +154,34 @@ The `endpoints` attribute takes as an input a list of two points.
 
 <p>Blue lineSegment, <c>draggable</c> = $segment1.draggable</p>
 <p>Red lineSegment, <c>draggable</c> = $segment2.draggable</p>
+```
+
+```yaml expect
+expect:
+    shows: "Try dragging each of the line segments. [graph: lineSegment, lineSegment] Blue lineSegment, draggable = true Red lineSegment, draggable = false"
+    renders:
+        segment1: { movable: true, endpointsMovable: true }
+        segment2: { movable: false, endpointsMovable: false }
+steps:
+    - do: drag
+      name: segment2
+      to: [[-1, 5], [6, -1]]
+      expect:
+          renders:
+              segment2: { endpoints: [[-2, 4], [5, -2]] }
+    - do: drag
+      name: segment2
+      part: 1
+      to: [0, 0]
+      expect:
+          renders:
+              segment2: { endpoints: [[-2, 4], [5, -2]] }
+    - do: drag
+      name: segment1
+      to: [[1, -1], [7, 5]]
+      expect:
+          renders:
+              segment1: { endpoints: [[1, -1], [7, 5]] }
 ```
 
 
@@ -140,6 +208,35 @@ dragged around the `<graph>{:dn}`. All graphical objects are draggable by defaul
 <p>Red lineSegment, <c>endpointsDraggable</c> = $segment2.endpointsDraggable</p>
 ```
 
+```yaml expect
+expect:
+    shows: "Try dragging the endpoints of each of the line segments. [graph: lineSegment, lineSegment] Blue lineSegment, endpointsDraggable = true Red lineSegment, endpointsDraggable = false"
+    renders:
+        segment1: { movable: true, endpointsMovable: true }
+        segment2: { movable: true, endpointsMovable: false }
+steps:
+    - do: drag
+      name: segment2
+      part: 2
+      to: [7, 7]
+      expect:
+          renders:
+              segment2: { endpoints: [[-2, 4], [5, -2]] }
+    - do: drag
+      name: segment1
+      part: 2
+      to: [7, 7]
+      expect:
+          renders:
+              segment1: { endpoints: [[0, 0], [7, 7]] }
+    - do: drag
+      name: segment2
+      to: [[-1, 5], [6, -1]]
+      expect:
+          renders:
+              segment2: { endpoints: [[-1, 5], [6, -1]] }
+```
+
 
 
 Endpoints are draggable by default. Use the `endpointsDraggable` attribute set to 
@@ -163,6 +260,11 @@ as a whole can still be repositioned on the `<graph>{:dn}`.
 
 <p>Blue lineSegment, <c>showCoordsWhenDragging</c> = $segment1.showCoordsWhenDragging</p>
 <p>Red lineSegment, <c>showCoordsWhenDragging</c> = $segment2.showCoordsWhenDragging</p>
+```
+
+```yaml expect
+expect:
+    shows: "Drag the endpoints of each of the line segments. [graph: lineSegment, lineSegment] Blue lineSegment, showCoordsWhenDragging = true Red lineSegment, showCoordsWhenDragging = false"
 ```
 
 
@@ -214,6 +316,39 @@ to false.
     </ul>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: circle, lineSegment, lineSegment] [false] Standard graphical attributes: hide fixLocation layer (0) is default value. styleNumber 1 - 6 applyStyleToLabel labelIsName"
+    renders:
+        segment1:
+            movable: false
+            endpointsMovable: false
+            label: segment1
+            style: { lineColor: "#D4042D", labelColor: "#D4042D" }
+        segment2:
+            movable: true
+            label: segment2
+            style: { lineColor: "#a6510c", labelColor: "#a6510c" }
+steps:
+    - do: drag
+      name: segment1
+      to: [[1, 1], [7, 7]]
+      expect:
+          renders:
+              segment1: { endpoints: [[0, 0], [6, 6]] }
+    - do: drag
+      name: segment2
+      to: [[-1, 4], [6, -2]]
+      expect:
+          renders:
+              segment2: { endpoints: [[-1, 4], [6, -2]] }
+    - do: setBoolean
+      name: hideSegmentA
+      value: true
+      expect:
+          shows: "[graph: circle, lineSegment] [true] Standard graphical attributes: hide fixLocation layer (0) is default value. styleNumber 1 - 6 applyStyleToLabel labelIsName"
+```
+
 
 
 The uses of the following standard graphical attributes are 
@@ -234,6 +369,13 @@ illustrated: `hide`, `fixLocation`, `layer`, `styleNumber`, `applyStyleToLabel` 
 
 <p><c>slope</c> = $segment1.slope</p>
 <p><c>length</c> = $segment1.length</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: lineSegment] slope = 1 length = 4"
+    renders:
+        segment1: { endpoints: [[0, 0], [2.8284271247461903, 2.8284271247461903]] }
 ```
 
 
@@ -259,6 +401,13 @@ segment in the opposite direction.
 
 <p><c>endpoints</c> = $segment1.endpoints</p>
 <p><c>midpoint</c> = $segment1.midpoint</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: lineSegment, point] endpoints = (1,2), (3,4) midpoint = (2,3)"
+    renders:
+        segment1: { endpoints: [[1, 2], [3, 4]] }
 ```
 
 
@@ -288,6 +437,32 @@ given direction and length on a point.
 <p><c>endpoints</c> = $segment1.endpoints</p>
 ```
 
+```yaml expect
+expect:
+    renders:
+        segment1: { endpoints: [[-2, 0], [2, 0]] }
+steps:
+    - do: typeMath
+      name: offset
+      value: "-1"
+      expect:
+          renders:
+              segment1: { endpoints: [[0, 0], [4, 0]] }
+    - do: typeMath
+      name: offset
+      value: "1"
+      expect:
+          renders:
+              segment1: { endpoints: [[-4, 0], [0, 0]] }
+    - do: typeMath
+      name: offset
+      value: "5"
+      expect:
+          renders:
+              segment1: { endpoints: [[-4, 0], [0, 0]] }
+              P: { coords: [0, 0] }
+```
+
 
 
 The `midpointOffset` attribute controls where the `midpoint` point sits along the 
@@ -312,9 +487,14 @@ $(0,0)$ and $(4,0)$; and an offset of $1$ gives $(-4,0)$ and $(0,0)$.
 <p><c>numDimensions</c> = $segment1.numDimensions</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: lineSegment] numDimensions = 2"
+```
 
 
-The `numDimensions` property returns the number of dimesions of the `<lineSegment>{:dn}`.
+
+The `numDimensions` property returns the number of dimensions of the `<lineSegment>{:dn}`.
 
 
 
@@ -330,6 +510,13 @@ The `numDimensions` property returns the number of dimesions of the `<lineSegmen
 </graph>
 
 <p><c>length</c> = $segment1.length</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: lineSegment] length = 8.49"
+    references:
+        - { ref: $segment1.length, value: 8.48528137423857 }
 ```
 
 
@@ -349,6 +536,11 @@ The `length` property returns the length of the `<lineSegment>{:dn}`.
   <lineSegment name="segment1" endpoints="(0,0) (6,6)"/>
 </graph>
 <p><c>slope</c> = $segment1.slope</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: lineSegment] slope = 1"
 ```
 
 
@@ -372,6 +564,11 @@ The `slope` property returns the slope of the `<lineSegment>{:dn}`.
 <p><c>midpoint</c> = $segment1.midpoint</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: lineSegment, point] midpoint = (3,3)"
+```
+
 
 
 The `midpoint` property returns the actual midpoint of the `<lineSegment>{:dn}`, 
@@ -389,11 +586,34 @@ i.e. the average of its endpoints.
   <shortDescription>graph showing that the midpoint attribute point and the actual midpoint property differ when midpointOffset is nonzero</shortDescription>
   <point name="P" styleNumber="2">(0,0)</point>
   <lineSegment name="segment1" midpoint="$P" slope="0" length="4" midpointOffset="0.5"/>
-  <point styleNumber="4">$segment1.midpoint</point>
+  <point name="M" styleNumber="4">$segment1.midpoint</point>
 </graph>
 
 <p>The <c>midpoint</c> attribute point: <m>P</m> = $P</p>
 <p>The <c>midpoint</c> property (actual midpoint) = $segment1.midpoint</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, lineSegment, point] The midpoint attribute point: P = (0,0) The midpoint property (actual midpoint) = (-1,0)"
+    renders:
+        segment1: { endpoints: [[-3, 0], [1, 0]] }
+        M: { coords: [-1, 0] }
+steps:
+    - do: drag
+      name: P
+      to: [1, 1]
+      expect:
+          renders:
+              segment1: { endpoints: [[-2, 1], [2, 1]] }
+              M: { coords: [0, 1] }
+    - do: drag
+      name: M
+      to: [0, -2]
+      expect:
+          renders:
+              segment1: { endpoints: [[-2, -2], [2, -2]] }
+              P: { coords: [1, -2] }
 ```
 
 
