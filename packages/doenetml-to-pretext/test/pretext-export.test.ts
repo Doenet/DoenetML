@@ -829,17 +829,14 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells("#2952", "a problem's parts export differently")(
-        "text written straight into the parts of a problem is given a paragraph",
-        async () => {
-            source = `<problem><statement>Find the equilibria.</statement><hint>Factor.</hint><givenAnswer>0, 1</givenAnswer><solution>They are <m>0</m> and <m>1</m>.</solution></problem>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<problem xml:id="doenet-id-1"><statement><p>Find the equilibria.</p></statement><hint><p>Factor.</p></hint><answer><p>0, 1</p></answer><solution><p>They are <m>0</m> and <m>1</m>.</p></solution></problem>"`,
-            );
-        },
-    );
+    it("text written straight into the parts of a problem is given a paragraph", async () => {
+        source = `<problem><statement>Find the equilibria.</statement><hint>Factor.</hint><givenAnswer>0, 1</givenAnswer><solution>They are <m>0</m> and <m>1</m>.</solution></problem>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<problem xml:id="doenet-id-1"><statement><p>Find the equilibria.</p></statement><hint><p>Factor.</p></hint><answer><p>0, 1</p></answer><solution><p>They are <m>0</m> and <m>1</m>.</p></solution></problem>"`,
+        );
+    });
 
     it("text written straight into an introduction or a conclusion is given a paragraph", async () => {
         source = `<section><introduction>Read this first.</introduction><p>Body</p><conclusion>That is all.</conclusion></section>`;
@@ -869,34 +866,31 @@ describe("Pretext export", async () => {
         },
     );
 
-    failsOnCells("#2952", "a statement's parts are taken into a paragraph")(
-        "the parts of a statement are not taken into a paragraph",
-        async () => {
-            // A `<statement>` or `<solution>` inside a `<p>` is no longer read as a part of
-            // the problem: the solution escapes the publisher's settings for solutions.
-            source = `<problem><statement><p>What is 1+1?</p></statement><solution><p>2</p></solution></problem>`;
-            let exported = await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported).toMatch(/<problem[^>]*><statement>/);
-            expect(exported).not.toContain("<p><statement>");
-            expect(exported).not.toMatch(/<p>[^<]*<solution/);
+    it("the parts of a statement are not taken into a paragraph", async () => {
+        // A `<statement>` or `<solution>` inside a `<p>` is no longer read as a part of
+        // the problem: the solution escapes the publisher's settings for solutions.
+        source = `<problem><statement><p>What is 1+1?</p></statement><solution><p>2</p></solution></problem>`;
+        let exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported).toMatch(/<problem[^>]*><statement>/);
+        expect(exported).not.toContain("<p><statement>");
+        expect(exported).not.toMatch(/<p>[^<]*<solution/);
 
-            source = `<theorem><statement><p>T</p></statement><proof><p>P</p></proof></theorem>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatch(/<theorem[^>]*><statement>/);
+        source = `<theorem><statement><p>T</p></statement><proof><p>P</p></proof></theorem>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toMatch(
+            /<theorem[^>]*><statement>/,
+        );
 
-            // Text beside a hint is given a paragraph of its own, and the hint stands apart.
-            source = `<problem>What is 1+1? <hint><p>Count.</p></hint></problem>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatch(/<p>What is 1\+1\?<\/p><hint>/);
+        // Text beside a hint is given a paragraph of its own, and the hint stands apart.
+        source = `<problem>What is 1+1? <hint><p>Count.</p></hint></problem>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toMatch(
+            /<p>What is 1\+1\?<\/p><hint>/,
+        );
 
-            source = `<section>Intro<paragraphs><title>P</title><p>x</p></paragraphs></section>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatch(/<p>Intro<\/p><paragraphs>/);
-        },
-    );
+        source = `<section>Intro<paragraphs><title>P</title><p>x</p></paragraphs></section>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toMatch(
+            /<p>Intro<\/p><paragraphs>/,
+        );
+    });
 
     it("a blank text input prints its label and is as wide as on screen", async () => {
         // 200px at PreTeXt's 5/11 em a character, with 16px text: 28 characters.
@@ -1648,10 +1642,11 @@ describe("Pretext export", async () => {
         },
     );
 
-    failsOnCells("#2952", "a cascade's steps export differently")(
-        "renders a cascade",
-        async () => {
-            source = `<cascade boxAll>
+    failsOnCells(
+        "#2952",
+        "the export is the same, but the cells core numbers its elements differently, so the doenet ids the test names differ",
+    )("renders a cascade", async () => {
+        source = `<cascade boxAll>
                     <section>
                         <p>hi</p>
                         <problem><p><answer>4</answer></p></problem>
@@ -1660,8 +1655,8 @@ describe("Pretext export", async () => {
                         <p>there</p>
                     </section>
                   </cascade>`;
-            expect(await coreRunner.processToFlatDastAsFragment(source))
-                .toMatchInlineSnapshot(`
+        expect(await coreRunner.processToFlatDastAsFragment(source))
+            .toMatchInlineSnapshot(`
               "<section xml:id="doenet-id-2">
                                       <p>hi</p>
                                       <problem xml:id="doenet-id-4"><p><m><fillin characters="8"></fillin></m></p></problem>
@@ -1669,8 +1664,7 @@ describe("Pretext export", async () => {
                                       <p>there</p>
                                   </section>"
             `);
-        },
-    );
+    });
 
     it("does not export a title written in a cascade", async () => {
         // A cascade has no heading, so a `<title>` in one is not rendered
