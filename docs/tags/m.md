@@ -51,8 +51,8 @@ expectedFailures:
 **Statement.** A reference in an `<m>` puts the value it names in the LaTeX, and follows it as it
 changes; two written side by side are typeset side by side. A referenced input that is empty puts a
 blank in. A `<math>` or a `<number>` written in it puts its value, typeset; a `<boolean>` its `true`
-or `false`; a `<point>` or a `<vector>` its coordinates as a tuple; a `<function>` its formula; a
-`<text>` its characters, raw, as if written there (#3250, VALUES-2.7).
+or `false`; a `<point>` its coordinates as a tuple; a `<function>` its formula; a `<text>` its
+characters, raw, as if written there (#3250, VALUES-2.7).
 
 ```yaml case
 name: a reference puts its value in, and follows it
@@ -77,8 +77,8 @@ expectedFailures:
 
 ```yaml case
 name: a point puts its coordinates in, and a function its formula
-doenetML: <point name="P">(1,2)</point><function name="f">x^2+1</function><m>A = $P, f = $f</m>
-expect: { shows: "(1, 2) x^{2} + 1 A = ( 1, 2 ), f = x^{2} + 1" }
+doenetML: <setup><point name="P">(1,2)</point><function name="f">x^2+1</function></setup><m>A = $P, f = $f</m>
+expect: { shows: "A = ( 1, 2 ), f = x^{2} + 1" }
 expectedFailures:
     cells:
         ref: "#3320"
@@ -101,8 +101,8 @@ expect: { shows: "x = 3 + y^{2}" }
 
 ```yaml case
 name: a boolean and a text written in it go in as their values
-doenetML: <m>a <boolean>true</boolean> <text>hi</text></m>
-expect: { shows: "a true hi" }
+doenetML: <m>a <boolean>true</boolean> <text>hi</text> <text>\beta</text></m>
+expect: { shows: "a true hi \\beta" }
 expectedFailures:
     cells:
         ref: "#4030"
@@ -115,16 +115,17 @@ expectedFailures:
 
 ### m.inputs: an input written in an `<m>` is a blank until filled, then its value
 
-**Statement.** An input written in an `<m>` is drawn in the math: while it is empty, the LaTeX has a
-blank in its place, and once it is filled, its value; cleared, it is a blank again. `$m.latex` holds
-the value of each input and reference in it. An `<m>` is a value (VALUES-1.5), so a hidden input or
-math written in it still takes part in it (INHERITANCE-1.12): a filled hidden input's value goes in.
-What an empty hidden input leaves, a blank or nothing, is open. A `<shortDescription>` in the input
-changes nothing drawn.
+**Statement.** A `<mathInput>` or a `<textInput>` written in an `<m>` is drawn in the math (how a
+`<choiceInput>` is drawn is open): while it is empty, the LaTeX has a blank in its place, and once
+it is filled, its value; cleared, it is a blank again. `$m.latex` holds the value of each input and
+reference in it. An `<m>` is a value (VALUES-1.5), so a hidden input or math written in it still
+takes part in it (INHERITANCE-1.12): a filled hidden input's value goes in. What an empty hidden
+input leaves, a blank or nothing, is open. A `<shortDescription>` in the input changes nothing
+drawn.
 
 ```yaml case
 name: an empty input is a blank, a filled one its value, and cleared a blank again
-doenetML: <m name="a">x = <mathInput name="mi"/></m>
+doenetML: <m name="a">x = <mathInput name="mi"><shortDescription>value of x</shortDescription></mathInput></m>
 expect: { shows: "x = ＿" }
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { shows: "x = 5" } }
@@ -133,7 +134,7 @@ steps:
 
 ```yaml case
 name: the latex holds the blank, then the value
-doenetML: <m name="a">x = <mathInput name="mi"><shortDescription>value of x</shortDescription></mathInput></m><p>{$a.latex}</p>
+doenetML: <m name="a">x = <mathInput name="mi"/></m><p>{$a.latex}</p>
 expect: { shows: "x = ＿ {x = \\underline{\\hspace{2em}}}" }
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { shows: "x = 5 {x = 5}" } }

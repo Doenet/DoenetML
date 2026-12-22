@@ -19,8 +19,8 @@ number. `$e.latex` is its LaTeX.
 
 ```yaml case
 name: an me draws its LaTeX, with no number
-doenetML: <p>a</p><me name="e">x^2 + \frac{1}{2}</me><p>{$e.latex} {$e.text}</p>
-expect: { shows: "a x^2 + \\frac{1}{2} {x^2 + \\frac{1}{2}} {x² + 1/2}" }
+doenetML: <p>a</p><me name="e">x^2 + \frac{1}{2}</me><men name="f">y</men><p>{$e.latex} {$e.text} {$f.equationTag}</p>
+expect: { shows: "a x^2 + \\frac{1}{2} y {x^2 + \\frac{1}{2}} {x² + 1/2} {1}" }
 expectedFailures:
     cells:
         ref: "#4266"

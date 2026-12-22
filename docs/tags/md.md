@@ -19,8 +19,15 @@ break, a numbered row's number after it.
 
 ```yaml case
 name: an md draws its rows, aligned, with no numbers
-doenetML: <md name="d"><mrow>x &= 1</mrow><mrow>y &= 2</mrow></md>
-expect: { shows: "\\notag x & = 1\\\\\\notag y & = 2" }
+doenetML: <md name="d"><mrow>x &= 1</mrow><mrow>y &= 2</mrow></md><p>{$d.latex}</p>
+expect: { shows: "\\notag x & = 1\\\\\\notag y & = 2 {\\notag x & = 1\\\\\\notag y & = 2}" }
+expectedFailures:
+    cells:
+        ref: "#4266"
+        reason: "an md has no latex property: an error box at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$d.latex"'
 ```
 
 ```yaml case
