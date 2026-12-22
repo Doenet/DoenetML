@@ -154,8 +154,14 @@ passes a message's `initialState` to the viewer. A document is flagged
 (`roundtrip`) when the reloaded one differs from the one before. The
 comparison covers what is drawn (`extract.js`'s elements and their own
 text) and each control's value: a field's text, a box's checked state, a
-MathQuill field's content. It is also flagged when the page reports no
-state (`nostate`) or the worker says it did not restore it (`notrestored`).
+MathQuill field's content. It is also flagged when the worker says it did
+not restore the state (`notrestored`). A page that reports no state is
+fine: nothing changed, and the reload starts afresh. Each look waits for
+math to be typeset, and a page that changes by itself between two looks a
+second apart (an animation) is listed under `unstable`, not compared.
+Controls named by an id React's `useId` made, which differs from one load
+to the next, are named by their place. `--recheck FILE` scans only the
+documents an earlier result flagged.
 The page before is compared after a blur, once its state is taken: a reload
 enters an edit not entered (SAVING-2.4), and nothing on it has focus. A board's labels are compared as a set: after a pan one comes last, or twice,
 where a fresh board draws each once, in order. `--fixtures` adds a typed math answer and a typed text answer.
