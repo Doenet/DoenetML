@@ -698,6 +698,17 @@ function runAction(
                 prop: "stable",
                 value: !doc.readProperties(c, ["stable"]).stable,
             });
+        // A division a reader opens and closes (ADR 0084, #4084): its own
+        // open state (its `open`, which the core writes to it), which shows
+        // while it is collapsible.
+        case "section.revealSection":
+        case "aside.revealSection":
+        case "proof.revealSection":
+            return request({ prop: "open", value: true });
+        case "section.closeSection":
+        case "aside.closeSection":
+        case "proof.closeSection":
+            return request({ prop: "open", value: false });
         case "hint.toggle":
             return request({ prop: "open", value: Boolean(args.open) });
         case "hint.revealHint":
