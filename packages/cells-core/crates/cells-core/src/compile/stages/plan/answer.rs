@@ -906,6 +906,7 @@ impl<'a> Planning<'a> {
             expanded: Source::absent(),
             showPreview: Source::absent(),
             labelIsName: Source::absent(),
+            label: Source::absent(),
         })
     }
 

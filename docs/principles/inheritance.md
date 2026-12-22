@@ -5151,12 +5151,6 @@ steps:
 name: a reference to a label keeps its markup in a p, and is its text in a text
 doenetML: <textInput name="ti"><label name="l">Hello <em>there</em></label></textInput><p>$l</p><text>$l</text>
 expect: { shows: "[] Hello there Hello there" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "$l of an input's label shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
