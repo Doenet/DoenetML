@@ -885,6 +885,14 @@ impl Core {
             && self.doc.is_point_prop(CompIdx::new(comp), prop)
     }
 
+    /// Whether prop `prop` of component `comp` is a point's or a vector's
+    /// own coordinates, as many as it has (#2989): a write of a point in
+    /// the plane moves its first two.
+    pub fn is_coords_prop(&self, comp: u32, prop: &str) -> bool {
+        (comp as usize) < self.doc.n_components()
+            && self.doc.is_coords_prop(CompIdx::new(comp), prop)
+    }
+
     /// The name of item `k` (1-based) of list prop `prop` of component
     /// `comp`, or `undefined`: the prop a core API request on one item of
     /// a list writes (ADR 0120).

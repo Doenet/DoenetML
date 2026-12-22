@@ -18,6 +18,8 @@ component! {
     /// shape's (`extend_value: List`).
     tags: ["pointList"],
     flags: [copyable, located, internal],
+    // What a reference to a list of points whole shows as (#3447).
+    roles: [PointValues],
     over_value: OverValuePointList,
     // Extending a repeat's points, a point list over them (ADR 0091).
     over_iterations: PointListOverIterations,

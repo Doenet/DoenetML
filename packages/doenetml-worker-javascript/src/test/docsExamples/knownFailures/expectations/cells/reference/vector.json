@@ -1,20 +1,4 @@
 {
-    "reference/vector.mdx#106a55f661": {
-        "ref": "#2989",
-        "reason": "a vector has no xs property: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at"
-        ]
-    },
-    "reference/vector.mdx#270f864a19": {
-        "ref": "#2989",
-        "reason": "a vector has no xs property: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at"
-        ]
-    },
     "reference/vector.mdx#4955ff319b": {
         "ref": "#3428",
         "reason": "displayWithAngleBrackets is refused and a vector has no latex property",

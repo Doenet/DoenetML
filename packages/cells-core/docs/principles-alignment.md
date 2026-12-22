@@ -137,7 +137,7 @@ answer. "Departs" means a different answer.
 | REFERENCES-2.2 | `<group extend="$m"/>` is refused, with two errors (type mismatch, "cannot copy a `<group>`"); REFERENCES-2.2 wants one `e0065` naming `<group>$m</group>` |
 | REFERENCES-2.2 | 1 holds trivially: every repeat extend is refused (REFERENCES-1.9). 2 is N/A (`copy`). 3 is refused |
 | NAMES-1.7 | **Holds**: `<numberList name="L"><number>3</number><number>$L[1]+1</number></numberList>` is `3, 4`, a `<mathList>` likewise, and entries reading each other are `e0005` |
-| NAMES-1.3 | **Holds** for `$P.coords[1]`, `$v.displacement[1]` and `$v.head[2]`. `$P.xs` names nothing (`cells-unknown-prop`), and `$n.value[1]` is `cells-path-too-deep` (NAMES-1.3: `w0100`) |
+| NAMES-1.3 | **Holds** for `$P.coords[1]`, `$v.displacement[1]` and `$v.head[2]`. `$P.xs` is the list of the point's coordinates (#2989), and `$n.value[1]` is `cells-path-too-deep` (NAMES-1.3: `w0100`) |
 | LISTS-1.7 | **Departs** (§2.9). `<math>$l + 1</math>` is refused as `cells-bad-math` (LISTS-1.7 wants a blank with `w0203`), with a message that doesn't say it is a list. `<point>1, 2</point>` is refused (holds). `<evaluate input="$l">` is refused (arity) and `$$f($l)` is silent (§2.6) |
 | LISTS-2.9 | **Partial**: a list of one holds (`($l)` is `5`, `{$l}` is `{5}`); a list of 0 or several in brackets is refused (`cells-bad-math`), and so is `(<sequence/>)` |
 | LISTS-1.8 | **Since done** (§6.4): `<list>` replaces the typed tags, which are `e0002`. At `a3aec1b`: `<list>` is `e0002`. `mergeMathLists` is supported, where LISTS-1.7 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems`. An empty `<numberList>` inside a `<textList>` is no `e0076` |
@@ -319,9 +319,9 @@ condition (`hide="not $sel"`). `xs` as an attribute of a point or a
 vector loads.
 
 **Left:** `<list type="vector">` (`cells-unsupported`): the core has no
-vector list, so LISTS-2.10's vector lists from points wait on one; and `$v.xs`,
-`$P.xs` (PROPERTIES-2.1): a combined prop is a tuple, so a list-valued one
-needs new plumbing. `valueOnBlank` on a `<text>` or `<math>` makes its
+vector list, so LISTS-2.10's vector lists from points wait on one. (`$v.xs`
+and `$P.xs`, PROPERTIES-2.1, are now modelled: a combined prop typed as a
+list is read as a list of its parts, #2989.) `valueOnBlank` on a `<text>` or `<math>` makes its
 value computed, so a request no longer writes through it (VALUES-2.5 keeps
 writes unchanged); a `<number>`'s writes through. A blank written into a
 `<when>` by hand (`$mi = x + ＿`) parses as a symbol, so `matchBlanks`
@@ -370,8 +370,8 @@ No decision needed:
 7. **Done.** ~~DIAGNOSTICS-1.2 (M).~~ An attribute in error drops the attribute and
    keeps the tag, with an error box after it; an error in unrendered content gets
    an error box at the nearest rendered place.
-8. **Coverage, left:** `<list type="vector">` (LISTS-2.10), `xs` as a property of a
-   vector and a point (PROPERTIES-2.1).
+8. **Coverage, left:** `<list type="vector">` (LISTS-2.10). (~~`xs` as a property of a
+   vector and a point (PROPERTIES-2.1)~~: done, #2989.)
 
 **Done.** ~~Decisions first: DIAGNOSTICS-2.2 and DIAGNOSTICS-2.7 make an unparsable math a warning and a
 reference naming nothing an error, both against ADR 0046 and ADR 0013;

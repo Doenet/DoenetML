@@ -1,9 +1,4 @@
 {
-    "reference/rectangle.mdx#0e61f66664": {
-        "ref": "#3447",
-        "reason": "vertices gives one coordinate, not points",
-        "fails": ["after the load: shows", "after step 1 (drag): shows"]
-    },
     "reference/rectangle.mdx#2c7544d221": {
         "ref": "#4063",
         "reason": "rigid and preserveSimilarity are unsupported on a rectangle: a corner drag resizes it",
@@ -17,20 +12,5 @@
             "after step 2 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r\\\"",
             "after step 2 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"s\\\""
         ]
-    },
-    "reference/rectangle.mdx#ba75c28178": {
-        "ref": "#3447, #3320",
-        "reason": "vertices gives one coordinate, and verticesDraggable reads as 1",
-        "fails": ["after the load: shows"]
-    },
-    "reference/rectangle.mdx#c2670b8bb9": {
-        "ref": "#3447",
-        "reason": "vertices gives one coordinate, not points, so a vertex in the graph is a number",
-        "fails": ["after the load: shows", "after step 1 (drag): shows"]
-    },
-    "reference/rectangle.mdx#c6109712a5": {
-        "ref": "#3447",
-        "reason": "vertices gives one coordinate, not points",
-        "fails": ["after the load: shows", "after step 2 (drag): shows"]
     }
 }

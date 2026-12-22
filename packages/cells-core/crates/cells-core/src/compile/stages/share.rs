@@ -333,7 +333,7 @@ impl Share<'_> {
                 (Sel::Port(k), _) => k as usize,
                 (Sel::Whole, Some(p)) if p.of == ty => match p.sel {
                     PropSel::At(PropAt::Position(i)) => i,
-                    PropSel::Parts { len: 1, idx } => idx[0] as usize,
+                    PropSel::Parts { len: 1, idx, .. } => idx[0] as usize,
                     _ => return None,
                 },
                 (Sel::Coord(j), Some(p)) if p.of == ty => match p.sel {

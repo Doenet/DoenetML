@@ -1,12 +1,4 @@
 {
-    "reference/vector.mdx#106a55f661": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'v1' has no prop 'xs'"
-    },
-    "reference/vector.mdx#270f864a19": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'v' has no prop 'xs'"
-    },
     "reference/vector.mdx#4955ff319b": {
         "ref": "#3163",
         "reason": "cells-unsupported-attribute: attribute 'displayWithAngleBrackets' is not supported on <vector> in this core: nothing reads it, so the tag is made without it"

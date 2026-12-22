@@ -275,15 +275,19 @@ impl RefProp {
     /// Whether it is two cells that are a point (a circle's `center`, a
     /// segment's `midpoint`).
     pub(crate) fn is_pair(&self) -> bool {
-        matches!(self.sel, crate::components::PropSel::Parts { .. })
-            && (self.sel.parts().len() == 2 || self.is_coords())
+        matches!(
+            self.sel,
+            crate::components::PropSel::Parts { list: false, .. }
+        ) && (self.sel.parts().len() == 2 || self.is_coords())
     }
 
     /// Whether it is a point's or a vector's coordinates, a part for each
     /// of up to three (#2989): as many cells as it has.
     pub(crate) fn is_coords(&self) -> bool {
-        matches!(self.sel, crate::components::PropSel::Parts { .. })
-            && self.sel.parts().len() == crate::limits::MAX_POINT_DIMS
+        matches!(
+            self.sel,
+            crate::components::PropSel::Parts { list: false, .. }
+        ) && self.sel.parts().len() == crate::limits::MAX_POINT_DIMS
             && matches!(
                 self.of.text_kind(),
                 Some(crate::components::TextKind::Coords(..))

@@ -1033,7 +1033,13 @@ impl ComponentType {
             return None;
         }
         if let Some(parts) = self.combined_prop(name) {
-            return Some(self.parts_sel(parts));
+            // A combined prop typed as a list is read as a list of its
+            // parts (a point's `xs`, #2989).
+            let mut sel = self.parts_sel(parts);
+            if let PropSel::Parts { list, .. } = &mut sel {
+                *list = matches!(self.prop_type(name), Some(PropType::ListOf(_)));
+            }
+            return Some(sel);
         }
         if let Some(at) = self.prop_at(name) {
             return Some(PropSel::At(at));
@@ -1057,6 +1063,7 @@ impl ComponentType {
         PropSel::Parts {
             idx,
             len: parts.len() as u8,
+            list: false,
         }
     }
 
@@ -1118,8 +1125,13 @@ impl ComponentType {
             PropSel::Derived { op, .. } => derived::DERIVED[op as usize].name.into(),
             PropSel::At(PropAt::Sequence(i)) => self.shape().sequence_name(i).unwrap_or("").into(),
             PropSel::Parts { .. } => {
-                let named = |parts: &[&str]| self.parts_sel(parts) == sel;
-                if let Some((name, _)) = self.def().combined_props.iter().find(|(_, p)| named(p)) {
+                let named = |parts: &[&str]| self.parts_sel(parts).parts() == sel.parts();
+                if let Some((name, _)) = self
+                    .def()
+                    .combined_props
+                    .iter()
+                    .find(|(name, p)| named(p) && self.resolve_prop(name) == Some(sel))
+                {
                     return (*name).into();
                 }
                 match self
@@ -2106,7 +2118,9 @@ mod tests {
         // (#3497) added two more.
         // `holds_input` says a cell's content holds an input it draws
         // (REFERENCES-1.11), which it does not read as math.
-        const PLAN_CTX_METHODS: usize = 98;
+        // `ref_list_parts` says a reference names a point's `xs`, which an
+        // `<updateValue>` writes as the point (#2989).
+        const PLAN_CTX_METHODS: usize = 99;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

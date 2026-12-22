@@ -4,11 +4,6 @@
         "reason": "no info for the blank to",
         "fails": ["after the load: no info at \"<repeatForSequence "]
     },
-    "reference/polygon.mdx#20b6d12bd4": {
-        "ref": "#3447",
-        "reason": "vertices gives one coordinate, not points",
-        "fails": ["after the load: shows"]
-    },
     "reference/polygon.mdx#72767038ae": {
         "ref": "#4065",
         "reason": "reflectPolygon isn't an action of a polygon (a warning at each callAction, at the load and at each click), so a click reflects nothing",

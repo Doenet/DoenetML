@@ -2489,7 +2489,6 @@ expectedFailures:
         reason: "a list award adds a plain input, or is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unknown-prop at "$P.xs'
             - 'unexpected error cells-unsupported at "<answer name=\"a10\"><group><award>1, 2<'
             - 'unexpected error cells-unsupported at "<answer name=\"a14\"><collect'
             - 'after step 10 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
