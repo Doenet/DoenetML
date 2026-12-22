@@ -210,6 +210,22 @@
                 {
                     "diff": "style:c:margin-top",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:document:display",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:graph:display",
+                    "issue": 3345
                 }
             ]
         },
@@ -556,6 +572,22 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:document:display",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:graph:display",
+                    "issue": 3345
                 }
             ]
         },
@@ -683,6 +715,22 @@
                 {
                     "diff": "style:attr:margin-top",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:document:display",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:graph:display",
+                    "issue": 3345
                 },
                 {
                     "diff": "style:ul:margin-bottom",
@@ -1127,10 +1175,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:div",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
                 },
@@ -1155,12 +1199,20 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "style:callAction:display",
+                    "issue": 3348
+                },
+                {
                     "diff": "style:document:margin-bottom",
                     "issue": 3960
                 },
                 {
                     "diff": "style:document:margin-top",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:graph:display",
+                    "issue": 3345
                 },
                 {
                     "diff": "style:mathInput:background-color",
@@ -1337,6 +1389,22 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:document:display",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:graph:display",
+                    "issue": 3345
                 }
             ]
         },
@@ -2336,6 +2404,22 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:document:display",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:graph:display",
+                    "issue": 3345
                 }
             ]
         },
@@ -2377,6 +2461,22 @@
                 {
                     "diff": "style:c:margin-top",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:document:display",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:graph:display",
+                    "issue": 3345
                 }
             ]
         },
@@ -2423,6 +2523,22 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:document:display",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:graph:display",
+                    "issue": 3345
                 }
             ]
         },
@@ -2464,10 +2580,6 @@
                 },
                 {
                     "diff": "dom:paginator",
-                    "issue": 2924
-                },
-                {
-                    "diff": "dom:paginatorControls",
                     "issue": 2924
                 },
                 {
