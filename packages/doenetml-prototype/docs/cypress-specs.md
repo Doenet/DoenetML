@@ -555,7 +555,12 @@ reload/host cases, which move to family 7.
      in both: the prototype draws the same variant on every load.
      - `answerValidation/pointlocation.cy.js`
      - reload cases from mathinput, textinput and matrixinput
-     - `tagSpecific/video.cy.js` and `answerValidation/videoProgress.cy.js` (YouTube API)
+     - `answerValidation/videoProgress.cy.js` (YouTube API)
+   - **Ported**: `prototype/videoTag.cy.js` holds all 15 cases of `tagSpecific/video.cy.js`.
+     segmentsWatched is shown in the document and read in pairs. The 8 cases that read a
+     video's state, time or duration (4 on youtube.com, 4 on a fake player) are known
+     failures on CORE-REQUESTS row 66. The youtube.com cases need the network CI has;
+     `SKIP_YOUTUBE_TESTS` leaves them out.
 8. **Prefigure**, 33 tests, once the prototype has a prefigure graph renderer. The specs are
    mostly renderer-level and can move almost unchanged.
    - **Ported**, each load sent to the prototype: every spec of `prefigure/` but the opt-in
