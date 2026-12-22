@@ -1298,6 +1298,30 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list's latex is not its own; an entry's is the entry's
+doenetML: <list name="l">x/y a^b</list><p name="q">$l[1].latex|$l[2].latex</p><p name="r">$l.latex</p>
+expect:
+    showsOf:
+        - { name: q, shows: "\\frac{x}{y}|a^{b}" }
+        - { name: r, shows: "⟦w0200⟧" }
+    diagnostics:
+        - { level: error, marks: $l.latex, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the error shows no box"
+        fails:
+            - "after the load: r shows"
+    cells:
+        ref: "#4378"
+        reason: "a property after an index into the list is refused (cells-path-too-deep): an error with a box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$l[1].latex"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l[2].latex"'
+```
+
+```yaml case
 name: a collection's settings are its own
 doenetML: <list name="l" hide>1 2</list><p>$l.hide</p>
 expect: { shows: "true" }
@@ -4887,6 +4911,24 @@ expectedFailures:
     reason: "the collect's avoidScientificNotation isn't given to its entries"
     fails:
       - "after the load: shows"
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: a list's reading settings act on its pieces and fill in for a math in it, whose own win
+doenetML: |
+    <p><list functionSymbols="h">f(x) h(x) a(x)</list>|<list functionSymbols="h a"><math functionSymbols="g">h(x)</math> <math functionSymbols="g">g(x)</math> a(x)</list></p>
+    <p><list splitSymbols="false">xy yz</list>|<list splitSymbols="false">xy <math splitSymbols>yz</math> <math>zx</math></list></p>
+expect:
+    shows: "f x, h(x), a x|h x, g(x), a(x) \\operatorname{xy}, \\operatorname{yz}|\\operatorname{xy}, y z, \\operatorname{zx}"
+expectedFailures:
+    cells:
+        ref: "#2986"
+        reason: "functionSymbols and splitSymbols are unsupported on a list: errors at the list, and its pieces are read without them, with an info that xy is a product"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported-attribute at"
+            - 'after the load: unexpected info doenet-i0062 at "<list splitSymbols=\"false\">xy yz</list>"'
 ```
 
 ```yaml case

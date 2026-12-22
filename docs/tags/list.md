@@ -207,7 +207,7 @@ expect:
     shows: "＿, 3 ⟦e0098⟧"
     diagnostics:
         - { level: warning, marks: "<mathList><math>1,2</math><math>3</math></mathList>" }
-        - { level: error, marks: "<math>1,2</math>", code: doenet-e0098 }
+        - { level: error, marks: "<math>1,2</math>", quotes: ["<list>1,"], code: doenet-e0098 }
 expectedFailures:
     js:
         ref: "#2857"
@@ -406,6 +406,184 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: LISTS-1.2
+name: a value typed into an entry that is a number or a piece, written in the list or in a list nested in it, goes there
+doenetML: |
+    <p><numberList name="l"><number>1</number> 2 <numberList><numberList><number>3</number> 4</numberList></numberList></numberList></p>
+    <mathInput name="a">$l[1]</mathInput><mathInput name="b">$l[2]</mathInput><mathInput name="c">$l[3]</mathInput>
+expect:
+    shows: "1, 2, 3, 4 [1][2][3]"
+    diagnostics:
+        - { level: warning, marks: <numberList name="l"><number>1</number> 2 <numberList><numberList><number>3</number> 4</numberList></numberList></numberList> }
+        - { level: warning, marks: <numberList><numberList><number>3</number> 4</numberList></numberList> }
+        - { level: warning, marks: <numberList><number>3</number> 4</numberList> }
+steps:
+    - do: typeMath
+      name: a
+      value: "-1"
+      expect:
+          shows: "-1, 2, 3, 4 [-1][2][3]"
+          diagnostics:
+            - { level: warning, marks: <numberList name="l"><number>1</number> 2 <numberList><numberList><number>3</number> 4</numberList></numberList></numberList> }
+            - { level: warning, marks: <numberList><numberList><number>3</number> 4</numberList></numberList> }
+            - { level: warning, marks: <numberList><number>3</number> 4</numberList> }
+    - do: typeMath
+      name: b
+      value: "-2"
+      expect:
+          shows: "-1, -2, 3, 4 [-1][-2][3]"
+          diagnostics:
+            - { level: warning, marks: <numberList name="l"><number>1</number> 2 <numberList><numberList><number>3</number> 4</numberList></numberList></numberList> }
+            - { level: warning, marks: <numberList><numberList><number>3</number> 4</numberList></numberList> }
+            - { level: warning, marks: <numberList><number>3</number> 4</numberList> }
+    - do: typeMath
+      name: c
+      value: "-3"
+      expect:
+          shows: "-1, -2, -3, 4 [-1][-2][-3]"
+          diagnostics:
+            - { level: warning, marks: <numberList name="l"><number>1</number> 2 <numberList><numberList><number>3</number> 4</numberList></numberList></numberList> }
+            - { level: warning, marks: <numberList><numberList><number>3</number> 4</numberList></numberList> }
+            - { level: warning, marks: <numberList><number>3</number> 4</numberList> }
+expectedFailures:
+    cells:
+        ref: "#3462"
+        reason: "the value typed into a piece is saved, but lost on reload: the list shows 2 again"
+        fails:
+            - "after a save and reload: <p>"
+            - "after a save and reload: it saves"
+```
+
+```yaml case
+principle: LISTS-1.2
+name: a value typed into an entry that is a math or a piece, written in the list or in a list nested in it, goes there
+doenetML: |
+    <p><mathList name="l"><math>a</math> b <mathList><mathList><math>c</math> d</mathList></mathList></mathList></p>
+    <mathInput name="a">$l[1]</mathInput><mathInput name="b">$l[2]</mathInput><mathInput name="c">$l[3]</mathInput>
+expect:
+    shows: "a, b, c, d [a][b][c]"
+    diagnostics:
+        - { level: warning, marks: <mathList name="l"><math>a</math> b <mathList><mathList><math>c</math> d</mathList></mathList></mathList> }
+        - { level: warning, marks: <mathList><mathList><math>c</math> d</mathList></mathList> }
+        - { level: warning, marks: <mathList><math>c</math> d</mathList> }
+steps:
+    - do: typeMath
+      name: a
+      value: "p"
+      expect:
+          shows: "p, b, c, d [p][b][c]"
+          diagnostics:
+            - { level: warning, marks: <mathList name="l"><math>a</math> b <mathList><mathList><math>c</math> d</mathList></mathList></mathList> }
+            - { level: warning, marks: <mathList><mathList><math>c</math> d</mathList></mathList> }
+            - { level: warning, marks: <mathList><math>c</math> d</mathList> }
+    - do: typeMath
+      name: b
+      value: "q"
+      expect:
+          shows: "p, q, c, d [p][q][c]"
+          diagnostics:
+            - { level: warning, marks: <mathList name="l"><math>a</math> b <mathList><mathList><math>c</math> d</mathList></mathList></mathList> }
+            - { level: warning, marks: <mathList><mathList><math>c</math> d</mathList></mathList> }
+            - { level: warning, marks: <mathList><math>c</math> d</mathList> }
+    - do: typeMath
+      name: c
+      value: "r"
+      expect:
+          shows: "p, q, r, d [p][q][r]"
+          diagnostics:
+            - { level: warning, marks: <mathList name="l"><math>a</math> b <mathList><mathList><math>c</math> d</mathList></mathList></mathList> }
+            - { level: warning, marks: <mathList><mathList><math>c</math> d</mathList></mathList> }
+            - { level: warning, marks: <mathList><math>c</math> d</mathList> }
+expectedFailures:
+    cells:
+        ref: "#3462"
+        reason: "the value typed into a piece is saved, but lost on reload: the list shows b again"
+        fails:
+            - "after a save and reload: <p>"
+            - "after a save and reload: it saves"
+```
+
+```yaml case
+principle: LISTS-1.2
+name: a text typed into an entry that is a text or a piece, written in the list or in a list nested in it, goes there
+doenetML: |
+    <p><textList name="l"><text>a</text> b <textList><textList><text>c</text> d</textList></textList></textList></p>
+    <textInput name="a">$l[1]</textInput><textInput name="b">$l[2]</textInput><textInput name="c">$l[3]</textInput>
+expect:
+    shows: "a, b, c, d [a][b][c]"
+    diagnostics:
+        - { level: warning, marks: <textList name="l"><text>a</text> b <textList><textList><text>c</text> d</textList></textList></textList> }
+        - { level: warning, marks: <textList><textList><text>c</text> d</textList></textList> }
+        - { level: warning, marks: <textList><text>c</text> d</textList> }
+steps:
+    - do: typeText
+      name: a
+      value: "p"
+      expect:
+          shows: "p, b, c, d [p][b][c]"
+          diagnostics:
+            - { level: warning, marks: <textList name="l"><text>a</text> b <textList><textList><text>c</text> d</textList></textList></textList> }
+            - { level: warning, marks: <textList><textList><text>c</text> d</textList></textList> }
+            - { level: warning, marks: <textList><text>c</text> d</textList> }
+    - do: typeText
+      name: b
+      value: "q"
+      expect:
+          shows: "p, q, c, d [p][q][c]"
+          diagnostics:
+            - { level: warning, marks: <textList name="l"><text>a</text> b <textList><textList><text>c</text> d</textList></textList></textList> }
+            - { level: warning, marks: <textList><textList><text>c</text> d</textList></textList> }
+            - { level: warning, marks: <textList><text>c</text> d</textList> }
+    - do: typeText
+      name: c
+      value: "r"
+      expect:
+          shows: "p, q, r, d [p][q][r]"
+          diagnostics:
+            - { level: warning, marks: <textList name="l"><text>a</text> b <textList><textList><text>c</text> d</textList></textList></textList> }
+            - { level: warning, marks: <textList><textList><text>c</text> d</textList></textList> }
+            - { level: warning, marks: <textList><text>c</text> d</textList> }
+expectedFailures:
+    cells:
+        ref: "#3462"
+        reason: "the text typed into a piece is saved, but lost on reload: the list shows b again"
+        fails:
+            - "after a save and reload: <p>"
+            - "after a save and reload: it saves"
+```
+
+```yaml case
+principle: LISTS-1.2
+name: a point typed into an input reaches the two entries it is made of, and a list reading the list follows
+doenetML: |
+    <p><numberList name="l"><number>9</number> <number>8</number><number>7</number></numberList></p>
+    <p><mathList>$l</mathList></p>
+    <mathInput name="a">$l[2]</mathInput><mathInput name="b"><point>($l[1],$l[3])</point></mathInput>
+expect:
+    shows: "9, 8, 7 9, 8, 7 [8][(9, 7)]"
+    diagnostics:
+        - { level: warning, marks: <numberList name="l"><number>9</number> <number>8</number><number>7</number></numberList> }
+        - { level: warning, marks: <mathList>$l</mathList> }
+steps:
+    - do: typeMath
+      name: a
+      value: "83"
+      expect:
+          shows: "9, 83, 7 9, 83, 7 [83][(9, 7)]"
+          diagnostics:
+            - { level: warning, marks: <numberList name="l"><number>9</number> <number>8</number><number>7</number></numberList> }
+            - { level: warning, marks: <mathList>$l</mathList> }
+    - do: typeMath
+      name: b
+      value: "(-1, 2)"
+      expect:
+          shows: "-1, 83, 2 -1, 83, 2 [83][(-1, 2)]"
+          diagnostics:
+            - { level: warning, marks: <numberList name="l"><number>9</number> <number>8</number><number>7</number></numberList> }
+            - { level: warning, marks: <mathList>$l</mathList> }
+```
+
+```yaml case
 principle: LISTS-1.7
 name: a math whose value is a list is one entry, counted once for maxNumber
 doenetML: |
@@ -493,4 +671,103 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
             - 'after step 4 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
             - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
+```
+
+```yaml case
+name: a maxNumber from an input cuts a list joined from lists of any type written in it, nested too, and an extend follows
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <p><list name="a" type="number" maxNumber="$n"><list type="number">1 2 3</list></list>|<list name="b" type="number" maxNumber="$n"><list type="math">1 2 3</list></list>|<list name="c" type="text" maxNumber="$n"><list type="math">1 2 3</list></list>|<list name="d" type="text" maxNumber="$n"><list type="number">1 2 3</list></list>|<list name="e" type="math" maxNumber="$n">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list></p>
+    <p><list extend="$a"/>|<list extend="$b"/>|<list extend="$c"/>|<list extend="$d"/>|<list extend="$e"/></p>
+expect:
+    shows: "[2] 1, 2|1, 2|1, 2|1, 2|1, 2 1, 2|1, 2|1, 2|1, 2|1, 2"
+steps:
+    - do: typeMath
+      name: n
+      value: "4"
+      expect: { shows: "[4] 1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3, 4 1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3, 4" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] 1|1|1|1|1 1|1|1|1|1" }
+    - do: typeMath
+      name: n
+      value: "5"
+      expect: { shows: "[5] 1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3, 4, 5 1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3, 4, 5" }
+expectedFailures:
+    cells:
+        ref: "#4284"
+        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in each list's place and its extend's"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
+            - 'after the load: unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
+            - 'after the load: unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
+            - 'after the load: unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
+            - 'after the load: unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"a\" type=\"number\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"b\" type=\"number\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"c\" type=\"text\" maxNumber=\"$n\"><list type=\"math\">1 2 3</list></list>"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"d\" type=\"text\" maxNumber=\"$n\"><list type=\"number\">1 2 3</list></list>"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"e\" type=\"math\" maxNumber=\"$n\">1 <list><list>2, 3</list> 4</list> <list>5 6</list></list>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$a\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$b\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$c\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$d\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$e\"/>"'
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.8, REFERENCES-1.5]
+name: a maxNumber written on an extend replaces the source's, and one written empty is read as not written, with a warning
+doenetML: |
+    <p><list name="l" maxNumber="3">1 2 3 4 5</list>|<list name="e" extend="$l" maxNumber="4"/>|<list extend="$e" maxNumber=""/>|<list extend="$l" maxNumber=""/></p>
+expect:
+    shows: "1, 2, 3|1, 2, 3, 4|1, 2, 3, 4|1, 2, 3"
+    diagnostics:
+        - { level: warning, marks: maxNumber="" }
+        - { level: warning, marks: maxNumber="" }
+expectedFailures:
+    js:
+        ref: "#4282, #4379"
+        reason: "the extend's larger maxNumber is ignored, so it and its extend keep three entries (#4282), and an empty maxNumber has no warning (#4379)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "maxNumber=\"\""'
+    cells:
+        ref: "#4379"
+        reason: "an empty maxNumber is an error at the tag (cells-bad-attribute-value), with an error box in the list's place"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "maxNumber=\"\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<list extend=\"$e\" maxNumber=\"\"/>"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<list extend=\"$l\" maxNumber=\"\"/>"'
 ```

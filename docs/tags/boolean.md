@@ -687,6 +687,37 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: [VALUES-2.3, VALUES-1.2]
+name: a blank entry from an index past the end counts, so a list holding one doesn't equal the list without it
+doenetML: |
+    <p><list name="n" type="number">3</list> <list name="m" type="math">x</list> <list name="t" type="text">dog</list> <number name="five">5</number></p>
+    <p><boolean><list type="number">$n[$five] 3</list> = <list type="number">3</list></boolean>|<boolean><list type="math">$m[$five] x</list> = <list type="math">x</list></boolean>|<boolean><list type="text">$t[$five] dog</list> = <list type="text">dog</list></boolean></p>
+expect:
+    shows: "3 x dog 5 false|false|false"
+    diagnostics:
+        - { level: info, marks: "$n[$five]" }
+        - { level: info, marks: "$m[$five]" }
+        - { level: info, marks: "$t[$five]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
+        fails:
+            - 'after the load: no info at "$n[$five]"'
+            - 'after the load: no info at "$m[$five]"'
+            - 'after the load: no info at "$t[$five]"'
+    cells:
+        ref: "#3536"
+        reason: "a list in a boolean is unsupported: each boolean is an error, and there is no info"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$n[$five]"'
+            - 'after the load: no info at "$m[$five]"'
+            - 'after the load: no info at "$t[$five]"'
+            - "after the load: unexpected error cells-unsupported at"
+```
+
+```yaml case
 name: two empty lists are equal, a list of one equals its entry, and a list is a set in a membership
 doenetML: |
     <p><boolean><list></list> = <list></list></boolean>|<boolean><list type="text"></list> = <list type="text"></list></boolean>|<boolean><list>1</list> = 1</boolean>|<boolean>1 = <list>1</list></boolean>|<boolean><list>1</list> = <math>1</math></boolean>|<boolean><list>1</list> = <number>1</number></boolean>|<boolean><list>1</list> = 2</boolean>|<boolean><list>1 2</list> = 1</boolean>|<boolean><list></list> = <list>1</list></boolean></p>
