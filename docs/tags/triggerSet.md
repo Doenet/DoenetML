@@ -161,103 +161,19 @@ expectedFailures:
         ref: "#2982"
         reason: "disabled is an unsupported attribute on a triggerSet, an updateValue and a callAction: an error box at each, and everything runs"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 1 (click): ns shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 2 (setBoolean): ns shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 3 (click): ns shows"
-            - 'after step 3 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 3 (click): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 3 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 3 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 3 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 3 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 4 (click): ns shows"
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 5 (setBoolean): ns shows"
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 6 (setBoolean): ns shows"
-            - 'after step 6 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 6 (setBoolean): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 6 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 6 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 6 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 6 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 7 (click): ns shows"
-            - 'after step 7 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 7 (click): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 7 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 7 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 7 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 7 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 8 (setBoolean): ns shows"
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 9 (setBoolean): ns shows"
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 10 (click): ns shows"
-            - 'after step 10 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 10 (click): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 10 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 10 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 10 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 10 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 11 (click): ns shows"
-            - 'after step 11 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 11 (click): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 11 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 11 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 11 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 11 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 12 (setBoolean): ns shows"
-            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 12 (setBoolean): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
             - "after step 13 (click): ns shows"
-            - 'after step 13 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 13 (click): unexpected error cells-unsupported-attribute at "<updateValue target=\"$n2\"'
-            - 'after step 13 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - 'after step 13 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhen=\"$b\"'
-            - 'after step 13 (click): unexpected error cells-unsupported-attribute at "<triggerSet triggerWhenObjectsClicked=\"$P\"'
-            - 'after step 13 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts4\"'
 ```
 
 ```yaml case
@@ -289,11 +205,6 @@ expectedFailures:
         ref: "#2982"
         reason: "disabled is an unsupported attribute on a triggerSet and an updateValue: an error box at each, and the second click runs them again"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue target=\"$k\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue target=\"$k\"'
             - "after step 2 (click): v shows"
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue target=\"$k\"'
+            - 'after step 1 (click): v shows "1 monkey 0 1", expected "1 kangaroo 1 1"'
 ```

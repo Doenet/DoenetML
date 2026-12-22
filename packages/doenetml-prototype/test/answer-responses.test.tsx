@@ -2,9 +2,9 @@
 /**
  * The host's button for the responses to an answer
  * (`showAnswerResponseButton`, `answerResponseCounts`, #3996), as
- * `DoenetViewer` draws it: beside each answer the host can name, by the
- * `rootName` its submitted event carries, which the cells core's view
- * sends; a click asks the host for the responses.
+ * `DoenetViewer` draws it: beside each answer, by the `rootName` its
+ * submitted event carries (its element's html id); a click asks the host
+ * for the responses.
  */
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
@@ -87,8 +87,10 @@ describe("the answer response button", () => {
         const buttons = [
             ...container.querySelectorAll(".answer-response-button"),
         ];
-        // The named answer's; an unnamed one has no name to count by yet.
-        expect(buttons.map((b) => b.textContent)).toEqual(["3"]);
+        // Every answer has one, keyed by its html id, the rootName its
+        // submitted event carries: the named one's count, and none yet for
+        // the other.
+        expect(buttons.map((b) => b.textContent)).toEqual(["3", "0"]);
 
         const post = vi
             .spyOn(window, "postMessage")

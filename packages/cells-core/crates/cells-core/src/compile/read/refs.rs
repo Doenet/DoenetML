@@ -1446,6 +1446,23 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                     continue;
                 }
+                // `$s[1][2]`: a pick whose every option holds one component,
+                // of types that join, stands for it, and the index reads
+                // into it, through the choice's interface (LISTS-2.4,
+                // #3894).
+                if let At::SelectPick(cid) = at
+                    && let def = self.choice(cid)
+                    && !def.branches.is_empty()
+                    && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                    && self.branches_type(&def.branches).is_some()
+                {
+                    let b = def.branches[0];
+                    let x = self.one_elem(b).expect("each option holds one");
+                    steps.push(Step::Iface(cid, Box::new([])));
+                    cur_t = b;
+                    at = At::Elem(x);
+                    after_iface = true;
+                }
                 let At::Elem(e) = at else {
                     if matches!(at, At::SelectPick(_)) {
                         return Err(Error::Banned(format!(
@@ -2571,9 +2588,19 @@ impl SourceReader<'_> {
         {
             return prop_of(r);
         }
-        // An answer that reads its one input itself: its own response.
+        // An answer that reads its one input itself: its own response. An
+        // input outside it is no field of it (#3706).
+        // A copy's inputs are its referent's.
+        let own_input = self.outlined(t).elems[e.index()].extend.is_some()
+            || self.elem_children(t, e).into_iter().any(|k| {
+                k == key.1
+                    || self
+                        .inputs_inside(t, k)
+                        .is_some_and(|inside| inside.contains(&key.1))
+            });
         if made.is_empty()
             && key.0 == 0
+            && own_input
             && self.outlined(t).elems[key.1.index()]
                 .component_type
                 .response()
