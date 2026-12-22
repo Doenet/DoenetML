@@ -1220,19 +1220,13 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "a label copied from another is printed again where the first one is, and the second comes out empty",
-    )(
-        "a label copied from another prints a lone \\( or \\) as written",
-        async () => {
-            // A label with no children of its own has only its string to print.
-            source = `<textInput name="t"><label>a \\) b</label></textInput><p>$t.label</p><p><label extend="$t.label"/></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`<p>a \\) b</p><p>a \\) b</p>`);
-        },
-    );
+    it("a label copied from another prints a lone \\( or \\) as written", async () => {
+        // A label with no children of its own has only its string to print.
+        source = `<textInput name="t"><label>a \\) b</label></textInput><p>$t.label</p><p><label extend="$t.label"/></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p>a \\) b</p><p>a \\) b</p>`,
+        );
+    });
 
     failsOnCells(
         "#2952",
@@ -2009,15 +2003,12 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"\\frac{1}{2}"`);
     });
 
-    failsOnCells("#2952", "a label exports nothing")(
-        "<label> renders its value text",
-        async () => {
-            source = `<label>My label text</label>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(`"My label text"`);
-        },
-    );
+    it("<label> renders its value text", async () => {
+        source = `<label>My label text</label>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(`"My label text"`);
+    });
 
     it("<displayDoenetML> renders its DoenetML source text", async () => {
         source = `<displayDoenetML><m>x+y</m></displayDoenetML>`;
