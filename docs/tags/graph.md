@@ -3195,15 +3195,12 @@ expectedFailures:
         fails:
             - "renders item1: it is"
             - "renders item2: it is"
-            - "$item1.disabled is"
             - "$item2.disabled is"
             - "after step 1 (drag): a1 shows"
             - "after step 2 (drag): a2 shows"
             - 'unexpected error cells-unsupported-attribute at "<updateValue name=\"item1\"'
             - 'unexpected error cells-unknown-prop at "$item2.anchor"'
-            - 'unexpected error cells-unknown-prop at "$item2.positionFromAnchor"'
             - 'unexpected error cells-unknown-prop at "$item2.draggable"'
-            - 'unexpected error cells-unknown-prop at "$item2.disabled"'
 ```
 
 ```yaml case
@@ -3423,15 +3420,11 @@ expectedFailures:
         fails:
             - "renders ti"
             - "renders u"
-            - "$ti.disabled is"
-            - "$u.disabled is"
             - "after step 1 (drag): a shows"
             - "after step 2 (drag): ba shows"
             - 'unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
             - 'unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - 'unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'unexpected error cells-unknown-prop at "$u.disabled"'
 ```
 
 ```yaml case
@@ -3651,15 +3644,11 @@ expectedFailures:
         fails:
             - "renders ti"
             - "renders u"
-            - "$ti.disabled is"
-            - "$u.disabled is"
             - "after step 1 (drag): a shows"
             - "after step 2 (drag): ba shows"
             - 'unexpected error cells-unsupported-attribute at "<booleanInput name=\"ti\"'
             - 'unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - 'unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'unexpected error cells-unknown-prop at "$u.disabled"'
 ```
 
 ```yaml case
@@ -3739,13 +3728,9 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<callAction name=\"c1\"'
             - 'unexpected error cells-unsupported-attribute at "<triggerSet name=\"t1\"'
             - 'unexpected error cells-unknown-prop at "$c2.anchor'
-            - 'unexpected error cells-unknown-prop at "$c2.positionFromAnchor'
             - 'unexpected error cells-unknown-prop at "$c2.draggable'
-            - 'unexpected error cells-unknown-prop at "$c2.disabled'
             - 'unexpected error cells-unknown-prop at "$t2.anchor'
-            - 'unexpected error cells-unknown-prop at "$t2.positionFromAnchor'
             - 'unexpected error cells-unknown-prop at "$t2.draggable'
-            - 'unexpected error cells-unknown-prop at "$t2.disabled'
             - "p1 shows"
             - "pc2 shows"
             - "pt2 shows"

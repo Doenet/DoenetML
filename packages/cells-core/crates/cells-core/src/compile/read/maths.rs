@@ -210,6 +210,7 @@ impl SourceReader<'_> {
                 && (ar.booleans_in_math || self.value_elem(t, m).is_none())
             {
                 let (inlined, read) = self.inline_evaluation(ar, t, scope, m, depth, binds)?;
+                ar.inlined_refs.extend(read.iter().copied());
                 plans.extend(read);
                 pieces.push(inlined);
                 continue;

@@ -299,15 +299,11 @@ describe(
             },
         );
 
-        knownFailure(
-            "#3996",
-            "a reload with local state and no variant requested picks a new variant",
-            "excluded sequence items, reload",
-            () => {
-                allowLocalState();
+        it("excluded sequence items, reload", () => {
+            allowLocalState();
 
-                for (let ind = 1; ind <= 4; ind++) {
-                    const doenetML = `
+            for (let ind = 1; ind <= 4; ind++) {
+                const doenetML = `
       <text name="text1">${ind}</text>
       <variantControl numVariants="100"/>
       <selectFromSequence from="1" to="2000000000" exclude="2000000000 3000000000 4000000000 5000000000 6000000000 8000000000 9000000000 1100000000 1200000000 1300000000 1400000000 1500000000 1600000000 1700000000 1900000000" name="m" />
@@ -316,98 +312,79 @@ describe(
       <p>Enter $n: <answer><mathInput name="mathInput2" /><award>$n</award></answer></p>
 
       `;
-                    if (ind > 1) {
-                        newAttemptAndReload();
-                    }
-                    load(doenetML, ind);
-                    cy.get("#text1").should("have.text", `${ind}`);
-
-                    let m, n;
-                    cy.get("#m\\:1")
-                        .invoke("text")
-                        .then((text) => {
-                            m = text.trim();
-                        });
-                    cy.get("#n\\:1")
-                        .invoke("text")
-                        .then((text) => {
-                            n = text.trim();
-                            expect(["1", "7", "10", "18", "20"]).to.include(n);
-                        });
-                    cy.then(() => {
-                        cy.get("#mathInput1 textarea").type(`${m}{enter}`, {
-                            force: true,
-                        });
-                        cy.get("#mathInput2 textarea").type(`${n}{enter}`, {
-                            force: true,
-                        });
-                    });
-                    cy.get("#mathInput1_button").should(
-                        "contain.text",
-                        "Correct",
-                    );
-                    cy.get("#mathInput2_button").should(
-                        "contain.text",
-                        "Correct",
-                    );
-
-                    cy.wait(2000); // the save debounce
-                    cy.reload();
-
-                    // No variant requested: the attempt's is loaded from
-                    // IndexedDB.
-                    load(doenetML);
-                    cy.get("#text1").should("have.text", `${ind}`);
-
-                    cy.then(() => {
-                        cy.get("#m\\:1").should("have.text", m);
-                        cy.get("#n\\:1").should("have.text", n);
-                    });
-                    cy.get("#mathInput1_button").should(
-                        "contain.text",
-                        "Correct",
-                    );
-                    cy.get("#mathInput2_button").should(
-                        "contain.text",
-                        "Correct",
-                    );
-
-                    cy.get("#mathInput1 textarea").type(`{end}X`, {
-                        force: true,
-                    });
-                    cy.get("#mathInput2 textarea").type(`{end}X`, {
-                        force: true,
-                    });
-                    cy.get("#mathInput1_button").click();
-                    cy.get("#mathInput2_button").click();
-                    cy.get("#mathInput1_button").should(
-                        "contain.text",
-                        "Incorrect",
-                    );
-                    cy.get("#mathInput2_button").should(
-                        "contain.text",
-                        "Incorrect",
-                    );
-
-                    cy.get("#mathInput1 textarea").type(`{end}{backspace}`, {
-                        force: true,
-                    });
-                    cy.get("#mathInput2 textarea").type(`{end}{backspace}`, {
-                        force: true,
-                    });
-                    cy.get("#mathInput1_button").click();
-                    cy.get("#mathInput2_button").click();
-                    cy.get("#mathInput1_button").should(
-                        "contain.text",
-                        "Correct",
-                    );
-                    cy.get("#mathInput2_button").should(
-                        "contain.text",
-                        "Correct",
-                    );
+                if (ind > 1) {
+                    newAttemptAndReload();
                 }
-            },
-        );
+                load(doenetML, ind);
+                cy.get("#text1").should("have.text", `${ind}`);
+
+                let m, n;
+                cy.get("#m\\:1")
+                    .invoke("text")
+                    .then((text) => {
+                        m = text.trim();
+                    });
+                cy.get("#n\\:1")
+                    .invoke("text")
+                    .then((text) => {
+                        n = text.trim();
+                        expect(["1", "7", "10", "18", "20"]).to.include(n);
+                    });
+                cy.then(() => {
+                    cy.get("#mathInput1 textarea").type(`${m}{enter}`, {
+                        force: true,
+                    });
+                    cy.get("#mathInput2 textarea").type(`${n}{enter}`, {
+                        force: true,
+                    });
+                });
+                cy.get("#mathInput1_button").should("contain.text", "Correct");
+                cy.get("#mathInput2_button").should("contain.text", "Correct");
+
+                cy.wait(2000); // the save debounce
+                cy.reload();
+
+                // No variant requested: the attempt's is loaded from
+                // IndexedDB.
+                load(doenetML);
+                cy.get("#text1").should("have.text", `${ind}`);
+
+                cy.then(() => {
+                    cy.get("#m\\:1").should("have.text", m);
+                    cy.get("#n\\:1").should("have.text", n);
+                });
+                cy.get("#mathInput1_button").should("contain.text", "Correct");
+                cy.get("#mathInput2_button").should("contain.text", "Correct");
+
+                cy.get("#mathInput1 textarea").type(`{end}X`, {
+                    force: true,
+                });
+                cy.get("#mathInput2 textarea").type(`{end}X`, {
+                    force: true,
+                });
+                cy.get("#mathInput1_button").click();
+                cy.get("#mathInput2_button").click();
+                cy.get("#mathInput1_button").should(
+                    "contain.text",
+                    "Incorrect",
+                );
+                cy.get("#mathInput2_button").should(
+                    "contain.text",
+                    "Incorrect",
+                );
+
+                cy.get("#mathInput1 textarea").type(`{end}{backspace}`, {
+                    force: true,
+                });
+                cy.get("#mathInput2 textarea").type(`{end}{backspace}`, {
+                    force: true,
+                });
+                cy.get("#mathInput1_button").click();
+                cy.get("#mathInput2_button").click();
+                cy.get("#mathInput1_button").should("contain.text", "Correct");
+                cy.get("#mathInput2_button").should("contain.text", "Correct");
+            }
+        });
 
         knownFailure(
             "CORE-REQUESTS row 75",

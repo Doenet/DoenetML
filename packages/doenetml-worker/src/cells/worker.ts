@@ -193,7 +193,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const local = this._localState
                 ? readInitialState(await this._readLocal())
                 : undefined;
-            let host: { state?: string; restore: RestoreOutcome };
+            let host: {
+                state?: string;
+                restore: RestoreOutcome;
+                variantIndex?: number;
+            };
             if (initialState == null || flags.allowLoadState === false) {
                 host = { restore: "none" };
             } else {
@@ -201,7 +205,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 host =
                     "refused" in read
                         ? { restore: read.refused }
-                        : { state: read.state, restore: "restored" };
+                        : {
+                              state: read.state,
+                              restore: "restored",
+                              variantIndex: read.variantIndex,
+                          };
             }
             this._hostState = host;
             this._loadOptions = {
@@ -219,7 +227,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             this._fromLocal = false;
             if (local && "state" in local) {
                 this._fromLocal = true;
-                this._useState(local.state, "restored");
+                this._useState(local.state, "restored", local.variantIndex);
             } else {
                 this._useHostState();
             }
@@ -228,28 +236,45 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     /** What `initialize` made of the host's `initialState`: the state to
      * restore, or why there is none. */
-    _hostState: { state?: string; restore: RestoreOutcome } = {
+    _hostState: {
+        state?: string;
+        restore: RestoreOutcome;
+        variantIndex?: number;
+    } = {
         restore: "none",
     };
     /** The load options `initialize` gave, but the state. */
     _loadOptions: Omit<Parameters<CellsSession["initialize"]>[0], "state"> = {};
 
-    /** Load with `state` (none when undefined) from the next load on. */
-    _useState(state: string | undefined, restore: RestoreOutcome) {
+    /** Load with `state` (none when undefined) from the next load on: as
+     * the variant it was saved at (`variantIndex`), when it says, whatever
+     * variant `initialize` asked for, as the JavaScript viewer restores
+     * its own. */
+    _useState(
+        state: string | undefined,
+        restore: RestoreOutcome,
+        variantIndex?: number,
+    ) {
         this._restore = restore;
-        this._cells.initialize({ ...this._loadOptions, state });
+        this._cells.initialize({
+            ...this._loadOptions,
+            ...(state !== undefined && variantIndex !== undefined
+                ? { variant: variantIndex }
+                : {}),
+            state,
+        });
     }
 
     /** Load with the host's state from the next load on. */
     _useHostState() {
-        const { state, restore } = this._hostState;
+        const { state, restore, variantIndex } = this._hostState;
         if (restore !== "none" && restore !== "restored") {
             // Never applied: the document loads fresh.
             console.warn(
                 `the cells worker did not restore the saved state: ${restore}`,
             );
         }
-        this._useState(state, restore);
+        this._useState(state, restore, variantIndex);
     }
 
     /**
@@ -384,6 +409,16 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 this._restore = "unrestorable";
             }
             this._lastReported = this._cells.saveState();
+            // As the current core (`Core.generateDast`): a load that
+            // restored no state reports it once, after the load's reply, so
+            // the host has the attempt's state and score from the start.
+            // Not under `readOnly`, which saves and reports nothing.
+            if (this._restore !== "restored" && !this._cells._readOnly) {
+                this._lastReported = undefined;
+                this._run(() => this._report(false)).catch((err) =>
+                    console.error("the cells worker could not report", err),
+                );
+            }
             // The document shown: the current core records it when the
             // document is first seen; a load is when the viewer draws it.
             const bridge = this._cells.bridge;
@@ -590,7 +625,12 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         if (!onSubmission && state === this._lastReported) return true;
         this._lastReported = state;
         const report: CellsScoreAndState = {
-            state: stateReport(state, this._attempt, onSubmission),
+            state: stateReport(
+                state,
+                this._attempt,
+                onSubmission,
+                this._cells.variant()?.index,
+            ),
             score: 0,
             answerCredits: [],
             ...this._cells.credits(),

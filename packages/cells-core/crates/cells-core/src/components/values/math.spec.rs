@@ -43,8 +43,10 @@ spec! {
                   <math name="m">$a + 1</math>
                   <math name="n">2$m</math>
                   <math name="g">$m + y</math>"#;
-        // A numeric math shows no expression while its value is there.
-        expect { "n.value" = 6, "m.expr" = "", "g.value" = f64::NAN, "g.expr" = "3 + y" }
+        // A numeric math has no expression, and shows its text as
+        // written, its leaves' values in it (#3471); a math of it reads its
+        // number.
+        expect { "n.value" = 6, "m.expr" = "", "m.written" = "2 + 1", "g.value" = f64::NAN, "g.expr" = "3 + y" }
     }
 
     case "a call over numbers is a number; a constant call or one over a symbol stays as written" {
@@ -54,7 +56,7 @@ spec! {
                   <math name="c">sqrt(2)</math>
                   <math name="x">sin($t x)</math>"#;
         expect {
-            "m.value" = fmath::sin(1f64), "m.expr" = "", "m2.value" = 2.0 * fmath::cos(1f64) + 1.0,
+            "m.value" = fmath::sin(1f64), "m.expr" = "", "m.written" = "sin(1)", "m2.value" = 2.0 * fmath::cos(1f64) + 1.0,
             "c.expr" = "sqrt(2)", "x.expr" = "sin(1 x)",
         }
         request { "t.value" = 0.5 }
