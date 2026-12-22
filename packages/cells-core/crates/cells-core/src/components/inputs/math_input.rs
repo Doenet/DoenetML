@@ -71,7 +71,9 @@ component! {
         parseScientificNotation: echo("false"),
         unionFromU: echo("false"),
         hideNaN: echo("true"),
-        minWidth: echo("50"),
+        // The least width of its box, a size in its normal form (`50px`
+        // where none is written; mathInput.min-width).
+        minWidth: by_planner { text, rendered },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
     }
     attributes {
@@ -98,6 +100,9 @@ component! {
         // Whether a NaN value shows as an empty box (the default) or as
         // `NaN`; read by the view.
         hideNaN: Bool(true),
+        // How narrow its box may be, in pixels (50 when not written); read
+        // by the view.
+        minWidth: Text,
         // The names the editor shows as functions: they change only how
         // the box draws them, not how an entry is read; one that is no
         // name is a warning at its attribute (doenet-w0082).
@@ -127,6 +132,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
+    let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
+    let min_width = ctx.intern(&min_width);
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     // `value` as a table prop of `children { attribute: prefill, bind:
     // bindValueTo }` is planned.
@@ -157,7 +164,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
             Source::Flow(Flow::MathHandle(id, Post::None)).into()
         });
-        planned(&mut wiring, evaluated().into(), expr);
+        planned(&mut wiring, min_width, evaluated().into(), expr);
         return Ok(wiring);
     }
     // Bound by its content, one reference (`<mathInput list>$m</mathInput>`),
@@ -175,7 +182,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .reference_entries(p)
             .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
         let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
-        planned(&mut wiring, evaluated().into(), expr);
+        planned(&mut wiring, min_width, evaluated().into(), expr);
         return Ok(wiring);
     }
     if attrs.bindValueTo.is_none()
@@ -184,6 +191,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         planned(
             &mut wiring,
+            min_width,
             evaluated().into(),
             Source::Leaf(Leaf::Scope(ScopeConst::Seed(*p))).into(),
         );
@@ -198,6 +206,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         planned(
             &mut wiring,
+            min_width,
             evaluated().into(),
             Source::Flow(Flow::MathHandle(id, Post::None)).into(),
         );
@@ -223,6 +232,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .ok();
         planned(
             &mut wiring,
+            min_width,
             evaluated().into(),
             Wire::given_math(GivenId::Attr(attr::prefillLatex, 0), tree),
         );
@@ -251,7 +261,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             _ => Wire::absent(),
         };
-        planned(&mut wiring, value.into(), expr);
+        planned(&mut wiring, min_width, value.into(), expr);
         return Ok(wiring);
     }
     let text = match &text_of.value {
@@ -276,6 +286,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     planned(
         &mut wiring,
+        min_width,
         evaluated().into(),
         Wire::given_math(given, tree),
     );
@@ -351,16 +362,16 @@ mod spec;
 /// A math input's wiring from its `value` and `expr`, with the edit
 /// being typed beside them ([`planned`]): the implicit input of an
 /// answer is planned with it (ADR 0067).
-pub(crate) fn wiring_of(value: Wire, expr: Wire) -> ElemWiring {
+pub(crate) fn wiring_of(min_width: crate::dast::StrId, value: Wire, expr: Wire) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
-    planned(&mut wiring, value, expr);
+    planned(&mut wiring, min_width, value, expr);
     wiring
 }
 
 /// Sets the props a planner chose, `value` and `expr`, with the edit
 /// being typed beside them: `immediateValue` chooses the edit while
 /// `immediateBase` is `expr` (#3277).
-fn planned(wiring: &mut ElemWiring, value: Wire, expr: Wire) {
+fn planned(wiring: &mut ElemWiring, min_width: crate::dast::StrId, value: Wire, expr: Wire) {
     let at = Props::PORTS;
     // 2 (the edit) while it was typed over the current expression, else 1.
     let current = wiring.hidden(Source::computed(
@@ -398,6 +409,7 @@ fn planned(wiring: &mut ElemWiring, value: Wire, expr: Wire) {
         // No expression: no edit yet.
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
+        minWidth: Source::Leaf(Leaf::GivenText(Some(min_width))).into(),
     });
 }
 

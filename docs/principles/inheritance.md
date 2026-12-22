@@ -1512,14 +1512,6 @@ name: hide on a row hides its cells, and on a cell hides the cell
 doenetML: |
     <tabular><row hide><cell>a</cell></row><row><cell hide>b</cell><cell>c</cell></row></tabular>
 expect: { shows: "c" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide on a row or a cell is cells-unsupported-attribute, and both are drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<row hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<cell hide>'
 ```
 
 ---

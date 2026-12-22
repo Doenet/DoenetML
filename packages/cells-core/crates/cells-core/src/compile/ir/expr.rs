@@ -758,7 +758,12 @@ pub(crate) fn tokenize_with(
     if let Some(word) = crate::sym::engine::reserved_leaf(text) {
         return Err(crate::sym::engine::reserved_leaf_reason(word));
     }
-    let chars: Vec<char> = text.chars().collect();
+    // The minus sign `−` (U+2212), as a word processor writes it, is `-`,
+    // as the current core's parser reads it.
+    let chars: Vec<char> = text
+        .chars()
+        .map(|c| if c == '\u{2212}' { '-' } else { c })
+        .collect();
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
