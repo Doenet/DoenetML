@@ -101,6 +101,24 @@ function ensureWasmInitialized(
     return wasmInitPromise;
 }
 
+/** An animation's next step, as the core asks its host for it
+ * (`requestAnimationFrame`), and when it is due, by the core's clock. */
+type AnimationFrame = {
+    due: number;
+    animationId: string;
+    componentIdx: number;
+    actionName: string;
+    args: Record<string, any>;
+};
+
+/** How long a step asked for with no delay waits: a frame of a 60 Hz screen,
+ * as the viewer, which takes such a step at the next frame it draws. */
+const SCREEN_FRAME_MS = 1000 / 60;
+
+/** The most steps one `advanceTime` takes, past which it rejects: an
+ * animation with a very small interval would otherwise hold it for good. */
+const MAX_STEPS_PER_ADVANCE = 10_000;
+
 /**
  * Create a headless JavaScript core: the JavaScript core over the Rust
  * resolver, with no renderer and no host, implementing `HeadlessCore`.
@@ -147,6 +165,11 @@ export async function createJavascriptHeadlessCore({
 
     let lastStateReport: HeadlessSavedState | null = null;
     let allPossibleVariants: unknown[];
+
+    // The core's clock, in ms, which only `advanceTime` moves, and the
+    // animation steps waiting for it. Without `advanceTime` they wait for good.
+    let now = 0;
+    let frames: AnimationFrame[] = [];
 
     try {
         const dast = normalizeDocumentDast(
@@ -244,8 +267,21 @@ export async function createJavascriptHeadlessCore({
                     lastStateReport = report.state as HeadlessSavedState;
                 }
             },
-            () => {},
-            () => {},
+            // requestAnimationFrame
+            ({ action, actionArgs, delay, animationId }) => {
+                frames.push({
+                    due: now + (delay && delay > 0 ? delay : SCREEN_FRAME_MS),
+                    animationId,
+                    // Its type says text; the core sends the index.
+                    componentIdx: Number(action.componentIdx),
+                    actionName: action.actionName,
+                    args: actionArgs,
+                });
+            },
+            // cancelAnimationFrame
+            (animationId) => {
+                frames = frames.filter((f) => f.animationId !== animationId);
+            },
             () => {},
             () => {},
             async () => ({ allowView: true }),
@@ -387,7 +423,12 @@ export async function createJavascriptHeadlessCore({
     }
 
     const headless: HeadlessCore = {
-        capabilities: { loadState: false, grading: true, showReference: true },
+        capabilities: {
+            loadState: false,
+            grading: true,
+            showReference: true,
+            clock: true,
+        },
         variantIndex:
             typeof generatedVariant.index === "number"
                 ? generatedVariant.index
@@ -529,6 +570,49 @@ export async function createJavascriptHeadlessCore({
             // The references declared at load (`options.references`) are
             // not needed: a reference is resolved when asked.
             return showReferenceInCore({ core, rustCore, ref, at });
+        },
+
+        async advanceTime(ms) {
+            if (terminated) {
+                throw Error("This headless core has been terminated.");
+            }
+            if (!Number.isFinite(ms) || ms < 0) {
+                throw Error(
+                    `The time that passes is a number of ms, at least 0, not ${ms}.`,
+                );
+            }
+            // What the steps are refused isn't the last action's.
+            refusedChanges = [];
+            const end = now + ms;
+            for (let steps = 0; ; steps++) {
+                // The earliest due; of those due together, the first asked for.
+                const next = frames.reduce<AnimationFrame | null>(
+                    (first, f) => (first && first.due <= f.due ? first : f),
+                    null,
+                );
+                if (!next || next.due > end) break;
+                if (steps === MAX_STEPS_PER_ADVANCE) {
+                    throw Error(
+                        `More than ${MAX_STEPS_PER_ADVANCE} animation steps are due in ${ms} ms.`,
+                    );
+                }
+                frames = frames.filter((f) => f !== next);
+                now = next.due;
+                // An animation the document no longer has takes no step.
+                if (!core._components[next.componentIdx]) continue;
+                const result: any = await jsCore.requestAction({
+                    componentIdx: next.componentIdx,
+                    actionName: next.actionName,
+                    args: next.args,
+                });
+                if (result?.success === false && !result.actionUnavailable) {
+                    throw Error(
+                        "The core refused an animation's step" +
+                            (result.errMsg ? `: ${result.errMsg}` : "."),
+                    );
+                }
+            }
+            now = end;
         },
 
         async serializeState() {
