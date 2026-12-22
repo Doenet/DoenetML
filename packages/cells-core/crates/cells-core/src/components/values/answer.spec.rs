@@ -714,9 +714,21 @@ spec! {
         diagnostics["doenet-w0078"]
     }
 
-    case "refused: numAwardsCredited given by a reference" {
-        doenet r#"<number name="n">2</number><answer name="a" numAwardsCredited="$n">x</answer>"#;
-        diagnostics["cells-unsupported"]
+    // `numAwardsCredited` given by a reference is read at the submission
+    // (#3760): a change of it changes nothing until the next.
+    case "numAwardsCredited given by a reference, read at the submission" {
+        doenet r#"<mathInput name="n" prefill="1"/><mathInput name="mi"/>
+                  <answer name="ans" numAwardsCredited="$n">
+                    <award name="g1" credit="0.5"><when>$mi > 1</when></award>
+                    <award name="g2" credit="0.3"><when>$mi > 2</when></award>
+                  </answer>"#;
+        request { "mi.expr" = "3" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.5, "g1.awarded" = 1, "g2.awarded" = 0 }
+        request { "n.expr" = "2" }
+        expect { "ans.credit" = 0.5, "g2.awarded" = 0 }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.8, "g1.awarded" = 1, "g2.awarded" = 1 }
     }
 
     case "refused: an award's feedback" {
@@ -1298,5 +1310,21 @@ spec! {
         request { "ci.selectedIndex" = 3 }
         act("ans", "submitAnswer")
         expect { "cA.disabled" = 1, "cC.disabled" = 1, "ans.credit" = 0.5 }
+    }
+
+    // Its label as text (INHERITANCE-1.9, #2984).
+    case "its label is its label child's text, math in \\( and \\)" {
+        doenet r#"<answer name="a2"><label>Enter <m>y</m>:</label><award>y</award></answer><text name="t">$a2.label</text>"#;
+        expect { "t.value" = "Enter \\(y\\):" }
+    }
+
+    case "its label is its name with labelIsName" {
+        doenet r#"<answer name="enter_z" labelIsName>z</answer><text name="t">$enter_z.label</text>"#;
+        expect { "t.value" = "enter z" }
+    }
+
+    case "the one input written in it takes its label" {
+        doenet r#"<answer name="a1"><mathInput name="mi1"/><label>Enter x:</label><award>x</award></answer><text name="t">$mi1.label</text>"#;
+        expect { "t.value" = "Enter x:" }
     }
 }

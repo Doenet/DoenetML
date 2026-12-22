@@ -196,12 +196,6 @@ expectedFailures:
 name: an empty text input is a blank too
 doenetML: <m>x = <textInput/> + 3</m>
 expect: { shows: "x = ＿ + 3" }
-expectedFailures:
-    cells:
-        ref: "#4272"
-        reason: "the empty text input leaves \\text{} instead of a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -210,13 +204,6 @@ doenetML: <m>y = <textInput name="ti"/></m>
 expect: { shows: "y = ＿" }
 steps:
     - { do: typeText, name: ti, value: "abc", expect: { shows: "y = abc" } }
-expectedFailures:
-    cells:
-        ref: "#4272"
-        reason: "the empty text input leaves \\text{}, and the filled one is wrapped in \\text{}"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeText): shows"
 ```
 
 ```yaml case

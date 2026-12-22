@@ -44,7 +44,7 @@ use std::hash::Hash;
 use crate::compile::ir::{Flow, Source};
 use crate::components::{
     AggOp, Aggregate, Collection, ComponentType, Numbered, Numbering, Scored, StepGate,
-    StructureKind,
+    StructureKind, TablePart,
 };
 use crate::limits::SCORE_CHUNK as CHUNK;
 use crate::limits::byte;
@@ -337,7 +337,11 @@ pub(crate) trait AggregateTree {
         };
         // Nothing to score: no progress, its heading not started (row 2
         // of the viewer's requests, as the current core draws it), though
-        // its credit is full.
+        // its credit is full. A count of a repeat decides which, so it
+        // follows the counts, as the credit does.
+        if deeper {
+            self.mark_counted(s);
+        }
         if items.is_empty() {
             self.fill(s, AggOp::ProgressCredit, Fill::Counted(0.0));
             return;
@@ -381,7 +385,8 @@ pub(crate) trait AggregateTree {
         let (s, p) = self.credit_slots(c);
         let mut items = Vec::new();
         self.scored_items(c, None, c, &mut items);
-        if items.iter().any(|i| self.deeper(c, i.credit)) {
+        let deeper = items.iter().any(|i| self.deeper(c, i.credit));
+        if deeper {
             self.mark_counted(s);
             self.mark_counted(p);
         }
@@ -405,6 +410,9 @@ pub(crate) trait AggregateTree {
             return;
         };
         // Nothing to score: no progress, as above.
+        if deeper {
+            self.mark_counted(ps);
+        }
         if items.is_empty() {
             self.fill(ps, AggOp::ProgressCredit, Fill::Counted(0.0));
             return;
@@ -1211,6 +1219,160 @@ pub(crate) trait AggregateTree {
         self.type_of(k)
             .prop_index("numbered")
             .is_none_or(|p| self.flag_on(k, p))
+    }
+
+    /// Every tabular's `numColumns` ([`AggOp::NumColumns`],
+    /// `tabular.num-columns`): the furthest column its rows reach, each
+    /// row and each cell behind the cases around it, or its `<column>`s
+    /// land at, whichever is larger. A row or a cell counted in a repeat
+    /// makes it a counted value; one in a load-time choice's picks, a
+    /// value the template graph does not hold.
+    fn num_columns_all(&mut self) {
+        for c in self.all_components() {
+            let Some((pi, reach)) = self.plan_props(c).and_then(|props| {
+                props.iter().enumerate().find_map(|(pi, p)| match p {
+                    Source::Flow(Flow::Aggregate(Aggregate {
+                        op: AggOp::NumColumns { reach },
+                        ..
+                    })) => Some((pi, *reach)),
+                    _ => None,
+                })
+            }) else {
+                continue;
+            };
+            let s = self.port(c, pi);
+            let mut known = self
+                .const_of(c, usize::from(reach))
+                .filter(|r| !r.is_nan())
+                .unwrap_or(0.0);
+            let mut rows = Vec::new();
+            let mut varies = false;
+            self.table_rows(c, None, &mut rows, &mut varies);
+            let mut deeper = false;
+            let mut widths = Vec::new();
+            for (row, gate) in rows {
+                deeper |= self.deeper_comp(c, row);
+                let mut width = (0.0, None);
+                self.row_spans(row, None, &mut width, &mut deeper, &mut varies, c);
+                let w = match (width.1, gate) {
+                    (None, None) => {
+                        known = known.max(width.0);
+                        continue;
+                    }
+                    (None, Some(_)) => self.constant_node(width.0),
+                    (Some(b), _) if width.0 == 0.0 => b,
+                    (Some(b), _) => {
+                        let k = self.constant_node(width.0);
+                        self.op_at(row, OpSpec::Add, vec![b, k])
+                    }
+                };
+                widths.push(self.gate_by(gate, w, row));
+            }
+            if deeper {
+                self.mark_counted(s);
+            }
+            let fill = if widths.is_empty() && !varies {
+                Fill::Counted(known)
+            } else {
+                let k = self.place(c, known, varies);
+                widths.push(k);
+                while widths.len() > 1 {
+                    widths = widths
+                        .chunks(CHUNK)
+                        .map(|chunk| match chunk {
+                            [one] => *one,
+                            _ => self.op_at(
+                                c,
+                                OpSpec::Vec(VecOp::Reduce {
+                                    op: crate::program::Reduction::Max,
+                                    n: byte(chunk.len()),
+                                }),
+                                chunk.to_vec(),
+                            ),
+                        })
+                        .collect();
+                }
+                Fill::Alias(widths[0])
+            };
+            self.fill(s, AggOp::NumColumns { reach }, fill);
+        }
+    }
+
+    /// The rows of tabular `c`, through the structure around them, each
+    /// with the product of the cases between it and the tabular; `varies`
+    /// set when one is in a load-time choice's picks.
+    fn table_rows(
+        &mut self,
+        c: Self::C,
+        gate: Option<Self::N>,
+        out: &mut Vec<(Self::C, Option<Self::N>)>,
+        varies: &mut bool,
+    ) {
+        for k in self.children_of(c) {
+            let ty = self.type_of(k);
+            if ty.table_part() == Some(TablePart::Row) {
+                out.push((k, gate));
+                continue;
+            }
+            match ty.structure_kind() {
+                Some(StructureKind::Gate { .. }) => {
+                    let g = self.gate_through(gate, k);
+                    self.table_rows(k, g, out, varies);
+                }
+                Some(_) => {
+                    *varies |= self.picks_at_load(k);
+                    self.table_rows(k, gate, out, varies);
+                }
+                None => {}
+            }
+        }
+    }
+
+    /// The columns the cells of `row` cover, through the structure around
+    /// them: `width` holds a constant count and a node summing the spans of
+    /// those behind a case, each times its gate.
+    fn row_spans(
+        &mut self,
+        row: Self::C,
+        gate: Option<Self::N>,
+        width: &mut (f64, Option<Self::N>),
+        deeper: &mut bool,
+        varies: &mut bool,
+        tabular: Self::C,
+    ) {
+        for k in self.children_of(row) {
+            let ty = self.type_of(k);
+            if ty.table_part() == Some(TablePart::Cell) {
+                *deeper |= self.deeper_comp(tabular, k);
+                let span = ty
+                    .prop_index("span")
+                    .and_then(|p| self.const_of(k, p))
+                    .unwrap_or(1.0);
+                match gate {
+                    None => width.0 += span,
+                    Some(g) => {
+                        let k_span = self.constant_node(span);
+                        let gated = self.op_at(k, OpSpec::Mul, vec![g, k_span]);
+                        width.1 = Some(match width.1 {
+                            None => gated,
+                            Some(b) => self.op_at(k, OpSpec::Add, vec![b, gated]),
+                        });
+                    }
+                }
+                continue;
+            }
+            match ty.structure_kind() {
+                Some(StructureKind::Gate { .. }) => {
+                    let g = self.gate_through(gate, k);
+                    self.row_spans(k, g, width, deeper, varies, tabular);
+                }
+                Some(_) => {
+                    *varies |= self.picks_at_load(k);
+                    self.row_spans(k, gate, width, deeper, varies, tabular);
+                }
+                None => {}
+            }
+        }
     }
 
     /// Count one more item in `counter`, behind `gate`, made where `k` is.

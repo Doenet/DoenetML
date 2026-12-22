@@ -5,6 +5,9 @@ use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
 
+mod table;
+pub(crate) use table::ColumnSetting;
+
 /// What a planner is given: the element's record (its own attributes and
 /// children merged over its `extend` referent's), the planning of what the
 /// record holds, the port makers' facts, and `warn`; never the DAST, a
@@ -122,6 +125,48 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `wiring`. None when an element child has no value to join (no
     /// default prop, an `<m>`).
     pub(crate) fn children_joined(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        self.children_joined_as(wiring, false)
+    }
+
+    /// [`children_joined`](Self::children_joined), an element child as it
+    /// shows in a label's text (INHERITANCE-1.9): `<em>` its children's
+    /// text, an `<m>` of written text that LaTeX in `\(` and `\)`.
+    pub(crate) fn children_shown(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        self.children_joined_as(wiring, true)
+    }
+
+    /// Element `k` as it shows in a label's text: an `<m>` written as text
+    /// alone its LaTeX in `\(` and `\)`, else as
+    /// [`elem_shown`](Self::elem_shown) shows it, a value as a `<text>` of
+    /// it.
+    fn label_shown(&mut self, k: ElemId, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        let d = self.p.rd.dast;
+        let row = self.p.rd.own_row(self.t, k);
+        if row.node != NodeId::NONE && d.str(row.node) == "m" {
+            let mut latex = String::new();
+            for ch in &row.children {
+                match *ch {
+                    Child::Text(s) => latex.push_str(d.strings.get(s)),
+                    _ => return Ok(None),
+                }
+            }
+            let id = self
+                .p
+                .ar
+                .intern_literal(d, &format!("\\({}\\)", latex.trim()));
+            return Ok(Some(Source::Leaf(Leaf::GivenText(Some(id)))));
+        }
+        let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| {
+            crate::components::values::text::text_of(ctx, w, p)
+        };
+        self.elem_shown(k, wiring, &show)
+    }
+
+    fn children_joined_as(
+        &mut self,
+        wiring: &mut ElemWiring,
+        shown: bool,
+    ) -> Result<Option<Source>> {
         let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
         let scope = self.p.rd.child_scope(t, e);
@@ -138,6 +183,10 @@ impl<'a> PlanCtx<'_, 'a> {
                     let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
                     self.joined_ref(wiring, p)
                 }
+                Child::Elem(k) if shown => match self.label_shown(k, wiring)? {
+                    Some(source) => source,
+                    None => return Ok(None),
+                },
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
                     if ty.def().default_prop.is_none() {
@@ -649,8 +698,15 @@ impl<'a> PlanCtx<'_, 'a> {
             Child::Elem(k) => Some(*k),
             _ => None,
         });
+        // White space around the one element is no content (a cell's
+        // `<mathInput/>` on a line of its own).
+        let d = self.p.rd.dast;
+        let content = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()))
+            .count();
         if let (Some(k), None) = (elems.next(), elems.next())
-            && children.len() == 1
+            && content == 1
         {
             let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
             ty.def().default_prop?;
@@ -1688,6 +1744,18 @@ impl PlanCtx<'_, '_> {
         ports: (Port, Port),
     ) -> Correctness {
         self.p.correctness(self.t, self.e, own, false, ports)
+    }
+
+    /// Whether the element, which writes no `showCorrectness` of its own,
+    /// shows correctness: not where the host hides it, else as the
+    /// nearest container that may hold check work says, else true
+    /// (answer.show-correctness).
+    pub(crate) fn shows_correctness(&mut self) -> Source {
+        if !self.p.host.show_correctness {
+            return Source::constant(0.0);
+        }
+        self.check_work_ancestor("showCorrectness")
+            .unwrap_or(Source::constant(1.0))
     }
 
     /// What the element's check-work button says

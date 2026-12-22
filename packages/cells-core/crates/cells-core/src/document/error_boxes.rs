@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 
 use super::*;
-use crate::components::Role;
+use crate::components::{Role, TablePart};
 use crate::dast::{Dast, NodeKind};
 use crate::diagnostics::Kind;
 
@@ -166,8 +166,9 @@ impl Document {
     /// An error box at `c`, `place`, moved out to where the document shows
     /// one: after a list of values around an item it doesn't draw; before
     /// the outermost component not shown around a component not shown;
-    /// and after the outermost graph around one in a graph, which shows no
-    /// error box among its objects.
+    /// after the tabular around a row, a cell or a column; and after the
+    /// outermost graph around one in a graph, which shows no error box
+    /// among its objects.
     fn move_out(
         &self,
         mut c: CompIdx,
@@ -201,6 +202,24 @@ impl Document {
             {
                 c = p;
                 place = BoxPlace::After;
+            }
+        }
+        // A row, a cell or a column of a tabular draws no box among the
+        // table's rows and cells: after the tabular (`tabular.md`'s
+        // DIAGNOSTICS-1.2 and DIAGNOSTICS-2.8 cases).
+        if self
+            .component_type(c)
+            .table_part()
+            .is_some_and(|part| part != TablePart::Tabular)
+        {
+            let mut up = self.parent(c);
+            while let Some(t) = up {
+                if self.component_type(t).table_part() == Some(TablePart::Tabular) {
+                    c = t;
+                    place = BoxPlace::After;
+                    break;
+                }
+                up = self.parent(t);
             }
         }
         let mut up = self.parent(c);

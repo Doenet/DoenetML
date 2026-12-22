@@ -50,6 +50,11 @@ component! {
         numIncorrectSubmissions: by_planner { written_by_action, read_by_action },
         creditFactorUsed: by_planner,
         lastIncorrect: by_planner { private, read_by_action, boolean },
+        // `numAwardsCredited` given by a reference (#3760): its value now,
+        // and the count the last submission took, which its awards read
+        // (both missing for a literal count, which planning reads).
+        awardsCreditedLive: by_planner { private, read_by_action },
+        awardsCreditedSubmitted: by_planner { private, written_by_action },
         // Section-wide check work (ADR 0097): whether it was just
         // submitted, which its submit sets and a change of what its credit
         // depends on clears (`Document::clear_just_submitted`); how many
@@ -134,6 +139,9 @@ component! {
         expanded: echo("false"),
         showPreview: echo("false"),
         labelIsName: echo("false"),
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
@@ -211,6 +219,12 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         for c in view.descendants_acting("disableIfWrong") {
             requests.extend(view.act(c, "disableIfWrong"));
         }
+    }
+    // A count of awards credited given by a reference is the one this
+    // submission takes (#3760); a missing one keeps the last.
+    let count = view.value(at.awardsCreditedLive);
+    if !count.is_nan() {
+        requests.push(view.request(at.awardsCreditedSubmitted, count));
     }
     requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
     requests.push(view.request(at.justSubmitted, 1.0));
