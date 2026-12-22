@@ -457,18 +457,24 @@ expectedFailures:
 name: a shape outside a graph draws nothing; at the top level it is silent, in a paragraph a warning
 doenetML: |
     <polygon name="pg" vertices="(1,2) (3,4) (5,0)"/><rectangle name="r" width="2"/>
-    <p>x <polygon vertices="(1,2) (3,4) (5,0)"/> <polyline vertices="(1,2) (3,4)"/> <rectangle/> y</p>
+    <p>x <polygon vertices="(1,2) (3,4) (5,0)"/> y</p>
+    <p>u <polyline vertices="(1,2) (3,4)"/> v</p>
+    <p>w <rectangle/> z</p>
     <p>$r.area</p>
 expect:
-    shows: "x y 2"
+    shows: "x y u v w z 2"
     diagnostics:
-        - { level: warning, marks: '<p>x <polygon vertices="(1,2) (3,4) (5,0)"/> <polyline vertices="(1,2) (3,4)"/> <rectangle/> y</p>', code: doenet-w0107 }
+        - { level: warning, marks: '<p>x <polygon vertices="(1,2) (3,4) (5,0)"/> y</p>', code: doenet-w0107 }
+        - { level: warning, marks: '<p>u <polyline vertices="(1,2) (3,4)"/> v</p>', code: doenet-w0107 }
+        - { level: warning, marks: "<p>w <rectangle/> z</p>", code: doenet-w0107 }
 expectedFailures:
     cells:
         ref: "#4061"
         reason: "no warning for a shape in a paragraph"
         fails:
             - 'after the load: no warning at "<p>x <polygon'
+            - 'after the load: no warning at "<p>u <polyline'
+            - 'after the load: no warning at "<p>w <rectangle'
 ```
 
 ```yaml case

@@ -370,7 +370,8 @@ expectedFailures:
         fails:
             - "after the load: $l.points[1] is"
             - "after the load: $l.points[2] is"
-            - 'after the load: unexpected warning cells-point-not-numerical at "<line name=\"l\"'
+            - 'after the load: unexpected warning cells-point-not-numerical at "<line name=\"l\" through=\"A B\"/>": `through` holds `A`'
+            - 'after the load: unexpected warning cells-point-not-numerical at "<line name=\"l\" through=\"A B\"/>": `through` holds `B`'
 ```
 
 ```yaml case

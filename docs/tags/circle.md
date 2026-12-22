@@ -89,11 +89,11 @@ expect:
 and with `center` and `radius` they define it. One point with neither: a circle of radius 1 whose
 center is straight below the point. One point and a `radius`: the center is straight below the
 point by the radius. A `center` and one point: the radius is their distance. Two points: the
-smallest circle through them, centered at their midpoint. Two points and a `radius`: the circle of
-that radius through them whose center is to the left of the chord going from the first point to the
-second. Three points: the circle through all three. A point may be a reference to a point (a drag
-of the circle moves it, INTERACTION-1.2), and a list of points written as `through` gives one point
-per entry (LISTS-2.2).
+smallest circle through them, centered at their midpoint (for two that are the same, radius 0 at
+them). Two points and a `radius`: the circle of that radius through them whose center is to the
+left of the chord going from the first point to the second. Three points: the circle through all
+three. A point may be a reference to a point (a drag of the circle moves it, INTERACTION-1.2), and a
+list of points written as `through` gives one point per entry (LISTS-2.2).
 
 ```yaml case
 # Pinning: where the center of a circle through one point, with or without a radius, is placed
@@ -127,6 +127,34 @@ expect:
         a: { center: [0, 0], radius: 2 }
         b: { center: [0, 4.58257569495584], radius: 5 }
         c: { center: [0, -4.58257569495584], radius: 5 }
+```
+
+```yaml case
+# The smallest circle through two points that are the same is the point itself: radius 0, at it.
+name: two points that are the same, written or dragged onto each other, give a circle of radius 0 at them
+doenetML: |
+    <graph>
+      <circle name="a" through="(2,3) (2,3)"/>
+      <point name="A">(2,-3)</point>
+      <point name="B">(3,4)</point>
+      <circle name="b" through="$A $B"/>
+    </graph>
+    <p name="p">$a.radius</p>
+    <p name="q">$b.radius</p>
+expect:
+    renders:
+        a: { center: [2, 3], radius: 0 }
+    showsOf:
+        - { name: p, shows: "0" }
+steps:
+    - do: drag
+      name: B
+      to: [2, -3]
+      expect:
+          renders:
+              b: { center: [2, -3], radius: 0 }
+          showsOf:
+              - { name: q, shows: "0" }
 ```
 
 ```yaml case

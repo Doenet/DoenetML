@@ -217,9 +217,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "draggable and hide are unsupported attributes on a circle: errors at the whole tag, the circle can be dragged, and it is still drawn when hidden",
             fails: [
                 "after the load: renders circleA: movable",
-                'after the load: unexpected error cells-unsupported-attribute at "<circle \\n    name=\\"circleA\\"',
+                'after the load: unexpected error cells-unsupported-attribute at "<circle \\n    name=\\"circleA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideCircleA\\" \\n    draggable=\\"false\\" \\n    center=\\"(2,2)\\" \\n    radius=\\"5\\"/>": attribute \'draggable\'',
+                'after the load: unexpected error cells-unsupported-attribute at "<circle \\n    name=\\"circleA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideCircleA\\" \\n    draggable=\\"false\\" \\n    center=\\"(2,2)\\" \\n    radius=\\"5\\"/>": attribute \'hide\'',
                 "after step 1 (setBoolean): shows",
-                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<circle \\n    name=\\"circleA\\"',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<circle \\n    name=\\"circleA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideCircleA\\" \\n    draggable=\\"false\\" \\n    center=\\"(2,2)\\" \\n    radius=\\"5\\"/>": attribute \'draggable\'',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<circle \\n    name=\\"circleA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideCircleA\\" \\n    draggable=\\"false\\" \\n    center=\\"(2,2)\\" \\n    radius=\\"5\\"/>": attribute \'hide\'',
             ],
         },
         "reference/circle.mdx#c031f8797d": {
@@ -2193,9 +2195,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "draggable and hide are unsupported attributes on a line: error boxes, the line can be dragged, and it is still drawn when hidden",
             fails: [
                 "after the load: renders lineA: movable",
-                'after the load: unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\"',
+                'after the load: unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideLineA\\" \\n    draggable=\\"false\\">\\n      y = x\\n    </line>": attribute \'draggable\'',
+                'after the load: unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideLineA\\" \\n    draggable=\\"false\\">\\n      y = x\\n    </line>": attribute \'hide\'',
                 "after step 1 (setBoolean): shows",
-                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\"',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideLineA\\" \\n    draggable=\\"false\\">\\n      y = x\\n    </line>": attribute \'draggable\'',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\" \\n    layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\"$hideLineA\\" \\n    draggable=\\"false\\">\\n      y = x\\n    </line>": attribute \'hide\'',
             ],
         },
         "reference/line.mdx#7b474498e0": {
