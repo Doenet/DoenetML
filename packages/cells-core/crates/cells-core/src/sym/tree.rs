@@ -130,7 +130,22 @@ impl<L: Copy> Tree<L> {
             Tree::Neg(a) => Tree::Neg(one(a, f)?),
             Tree::Apply(name, a) => Tree::Apply(name.clone(), one(a, f)?),
             Tree::Call(name, ts) => Tree::Call(name.clone(), all(ts, f)?),
-            Tree::Shape(head, ts) => Tree::Shape(*head, all(ts, f)?),
+            // A leaf that is a list, inside a value with entries, is its
+            // entries there (LISTS-1.7): `($l, 7)` is `(1, 2, 7)`.
+            Tree::Shape(head, ts) => {
+                let mut entries = Vec::with_capacity(ts.len());
+                for t in ts {
+                    match (t, t.try_expand_leaves(f)?) {
+                        (Tree::Cell { .. }, Tree::Shape(Shape::List, items))
+                            if *head != Shape::List =>
+                        {
+                            entries.extend(items)
+                        }
+                        (_, entry) => entries.push(entry),
+                    }
+                }
+                Tree::Shape(*head, entries)
+            }
         })
     }
 

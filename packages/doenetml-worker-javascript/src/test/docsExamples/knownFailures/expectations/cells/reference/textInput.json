@@ -122,6 +122,8 @@
     "reference/textInput.mdx#cea2e59abe": {
         "ref": "#2995",
         "reason": "a text input's width is not sent",
-        "fails": ["after the load: renders userText: width is not sent"]
+        "fails": [
+            "after the load: renders userText: width is not sent"
+        ]
     }
 }

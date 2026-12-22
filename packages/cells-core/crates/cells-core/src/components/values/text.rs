@@ -4,7 +4,6 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::text_ops::SplitBy;
 use crate::program::{Post, SymKind};
 
 component! {
@@ -29,6 +28,9 @@ component! {
     attributes {
         // Its value when it would be `＿` or empty (VALUES-2.5, VALUES-2.4).
         valueOnBlank: Text,
+        // Whether math reads it as LaTeX (VALUES-2.7), read where a math
+        // reads it (`Reader::reads_latex`).
+        isLatex: Bool(false),
     }
     // A click or a focus: what waits on it acts (ADR 0092).
     actions {
@@ -66,12 +68,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 
 /// How many characters the text at port `value` has (#2988).
 pub(crate) fn num_characters(value: Port) -> Wire {
-    Wire::computed(
-        OpSpec::Sym(SymKind::SplitCount {
-            by: SplitBy::Character,
-        }),
-        vec![value],
-    )
+    // As a reader sees it: trimmed, each run of spaces and line breaks
+    // one space (VALUES-2.10).
+    Wire::computed(OpSpec::Sym(SymKind::TextLength), vec![value])
 }
 
 /// The wiring of a text and its value, before `valueOnBlank`.

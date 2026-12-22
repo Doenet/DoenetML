@@ -24,3 +24,4 @@ an li in a list of components is left out: cells 12 · essential 0 · constant 1
 a list of components takes references, nesting and an index that changes: cells 57 · essential 29 · constant 18 · instrs 10 · components 21
 a type naming no object or content is an error, ignored: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 items not of the type named are an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+a list's unordered: cells 10 · essential 0 · constant 10 · instrs 0 · components 7

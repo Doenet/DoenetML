@@ -208,7 +208,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no math, number or isLatex property, and isLatex isn't read: an error"
+        reason: "a text has no math, number or isLatex property"
         fails:
             - "after the load: $n.math is"
             - "after the load: $n.number is"
@@ -220,7 +220,6 @@ expectedFailures:
             - "after the load: $x.math is"
             - 'after the load: unexpected error cells-unknown-prop at "$nl.number"'
             - 'after the load: unexpected error cells-unknown-prop at "$x.number"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"l\" isLatex>'
 ```
 
 ### text.characters: `numCharacters` and `characters` count what a reader sees as characters

@@ -417,7 +417,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// a literal, or math text, as a table prop of `children` is planned.
     pub(crate) fn value_of(&mut self, v: &ValueChildren) -> Result<Source> {
         let scope = self.scope_for(&v.nodes);
-        self.p.plan_value_children(self.t, self.e, scope, v)
+        self.p.plan_value_children(self.t, self.e, scope, v, false)
     }
 
     /// Math text written as intervals one after another, `(-4, 2] [1, 3)`:

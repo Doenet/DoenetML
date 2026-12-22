@@ -390,6 +390,10 @@ impl<'a> Planning<'a> {
         if plan.names_nothing() || names_a_flag(plan) {
             return Ok(None);
         }
+        // An extend of a prop (`extend="$m.value"`) holds the value, not
+        // the component: its flag is its holder's as the source decides
+        // it, which no change through it reaches (ATTRIBUTES-2.4).
+        let of_prop = plan.prop.is_some() && plan.entries.is_empty();
         // What holds an entry, an item or a pick.
         let mut flag = self.ar.refs[p.index()].clone();
         let entry = !flag.entries.is_empty();
@@ -433,6 +437,9 @@ impl<'a> Planning<'a> {
             if let Some(v) = self.static_flag(rt, re, k, 0) {
                 return Ok(Some(Source::constant(v)));
             }
+        }
+        if of_prop {
+            return Ok(Some(Source::constant(0.0)));
         }
         let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, holder, name) else {
             return Ok(None);
