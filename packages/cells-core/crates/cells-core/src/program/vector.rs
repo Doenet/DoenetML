@@ -451,6 +451,11 @@ pub enum VecOp {
         n: u8,
         /// How many excluded values follow the parameters.
         n_exclude: u8,
+        /// Whether a last input, after the combinations avoided, says how
+        /// many of the `n` are drawn (a capped list's live length, ADR
+        /// 0129): the rest the missing value. A count that is no whole
+        /// number from 0 to `n` draws none.
+        counted: bool,
     },
     /// The mean, variance and standard deviation of a distribution
     /// ([`Dist`]), a whole distribution's as the current core's samplers
@@ -2233,9 +2238,12 @@ impl VecOp {
             VecOp::SegmentMeasures => 4,
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } => n as usize,
             VecOp::Shuffle { n } => n as usize + 1,
-            VecOp::Draws { dist, n, n_exclude } => {
-                1 + dist.n_params() + n_exclude as usize + dist.n_avoid(n)
-            }
+            VecOp::Draws {
+                dist,
+                n,
+                n_exclude,
+                counted,
+            } => 1 + dist.n_params() + n_exclude as usize + dist.n_avoid(n) + counted as usize,
             VecOp::Moments { dist, n_exclude } => dist.n_params() + n_exclude as usize,
             VecOp::BestFitLine { n } => 2 * n as usize,
             VecOp::Intersect { a, b } => a.n_in() + b.n_in(),
@@ -2372,14 +2380,25 @@ impl VecOp {
             // A uniform value lies between its bounds; a sequence's, as
             // one pick's, when every sequence holds as many values as it
             // draws.
-            VecOp::Draws { dist, n, n_exclude } => match (dist, inputs) {
+            VecOp::Draws {
+                dist,
+                n,
+                n_exclude,
+                counted,
+            } => match (dist, inputs) {
                 (Dist::Uniform, [Range::Span(lo, hi), from, to, ..])
                     if *lo >= 0.0 && *hi <= 1.0 =>
                 {
                     from.hull(*to)
                 }
                 (Dist::Sequence { replace, .. }, [_, from, step, to, ..]) => {
-                    let need = if replace { 1.0 } else { n as f64 };
+                    // Counted: as many as the count can be, at most `n`.
+                    let n = match inputs.last() {
+                        Some(Range::Span(_, hi)) if counted => hi.clamp(0.0, n as f64),
+                        Some(_) if counted => n as f64,
+                        _ => n as f64,
+                    };
+                    let need = if replace { 1.0 } else { n };
                     if fewest_in_sequence(*from, *step, *to) < need + n_exclude as f64 {
                         Range::Top
                     } else {
@@ -2694,13 +2713,48 @@ impl VecOp {
                 sort_values(out, order);
             }
             VecOp::Shuffle { n } => shuffle(inp[0], &inp[1..=n as usize], out),
-            VecOp::Draws { dist, n, n_exclude } => {
+            VecOp::Draws {
+                dist,
+                n,
+                n_exclude,
+                counted,
+            } => {
                 let k = dist.n_params();
                 let at = 1 + k + n_exclude as usize;
                 let excludes = &inp[1 + k..at];
                 let combos = &inp[at..at + dist.n_avoid(n)];
-                draws(dist, inp[0], &inp[1..=k], excludes, combos, out);
-                blank_nan(out);
+                // Counted: the first `m` drawn as a draw of `m` is, the
+                // rest missing (ADR 0129).
+                let m = if counted {
+                    let c = inp[at + dist.n_avoid(n)];
+                    if c.fract() == 0.0 && (0.0..=n as f64).contains(&c) {
+                        c as usize
+                    } else {
+                        0
+                    }
+                } else {
+                    out.len()
+                };
+                let (drawn, past) = out.split_at_mut(m);
+                // One value has no other to share a factor with: `coprime`
+                // does nothing then (#3933).
+                let dist = match dist {
+                    Dist::Sequence {
+                        replace,
+                        order,
+                        avoid: Avoid::Factor,
+                    } if m <= 1 => Dist::Sequence {
+                        replace,
+                        order,
+                        avoid: Avoid::Nothing,
+                    },
+                    dist => dist,
+                };
+                if m > 0 {
+                    draws(dist, inp[0], &inp[1..=k], excludes, combos, drawn);
+                }
+                blank_nan(drawn);
+                past.fill(crate::program::MISSING);
             }
             VecOp::Moments {
                 dist: Dist::MultivariateHypergeometric,
@@ -4292,11 +4346,13 @@ mod writes {
                 dist: Dist::Uniform,
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             },
             VecOp::Draws {
                 dist: Dist::Gaussian,
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             },
             VecOp::Draws {
                 dist: Dist::Sequence {
@@ -4306,6 +4362,7 @@ mod writes {
                 },
                 n: 2,
                 n_exclude: 1,
+                counted: false,
             },
             VecOp::Draws {
                 dist: Dist::Primes {
@@ -4315,6 +4372,7 @@ mod writes {
                 },
                 n: 2,
                 n_exclude: 1,
+                counted: false,
             },
             VecOp::Moments {
                 dist: Dist::Sequence {
@@ -4332,16 +4390,19 @@ mod writes {
                 },
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             },
             VecOp::Draws {
                 dist: Dist::NormalMixture { k: 2 },
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             },
             VecOp::Draws {
                 dist: Dist::Hypergeometric,
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             },
             VecOp::BestFitLine { n: 3 },
             VecOp::Intersect {

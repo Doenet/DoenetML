@@ -125,6 +125,27 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
+            // A label drawn in a graph: its text, at its anchor, as a
+            // text is.
+            (
+                "label",
+                Contract {
+                    props: Some(|r, c| {
+                        // A label elsewhere is drawn by its children.
+                        if !r.in_graph {
+                            return Props::new();
+                        }
+                        let value = super::inputs::label_value(r, c);
+                        let mut out = props([
+                            ("hasLatex", super::inputs::label_has_latex(&value).into()),
+                            ("value", value.into()),
+                        ]);
+                        super::graph::insert_text_style(r, c, &mut out);
+                        out
+                    }),
+                    ..Contract::default()
+                },
+            ),
             // An element inside a text is a component of it, read by its
             // value alone (ADR 0053): the text draws no children.
             (

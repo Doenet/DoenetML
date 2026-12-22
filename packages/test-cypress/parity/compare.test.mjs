@@ -157,3 +157,21 @@ test("a label its host draws in the prototype is the label's", () => {
     );
     assert.deepEqual(dom, []);
 });
+
+test("an answer's list input is a mathInput on both sides", () => {
+    // a plain mathInput on both sides too, so the second pass, which pairs
+    // only a name the other render never uses, can't hide the difference
+    const rows = (comp) => [
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["mathInput", "span", "", 0, 1, {}],
+        ["mathInput", "div.mathInputWrapper", "", 1, 2, {}],
+        ["answer", "span", "", 0, 1, {}],
+        [comp, "span", "", 3, 2, {}],
+        [comp, "div.mathInputWrapper", "", 4, 3, {}],
+    ];
+    const { dom } = compareRenders(
+        render(rows("_mathListInput")),
+        render(rows("mathInput")),
+    );
+    assert.deepEqual(dom, []);
+});

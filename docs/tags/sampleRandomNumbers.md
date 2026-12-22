@@ -1324,12 +1324,11 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "$nums[2]"'
     cells:
-        ref: "#3004, #3222"
-        reason: "a numToSelect from a reference is refused; no info that variants may repeat"
+        ref: "#3222, #3906"
+        reason: "no info that variants may repeat, and none at an index past this variant's count"
         fails:
             - 'after the load (variant 1): no info at "<select name=\"n\">'
             - 'after the load (variant 1): no info at "$nums[2]"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectRandomNumbers name=\"nums\"'
 ```
 
 ```yaml case
@@ -1348,12 +1347,10 @@ expect:
           code: doenet-i0025
 expectedFailures:
     cells:
-        ref: "#3004, #3222"
-        reason: "a numToSelect from a reference is refused; no info that variants may repeat"
+        ref: "#3222"
+        reason: "no info that variants may repeat"
         fails:
-            - "after the load (variant 2): shows"
             - 'after the load (variant 2): no info at "<select name=\"n\">'
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectRandomNumbers name=\"nums\"'
 ```
 
 ```yaml case
@@ -1384,13 +1381,10 @@ expectedFailures:
         fails:
             - "after the load (variant 1): shows"
             - 'after the load (variant 1): no error at "$nums[4]"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectRandomNumbers name=\"nums\"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): no error at "$nums[4]"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectRandomNumbers name=\"nums\"'
             - "after the load (variant 3): shows"
             - 'after the load (variant 3): no error at "$nums[4]"'
-            - 'after the load (variant 3): unexpected error cells-banned at "<selectRandomNumbers name=\"nums\"'
 ```
 
 ```yaml case
@@ -1433,39 +1427,21 @@ expectedFailures:
             - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"p\"'
             - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"h\"'
     cells:
-        ref: "#3004, #3222"
-        reason: "a numToSelect from a reference is refused; no info that variants may repeat"
+        ref: "#3222"
+        reason: "no info that variants may repeat"
         fails:
-            - "after the load (variant 1): shows"
             - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"d\"'
             - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"b\"'
             - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"p\"'
             - 'after the load (variant 1): no info at "<selectRandomNumbers name=\"h\"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectRandomNumbers name=\"c\"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectRandomNumbers name=\"d\"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectRandomNumbers name=\"b\"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectRandomNumbers name=\"p\"'
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectRandomNumbers name=\"h\"'
-            - "after the load (variant 2): shows"
             - 'after the load (variant 2): no info at "<selectRandomNumbers name=\"d\"'
             - 'after the load (variant 2): no info at "<selectRandomNumbers name=\"b\"'
             - 'after the load (variant 2): no info at "<selectRandomNumbers name=\"p\"'
             - 'after the load (variant 2): no info at "<selectRandomNumbers name=\"h\"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectRandomNumbers name=\"c\"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectRandomNumbers name=\"d\"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectRandomNumbers name=\"b\"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectRandomNumbers name=\"p\"'
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectRandomNumbers name=\"h\"'
-            - "after the load (variant 3): shows"
             - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"d\"'
             - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"b\"'
             - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"p\"'
             - 'after the load (variant 3): no info at "<selectRandomNumbers name=\"h\"'
-            - 'after the load (variant 3): unexpected error cells-banned at "<selectRandomNumbers name=\"c\"'
-            - 'after the load (variant 3): unexpected error cells-banned at "<selectRandomNumbers name=\"d\"'
-            - 'after the load (variant 3): unexpected error cells-banned at "<selectRandomNumbers name=\"b\"'
-            - 'after the load (variant 3): unexpected error cells-banned at "<selectRandomNumbers name=\"p\"'
-            - 'after the load (variant 3): unexpected error cells-banned at "<selectRandomNumbers name=\"h\"'
 ```
 
 ### sampleRandomNumbers.select-no-resample: a `<selectRandomNumbers>` has no `resample` action
