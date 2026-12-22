@@ -298,22 +298,63 @@ export type ActualDiagnostic = {
  * source, `doenetML`, which `injected` wrote the checks into: those whose
  * position starts in the injected text are left out, and those after it
  * are marked where they are in `doenetML`. Accessibility diagnostics are
- * left out too. */
+ * left out too: a case checks them apart, only when it asks to
+ * (`accessibilityInSource`). */
 export async function diagnosticsInSource(
     core: HeadlessCore,
     doenetML: string,
     injected: InjectedSource,
 ): Promise<ActualDiagnostic[]> {
-    const found: ActualDiagnostic[] = [];
+    return (await markedInSource(core, doenetML, injected))
+        .filter(({ accessibility }) => !accessibility)
+        .map(({ d, marks }) => ({
+            code: d.code ?? "",
+            level: d.type,
+            marks,
+            message: d.message ?? "",
+        }));
+}
+
+export type ActualAccessibilityDiagnostic = {
+    code: string;
+    /** Its level as the core gives it: 1, a component a reader can't
+     * use; 2, an advisory. */
+    level: number;
+    marks: string;
+    message: string;
+};
+
+/** The accessibility diagnostics (`doenet-a…`) the document reports, each
+ * marked in the case's own source as `diagnosticsInSource` marks the
+ * others: those the injected text causes are left out. */
+export async function accessibilityInSource(
+    core: HeadlessCore,
+    doenetML: string,
+    injected: InjectedSource,
+): Promise<ActualAccessibilityDiagnostic[]> {
+    return (await markedInSource(core, doenetML, injected))
+        .filter(({ accessibility }) => accessibility)
+        .map(({ d, marks }) => ({
+            code: d.code ?? "",
+            level: Number((d as { level?: unknown }).level),
+            marks,
+            message: d.message ?? "",
+        }));
+}
+
+/** Every diagnostic the document reports with the text it marks in
+ * `doenetML`, and whether it is an accessibility diagnostic; those whose
+ * position starts in the injected text are left out. */
+async function markedInSource(
+    core: HeadlessCore,
+    doenetML: string,
+    injected: InjectedSource,
+) {
+    const found = [];
     for (const d of await core.getDiagnostics()) {
-        // Accessibility diagnostics are left out: no case says anything
-        // about them.
-        if (
+        const accessibility =
             d.type === "accessibility" ||
-            String(d.code ?? "").startsWith("doenet-a")
-        ) {
-            continue;
-        }
+            String(d.code ?? "").startsWith("doenet-a");
         let marks = "";
         if (d.position) {
             const start = injected.toOriginal(d.position.start.offset ?? 0);
@@ -324,12 +365,7 @@ export async function diagnosticsInSource(
                 injected.injectedStart(endOffset);
             marks = doenetML.substring(start, end);
         }
-        found.push({
-            code: d.code ?? "",
-            level: d.type,
-            marks,
-            message: d.message ?? "",
-        });
+        found.push({ d, marks, accessibility });
     }
     return found;
 }

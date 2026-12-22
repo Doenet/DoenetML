@@ -198,7 +198,13 @@ impl<'a> Planning<'a> {
                             )?;
                             self.read_at_site(site, v)
                         }
-                        None => Source::own(Port::table(alias as usize)),
+                        // Under `extend`, the referent's port, as any
+                        // prop without its attribute (ADR 0032): its
+                        // attribute, else its alias.
+                        None => match extend {
+                            Some(p) if !unlinked => Source::port_of(p, pi),
+                            _ => Source::own(Port::table(alias as usize)),
+                        },
                     }
                 }
                 (None, PropFrom::Computed { .. }) if crate::compile::unread_derived(def) => {

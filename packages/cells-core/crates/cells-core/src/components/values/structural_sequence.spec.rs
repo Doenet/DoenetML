@@ -36,6 +36,22 @@ spec! {
         expect { "third.value" = 6 }
     }
 
+    case "a length of one from from to to is from" {
+        doenet r#"<numberInput name="l" value="2"/>
+                  <sequence name="s" from="1" to="2" length="$l"/>
+                  <number name="first">$s[1]</number>"#;
+        // An index into a sequence whose length is read from an input can
+        // name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
+        expect { "s.numComponents" = 2, "first.value" = 1 }
+        // Its step is `(to - from) / 0`, which no second value reads
+        // (#3868).
+        request { "l.value" = 1 }
+        expect { "s.numComponents" = 1, "first.value" = 1 }
+        request { "l.value" = 0 }
+        expect { "s.numComponents" = 0 }
+    }
+
     case "excludes that are references" {
         doenet r#"<numberInput name="x" value="2"/>
                   <sequence name="s" from="1" to="5" exclude="$x 4"/>
