@@ -9,7 +9,8 @@ What it shares with the other list operators is the principles':
 - **A target that isn't among the items** gives `0` (LISTS-2.12).
 - **Its items** are found as a `<list>`'s are, with one type decided at load, and compare as
   LISTS-2.5 says: by value where both have one (`1/2` equals `0.5`), else by their text; a blank
-  equals nothing. Plain text is maths, as its target is, unless `type` says otherwise (TYPES-2.6).
+  equals nothing. Plain text is maths, as its target is, unless `type` says otherwise (TYPES-2.6),
+  and a `type` written converts an item of another value type, as on a `<list>` (LISTS-2.5).
   A `<group>` of several components is one item, which can't be compared: an error at the indexOf
   (LISTS-2.5).
 - **Its result** follows how `target` is written: one number for a target of one value, which a

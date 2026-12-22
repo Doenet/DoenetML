@@ -9,7 +9,8 @@ once, from the variant, and never again, not on a reload (CHOICES-1.1); the same
 same order (CHOICES-1.6). It is also a list:
 
 - **Its items** are found as a `<list>`'s are, with one type decided at load; a wrapper of several
-  is one item, moved whole (LISTS-2.5). A word needs `type="text"` (TYPES-2.6).
+  is one item, moved whole; items of two types are an error unless `type` is written, which
+  converts an item of another value type, as on a `<list>` (LISTS-2.5). A word needs `type="text"` (TYPES-2.6).
 - **It shows** its items separated by commas, `$sh[2]` is the second in the order drawn, and
   `numItems` is its own (LISTS-1.1, LISTS-1.2, LISTS-1.3). A hidden item isn't drawn but still
   counts (LISTS-1.5).

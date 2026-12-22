@@ -9,7 +9,9 @@ What every list does is the principles', and a sort is a list:
 
 - **Its items** are found as a `<list>`'s are, and have one type, decided at load; values compare
   pair by pair, by value where they have one, then by text, and a blank goes last; objects and
-  content need `sortByProp`; an input written as an item is an error (LISTS-2.5). A word needs
+  content need `sortByProp`; an input written as an item is an error; items of two types are an
+  error unless `type` is written, which converts an item of another value type, as on a `<list>`
+  (LISTS-2.5). A word needs
   `type="text"` (TYPES-2.6).
 - **It shows** its items separated by commas, `$s[2]` is its second, and a change to an entry goes
   back to where the entry came from, and the sort sorts again (LISTS-1.1, LISTS-1.2).

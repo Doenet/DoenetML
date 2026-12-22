@@ -11,7 +11,8 @@ What it shares with the other list operators is the principles':
   it gives `0` (LISTS-2.12).
 - **Its items** are found as a `<list>`'s are, with one type decided at load, and compare as a
   `<sort>` compares them (LISTS-2.5); plain text is maths unless `type` says otherwise
-  (TYPES-2.6). A blank item takes no part in the ordering but still counts in the place (LISTS-2.5).
+  (TYPES-2.6), and a `type` written converts an item of another value type, as on a `<list>`
+  (LISTS-2.5). A blank item takes no part in the ordering but still counts in the place (LISTS-2.5).
 - **Its result** follows how `target` is written: one number for a target of one value, and a
   list for several values or a reference to a collection (LISTS-1.3).
 

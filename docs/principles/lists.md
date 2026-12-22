@@ -2065,8 +2065,22 @@ over a list: `<sortIndices>`, `<count>`, `<indexOf>`, `<searchSorted>`, `<tally>
   load, at the tag.
 
 The items of a list, a sort, a shuffle and a tag that compares or combines values have one type,
-decided at load from what is written; `<count>` counts items of any type. Items of more than one
-type are an error at load, at the tag, and it shows an error box. An index into a selection of several whose
+decided at load; `<count>` counts items of any type. Every list operator acts as a `<list>` does:
+
+- **with no `type` written**, a `<list>`, a `<sort>`, a `<shuffle>` and a tag that compares values
+  take their type from what is written, and items of more than one type are an error at load, at
+  the tag, and it shows an error box;
+- **a `type` written** on a `<sort>`, a `<shuffle>`, a `<sortIndices>`, an `<indexOf>`, a
+  `<searchSorted>`, a `<tally>`, an `<argMin>` or an `<argMax>` converts, as on a `<list>`: an item
+  of another value type is read as that type (LISTS-2.8), with no error.
+  `<sort type="number">3 2 <text>5</text></sort>` is `2, 3, 5`;
+- **a tag that does arithmetic** on its items (`<sum>`, `<product>`, `<mean>`, `<median>`,
+  `<variance>`, `<standardDeviation>`, `<min>`, `<max>`, `<cumulativeSum>`, `<summaryStatistics>`
+  and the like) already knows its type, so it acts as a `<list>` with that `type` written: an item
+  of another value type converts by LISTS-2.8, with no error.
+  `<sum><number>1</number> <text>5</text></sum>` is `6`.
+
+An index into a selection of several whose
 options differ in type (`$sel[1]`) has no one type, so among these items it is an error at the
 reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). The types are:
 
@@ -2102,6 +2116,8 @@ tag that reads its children rather than showing them (REFERENCES-1.3).
 | `<sort><number>3</number><math>2.5</math><integer>1</integer></sort>`                                                                                  | shows `1, 2.5, 3`                                                                     |
 | `<sort><math>b</math><number>10</number><math>a</math><math>2</math></sort>`                                                                           | shows `2, 10, a, b`                                                                   |
 | `<sort><number>3</number><text>a</text></sort><p>c</p>`                                                                                                | shows an error box, then `c`; an error at the `<sort>` (today `e0076`)                       |
+| `<sort type="number">3 2 <text>5</text></sort>`                                                                                                        | shows `2, 3, 5`                                                                       |
+| `<sum><number>1</number> <text>5</text></sum>`                                                                                                         | shows `6`                                                                             |
 | `<list name="a">5 1</list><list name="b">3</list><sort>$a $b</sort>`                                                                                   | shows `5, 1 3 1, 3, 5`                                                                |
 | `<shuffle><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group></shuffle>` | shows `1 2, 1 2, 1 2`, in every variant                                               |
 | `<sort><group><math>1</math><math>2</math></group><math>3</math></sort>`                                                                               | shows an error box; an error at the `<sort>` (today `e0077`)                                 |
@@ -2119,6 +2135,8 @@ Points among vectors: LISTS-2.10. A list as an item of a list: LISTS-2.11.
 
 **Why.** Sorting `10` and `a` together, or a `<p>` by nothing, gives an order nobody asked for;
 one type is what makes an index, a property after an item and a sort mean one thing.
+Every list operator acts as a `<list>` does, so an author reasons one way for every tag: a
+`type`, written or known to the tag, converts, as on a `<list>`, and with none the items decide.
 
 **Related.** LISTS-1.8, LISTS-2.8, LISTS-2.11, TYPES-1.1, TYPES-2.6, REPEATS-2.1, CHOICES-1.5.
 
@@ -2129,7 +2147,10 @@ of several, as its components in `<count>`, `<indexOf>`, `<searchSorted>`, `<tal
 the other operators that compute over a list), #2581 (a `<math>` whose content doesn't parse is a
 blank with no diagnostic), #2857 (the JavaScript core: an input written as an item shows its error
 box in the item's place, not `＿` with the box after the list), #3312 (a list of groups of several
-shows no commas between its items).
+shows no commas between its items), #4391 (the JavaScript core: a `type` written on a `<sort>`,
+`<shuffle>`, `<sortIndices>`, `<indexOf>`, `<tally>` or `<argMin>` doesn't convert an item of
+another type), #4392 (the cells core: a `type` written on a `<sort>` or `<shuffle>` doesn't convert
+an item of another type, and a `<median>` misplaces a `<text>` among its numbers).
 
 **Cases.**
 
@@ -2212,6 +2233,109 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<sort><number>3</number><text>a</text></sort>"'
             - 'after the load: unexpected error doenet-e0076 at "<sort><number>3</number><text>a</text></sort>"'
+```
+
+```yaml case
+name: a type written on a sort converts an item of another type, as on a list
+doenetML: <p><sort type="number">3 2 <text>5</text></sort></p><p><sort type="text"><text>b</text> <number>1</number></sort></p>
+expect:
+    shows: "2, 3, 5 1, b"
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "e0076 at each sort"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0076 at "<sort type=\"number\">3 2 <text>5</text></sort>"'
+            - 'after the load: unexpected error doenet-e0076 at "<sort type=\"text\"><text>b</text> <number>1</number></sort>"'
+    cells:
+        ref: "#4392"
+        reason: "e0076 at each sort"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0076 at "<sort type=\"number\">3 2 <text>5</text></sort>"'
+            - 'after the load: unexpected error doenet-e0076 at "<sort type=\"text\"><text>b</text> <number>1</number></sort>"'
+```
+
+```yaml case
+name: a type written on a shuffle converts an item of another type
+doenetML: <p><shuffle type="number"><number>3</number> <text>3</text></shuffle></p>
+expect:
+    shows: "3, 3"
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "e0076 at the shuffle"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0076 at "<shuffle type=\"number\"><number>3</number> <text>3</text></shuffle>"'
+    cells:
+        ref: "#4392"
+        reason: "e0076 at the shuffle"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0076 at "<shuffle type=\"number\"><number>3</number> <text>3</text></shuffle>"'
+```
+
+```yaml case
+name: a type written on the other list operators that take one converts an item of another type
+doenetML: <p><sortIndices type="number"><number>3</number> <text>1</text> <number>2</number></sortIndices> | <indexOf target="5" type="number"><number>3</number> <text>5</text></indexOf> | <searchSorted target="4" type="number"><number>3</number> <text>5</text></searchSorted> | <tally type="number"><number>3</number> <text>3</text> <number>4</number></tally> | <argMin type="number"><number>3</number> <text>1</text></argMin> | <argMax type="number"><number>3</number> <text>5</text></argMax></p>
+expect:
+    shows: "2, 3, 1 | 2 | 2 | 2, 1 | 2 | 2"
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "e0076 at the sortIndices and the tally; the indexOf gives 0 and the argMin 1"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0076 at "<sortIndices type=\"number\">'
+            - 'after the load: unexpected error doenet-e0076 at "<tally type=\"number\">'
+```
+
+```yaml case
+name: a tag that does arithmetic reads a text among its numbers as a number, with no error
+doenetML: <p><sum><number>1</number> <text>5</text></sum> <product><number>2</number> <text>5</text></product> <mean><number>1</number> <text>5</text></mean> <min><number>7</number> <text>5</text></min> <max><number>1</number> <text>5</text></max> <variance><number>1</number> <text>3</text> <number>5</number></variance> <standardDeviation><number>1</number> <text>3</text> <number>5</number></standardDeviation> <cumulativeSum><number>1</number> <text>5</text></cumulativeSum></p>
+expect:
+    shows: "6 10 3 5 5 4 2 1, 6"
+    diagnostics: []
+```
+
+```yaml case
+name: a median reads a text among its numbers as a number
+doenetML: <p><median><number>1</number> <text>2</text> <number>9</number></median></p>
+expect:
+    shows: "2"
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#4392"
+        reason: "the text is misplaced: 8"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+# Pinning: no statement decides what a summaryStatistics does with an item that has no numerical
+# value; both cores leave it out of its statistics, with no diagnostic (`absent`).
+name: a summaryStatistics reads a text among its numbers as a number, and leaves out one that reads as none
+doenetML: <setup><summaryStatistics name="n">72 91 65 <text>88</text></summaryStatistics><summaryStatistics name="a">72 91 65 <text>absent</text></summaryStatistics></setup><p>$n.count $n.sum | $a.count $a.sum</p>
+expect:
+    shows: "4 316 | 3 228"
+    diagnostics: []
+```
+
+```yaml case
+# Pinning: no statement decides what an item with no numerical value becomes; both cores keep `abc`
+# in the expression of a sum, a mean, a min, a max and a cumulativeSum, as the math `a b c`, and a
+# summaryStatistics leaves it out of its statistics.
+name: a text that reads as no number is kept in a sum's expression, and a summaryStatistics leaves it out
+doenetML: <setup><summaryStatistics name="s"><number>1</number> <text>abc</text></summaryStatistics></setup><p><sum><number>1</number> <text>abc</text></sum> | <mean><number>1</number> <text>abc</text></mean> | <min><number>7</number> <text>abc</text></min> | <max><number>1</number> <text>abc</text></max> | <cumulativeSum><number>1</number> <text>abc</text></cumulativeSum> | $s.count $s.sum $s.mean</p>
+expect:
+    shows: "1 + a b c | \\frac{1 + a b c}{2} | \\operatorname{min}( 7, a b c ) | \\operatorname{max}( 1, a b c ) | 1, 1 + a b c | 1 1 1"
+    diagnostics: []
 ```
 
 ```yaml case
@@ -3109,8 +3233,10 @@ in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what
 (VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`). A `<group>`
 of several, as an item, is an error too, until a group can be kept whole as a row (LISTS-2.11). An entry of
 the type keeps its identity, with its properties, and a change made through an entry, such as a
-drag, goes back through the tag. Only a `type` written on the list converts: with no `type`, the
-type is decided from the items, and items of more than one type are an error (LISTS-2.5).
+drag, goes back through the tag. Only a `type` converts: one written on the list, or on a
+`<sort>` or another list operator that takes one, or the type a tag that does arithmetic already
+knows (LISTS-2.5). With no `type`, the type is decided from the items, and items of more than one
+type are an error (LISTS-2.5).
 
 An extend takes its type from its source, and its added children (REFERENCES-1.6) are typed with
 the source's items: of a list with `type` written, it converts them under that type; of a list

@@ -9,7 +9,8 @@ What it shares with the other list operators is the principles':
 
 - **Its items** are found as a `<list>`'s are, with one type decided at load, and compare as
   LISTS-2.5 says: by value where both have one, else by their text; a blank equals nothing. Items of
-  two types are an error at the tally (LISTS-2.5). Plain text is maths unless `type` says otherwise
+  two types are an error at the tally, unless `type` is written, which converts them as on a
+  `<list>` (LISTS-2.5). Plain text is maths unless `type` says otherwise
   (TYPES-2.6).
 - **Its result** is a list of numbers: `$t[2]` is the second count, and `numItems` is its own.
   `$t.categories` is the list of its categories, a property of the tally as a whole (LISTS-1.3,
@@ -151,23 +152,19 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: TYPES-2.6
-name: "a written type doesn't make a number beside a text a text: an error at the tally"
+principle: LISTS-2.5
+name: a written type makes a number beside a text a text, as on a list
 doenetML: <tally type="text"><number>1</number><text>a</text></tally><p>c</p>
 expect:
-    shows: "⟦⟧ c"
-    diagnostics:
-        - {
-              level: error,
-              marks: <tally type="text"><number>1</number><text>a</text></tally>,
-          }
+    shows: "1, 1 c"
+    diagnostics: []
 expectedFailures:
-    cells:
-        ref: "#4343"
-        reason: "no error: the tally counts both"
+    js:
+        ref: "#4391"
+        reason: "e0076 at the tally"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<tally type=\"text\"><number>1</number><text>a</text></tally>"'
+            - 'after the load: unexpected error doenet-e0076 at "<tally type=\"text\"><number>1</number><text>a</text></tally>"'
 ```
 
 ```yaml case

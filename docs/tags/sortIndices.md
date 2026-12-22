@@ -7,8 +7,9 @@ check it, run on the JavaScript core and the cells core.
 
 What a sortIndices shares with every list is the principles':
 
-- **Its items** are found as a `<sort>`'s are, with one type decided at load; items of two types,
-  or a wrapper of several, are an error at the tag (LISTS-2.5). A word needs `type="text"`
+- **Its items** are found as a `<sort>`'s are, with one type decided at load; items of two types
+  with no `type` written, or a wrapper of several, are an error at the tag, and a `type` written
+  converts an item of another value type, as on a `<list>` (LISTS-2.5). A word needs `type="text"`
   (TYPES-2.6).
 - **Its result** is a list of numbers: it shows separated by commas, `$si[2]` is its second entry,
   and `numItems` is its own (LISTS-1.1, LISTS-1.2, LISTS-1.3).
