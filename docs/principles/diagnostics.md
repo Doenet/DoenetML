@@ -2279,11 +2279,10 @@ expectedFailures:
             - 'after the load: no error at "$s.cellA3"'
     cells:
         ref: "#3367"
-        reason: "a spreadsheet has no cell properties: every address is an error, past the edge or not"
+        reason: "an address past the edge of a grid whose size the DoenetML fixes is no error: it reads as missing"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$s.cellA1.text"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s.cellB2.text"'
+            - 'after the load: no error at "$s.cellC1"'
+            - 'after the load: no error at "$s.cellA3"'
 ```
 
 ```yaml case
@@ -2312,13 +2311,9 @@ expectedFailures:
             - 'after the load: no info at "$s.cellC1"'
     cells:
         ref: "#3367"
-        reason: "a spreadsheet has no cell properties: cells-unknown-prop"
+        reason: "no info: an address past an edge that can change reads as missing, silently"
         fails:
-            - "after the load: p shows"
             - 'after the load: no info at "$s.cellC1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellC1"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.cellC1"'
 ```
 
 ```yaml case

@@ -16,6 +16,15 @@ spec! {
         expect { "n.value" = 3 }
     }
 
+    // #4106: a bare extend of a list passes the write to the list it
+    // extends, a new count included; the two stay one list.
+    case "an extend of a list passes the write to the list" {
+        doenet r#"<list name="ml" type="math">1 2</list><list name="ext" extend="$ml"/><updateValue name="uv" target="$ext" newValue="3 4 5"/>"#;
+        expect { "ml.numItems" = 2, "ext.numItems" = 2 }
+        act("uv", "updateValue")
+        expect { "ml.numItems" = 3, "ext.numItems" = 3 }
+    }
+
     case "with no type, a text target takes its new value as text (ACTIONS-1.3)" {
         doenet r#"<text name="t">a</text><updateValue name="uv" target="$t" newValue="hi there"><label>u</label></updateValue>
                   <textInput name="ti" prefill="a"><label>i</label></textInput><updateValue name="uw" target="$ti" newValue="x+1"><label>w</label></updateValue>"#;

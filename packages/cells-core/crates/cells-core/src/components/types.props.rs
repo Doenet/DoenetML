@@ -309,6 +309,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("delegateCheckWorkToAncestor", Is(C::Boolean)),
     ("delegateCheckWorkToInput", Is(C::Boolean)),
     ("creditAchievedForCheckWork", Is(C::Number)),
+    ("locale", Is(C::Text)),
     // Whether an answer, or the answers in a container, show correctness
     // and color their inputs (answer.show-correctness,
     // answer.color-correctness), and the `colorCorrectness` written.
@@ -400,7 +401,6 @@ impl ComponentType {
             | SideBySide
             | Stack
             | Tabular
-            | Spreadsheet
             | Row
             | Legend
             | Em
@@ -620,7 +620,22 @@ impl ComponentType {
             ],
             Title => &[("value", Is(Text))],
             // Its content read as math, and whether its row is a header.
-            Cell => &[("math", Is(Math)), ("inHeader", Is(Boolean))],
+            Cell => &[
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+                ("inHeader", Is(Boolean)),
+            ],
+            // Its grid's size, as written and as placed, and its layout
+            // (ADR 0133).
+            Spreadsheet => &[
+                ("minNumRows", Is(Integer)),
+                ("minNumColumns", Is(Integer)),
+                ("width", Is(Text)),
+                ("rowHeaders", Is(Boolean)),
+                ("columnHeaders", Is(Boolean)),
+                ("fixedRowsTop", Is(Integer)),
+                ("fixedColumnsLeft", Is(Integer)),
+            ],
             // Where a link goes and what it shows.
             Ref => &[
                 ("url", Is(Text)),
@@ -871,7 +886,9 @@ impl ComponentType {
                 ("minComponentWidth", Is(Integer)),
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
-            MatrixInputRow => &[],
+            MatrixInputRow | SpreadsheetGrid | SpreadsheetRow => &[],
+            // A place of a spreadsheet's grid, read as a cell (ADR 0133).
+            SpreadsheetPlace => &[("math", Is(Math)), ("number", Is(Number))],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[
                 ("choiceOrder", ListOf(Integer)),

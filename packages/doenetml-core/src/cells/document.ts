@@ -172,7 +172,14 @@ const CLICKED = new Map(
  * them, never open them. */
 const SOLUTIONS = new Set(["solution", "givenAnswer"]);
 /** Divisions a reader opens and closes, even in a read-only document. */
-const NAVIGATED_DIVISIONS = new Set(["section", "aside", "proof", "hint"]);
+const NAVIGATED_DIVISIONS = new Set([
+    "section",
+    "aside",
+    "proof",
+    "hint",
+    "solution",
+    "givenAnswer",
+]);
 
 /** A call refused before it reached the core, with why. */
 function refused(message: string): CallResult {
@@ -647,10 +654,13 @@ export class CellsDocument implements DoenetDocument {
         const mode = this._display().solutionDisplayMode;
         if (mode === "buttonRequirePermission") {
             // The host decides, and answers with `grantSolutionView`.
-            const result = this._verb((bridge) => {
-                this._solution(bridge, componentIdx);
-                return false;
-            });
+            const result = this._verb(
+                (bridge) => {
+                    this._solution(bridge, componentIdx);
+                    return false;
+                },
+                { navigation: true },
+            );
             if (result.ok) {
                 result.requests = [
                     { type: "solutionView", component: componentIdx },
@@ -667,15 +677,21 @@ export class CellsDocument implements DoenetDocument {
     }
 
     grantSolutionView(componentIdx: ComponentIdx): CallResult {
-        return this._verb((bridge) => {
-            const c = this._solution(bridge, componentIdx);
-            const [open] = bridge.core.prop_cells(c, "open") as Uint32Array;
-            this._tick(
-                bridge,
-                bridge.core.request(Uint32Array.of(open), Float64Array.of(1)),
-            );
-            return true;
-        });
+        return this._verb(
+            (bridge) => {
+                const c = this._solution(bridge, componentIdx);
+                const [open] = bridge.core.prop_cells(c, "open") as Uint32Array;
+                this._tick(
+                    bridge,
+                    bridge.core.request(
+                        Uint32Array.of(open),
+                        Float64Array.of(1),
+                    ),
+                );
+                return true;
+            },
+            { navigation: true },
+        );
     }
 
     setTime(now: number): CallResult {
@@ -1059,10 +1075,17 @@ export class CellsDocument implements DoenetDocument {
 
     /** A verb: `act` runs it, and returns whether it changed the state, or
      * why it is refused. A read-only document takes none. */
-    _verb(act: (bridge: CellsBridge) => boolean | string): CallResult {
+    _verb(
+        act: (bridge: CellsBridge) => boolean | string,
+        { navigation = false } = {},
+    ): CallResult {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
-        if (this._readOnly()) return refused("The document is read only.");
+        // A reader's navigation (opening a solution) a read-only document
+        // still takes (CORE-REQUESTS row 78, #4367).
+        if (this._readOnly() && !navigation) {
+            return refused("The document is read only.");
+        }
         let outcome: boolean | string = false;
         const failed = this._run(() => {
             bridge.table.sync();
@@ -1258,7 +1281,7 @@ export class CellsDocument implements DoenetDocument {
     /** Whether `prop` of a `type` is a reader's navigation, which a
      * read-only document still takes (CORE-REQUESTS row 78, the
      * JavaScript core's `overrideReadOnly`): a paginator's page, a
-     * division's or a hint's open state. */
+     * division's, a hint's or a solution's open state. */
     _navigation(type: string, prop: string): boolean {
         return (
             (type === "paginator" && prop === "currentPage") ||

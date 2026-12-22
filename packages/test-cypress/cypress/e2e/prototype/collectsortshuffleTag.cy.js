@@ -70,7 +70,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "a bare copy of a collect is refused (sent to L)",
+            "a bare copy of a collect is refused (CORE-REQUESTS row 97)",
             "a copy of a collect draws the values collected, leaving out hidden ones",
             () => {
                 let doenetML = `
@@ -110,7 +110,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "a value written to a sorted entry doesn't reach its source (sent to L)",
+            "a value written to a sorted entry doesn't reach its source (CORE-REQUESTS row 99)",
             "a value written to a sorted entry goes to its source and is sorted again",
             () => {
                 let doenetML = `
