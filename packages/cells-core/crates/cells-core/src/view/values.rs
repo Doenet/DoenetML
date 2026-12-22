@@ -343,6 +343,12 @@ impl Reader<'_> {
         if matches!(tag, "pluralize" | "text" | "textInput") {
             return self.text(c, "value");
         }
+        // An answer written in math notation adds nothing to it, as in
+        // the current core, which has no LaTeX for one: not its inputs'
+        // blanks (#3960).
+        if tag == "answer" {
+            return String::new();
+        }
         let is_list = match doc.attr_through(c, "asList") {
             Some(a) => !a.trim().eq_ignore_ascii_case("false"),
             None => is(doc.component_type(c), LIST_LIKE),
@@ -450,6 +456,39 @@ impl Reader<'_> {
             return MATH_BLANK_LATEX.into();
         }
         latex
+    }
+
+    /// An `<md>`'s LaTeX with a slot where each input written in its rows
+    /// is (`children_template` row by row, tagged as `md_latex` tags them),
+    /// and those inputs' ids in order, as the current core's
+    /// `latexTemplate` and `embeddedInputComponentIndices` for a display;
+    /// none when no row holds an input to draw. One with no rows (an
+    /// `<me>`) is its children's.
+    pub(crate) fn md_template(&mut self, c: CompIdx) -> Option<(String, Vec<u32>)> {
+        let rows = children_of_type(self.doc, c, "mrow");
+        if rows.is_empty() {
+            return self.children_template(c);
+        }
+        let mut ids = Vec::new();
+        let parts: Vec<String> = rows
+            .into_iter()
+            .map(|row| {
+                let tag = if self.num(row, "numbered") == 1.0 {
+                    format!("\\tag{{{}}}", self.text(row, "equationTag"))
+                } else {
+                    "\\notag ".into()
+                };
+                let body = match self.children_template(row) {
+                    Some((template, row_ids)) => {
+                        ids.extend(row_ids);
+                        template
+                    }
+                    None => self.children_latex(row, " "),
+                };
+                format!("{tag}{body}")
+            })
+            .collect();
+        (!ids.is_empty()).then(|| (parts.join("\\\\"), ids))
     }
 
     /// LaTeX of an `<m>`, `<md>` and the like: its rows, each tagged or

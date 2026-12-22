@@ -24,6 +24,10 @@ component! {
         // Attributes read back as the current core shows them (ADR 0124).
         maskLabel: echo("false"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Shown or not, a display setting (ADR 0071): a label drawn in a
+        // graph, as a text is, at its anchor.
+        hide: display,
+        ..anchor
     }
     presentation { asList }
     // The input it names when written apart from it (`<label for="$mi">`,
